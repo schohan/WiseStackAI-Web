@@ -4,7 +4,7 @@ import { selectReadyDatasetVersion, type DatasetDisplay } from "./dataset-displa
 const dataset: DatasetDisplay = {
 	_id: "dataset",
 	name: "Support tickets",
-	teamId: null,
+	projectId: "p1",
 	currentVersion: 4,
 	versions: [
 		{ version: 1, sampleCount: 12 },

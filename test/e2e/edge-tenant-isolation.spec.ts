@@ -104,7 +104,7 @@ test.describe("Edge — Cross-tenant isolation API (E2E-EDGE-002)", () => {
     const cookies = await page.context().cookies();
     const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
 
-    const res = await request.get("/api/orgs/other-tenant-id-000000000000/presets", {
+    const res = await request.get("/api/orgs/other-tenant-id-000000000000/projects", {
       headers: { Cookie: cookieHeader },
     });
     expect([403, 404]).toContain(res.status());

@@ -99,7 +99,7 @@ export interface ComparisonResult {
 
 export interface CompareModelsInput {
   modelIds: string[];
-  presetId?: string;
+  projectId?: string;
   workloadProfile?: {
     scenario?: "low" | "base" | "high";
   };

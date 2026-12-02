@@ -1,14 +1,14 @@
 import {
-	benchmarkRecordToWorkspaceBenchmark,
-	benchmarkRunRecordToWorkspaceRun,
+	benchmarkRecordToProjectBenchmark,
+	benchmarkRunRecordToProjectRun,
 } from "./benchmark-mapper";
-import type { WorkspaceBenchmark, WorkspaceBenchmarkRun } from "../../../find/types";
+import type { ProjectBenchmark, ProjectBenchmarkRun } from "../../../find/types";
 
-/** Fetch all benchmarks for the active team and group by workspace id. */
-export async function loadBenchmarksByWorkspace(
+/** Fetch all benchmarks for the active team and group by project id. */
+export async function loadBenchmarksByProject(
 	orgId: string,
 	teamId: string,
-): Promise<Record<string, WorkspaceBenchmark[]>> {
+): Promise<Record<string, ProjectBenchmark[]>> {
 	const res = await fetch(
 		`/api/orgs/${orgId}/benchmarks?teamId=${encodeURIComponent(teamId)}&includeRuns=true`,
 	);
@@ -16,12 +16,12 @@ export async function loadBenchmarksByWorkspace(
 		return {};
 	}
 	const data = (await res.json()) as { benchmarks: Record<string, unknown>[] };
-	const grouped: Record<string, WorkspaceBenchmark[]> = {};
+	const grouped: Record<string, ProjectBenchmark[]> = {};
 	for (const raw of data.benchmarks ?? []) {
-		const presetId = raw.presetId ? String(raw.presetId) : "";
-		if (!presetId) continue;
-		const ev = benchmarkRecordToWorkspaceBenchmark(raw);
-		(grouped[presetId] ??= []).push(ev);
+		const projectId = raw.projectId ? String(raw.projectId) : "";
+		if (!projectId) continue;
+		const ev = benchmarkRecordToProjectBenchmark(raw);
+		(grouped[projectId] ??= []).push(ev);
 	}
 	return grouped;
 }
@@ -38,13 +38,13 @@ export async function fetchBenchmarksAccess(orgId: string): Promise<BenchmarksAc
 	return (await res.json()) as BenchmarksAccess;
 }
 
-export async function listWorkspaceBenchmarks(
+export async function listProjectBenchmarks(
 	orgId: string,
-	workspaceId: string,
+	projectId: string,
 	options?: { archived?: boolean },
-): Promise<WorkspaceBenchmark[]> {
+): Promise<ProjectBenchmark[]> {
 	const params = new URLSearchParams({
-		presetId: workspaceId,
+		projectId: projectId,
 		includeRuns: "true",
 	});
 	if (options?.archived) params.set("archived", "true");
@@ -55,26 +55,26 @@ export async function listWorkspaceBenchmarks(
 		throw new Error(data.error ?? "Failed to load benchmarks");
 	}
 	const data = (await res.json()) as { benchmarks: Record<string, unknown>[] };
-	return (data.benchmarks ?? []).map(benchmarkRecordToWorkspaceBenchmark);
+	return (data.benchmarks ?? []).map(benchmarkRecordToProjectBenchmark);
 }
 
 export async function fetchBenchmarkDefinition(
 	orgId: string,
 	definitionId: string,
-): Promise<WorkspaceBenchmark> {
+): Promise<ProjectBenchmark> {
 	const res = await fetch(`/api/orgs/${orgId}/benchmarks/${definitionId}`);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 		throw new Error(data.error ?? "Failed to load benchmark");
 	}
 	const raw = (await res.json()) as Record<string, unknown>;
-	return benchmarkRecordToWorkspaceBenchmark(raw);
+	return benchmarkRecordToProjectBenchmark(raw);
 }
 
 export async function listBenchmarkRuns(
 	orgId: string,
 	definitionId: string,
-): Promise<WorkspaceBenchmarkRun[]> {
+): Promise<ProjectBenchmarkRun[]> {
 	const res = await fetch(
 		`/api/orgs/${orgId}/benchmarks/${definitionId}/runs`,
 	);
@@ -83,7 +83,7 @@ export async function listBenchmarkRuns(
 		throw new Error(data.error ?? "Failed to load runs");
 	}
 	const data = (await res.json()) as { runs: Record<string, unknown>[] };
-	return (data.runs ?? []).map(benchmarkRunRecordToWorkspaceRun);
+	return (data.runs ?? []).map(benchmarkRunRecordToProjectRun);
 }
 
 export async function createBenchmarkRun(
@@ -105,7 +105,7 @@ export async function createBenchmarkRun(
 			judge?: { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string };
 		};
 	},
-): Promise<WorkspaceBenchmarkRun> {
+): Promise<ProjectBenchmarkRun> {
 	const res = await fetch(
 		`/api/orgs/${orgId}/benchmarks/${definitionId}/runs`,
 		{
@@ -119,24 +119,24 @@ export async function createBenchmarkRun(
 		throw new Error(data.error ?? "Failed to start benchmark run");
 	}
 	const raw = (await res.json()) as Record<string, unknown>;
-	return benchmarkRunRecordToWorkspaceRun(raw);
+	return benchmarkRunRecordToProjectRun(raw);
 }
 
 export async function createDraftBenchmark(
 	orgId: string,
 	input: {
-		presetId: string;
+		projectId: string;
 		teamId: string;
 		name: string;
 		description?: string;
 		sourceMatchId?: string;
 	},
-): Promise<WorkspaceBenchmark> {
+): Promise<ProjectBenchmark> {
 	const res = await fetch(`/api/orgs/${orgId}/benchmarks`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({
-			presetId: input.presetId,
+			projectId: input.projectId,
 			teamId: input.teamId,
 			name: input.name,
 			description: input.description,
@@ -150,32 +150,32 @@ export async function createDraftBenchmark(
 		throw new Error(data.error ?? "Failed to create benchmark");
 	}
 	const raw = (await res.json()) as Record<string, unknown>;
-	return benchmarkRecordToWorkspaceBenchmark(raw);
+	return benchmarkRecordToProjectBenchmark(raw);
 }
 
 export async function copyBenchmark(
 	orgId: string,
-	workspaceId: string,
+	projectId: string,
 	benchmarkId: string,
 	runId?: string,
-): Promise<WorkspaceBenchmark> {
+): Promise<ProjectBenchmark> {
 	const res = await fetch(`/api/orgs/${orgId}/benchmarks/${benchmarkId}/lifecycle`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ action: "copy", workspaceId, runId }),
+		body: JSON.stringify({ action: "copy", projectId, runId }),
 	});
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as { error?: string };
 		throw new Error(data.error ?? "Could not copy this benchmark");
 	}
-	return benchmarkRecordToWorkspaceBenchmark(await res.json());
+	return benchmarkRecordToProjectBenchmark(await res.json());
 }
 
 async function postBenchmarkLifecycle(
 	orgId: string,
 	benchmarkId: string,
 	action: "archive" | "restore" | "delete" | "discard",
-): Promise<WorkspaceBenchmark | null> {
+): Promise<ProjectBenchmark | null> {
 	const res = await fetch(`/api/orgs/${orgId}/benchmarks/${benchmarkId}/lifecycle`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -188,14 +188,14 @@ async function postBenchmarkLifecycle(
 		);
 	}
 	if (action === "delete" || action === "discard") return null;
-	return benchmarkRecordToWorkspaceBenchmark(data);
+	return benchmarkRecordToProjectBenchmark(data);
 }
 
 export async function setBenchmarkArchived(
 	orgId: string,
 	benchmarkId: string,
 	archived: boolean,
-): Promise<WorkspaceBenchmark> {
+): Promise<ProjectBenchmark> {
 	const benchmark = await postBenchmarkLifecycle(
 		orgId,
 		benchmarkId,
@@ -245,7 +245,7 @@ export async function updateBenchmarkDraft(
 			judge?: { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string };
 		};
 	},
-): Promise<WorkspaceBenchmark> {
+): Promise<ProjectBenchmark> {
 	const res = await fetch(`/api/orgs/${orgId}/benchmarks/${benchmarkId}`, {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
@@ -256,14 +256,14 @@ export async function updateBenchmarkDraft(
 		throw new Error(data.error ?? "Failed to update benchmark");
 	}
 	const raw = (await res.json()) as Record<string, unknown>;
-	return benchmarkRecordToWorkspaceBenchmark(raw);
+	return benchmarkRecordToProjectBenchmark(raw);
 }
 
 export async function updateBenchmarkModelSelection(
 	orgId: string,
 	benchmarkId: string,
 	modelIds: string[],
-): Promise<WorkspaceBenchmark> {
+): Promise<ProjectBenchmark> {
 	const res = await fetch(`/api/orgs/${orgId}/benchmarks/${benchmarkId}`, {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
@@ -274,7 +274,7 @@ export async function updateBenchmarkModelSelection(
 		throw new Error(data.error ?? "Failed to save model selection");
 	}
 	const raw = (await res.json()) as Record<string, unknown>;
-	return benchmarkRecordToWorkspaceBenchmark(raw);
+	return benchmarkRecordToProjectBenchmark(raw);
 }
 
 export async function acceptBenchmarkApprovedModel(
@@ -301,7 +301,7 @@ export async function updateBenchmarkDriftWatch(
 	orgId: string,
 	benchmarkId: string,
 	payload: { enabled: boolean; types?: string[] },
-): Promise<WorkspaceBenchmark> {
+): Promise<ProjectBenchmark> {
 	const res = await fetch(
 		`/api/orgs/${orgId}/benchmarks/${benchmarkId}/drift-watch`,
 		{
@@ -315,7 +315,7 @@ export async function updateBenchmarkDriftWatch(
 		throw new Error(data.error ?? "Failed to update drift watch");
 	}
 	const data = (await res.json()) as { benchmark: Record<string, unknown> };
-	return benchmarkRecordToWorkspaceBenchmark(data.benchmark);
+	return benchmarkRecordToProjectBenchmark(data.benchmark);
 }
 
 export async function cancelBenchmarkRun(

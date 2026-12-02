@@ -1,0 +1,31 @@
+---
+import AppLayout from "../../../../layouts/AppLayout.astro";
+import ProjectSettingsPage from "../../../../components/find/ProjectSettingsPage.svelte";
+import { getAppUserContext } from "../../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../../lib/app-layout-props";
+import { userIsOrgAdmin } from "../../../../lib/team-context";
+import { getAuth } from "../../../../lib/auth";
+import { getMongoDb } from "../../../../lib/db-config";
+import { SystemConfigService } from "../../../../lib/modules/system-config/system-config.service";
+import { ObjectId } from "mongodb";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const projectId = Astro.params.projectId;
+if (!projectId) return Astro.redirect("/app/projects");
+const orgOid = new ObjectId(ctx.orgId);
+const flags = await new SystemConfigService(db).getFeatureFlagsForOrg(orgOid);
+const isOrgAdmin = await userIsOrgAdmin(db, new ObjectId(session.user.id), orgOid);
+---
+<AppLayout projectShell title="Project Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<ProjectSettingsPage client:load orgId={ctx.orgId} {projectId} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} canUpdate={ctx.isSuperadmin || (ctx.permissionKeys?.includes("project.update") ?? false)} canAdminister={ctx.isSuperadmin || isOrgAdmin} currentUserId={session.user.id} planningEnabled={flags.enableTcoDashboard} />
+</AppLayout>

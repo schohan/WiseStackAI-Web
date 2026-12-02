@@ -106,7 +106,7 @@ async function seedOrg(creditBalance: number) {
     slug: "prompt-org",
     ownerId: actorId,
     plan: "enterprise",
-    settings: { defaultPresetConfig: {}, complianceRequirements: [], budgetThresholds: {} },
+    settings: { defaultProjectConfig: {}, complianceRequirements: [], budgetThresholds: {} },
     featureFlags: {},
     status: "active",
     createdAt: new Date(),
@@ -142,6 +142,22 @@ function service(backend: FakeBackend) {
 async function balance(): Promise<number> {
   const account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
   return (account?.creditBalance as number | undefined) ?? 0;
+}
+
+
+async function seedPromptProject(id: ObjectId, createdBy: ObjectId, visibility: "org" | "private"): Promise<string> {
+  await db.collection("projects").insertOne({
+    _id: id,
+    organizationId: orgId,
+    teamId: null,
+    name: `Project ${id.toString()}`,
+    requirements: { taskType: "general" },
+    visibility,
+    createdBy,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  return id.toString();
 }
 
 describe("QuickPromptService", () => {
@@ -306,9 +322,10 @@ describe("QuickPromptService", () => {
     await seedOrg(3);
     await seedModel();
     const prompts = new PromptTemplateService(db, orgId);
+    const owner = new ObjectId();
     const secret = await prompts.create(
-      { name: "Secret", body: "Say hello", visibility: "private" },
-      { userId: new ObjectId(), canManageOrg: false, headers: new Headers() },
+      { projectId: await seedPromptProject(new ObjectId(), owner, "private"), name: "Secret", body: "Say hello" },
+      { userId: owner, canManageOrg: false, headers: new Headers() },
     );
     const backend = new FakeBackend();
     await expect(
@@ -331,7 +348,7 @@ describe("QuickPromptService", () => {
     const prompts = new PromptTemplateService(db, orgId);
     const actor = { userId: ctx.actorId, canManageOrg: false, headers: new Headers() };
     const saved = await prompts.create(
-      { name: "Greeting", body: "Say hello", visibility: "private" },
+      { projectId: await seedPromptProject(new ObjectId(), ctx.actorId, "private"), name: "Greeting", body: "Say hello" },
       actor,
     );
     const same = await service(new FakeBackend()).createAndRun(
@@ -346,7 +363,7 @@ describe("QuickPromptService", () => {
 
     await prompts.update(
       new ObjectId(saved.id),
-      { name: "Greeting", body: "A later edit", visibility: "private" },
+      { name: "Greeting", body: "A later edit" },
       actor,
     );
     const stored = await db.collection(QUICK_PROMPTS_COLLECTION).findOne({ _id: same._id });

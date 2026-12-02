@@ -59,7 +59,7 @@ export interface QuickCompareRun {
 
 export interface QuickCompareRecord {
   _id: string;
-  presetId: string;
+  projectId: string;
   categoryId: string;
   name?: string;
   prompt: string;
@@ -111,12 +111,12 @@ export async function fetchQuickCompareAccess(orgId: string): Promise<QuickCompa
   return (await res.json()) as QuickCompareAccess;
 }
 
-export async function listWorkspaceQuickCompares(
+export async function listProjectQuickCompares(
   orgId: string,
-  workspaceId: string,
+  projectId: string,
   options?: { archived?: boolean },
 ): Promise<QuickCompareRecord[]> {
-  const params = new URLSearchParams({ presetId: workspaceId });
+  const params = new URLSearchParams({ projectId: projectId });
   if (options?.archived) params.set("archived", "true");
   const res = await fetch(`/api/orgs/${orgId}/quick-compare?${params}`);
   if (!res.ok) {
@@ -130,7 +130,7 @@ export async function listWorkspaceQuickCompares(
 export async function createQuickCompare(
   orgId: string,
   input: {
-    presetId: string;
+    projectId: string;
     categoryId: string;
     name?: string;
     prompt: string;
@@ -138,7 +138,7 @@ export async function createQuickCompare(
     /** Image or PDF page sent with the prompt. */
     attachmentFileId?: string;
     promptTemplateId?: string;
-    /** Version the prompt text came from, e.g. the workspace pin. */
+    /** Version the prompt text came from, e.g. the project pin. */
     promptTemplateVersion?: number;
     /** Slot values used to fill the template. */
     promptVariables?: Record<string, string>;
@@ -400,12 +400,12 @@ export async function fetchQuickCompareEstimate(
   };
 }
 
-export async function listWorkspaceBenchmarksForShortlist(
+export async function listProjectBenchmarksForShortlist(
   orgId: string,
-  workspaceId: string,
+  projectId: string,
 ): Promise<Array<{ _id: string; name: string; status: string }>> {
   const res = await fetch(
-    `/api/orgs/${orgId}/benchmarks?presetId=${encodeURIComponent(workspaceId)}&includeRuns=true`,
+    `/api/orgs/${orgId}/benchmarks?projectId=${encodeURIComponent(projectId)}&includeRuns=true`,
   );
   if (!res.ok) return [];
   const data = (await res.json()) as { benchmarks?: Array<{ _id: string; name: string; status: string }> };

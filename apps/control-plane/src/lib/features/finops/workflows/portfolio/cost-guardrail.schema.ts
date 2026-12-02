@@ -14,7 +14,7 @@ export interface CostGuardrailPolicyDocument {
   organizationId: ObjectId;
   scope: WorkloadProfileScope;
   teamId?: ObjectId;
-  workspaceId?: ObjectId;
+  projectId?: ObjectId;
   maxProjectedMonthlyUsd?: number;
   maxCostPerRequestUsd?: number;
   preferredStrategy: CostOptimizationStrategy;
@@ -27,7 +27,7 @@ export interface CostGuardrailPolicyDocument {
 export interface UpsertCostGuardrailPolicyInput {
   scope: WorkloadProfileScope;
   teamId?: string;
-  workspaceId?: string;
+  projectId?: string;
   maxProjectedMonthlyUsd?: number;
   maxCostPerRequestUsd?: number;
   preferredStrategy: CostOptimizationStrategy;
@@ -49,7 +49,7 @@ export interface CostGuardrailOverrideDocument {
   organizationId: ObjectId;
   policyId: ObjectId;
   teamId?: ObjectId;
-  workspaceId?: ObjectId;
+  projectId?: ObjectId;
   selectionType: "recommendation" | "approval";
   resourceId: ObjectId;
   modelId: string;

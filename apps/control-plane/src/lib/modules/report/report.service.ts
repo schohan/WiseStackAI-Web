@@ -66,26 +66,26 @@ export class ReportService {
       return {
         reportBasis: "Immutable point-in-time portfolio planning snapshot",
         generatedAt,
-        assumptions: dashboard.workspaces.map((workspace) => ({
-          workspaceId: workspace.workspaceId,
-          workloadProfile: workspace.workloadProfile,
-          assumptions: workspace.projectedEconomics?.assumptions ?? [],
-          methodologyVersion: workspace.projectedEconomics?.methodologyVersion ?? null,
+        assumptions: dashboard.projects.map((project) => ({
+          projectId: project.projectId,
+          workloadProfile: project.workloadProfile,
+          assumptions: project.projectedEconomics?.assumptions ?? [],
+          methodologyVersion: project.projectedEconomics?.methodologyVersion ?? null,
         })),
         portfolioProjections: dashboard.summary,
-        workspaceProjections: dashboard.workspaces.map((workspace) => ({
-          workspaceId: workspace.workspaceId,
-          workspaceName: workspace.workspaceName,
-          approvedModel: workspace.approvedModel,
-          projectedEconomics: workspace.projectedEconomics,
+        projectProjections: dashboard.projects.map((project) => ({
+          projectId: project.projectId,
+          projectName: project.projectName,
+          approvedModel: project.approvedModel,
+          projectedEconomics: project.projectedEconomics,
         })),
-        observedTests: dashboard.workspaces.map((workspace) => ({
-          workspaceId: workspace.workspaceId,
-          observedTestRunEconomics: workspace.observedTestRunEconomics,
+        observedTests: dashboard.projects.map((project) => ({
+          projectId: project.projectId,
+          observedTestRunEconomics: project.observedTestRunEconomics,
         })),
-        alternatives: dashboard.workspaces.map((workspace) => ({
-          workspaceId: workspace.workspaceId,
-          alternatives: workspace.optimizationAlternatives,
+        alternatives: dashboard.projects.map((project) => ({
+          projectId: project.projectId,
+          alternatives: project.optimizationAlternatives,
         })),
         platformCredits: dashboard.wiseStackCredits,
         costCategoryNotice:
@@ -152,18 +152,18 @@ function csvRows(snapshot: ReportSnapshotDocument): Array<Record<string, unknown
       ...(approvedModel as Record<string, unknown>),
     }));
   }
-  const projections = Array.isArray(payload.workspaceProjections)
-    ? payload.workspaceProjections
+  const projections = Array.isArray(payload.projectProjections)
+    ? payload.projectProjections
     : [];
   const assumptions = new Map(
     (Array.isArray(payload.assumptions) ? payload.assumptions : []).map((value) => {
       const row = value as Record<string, unknown>;
-      return [String(row.workspaceId), row];
+      return [String(row.projectId), row];
     }),
   );
   return projections.map((projection) => {
     const row = projection as Record<string, unknown>;
-    return { ...base, ...row, assumptions: assumptions.get(String(row.workspaceId)) };
+    return { ...base, ...row, assumptions: assumptions.get(String(row.projectId)) };
   });
 }
 

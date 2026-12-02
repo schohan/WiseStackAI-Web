@@ -28,9 +28,9 @@ function jsonResponse(data: unknown, status = 200): Response {
 export interface PlanOption extends AvailablePlan {
   /** True when this plan is the org's current plan. */
   current: boolean;
-  /** Stored workspace cap for this tier (-1 = unlimited). */
-  maxWorkspaces: number;
-  maxWorkspacesLabel: string;
+  /** Stored project cap for this tier (-1 = unlimited). */
+  maxProjects: number;
+  maxProjectsLabel: string;
 }
 
 export async function GET({ params, request }: APIContext): Promise<Response> {
@@ -62,8 +62,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const plans: PlanOption[] = available.map((p) => ({
       ...p,
       current: p.plan === currentPlan,
-      maxWorkspaces: p.limits.maxWorkspaces,
-      maxWorkspacesLabel: formatTierLimit(p.limits.maxWorkspaces),
+      maxProjects: p.limits.maxProjects,
+      maxProjectsLabel: formatTierLimit(p.limits.maxProjects),
     }));
 
     const stripeCheckoutAvailable =

@@ -1,18 +1,18 @@
 <script lang="ts">
 	import FindModelsShell from "./FindModelsShell.svelte";
-	import WorkspaceListPanel from "./WorkspaceListPanel.svelte";
-	import type { WorkspaceListFilter } from "../../lib/find";
+	import ProjectListPanel from "./ProjectListPanel.svelte";
+	import type { ProjectListFilter } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
 		activeTeamId: string;
 		activeTeamName?: string;
-		initialFilter?: WorkspaceListFilter;
+		initialFilter?: ProjectListFilter;
 	}
 
 	let { orgId, activeTeamId, activeTeamName, initialFilter = "active" }: Props = $props();
 </script>
 
 <FindModelsShell {orgId} mode="hub" {activeTeamId} {activeTeamName}>
-	<WorkspaceListPanel {orgId} {activeTeamId} {initialFilter} />
+	<ProjectListPanel {orgId} {activeTeamId} {initialFilter} />
 </FindModelsShell>

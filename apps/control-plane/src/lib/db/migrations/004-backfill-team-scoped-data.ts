@@ -6,7 +6,7 @@ export const migration004BackfillTeamScopedData: Migration = {
 	name: "backfill-team-scoped-data",
 	version: 4,
 	async up(db: Db): Promise<void> {
-		console.log("  Backfilling teamId on presets, datasets, benchmarks, projects …");
+		console.log("  Backfilling teamId on projects, datasets, benchmarks, projects …");
 		const stats = await backfillTeamScopedData(db);
 		console.log(`  ✓ Orgs processed: ${stats.orgsProcessed}`);
 		if (stats.generalTeamsCreated > 0) {
@@ -22,10 +22,10 @@ export const migration004BackfillTeamScopedData: Migration = {
 				`  ✓ Org member team memberships added: ${stats.orgMemberTeamMembershipsAdded}`,
 			);
 		}
-		console.log(`  ✓ Presets updated: ${stats.presetsUpdated}`);
-		if (stats.presetsVisibilityUpdated > 0) {
+		console.log(`  ✓ Projects updated: ${stats.projectsUpdated}`);
+		if (stats.projectsVisibilityUpdated > 0) {
 			console.log(
-				`  ✓ Scenario preset visibility org→team: ${stats.presetsVisibilityUpdated}`,
+				`  ✓ Scenario project visibility org→team: ${stats.projectsVisibilityUpdated}`,
 			);
 		}
 		console.log(`  ✓ Datasets updated: ${stats.datasetsUpdated}`);

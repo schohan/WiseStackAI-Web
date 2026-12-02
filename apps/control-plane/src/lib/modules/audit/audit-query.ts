@@ -61,20 +61,20 @@ export async function parseAuditQuery(
 ): Promise<AuditLogQueryOptions | { error: string }> {
   const action = params.get("action");
   const actor = params.get("actorId");
-  const workspace = params.get("workspaceId");
+  const project = params.get("projectId");
   if (action && !AUDIT_ACTIONS.includes(action as AuditAction)) return { error: "Invalid action filter" };
   if (actor && !ObjectId.isValid(actor)) return { error: "Invalid actor filter" };
-  if (workspace && !ObjectId.isValid(workspace)) return { error: "Invalid workspace filter" };
+  if (project && !ObjectId.isValid(project)) return { error: "Invalid project filter" };
   const from = parseDate(params.get("from"));
   const to = parseDate(params.get("to"));
-  let workspaceFilter: AuditLogQueryOptions["workspace"];
-  if (workspace) {
-    const id = new ObjectId(workspace);
+  let projectFilter: AuditLogQueryOptions["project"];
+  if (project) {
+    const id = new ObjectId(project);
     const benchmarks = await db
       .collection(BENCHMARKS_COLLECTION)
-      .find({ organizationId: orgId, presetId: id }, { projection: { _id: 1 } })
+      .find({ organizationId: orgId, projectId: id }, { projection: { _id: 1 } })
       .toArray();
-    workspaceFilter = { id, benchmarkIds: benchmarks.map((b) => b._id as ObjectId) };
+    projectFilter = { id, benchmarkIds: benchmarks.map((b) => b._id as ObjectId) };
   }
   return {
     ...(from ? { from } : {}),
@@ -82,7 +82,7 @@ export async function parseAuditQuery(
     ...(action ? { action: action as AuditAction } : {}),
     ...(actor ? { actorId: new ObjectId(actor) } : {}),
     ...(params.get("resourceType") ? { resourceType: params.get("resourceType")! } : {}),
-    ...(workspaceFilter ? { workspace: workspaceFilter } : {}),
+    ...(projectFilter ? { project: projectFilter } : {}),
     ...paging,
   };
 }

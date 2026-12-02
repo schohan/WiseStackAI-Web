@@ -5,8 +5,8 @@ import { BENCHMARK_SCENARIOS_COLLECTION } from "../../modules/benchmark-scenario
 
 /**
  * Seeds the platform-wide benchmark scenario catalog. Scenarios are reusable
- * templates (e.g. Content Moderation, Document Q&A) — not user workspaces.
- * Workspaces are tenant-scoped preset documents with presetKind=workspace.
+ * templates (e.g. Content Moderation, Document Q&A) — not user projects.
+ * Projects are tenant-scoped project documents.
  */
 export const seed014BenchmarkScenarios: Seed = {
   name: "benchmark-scenarios-catalog",

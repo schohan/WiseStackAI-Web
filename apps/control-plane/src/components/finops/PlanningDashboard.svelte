@@ -7,9 +7,9 @@
 		preferredStrategy: string;
 	}
 
-	interface WorkspaceRow {
-		workspaceId: string;
-		workspaceName: string;
+	interface ProjectRow {
+		projectId: string;
+		projectName: string;
 		teamId: string | null;
 		teamName: string | null;
 		owner?: { userId: string; label: string | null } | null;
@@ -37,15 +37,15 @@
 			projectedMonthlyCostUsd: number;
 			projectedAnnualCostUsd: number;
 			observedTestRunCostUsd: number;
-			projectedWorkspaceCount: number;
+			projectedProjectCount: number;
 			projectionUnavailableCount: number;
 		};
 		wiseStackCredits: { kind: "platform_credits"; platformCredits: number };
-		workspaces: WorkspaceRow[];
+		projects: ProjectRow[];
 		consolidationSignals: Array<{
 			kind: string;
 			key: string;
-			workspaceNames: string[];
+			projectNames: string[];
 			message: string;
 			disclaimer: string;
 		}>;
@@ -64,9 +64,9 @@
 	let saving = $state(false);
 	let error = $state<string | null>(null);
 	let success = $state<string | null>(null);
-	let scope = $state<"organization" | "team" | "workspace">("organization");
+	let scope = $state<"organization" | "team" | "project">("organization");
 	let selectedTeamId = $state("");
-	let selectedWorkspaceId = $state("");
+	let selectedProjectId = $state("");
 	let maxMonthly = $state("");
 	let maxPerRequest = $state("");
 	let preferredStrategy = $state("balanced");
@@ -74,19 +74,19 @@
 	let teams = $derived(
 		Array.from(
 			new Map(
-				(data?.workspaces ?? [])
-					.filter((workspace) => workspace.teamId)
-					.map((workspace) => [
-						workspace.teamId!,
-						{ id: workspace.teamId!, name: workspace.teamName ?? "Team" },
+				(data?.projects ?? [])
+					.filter((project) => project.teamId)
+					.map((project) => [
+						project.teamId!,
+						{ id: project.teamId!, name: project.teamName ?? "Team" },
 					]),
 			).values(),
 		),
 	);
-	let scopedWorkspaces = $derived(
+	let scopedProjects = $derived(
 		scope === "team" && selectedTeamId
-			? (data?.workspaces ?? []).filter((workspace) => workspace.teamId === selectedTeamId)
-			: (data?.workspaces ?? []),
+			? (data?.projects ?? []).filter((project) => project.teamId === selectedTeamId)
+			: (data?.projects ?? []),
 	);
 
 	$effect(() => {
@@ -124,7 +124,7 @@
 				body: JSON.stringify({
 					scope,
 					...(scope === "team" ? { teamId: selectedTeamId } : {}),
-					...(scope === "workspace" ? { workspaceId: selectedWorkspaceId } : {}),
+					...(scope === "project" ? { projectId: selectedProjectId } : {}),
 					maxProjectedMonthlyUsd: maxMonthly === "" ? undefined : Number(maxMonthly),
 					maxCostPerRequestUsd: maxPerRequest === "" ? undefined : Number(maxPerRequest),
 					preferredStrategy,
@@ -188,34 +188,34 @@
 
 	<section class="card overflow-hidden">
 		<div class="card-header">
-			<h2 class="font-semibold text-slate-900 dark:text-white">Workspace economics</h2>
+			<h2 class="font-semibold text-slate-900 dark:text-white">Project economics</h2>
 		</div>
 		<div class="divide-y divide-slate-200 dark:divide-gray-800">
-			{#if !loading && (data?.workspaces.length ?? 0) === 0}
-				<p class="p-5 text-sm text-slate-500">No active workspaces yet.</p>
+			{#if !loading && (data?.projects.length ?? 0) === 0}
+				<p class="p-5 text-sm text-slate-500">No active projects yet.</p>
 			{/if}
-			{#each data?.workspaces ?? [] as workspace}
+			{#each data?.projects ?? [] as project}
 				<article class="space-y-3 p-5">
 					<div class="flex flex-wrap items-start justify-between gap-3">
 						<div>
-							<a class="font-semibold text-brand-600 hover:underline dark:text-brand-400" href={`/app/workspaces/${workspace.workspaceId}`}>{workspace.workspaceName}</a>
-							<p class="text-xs text-slate-500">{workspace.teamName ?? "Organization"} · {workspace.taskType}{#if workspace.owner?.label} · Owner: {workspace.owner.label}{/if}</p>
+							<a class="font-semibold text-brand-600 hover:underline dark:text-brand-400" href={`/app/projects/${project.projectId}`}>{project.projectName}</a>
+							<p class="text-xs text-slate-500">{project.teamName ?? "Organization"} · {project.taskType}{#if project.owner?.label} · Owner: {project.owner.label}{/if}</p>
 						</div>
 						<div class="text-right text-sm">
-							<p class="font-semibold text-slate-900 dark:text-white">{usd(workspace.projectedEconomics?.projectedMonthlyCostUsd)}/mo</p>
-							<p class="text-xs text-slate-500">{workspace.approvedModel?.modelName ?? "No approved model"}</p>
+							<p class="font-semibold text-slate-900 dark:text-white">{usd(project.projectedEconomics?.projectedMonthlyCostUsd)}/mo</p>
+							<p class="text-xs text-slate-500">{project.approvedModel?.modelName ?? "No approved model"}</p>
 						</div>
 					</div>
 					<div class="grid gap-2 text-xs text-slate-600 sm:grid-cols-3 dark:text-slate-400">
-						<p>Profile: {workspace.workloadProfile?.name ?? "Not configured"}</p>
-						<p>Observed: {usd(workspace.observedTestRunEconomics?.observedTestRunCostUsd, 6)}</p>
-						<p>Guardrail: {workspace.effectiveGuardrail ? `${workspace.effectiveGuardrail.scope} · ${workspace.effectiveGuardrail.preferredStrategy}` : "None"}</p>
+						<p>Profile: {project.workloadProfile?.name ?? "Not configured"}</p>
+						<p>Observed: {usd(project.observedTestRunEconomics?.observedTestRunCostUsd, 6)}</p>
+						<p>Guardrail: {project.effectiveGuardrail ? `${project.effectiveGuardrail.scope} · ${project.effectiveGuardrail.preferredStrategy}` : "None"}</p>
 					</div>
-					{#if workspace.optimizationAlternatives.length}
+					{#if project.optimizationAlternatives.length}
 						<div class="rounded-md bg-slate-50 p-3 dark:bg-gray-900">
 							<p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Requirement-compatible alternatives</p>
 							<div class="mt-2 flex flex-wrap gap-2">
-								{#each workspace.optimizationAlternatives as alternative}
+								{#each project.optimizationAlternatives as alternative}
 									<span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs dark:border-gray-700 dark:bg-gray-800">
 										{alternative.modelName} · {usd(alternative.projectedMonthlyCostUsd)}/mo
 									</span>
@@ -233,7 +233,7 @@
 			<div class="card-header"><h2 class="font-semibold text-slate-900 dark:text-white">Overlap signals</h2></div>
 			<div class="card-body space-y-3">
 				{#if !loading && (data?.consolidationSignals.length ?? 0) === 0}
-					<p class="text-sm text-slate-500">No cross-workspace overlap detected.</p>
+					<p class="text-sm text-slate-500">No cross-project overlap detected.</p>
 				{/if}
 				{#each data?.consolidationSignals ?? [] as signal}
 					<div class="rounded-lg border border-slate-200 p-3 dark:border-gray-700">
@@ -260,7 +260,7 @@
 								<select class="form-input mt-1 w-full" bind:value={scope}>
 									<option value="organization">Organization</option>
 									<option value="team">Team</option>
-									<option value="workspace">Workspace</option>
+									<option value="project">Project</option>
 								</select>
 							</label>
 							{#if scope === "team"}
@@ -270,11 +270,11 @@
 										{#each teams as team}<option value={team.id}>{team.name}</option>{/each}
 									</select>
 								</label>
-							{:else if scope === "workspace"}
-								<label class="text-sm">Workspace
-									<select class="form-input mt-1 w-full" bind:value={selectedWorkspaceId} required>
-										<option value="">Select workspace</option>
-										{#each scopedWorkspaces as workspace}<option value={workspace.workspaceId}>{workspace.workspaceName}</option>{/each}
+							{:else if scope === "project"}
+								<label class="text-sm">Project
+									<select class="form-input mt-1 w-full" bind:value={selectedProjectId} required>
+										<option value="">Select project</option>
+										{#each scopedProjects as project}<option value={project.projectId}>{project.projectName}</option>{/each}
 									</select>
 								</label>
 							{/if}

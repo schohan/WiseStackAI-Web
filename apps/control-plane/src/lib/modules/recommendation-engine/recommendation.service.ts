@@ -5,8 +5,8 @@ import { ModelRegistryRepository } from "../../features/model-registry/workflows
 import type { ProviderDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
 import { CostGuardrailService } from "../../features/finops/workflows/portfolio/cost-guardrail.service";
-import { PresetService } from "../presets/preset.service";
-import { PresetNotFoundError } from "../presets/preset.schema";
+import { ProjectService } from "../projects/project.service";
+import { ProjectNotFoundError } from "../projects/project.schema";
 import { RecommendationRepository } from "./recommendation.repository";
 import {
   type RecommendationSetDocument,
@@ -26,7 +26,7 @@ interface RecommendationContext {
 
 export class RecommendationService {
   private repo: RecommendationRepository;
-  private presetService: PresetService;
+  private projectService: ProjectService;
   private modelRepo: ModelRegistryRepository;
   private auditRepo: AuditLogRepository;
 
@@ -35,21 +35,21 @@ export class RecommendationService {
     private orgId: ObjectId,
   ) {
     this.repo = new RecommendationRepository(db, orgId);
-    this.presetService = new PresetService(db, orgId);
+    this.projectService = new ProjectService(db, orgId);
     this.modelRepo = new ModelRegistryRepository(db);
     this.auditRepo = new AuditLogRepository(db);
   }
 
   async getRecommendations(
-    presetId: ObjectId,
+    projectId: ObjectId,
     ctx: RecommendationContext,
   ): Promise<RecommendationSetDocument> {
-    const preset = await this.presetService.getPreset(presetId);
-    if (!preset) {
-      throw new PresetNotFoundError(presetId.toString());
+    const project = await this.projectService.getProject(projectId);
+    if (!project) {
+      throw new ProjectNotFoundError(projectId.toString());
     }
 
-    const matches = await this.presetService.matchPresetToModels(presetId);
+    const matches = await this.projectService.matchProjectToModels(projectId);
     const matchedObjectIds = matches
       .map((m) => m.modelId)
       .filter((id) => ObjectId.isValid(id))
@@ -71,8 +71,8 @@ export class RecommendationService {
 
     const workloadService = new WorkloadProfileService(this.db, this.orgId);
     const workloadProfile = await workloadService.getEffective({
-      teamId: preset.teamId?.toString(),
-      workspaceId: preset._id.toString(),
+      teamId: project.teamId?.toString(),
+      projectId: project._id.toString(),
     });
     if (workloadProfile) {
       await Promise.all(
@@ -82,17 +82,17 @@ export class RecommendationService {
       );
     }
     const result = generateRecommendations(
-      preset,
+      project,
       models,
       providerMap,
       workloadProfile,
     );
 
     const now = new Date();
-    const saved = await this.repo.upsertByPresetId(presetId, {
+    const saved = await this.repo.upsertByProjectId(projectId, {
       organizationId: this.orgId,
-      presetId,
-      presetName: preset.name,
+      projectId,
+      projectName: project.name,
       generatedAt: now,
       recommendations: result.recommendations,
       metadata: result.metadata,
@@ -108,8 +108,8 @@ export class RecommendationService {
         resourceType: "recommendationSet",
         resourceId: saved._id,
         after: {
-          presetId: presetId.toString(),
-          presetName: preset.name,
+          projectId: projectId.toString(),
+          projectName: project.name,
           tierCount: result.recommendations.length,
           modelsConsidered: result.metadata.totalModelsConsidered,
         },
@@ -121,14 +121,14 @@ export class RecommendationService {
   }
 
   async selectRecommendation(
-    presetId: ObjectId,
+    projectId: ObjectId,
     tier: RecommendationTier,
     ctx: RecommendationContext,
     guardrailOverrideReason?: string,
   ): Promise<RecommendationSetDocument> {
-    const existing = await this.repo.findByPresetId(presetId);
+    const existing = await this.repo.findByProjectId(projectId);
     if (!existing) {
-      throw new RecommendationSetNotFoundError(presetId.toString());
+      throw new RecommendationSetNotFoundError(projectId.toString());
     }
 
     const recommendation = existing.recommendations.find(
@@ -136,17 +136,17 @@ export class RecommendationService {
     );
     if (!recommendation) {
       throw new RecommendationSetNotFoundError(
-        `Tier "${tier}" not found in recommendation set for preset "${presetId}"`,
+        `Tier "${tier}" not found in recommendation set for project "${projectId}"`,
       );
     }
 
-    const preset = await this.presetService.getPreset(presetId);
-    if (!preset) {
-      throw new PresetNotFoundError(presetId.toString());
+    const project = await this.projectService.getProject(projectId);
+    if (!project) {
+      throw new ProjectNotFoundError(projectId.toString());
     }
     await new CostGuardrailService(this.db, this.orgId).enforceSelection({
-      teamId: preset.teamId?.toString(),
-      workspaceId: preset._id.toString(),
+      teamId: project.teamId?.toString(),
+      projectId: project._id.toString(),
       selectionType: "recommendation",
       resourceId: existing._id,
       modelId: recommendation.modelId,

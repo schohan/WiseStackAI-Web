@@ -238,7 +238,7 @@ describe("buildEvalSubmitPayload", () => {
     });
   });
 
-  it("sends the pinned workspace prompt version, and omits it when nothing is pinned", () => {
+  it("sends the pinned project prompt version, and omits it when nothing is pinned", () => {
     const benchmark = {
       _id: new ObjectId(),
       config: { metrics: ["accuracy"], runsPerSample: 1 },

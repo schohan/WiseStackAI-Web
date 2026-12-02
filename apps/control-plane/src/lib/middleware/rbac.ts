@@ -388,7 +388,7 @@ export async function getPermissionsForUserInOrg(
 }
 
 /**
- * Returns user IDs that have the superadmin role. Used to hide presets (and
+ * Returns user IDs that have the superadmin role. Used to hide projects (and
  * other resources) created by superadmins from non-superadmin users.
  */
 export async function getSuperadminUserIds(db: Db): Promise<ObjectId[]> {

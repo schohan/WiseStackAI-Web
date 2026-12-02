@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { requireDatasetAccess } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-access";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../lib/db-config";
 import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../../lib/middleware";
@@ -38,6 +39,8 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   const read = await requirePermission(db, session.user.id, orgId, "dataset.read");
   if (read instanceof Response) return read;
   if (!params.datasetId || !ObjectId.isValid(params.datasetId)) return json({ error: "Invalid dataset ID", code: "VALIDATION_ERROR" }, 400);
+  const datasetAccess = await requireDatasetAccess(db, orgId, session.user.id, params.datasetId);
+  if (datasetAccess) return datasetAccess;
   const versionParam = url.searchParams.get("version");
   const version = versionParam ? Number.parseInt(versionParam, 10) : undefined;
   if (version !== undefined && (!Number.isInteger(version) || version < 1)) {
@@ -68,6 +71,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   const update = await requirePermission(db, session.user.id, orgId, "dataset.update");
   if (update instanceof Response) return update;
   if (!params.datasetId || !ObjectId.isValid(params.datasetId)) return json({ error: "Invalid dataset ID", code: "VALIDATION_ERROR" }, 400);
+  const datasetAccess = await requireDatasetAccess(db, orgId, session.user.id, params.datasetId);
+  if (datasetAccess) return datasetAccess;
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;

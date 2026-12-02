@@ -11,7 +11,7 @@ import { SYSTEM_CONFIG_COLLECTION } from "../../../lib/modules/system-config/sys
 
 let db: Db;
 let orgId: ObjectId;
-let presetId: ObjectId;
+let projectId: ObjectId;
 const ctx = { headers: new Headers(), actorId: new ObjectId() };
 
 beforeAll(async () => {
@@ -25,7 +25,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await clearTestDb();
   orgId = new ObjectId();
-  presetId = new ObjectId();
+  projectId = new ObjectId();
   await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
     key: "enableQuickCompare",
     value: { mode: "all", tenantIds: [] },
@@ -50,7 +50,7 @@ function match(prompt: string) {
     _id: new ObjectId(),
     organizationId: orgId,
     teamId: null,
-    presetId,
+    projectId,
     createdBy: ctx.actorId,
     categoryId: "chat",
     prompt,
@@ -73,15 +73,15 @@ describe("Quick Compare archive and delete", () => {
     const service = new QuickCompareService(db, orgId);
 
     await service.setArchived(hidden._id, true, ctx);
-    const active = await service.listByPreset(presetId);
+    const active = await service.listByProject(projectId);
     expect(active.map((row) => row._id.toString())).toEqual([kept._id.toString()]);
 
-    const archived = await service.listByPreset(presetId, { archived: true });
+    const archived = await service.listByProject(projectId, { archived: true });
     expect(archived.map((row) => row._id.toString())).toEqual([hidden._id.toString()]);
     expect(archived[0]?.archivedAt).toBeInstanceOf(Date);
 
     await service.setArchived(hidden._id, false, ctx);
-    const restored = await service.listByPreset(presetId);
+    const restored = await service.listByProject(projectId);
     expect(restored.map((row) => row.prompt).sort()).toEqual(["archive me", "keep me"]);
   });
 

@@ -35,7 +35,7 @@ describe("datasets that fit a scenario", () => {
   });
 });
 
-describe("one scenario catalog for workspaces and the model step", () => {
+describe("one scenario catalog for projects and the model step", () => {
 	it("links every scenario to a real model-step category and task", () => {
 		for (const scenario of BENCHMARK_SCENARIO_SEEDS) {
 			if (!scenario.discovery) continue;

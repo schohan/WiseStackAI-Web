@@ -6,7 +6,7 @@ import {
   DEFAULT_SETTINGS,
   ORGANIZATIONS_COLLECTION,
 } from "../../modules/organization/organization.schema";
-import { PresetRepository } from "../../modules/presets/preset.repository";
+import { ProjectRepository } from "../../modules/projects/project.repository";
 import { BillingRepository } from "../billing/workflows/accounts/billing.repository";
 import { BillingService } from "../billing/workflows/accounts/billing.service";
 import { estimateQuickCompareCredits } from "../billing/workflows/accounts/credit-costs";
@@ -115,7 +115,7 @@ export type ExampleRunResult =
 interface PlatformHome {
   orgId: ObjectId;
   teamId: ObjectId;
-  workspaceId: ObjectId;
+  projectId: ObjectId;
 }
 
 const ACTIVE: ShowcaseStatus[] = ["queued", "running"];
@@ -416,9 +416,9 @@ export class ExampleShowcaseService {
     );
   }
 
-  async startWorkspaceRun(input: {
+  async startProjectRun(input: {
     orgId: ObjectId;
-    workspaceId: ObjectId;
+    projectId: ObjectId;
     teamId: string;
     kind: string;
     scenarioId: string;
@@ -450,7 +450,7 @@ export class ExampleShowcaseService {
       });
       const modelIds = await this.availableStagedModels(setup?.modelIds ?? []);
       const draft = await benchmarks.createBenchmark({
-        draft: true, teamId: input.teamId, presetId: input.workspaceId.toString(),
+        draft: true, teamId: input.teamId, projectId: input.projectId.toString(),
         name: spec.title, description: spec.description, scenarioId: spec.scenarioId,
         modelIds, shortlistedModelIds: modelIds,
       }, input.actor);
@@ -489,7 +489,7 @@ export class ExampleShowcaseService {
       const dataset = await datasets.ensureExampleSlice(
         {
           sampleId: spec.sliceSampleId!,
-          teamId: input.teamId,
+          projectId: input.projectId.toString(),
           name: `${spec.title} — example`,
           description: spec.description,
           rows,
@@ -499,7 +499,7 @@ export class ExampleShowcaseService {
       const created = await this.createBenchmarkRun({
         orgId: input.orgId,
         teamId: input.teamId,
-        workspaceId: input.workspaceId.toString(),
+        projectId: input.projectId.toString(),
         name: spec.title,
         description: spec.description,
         scenarioId: spec.scenarioId,
@@ -519,7 +519,7 @@ export class ExampleShowcaseService {
     });
     const created = await matcher.createAndRun(
       {
-        presetId: input.workspaceId.toString(),
+        projectId: input.projectId.toString(),
         teamId: input.teamId,
         categoryId: spec.categoryId,
         prompt: doc.setup.prompt ?? "",
@@ -535,7 +535,7 @@ export class ExampleShowcaseService {
   private async copyExample(
     input: {
       orgId: ObjectId;
-      workspaceId: ObjectId;
+      projectId: ObjectId;
       teamId: string;
       actor: ExampleActor;
     },
@@ -558,7 +558,7 @@ export class ExampleShowcaseService {
       });
       const created = await matcher.recordExampleCopy(
         {
-          presetId: input.workspaceId.toString(),
+          projectId: input.projectId.toString(),
           teamId: input.teamId,
           categoryId: spec.categoryId,
           prompt,
@@ -583,7 +583,7 @@ export class ExampleShowcaseService {
     const dataset = await this.createOwnedExampleDataset(
       input.orgId,
       {
-        teamId: input.teamId,
+        projectId: input.projectId.toString(),
         title: spec.title,
         description: spec.description,
         rows,
@@ -593,7 +593,7 @@ export class ExampleShowcaseService {
     const created = await this.createBenchmarkRun({
       orgId: input.orgId,
       teamId: input.teamId,
-      workspaceId: input.workspaceId.toString(),
+      projectId: input.projectId.toString(),
       name: spec.title,
       description: spec.description,
       scenarioId: spec.scenarioId,
@@ -619,7 +619,7 @@ export class ExampleShowcaseService {
   private async createOwnedExampleDataset(
     orgId: ObjectId,
     input: {
-      teamId: string;
+      projectId: string;
       title: string;
       description: string;
       rows: GoldenDatasetSample[];
@@ -633,8 +633,7 @@ export class ExampleShowcaseService {
       try {
         return await datasets.createDataset(
           {
-            scope: "team",
-            teamId: input.teamId,
+            projectId: input.projectId,
             name,
             description: input.description,
             format: "json",
@@ -919,7 +918,7 @@ export class ExampleShowcaseService {
     const dataset = await new GoldenDatasetService(this.db, home.orgId).ensureExampleSlice(
       {
         sampleId: spec.sliceSampleId!,
-        teamId: home.teamId.toString(),
+        projectId: home.projectId.toString(),
         name: `${spec.title} — example`,
         description: spec.description,
         rows,
@@ -929,7 +928,7 @@ export class ExampleShowcaseService {
     const created = await this.createBenchmarkRun({
       orgId: home.orgId,
       teamId: home.teamId.toString(),
-      workspaceId: home.workspaceId.toString(),
+      projectId: home.projectId.toString(),
       name: spec.title,
       description: spec.description,
       scenarioId: spec.scenarioId,
@@ -975,7 +974,7 @@ export class ExampleShowcaseService {
     });
     const created = await matcher.createAndRun(
       {
-        presetId: home.workspaceId.toString(),
+        projectId: home.projectId.toString(),
         teamId: home.teamId.toString(),
         categoryId: spec.categoryId,
         prompt: prompt.prompt,
@@ -1012,7 +1011,7 @@ export class ExampleShowcaseService {
   private async createBenchmarkRun(input: {
     orgId: ObjectId;
     teamId: string;
-    workspaceId: string;
+    projectId: string;
     name: string;
     description: string;
     scenarioId: string;
@@ -1038,7 +1037,7 @@ export class ExampleShowcaseService {
       {
         draft: true,
         teamId: input.teamId,
-        presetId: input.workspaceId,
+        projectId: input.projectId,
         name: input.name,
         description: input.description,
         scenarioId: input.scenarioId,
@@ -1150,22 +1149,21 @@ export class ExampleShowcaseService {
     }
     if (!team) throw new ExampleMockModeError("The examples team could not be created.");
 
-    const presets = new PresetRepository(this.db, orgId);
-    const existing = (await presets.findByOrg()).find(
-      (preset) => preset.presetKind === "workspace" && preset.name === "Examples",
+    const projects = new ProjectRepository(this.db, orgId);
+    const existing = (await projects.findByOrg()).find(
+      (project) => project.name === "Examples",
     );
-    const workspace =
+    const project =
       existing ??
-      (await presets.create(
+      (await projects.create(
         {
-          presetKind: "workspace",
           name: "Examples",
           teamId: team._id.toString(),
           description: "Shared example runs",
         },
         actor.actorId,
       ));
-    return { orgId, teamId: team._id as ObjectId, workspaceId: workspace._id };
+    return { orgId, teamId: team._id as ObjectId, projectId: project._id };
   }
 
   private async deletePlatformRuns(orgId: ObjectId): Promise<void> {

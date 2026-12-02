@@ -1,9 +1,8 @@
-/** Safe return paths when leaving a flow to manage library assets (datasets, etc.). */
+/** Safe return paths when leaving a flow to manage a project's datasets. */
 
 const ALLOWED_RETURN_PREFIXES = [
 	"/app/benchmarks",
-	"/app/workspaces",
-	"/app/datasets",
+	"/app/projects",
 	"/app/find",
 ];
 
@@ -26,7 +25,7 @@ export function sanitizeReturnTo(raw: string | null | undefined): string | null 
 
 /** Current path + search, for use as returnTo when navigating away in the browser. */
 export function currentReturnPath(): string {
-	if (typeof window === "undefined") return "/app/workspaces";
+	if (typeof window === "undefined") return "/app/projects";
 	return window.location.pathname + window.location.search;
 }
 
@@ -44,14 +43,14 @@ export function appendQueryParam(path: string, key: string, value: string): stri
 
 export type DatasetsView = "upload" | "samples";
 
+/** The project's datasets page, with a way back to the flow that opened it. */
 export function buildDatasetsHref(options: {
+	projectId: string;
 	returnTo: string;
 	view?: DatasetsView;
-	teamId?: string;
 }): string {
 	const params = new URLSearchParams();
 	params.set("returnTo", encodeReturnTo(options.returnTo));
 	if (options.view) params.set("view", options.view);
-	if (options.teamId) params.set("teamId", options.teamId);
-	return `/app/datasets?${params.toString()}`;
+	return `/app/projects/${options.projectId}/datasets?${params.toString()}`;
 }

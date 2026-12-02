@@ -559,7 +559,7 @@
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- Logged in; `FEATURE_GOLDEN_SYNTHESIS` enabled (or non-production); Datasets page `/app/datasets`.
+- Logged in; `FEATURE_GOLDEN_SYNTHESIS` enabled (or non-production); a project's Datasets tab `/app/projects/:id/datasets`.
 - Org has credits if commit will deduct.
 
 **Steps**

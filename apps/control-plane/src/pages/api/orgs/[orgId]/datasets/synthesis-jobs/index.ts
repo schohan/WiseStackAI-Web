@@ -6,8 +6,8 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
-  resolveTeamIdForRequest,
 } from "../../../../../../lib/middleware";
+import { requireProjectAccess } from "../../../../../../lib/modules/projects/project-access";
 import { SynthesisJobInvalidStateError, parseSynthesisOptions } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { GoldenSynthesisService } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
 import { GoldenSynthesisJobRepository } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository";
@@ -31,27 +31,18 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   const permCheck = await requirePermission(db, session.user.id, orgId, "dataset.read");
   if (permCheck instanceof Response) return permCheck;
 
-  const benchmarkId = url.searchParams.get("benchmarkId");
-  if (benchmarkId !== null && !ObjectId.isValid(benchmarkId)) {
-    return jsonResponse({ error: "A valid benchmark ID is required" }, 400);
-  }
-
-  const teamId = await resolveTeamIdForRequest(
-    db, request, orgId, session.user.id, url.searchParams.get("teamId"),
-  );
-  if (teamId instanceof Response) return teamId;
+  const project = await requireProjectAccess(db, orgId, session.user.id, url.searchParams.get("projectId"));
+  if (project instanceof Response) return project;
 
   try {
     const jobs = await new GoldenSynthesisJobRepository(db, orgId).listDrafts(
-      benchmarkId ? new ObjectId(benchmarkId) : null,
+      project._id,
       new ObjectId(session.user.id),
-      teamId,
     );
     return jsonResponse({
       jobs: jobs.map((job) => ({
         jobId: job._id.toString(),
         datasetName: job.datasetName,
-        datasetScope: job.datasetScope,
         status: job.status,
       })),
     });
@@ -85,10 +76,6 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   const mode =
     body.mode === "from_documents" || body.mode === "from_images" ? body.mode : "from_contexts";
-  const scope =
-    body.scope === "org" || body.scope === "team" || body.scope === "benchmark"
-      ? body.scope
-      : "team";
 
   // Pre-filled images join an existing dataset, so they take its name.
   const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -96,13 +83,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     return jsonResponse({ error: "name is required", code: "VALIDATION_ERROR" }, 400);
   }
 
-  const bodyTeamId =
-    typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
-  const teamIdResult =
-    scope === "org" || mode === "from_images"
-      ? null
-      : await resolveTeamIdForRequest(db, request, orgId, session.user.id, bodyTeamId);
-  if (teamIdResult instanceof Response) return teamIdResult;
+  const project = await requireProjectAccess(db, orgId, session.user.id, body.projectId);
+  if (project instanceof Response) return project;
 
   try {
     const service = new GoldenSynthesisService(db, orgId);
@@ -113,11 +95,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         name,
         description:
           typeof body.description === "string" ? body.description.trim() : undefined,
-        scope,
-        teamId: teamIdResult ? teamIdResult.toString() : null,
-        presetId: typeof body.presetId === "string" ? body.presetId : undefined,
-        benchmarkId: typeof body.benchmarkId === "string" ? body.benchmarkId : undefined,
-        projectId: typeof body.projectId === "string" ? body.projectId : undefined,
+        teamId: project.teamId?.toString() ?? null,
+        projectId: project._id.toString(),
         contexts: Array.isArray(body.contexts)
           ? (body.contexts as unknown[]).map((ctx) =>
               Array.isArray(ctx) ? ctx.map(String) : [],

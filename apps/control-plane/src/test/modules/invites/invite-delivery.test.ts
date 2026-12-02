@@ -130,7 +130,7 @@ describe("decision emails", () => {
       eventType: "benchmark.decision.proposed",
       title: "Model decision awaiting approval",
       message: "GPT X was proposed for Support bot.",
-      href: "/app/workspaces/w1/decide",
+      href: "/app/projects/w1/decide",
       severity: "warning",
       data: {},
       recipients: [admin, muted, approver],
@@ -138,7 +138,7 @@ describe("decision emails", () => {
     });
     expect(sent.map((m) => m.to).sort()).toEqual(["ada@acme.test", "approver@acme.test"]);
     expect(sent[0].subject).toBe("Model decision awaiting approval");
-    expect(sent[0].html).toContain("/app/workspaces/w1/decide");
+    expect(sent[0].html).toContain("/app/projects/w1/decide");
     // In-app still reached the email-muted member: the channels are muted separately.
     expect(await db.collection("notifications").countDocuments({ userId: muted })).toBe(1);
   });

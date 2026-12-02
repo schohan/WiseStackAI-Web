@@ -10,7 +10,7 @@ import { seed004BillingTiers } from "../../db/seeds/004-billing-tiers.js";
 import { seed006SuperadminDefaultOrg } from "../../db/seeds/006-superadmin-default-org.js";
 import { seed014BenchmarkScenarios } from "../../db/seeds/014-benchmark-scenarios.js";
 import { seed016RbacSync } from "../../db/seeds/016-rbac-sync.js";
-import { seed017PresetUpdateMemberRoles } from "../../db/seeds/017-preset-update-member-roles.js";
+import { seed017ProjectUpdateMemberRoles } from "../../db/seeds/017-preset-update-member-roles.js";
 import { seed022BackfillBillingAccounts } from "../../db/seeds/022-backfill-billing-accounts.js";
 import { seed023BenchmarkApproveRbac } from "../../db/seeds/023-benchmark-approve-rbac.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema.js";
@@ -96,7 +96,7 @@ const ALL_SEEDS: Seed[] = [
   seed006SuperadminDefaultOrg,
   seed014BenchmarkScenarios,
   seed016RbacSync,
-  seed017PresetUpdateMemberRoles,
+  seed017ProjectUpdateMemberRoles,
   seed022BackfillBillingAccounts,
   seed023BenchmarkApproveRbac,
 ];

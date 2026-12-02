@@ -11,7 +11,7 @@ import { BenchmarkService } from "../../../../../../lib/features/benchmarks/work
 import { BenchmarkNotFoundError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import { BenchmarkApproveModelError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
 import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
-import { PresetDatasetTeamMismatchError } from "../../../../../../lib/modules/presets/preset.schema";
+import { DatasetNotInProjectError } from "../../../../../../lib/modules/projects/project.schema";
 
 export const prerender = false;
 
@@ -95,7 +95,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     }
     if (
       err instanceof BenchmarkApproveModelError ||
-      err instanceof PresetDatasetTeamMismatchError
+      err instanceof DatasetNotInProjectError
     ) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }

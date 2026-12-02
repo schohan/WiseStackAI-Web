@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
-	import { listWorkspaces } from "../../lib/find/workspace-api";
+	import { listProjects } from "../../lib/find/project-api";
 	import { listBenchmarkScenarios } from "../../lib/find/scenario-api";
-	import type { ScenarioWorkspace } from "../../lib/find";
+	import type { Project } from "../../lib/find";
 	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
 
 	interface Props {
@@ -17,15 +17,15 @@
 	let { orgId, activeTeamId, collectionId, collectionName, open, onclose }: Props = $props();
 
 	let dialog = $state<HTMLDialogElement>();
-	let workspaces = $state<ScenarioWorkspace[]>([]);
+	let projects = $state<Project[]>([]);
 	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
 	let loading = $state(false);
 	let error = $state<string | null>(null);
 	let loadedFor = $state<string | null>(null);
 
-	const activeWorkspaces = $derived(
-		workspaces
-			.filter((workspace) => workspace.status !== "archived")
+	const activeProjects = $derived(
+		projects
+			.filter((project) => project.status !== "archived")
 			.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
 	);
 
@@ -33,29 +33,29 @@
 		return id ? (scenarios.find((scenario) => scenario.id === id)?.title ?? null) : null;
 	}
 
-	function benchmarkHref(workspaceId: string): string {
-		return FIND_ROUTES.workspaceBenchmarkNew(workspaceId, { collectionId });
+	function benchmarkHref(projectId: string): string {
+		return FIND_ROUTES.projectBenchmarkNew(projectId, { collectionId });
 	}
 
-	const newWorkspaceHref = $derived(`/app/workspaces/new?${new URLSearchParams({ collectionId })}`);
+	const newProjectHref = $derived(`/app/projects/new?${new URLSearchParams({ collectionId })}`);
 
 	async function load() {
 		if (!activeTeamId) {
-			error = "Choose a team first to see its workspaces.";
+			error = "Choose a team first to see its projects.";
 			return;
 		}
 		loading = true;
 		error = null;
 		try {
 			const [list, catalog] = await Promise.all([
-				listWorkspaces(orgId, activeTeamId),
+				listProjects(orgId, activeTeamId),
 				listBenchmarkScenarios(orgId).catch(() => []),
 			]);
-			workspaces = list;
+			projects = list;
 			scenarios = catalog;
 			loadedFor = activeTeamId;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not load workspaces";
+			error = err instanceof Error ? err.message : "Could not load projects";
 		} finally {
 			loading = false;
 		}
@@ -83,28 +83,28 @@
 			Benchmark “{collectionName}”
 		</h2>
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-			Benchmarks live in a workspace, which keeps the prompt, results and approval together. Pick one and the
+			Benchmarks live in a project, which keeps the prompt, results and approval together. Pick one and the
 			collection's models are added to a new benchmark there.
 		</p>
 
 		<div class="mt-4 max-h-80 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-700">
 			{#if loading}
-				<p class="p-4 text-sm text-slate-500 dark:text-slate-400">Loading workspaces…</p>
+				<p class="p-4 text-sm text-slate-500 dark:text-slate-400">Loading projects…</p>
 			{:else if error}
 				<p class="p-4 text-sm text-danger" role="alert">{error}</p>
-			{:else if activeWorkspaces.length === 0}
-				<p class="p-4 text-sm text-slate-600 dark:text-slate-400">No workspaces in this team yet.</p>
+			{:else if activeProjects.length === 0}
+				<p class="p-4 text-sm text-slate-600 dark:text-slate-400">No projects in this team yet.</p>
 			{:else}
 				<ul class="divide-y divide-slate-100 dark:divide-gray-800">
-					{#each activeWorkspaces as workspace (workspace._id)}
+					{#each activeProjects as project (project._id)}
 						<li>
 							<a
 								class="block px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/60"
-								href={benchmarkHref(workspace._id)}
+								href={benchmarkHref(project._id)}
 							>
-								<span class="block text-sm font-medium text-slate-900 dark:text-white">{workspace.name}</span>
+								<span class="block text-sm font-medium text-slate-900 dark:text-white">{project.name}</span>
 								<span class="block text-xs text-slate-500 dark:text-slate-400">
-									{scenarioTitle(workspace.scenarioId) ?? "No scenario"}
+									{scenarioTitle(project.scenarioId) ?? "No scenario"}
 								</span>
 							</a>
 						</li>
@@ -114,7 +114,7 @@
 		</div>
 
 		<div class="mt-5 flex items-center justify-between gap-3">
-			<a class="btn btn--secondary text-sm" href={newWorkspaceHref}>New workspace</a>
+			<a class="btn btn--secondary text-sm" href={newProjectHref}>New project</a>
 			<button type="button" class="btn btn--ghost text-sm" onclick={() => dialog?.close()}>Cancel</button>
 		</div>
 	</div>

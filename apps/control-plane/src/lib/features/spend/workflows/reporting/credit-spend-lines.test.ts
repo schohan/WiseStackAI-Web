@@ -35,7 +35,6 @@ describe("credit spend lines", () => {
       activityId: "eval-1",
       teamId,
       projectId: null,
-      workspaceId: null,
       models: buildEqualModelLines(-12, [
         {
           modelId: "m1",

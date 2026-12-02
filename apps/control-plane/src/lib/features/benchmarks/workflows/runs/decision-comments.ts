@@ -278,17 +278,17 @@ export class DecisionCommentService {
     if (mentions.length === 0) return;
     try {
       const author = (await this.names([authorId]))[authorId.toString()] ?? "Someone";
-      const where = decision.kind === "decision" ? decision.recommendations?.presetName ?? decision.name : decision.name;
+      const where = decision.kind === "decision" ? decision.recommendations?.projectName ?? decision.name : decision.name;
       await new NotificationService(this.db, this.orgId).publish({
         eventType: "decision.comment.mentioned",
         title: "You were mentioned on a model decision",
         message: `${author} mentioned you in a comment on ${where}.`,
         severity: "info",
         recipients: mentions,
-        href: decision.presetId
+        href: decision.projectId
           ? decision.kind === "decision"
-            ? `/app/workspaces/${decision.presetId}/decide`
-            : `/app/workspaces/${decision.presetId}/benchmark/${decision._id}`
+            ? `/app/projects/${decision.projectId}/decide`
+            : `/app/projects/${decision.projectId}/benchmark/${decision._id}`
           : `/app/benchmarks/${decision._id}`,
         data: { benchmarkId: decision._id.toString(), commentId: comment._id.toString() },
         webhookIdempotencyKey: `decision-comment:${comment._id}:${comment.updatedAt.getTime()}`,

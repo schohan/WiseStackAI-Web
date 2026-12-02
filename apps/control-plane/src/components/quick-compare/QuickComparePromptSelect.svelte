@@ -5,13 +5,13 @@
 		getPromptTemplate,
 		listPromptTemplates,
 		promptPreview,
-		promptSharingWord,
+		promptTimeAgo,
 		type PromptTemplateRecord,
 	} from "../../lib/prompt-template-api";
 
 	interface Props {
 		orgId: string;
-		workspaceId: string;
+		projectId: string;
 		disabled?: boolean;
 		text: string;
 		templateId?: string | null;
@@ -24,7 +24,7 @@
 
 	let {
 		orgId,
-		workspaceId,
+		projectId,
 		disabled = false,
 		text,
 		templateId = null,
@@ -37,7 +37,7 @@
 
 	let canRead = $state(false);
 	let canCreate = $state(false);
-	type PromptTab = "search" | "in" | "shared";
+	type PromptTab = "search" | "in";
 
 	let query = $state("");
 	let appliedQuery = $state("");
@@ -45,17 +45,13 @@
 	let phase = $state<"loading" | "ready">("loading");
 	let error = $state<string | null>(null);
 	let selectError = $state<string | null>(null);
-	let teamDirectoryError = $state(false);
 	let inItems = $state<PromptTemplateRecord[]>([]);
 	let inTotal = $state(0);
-	let sharedItems = $state<PromptTemplateRecord[]>([]);
-	let sharedTotal = $state(0);
 	let searchItems = $state<PromptTemplateRecord[]>([]);
 	let searchTotal = $state(0);
 	let searchPhase = $state<"idle" | "loading" | "ready">("idle");
 	let searchError = $state<string | null>(null);
 	let inMoreState = $state<"idle" | "loading" | "error">("idle");
-	let sharedMoreState = $state<"idle" | "loading" | "error">("idle");
 	let searchMoreState = $state<"idle" | "loading" | "error">("idle");
 	let searchInput = $state<HTMLInputElement | null>(null);
 	let pending = $state<PromptTemplateRecord | null>(null);
@@ -66,10 +62,7 @@
 	const edited = $derived(Boolean(templateId) && text.trim() !== (baseline ?? "").trim());
 	const searchQuery = $derived(appliedQuery.trim());
 	const createHref = $derived(
-		FIND_ROUTES.promptNew({
-			presetId: workspaceId,
-			returnTo: FIND_ROUTES.workspaceQuickCompareNew(workspaceId),
-		}),
+		FIND_ROUTES.promptNew(projectId, { returnTo: FIND_ROUTES.projectQuickCompareNew(projectId) }),
 	);
 
 	$effect(() => {
@@ -134,9 +127,9 @@
 				});
 			return;
 		}
-		if (!quickComparePromptReturnPath(workspaceId, window.location.pathname)) return;
+		if (!quickComparePromptReturnPath(projectId, window.location.pathname)) return;
 		try {
-			const draft = sessionStorage.getItem(quickComparePromptDraftKey(workspaceId));
+			const draft = sessionStorage.getItem(quickComparePromptDraftKey(projectId));
 			if (draft && !text.trim()) ondraft(draft);
 		} catch {
 			/* storage unavailable */
@@ -148,19 +141,11 @@
 		phase = "loading";
 		error = null;
 		inMoreState = "idle";
-		sharedMoreState = "idle";
 		try {
-			const base = { limit: 20, offset: 0 };
-			const [local, shared] = await Promise.all([
-				listPromptTemplates(orgId, { ...base, presetId: workspaceId }),
-				listPromptTemplates(orgId, { ...base, excludePresetId: workspaceId }),
-			]);
+			const local = await listPromptTemplates(orgId, { projectId, limit: 20, offset: 0 });
 			if (seq !== groupSeq) return;
 			inItems = local.items;
 			inTotal = local.total;
-			sharedItems = shared.items;
-			sharedTotal = shared.total;
-			teamDirectoryError = local.teamDirectoryError || shared.teamDirectoryError;
 			phase = "ready";
 		} catch {
 			if (seq !== groupSeq) return;
@@ -175,11 +160,10 @@
 		searchError = null;
 		searchMoreState = "idle";
 		try {
-			const page = await listPromptTemplates(orgId, { q, limit: 20, offset: 0 });
+			const page = await listPromptTemplates(orgId, { projectId, q, limit: 20, offset: 0 });
 			if (seq !== searchSeq) return;
 			searchItems = page.items;
 			searchTotal = page.total;
-			if (page.teamDirectoryError) teamDirectoryError = true;
 			searchPhase = "ready";
 		} catch {
 			if (seq !== searchSeq) return;
@@ -188,30 +172,22 @@
 		}
 	}
 
-	async function showMore(group: "in" | "shared" | "search") {
+	async function showMore(group: "in" | "search") {
 		const seq = group === "search" ? searchSeq : groupSeq;
 		if (group === "in") inMoreState = "loading";
-		else if (group === "shared") sharedMoreState = "loading";
 		else searchMoreState = "loading";
 		try {
 			const page = await listPromptTemplates(orgId, {
+				projectId,
 				limit: 20,
-				offset: group === "in" ? inItems.length : group === "shared" ? sharedItems.length : searchItems.length,
-				...(group === "search"
-					? { q: searchQuery }
-					: group === "in"
-						? { presetId: workspaceId }
-						: { excludePresetId: workspaceId }),
+				offset: group === "in" ? inItems.length : searchItems.length,
+				...(group === "search" ? { q: searchQuery } : {}),
 			});
 			if ((group === "search" ? searchSeq : groupSeq) !== seq) return;
 			if (group === "in") {
 				inItems = [...inItems, ...page.items];
 				inTotal = page.total;
 				inMoreState = "idle";
-			} else if (group === "shared") {
-				sharedItems = [...sharedItems, ...page.items];
-				sharedTotal = page.total;
-				sharedMoreState = "idle";
 			} else {
 				searchItems = [...searchItems, ...page.items];
 				searchTotal = page.total;
@@ -220,7 +196,6 @@
 		} catch {
 			if ((group === "search" ? searchSeq : groupSeq) !== seq) return;
 			if (group === "in") inMoreState = "error";
-			else if (group === "shared") sharedMoreState = "error";
 			else searchMoreState = "error";
 		}
 	}
@@ -231,7 +206,7 @@
 	}
 
 	function onTabKeydown(event: KeyboardEvent) {
-		const order: PromptTab[] = ["search", "in", "shared"];
+		const order: PromptTab[] = ["search", "in"];
 		const index = order.indexOf(tab);
 		if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
 		event.preventDefault();
@@ -258,7 +233,7 @@
 
 	function clearDraft() {
 		try {
-			sessionStorage.removeItem(quickComparePromptDraftKey(workspaceId));
+			sessionStorage.removeItem(quickComparePromptDraftKey(projectId));
 		} catch {
 			/* storage unavailable */
 		}
@@ -267,8 +242,8 @@
 	function stashDraft() {
 		try {
 			const draft = text.trim();
-			if (draft) sessionStorage.setItem(quickComparePromptDraftKey(workspaceId), text);
-			else sessionStorage.removeItem(quickComparePromptDraftKey(workspaceId));
+			if (draft) sessionStorage.setItem(quickComparePromptDraftKey(projectId), text);
+			else sessionStorage.removeItem(quickComparePromptDraftKey(projectId));
 		} catch {
 			/* storage unavailable */
 		}
@@ -281,7 +256,7 @@
 	}
 </script>
 
-{#snippet promptRow(item: PromptTemplateRecord, linkName: boolean)}
+{#snippet promptRow(item: PromptTemplateRecord)}
 	<button
 		type="button"
 		class="data-row data-row--3"
@@ -289,13 +264,13 @@
 		aria-pressed={templateId === item.id}
 		onclick={() => choose(item)}
 	>
-		<span class={linkName ? "data-row-link" : "data-row-title"} title={item.name}>{item.name}</span>
+		<span class="data-row-link" title={item.name}>{item.name}</span>
 		<span class="data-row-preview">{promptPreview(item)}</span>
-		<span class="data-row-note">{promptSharingWord(item)}</span>
+		<span class="data-row-note">{promptTimeAgo(item.updatedAt)}</span>
 	</button>
 {/snippet}
 
-{#snippet moreButton(group: "in" | "shared" | "search", shown: number, total: number, state: "idle" | "loading" | "error")}
+{#snippet moreButton(group: "in" | "search", shown: number, total: number, state: "idle" | "loading" | "error")}
 	{#if shown < total || state === "error"}
 		<div class="card-footer">
 			<button
@@ -312,11 +287,10 @@
 
 {#snippet promptList(
 	items: PromptTemplateRecord[],
-	group: "in" | "shared" | "search",
+	group: "in" | "search",
 	total: number,
 	state: "idle" | "loading" | "error",
 	emptyText: string,
-	linkNames: boolean,
 )}
 	{#if items.length === 0}
 		<div class="card-body">
@@ -325,7 +299,7 @@
 	{:else}
 		<div class="max-h-64 overflow-y-auto">
 			{#each items as item (item.id)}
-				{@render promptRow(item, linkNames || item.presetId === workspaceId)}
+				{@render promptRow(item)}
 			{/each}
 		</div>
 		{@render moreButton(group, items.length, total, state)}
@@ -343,11 +317,6 @@
 			{/if}
 		</div>
 
-		{#if teamDirectoryError}
-			<div class="card card-body" role="alert">
-				<p class="text-sm text-slate-700 dark:text-slate-200">Couldn't load team prompts.</p>
-			</div>
-		{/if}
 		{#if selectError}
 			<div class="card card-body" role="alert">
 				<p class="text-sm text-slate-700 dark:text-slate-200">{selectError}</p>
@@ -391,24 +360,9 @@
 					tabindex={tab === "in" ? 0 : -1}
 					onclick={() => selectTab("in")}
 				>
-					In this workspace
+					In this project
 					{#if phase === "ready"}
 						<span class="badge badge--neutral">{inTotal}</span>
-					{/if}
-				</button>
-				<button
-					type="button"
-					class="tab"
-					role="tab"
-					id="matcher-prompt-tab-shared"
-					aria-selected={tab === "shared"}
-					aria-controls="matcher-prompt-panel-shared"
-					tabindex={tab === "shared" ? 0 : -1}
-					onclick={() => selectTab("shared")}
-				>
-					Shared with you
-					{#if phase === "ready"}
-						<span class="badge badge--neutral">{sharedTotal}</span>
 					{/if}
 				</button>
 			</div>
@@ -441,13 +395,13 @@
 					{#if searchQuery && searchPhase === "ready" && !searchError && searchItems.length > 0}
 						<div class="max-h-64 overflow-y-auto border-t border-slate-200 dark:border-gray-700">
 							{#each searchItems as item (item.id)}
-								{@render promptRow(item, item.presetId === workspaceId)}
+								{@render promptRow(item)}
 							{/each}
 						</div>
 						{@render moreButton("search", searchItems.length, searchTotal, searchMoreState)}
 					{/if}
 				</div>
-			{:else if tab === "in"}
+			{:else}
 				<div id="matcher-prompt-panel-in" role="tabpanel" aria-labelledby="matcher-prompt-tab-in">
 					{#if phase === "loading"}
 						<div class="card-body">
@@ -464,30 +418,7 @@
 							"in",
 							inTotal,
 							inMoreState,
-							"Nothing saved in this workspace yet.",
-							true,
-						)}
-					{/if}
-				</div>
-			{:else}
-				<div id="matcher-prompt-panel-shared" role="tabpanel" aria-labelledby="matcher-prompt-tab-shared">
-					{#if phase === "loading"}
-						<div class="card-body">
-							<p class="text-sm text-slate-500">Loading prompts…</p>
-						</div>
-					{:else if error}
-						<div class="card-body flex flex-wrap items-center gap-3" role="alert">
-							<p class="text-sm text-slate-700 dark:text-slate-200">{error}</p>
-							<button type="button" class="btn btn--secondary min-h-11" onclick={() => loadGroups()}>Retry</button>
-						</div>
-					{:else}
-						{@render promptList(
-							sharedItems,
-							"shared",
-							sharedTotal,
-							sharedMoreState,
-							"Nothing shared with you yet.",
-							false,
+							"Nothing saved in this project yet.",
 						)}
 					{/if}
 				</div>

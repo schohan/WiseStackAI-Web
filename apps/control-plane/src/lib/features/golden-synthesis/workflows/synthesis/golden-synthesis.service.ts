@@ -192,10 +192,7 @@ export class GoldenSynthesisService {
       creditsCharged: 0,
       datasetName: images ? images.name : input.name.trim(),
       datasetDescription: input.description?.trim(),
-      datasetScope: input.scope,
-      presetId: input.presetId ? new ObjectId(input.presetId) : undefined,
-      benchmarkId: input.benchmarkId ? new ObjectId(input.benchmarkId) : undefined,
-      projectId: input.projectId ? new ObjectId(input.projectId) : undefined,
+      projectId: new ObjectId(input.projectId),
       ...(images
         ? { targetDatasetId: images.datasetId, fieldSchema: images.fieldSchema, extractionPrompt: images.prompt }
         : {}),
@@ -349,7 +346,6 @@ export class GoldenSynthesisService {
             activityId: job._id.toString(),
             teamId: job.teamId,
             projectId: job.projectId ?? null,
-            workspaceId: job.presetId ?? null,
             createdBy: ctx.actorId,
           },
         },
@@ -370,11 +366,7 @@ export class GoldenSynthesisService {
       ? await datasetService.appendSamples(job.targetDatasetId, stamped, ctx)
       : await datasetService.createDataset(
       {
-        scope: job.datasetScope ?? "team",
-        teamId: job.teamId?.toString() ?? null,
-        benchmarkId: job.datasetScope === "benchmark" ? job.benchmarkId?.toString() : undefined,
-        presetId: job.presetId?.toString(),
-        projectId: job.projectId?.toString(),
+        projectId: job.projectId?.toString() ?? "",
         name: job.datasetName ?? "Synthesized dataset",
         description: job.datasetDescription,
         format: "json",
@@ -530,7 +522,9 @@ export class GoldenSynthesisService {
     }
     const datasetService = new GoldenDatasetService(this.db, this.orgId);
     const dataset = await datasetService.getDataset(new ObjectId(input.datasetId)).catch(() => null);
-    if (!dataset) throw new SynthesisJobInvalidStateError("The dataset was not found");
+    if (!dataset || dataset.projectId.toString() !== input.projectId) {
+      throw new SynthesisJobInvalidStateError("The dataset was not found");
+    }
     const fieldSchema = dataset.fieldSchema ?? [];
     if (dataset.taskType !== "field_extraction" || fieldSchema.length === 0) {
       throw new SynthesisJobInvalidStateError("Pre-filling needs a field extraction dataset with its fields set");

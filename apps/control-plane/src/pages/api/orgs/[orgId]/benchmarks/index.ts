@@ -49,14 +49,14 @@ export async function GET({
   );
   if (permCheck instanceof Response) return permCheck;
 
-  const presetIdParam =
-    url.searchParams.get("presetId") ?? url.searchParams.get("workspaceId");
-  const presetId =
-    presetIdParam && ObjectId.isValid(presetIdParam)
-      ? new ObjectId(presetIdParam)
+  const projectIdParam =
+    url.searchParams.get("projectId") ?? url.searchParams.get("projectId");
+  const projectId =
+    projectIdParam && ObjectId.isValid(projectIdParam)
+      ? new ObjectId(projectIdParam)
       : undefined;
 
-  const teamIdResult = presetId
+  const teamIdResult = projectId
     ? undefined
     : await resolveTeamIdForRequest(
         db,
@@ -67,12 +67,6 @@ export async function GET({
       );
   if (teamIdResult instanceof Response) return teamIdResult;
   const teamId = teamIdResult;
-
-  const projectIdParam = url.searchParams.get("projectId");
-  const projectId =
-    projectIdParam && ObjectId.isValid(projectIdParam)
-      ? new ObjectId(projectIdParam)
-      : undefined;
 
   const statusParam = url.searchParams.get("status");
   const validStatuses: BenchmarkStatus[] = [
@@ -96,8 +90,8 @@ export async function GET({
 
   try {
     const service = new BenchmarkService(db, orgId);
-    if (presetId && includeRuns) {
-      const grouped = await service.listDefinitionsWithRuns(presetId, {
+    if (projectId && includeRuns) {
+      const grouped = await service.listDefinitionsWithRuns(projectId, {
         archived: archivedOnly,
       });
       const benchmarks = grouped.map(({ definition, runs }) => ({
@@ -110,10 +104,9 @@ export async function GET({
     }
     const benchmarks = await service.listBenchmarks(
       teamId,
-      projectId,
       effectiveStatus,
-      presetId,
-      { definitionsOnly: presetId ? definitionsOnly : false },
+      projectId,
+      { definitionsOnly: projectId ? definitionsOnly : false },
     );
     return jsonResponse({
       benchmarks: await attachCreators(
@@ -166,9 +159,9 @@ export async function POST({
     );
   }
 
-  const presetIdParamBody =
-    typeof body.presetId === "string" && ObjectId.isValid(body.presetId)
-      ? body.presetId
+  const projectIdParamBody =
+    typeof body.projectId === "string" && ObjectId.isValid(body.projectId)
+      ? body.projectId
       : undefined;
 
   const bodyTeamId =
@@ -261,9 +254,9 @@ export async function POST({
     }
   }
 
-  if (isDraft && !presetIdParamBody) {
+  if (isDraft && !projectIdParamBody) {
     return jsonResponse(
-      { error: "presetId is required for draft benchmarks", code: "VALIDATION_ERROR" },
+      { error: "projectId is required for draft benchmarks", code: "VALIDATION_ERROR" },
       400,
     );
   }
@@ -280,8 +273,8 @@ export async function POST({
       const matchPermission = await requirePermission(db, session.user.id, orgId, "quickCompare.read");
       if (matchPermission instanceof Response) return matchPermission;
       const match = await new QuickCompareRepository(db, orgId).findById(new ObjectId(body.sourceMatchId));
-      if (!match || match.presetId.toString() !== presetIdParamBody || !match.teamId?.equals(teamIdResult)) {
-        return jsonResponse({ error: "Match not found in this workspace." }, 404);
+      if (!match || match.projectId.toString() !== projectIdParamBody || !match.teamId?.equals(teamIdResult)) {
+        return jsonResponse({ error: "Match not found in this project." }, 404);
       }
       if (match.status !== "completed") {
         return jsonResponse({ error: "Wait for the match to finish before creating a benchmark." }, 409);
@@ -301,23 +294,19 @@ export async function POST({
     const benchmark = await service.createBenchmark(
       {
         teamId: teamIdResult.toString(),
-        projectId:
-          body.projectId && typeof body.projectId === "string"
-            ? body.projectId
-            : undefined,
         name: (body.name as string).trim(),
         description:
           body.description && typeof body.description === "string"
             ? (body.description as string).trim()
             : undefined,
-        presetId: presetIdParamBody,
+        projectId: projectIdParamBody,
         scenarioId:
           body.scenarioId && typeof body.scenarioId === "string"
             ? body.scenarioId
             : undefined,
         requirements:
           body.requirements && typeof body.requirements === "object"
-            ? (body.requirements as import("../../../../../lib/modules/presets/preset.schema").PresetRequirements)
+            ? (body.requirements as import("../../../../../lib/modules/projects/project.schema").ProjectRequirements)
             : undefined,
         triggeredByDriftAlertId:
           body.triggeredByDriftAlertId &&
@@ -333,11 +322,11 @@ export async function POST({
           ? matchedModelIds ?? (Array.isArray(body.modelIds) ? body.modelIds as string[] : [])
           : (body.modelIds as string[]),
         runMode: body.runMode === "sample" ? "sample" : "full",
-        benchmarkPreset:
-          body.benchmarkPreset === "performance" ||
-          body.benchmarkPreset === "cost" ||
-          body.benchmarkPreset === "balanced"
-            ? body.benchmarkPreset
+        benchmarkProject:
+          body.benchmarkProject === "performance" ||
+          body.benchmarkProject === "cost" ||
+          body.benchmarkProject === "balanced"
+            ? body.benchmarkProject
             : "balanced",
         options:
           body.options && typeof body.options === "object"

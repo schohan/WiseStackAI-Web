@@ -16,7 +16,7 @@
 		activeTeamId?: string;
 		/** Has `benchmark.run` and benchmarks are on for the org. */
 		canBenchmark?: boolean;
-		/** Open the "Benchmark" workspace dialog for the initial collection. */
+		/** Open the "Benchmark" project dialog for the initial collection. */
 		openBenchmark?: boolean;
 	}
 

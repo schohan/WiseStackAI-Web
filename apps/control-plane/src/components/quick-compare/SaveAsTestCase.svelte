@@ -9,14 +9,15 @@
 
 	interface Props {
 		orgId: string;
-		teamId?: string | null;
+		/** The Quick Compare's project; cases are saved to its datasets. */
+		projectId: string;
 		matchId: string;
 		/** Prefills the expected answer, usually the preferred model's output. */
 		suggestedAnswer: string;
 		hasAttachment: boolean;
 	}
 
-	let { orgId, teamId = null, matchId, suggestedAnswer, hasAttachment }: Props = $props();
+	let { orgId, projectId, matchId, suggestedAnswer, hasAttachment }: Props = $props();
 
 	type TaskType = SaveCaseTaskType;
 	type DatasetOption = SaveCaseDatasetOption;
@@ -52,8 +53,7 @@
 	function loadDatasets() {
 		loadPromise ??= (async () => {
 			try {
-				const params = new URLSearchParams({ quickCompareId: matchId });
-				if (teamId) params.set("teamId", teamId);
+				const params = new URLSearchParams({ projectId, quickCompareId: matchId });
 				const res = await fetch(`/api/orgs/${orgId}/datasets?${params}`);
 				const data = (await res.json().catch(() => ({}))) as {
 					datasets?: DatasetOption[];
@@ -142,7 +142,7 @@
 		<button type="button" class="btn btn--secondary btn--sm" onclick={start}>Save as test case</button>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			{#if linkedDataset}
-				Already saved to <a class="link" href="{FIND_ROUTES.datasets}?dataset={linkedDataset._id}">{linkedDataset.name}</a>.
+				Already saved to <a class="link" href={FIND_ROUTES.projectDatasets(projectId, { dataset: linkedDataset._id })}>{linkedDataset.name}</a>.
 			{:else}
 				{hasAttachment ? "Save the image, prompt, and expected answer to a dataset." : "Save the prompt and expected answer to a dataset."}
 			{/if}
@@ -150,7 +150,7 @@
 	</div>
 {:else if saved}
 	<p role="status" class="text-sm text-emerald-700 dark:text-emerald-300">
-		Saved to <a class="link" href="{FIND_ROUTES.datasets}?dataset={saved.datasetId}">{saved.name}</a>.
+		Saved to <a class="link" href={FIND_ROUTES.projectDatasets(projectId, { dataset: saved.datasetId })}>{saved.name}</a>.
 	</p>
 {:else}
 	<section class="card space-y-4 p-4" aria-labelledby="save-case-title">

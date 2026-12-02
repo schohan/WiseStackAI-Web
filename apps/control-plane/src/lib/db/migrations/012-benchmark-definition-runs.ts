@@ -48,7 +48,6 @@ export const migration012BenchmarkDefinitionRuns: Migration = {
         name: doc.name,
         description: doc.description,
         scenarioId: doc.scenarioId,
-        presetId: doc.presetId,
         projectId: doc.projectId,
         requirements: doc.requirements,
         shortlistedModelIds: doc.shortlistedModelIds,

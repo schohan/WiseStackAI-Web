@@ -256,7 +256,7 @@
   @apply p-4 sm:p-6 lg:p-8;
 }
 
-.workspace-canvas {
+.project-canvas {
   @apply min-w-0 flex-1 bg-slate-100 dark:bg-gray-950;
 }
 

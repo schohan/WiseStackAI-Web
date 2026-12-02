@@ -28,11 +28,11 @@ export const migration020FinopsWorkloadProfiles: Migration = {
       },
     );
     await profiles.createIndex(
-      { organizationId: 1, workspaceId: 1 },
+      { organizationId: 1, projectId: 1 },
       {
         unique: true,
-        partialFilterExpression: { scope: "workspace" },
-        name: "workloadProfiles_workspace_scope",
+        partialFilterExpression: { scope: "project" },
+        name: "workloadProfiles_project_scope",
       },
     );
   },

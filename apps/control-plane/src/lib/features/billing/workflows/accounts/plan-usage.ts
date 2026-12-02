@@ -16,8 +16,7 @@ export interface PlanUsageLimitItem {
 const LIMIT_LABELS: Record<PlanUsageLimitKey, string> = {
   maxSeats: "Seats",
   maxTeams: "Teams",
-  maxProjectsPerTeam: "Projects per team",
-  maxWorkspaces: "Workspaces",
+  maxProjects: "Projects",
   maxGoldenDatasets: "Golden datasets",
   maxDatasetStorageMb: "Dataset storage (MB)",
   maxBenchmarksPerMonth: "Benchmarks this month",
@@ -25,9 +24,9 @@ const LIMIT_LABELS: Record<PlanUsageLimitKey, string> = {
   maxMonitoredEvals: "Monitored benchmarks",
 };
 
-/** Limits shown on org admin dashboard (org-scoped; excludes per-team project cap). */
+/** Limits shown on the org admin dashboard. */
 export const DASHBOARD_PLAN_USAGE_KEYS: PlanUsageLimitKey[] = [
-  "maxWorkspaces",
+  "maxProjects",
   "maxSeats",
   "maxTeams",
   "maxDatasetStorageMb",

@@ -4,16 +4,16 @@ import { normalizeOrganizationPlan } from "../../../../modules/organization/orga
 /** One-time credits seeded on free org creation. */
 export const FREE_SEED_CREDITS = 1_000;
 
-/** Customer-facing plan tiers (4 plans). Workspace cap is the only plan restriction. */
+/** Customer-facing plan tiers (4 plans). Project cap is the only plan restriction. */
 export interface PlanTierConfig {
   name: string;
-  /** Max scenario workspaces; -1 = unlimited. */
-  maxWorkspaces: number;
+  /** Max projects; -1 = unlimited. */
+  maxProjects: number;
   priceUsdMonthly: number | null;
   contactSales: boolean;
 }
 
-export const PLAN_WORKSPACE_LIMITS: Record<
+export const PLAN_PROJECT_LIMITS: Record<
   "free" | "starter" | "growth" | "enterprise",
   number
 > = {
@@ -26,32 +26,32 @@ export const PLAN_WORKSPACE_LIMITS: Record<
 export const PLAN_TIER_CONFIG: Record<OrganizationPlan, PlanTierConfig> = {
   free: {
     name: "Free",
-    maxWorkspaces: PLAN_WORKSPACE_LIMITS.free,
+    maxProjects: PLAN_PROJECT_LIMITS.free,
     priceUsdMonthly: 0,
     contactSales: false,
   },
   starter: {
     name: "Starter",
-    maxWorkspaces: PLAN_WORKSPACE_LIMITS.starter,
+    maxProjects: PLAN_PROJECT_LIMITS.starter,
     priceUsdMonthly: 99,
     contactSales: false,
   },
   growth: {
     name: "Growth",
-    maxWorkspaces: PLAN_WORKSPACE_LIMITS.growth,
+    maxProjects: PLAN_PROJECT_LIMITS.growth,
     priceUsdMonthly: 499,
     contactSales: false,
   },
   /** @deprecated Legacy tier — normalized to growth on read. */
   business: {
     name: "Growth",
-    maxWorkspaces: PLAN_WORKSPACE_LIMITS.growth,
+    maxProjects: PLAN_PROJECT_LIMITS.growth,
     priceUsdMonthly: 499,
     contactSales: false,
   },
   enterprise: {
     name: "Enterprise",
-    maxWorkspaces: PLAN_WORKSPACE_LIMITS.enterprise,
+    maxProjects: PLAN_PROJECT_LIMITS.enterprise,
     priceUsdMonthly: null,
     contactSales: true,
   },

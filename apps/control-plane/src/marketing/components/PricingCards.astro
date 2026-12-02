@@ -8,10 +8,10 @@ import {
 import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
 
 const descriptions = {
-  free: "Explore the model registry and set up a workspace",
+  free: "Explore the model registry and set up a project",
   starter: "For teams comparing models across several use cases",
-  growth: "For teams with more workspaces and higher usage",
-  business: "For teams with more workspaces and higher usage",
+  growth: "For teams with more projects and higher usage",
+  business: "For teams with more projects and higher usage",
   enterprise: "For organizations that need planning and governance tools",
 };
 
@@ -68,7 +68,7 @@ const tiers = CUSTOMER_PLANS.map((plan) => {
       <hr class="my-8 border-slate-200 dark:border-gray-700" />
 
       <p class="text-sm text-slate-700 dark:text-slate-300">
-        {tier.maxWorkspaces === 1 ? "1 workspace" : `${formatTierLimit(tier.maxWorkspaces)} workspaces`}
+        {tier.maxProjects === 1 ? "1 project" : `${formatTierLimit(tier.maxProjects)} projects`}
       </p>
     </div>
   ))}

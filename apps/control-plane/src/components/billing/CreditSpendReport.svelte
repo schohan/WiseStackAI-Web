@@ -18,7 +18,6 @@
 		name: string;
 		teamName: string;
 		projectName: string;
-		workspaceName: string;
 		credits: number;
 		models: string[];
 	}
@@ -286,7 +285,6 @@
 										{reasonLabel(run.reason)}
 										· {run.teamName}
 										· {run.projectName}
-										· {run.workspaceName}
 									</p>
 									{#if run.models.length > 0}
 										<p class="truncate text-xs text-slate-400">{run.models.join(", ")}</p>

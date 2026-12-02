@@ -9,18 +9,11 @@
 	import type { BenchmarkScenarioSummary } from "../../../find/types";
 	import { splitDatasetsByFit } from "../../../find/scenario-fit";
 
-	interface Team {
-		_id: string;
-		name: string;
-	}
-
 	interface Props {
 		orgId: string;
-		teams: Team[];
-		activeTeamId: string;
 		canCreate?: boolean;
-		presetId?: string;
-		benchmarkId?: string;
+		/** Only this project's datasets are offered, and new ones are saved here. */
+		projectId: string;
 		scenarioId?: string;
 		/** Lists datasets that fit this scenario first and says what a good dataset holds. */
 		scenario?: BenchmarkScenarioSummary | null;
@@ -36,11 +29,8 @@
 
 	let {
 		orgId,
-		teams,
-		activeTeamId,
 		canCreate = false,
-		presetId,
-		benchmarkId,
+		projectId,
 		scenarioId,
 		scenario = null,
 		libraryHref,
@@ -53,7 +43,6 @@
 		onimported,
 	}: Props = $props();
 
-	let scopeFilter = $state<"all" | "org" | "team" | "benchmark">("all");
 	let searchQuery = $state("");
 	let createIntent = $state<DatasetAddIntent | null>(null);
 	let resumeJobId = $state<string>();
@@ -66,15 +55,7 @@
 	);
 
 	const filteredDatasets = $derived.by(() => {
-		let rows = datasets;
-		if (scopeFilter === "org") {
-			rows = rows.filter((d) => d.scope === "org" || (!d.scope && !d.teamId));
-		} else if (scopeFilter === "team") {
-			rows = rows.filter((d) => d.scope === "team" || (!d.scope && !!d.teamId));
-		} else if (scopeFilter === "benchmark") {
-			rows = rows.filter((d) => d.scope === "benchmark");
-		}
-
+		const rows = datasets;
 		const q = searchQuery.trim().toLowerCase();
 		if (!q) return rows;
 		return rows.filter((d) => d.name.toLowerCase().includes(q));
@@ -117,7 +98,7 @@
 		{#each list as dataset (dataset._id)}
 			{@const selected = selectedDatasetId === dataset._id}
 			{@const latest = readyDatasetVersions(dataset)[0]}
-			<DatasetListRow {dataset} {teams} {selected}
+			<DatasetListRow {dataset} {selected}
 				version={selected ? selectedDatasetVersion : latest?.version ?? 0}
 				disabled={!latest}
 				onclick={() => {
@@ -137,7 +118,7 @@
 		</div>
 	</div>
 	{#if canCreate}
-		<DatasetGenerationDrafts {orgId} {activeTeamId} {benchmarkId} refresh={jobsRefresh}
+		<DatasetGenerationDrafts {orgId} {projectId} refresh={jobsRefresh}
 			onresume={(jobId) => openCreate("generate", jobId)} />
 	{/if}
 
@@ -163,15 +144,6 @@
 						bind:value={searchQuery}
 					/>
 				</div>
-				<div class="sm:w-44">
-					<label for="dataset-scope" class="form-label text-xs">Scope</label>
-					<select id="dataset-scope" class="form-input text-sm" bind:value={scopeFilter}>
-						<option value="all">All accessible</option>
-						<option value="org">Organization</option>
-						<option value="team">Team</option>
-						<option value="benchmark">This benchmark</option>
-					</select>
-				</div>
 			</div>
 		</div>
 
@@ -188,7 +160,7 @@
 						{#if datasets.length === 0}
 							No datasets yet.
 						{:else}
-							No datasets match your filters.
+							No datasets match your search.
 						{/if}
 					</p>
 					{#if datasets.length === 0 && canCreate}
@@ -244,12 +216,8 @@
 {#if createIntent && canCreate}
 	<DatasetImportSlideOver
 		{orgId}
-		{teams}
-		importTeamId={activeTeamId}
-		{presetId}
-		{benchmarkId}
+		{projectId}
 		{scenarioId}
-		allowBenchmarkScope={!!benchmarkId}
 		intent={createIntent}
 		{initialSample}
 		resumeSynthesisJobId={resumeJobId}

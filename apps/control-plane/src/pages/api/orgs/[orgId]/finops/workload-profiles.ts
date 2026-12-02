@@ -23,7 +23,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 }
 
 export async function GET({ params, request }: APIContext): Promise<Response> {
-  const context = await requestContext(params, request, "preset.read");
+  const context = await requestContext(params, request, "project.read");
   if (context instanceof Response) return context;
 
   const url = new URL(request.url);
@@ -31,7 +31,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const service = new WorkloadProfileService(context.db, context.orgId);
     const profile = await service.getEffective({
       teamId: url.searchParams.get("teamId") ?? undefined,
-      workspaceId: url.searchParams.get("workspaceId") ?? undefined,
+      projectId: url.searchParams.get("projectId") ?? undefined,
     });
     return jsonResponse({ profile });
   } catch (error) {
@@ -47,14 +47,14 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
   }
 
-  if (!["organization", "team", "workspace"].includes(body?.scope)) {
+  if (!["organization", "team", "project"].includes(body?.scope)) {
     return jsonResponse(
-      { error: "scope must be organization, team, or workspace", code: "VALIDATION_ERROR" },
+      { error: "scope must be organization, team, or project", code: "VALIDATION_ERROR" },
       400,
     );
   }
 
-  const permission = body.scope === "workspace" ? "preset.update" : "team.manage";
+  const permission = body.scope === "project" ? "project.update" : "team.manage";
   const context = await requestContext(params, request, permission);
   if (context instanceof Response) return context;
 
@@ -73,7 +73,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 async function requestContext(
   params: APIContext["params"],
   request: Request,
-  permission: "preset.read" | "preset.update" | "team.manage",
+  permission: "project.read" | "project.update" | "team.manage",
 ): Promise<
   | { db: ReturnType<typeof getMongoDb>; orgId: ObjectId; userId: string }
   | Response

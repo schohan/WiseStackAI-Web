@@ -11,7 +11,7 @@ import { WorkloadProfileService } from "../../../lib/features/finops/workflows/p
 let db: Db;
 let orgId: ObjectId;
 let teamId: ObjectId;
-let workspaceId: ObjectId;
+let projectId: ObjectId;
 const actorId = new ObjectId();
 const scenarios = {
   base: {
@@ -35,7 +35,7 @@ beforeEach(async () => {
   await clearTestDb();
   orgId = new ObjectId();
   teamId = new ObjectId();
-  workspaceId = new ObjectId();
+  projectId = new ObjectId();
   await db.collection("organizations").insertOne({
     _id: orgId,
     name: "FinOps test",
@@ -46,8 +46,8 @@ beforeEach(async () => {
     organizationId: orgId,
     name: "FinOps",
   });
-  await db.collection("presets").insertOne({
-    _id: workspaceId,
+  await db.collection("projects").insertOne({
+    _id: projectId,
     organizationId: orgId,
     teamId,
     name: "Support assistant",
@@ -55,7 +55,7 @@ beforeEach(async () => {
 });
 
 describe("WorkloadProfileService", () => {
-  it("resolves workspace, team, then organization profile precedence", async () => {
+  it("resolves project, team, then organization profile precedence", async () => {
     const service = new WorkloadProfileService(db, orgId);
     await service.upsert(
       { scope: "organization", name: "Org default", scenarios },
@@ -72,32 +72,32 @@ describe("WorkloadProfileService", () => {
     );
     const effective = await service.getEffective({
       teamId: teamId.toString(),
-      workspaceId: workspaceId.toString(),
+      projectId: projectId.toString(),
     });
 
     expect(effective?.name).toBe("Team default");
 
     await service.upsert(
       {
-        scope: "workspace",
-        workspaceId: workspaceId.toString(),
-        name: "Workspace workload",
+        scope: "project",
+        projectId: projectId.toString(),
+        name: "Project workload",
         scenarios,
       },
       actorId,
     );
     expect(
-      (await service.getEffective({ workspaceId: workspaceId.toString() }))?.name,
-    ).toBe("Workspace workload");
+      (await service.getEffective({ projectId: projectId.toString() }))?.name,
+    ).toBe("Project workload");
   });
 
-  it("reads the workspace profile when the requested team does not own the workspace", async () => {
+  it("reads the project profile when the requested team does not own the project", async () => {
     const service = new WorkloadProfileService(db, orgId);
     await service.upsert(
       {
-        scope: "workspace",
-        workspaceId: workspaceId.toString(),
-        name: "Workspace workload",
+        scope: "project",
+        projectId: projectId.toString(),
+        name: "Project workload",
         scenarios,
       },
       actorId,
@@ -105,13 +105,13 @@ describe("WorkloadProfileService", () => {
 
     const effective = await service.getEffective({
       teamId: new ObjectId().toString(),
-      workspaceId: workspaceId.toString(),
+      projectId: projectId.toString(),
     });
 
-    expect(effective?.name).toBe("Workspace workload");
+    expect(effective?.name).toBe("Project workload");
   });
 
-  it("rejects a write when the team does not own the workspace", async () => {
+  it("rejects a write when the team does not own the project", async () => {
     const otherTeamId = new ObjectId();
     await db.collection("teams").insertOne({
       _id: otherTeamId,
@@ -123,9 +123,9 @@ describe("WorkloadProfileService", () => {
     await expect(
       service.upsert(
         {
-          scope: "workspace",
+          scope: "project",
           teamId: otherTeamId.toString(),
-          workspaceId: workspaceId.toString(),
+          projectId: projectId.toString(),
           name: "Wrong team",
           scenarios,
         },
@@ -137,7 +137,7 @@ describe("WorkloadProfileService", () => {
   it("does not resolve a profile from another tenant", async () => {
     const service = new WorkloadProfileService(db, new ObjectId());
     await expect(
-      service.getEffective({ workspaceId: workspaceId.toString() }),
+      service.getEffective({ projectId: projectId.toString() }),
     ).resolves.toBeNull();
   });
 });

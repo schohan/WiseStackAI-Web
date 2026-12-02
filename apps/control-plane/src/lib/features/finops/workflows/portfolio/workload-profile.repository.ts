@@ -16,7 +16,7 @@ export class WorkloadProfileRepository {
   async findByScope(input: {
     scope: WorkloadProfileDocument["scope"];
     teamId?: ObjectId;
-    workspaceId?: ObjectId;
+    projectId?: ObjectId;
   }): Promise<WorkloadProfileDocument | null> {
     return this.db
       .collection<WorkloadProfileDocument>(WORKLOAD_PROFILES_COLLECTION)
@@ -25,14 +25,14 @@ export class WorkloadProfileRepository {
 
   async findEffective(input: {
     teamId?: ObjectId;
-    workspaceId?: ObjectId;
+    projectId?: ObjectId;
   }): Promise<WorkloadProfileDocument | null> {
-    if (input.workspaceId) {
-      const workspace = await this.findByScope({
-        scope: "workspace",
-        workspaceId: input.workspaceId,
+    if (input.projectId) {
+      const project = await this.findByScope({
+        scope: "project",
+        projectId: input.projectId,
       });
-      if (workspace) return workspace;
+      if (project) return project;
     }
     if (input.teamId) {
       const team = await this.findByScope({
@@ -52,8 +52,8 @@ export class WorkloadProfileRepository {
     const filter = this.scopeFilter({
       scope: input.scope,
       teamId: input.teamId ? new ObjectId(input.teamId) : undefined,
-      workspaceId: input.workspaceId
-        ? new ObjectId(input.workspaceId)
+      projectId: input.projectId
+        ? new ObjectId(input.projectId)
         : undefined,
     });
     const set = {
@@ -69,8 +69,8 @@ export class WorkloadProfileRepository {
       organizationId: this.orgId,
       scope: input.scope,
       ...(input.teamId ? { teamId: new ObjectId(input.teamId) } : {}),
-      ...(input.workspaceId
-        ? { workspaceId: new ObjectId(input.workspaceId) }
+      ...(input.projectId
+        ? { projectId: new ObjectId(input.projectId) }
         : {}),
       pricingSnapshots: [] as PricingSnapshot[],
       createdBy: actorId,
@@ -104,14 +104,14 @@ export class WorkloadProfileRepository {
   private scopeFilter(input: {
     scope: WorkloadProfileDocument["scope"];
     teamId?: ObjectId;
-    workspaceId?: ObjectId;
+    projectId?: ObjectId;
   }): Record<string, unknown> {
     const filter: Record<string, unknown> = {
       organizationId: this.orgId,
       scope: input.scope,
     };
     if (input.scope === "team") filter.teamId = input.teamId;
-    if (input.scope === "workspace") filter.workspaceId = input.workspaceId;
+    if (input.scope === "project") filter.projectId = input.projectId;
     return filter;
   }
 }

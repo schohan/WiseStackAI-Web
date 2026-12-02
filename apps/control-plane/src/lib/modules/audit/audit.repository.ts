@@ -46,13 +46,13 @@ export class AuditLogRepository {
       filter["actor.userId"] = options.actorId;
     }
     if (options.resourceType) filter.resourceType = options.resourceType;
-    if (options.workspace) {
-      const { id, benchmarkIds } = options.workspace;
+    if (options.project) {
+      const { id, benchmarkIds } = options.project;
       filter.$or = [
         { resourceId: { $in: [id, id.toString(), ...benchmarkIds, ...benchmarkIds.map(String)] } },
-        { "after.presetId": { $in: [id, id.toString()] } },
-        { "before.presetId": { $in: [id, id.toString()] } },
-        { "after.workspaceId": { $in: [id, id.toString()] } },
+        { "after.projectId": { $in: [id, id.toString()] } },
+        { "before.projectId": { $in: [id, id.toString()] } },
+        { "after.projectId": { $in: [id, id.toString()] } },
       ];
     }
 

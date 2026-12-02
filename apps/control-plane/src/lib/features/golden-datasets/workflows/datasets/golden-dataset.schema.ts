@@ -14,7 +14,6 @@ export type DatasetVersionStatus = "processing" | "ready" | "error";
 export type DatasetFormat = "json" | "csv" | "jsonl";
 
 /** Where a dataset is visible and who owns it. */
-export type DatasetScope = "org" | "team" | "benchmark";
 
 // ── Test-case contract ──────────────────────────────────────────────
 
@@ -202,15 +201,10 @@ import type { DatasetField, DatasetTaskType } from "../../../../dataset-task-typ
 export interface GoldenDatasetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
-  /** Sharing scope; determines visibility rules with teamId / benchmarkId. */
-  scope: DatasetScope;
-  /** Set for team-scoped datasets; null for org-wide. */
+  /** Project the dataset belongs to. Only that project's benchmarks and members can use it. */
+  projectId: ObjectId;
+  /** The project's team, copied at create time (file storage, reports). */
   teamId: ObjectId | null;
-  /** Parent workspace when scope is benchmark. */
-  presetId?: ObjectId;
-  /** Owning benchmark when scope is benchmark. */
-  benchmarkId?: ObjectId;
-  projectId?: ObjectId;
   name: string;
   description?: string;
   /** True when created from the curated sample catalog (import flow). */
@@ -233,14 +227,9 @@ export interface GoldenDatasetDocument {
 // ── Input types ─────────────────────────────────────────────────────
 
 export interface CreateDatasetInput {
-  scope: DatasetScope;
-  /** Required when scope is `team` or `benchmark`. */
+  projectId: string;
+  /** The project's team; the service fills it from the project. */
   teamId?: string | null;
-  /** Required when scope is `benchmark`. */
-  benchmarkId?: string;
-  /** Workspace id when scope is `benchmark`. */
-  presetId?: string;
-  projectId?: string;
   name: string;
   description?: string;
   format: DatasetFormat;

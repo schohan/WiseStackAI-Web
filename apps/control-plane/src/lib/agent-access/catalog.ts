@@ -132,7 +132,7 @@ export const CAPABILITIES: readonly Capability[] = [
     rest: { method: "POST", path: "/api/orgs/:orgId/analysis/compare" },
     inputs: [
       { name: "modelIds", type: "string[]", required: true, description: "Two to ten model ids." },
-      { name: "presetId", type: "string", required: false, description: "Optional preset used to interpret the comparison." },
+      { name: "projectId", type: "string", required: false, description: "Optional project used to interpret the comparison." },
     ],
     resultFields: [
       { name: "models", type: "string[]", required: true, description: "Models included in the comparison." },
@@ -173,7 +173,7 @@ export const CAPABILITIES: readonly Capability[] = [
     mcpTool: "run_quick_compare",
     rest: { method: "POST", path: "/api/orgs/:orgId/quick-compare" },
     inputs: [
-      { name: "presetId", type: "string", required: true, description: "Workspace preset the match belongs to." },
+      { name: "projectId", type: "string", required: true, description: "Project the match belongs to." },
       { name: "categoryId", type: "string", required: true, description: "Scoring category." },
       { name: "prompt", type: "string", required: true, description: "Prompt sent to each model." },
       { name: "context", type: "string", required: false, description: "Optional extra context." },
@@ -181,15 +181,14 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "topN", type: "number", required: false, description: "How many ranked models to run." },
       { name: "inferenceIds", type: "string[]", required: false, description: "Run these models instead of the category top N." },
       { name: "teamId", type: "string", required: false, description: "Team id." },
-      { name: "projectId", type: "string", required: false, description: "Project id." },
     ],
     resultFields: [
       { name: "matchId", type: "string", required: true, description: "Id to pass to get_quick_compare." },
       { name: "status", type: "string", required: true, description: "queued or running when the call returns." },
     ],
     errors: ["INSUFFICIENT_CREDITS", "FEATURE_DISABLED", "VALIDATION_ERROR"],
-    exampleArgs: { presetId: "preset_123", categoryId: "text-generation", prompt: "Summarize this invoice." },
-    curlBody: { presetId: "preset_123", categoryId: "text-generation", prompt: "Summarize this invoice." },
+    exampleArgs: { projectId: "project_123", categoryId: "text-generation", prompt: "Summarize this invoice." },
+    curlBody: { projectId: "project_123", categoryId: "text-generation", prompt: "Summarize this invoice." },
   }),
   entry({
     id: "get-quick-compare",
@@ -212,7 +211,7 @@ export const CAPABILITIES: readonly Capability[] = [
   entry({
     id: "set-quick-compare-winner",
     group: "Quick Compare",
-    summary: "Record the winning model on a completed match and write it onto the workspace shortlist.",
+    summary: "Record the winning model on a completed match and write it onto the project shortlist.",
     permission: "quickCompare.run",
     completion: "sync",
     mcpTool: "set_quick_compare_winner",
@@ -263,7 +262,7 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "datasetId", type: "string", required: false, description: "Golden dataset id. Required unless draft is true." },
       { name: "datasetVersion", type: "number", required: false, description: "Dataset version. Required unless draft is true." },
       { name: "modelIds", type: "string[]", required: false, description: "Models to evaluate. Required unless draft is true." },
-      { name: "presetId", type: "string", required: false, description: "Workspace preset." },
+      { name: "projectId", type: "string", required: false, description: "Project." },
       { name: "draft", type: "boolean", required: false, description: "Create a draft without a dataset." },
     ],
     resultFields: [
@@ -372,7 +371,6 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "to", type: "string", required: false, description: "Range end, ISO date or YYYY-MM-DD. Defaults to now." },
       { name: "teamId", type: "string", required: false, description: "Limit to one team." },
       { name: "projectId", type: "string", required: false, description: "Limit to one project." },
-      { name: "workspaceId", type: "string", required: false, description: "Limit to one workspace." },
       { name: "reason", type: "string", required: false, description: "Activity filter, such as benchmark_run, quick_compare, or quick_prompt." },
     ],
     resultFields: [

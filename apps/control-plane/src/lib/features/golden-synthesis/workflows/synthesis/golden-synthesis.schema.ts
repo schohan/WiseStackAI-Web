@@ -1,7 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type { DatasetField } from "../../../../dataset-task-types";
-import type { DatasetScope } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { LegacySynthesisDraft } from "./synthesis-draft";
 import type { SynthesisStatus } from "../../../../modules/cross-service-contracts/golden-synthesis-status";
@@ -73,9 +72,7 @@ export interface GoldenSynthesisJobDocument {
   /** Dataset metadata for commit */
   datasetName?: string;
   datasetDescription?: string;
-  datasetScope?: DatasetScope;
-  presetId?: ObjectId;
-  benchmarkId?: ObjectId | null;
+  /** Project the committed dataset belongs to. */
   projectId?: ObjectId;
   resultDatasetId?: ObjectId;
   /** from_images: the extraction dataset the pre-filled cases are added to. */
@@ -100,11 +97,8 @@ export interface CreateSynthesisJobInput {
   datasetId?: string;
   name: string;
   description?: string;
-  scope: DatasetScope;
   teamId?: string | null;
-  presetId?: string;
-  benchmarkId?: string;
-  projectId?: string;
+  projectId: string;
 }
 
 export class SynthesisJobNotFoundError extends Error {

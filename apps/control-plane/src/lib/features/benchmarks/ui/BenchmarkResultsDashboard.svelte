@@ -20,7 +20,7 @@
 		listBenchmarkRuns,
 	} from "./benchmark-api";
 	import { unevaluatedModelIds } from "./unevaluated-benchmark-models";
-	import { fetchWorkspace } from "../../../find/workspace-api";
+	import { fetchProject } from "../../../find/project-api";
 	import {
 		addModelsToCollection,
 		createModelCollection,
@@ -29,14 +29,14 @@
 		type ModelCollectionSummary,
 	} from "../../../registry/model-collection-api";
 	import type {
-		WorkspaceDriftWatch,
-		WorkspaceBenchmark,
-		WorkspaceBenchmarkRun,
+		ProjectDriftWatch,
+		ProjectBenchmark,
+		ProjectBenchmarkRun,
 	} from "../../../find/types";
 	import {
 		approvedModelTierLabel,
-		formatWorkspaceHomeDate,
-	} from "../../../find/workspace-home";
+		formatProjectHomeDate,
+	} from "../../../find/project-home";
 	import {
 		BENCHMARK_INTERNAL_FAILURE_MESSAGE,
 		isInsufficientCreditsFailure,
@@ -89,7 +89,7 @@
 	}
 
 	interface RecommendationSet {
-		presetName: string;
+		projectName: string;
 		generatedAt: string;
 		recommendations: Recommendation[];
 		selectedTier?: Recommendation["tier"];
@@ -103,8 +103,8 @@
 		name: string;
 		description?: string;
 		scenarioId?: string;
-		presetId?: string;
-		acceptedForPresetId?: string;
+		projectId?: string;
+		acceptedForProjectId?: string;
 		triggeredByDriftAlertId?: string;
 		datasetId: string;
 		datasetVersion: number;
@@ -115,7 +115,7 @@
 		modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
 		shortlistedModelIds?: string[];
 		runMode?: "full" | "sample";
-		benchmarkPreset?: "performance" | "cost" | "balanced";
+		benchmarkProject?: "performance" | "cost" | "balanced";
 		config: { metrics: string[]; runsPerSample: number; temperature?: number };
 		status: "queued" | "running" | "completed" | "failed" | "cancelled";
 		errorMessage?: string;
@@ -138,7 +138,7 @@
 			reviewedAt?: string;
 			reviewNote?: string;
 		};
-		driftWatch?: WorkspaceDriftWatch;
+		driftWatch?: ProjectDriftWatch;
 		createdAt: string;
 	}
 
@@ -192,7 +192,7 @@
 	interface Props {
 		orgId: string;
 		benchmarkId: string;
-		workspaceId?: string;
+		projectId?: string;
 		activeTeamId?: string;
 		planningEnabled?: boolean;
 		/** When true, omit shell-level chrome (breadcrumb, padding) — parent layout provides it. */
@@ -204,7 +204,7 @@
 	let {
 		orgId,
 		benchmarkId,
-		workspaceId = "",
+		projectId = "",
 		activeTeamId = "",
 		planningEnabled = false,
 		embedded = false,
@@ -212,9 +212,9 @@
 		headerActions,
 	}: Props = $props();
 
-	let workspaceName = $state<string | undefined>(undefined);
-	let workspaceDriftWatch = $state<WorkspaceDriftWatch | undefined>(undefined);
-	let workspaceHasSavedModel = $state(false);
+	let projectName = $state<string | undefined>(undefined);
+	let projectDriftWatch = $state<ProjectDriftWatch | undefined>(undefined);
+	let projectHasSavedModel = $state(false);
 
 	let benchmark = $state<Benchmark | null>(null);
 	let results = $state<BenchmarkResult[]>([]);
@@ -228,8 +228,8 @@
 	let collectionNote = $state<string | null>(null);
 	let collectionError = $state<string | null>(null);
 	let collectionBusy = $state(false);
-	let parentDefinition = $state<WorkspaceBenchmark | null>(null);
-	let siblingRuns = $state<WorkspaceBenchmarkRun[]>([]);
+	let parentDefinition = $state<ProjectBenchmark | null>(null);
+	let siblingRuns = $state<ProjectBenchmarkRun[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let activeTab = $state<"overview" | "errors" | "records">("overview");
@@ -321,11 +321,11 @@
 	const pendingProposal = $derived(
 		benchmark?.recommendation?.status === "proposed" ? benchmark.recommendation : undefined,
 	);
-	const linkedPresetId = $derived(benchmark?.presetId ?? workspaceId ?? "");
+	const linkedProjectId = $derived(benchmark?.projectId ?? projectId ?? "");
 	/** Shown above recommendations: a pending proposal, or the latest rejection (until a new pick). */
 	const visibleProposal = $derived.by(() => {
 		const proposal = benchmark?.recommendation;
-		if (!linkedPresetId || !proposal || proposal.status === "approved") return undefined;
+		if (!linkedProjectId || !proposal || proposal.status === "approved") return undefined;
 		const rec = recommendations.find((item) => item.tier === proposal.tier && item.modelId === proposal.modelId)
 			?? recommendations.find((item) => item.modelId === proposal.modelId);
 		return { proposal, modelName: rec?.modelName ?? proposal.modelId };
@@ -446,10 +446,10 @@
 			const run = await createBenchmarkRun(orgId, rerunDefinitionId, {
 				trigger: "manual_rerun",
 			});
-			const workspace = workspaceId || benchmark?.presetId;
-			if (workspace && run._id) {
-				window.location.href = FIND_ROUTES.workspaceBenchmarkRunResults(
-					workspace,
+			const project = projectId || benchmark?.projectId;
+			if (project && run._id) {
+				window.location.href = FIND_ROUTES.projectBenchmarkRunResults(
+					project,
 					rerunDefinitionId,
 					run._id,
 				);
@@ -713,13 +713,13 @@
 	}
 
 	$effect(() => {
-		if (!workspaceId || embedded) return;
-		fetchWorkspace(orgId, workspaceId)
-			.then(({ workspace: ws }) => {
-				workspaceName = ws.name;
+		if (!projectId || embedded) return;
+		fetchProject(orgId, projectId)
+			.then(({ project: ws }) => {
+				projectName = ws.name;
 			})
 			.catch(() => {
-				workspaceName = undefined;
+				projectName = undefined;
 			});
 	});
 
@@ -730,7 +730,7 @@
 			const match = benchmark.recommendations?.recommendations.find(
 				(rec) => rec.modelId === approvedModel.modelId,
 			);
-			const savedOn = formatWorkspaceHomeDate(approvedModel.acceptedAt);
+			const savedOn = formatProjectHomeDate(approvedModel.acceptedAt);
 			return {
 				tierLabel: approvedModelTierLabel(approvedModel.tier),
 				modelName: match?.modelName ?? null,
@@ -741,7 +741,7 @@
 		if (!tier) return undefined;
 		const match = benchmark.recommendations?.recommendations.find((rec) => rec.tier === tier);
 		const selectedAt = benchmark.recommendations?.selectedAt;
-		const savedOn = selectedAt ? formatWorkspaceHomeDate(selectedAt) : "";
+		const savedOn = selectedAt ? formatProjectHomeDate(selectedAt) : "";
 		return {
 			tierLabel: approvedModelTierLabel(tier),
 			modelName: match?.modelName ?? null,
@@ -751,12 +751,12 @@
 
 	$effect(() => {
 		if (!benchmark) return;
-		workspaceDriftWatch = benchmark.driftWatch;
-		workspaceHasSavedModel = Boolean(benchmark.approvedModel);
+		projectDriftWatch = benchmark.driftWatch;
+		projectHasSavedModel = Boolean(benchmark.approvedModel);
 	});
 
 	async function selectRecommendation(tier: Recommendation["tier"], reason: string) {
-		if (linkedPresetId) {
+		if (linkedProjectId) {
 			const res = await fetch(
 				`/api/orgs/${orgId}/benchmarks/${benchmarkId}/approve-model`,
 				{
@@ -909,7 +909,7 @@
 
 <div class={embedded ? undefined : "max-w-7xl"}>
 	{#if !embedded}
-		<FindModelsJourneyBanner workspaceId={workspaceId || undefined} workspaceName={workspaceName} />
+		<FindModelsJourneyBanner projectId={projectId || undefined} projectName={projectName} />
 	{/if}
 
 	<div class="mb-5 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 sm:flex sm:flex-wrap">
@@ -997,7 +997,7 @@
 		{#if exampleRun}
 			<p class="card mb-6 p-4 text-sm">Saved example results. Cost and latency are unavailable for this copy.</p>
 		{/if}
-		{#if linkedPresetId && benchmark.approvedModel && benchmark.datasetId && benchmark.datasetVersion && !benchmark.canonicalDataset}
+		{#if linkedProjectId && benchmark.approvedModel && benchmark.datasetId && benchmark.datasetVersion && !benchmark.canonicalDataset}
 			<div class="card p-4 mb-6">
 				<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
 					Reuse this run’s dataset for drift re-benchmark
@@ -1121,7 +1121,7 @@
 								<p>
 									<strong>Model recommendations.</strong> Highest score in this run uses the run’s quality scores. Lowest cost
 									uses total run cost. Best value favors the most quality per dollar.
-									{#if linkedPresetId}Selecting a model saves it as your monitoring baseline.{/if}
+									{#if linkedProjectId}Selecting a model saves it as your monitoring baseline.{/if}
 								</p>
 							{/if}
 							<p>Open <strong>Records</strong> to inspect individual inputs, outputs, and scores. Open <strong>Errors</strong> to see low-scoring records.</p>
@@ -1235,12 +1235,12 @@
 								</li>
 							{/each}
 						</ul>
-						{#if workspaceId && benchmark.definitionId}
+						{#if projectId && benchmark.definitionId}
 							<div class="border-t border-slate-200 px-6 py-4 dark:border-gray-700">
 								<a
 									class="btn btn--secondary text-sm inline-flex"
-									href={FIND_ROUTES.workspaceBenchmarkDetail(
-										workspaceId,
+									href={FIND_ROUTES.projectBenchmarkDetail(
+										projectId,
 										benchmark.definitionId,
 									)}
 								>
@@ -1261,8 +1261,8 @@
 						onreviewed={(result) => {
 							if (result.benchmark) {
 								benchmark = result.benchmark as Benchmark;
-								workspaceHasSavedModel = Boolean(benchmark.approvedModel);
-								workspaceDriftWatch = benchmark.driftWatch;
+								projectHasSavedModel = Boolean(benchmark.approvedModel);
+								projectDriftWatch = benchmark.driftWatch;
 							}
 						}}
 					/>
@@ -1273,7 +1273,7 @@
 						<div>
 							<h2 id="benchmark-recommendations-heading" class="text-base font-semibold">Model recommendations</h2>
 							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-								{linkedPresetId ? "Select a model to submit it for approval. Once approved it becomes your monitoring baseline." : "Select a model to record your decision."}
+								{linkedProjectId ? "Select a model to submit it for approval. Once approved it becomes your monitoring baseline." : "Select a model to record your decision."}
 							</p>
 						</div>
 						<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
@@ -1287,10 +1287,10 @@
 										{#each tiers as { tier } (tier)}
 											<span class="badge {tier === 'performance' ? 'badge--info' : tier === 'budget' ? 'badge--success' : 'badge--neutral'}">{tierLabels[tier]}</span>
 										{/each}
-										{#if linkedPresetId && pendingProposal?.modelId === modelId}
+										{#if linkedProjectId && pendingProposal?.modelId === modelId}
 											<span class="badge badge--warning">Awaiting approval</span>
-										{:else if modelId === selectedModelId && (!linkedPresetId || benchmark.approvedModel?.modelId === modelId)}
-											<span class="badge badge--info">{linkedPresetId ? "Monitoring baseline" : "Selected"}</span>
+										{:else if modelId === selectedModelId && (!linkedProjectId || benchmark.approvedModel?.modelId === modelId)}
+											<span class="badge badge--info">{linkedProjectId ? "Monitoring baseline" : "Selected"}</span>
 										{/if}
 									</div>
 									<h3 class="mt-2 wrap-anywhere text-base font-semibold">{rec.modelName}</h3>
@@ -1323,8 +1323,8 @@
 							{/each}
 						</div>
 						{#if missingProjections && !exampleRun}
-							{#if workspaceId && planningEnabled}
-								<a class="inline-block text-sm font-medium text-brand-700 underline dark:text-brand-300" href={`${FIND_ROUTES.workspaceSettings(workspaceId)}#workload-planning`}>
+							{#if projectId && planningEnabled}
+								<a class="inline-block text-sm font-medium text-brand-700 underline dark:text-brand-300" href={`${FIND_ROUTES.projectSettings(projectId)}#workload-planning`}>
 									Set up workload to estimate production costs
 								</a>
 							{:else}
@@ -1414,15 +1414,15 @@
 				<DriftWatchPanel
 					{orgId}
 					{benchmarkId}
-					hasSavedModel={workspaceHasSavedModel}
-					driftWatch={workspaceDriftWatch}
+					hasSavedModel={projectHasSavedModel}
+					driftWatch={projectDriftWatch}
 					emptyMessage={pendingProposal
 						? "Drift watch can be turned on once the recommended model is approved."
 						: "Select a model above and get it approved to set the monitoring baseline for drift alerts."}
 					savedModel={driftSavedModel}
 					onupdated={(watch) => {
-						workspaceDriftWatch = watch;
-						workspaceHasSavedModel = true;
+						projectDriftWatch = watch;
+						projectHasSavedModel = true;
 					}}
 				/>
 			</div>
@@ -1570,7 +1570,7 @@
 {#if selection}
 	<RecordDecisionModal
 		modelName={selection.modelName}
-		{linkedPresetId}
+		{linkedProjectId}
 		onclose={() => (selectingTier = null)}
 		onconfirm={(reason) => selectRecommendation(selection.tier, reason)}
 	/>

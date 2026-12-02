@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { WorkspaceChecklist } from "../../lib/find/workspace-checklist";
+	import type { ProjectChecklist } from "../../lib/find/project-checklist";
 
 	interface Props {
-		checklist: WorkspaceChecklist;
-		/** Hide step CTAs (e.g. archived workspace or no create permission). */
+		checklist: ProjectChecklist;
+		/** Hide step CTAs (e.g. archived project or no create permission). */
 		readOnly?: boolean;
 	}
 

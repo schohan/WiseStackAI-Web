@@ -11,7 +11,7 @@
 		CollectionTeamOption,
 		ModelCollectionSummary,
 	} from "../../lib/registry/model-collection-api";
-	import { formatWorkspaceRelativeTime } from "../../lib/find/workspace-home";
+	import { formatProjectRelativeTime } from "../../lib/find/project-home";
 
 	interface Props {
 		collections: ModelCollectionSummary[];
@@ -191,7 +191,7 @@
 						<span class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
 							{collectionTeamLabel(collection)}
 							· {collectionOwnerLabel(collection)}
-							· {formatWorkspaceRelativeTime(collection.updatedAt)}
+							· {formatProjectRelativeTime(collection.updatedAt)}
 						</span>
 					</button>
 				</li>

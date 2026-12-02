@@ -29,7 +29,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 		db,
 		session.user.id,
 		orgId,
-		"preset.read",
+		"project.read",
 	);
 	if (permCheck instanceof Response) return permCheck;
 

@@ -106,7 +106,6 @@ export function refundLedgerOptions(
         charge.referenceId,
       ...(charge.teamId !== undefined ? { teamId: charge.teamId } : {}),
       ...(charge.projectId !== undefined ? { projectId: charge.projectId } : {}),
-      ...(charge.workspaceId !== undefined ? { workspaceId: charge.workspaceId } : {}),
       ...(charge.createdBy ? { createdBy: charge.createdBy } : {}),
       ...(models && models.length > 0 ? { models } : {}),
       reversesUsageId: charge._id,

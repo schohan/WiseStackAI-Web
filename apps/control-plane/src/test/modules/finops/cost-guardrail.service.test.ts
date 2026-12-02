@@ -17,7 +17,7 @@ import {
 let db: Db;
 let orgId: ObjectId;
 let teamId: ObjectId;
-let workspaceId: ObjectId;
+let projectId: ObjectId;
 const actorId = new ObjectId();
 const context = {
   headers: new Headers({ "user-agent": "vitest" }),
@@ -36,7 +36,7 @@ beforeEach(async () => {
   await clearTestDb();
   orgId = new ObjectId();
   teamId = new ObjectId();
-  workspaceId = new ObjectId();
+  projectId = new ObjectId();
   await db.collection("organizations").insertOne({
     _id: orgId,
     name: "FinOps test",
@@ -47,8 +47,8 @@ beforeEach(async () => {
     organizationId: orgId,
     name: "FinOps",
   });
-  await db.collection("presets").insertOne({
-    _id: workspaceId,
+  await db.collection("projects").insertOne({
+    _id: projectId,
     organizationId: orgId,
     teamId,
     name: "Support",
@@ -56,7 +56,7 @@ beforeEach(async () => {
 });
 
 describe("CostGuardrailService", () => {
-  it("resolves workspace, team, then organization policy precedence", async () => {
+  it("resolves project, team, then organization policy precedence", async () => {
     const service = new CostGuardrailService(db, orgId);
     await service.upsert(
       {
@@ -80,22 +80,22 @@ describe("CostGuardrailService", () => {
       (
         await service.getEffective({
           teamId: teamId.toString(),
-          workspaceId: workspaceId.toString(),
+          projectId: projectId.toString(),
         })
       )?.maxProjectedMonthlyUsd,
     ).toBe(300);
 
     await service.upsert(
       {
-        scope: "workspace",
-        workspaceId: workspaceId.toString(),
+        scope: "project",
+        projectId: projectId.toString(),
         maxProjectedMonthlyUsd: 200,
         preferredStrategy: "highest_quality",
       },
       context,
     );
     expect(
-      (await service.getEffective({ workspaceId: workspaceId.toString() }))
+      (await service.getEffective({ projectId: projectId.toString() }))
         ?.maxProjectedMonthlyUsd,
     ).toBe(200);
   });
@@ -104,8 +104,8 @@ describe("CostGuardrailService", () => {
     const service = new CostGuardrailService(db, orgId);
     await service.upsert(
       {
-        scope: "workspace",
-        workspaceId: workspaceId.toString(),
+        scope: "project",
+        projectId: projectId.toString(),
         maxProjectedMonthlyUsd: 100,
         preferredStrategy: "balanced",
       },
@@ -113,7 +113,7 @@ describe("CostGuardrailService", () => {
     );
     const selection = {
       teamId: teamId.toString(),
-      workspaceId: workspaceId.toString(),
+      projectId: projectId.toString(),
       selectionType: "approval" as const,
       resourceId: new ObjectId(),
       modelId: new ObjectId().toString(),
@@ -152,12 +152,12 @@ describe("Decision Governance", () => {
   it("requires a nonblank override before submitting, and shows the approved decision's evidence to its tenant only", async () => {
     const guardrails = new CostGuardrailService(db, orgId);
     await guardrails.upsert({
-      scope: "workspace", workspaceId: String(workspaceId), maxProjectedMonthlyUsd: 100,
+      scope: "project", projectId: String(projectId), maxProjectedMonthlyUsd: 100,
       preferredStrategy: "balanced",
     }, context);
     const modelId = new ObjectId();
     const { insertedId: benchmarkId } = await db.collection(BENCHMARKS_COLLECTION).insertOne({
-      organizationId: orgId, teamId, presetId: workspaceId, modelIds: [modelId],
+      organizationId: orgId, teamId, projectId: projectId, modelIds: [modelId],
       datasetId: new ObjectId(), name: "Ready to select", status: "completed", createdAt: new Date(),
       recommendations: { recommendations: [{ tier: "balanced", modelId: String(modelId), projectedMonthlyCostUsd: 125 }] },
     });

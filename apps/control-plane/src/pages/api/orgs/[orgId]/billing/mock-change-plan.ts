@@ -72,7 +72,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       mock: true,
       plan: result.plan,
       limits: result.limits,
-      maxWorkspaces: result.limits.maxWorkspaces,
+      maxProjects: result.limits.maxProjects,
       creditBalance: result.creditBalance,
       planChanged: result.planChanged,
     });

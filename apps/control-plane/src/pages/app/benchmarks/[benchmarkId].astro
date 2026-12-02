@@ -13,13 +13,13 @@ const benchmarkId = Astro.params.benchmarkId;
 if (!benchmarkId) {
 	const params = new URLSearchParams(Astro.url.search);
 	params.set("tab", "benchmarks");
-	return Astro.redirect(`/app/workspaces?${params.toString()}`);
+	return Astro.redirect(`/app/projects?${params.toString()}`);
 }
 
-const workspaceId =
-	Astro.url.searchParams.get("workspaceId") ?? Astro.url.searchParams.get("presetId");
-if (workspaceId) {
-	return Astro.redirect(`/app/workspaces/${workspaceId}/benchmark/${benchmarkId}`);
+const projectId =
+	Astro.url.searchParams.get("projectId") ?? Astro.url.searchParams.get("projectId");
+if (projectId) {
+	return Astro.redirect(`/app/projects/${projectId}/benchmark/${benchmarkId}`);
 }
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
@@ -29,7 +29,7 @@ const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 if (!(await isBenchmarksEnabled(db, ctx.membership.organizationId))) {
-	return Astro.redirect("/app/workspaces");
+	return Astro.redirect("/app/projects");
 }
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---

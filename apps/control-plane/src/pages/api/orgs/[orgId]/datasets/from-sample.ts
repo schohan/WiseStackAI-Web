@@ -5,7 +5,6 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
-  resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
 import { GoldenDatasetService } from "../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
 import {
@@ -16,6 +15,7 @@ import {
   SampleAlreadyImportedError,
 } from "../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import { isValidSampleId } from "../../../../../lib/features/golden-datasets/workflows/datasets/sample-catalog";
+import { requireProjectAccess } from "../../../../../lib/modules/projects/project-access";
 
 export const prerender = false;
 
@@ -61,35 +61,16 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  const bodyTeamId =
-    typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
-  const teamIdResult = await resolveTeamIdForRequest(
-    db,
-    request,
-    orgId,
-    session.user.id,
-    bodyTeamId,
-  );
-  if (teamIdResult instanceof Response) return teamIdResult;
-
-  if (
-    body.projectId !== undefined &&
-    body.projectId !== null &&
-    (typeof body.projectId !== "string" || !ObjectId.isValid(body.projectId))
-  ) {
-    return jsonResponse(
-      { error: "projectId must be a valid ObjectId", code: "VALIDATION_ERROR" },
-      400,
-    );
-  }
+  const project = await requireProjectAccess(db, orgId, session.user.id, body.projectId);
+  if (project instanceof Response) return project;
 
   try {
     const service = new GoldenDatasetService(db, orgId);
     const dataset = await service.importSample(
       {
         sampleId,
-        teamId: teamIdResult.toString(),
-        projectId: body.projectId as string | undefined,
+        projectId: project._id.toString(),
+        teamId: project.teamId?.toString() ?? null,
       },
       {
         headers: request.headers,

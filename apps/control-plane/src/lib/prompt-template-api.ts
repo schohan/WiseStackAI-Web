@@ -1,19 +1,13 @@
-export type PromptVisibility = "private" | "team" | "org";
-
 export interface PromptTemplateRecord {
   id: string;
   name: string;
   body: string;
   description: string | null;
-  visibility: PromptVisibility;
-  teamId: string | null;
-  teamName: string | null;
-  presetId: string | null;
+  projectId: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
   canEdit: boolean;
-  adminPrivateNote: boolean;
   /** Current version number. */
   version: number;
   /** Version history, newest first. */
@@ -29,7 +23,7 @@ export interface PromptVersionRecord {
   currentVersion: number;
 }
 
-export interface PromptPinnedWorkspace {
+export interface PromptPinnedProject {
   id: string;
   name: string;
   version: number;
@@ -38,16 +32,12 @@ export interface PromptPinnedWorkspace {
 export interface PromptTemplateList {
   items: PromptTemplateRecord[];
   total: number;
-  teamDirectoryError: boolean;
 }
 
 export interface PromptTemplateInput {
   name: string;
   body: string;
   description?: string | null;
-  visibility: PromptVisibility;
-  teamId?: string | null;
-  presetId?: string | null;
 }
 
 export interface PromptAccess {
@@ -85,9 +75,7 @@ async function readError(res: Response): Promise<PromptApiError> {
 export async function listPromptTemplates(
   orgId: string,
   query: {
-    presetId?: string;
-    excludePresetId?: string;
-    visibility?: PromptVisibility;
+    projectId: string;
     mine?: boolean;
     q?: string;
     limit?: number;
@@ -95,9 +83,7 @@ export async function listPromptTemplates(
   },
 ): Promise<PromptTemplateList> {
   const params = new URLSearchParams();
-  if (query.presetId) params.set("presetId", query.presetId);
-  if (query.excludePresetId) params.set("excludePresetId", query.excludePresetId);
-  if (query.visibility) params.set("visibility", query.visibility);
+  params.set("projectId", query.projectId);
   if (query.mine) params.set("mine", "1");
   if (query.q) params.set("q", query.q);
   if (query.limit != null) params.set("limit", String(query.limit));
@@ -125,21 +111,22 @@ export async function getPromptVersion(
   return data.prompt;
 }
 
-export async function listPromptPinnedBy(orgId: string, promptId: string): Promise<PromptPinnedWorkspace[]> {
+export async function listPromptPinnedBy(orgId: string, promptId: string): Promise<PromptPinnedProject[]> {
   const res = await fetch(`/api/orgs/${orgId}/prompt-templates/${promptId}/pinned-by`);
   if (!res.ok) throw await readError(res);
-  const data = (await res.json()) as { workspaces: PromptPinnedWorkspace[] };
-  return data.workspaces;
+  const data = (await res.json()) as { projects: PromptPinnedProject[] };
+  return data.projects;
 }
 
 export async function createPromptTemplate(
   orgId: string,
+  projectId: string,
   input: PromptTemplateInput,
 ): Promise<PromptTemplateRecord> {
   const res = await fetch(`/api/orgs/${orgId}/prompt-templates`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, projectId }),
   });
   if (!res.ok) throw await readError(res);
   const data = (await res.json()) as { prompt: PromptTemplateRecord };
@@ -166,28 +153,11 @@ export async function deletePromptTemplate(orgId: string, promptId: string): Pro
   if (!res.ok) throw await readError(res);
 }
 
-export async function duplicatePromptTemplate(
-  orgId: string,
-  promptId: string,
-  presetId: string | null,
-): Promise<PromptTemplateRecord> {
-  const res = await fetch(`/api/orgs/${orgId}/prompt-templates/${promptId}/duplicate`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ presetId }),
-  });
+export async function duplicatePromptTemplate(orgId: string, promptId: string): Promise<PromptTemplateRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/prompt-templates/${promptId}/duplicate`, { method: "POST" });
   if (!res.ok) throw await readError(res);
   const data = (await res.json()) as { prompt: PromptTemplateRecord };
   return data.prompt;
-}
-
-export function promptSharingWord(item: {
-  visibility: PromptVisibility;
-  teamName?: string | null;
-}): string {
-  if (item.visibility === "private") return "Private";
-  if (item.visibility === "org") return "Organization";
-  return item.teamName ? `Team · ${item.teamName}` : "Team";
 }
 
 export function promptPreview(item: { description: string | null; body: string }): string {

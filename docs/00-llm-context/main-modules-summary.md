@@ -25,7 +25,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*`, `/api/registry/*`, `/api/admin/*` | `stagedModels`, `providers`, `inferenceModels` | Partial |
 | 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/quick-compare/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
 | 11d | Quick Compare | Core Domain | `/api/orgs/:orgId/quick-compare/*`, `/api/admin/ops/quick-compare-jobs` | `quickCompares` | Phase C |
-| 11e | Prompts | Core Domain | `/app/prompts`, `/api/orgs/:orgId/prompt-templates/*` | `promptTemplates` | Shipped |
+| 11e | Prompts | Core Domain | `/app/projects/:id/prompt`, `/api/orgs/:orgId/prompt-templates/*` | `promptTemplates` | Shipped |
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
 | 12 | Recommendation Engine | Core Domain | — (internal + preset/eval select APIs) | `recommendationSets` | Partial |

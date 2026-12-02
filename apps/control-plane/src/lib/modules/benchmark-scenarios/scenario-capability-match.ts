@@ -6,7 +6,7 @@
  * scenario's category/input types against a model's capability strings.
  */
 
-/** Maps catalog scenario categories to preset requirement task types. */
+/** Maps catalog scenario categories to project requirement task types. */
 const CATEGORY_TASK_TYPE: Record<string, string> = {
 	Safety: "classification",
 	Security: "classification",
@@ -34,7 +34,7 @@ export function taskTypeForScenarioCategory(category: string): string {
 
 export type DatasetFamily = "generation" | "rag" | "agent" | "conversation" | "safety" | "retrieval";
 
-/** Catalog category to the dataset family and metric pack a workspace template should use. */
+/** Catalog category to the dataset family and metric pack a project template should use. */
 export function datasetFamilyForScenarioCategory(category: string): DatasetFamily {
 	switch (category) {
 		case "Safety":
@@ -70,7 +70,7 @@ export function metricPackForScenarioCategory(category: string): string[] {
 	}
 }
 
-/** Mirrors preset matching — capabilities required per task type. */
+/** Mirrors project matching — capabilities required per task type. */
 const TASK_CAPABILITY_MAP: Record<string, string[]> = {
 	chat: ["chat", "conversation", "text-to-text", "text-generation"],
 	code: ["code", "code-generation", "code-completion"],

@@ -1,7 +1,7 @@
 import type { Db, ObjectId } from "mongodb";
 import { MEMBERSHIPS_COLLECTION, MEMBERSHIP_STATUS, type MembershipDocument } from "../membership/membership.schema";
-import { PRESETS_COLLECTION, type PresetDocument } from "../presets/preset.schema";
-import { workspaceOwnerId } from "../presets/workspace-owner";
+import { PROJECTS_COLLECTION, type ProjectDocument } from "../projects/project.schema";
+import { projectOwnerId } from "../projects/project-owner";
 
 /**
  * Who receives an in-app notification. Each event names its audience instead of the whole org:
@@ -11,8 +11,8 @@ import { workspaceOwnerId } from "../presets/workspace-owner";
 const ACTIVE = { $or: [{ status: MEMBERSHIP_STATUS.active }, { status: { $exists: false } }] };
 
 /**
- * Active members who can approve decisions for a workspace: an org-level membership, or one in
- * the workspace's team, whose role grants `benchmark.approve`. `anyTeam` counts every team.
+ * Active members who can approve decisions for a project: an org-level membership, or one in
+ * the project's team, whose role grants `benchmark.approve`. `anyTeam` counts every team.
  */
 export async function approversFor(
   db: Db,
@@ -40,13 +40,13 @@ export async function approversFor(
   return uniqueIds(memberships.map((m) => m.userId));
 }
 
-/** The workspace's owner (its creator for workspaces made before owners existed). */
-export async function workspaceOwnerFor(db: Db, orgId: ObjectId, workspaceId: ObjectId | null | undefined): Promise<ObjectId[]> {
-  if (!workspaceId) return [];
-  const workspace = await db
-    .collection<PresetDocument>(PRESETS_COLLECTION)
-    .findOne({ _id: workspaceId, organizationId: orgId }, { projection: { ownerId: 1, createdBy: 1 } });
-  return workspace ? [workspaceOwnerId(workspace)] : [];
+/** The project's owner (its creator for projects made before owners existed). */
+export async function projectOwnerFor(db: Db, orgId: ObjectId, projectId: ObjectId | null | undefined): Promise<ObjectId[]> {
+  if (!projectId) return [];
+  const project = await db
+    .collection<ProjectDocument>(PROJECTS_COLLECTION)
+    .findOne({ _id: projectId, organizationId: orgId }, { projection: { ownerId: 1, createdBy: 1 } });
+  return project ? [projectOwnerId(project)] : [];
 }
 
 /** Ids in order, once each, leaving out `exclude` (e.g. the person who acted). */

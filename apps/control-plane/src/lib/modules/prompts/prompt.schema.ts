@@ -9,9 +9,6 @@ export const PROMPT_BODY_MAX = QUICK_PROMPT_MAX_CHARS;
 export const PROMPT_LIST_MAX = 50;
 export const PROMPT_DUPLICATE_MAX_ATTEMPT = 20;
 
-export const PROMPT_VISIBILITIES = ["private", "team", "org"] as const;
-export type PromptVisibility = (typeof PROMPT_VISIBILITIES)[number];
-
 export const PROMPT_NAME_COLLATION = { locale: "en", strength: 2 } as const;
 
 /** One immutable body. Runs and approvals point at a version, so their text never changes under them. */
@@ -32,9 +29,8 @@ export interface PromptTemplateDocument {
   version: number;
   versions: PromptVersion[];
   description: string | null;
-  visibility: PromptVisibility;
-  teamId: ObjectId | null;
-  presetId: ObjectId | null;
+  /** Project the prompt belongs to. Prompts are shared with everyone who can open the project. */
+  projectId: ObjectId;
   createdBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -47,26 +43,20 @@ export interface PromptActor {
 }
 
 export interface CreatePromptTemplateInput {
+  projectId: string;
   name: string;
   body: string;
   description?: string | null;
-  visibility: PromptVisibility;
-  teamId?: string | null;
-  presetId?: string | null;
 }
 
 export interface UpdatePromptTemplateInput {
   name: string;
   body: string;
   description?: string | null;
-  visibility: PromptVisibility;
-  teamId?: string | null;
 }
 
 export interface ListPromptTemplatesQuery {
-  presetId?: string | null;
-  excludePresetId?: string | null;
-  visibility?: PromptVisibility;
+  projectId: string | null;
   mine?: boolean;
   q?: string;
   limit?: number;
@@ -82,7 +72,7 @@ export class PromptValidationError extends Error {
 
 export class PromptNameConflictError extends Error {
   constructor(name: string) {
-    super(`A prompt named "${name}" already exists for this sharing setting.`);
+    super(`A prompt named "${name}" already exists in this project.`);
     this.name = "PromptNameConflictError";
   }
 }
@@ -105,8 +95,8 @@ export class PromptPinnedError extends Error {
   constructor(count: number) {
     super(
       count === 1
-        ? "A workspace has this prompt pinned. Unpin it there before deleting."
-        : `${count} workspaces have this prompt pinned. Unpin it there before deleting.`,
+        ? "A project has this prompt pinned. Unpin it there before deleting."
+        : `${count} projects have this prompt pinned. Unpin it there before deleting.`,
     );
     this.name = "PromptPinnedError";
   }

@@ -186,10 +186,10 @@
 		sending = false;
 	}
 
-	function applyPreset(op: ConsoleOperation, presetId: string) {
-		const preset = op.presets.find((item) => item.id === presetId);
-		if (!preset) return;
-		const body = preset.build();
+	function applyProject(op: ConsoleOperation, projectId: string) {
+		const project = op.projects.find((item) => item.id === projectId);
+		if (!project) return;
+		const body = project.build();
 		if (op.id === "synthesis-run" && synthesisModel?.inferenceId && !body.model) {
 			body.model = {
 				inference_id: synthesisModel.inferenceId,
@@ -205,7 +205,7 @@
 		if (jobId) activeJobId = jobId;
 	}
 
-	function loadOperation(id: string, presetId?: string, preferActiveJob = false) {
+	function loadOperation(id: string, projectId?: string, preferActiveJob = false) {
 		const next = getOperation(id);
 		if (!next) return;
 		stopInFlight();
@@ -213,7 +213,7 @@
 		operationId = next.id;
 		exchange = null;
 		pollLog = [];
-		const saved = presetId ? undefined : drafts.get(next.id);
+		const saved = projectId ? undefined : drafts.get(next.id);
 		if (saved) {
 			bodyText = saved.bodyText;
 			pathParams = { ...saved.params };
@@ -230,7 +230,7 @@
 				if (param.name === "job_id") pathParams = { ...pathParams, job_id: activeJobId };
 			}
 		}
-		if (presetId) applyPreset(next, presetId);
+		if (projectId) applyProject(next, projectId);
 		bodyError = null;
 		proxyError = null;
 		syncHash(next.id);
@@ -311,7 +311,7 @@
 		let parsedBody: unknown;
 		if (op.bodyKind === "json") {
 			if (!bodyText.trim()) {
-				bodyError = "Choose a preset or paste a JSON object.";
+				bodyError = "Choose a project or paste a JSON object.";
 				return null;
 			}
 			try {
@@ -478,7 +478,7 @@
 <div class="space-y-4">
 	<div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
 		Calls go to the execution plane configured for this environment. The service token stays on the server.
-		Mock presets do not call a live model. Runtime and Live presets can.
+		Mock projects do not call a live model. Runtime and Live projects can.
 	</div>
 
 	<div class="flex flex-wrap items-end gap-3">
@@ -518,7 +518,7 @@
 							<button
 								type="button"
 								class="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-700 hover:border-brand-500 hover:text-brand-700 dark:border-gray-600 dark:text-slate-200 dark:hover:text-brand-300"
-								onclick={() => loadOperation(step.operationId, step.presetId, true)}
+								onclick={() => loadOperation(step.operationId, step.projectId, true)}
 							>
 								{index + 1}. {step.label}
 							</button>
@@ -635,20 +635,20 @@
 				</div>
 			{/if}
 
-			{#if operation.presets.length}
+			{#if operation.projects.length}
 				<div class="flex flex-wrap gap-1.5">
-					{#each operation.presets as preset (preset.id)}
+					{#each operation.projects as project (project.id)}
 						<button
 							type="button"
 							class="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-700 hover:border-brand-500 dark:border-gray-600 dark:text-slate-200"
-							title={preset.hint}
-							onclick={() => applyPreset(operation, preset.id)}
+							title={project.hint}
+							onclick={() => applyProject(operation, project.id)}
 						>
-							{preset.label}
+							{project.label}
 						</button>
 					{/each}
 				</div>
-				<p class="text-xs text-slate-400">Each preset mints a new id so you do not collide with a job you already sent.</p>
+				<p class="text-xs text-slate-400">Each project mints a new id so you do not collide with a job you already sent.</p>
 			{/if}
 
 			{#if operation.bodyKind === "json"}

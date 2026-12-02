@@ -124,7 +124,7 @@ export class ComplianceService {
     }).sort({ updatedAt: -1 }).toArray();
     const latest = new Map<string, typeof approvedModels[number]>();
     for (const approvedModel of approvedModels) {
-      const key = approvedModel.presetId?.toString() ?? approvedModel._id.toString();
+      const key = approvedModel.projectId?.toString() ?? approvedModel._id.toString();
       if (!latest.has(key)) latest.set(key, approvedModel);
     }
     const ids = [...latest.values()]
@@ -141,7 +141,7 @@ export class ComplianceService {
       const model = modelMap.get(modelId);
       return {
         benchmarkId: entry._id.toString(),
-        workspaceId: entry.presetId?.toString() ?? null,
+        projectId: entry.projectId?.toString() ?? null,
         modelId,
         modelName: model?.displayName ?? "Unknown model",
         registryUpdatedAt: model?.updatedAt ?? null,

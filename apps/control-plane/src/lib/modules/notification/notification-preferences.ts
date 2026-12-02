@@ -11,9 +11,9 @@ export const IN_APP_EVENT_TYPES = [
   { type: "benchmark.decision.changes_requested", label: "An approver asks for changes to a decision you proposed or own" },
   { type: "benchmark.decision.withdrawn", label: "A decision awaiting your approval is withdrawn" },
   { type: "decision.comment.mentioned", label: "Someone mentions you in a decision comment" },
-  { type: "drift.alert.created", label: "Drift detected on a workspace you own or watch" },
+  { type: "drift.alert.created", label: "Drift detected on a project you own or watch" },
   { type: "benchmark.completed", label: "A benchmark you started finishes" },
-  { type: "workspace.owner_changed", label: "A workspace is transferred to you" },
+  { type: "project.owner_changed", label: "A project is transferred to you" },
 ] as const satisfies ReadonlyArray<{ type: WebhookEventType; label: string }>;
 
 /** Events that are also emailed to their recipients. Only decisions, so inboxes stay quiet. */

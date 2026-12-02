@@ -9,12 +9,7 @@
 	import FlowReturnBanner from "../shared/FlowReturnBanner.svelte";
 	import DatasetGuideButton from "./DatasetGuideButton.svelte";
 	import { appendQueryParam } from "../../lib/navigation/return-to";
-	import { workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
-
-	interface Team {
-		_id: string;
-		name: string;
-	}
+	import { projectTabPageClass } from "../../lib/find/project-tab-layout";
 
 	interface DatasetVersionRef {
 		version: number;
@@ -29,11 +24,8 @@
 	interface Dataset {
 		_id: string;
 		organizationId: string;
-		scope?: "org" | "team" | "benchmark";
 		teamId: string | null;
-		presetId?: string;
-		benchmarkId?: string;
-		projectId?: string;
+		projectId: string;
 		isSample?: boolean;
 		sampleId?: string;
 		name: string;
@@ -52,13 +44,11 @@
 		canCreate: boolean;
 		canEdit: boolean;
 		canDelete: boolean;
-		teams: Team[];
-		activeTeamId?: string;
-		activeTeamName?: string;
+		/** Datasets shown and created here belong to this project. */
+		projectId: string;
 		/** When set, user came from benchmark/find flow and can return to continue. */
 		returnTo?: string | null;
 		initialView?: "upload" | "samples" | null;
-		workspaceFilterId?: string;
 		embedded?: boolean;
 	}
 
@@ -67,12 +57,9 @@
 		canCreate,
 		canEdit,
 		canDelete,
-		teams,
-		activeTeamId,
-		activeTeamName,
+		projectId,
 		returnTo = null,
 		initialView = null,
-		workspaceFilterId = "",
 		embedded = false,
 	}: Props = $props();
 
@@ -92,16 +79,6 @@
 		dataset.name.toLowerCase().includes(searchQuery.trim().toLowerCase()),
 	));
 	let selectedDataset = $state<Dataset | null>(null);
-	let benchmarkIdFromUrl = $state("");
-
-	function readBenchmarkIdFromUrl() {
-		if (typeof window === "undefined") return;
-		const params = new URLSearchParams(window.location.search);
-		benchmarkIdFromUrl = params.get("benchmarkId")
-			?? (returnTo ? new URL(returnTo, window.location.origin).searchParams.get("benchmarkId") : null)
-			?? "";
-	}
-
 	function benchmarkDatasetHref(returnHref: string, datasetId: string, version: number) {
 		return appendQueryParam(
 			appendQueryParam(returnHref, "datasetId", datasetId),
@@ -119,10 +96,7 @@
 		loading = true;
 		error = null;
 		try {
-			const params = new URLSearchParams();
-			if (workspaceFilterId) params.set("presetId", workspaceFilterId);
-			if (benchmarkIdFromUrl) params.set("benchmarkId", benchmarkIdFromUrl);
-			if (activeTeamId) params.set("teamId", activeTeamId);
+			const params = new URLSearchParams({ projectId });
 			const res = await fetch(`/api/orgs/${orgId}/datasets?${params}`);
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -219,7 +193,6 @@
 	}
 
 	$effect(() => {
-		readBenchmarkIdFromUrl();
 		fetchDatasets();
 	});
 
@@ -233,7 +206,7 @@
 {#if view === "detail" && selectedDataset}
 	{@const datasetId = selectedDataset._id}
 	{@const returnHref = returnTo}
-	<div class={workspaceTabPageClass(embedded)}>
+	<div class={projectTabPageClass(embedded)}>
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
@@ -251,7 +224,7 @@
 		{/key}
 	</div>
 {:else}
-	<div class={workspaceTabPageClass(embedded)}>
+	<div class={projectTabPageClass(embedded)}>
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
@@ -261,12 +234,8 @@
 				<div>
 					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Datasets</h1>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-						Labeled examples used to evaluate models
-						{#if activeTeamName}
-							· {datasets.length} for {activeTeamName}
-						{:else}
-							· {datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
-						{/if}
+						Labeled examples this project's benchmarks run against
+						· {datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
 					</p>
 				</div>
 			{:else}
@@ -284,8 +253,7 @@
 
 		{#if canCreate}
 			<div class="mb-4">
-				<DatasetGenerationDrafts {orgId} {activeTeamId}
-					benchmarkId={benchmarkIdFromUrl || undefined} refresh={jobsRefresh}
+				<DatasetGenerationDrafts {orgId} {projectId} refresh={jobsRefresh}
 					onresume={(jobId) => openCreate("generate", jobId)} />
 			</div>
 		{/if}
@@ -338,7 +306,7 @@
 				</div>
 				<div class="divide-y divide-slate-100 dark:divide-gray-800">
 					{#each filteredDatasets as dataset (dataset._id)}
-						<DatasetListRow {dataset} {teams}
+						<DatasetListRow {dataset}
 							version={selectReadyDatasetVersion(dataset)?.version ?? dataset.currentVersion}
 							onclick={() => viewDataset(dataset)} />
 					{:else}
@@ -353,12 +321,7 @@
 {#if createIntent && canCreate}
 	<DatasetImportSlideOver
 		{orgId}
-		{teams}
-		importTeamId={activeTeamId}
-		presetId={workspaceFilterId || undefined}
-		benchmarkId={benchmarkIdFromUrl || undefined}
-		allowOrgScope={!workspaceFilterId}
-		allowBenchmarkScope={!!benchmarkIdFromUrl}
+		{projectId}
 		intent={createIntent}
 		resumeSynthesisJobId={resumeJobId}
 		onimported={handleImported}

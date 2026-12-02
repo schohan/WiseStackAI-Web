@@ -56,7 +56,7 @@ describe("approving a model without a benchmark", () => {
   let db: Db;
   const orgId = new ObjectId();
   const teamId = new ObjectId();
-  const workspaceId = new ObjectId();
+  const projectId = new ObjectId();
   const matchId = new ObjectId();
   const proposer = { actorId: new ObjectId(), headers: new Headers() };
   const approver = { actorId: new ObjectId(), headers: new Headers() };
@@ -67,7 +67,7 @@ describe("approving a model without a benchmark", () => {
     await client.connect();
     db = client.db("decision-without-benchmark");
     const now = new Date();
-    await db.collection("presets").insertOne({ _id: workspaceId, organizationId: orgId, teamId, name: "Support bot", createdAt: now, updatedAt: now });
+    await db.collection("projects").insertOne({ _id: projectId, organizationId: orgId, teamId, name: "Support bot", createdAt: now, updatedAt: now });
     // The approver holds benchmark.approve through an org-level role; the proposer doesn't.
     const approve = new ObjectId();
     const adminRole = new ObjectId();
@@ -81,7 +81,7 @@ describe("approving a model without a benchmark", () => {
       _id: matchId,
       organizationId: orgId,
       teamId,
-      presetId: workspaceId,
+      projectId: projectId,
       prompt: "Summarise this ticket",
       status: "completed",
       models: [{ inferenceId: "openai/gpt-x", displayName: "GPT X", providerSlug: "openai", rank: 1, finalScore: 1 }],
@@ -97,36 +97,36 @@ describe("approving a model without a benchmark", () => {
     await server?.stop();
   });
 
-  it("refuses models outside the workspace's Quick Compares and short reasons", async () => {
+  it("refuses models outside the project's Quick Compares and short reasons", async () => {
     const service = new BenchmarkService(db, orgId);
     await expect(
-      service.proposeWithoutBenchmark({ workspaceId, quickCompareId: matchId, inferenceId: "other/model", reason: REASON }, proposer),
+      service.proposeWithoutBenchmark({ projectId, quickCompareId: matchId, inferenceId: "other/model", reason: REASON }, proposer),
     ).rejects.toThrow("Pick a model this Quick Compare ran.");
     await expect(
-      service.proposeWithoutBenchmark({ workspaceId, quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: "because" }, proposer),
+      service.proposeWithoutBenchmark({ projectId, quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: "because" }, proposer),
     ).rejects.toThrow(/at least 20/);
     await expect(
-      service.proposeWithoutBenchmark({ workspaceId: new ObjectId(), quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: REASON }, proposer),
-    ).rejects.toThrow("The workspace was not found.");
+      service.proposeWithoutBenchmark({ projectId: new ObjectId(), quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: REASON }, proposer),
+    ).rejects.toThrow("The project was not found.");
   });
 
   it("records the proposal, needs someone else to approve it, and keeps the reason on the approval", async () => {
     const service = new BenchmarkService(db, orgId);
     const record = await service.proposeWithoutBenchmark(
-      { workspaceId, quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: REASON },
+      { projectId, quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: REASON },
       proposer,
     );
     expect(record).toMatchObject({
       kind: "decision",
       status: "active",
-      presetId: workspaceId,
+      projectId: projectId,
       recommendation: {
         modelId,
         tier: "manual",
         status: "proposed",
         withoutBenchmark: { reason: REASON, quickCompareId: matchId.toString(), modelName: "GPT X" },
       },
-      recommendations: { selectedTier: "manual", presetName: "Support bot" },
+      recommendations: { selectedTier: "manual", projectName: "Support bot" },
     });
     expect(record.datasetId).toBeUndefined();
 
@@ -145,11 +145,11 @@ describe("approving a model without a benchmark", () => {
       withoutBenchmark: { reason: REASON },
     });
 
-    // Workspace pages see it; benchmark lists don't.
-    const grouped = await service.listDefinitionsWithRuns(workspaceId);
+    // Project pages see it; benchmark lists don't.
+    const grouped = await service.listDefinitionsWithRuns(projectId);
     expect(grouped.map(({ definition }) => definition._id.toString())).toEqual([record._id.toString()]);
     expect(await service.listBenchmarks(teamId)).toEqual([]);
-    expect(await service.listBenchmarks(undefined, undefined, undefined, workspaceId)).toEqual([]);
+    expect(await service.listBenchmarks(undefined, undefined, projectId)).toEqual([]);
 
     // Decision history shows it with the reason, and its detail has no dataset.
     const history = await new DecisionHistoryService(db, orgId).getDecisionHistory({ limit: 10, offset: 0 });

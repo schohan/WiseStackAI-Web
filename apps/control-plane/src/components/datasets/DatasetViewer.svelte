@@ -23,7 +23,6 @@
 		_id: string;
 		organizationId: string;
 		teamId: string | null;
-		projectId?: string;
 		name: string;
 		description?: string;
 		currentVersion: number;
@@ -151,7 +150,7 @@
 {:else if addingVersion}
 	<DatasetUploader
 		{orgId}
-		teams={[]}
+		projectId={dataset.projectId}
 		datasetId={dataset._id}
 		onsave={handleVersionUploaded}
 		oncancel={() => (addingVersion = false)}

@@ -7,7 +7,6 @@ import {
   readJsonBody,
   withPromptAuth,
 } from "../../../../../lib/modules/prompts/prompt-http";
-import type { PromptVisibility } from "../../../../../lib/modules/prompts/prompt.schema";
 
 export const prerender = false;
 
@@ -40,9 +39,6 @@ export async function PUT(context: APIContext): Promise<Response> {
         name: typeof body.name === "string" ? body.name : "",
         body: typeof body.body === "string" ? body.body : "",
         description: typeof body.description === "string" ? body.description : null,
-        visibility:
-          typeof body.visibility === "string" ? (body.visibility as PromptVisibility) : "private",
-        teamId: typeof body.teamId === "string" ? body.teamId : null,
       },
       auth.actor,
     );

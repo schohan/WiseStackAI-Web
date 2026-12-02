@@ -147,32 +147,6 @@ export class BillingService {
     }
   }
 
-  async enforceProjectLimit(teamId: ObjectId): Promise<void> {
-    const account = await this.repo.findByOrg();
-    if (!account) {
-      throw new BillingAccountNotFoundError(this.orgId.toString());
-    }
-
-    const { maxProjectsPerTeam } = account.limits;
-    if (maxProjectsPerTeam === -1) return;
-
-    const currentProjects = await this.db
-      .collection("projects")
-      .countDocuments({
-        organizationId: this.orgId,
-        teamId,
-        status: "active",
-      });
-
-    if (currentProjects >= maxProjectsPerTeam) {
-      throw new BillingLimitExceededError(
-        "projects per team",
-        currentProjects,
-        maxProjectsPerTeam,
-      );
-    }
-  }
-
   async enforceBenchmarkLimit(): Promise<void> {
     const account = await this.repo.findByOrg();
     if (!account) {
@@ -470,7 +444,7 @@ export class BillingService {
   }
 
   /**
-   * Demo/dev: change plan tier, refresh stored workspace limit, and grant plan credits.
+   * Demo/dev: change plan tier, refresh stored project limit, and grant plan credits.
    */
   async applyMockPlanChange(
     newPlan: OrganizationPlan,
@@ -573,12 +547,12 @@ export class BillingService {
   private async getLiveUsageCounts(
     account: BillingAccountDocument,
   ): Promise<Record<PlanUsageLimitKey, number>> {
-    const [maxSeats, maxTeams, maxWorkspaces, maxGoldenDatasets, maxMonitoredEvals] = await Promise.all([
+    const [maxSeats, maxTeams, maxProjects, maxGoldenDatasets, maxMonitoredEvals] = await Promise.all([
       this.db
         .collection("memberships")
         .countDocuments({ organizationId: this.orgId }),
       this.db.collection("teams").countDocuments({ organizationId: this.orgId }),
-      this.db.collection("presets").countDocuments({ organizationId: this.orgId }),
+      this.db.collection("projects").countDocuments({ organizationId: this.orgId }),
       this.db
         .collection("goldenDatasets")
         .countDocuments({ organizationId: this.orgId }),
@@ -591,10 +565,9 @@ export class BillingService {
     return {
       maxSeats,
       maxTeams,
-      maxWorkspaces,
+      maxProjects,
       maxGoldenDatasets,
       maxMonitoredEvals,
-      maxProjectsPerTeam: 0,
       maxDatasetStorageMb: account.usage.datasetStorageUsedMb ?? 0,
       maxBenchmarksPerMonth: account.usage.benchmarksThisMonth ?? 0,
       maxRecommendationsPerMonth: 0,

@@ -71,7 +71,7 @@ export interface OrganizationSettings {
   size?: string;
   region?: string;
   timezone?: string;
-  defaultPresetConfig: Record<string, unknown>;
+  defaultProjectConfig: Record<string, unknown>;
   complianceRequirements: string[];
   budgetThresholds: Record<string, number>;
   /** Platform/ops overrides; not editable by org admins. */
@@ -236,7 +236,6 @@ export interface BillingTierLimits {
   maxSeats: number;
   maxBenchmarksPerMonth: number;
   maxDatasetStorageMb: number;
-  maxProjectsPerTeam: number;
 }
 
 export const DEFAULT_BILLING_LIMITS: Record<
@@ -247,38 +246,33 @@ export const DEFAULT_BILLING_LIMITS: Record<
     maxSeats: 3,
     maxBenchmarksPerMonth: 0,
     maxDatasetStorageMb: 1024,
-    maxProjectsPerTeam: 3,
   },
   starter: {
     maxSeats: -1,
     maxBenchmarksPerMonth: 0,
     maxDatasetStorageMb: 5120,
-    maxProjectsPerTeam: -1,
   },
   growth: {
     maxSeats: -1,
     maxBenchmarksPerMonth: 0,
     maxDatasetStorageMb: 51200,
-    maxProjectsPerTeam: -1,
   },
   business: {
     maxSeats: -1,
     maxBenchmarksPerMonth: 0,
     maxDatasetStorageMb: 256000,
-    maxProjectsPerTeam: -1,
   },
   enterprise: {
     maxSeats: -1,
     maxBenchmarksPerMonth: -1,
     maxDatasetStorageMb: -1,
-    maxProjectsPerTeam: -1,
   },
 };
 
 // ── Default settings ─────────────────────────────────────────────────
 
 export const DEFAULT_SETTINGS: OrganizationSettings = {
-  defaultPresetConfig: {},
+  defaultProjectConfig: {},
   complianceRequirements: [],
   budgetThresholds: {},
 };

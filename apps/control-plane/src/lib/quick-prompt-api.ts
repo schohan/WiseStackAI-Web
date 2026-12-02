@@ -58,7 +58,6 @@ export async function createQuickPrompt(
     promptTemplateId?: string;
     teamId?: string;
     projectId?: string;
-    workspaceId?: string;
   },
 ): Promise<QuickPromptRecord> {
   const res = await fetch(`/api/orgs/${orgId}/quick-prompts`, {

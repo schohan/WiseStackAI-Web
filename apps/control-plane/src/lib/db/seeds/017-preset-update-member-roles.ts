@@ -2,14 +2,14 @@ import { type Db } from "mongodb";
 import type { Seed } from "./001-rbac.js";
 
 const ROLES = ["team_member", "org_member"] as const;
-const PERMISSION = "preset.update";
+const PERMISSION = "project.update";
 
 /**
- * Grant preset.update to roles that already have preset.create so workspace
- * creators can rename workspaces after creation.
+ * Grant project.update to roles that already have project.create so project
+ * creators can rename projects after creation.
  */
-export const seed017PresetUpdateMemberRoles: Seed = {
-  name: "preset-update-for-member-roles",
+export const seed017ProjectUpdateMemberRoles: Seed = {
+  name: "project-update-for-member-roles",
   version: 17,
   async run(db: Db): Promise<void> {
     const permissionsCol = db.collection("permissions");

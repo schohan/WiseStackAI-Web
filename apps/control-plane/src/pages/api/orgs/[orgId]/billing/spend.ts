@@ -23,7 +23,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 /**
  * GET /api/orgs/:orgId/billing/spend
  * Credit spend grouped by activity, team, project, run, and model.
- * Query: from, to, teamId, projectId, workspaceId, reason.
+ * Query: from, to, teamId, projectId, reason.
  */
 export async function GET({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);

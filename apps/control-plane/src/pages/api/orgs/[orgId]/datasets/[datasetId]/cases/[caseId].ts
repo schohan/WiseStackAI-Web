@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { requireDatasetAccess } from "../../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-access";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../../lib/db-config";
 import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../../../lib/middleware";
@@ -24,6 +25,8 @@ export async function PATCH({ params, request }: APIContext): Promise<Response> 
   if (orgId instanceof Response) return orgId;
   const permCheck = await requirePermission(db, session.user.id, orgId, "dataset.update");
   if (permCheck instanceof Response) return permCheck;
+  const datasetAccess = await requireDatasetAccess(db, orgId, session.user.id, params.datasetId);
+  if (datasetAccess) return datasetAccess;
 
   // Astro leaves route params percent-encoded; synthesized case ids contain ":".
   let caseId = "";

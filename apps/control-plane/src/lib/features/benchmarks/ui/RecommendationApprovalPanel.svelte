@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatWorkspaceHomeDate } from "../../../find/workspace-home";
+	import { formatProjectHomeDate } from "../../../find/project-home";
 	import DecisionComments from "../../../../components/decisions/DecisionComments.svelte";
 
 	interface Proposal {
@@ -143,7 +143,7 @@
 	<section class="card border-amber-300 p-4 dark:border-amber-700" aria-labelledby="{panelId}-approval-heading">
 		{@render heading("Awaiting approval", "badge--warning", `${panelId}-approval-heading`)}
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-			Proposed {formatWorkspaceHomeDate(proposal.proposedAt)}. It becomes the monitoring baseline once approved.
+			Proposed {formatProjectHomeDate(proposal.proposedAt)}. It becomes the monitoring baseline once approved.
 		</p>
 		{@render evidence()}
 

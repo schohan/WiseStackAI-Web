@@ -68,7 +68,7 @@ export interface EvalSubmitPayload {
       seed?: number;
       prompt_template_id: string;
     };
-    /** Pinned workspace prompt, rendered per case by the execution plane. */
+    /** Pinned project prompt, rendered per case by the execution plane. */
     prompt?: { template_id: string; version: number; body: string };
   };
   model_ids: string[];
@@ -96,7 +96,7 @@ export function buildEvalSubmitPayload(input: {
   credentialsByProviderId?: Map<string, ResolvedInferenceCredentials | null>;
   providersById?: Map<string, ProviderDocument>;
   judgeModel?: ModelDocument | null;
-  /** Pinned workspace prompt for this run. Omitted when nothing is pinned. */
+  /** Pinned project prompt for this run. Omitted when nothing is pinned. */
   prompt?: BenchmarkPromptSnapshot | null;
   /** Dataset fields for field_accuracy and line_item_f1. */
   fieldSchema?: Array<{ name: string; type: string }>;

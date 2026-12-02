@@ -25,7 +25,7 @@ export const CONSOLE_GROUPS: ConsoleGroup[] = [
   "Admin",
 ];
 
-export interface ConsolePreset {
+export interface ConsoleProject {
   id: string;
   label: string;
   hint: string;
@@ -49,7 +49,7 @@ export interface ConsoleOperation {
   auth: "none" | "bearer";
   pathParams: { name: string; label: string; hint: string }[];
   bodyKind: "none" | "json";
-  presets: ConsolePreset[];
+  projects: ConsoleProject[];
   /** HTTP statuses that mean the call itself succeeded. */
   successStatuses: number[];
   responses: ConsoleStatusNote[];
@@ -72,7 +72,7 @@ export interface ConsoleFlow {
   id: string;
   title: string;
   summary: string;
-  steps: { operationId: string; presetId?: string; label: string }[];
+  steps: { operationId: string; projectId?: string; label: string }[];
 }
 
 const JOB_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$/;
@@ -169,7 +169,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "none",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [{ status: 200, meaning: "Process is serving traffic." }],
     jobStatuses: [],
@@ -186,7 +186,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "none",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [{ status: 200, meaning: "Ready to accept jobs." }],
     jobStatuses: [],
@@ -204,7 +204,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "none",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [],
     jobStatuses: [],
@@ -222,7 +222,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "none",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [],
     jobStatuses: [],
@@ -240,7 +240,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "none",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [],
     jobStatuses: [],
@@ -258,7 +258,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "none",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [],
     jobStatuses: [],
@@ -276,7 +276,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "none",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [],
     jobStatuses: [],
@@ -294,7 +294,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [],
     bodyKind: "json",
-    presets: [
+    projects: [
       { id: "success-fast", label: "success-fast", hint: "Completes in about 150ms. Best first call.", build: () => evalBody("success-fast") },
       { id: "success-slow", label: "success-slow", hint: "About 3 seconds. Useful for watching progress.", build: () => evalBody("success-slow") },
       { id: "fail-run", label: "fail-run", hint: "Ends failed with mock_execution_failed.", build: () => evalBody("fail-run") },
@@ -323,7 +323,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The run_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "Current status, progress, and error_message." },
@@ -343,7 +343,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The run_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "summary plus one row per sample and model." },
@@ -364,7 +364,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The run_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "events array, possibly empty." },
@@ -384,7 +384,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The run_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "{ job_id, cancelled }. Then read status to confirm." },
@@ -405,7 +405,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [],
     bodyKind: "json",
-    presets: [
+    projects: [
       { id: "from-contexts", label: "from_contexts", hint: "Two short facts. Fastest way to see draft samples.", build: synthesisContexts },
       { id: "from-documents", label: "from_documents", hint: "Mock mode does not fetch download_url.", build: synthesisDocuments },
     ],
@@ -431,7 +431,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "Current status and progress." },
@@ -451,7 +451,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "draft_samples ready for review." },
@@ -472,7 +472,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "{ job_id, cancelled }." },
@@ -493,7 +493,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [],
     bodyKind: "json",
-    presets: [
+    projects: [
       { id: "success-fast", label: "success-fast", hint: "Both models return mock text.", build: () => quickCompareBody("success-fast") },
       { id: "partial-fail", label: "partial-fail", hint: "First model succeeds, the rest fail.", build: () => quickCompareBody("partial-fail") },
       { id: "all-fail", label: "all-fail", hint: "Every model returns an error output.", build: () => quickCompareBody("all-fail") },
@@ -522,7 +522,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "Current status and progress." },
@@ -542,7 +542,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "outputs array. error_message when some models failed." },
@@ -563,7 +563,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "{ job_id, cancelled }." },
@@ -583,7 +583,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [{ status: 200, meaning: "Counts and scenarios." }],
     jobStatuses: [],
@@ -600,7 +600,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [{ status: 200, meaning: "{ jobs, total }." }],
     jobStatuses: EVAL_JOB_STATUSES,
@@ -617,7 +617,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "Eval run_id." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "Summary, redacted payload, previews." },
@@ -637,7 +637,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [{ status: 200, meaning: "{ jobs, total }." }],
     jobStatuses: SYNTH_JOB_STATUSES,
@@ -654,7 +654,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "Synthesis job_id." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "Summary, redacted payload, draft preview." },
@@ -674,7 +674,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [{ status: 200, meaning: "{ jobs, total }." }],
     jobStatuses: QUICK_COMPARE_JOB_STATUSES,
@@ -691,7 +691,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "Quick Compare job_id." }],
     bodyKind: "none",
-    presets: [],
+    projects: [],
     successStatuses: [200],
     responses: [
       { status: 200, meaning: "Summary, redacted payload, output preview." },
@@ -746,7 +746,7 @@ export const CONSOLE_FLOWS: ConsoleFlow[] = [
     title: "Run a mock eval",
     summary: "Submit success-fast, poll status, then read results and the trace.",
     steps: [
-      { operationId: "evals-run", presetId: "success-fast", label: "Submit" },
+      { operationId: "evals-run", projectId: "success-fast", label: "Submit" },
       { operationId: "evals-status", label: "Status" },
       { operationId: "evals-results", label: "Results" },
       { operationId: "evals-trace", label: "Trace" },
@@ -757,7 +757,7 @@ export const CONSOLE_FLOWS: ConsoleFlow[] = [
     title: "Draft goldens",
     summary: "Submit contexts, poll until ready_for_review, then read draft samples.",
     steps: [
-      { operationId: "synthesis-run", presetId: "from-contexts", label: "Submit" },
+      { operationId: "synthesis-run", projectId: "from-contexts", label: "Submit" },
       { operationId: "synthesis-status", label: "Status" },
       { operationId: "synthesis-results", label: "Drafts" },
     ],
@@ -767,7 +767,7 @@ export const CONSOLE_FLOWS: ConsoleFlow[] = [
     title: "Match a prompt",
     summary: "Mock two models, including a partial failure, then read outputs.",
     steps: [
-      { operationId: "matcher-run", presetId: "partial-fail", label: "Submit" },
+      { operationId: "matcher-run", projectId: "partial-fail", label: "Submit" },
       { operationId: "matcher-status", label: "Status" },
       { operationId: "matcher-results", label: "Outputs" },
     ],

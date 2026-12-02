@@ -25,7 +25,7 @@ describe("organisation limits come from billing", () => {
     for (const plan of ["free", "starter", "growth", "enterprise", "team", "platform"]) {
       const { db, orgId } = await seedOrg(plan);
       const limits = await effectiveLimitsForOrg(db, orgId);
-      expect([plan, limits.maxTeams, limits.maxProjectsPerTeam]).toEqual([plan, -1, -1]);
+      expect([plan, limits.maxTeams]).toEqual([plan, -1]);
     }
   });
 

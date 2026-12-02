@@ -31,15 +31,15 @@ export class QuickCompareRepository {
     return await this.col().findOne({ _id: id, organizationId: this.orgId });
   }
 
-  async findByPreset(
-    presetId: ObjectId,
+  async findByProject(
+    projectId: ObjectId,
     options?: { status?: QuickCompareStatus; archived?: boolean },
   ): Promise<QuickCompareDocument[]> {
     const archived = options?.archived === true;
     return this.col()
       .find({
         organizationId: this.orgId,
-        presetId,
+        projectId,
         ...(options?.status ? { status: options.status } : {}),
         ...(archived
           ? { archivedAt: { $type: "date" } }

@@ -16,7 +16,7 @@ import {
 let db: Db;
 let orgId: ObjectId;
 let teamId: ObjectId;
-let presetId: ObjectId;
+let projectId: ObjectId;
 const ctx = { headers: new Headers(), actorId: new ObjectId() };
 
 beforeAll(async () => {
@@ -31,7 +31,7 @@ beforeEach(async () => {
   await clearTestDb();
   orgId = new ObjectId();
   teamId = new ObjectId();
-  presetId = new ObjectId();
+  projectId = new ObjectId();
 });
 
 function definition(status: "draft" | "active" = "active") {
@@ -40,7 +40,7 @@ function definition(status: "draft" | "active" = "active") {
     _id: new ObjectId(),
     organizationId: orgId,
     teamId,
-    presetId,
+    projectId,
     kind: "definition" as const,
     name: "Support chat",
     status,
@@ -61,15 +61,15 @@ describe("benchmark archive and delete", () => {
     expect(archived.status).toBe("archived");
     expect(archived.statusBeforeArchive).toBe("draft");
 
-    const active = await service.listDefinitionsWithRuns(presetId);
+    const active = await service.listDefinitionsWithRuns(projectId);
     expect(active).toHaveLength(0);
-    const hidden = await service.listDefinitionsWithRuns(presetId, { archived: true });
+    const hidden = await service.listDefinitionsWithRuns(projectId, { archived: true });
     expect(hidden.map((row) => row.definition._id.toString())).toEqual([doc._id.toString()]);
 
     const restored = await service.restoreBenchmark(doc._id, ctx);
     expect(restored.status).toBe("draft");
     expect(restored.statusBeforeArchive).toBeUndefined();
-    const visible = await service.listDefinitionsWithRuns(presetId);
+    const visible = await service.listDefinitionsWithRuns(projectId);
     expect(visible).toHaveLength(1);
   });
 
@@ -83,7 +83,7 @@ describe("benchmark archive and delete", () => {
         _id: runId,
         organizationId: orgId,
         teamId,
-        presetId,
+        projectId,
         kind: "run",
         definitionId: doc._id,
         name: doc.name,
@@ -124,17 +124,16 @@ describe("benchmark archive and delete", () => {
     expect(await db.collection(DRIFT_ALERTS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
   });
 
-  it("discards a draft that has never been run, including its private dataset", async () => {
+  it("discards a draft that has never been run and keeps the project's dataset", async () => {
     const doc = definition("draft");
     const datasetId = new ObjectId();
     await db.collection(BENCHMARKS_COLLECTION).insertOne(doc);
     await db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
       _id: datasetId,
       organizationId: orgId,
-      scope: "benchmark",
-      benchmarkId: doc._id,
+      projectId: new ObjectId(),
       status: "active",
-      name: "Private sample",
+      name: "Support tickets",
     });
     await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).insertOne({
       _id: new ObjectId(),
@@ -146,10 +145,11 @@ describe("benchmark archive and delete", () => {
     await service.discardDraftBenchmark(doc._id, ctx);
 
     expect(await db.collection(BENCHMARKS_COLLECTION).countDocuments({ _id: doc._id })).toBe(0);
-    expect(await db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({ _id: datasetId })).toBe(0);
+    // Datasets belong to the project, not the benchmark, so discarding a draft leaves them.
+    expect(await db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({ _id: datasetId })).toBe(1);
     expect(
       await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).countDocuments({ datasetId }),
-    ).toBe(0);
+    ).toBe(1);
   });
 
   it("refuses to discard a benchmark that is no longer a draft", async () => {
@@ -171,7 +171,7 @@ describe("benchmark archive and delete", () => {
         _id: new ObjectId(),
         organizationId: orgId,
         teamId,
-        presetId,
+        projectId,
         kind: "run",
         definitionId: doc._id,
         name: doc.name,
@@ -196,7 +196,7 @@ describe("benchmark archive and delete", () => {
       _id: runId,
       organizationId: orgId,
       teamId,
-      presetId,
+      projectId,
       kind: "run",
       definitionId: new ObjectId(),
       name: "Run",

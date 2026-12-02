@@ -29,7 +29,7 @@
 
 	interface RecommendationSet {
 		_id: string;
-		presetName: string;
+		projectName: string;
 		generatedAt: string;
 		recommendations: Recommendation[];
 		metadata: RecommendationMetadata;
@@ -41,10 +41,10 @@
 
 	interface Props {
 		orgId: string;
-		presetId: string;
+		projectId: string;
 	}
 
-	let { orgId, presetId }: Props = $props();
+	let { orgId, projectId }: Props = $props();
 
 	let recSet = $state<RecommendationSet | null>(null);
 	let loading = $state(true);
@@ -55,7 +55,7 @@
 	let overrideReason = $state("");
 
 	const apiBase = $derived(
-		`/api/orgs/${orgId}/presets/${presetId}/recommendations`,
+		`/api/orgs/${orgId}/projects/${projectId}/recommendations`,
 	);
 
 	const tierOrder: Recommendation["tier"][] = ["performance", "balanced", "budget"];
@@ -168,7 +168,7 @@
 			</h1>
 			{#if recSet}
 				<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-					For preset <span class="font-medium text-slate-700 dark:text-slate-200">{recSet.presetName}</span>
+					For project <span class="font-medium text-slate-700 dark:text-slate-200">{recSet.projectName}</span>
 					&middot; Generated {formatDate(recSet.generatedAt)}
 				</p>
 			{/if}
@@ -221,7 +221,7 @@
 					No Qualifying Models
 				</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-4">
-					No models in the registry meet all the constraints defined in this preset.
+					No models in the registry meet all the constraints defined in this project.
 				</p>
 				{#if recSet.metadata.unsatisfiedConstraints?.length}
 					<div class="inline-flex flex-col gap-1 text-left">

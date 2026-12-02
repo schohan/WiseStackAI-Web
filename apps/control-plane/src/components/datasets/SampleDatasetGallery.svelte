@@ -6,11 +6,6 @@
 		jsonPreviewText,
 	} from "../../lib/features/golden-datasets/workflows/datasets/sample-catalog/preview-text";
 
-	interface Team {
-		_id: string;
-		name: string;
-	}
-
 	interface CatalogEntry {
 		id: string;
 		scenarioId: string;
@@ -32,7 +27,7 @@
 	interface OrgDataset {
 		_id: string;
 		name: string;
-		teamId: string;
+		projectId: string;
 		sampleId?: string;
 		isSample?: boolean;
 		currentVersion: number;
@@ -41,11 +36,10 @@
 
 	interface Props {
 		orgId: string;
-		teams: Team[];
+		/** Templates are imported into this project. */
+		projectId: string;
 		canCreate: boolean;
 		scenarioIdFilter?: string;
-		/** When set, imports use this team (e.g. benchmark wizard’s selected team). */
-		importTeamId?: string | null;
 		/** After successful import; parent should refetch datasets. */
 		onimported?: (dataset: OrgDataset) => void | Promise<void>;
 		/** `gallery` = list + preview panel; `accordion` = collapsible rows for wizards. */
@@ -56,10 +50,9 @@
 
 	let {
 		orgId,
-		teams,
+		projectId,
 		canCreate,
 		scenarioIdFilter,
-		importTeamId = null,
 		onimported,
 		variant = "gallery",
 		autoSelectFirst = variant === "gallery",
@@ -76,7 +69,6 @@
 	let previewEntry = $state<CatalogEntry | null>(null);
 	let previewRows = $state<GoldenSampleRow[]>([]);
 
-	let selectedTeamId = $state(teams[0]?._id ?? "");
 	let importLoading = $state(false);
 	let importError = $state<string | null>(null);
 
@@ -100,10 +92,6 @@
 		event.preventDefault();
 		openRow(row, index);
 	}
-
-	let effectiveTeamId = $derived(
-		importTeamId && importTeamId.length > 0 ? importTeamId : selectedTeamId,
-	);
 
 	let categoryFilter = $state<string>("all");
 
@@ -154,7 +142,7 @@
 		try {
 			const [cRes, dRes] = await Promise.all([
 				fetch("/api/sample-datasets"),
-				fetch(`/api/orgs/${orgId}/datasets`),
+				fetch(`/api/orgs/${orgId}/datasets?projectId=${encodeURIComponent(projectId)}`),
 			]);
 			if (!cRes.ok) {
 				const data = (await cRes.json().catch(() => ({}))) as Record<string, string>;
@@ -254,14 +242,14 @@
 	}
 
 	async function importSelected() {
-		if (!canCreate || !selectedSampleId || !selectedTeamId) return;
+		if (!canCreate || !selectedSampleId) return;
 		importLoading = true;
 		importError = null;
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/datasets/from-sample`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ sampleId: selectedSampleId, teamId: effectiveTeamId }),
+				body: JSON.stringify({ sampleId: selectedSampleId, projectId }),
 			});
 			const data = (await res.json().catch(() => ({}))) as Record<string, string> & OrgDataset;
 			if (!res.ok) {
@@ -296,21 +284,6 @@
 					Curated starters by use case — import to explore the product without uploading your own files.
 				</p>
 			</div>
-			{#if importTeamId && importTeamId.length > 0}
-				<p class="text-xs text-slate-500 dark:text-slate-400 shrink-0">
-					Team:
-					<strong class="text-slate-700 dark:text-slate-300">{teams.find((t) => t._id === importTeamId)?.name ?? "Selected team"}</strong>
-				</p>
-			{:else if teams.length > 1}
-				<div class="shrink-0">
-					<label for="sample-team" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Import into team</label>
-					<select id="sample-team" class="form-input text-sm min-w-[10rem]" bind:value={selectedTeamId}>
-						{#each teams as team (team._id)}
-							<option value={team._id}>{team.name}</option>
-						{/each}
-					</select>
-				</div>
-			{/if}
 		</div>
 
 		<div class="flex flex-wrap gap-2">
@@ -462,7 +435,7 @@
 												<button
 													type="button"
 													class="btn btn--secondary text-xs"
-													disabled={importLoading || !effectiveTeamId}
+													disabled={importLoading}
 													onclick={(e) => attachSample(entry.id, e)}
 												>
 													{useTemplateLabel(entry.id)}
@@ -573,7 +546,7 @@
 								<button
 									type="button"
 									class="btn btn--secondary text-xs"
-									disabled={importLoading || !effectiveTeamId}
+									disabled={importLoading}
 									onclick={(e) => attachSample(previewEntry.id, e)}
 								>
 									{useTemplateLabel(previewEntry.id)}

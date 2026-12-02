@@ -2,9 +2,9 @@
 	import { copyBenchmark } from "./benchmark-api";
 	import { FIND_ROUTES } from "../../../find/routes";
 
-	let { orgId, workspaceId, benchmarkId, runId }: {
+	let { orgId, projectId, benchmarkId, runId }: {
 		orgId: string;
-		workspaceId: string;
+		projectId: string;
 		benchmarkId: string;
 		runId?: string;
 	} = $props();
@@ -17,8 +17,8 @@
 		copying = true;
 		error = "";
 		try {
-			const draft = await copyBenchmark(orgId, workspaceId, benchmarkId, runId);
-			window.location.href = FIND_ROUTES.workspaceBenchmarkNew(workspaceId, { benchmarkId: draft._id });
+			const draft = await copyBenchmark(orgId, projectId, benchmarkId, runId);
+			window.location.href = FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: draft._id });
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not copy this benchmark";
 			copying = false;

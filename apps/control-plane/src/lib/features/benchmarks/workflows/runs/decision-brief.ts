@@ -20,11 +20,11 @@ export interface DecisionBrief {
   decision: {
     id: string;
     name: string;
-    workspace: string | null;
+    project: string | null;
     status: DecisionStatus;
     withoutBenchmark: boolean;
   };
-  /** The workspace prompt version the decision was made on. */
+  /** The project prompt version the decision was made on. */
   prompt: { name: string; version: number } | null;
   /** Models the benchmark compared (empty for a decision without one). */
   candidates: string[];
@@ -98,7 +98,7 @@ export async function buildDecisionBrief(
     decision: {
       id: benchmark._id.toString(),
       name: benchmark.name,
-      workspace: detail.presetName,
+      project: detail.projectName,
       status: decisionStatusOf(benchmark),
       withoutBenchmark: benchmark.kind === "decision",
     },
@@ -212,14 +212,14 @@ function money(value: number | null): string {
 
 export function decisionBriefToMarkdown(brief: DecisionBrief): string {
   const out: string[] = [];
-  const title = brief.decision.workspace ?? brief.decision.name;
+  const title = brief.decision.project ?? brief.decision.name;
   out.push(`# Model decision brief: ${title}`, "");
   out.push(`Generated ${brief.generatedAt} from WiseStackAI records. Decision ${brief.decision.id}.`, "");
 
   out.push("## Decision", "");
   out.push(`- **Status:** ${STATUS_TEXT[brief.decision.status]}`);
   if (brief.model) out.push(`- **Model:** ${brief.model.name} (${brief.model.tier === "manual" ? "picked without a benchmark" : `${brief.model.tier} tier`})`);
-  if (brief.decision.workspace) out.push(`- **Workspace:** ${brief.decision.workspace}`);
+  if (brief.decision.project) out.push(`- **Project:** ${brief.decision.project}`);
   if (!brief.decision.withoutBenchmark) out.push(`- **Benchmark:** ${brief.decision.name}`);
   if (brief.prompt) out.push(`- **Prompt:** ${brief.prompt.name}, version ${brief.prompt.version}`);
   out.push(`- **Drift watch:** ${brief.drift.watching ? `on${brief.drift.since ? ` since ${brief.drift.since}` : ""}` : "off"}`);

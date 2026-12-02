@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { formatPerKPrice } from "../../lib/find/model-pricing";
-	import type { PresetMatchResult } from "../../lib/find";
+	import type { ProjectMatchResult } from "../../lib/find";
 
 	interface Props {
-		matches: PresetMatchResult[];
+		matches: ProjectMatchResult[];
 		/** Models from a collection not already in scenario matches. */
-		collectionRows?: PresetMatchResult[];
+		collectionRows?: ProjectMatchResult[];
 		collectionLabel?: string | null;
 		loading: boolean;
 		selectedIds: Set<string>;
@@ -29,7 +29,7 @@
 
 	let sortBy = $state<"fitScore" | "price" | "contextWindow">("fitScore");
 
-	function sortRows(rows: PresetMatchResult[]): PresetMatchResult[] {
+	function sortRows(rows: ProjectMatchResult[]): ProjectMatchResult[] {
 		const sorted = [...rows];
 		switch (sortBy) {
 			case "price":
@@ -74,12 +74,12 @@
 		return tokens > 0 ? tokens.toString() : "—";
 	}
 
-	function isCollectionRow(match: PresetMatchResult): boolean {
+	function isCollectionRow(match: ProjectMatchResult): boolean {
 		return match.fitScore < 0;
 	}
 </script>
 
-{#snippet modelRow(match: PresetMatchResult)}
+{#snippet modelRow(match: ProjectMatchResult)}
 	<label
 		class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors
 			{selectedIds.has(match.modelId)

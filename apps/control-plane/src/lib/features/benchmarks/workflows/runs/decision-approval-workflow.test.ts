@@ -27,7 +27,7 @@ describe("decision approval workflow", () => {
   let db: Db;
   const orgId = new ObjectId();
   const teamId = new ObjectId();
-  const workspaceId = new ObjectId();
+  const projectId = new ObjectId();
   const matchId = new ObjectId();
   const proposer = { actorId: new ObjectId(), headers: new Headers() };
   const approver = { actorId: new ObjectId(), headers: new Headers() };
@@ -50,7 +50,7 @@ describe("decision approval workflow", () => {
     await db.dropDatabase();
     const now = new Date();
     await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "growth", settings: {} });
-    await db.collection("presets").insertOne({ _id: workspaceId, organizationId: orgId, teamId, name: "Support bot", createdBy: proposer.actorId, createdAt: now, updatedAt: now });
+    await db.collection("projects").insertOne({ _id: projectId, organizationId: orgId, teamId, name: "Support bot", createdBy: proposer.actorId, createdAt: now, updatedAt: now });
     const approve = new ObjectId();
     const adminRole = new ObjectId();
     await db.collection("permissions").insertOne({ _id: approve, key: "benchmark.approve" });
@@ -70,7 +70,7 @@ describe("decision approval workflow", () => {
       _id: matchId,
       organizationId: orgId,
       teamId,
-      presetId: workspaceId,
+      projectId: projectId,
       prompt: "Summarise this ticket",
       status: "completed",
       models: [{ inferenceId: "openai/gpt-x", displayName: "GPT X", providerSlug: "openai", rank: 1, finalScore: 1 }],
@@ -82,7 +82,7 @@ describe("decision approval workflow", () => {
 
   async function propose(ctx = proposer) {
     return new BenchmarkService(db, orgId).proposeWithoutBenchmark(
-      { workspaceId, quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: REASON },
+      { projectId, quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: REASON },
       ctx,
     );
   }
@@ -244,7 +244,7 @@ describe("decision approval workflow", () => {
     const brief = (await buildDecisionBrief(db, orgId, record._id, at))!;
     expect(brief).toMatchObject({
       generatedAt: at.toISOString(),
-      decision: { status: "approved", workspace: "Support bot", withoutBenchmark: true },
+      decision: { status: "approved", project: "Support bot", withoutBenchmark: true },
       model: { name: "GPT X", tier: "manual" },
       proposal: { proposedBy: "Pat Proposer", reviewedBy: "Avery Approver", reviewNote: "Low risk | ok" },
       evidence: { noBenchmarkReason: REASON, results: [], datasetDetails: null },

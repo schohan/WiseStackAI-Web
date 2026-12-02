@@ -166,7 +166,7 @@ function outcome(modelIds: string[], challengerScore: number) {
 async function seedWatch(db: ReturnType<typeof getTestDb>) {
 	const organizationId = new ObjectId();
 	const teamId = new ObjectId();
-	const presetId = new ObjectId();
+	const projectId = new ObjectId();
 	const benchmarkId = new ObjectId();
 	const datasetId = new ObjectId();
 	const currentId = new ObjectId();
@@ -206,8 +206,8 @@ async function seedWatch(db: ReturnType<typeof getTestDb>) {
 		model(currentId, "Current", 0.01),
 		model(challengerId, "Challenger", 0.004),
 	]);
-	await db.collection("presets").insertOne({
-		_id: presetId,
+	await db.collection("projects").insertOne({
+		_id: projectId,
 		organizationId,
 		teamId,
 		name: "Support",
@@ -227,7 +227,7 @@ async function seedWatch(db: ReturnType<typeof getTestDb>) {
 		_id: benchmarkId,
 		organizationId,
 		teamId,
-		presetId,
+		projectId,
 		name: "Support benchmark",
 		status: "completed",
 		modelIds: [currentId],
@@ -256,8 +256,8 @@ async function seedWatch(db: ReturnType<typeof getTestDb>) {
 		updatedAt: now,
 	});
 	await new WorkloadProfileRepository(db, organizationId).upsert({
-		scope: "workspace",
-		workspaceId: presetId.toString(),
+		scope: "project",
+		projectId: projectId.toString(),
 		name: "Support traffic",
 		scenarios: {
 			base: {

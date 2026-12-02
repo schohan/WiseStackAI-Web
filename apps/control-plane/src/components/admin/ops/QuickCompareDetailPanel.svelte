@@ -65,12 +65,12 @@
 			{ kind: "number", label: "Credits charged", value: Number(cp.creditsCharged ?? 0) },
 		);
 
-		if (cp.presetId) {
+		if (cp.projectId) {
 			fields.push({
 				kind: "href",
-				label: "Workspace",
-				text: String(cp.presetId).slice(0, 8) + "…",
-				href: `/app/workspaces/${cp.presetId}`,
+				label: "Project",
+				text: String(cp.projectId).slice(0, 8) + "…",
+				href: `/app/projects/${cp.projectId}`,
 			});
 		}
 		if (cp.executionJobId) {

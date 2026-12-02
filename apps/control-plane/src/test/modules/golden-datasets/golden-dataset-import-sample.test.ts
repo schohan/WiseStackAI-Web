@@ -16,6 +16,8 @@ let db: Db;
 let orgIdFree: ObjectId;
 let orgIdTeam: ObjectId;
 let teamId: ObjectId;
+let projectFree: string;
+let projectTeam: string;
 
 const ctx = {
   headers: new Headers(),
@@ -61,13 +63,29 @@ beforeEach(async () => {
       updatedAt: new Date(),
     },
   ]);
+  projectFree = await insertProject(orgIdFree);
+  projectTeam = await insertProject(orgIdTeam);
 });
+
+async function insertProject(organizationId: ObjectId): Promise<string> {
+  const { insertedId } = await db.collection("projects").insertOne({
+    organizationId,
+    teamId,
+    name: "Support bot",
+    requirements: { taskType: "general" },
+    visibility: "team",
+    createdBy: ctx.actorId,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  return insertedId.toString();
+}
 
 describe("GoldenDatasetService.importSample", () => {
   it("free tier: first sample import succeeds with carve-out", async () => {
     const svc = new GoldenDatasetService(db, orgIdFree);
     const doc = await svc.importSample(
-      { sampleId: "CONTENT_MODERATION", teamId: teamId.toString() },
+      { sampleId: "CONTENT_MODERATION", projectId: projectFree, teamId: teamId.toString() },
       ctx,
     );
     expect(doc.isSample).toBe(true);
@@ -91,26 +109,26 @@ describe("GoldenDatasetService.importSample", () => {
   it("free tier: second sample import hits dataset limit", async () => {
     const svc = new GoldenDatasetService(db, orgIdFree);
     await svc.importSample(
-      { sampleId: "CONTENT_MODERATION", teamId: teamId.toString() },
+      { sampleId: "CONTENT_MODERATION", projectId: projectFree, teamId: teamId.toString() },
       ctx,
     );
     await expect(
       svc.importSample(
-        { sampleId: "PII_DETECTION", teamId: teamId.toString() },
+        { sampleId: "PII_DETECTION", projectId: projectFree, teamId: teamId.toString() },
         ctx,
       ),
     ).rejects.toThrow(DatasetLimitError);
   });
 
-  it("rejects duplicate sampleId for same org", async () => {
+  it("rejects duplicate sampleId in the same project", async () => {
     const svc = new GoldenDatasetService(db, orgIdTeam);
     await svc.importSample(
-      { sampleId: "DOC_QA", teamId: teamId.toString() },
+      { sampleId: "DOC_QA", projectId: projectTeam, teamId: teamId.toString() },
       ctx,
     );
     await expect(
       svc.importSample(
-        { sampleId: "DOC_QA", teamId: teamId.toString() },
+        { sampleId: "DOC_QA", projectId: projectTeam, teamId: teamId.toString() },
         ctx,
       ),
     ).rejects.toThrow(SampleAlreadyImportedError);
@@ -121,8 +139,7 @@ describe("GoldenDatasetService.importSample", () => {
     for (let i = 0; i < 5; i++) {
       await svc.createDataset(
         {
-          scope: "team",
-          teamId: teamId.toString(),
+          projectId: projectTeam,
           name: `Upload-${i}`,
           format: "json",
         },
@@ -132,7 +149,7 @@ describe("GoldenDatasetService.importSample", () => {
     }
     await expect(
       svc.importSample(
-        { sampleId: "TOPIC_CLASSIFICATION", teamId: teamId.toString() },
+        { sampleId: "TOPIC_CLASSIFICATION", projectId: projectTeam, teamId: teamId.toString() },
         ctx,
       ),
     ).resolves.toMatchObject({
@@ -146,8 +163,7 @@ describe("GoldenDatasetService.importSample", () => {
     for (let i = 0; i < 4; i++) {
       await svc.createDataset(
         {
-          scope: "team",
-          teamId: teamId.toString(),
+          projectId: projectTeam,
           name: `Only-${i}`,
           format: "json",
         },
@@ -156,7 +172,7 @@ describe("GoldenDatasetService.importSample", () => {
       );
     }
     const doc = await svc.importSample(
-      { sampleId: "ENTITY_EXTRACTION", teamId: teamId.toString() },
+      { sampleId: "ENTITY_EXTRACTION", projectId: projectTeam, teamId: teamId.toString() },
       ctx,
     );
     expect(doc.isSample).toBe(true);

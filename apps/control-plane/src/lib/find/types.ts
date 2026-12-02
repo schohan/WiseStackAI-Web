@@ -10,7 +10,7 @@ export type JourneyStepId =
 export interface JourneyStep {
 	id: JourneyStepId;
 	label: string;
-	/** Route segment under `/app/workspaces/[workspaceId]`; scenario step uses `/app/workspaces/new`. */
+	/** Route segment under `/app/projects/[projectId]`; scenario step uses `/app/projects/new`. */
 	path: string;
 }
 
@@ -41,66 +41,66 @@ export interface BenchmarkScenarioSummary {
 	runsSupported?: boolean;
 }
 
-/** Golden dataset linked to a workspace for validation runs. */
-export interface WorkspaceCanonicalDataset {
+/** Golden dataset linked to a project for validation runs. */
+export interface ProjectCanonicalDataset {
 	datasetId: string;
 	datasetVersion: number;
 }
 
-export type WorkspaceRecommendationStatus = "proposed" | "approved" | "rejected" | "changes_requested" | "withdrawn";
+export type ProjectRecommendationStatus = "proposed" | "approved" | "rejected" | "changes_requested" | "withdrawn";
 
 /** A model decision waiting for (or past) review. Mirrors BenchmarkRecommendation. */
-export interface WorkspaceRecommendation {
+export interface ProjectRecommendation {
 	modelId: string;
 	tier: string;
-	status: WorkspaceRecommendationStatus;
+	status: ProjectRecommendationStatus;
 	proposedAt: string;
 	proposedBy: string;
 	reason?: string;
 	reviewedAt?: string;
 	reviewedBy?: string;
 	reviewNote?: string;
-	withoutBenchmark?: WorkspaceDecisionWithoutBenchmark;
+	withoutBenchmark?: ProjectDecisionWithoutBenchmark;
 }
 
 /** A decision made without a benchmark: the written reason and the Quick Compare it came from. */
-export interface WorkspaceDecisionWithoutBenchmark {
+export interface ProjectDecisionWithoutBenchmark {
 	reason: string;
 	quickCompareId: string;
 	modelName: string;
 }
 
-/** Per-scenario drift watch (mirrors preset.driftWatch). */
-export interface WorkspaceDriftWatch {
+/** Per-scenario drift watch (mirrors project.driftWatch). */
+export interface ProjectDriftWatch {
 	enabled: boolean;
 	enabledAt?: string;
 	types?: string[];
 }
 
-export interface WorkspaceBenchmarkProgress {
+export interface ProjectBenchmarkProgress {
 	completed: number;
 	total: number;
 }
 
-export interface WorkspaceBenchmarkModelResult {
+export interface ProjectBenchmarkModelResult {
 	modelId: string;
 	scores: Record<string, number>;
 	rank: number;
 	selfJudged?: boolean;
 }
 
-export interface WorkspaceBenchmarkSummary {
-	modelResults: WorkspaceBenchmarkModelResult[];
+export interface ProjectBenchmarkSummary {
+	modelResults: ProjectBenchmarkModelResult[];
 }
 
-export interface WorkspaceBenchmarkRecommendations {
+export interface ProjectBenchmarkRecommendations {
 	selectedTier?: string;
 	generatedAt?: string;
 	recommendations?: unknown[];
 }
 
-/** Subset of preset requirements shown on workspace UI. */
-export interface WorkspaceRequirements {
+/** Subset of project requirements shown on project UI. */
+export interface ProjectRequirements {
 	taskType: string;
 	maxLatency?: { p50?: number; p95?: number; p99?: number };
 	maxBudget?: { monthlyUsd?: number; perRequestUsd?: number };
@@ -108,21 +108,20 @@ export interface WorkspaceRequirements {
 	minContextWindow?: number;
 }
 
-/** Workspace = org project container (preset with presetKind workspace). */
-export interface ScenarioWorkspace {
+/** A project: the container for benchmarks, Quick Compares, datasets and prompts. */
+export interface Project {
 	_id: string;
 	name: string;
 	description?: string;
-	presetKind: "workspace" | "requirements_profile";
 	teamId: string | null;
 	visibility: "private" | "team" | "org";
 	createdBy: string;
-	/** Person who created the workspace. Present when their profile can be resolved. */
+	/** Person who created the project. Present when their profile can be resolved. */
 	creator?: {
 		name: string | null;
 		email: string | null;
 	};
-	/** Who answers for the workspace (its creator until transferred). */
+	/** Who answers for the project (its creator until transferred). */
 	ownerId?: string;
 	owner?: {
 		name: string | null;
@@ -139,25 +138,25 @@ export interface ScenarioWorkspace {
 		pinnedAt: string;
 		pinnedBy: string;
 	};
-	/** Benchmark scenario this workspace tests. New benchmarks copy it. */
+	/** Benchmark scenario this project tests. New benchmarks copy it. */
 	scenarioId?: string;
 }
 
-/** Benchmark summary for workspace overview / lists. */
-export interface WorkspaceBenchmarkRun {
+/** Benchmark summary for project overview / lists. */
+export interface ProjectBenchmarkRun {
 	_id: string;
 	status: string;
 	datasetId?: string;
 	datasetVersion?: number;
 	modelSnapshots?: { modelId: string; displayName: string }[];
-	approvedModel?: WorkspaceBenchmark["approvedModel"];
-	/** Workspace prompt version this run sent. */
+	approvedModel?: ProjectBenchmark["approvedModel"];
+	/** Project prompt version this run sent. */
 	promptSnapshot?: { templateId: string; version: number; name: string };
 	/** User-facing reason when status is failed. */
 	errorMessage?: string;
 	runTrigger?: string;
-	progress?: WorkspaceBenchmarkProgress;
-	summary?: WorkspaceBenchmarkSummary;
+	progress?: ProjectBenchmarkProgress;
+	summary?: ProjectBenchmarkSummary;
 	startedAt?: string;
 	completedAt?: string;
 	triggeredByDriftAlertId?: string;
@@ -165,8 +164,8 @@ export interface WorkspaceBenchmarkRun {
 	updatedAt: string;
 }
 
-/** Benchmark summary for workspace overview / lists. */
-export interface WorkspaceBenchmark {
+/** Benchmark summary for project overview / lists. */
+export interface ProjectBenchmark {
 	sourceMatch?: import("../features/benchmarks/workflows/runs/benchmark.schema").BenchmarkSourceMatch;
 	_id: string;
 	name: string;
@@ -193,23 +192,23 @@ export interface WorkspaceBenchmark {
 		parameters?: Record<string, unknown>;
 		judge?: { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string };
 	};
-	progress?: WorkspaceBenchmarkProgress;
-	summary?: WorkspaceBenchmarkSummary;
-	recommendations?: WorkspaceBenchmarkRecommendations;
+	progress?: ProjectBenchmarkProgress;
+	summary?: ProjectBenchmarkSummary;
+	recommendations?: ProjectBenchmarkRecommendations;
 	approvedModel?: {
 		modelId: string;
 		tier: string;
 		acceptedAt: string;
 		/** Prompt version the approved run used. */
 		prompt?: { templateId: string; version: number };
-		withoutBenchmark?: WorkspaceDecisionWithoutBenchmark;
+		withoutBenchmark?: ProjectDecisionWithoutBenchmark;
 	};
 	/** Latest model decision submitted for approval. */
-	recommendation?: WorkspaceRecommendation;
-	driftWatch?: WorkspaceDriftWatch;
-	canonicalDataset?: WorkspaceCanonicalDataset;
+	recommendation?: ProjectRecommendation;
+	driftWatch?: ProjectDriftWatch;
+	canonicalDataset?: ProjectCanonicalDataset;
 	triggeredByDriftAlertId?: string;
-	runs?: WorkspaceBenchmarkRun[];
+	runs?: ProjectBenchmarkRun[];
 	/** Person who created the benchmark, when their profile can be resolved. */
 	creator?: {
 		name: string | null;
@@ -219,7 +218,7 @@ export interface WorkspaceBenchmark {
 	updatedAt: string;
 }
 
-export type WorkspaceProgressStage =
+export type ProjectProgressStage =
 	| "discovering"
 	| "models_selected"
 	| "evaluated"
@@ -227,13 +226,13 @@ export type WorkspaceProgressStage =
 	| "saved"
 	| "monitoring";
 
-export interface WorkspaceProgress {
-	stage: WorkspaceProgressStage;
+export interface ProjectProgress {
+	stage: ProjectProgressStage;
 	label: string;
 	stepIndex: number;
 }
 
-export interface PresetMatchResult {
+export interface ProjectMatchResult {
 	modelId: string;
 	modelName: string;
 	providerName: string;

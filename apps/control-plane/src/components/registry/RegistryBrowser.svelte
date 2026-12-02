@@ -508,7 +508,7 @@
 					<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
 						Try adjusting your search or filter criteria, or start from an application scenario.
 					</p>
-					<a href="/app/workspaces/new" class="btn btn--secondary text-sm inline-flex">Create a workspace</a>
+					<a href="/app/projects/new" class="btn btn--secondary text-sm inline-flex">Create a project</a>
 				{/if}
 			</div>
 		{:else}

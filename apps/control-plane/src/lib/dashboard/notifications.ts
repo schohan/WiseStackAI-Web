@@ -20,7 +20,7 @@ interface BenchmarkNotificationSource {
 	_id: { toString(): string };
 	name?: string;
 	status: string;
-	presetId?: { toString(): string };
+	projectId?: { toString(): string };
 	completedAt?: Date;
 	createdAt?: Date;
 	recommendations?: {
@@ -40,10 +40,10 @@ export function buildDashboardNotifications(
 		items.push({
 			id: `drift:${alert.alertId}`,
 			type: "drift",
-			title: alert.presetName ?? "Workspace drift",
+			title: alert.projectName ?? "Project drift",
 			message: alert.message,
-			href: alert.presetId && alert.benchmarkId
-				? `${FIND_ROUTES.workspaceBenchmarkDetail(alert.presetId, alert.benchmarkId)}?driftAlert=${encodeURIComponent(alert.alertId)}`
+			href: alert.projectId && alert.benchmarkId
+				? `${FIND_ROUTES.projectBenchmarkDetail(alert.projectId, alert.benchmarkId)}?driftAlert=${encodeURIComponent(alert.alertId)}`
 				: FIND_ROUTES.hub,
 			severity: alert.severity,
 			occurredAt: alert.detectedAt,
@@ -52,7 +52,7 @@ export function buildDashboardNotifications(
 
 	for (const benchmark of recentBenchmarks) {
 		const benchmarkId = benchmark._id.toString();
-		const presetId = benchmark.presetId?.toString();
+		const projectId = benchmark.projectId?.toString();
 		const name = benchmark.name ?? "Benchmark";
 		const occurredAt =
 			benchmark.completedAt?.toISOString() ??
@@ -65,8 +65,8 @@ export function buildDashboardNotifications(
 				type: "benchmark_running",
 				title: name,
 				message: "Benchmark is running",
-				href: presetId
-					? FIND_ROUTES.workspaceBenchmarks(presetId)
+				href: projectId
+					? FIND_ROUTES.projectBenchmarks(projectId)
 					: FIND_ROUTES.hub,
 				severity: "info",
 				occurredAt,
@@ -90,8 +90,8 @@ export function buildDashboardNotifications(
 			type: "benchmark_completed",
 			title: name,
 			message,
-			href: presetId
-				? FIND_ROUTES.workspaceBenchmarkResults(presetId, benchmarkId)
+			href: projectId
+				? FIND_ROUTES.projectBenchmarkResults(projectId, benchmarkId)
 				: FIND_ROUTES.benchmarkResults(benchmarkId),
 			severity: "info",
 			occurredAt,

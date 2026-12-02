@@ -8,7 +8,7 @@ import type {
   ProjectedCost,
   WorkloadProfileDocument,
 } from "../../features/finops/workflows/portfolio/cost-projection.schema";
-import type { PresetDocument } from "../presets/preset.schema";
+import type { ProjectDocument } from "../projects/project.schema";
 import type {
   Recommendation,
   RecommendationEngineResult,
@@ -20,7 +20,7 @@ import type {
 // ── Public API ───────────────────────────────────────────────────────
 
 export function generateRecommendations(
-  preset: PresetDocument,
+  project: ProjectDocument,
   models: ModelDocument[],
   providers: Map<string, ProviderDocument>,
   workloadProfile?: WorkloadProfileDocument | null,
@@ -36,13 +36,13 @@ export function generateRecommendations(
     };
   }
 
-  const qualifying = filterHardConstraints(models, preset, workloadProfile);
+  const qualifying = filterHardConstraints(models, project, workloadProfile);
   const totalExcluded = models.length - qualifying.length;
 
   if (qualifying.length === 0) {
     const constraints = describeUnsatisfiedConstraints(
       models,
-      preset,
+      project,
       workloadProfile,
     );
     return {
@@ -60,7 +60,7 @@ export function generateRecommendations(
   const perfPick = selectPerformanceTier(qualifying, providers, workloadProfile);
   if (perfPick) recommendations.push(perfPick);
 
-  const budgetPick = selectBudgetTier(qualifying, preset, providers, workloadProfile);
+  const budgetPick = selectBudgetTier(qualifying, project, providers, workloadProfile);
   if (budgetPick) recommendations.push(budgetPick);
 
   const balancedPick = selectBalancedTier(qualifying, providers, workloadProfile);
@@ -96,11 +96,11 @@ export function generateRecommendations(
 
 function filterHardConstraints(
   models: ModelDocument[],
-  preset: PresetDocument,
+  project: ProjectDocument,
   workloadProfile?: WorkloadProfileDocument | null,
 ): ModelDocument[] {
   return models.filter((model) => {
-    const req = preset.requirements;
+    const req = project.requirements;
 
     if (req.compliance) {
       if (req.compliance.hipaa && !model.compliance.hipaa) return false;
@@ -158,15 +158,15 @@ function selectPerformanceTier(
 
 function selectBudgetTier(
   models: ModelDocument[],
-  preset: PresetDocument,
+  project: ProjectDocument,
   providers: Map<string, ProviderDocument>,
   workloadProfile?: WorkloadProfileDocument | null,
 ): Recommendation | null {
   let eligible = models;
 
-  if (preset.requirements.minPerformance) {
+  if (project.requirements.minPerformance) {
     eligible = models.filter((m) =>
-      meetsMinPerformance(m, preset.requirements.minPerformance!),
+      meetsMinPerformance(m, project.requirements.minPerformance!),
     );
   }
 
@@ -355,11 +355,11 @@ function getTopLeaderboardScores(
 
 function describeUnsatisfiedConstraints(
   models: ModelDocument[],
-  preset: PresetDocument,
+  project: ProjectDocument,
   workloadProfile?: WorkloadProfileDocument | null,
 ): string[] {
   const constraints: string[] = [];
-  const req = preset.requirements;
+  const req = project.requirements;
 
   if (req.maxBudget && !workloadProfile) {
     constraints.push(

@@ -16,7 +16,7 @@
 	} from "../../lib/find/catalog-model-filter";
 	import { catalogModelToRow } from "../../lib/find/catalog-model-rows";
 	import { modelReadsImages } from "../../lib/model-image-input";
-	import type { PresetMatchResult } from "../../lib/find";
+	import type { ProjectMatchResult } from "../../lib/find";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "../registry/FilterSlider.svelte";
 	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
@@ -34,7 +34,7 @@
 		orgId: string;
 		activeTeamId: string;
 		allModels: RegistryModelForMatch[];
-		collectionRows?: PresetMatchResult[];
+		collectionRows?: ProjectMatchResult[];
 		collectionLabel?: string | null;
 		loading: boolean;
 		shortlistedIds: Set<string>;
@@ -42,7 +42,7 @@
 		onRemove: (modelId: string) => void;
 		onClear?: () => void;
 		onMergeSelection: (modelIds: string[]) => void;
-		onExtraRowsChange: (rows: PresetMatchResult[], collectionName: string | null) => void;
+		onExtraRowsChange: (rows: ProjectMatchResult[], collectionName: string | null) => void;
 		onCapabilityFiltersChange?: (filters: string[]) => void;
 		/** Replaces the capability chips when `token` changes. */
 		capabilitySeed?: { token: number; filters: string[] } | null;
@@ -151,7 +151,7 @@
 	let maxPriceInput = $state(REGISTRY_PRICE_INPUT_MAX);
 	let maxPriceOutput = $state(REGISTRY_PRICE_OUTPUT_MAX);
 	let sortBy = $state<ModelSort>("recommended");
-	let loadedCollectionRowsById = $state<Map<string, PresetMatchResult[]>>(new Map());
+	let loadedCollectionRowsById = $state<Map<string, ProjectMatchResult[]>>(new Map());
 
 	const maxPriceInputCap = $derived(
 		maxPriceInput < REGISTRY_PRICE_INPUT_MAX ? maxPriceInput : null,
@@ -221,7 +221,7 @@
 	});
 
 	const matchById = $derived.by(() => {
-		const map = new Map<string, PresetMatchResult>();
+		const map = new Map<string, ProjectMatchResult>();
 		for (const model of allModels) {
 			const row = catalogModelToRow(model);
 			map.set(row.modelId, row);
@@ -243,7 +243,7 @@
 	});
 
 	const shortlistedRows = $derived.by(() => {
-		const rows: PresetMatchResult[] = [];
+		const rows: ProjectMatchResult[] = [];
 		for (const id of shortlistedIds) {
 			const row = matchById.get(id);
 			if (row) rows.push(row);
@@ -363,7 +363,7 @@
 
 	function handleCollectionRowsLoaded(
 		collectionId: string,
-		rows: PresetMatchResult[],
+		rows: ProjectMatchResult[],
 		_name: string,
 	) {
 		const next = new Map(loadedCollectionRowsById);

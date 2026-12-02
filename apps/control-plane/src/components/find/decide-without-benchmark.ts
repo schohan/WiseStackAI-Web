@@ -1,4 +1,4 @@
-/** Models a workspace can approve without a benchmark: those its Quick Compares ran. */
+/** Models a project can approve without a benchmark: those its Quick Compares ran. */
 
 export const NO_BENCHMARK_REASON_MIN = 20;
 

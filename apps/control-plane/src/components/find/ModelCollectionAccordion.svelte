@@ -5,7 +5,7 @@
 		listModelCollections,
 		type ModelCollectionSummary,
 	} from "../../lib/registry/model-collection-api";
-	import type { PresetMatchResult } from "../../lib/find";
+	import type { ProjectMatchResult } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -14,7 +14,7 @@
 		selectedIds: Set<string>;
 		onToggle: (modelId: string) => void;
 		onSelectAll: (modelIds: string[]) => void;
-		onRowsLoaded: (collectionId: string, rows: PresetMatchResult[], name: string) => void;
+		onRowsLoaded: (collectionId: string, rows: ProjectMatchResult[], name: string) => void;
 		/** List models that are already in the catalog, so a collection can be selected on its own. */
 		includeCatalogMatches?: boolean;
 		/** Explain an empty list. Stacked catalog pages stay quiet when there are no collections. */
@@ -44,21 +44,21 @@
 	let error = $state<string | null>(null);
 	let expandedIds = $state<Set<string>>(new Set());
 	let loadingCollectionIds = $state<Set<string>>(new Set());
-	let collectionRows = $state<Map<string, PresetMatchResult[]>>(new Map());
+	let collectionRows = $state<Map<string, ProjectMatchResult[]>>(new Map());
 
 	function entriesToMatchRows(
 		data: Awaited<ReturnType<typeof fetchCollectionEvalModels>>,
-	): { display: PresetMatchResult[]; extras: PresetMatchResult[] } {
+	): { display: ProjectMatchResult[]; extras: ProjectMatchResult[] } {
 		const byId = new Map(data.models.map((m) => [m._id, m]));
-		const display: PresetMatchResult[] = [];
-		const extras: PresetMatchResult[] = [];
+		const display: ProjectMatchResult[] = [];
+		const extras: ProjectMatchResult[] = [];
 		const seen = new Set<string>();
 
 		for (const entry of data.entries ?? []) {
 			if (!entry.catalogModelId || seen.has(entry.catalogModelId)) continue;
 			seen.add(entry.catalogModelId);
 			const catalog = byId.get(entry.catalogModelId);
-			const row: PresetMatchResult = {
+			const row: ProjectMatchResult = {
 				modelId: entry.catalogModelId,
 				modelName: catalog?.displayName ?? entry.displayName ?? entry.inferenceId,
 				providerName: catalog?.providerName ?? "—",
@@ -129,11 +129,11 @@
 		expandedIds = next;
 	}
 
-	function selectedCountInCollection(rows: PresetMatchResult[]): number {
+	function selectedCountInCollection(rows: ProjectMatchResult[]): number {
 		return rows.filter((row) => selectedIds.has(row.modelId)).length;
 	}
 
-	function selectAllInCollection(rows: PresetMatchResult[]) {
+	function selectAllInCollection(rows: ProjectMatchResult[]) {
 		const unselected = rows.filter((row) => !selectedIds.has(row.modelId)).map((r) => r.modelId);
 		if (unselected.length > 0) onSelectAll(unselected);
 	}

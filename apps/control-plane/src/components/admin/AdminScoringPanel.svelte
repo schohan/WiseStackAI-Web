@@ -297,7 +297,7 @@
 			<p><strong>Computed score.</strong> WiseStack compares models within each capability category. It scales five inputs from 0 to 1, multiplies each by its profile weight, then multiplies the sum by 100. The inputs are the average of available category benchmark scores, token cost, context window, general performance, and release recency. Lower cost earns more points. The recency half-life controls how quickly the recency input falls as a model ages.</p>
 			<p>For missing benchmark, cost, context, or performance data, WiseStack uses the category median when available or a neutral value otherwise.</p>
 			<p><strong>Final score and rank.</strong> The final score adds the manual boost of 0–100 points to the computed score, so it can exceed 100. The Computed and Final columns show the model’s best category score. Rank shows its position in the selected category. Sorting changes the display order only.</p>
-			<p><strong>Where WiseStack uses it.</strong> Category rankings help shortlist candidates for Quick Compare, example shortlists, and the model-finder API. Quick Compare results and workspace benchmarks come from running the selected models on your inputs. Top N sets the default size of a ranked shortlist.</p>
+			<p><strong>Where WiseStack uses it.</strong> Category rankings help shortlist candidates for Quick Compare, example shortlists, and the model-finder API. Quick Compare results and project benchmarks come from running the selected models on your inputs. Top N sets the default size of a ranked shortlist.</p>
 		</section>
 
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">

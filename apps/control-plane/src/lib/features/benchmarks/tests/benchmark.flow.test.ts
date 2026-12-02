@@ -116,7 +116,7 @@ async function seedEvalFixtures() {
     modelIds: [modelId],
     config: { metrics: ["accuracy"], runsPerSample: 1 },
     runMode: "full",
-    benchmarkPreset: "balanced",
+    benchmarkProject: "balanced",
     options: {
       enableConfidenceScoring: true,
       trackLatencyBreakdown: true,
@@ -148,8 +148,7 @@ describe("benchmark async flow", () => {
       limits: {
         maxSeats: 10,
         maxTeams: 3,
-        maxProjectsPerTeam: 10,
-        maxWorkspaces: -1,
+        maxProjects: -1,
         maxGoldenDatasets: 5,
         maxDatasetStorageMb: 100,
         maxBenchmarksPerMonth: 50,
@@ -195,8 +194,7 @@ describe("benchmark async flow", () => {
       limits: {
         maxSeats: 10,
         maxTeams: 3,
-        maxProjectsPerTeam: 10,
-        maxWorkspaces: -1,
+        maxProjects: -1,
         maxGoldenDatasets: 5,
         maxDatasetStorageMb: 100,
         maxBenchmarksPerMonth: 50,
@@ -265,8 +263,7 @@ describe("benchmark async flow", () => {
       limits: {
         maxSeats: 10,
         maxTeams: 3,
-        maxProjectsPerTeam: 10,
-        maxWorkspaces: -1,
+        maxProjects: -1,
         maxGoldenDatasets: 5,
         maxDatasetStorageMb: 100,
         maxBenchmarksPerMonth: 50,
@@ -366,7 +363,7 @@ describe("benchmark async flow", () => {
       modelIds: [modelId],
       config: { metrics: ["accuracy"], runsPerSample: 1 },
       runMode: "full",
-      benchmarkPreset: "balanced",
+      benchmarkProject: "balanced",
       options: {
         enableConfidenceScoring: true,
         trackLatencyBreakdown: true,
@@ -385,8 +382,7 @@ describe("benchmark async flow", () => {
       limits: {
         maxSeats: 10,
         maxTeams: 3,
-        maxProjectsPerTeam: 10,
-        maxWorkspaces: -1,
+        maxProjects: -1,
         maxGoldenDatasets: 5,
         maxDatasetStorageMb: 100,
         maxBenchmarksPerMonth: 50,

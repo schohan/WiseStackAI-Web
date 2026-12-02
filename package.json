@@ -32,7 +32,7 @@
     "db:seed-test-users:dev": "./scripts/seed-test-users dev",
     "db:seed-test-users:test": "./scripts/seed-test-users test",
     "db:reset-password": "tsx apps/control-plane/src/lib/db/reset-superadmin-password.ts",
-    "db:clear-workspaces": "tsx apps/control-plane/src/lib/db/delete-all-workspaces-benchmarks.ts",
+    "db:reset-projects": "tsx apps/control-plane/src/lib/db/reset-projects.ts",
     "initdb": "./scripts/initdb",
     "initdb:dev": "./scripts/initdb dev",
     "initdb:e2e": "./scripts/initdb e2e",

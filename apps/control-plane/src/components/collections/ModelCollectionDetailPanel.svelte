@@ -12,7 +12,7 @@
 		type ModelCollectionVisibility,
 	} from "../../lib/registry/model-collection-api";
 	import { collectionOwnerLabel, collectionTeamLabel } from "../../lib/registry/collection-filters";
-	import { formatWorkspaceRelativeTime } from "../../lib/find/workspace-home";
+	import { formatProjectRelativeTime } from "../../lib/find/project-home";
 
 	interface Props {
 		orgId: string;
@@ -69,7 +69,7 @@
 			visibility !== collection.visibility,
 	);
 	const canConfirmDelete = $derived(canDelete && deleteConfirm.trim() === collection.name);
-	const updatedLabel = $derived(formatWorkspaceRelativeTime(collection.updatedAt));
+	const updatedLabel = $derived(formatProjectRelativeTime(collection.updatedAt));
 
 	async function loadModels(collectionId: string) {
 		modelsLoading = true;

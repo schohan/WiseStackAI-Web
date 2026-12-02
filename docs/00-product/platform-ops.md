@@ -43,7 +43,7 @@ Paginated **persisted** benchmark runs across tenants (MongoDB `benchmarks`). Fi
 
 ### 3. Synthesis
 
-Paginated **persisted** golden synthesis jobs (`goldenSynthesisJobs`). This is the Superadmin view of [golden synthesis](golden-synthesis.md). Jobs are **not created here**; engineers start them from `/app/datasets`.
+Paginated **persisted** golden synthesis jobs (`goldenSynthesisJobs`). This is the Superadmin view of [golden synthesis](golden-synthesis.md). Jobs are **not created here**; engineers start them from a project's Datasets tab (`/app/projects/:id/datasets`).
 
 | Column | Meaning |
 | --- | --- |

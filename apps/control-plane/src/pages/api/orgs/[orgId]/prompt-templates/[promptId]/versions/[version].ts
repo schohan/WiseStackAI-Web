@@ -9,7 +9,7 @@ import {
 
 export const prerender = false;
 
-/** One version's text. Runs and workspace pins refer to versions, never the moving current body. */
+/** One version's text. Runs and project pins refer to versions, never the moving current body. */
 export async function GET(context: APIContext): Promise<Response> {
   const auth = await withPromptAuth(context, "prompt.read");
   if (auth instanceof Response) return auth;

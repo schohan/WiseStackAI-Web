@@ -1,3 +1,143 @@
+# Projects, scenarios per evaluation, and layered approvals (recommendation, 2026-12-02)
+
+Status: recommendation agreed, not started. Build in the phase order below.
+
+## Why
+
+- Enterprise users read "workspace" as a tenant or environment (Slack, Databricks, Microsoft Fabric, LangSmith). The near-universal name for "the thing we are building" is **project** (Braintrust, Langfuse, W&B, OpenAI, Foundry).
+- A project holds several evaluations for different tasks. Bedrock picks one task type per evaluation job, and Foundry ranks models per scenario. The scenario belongs on the benchmark and the Quick Compare, not on the container.
+- Commit `2256ee4` stored `scenarioId` on the workspace. This plan moves it to each benchmark and Quick Compare. It supersedes `workspace-project-evaluations-plan.md`.
+- There are no users yet, so rename and reshape code, data and routes directly. No migration, aliases or compatibility shims.
+
+## Target model
+
+```
+Organization
+├─ Model access setting: creator + hosting provider lists (org admin) → top-level model filter everywhere
+└─ Project
+   ├─ Compliance requirements (HIPAA, GDPR, SOC2)
+   ├─ Datasets            (shared inside this project only)
+   ├─ Prompts             (shared inside this project only)
+   ├─ Benchmarks          → scenario, latency/budget limits, prompt version, approval, optional drift watch
+   └─ Quick Compares      → scenario (or General), prompt version
+```
+
+## Recommendations
+
+### 1. Rename Workspace to Project, in code and UI
+- [ ] A `projects` collection and module already exist (`lib/modules/project`, team-scoped, with `projectId` already on benchmarks, Quick Compares, datasets, synthesis and spend lines). Make that the one Project: move the workspace fields (visibility, owner, creator) onto it and stop creating workspaces in `presets` (`presetKind: "workspace"`). Keep `presets` for requirements profiles only.
+- [ ] Replace `presetId`/`workspaceId` with the existing `projectId` in schemas, services, APIs and UI types (`ScenarioWorkspace` → `Project`). Where a record has both today, keep `projectId` and drop the other.
+- [ ] Rename routes `/app/workspaces/...` → `/app/projects/...` and all UI copy.
+- [ ] Creating a project asks only for name, description, team and visibility. No scenario.
+- [ ] Remove `scenarioId`, `pinnedPrompt`, `shortlistedModelIds`, `validatedSelection`, `driftWatch` and the approval fields from the project.
+
+### 2. Scenario on each benchmark and each Quick Compare
+- [ ] Benchmark wizard: scenario is the required first step (`ScenarioCardGrid`). It drives suggested metrics, dataset fit (`splitDatasetsByFit`) and the model filter.
+- [ ] Quick Compare: add `scenarioId` to the schema. Show a light chip row with a "General" option (no task filter). Pre-select the scenario last used in this project.
+- [ ] Show the scenario on benchmark and Quick Compare cards, results and decision briefs.
+- [ ] Project overview groups benchmarks and Quick Compares by scenario, with each scenario's approved model.
+
+### 3. Model filtering: three layers, one list
+- [ ] Layer 1, org: only models that pass the org's creator and hosting provider lists (rec. 5). Always applied. The list says when the org filter hides models.
+- [ ] Layer 2, project: models that meet the project's compliance requirements (`evaluateModelCompliance`).
+- [ ] Layer 3, scenario: the scenario's `discovery` category/task plus required capabilities (`modelMatchesScenario`). Default on, with "N fit · M hidden (Show all)". Do not hard-hide: capability tags from the catalog are incomplete.
+- [ ] One shared filter function used by the benchmark model picker, the Quick Compare model picker and collections, so the three cannot drift apart.
+
+### 4. Datasets and prompts are shared inside one project
+- [ ] Datasets: replace scopes `org | team | benchmark` with ownership by one project (`projectId` required). Any benchmark in the project can use them. No cross-project use.
+- [ ] Prompts: replace visibility `private | team | org` with ownership by one project. Project members can see and use them.
+- [ ] Benchmarks and Quick Compares pick a prompt and version from the project's prompts (replaces the project-wide `pinnedPrompt`). The run records the exact version used.
+- [ ] Copying a dataset or prompt to another project is out of scope for now.
+
+### 5. Approvals at two levels
+- [ ] **Org level: model creators and hosting providers.** An org admin sets two independent lists. Each list is either allow-only or deny. An empty list means no restriction.
+  - **Creators** (who made the model): for example "deny DeepSeek". Matches `model.providerId` (the registry provider document, which is the creator for OpenRouter-canonical rows).
+  - **Hosting providers** (who serves the model): for example "allow only Amazon Bedrock". Matches `model.openRouter.endpoints[].providerName`. A model passes when at least one of its endpoints is allowed.
+  - A model must pass both lists. The picker says which list hid a model ("Hidden by org policy: creator" / "hosting provider").
+  - Models with no endpoint data (`endpointsFetchedAt` empty) are unknown for the hosting list. Hide them while a hosting list is set, and show the count.
+  - **Decided: both lists are a dedicated org setting**, not part of compliance policies. Store them on the organization as `settings.modelAccess: { creators: { mode: "allow" | "deny", ids }, hosts: { mode: "allow" | "deny", names } }`, edited by org admins on a Model access settings page.
+  - Remove `allowedProviders`/`deniedProviders` from `compliancePolicies`, the policy evaluator, its tests, the Governance dashboard and the report service. Compliance policies keep frameworks and regions only.
+  - Admin UI lists creators from the registry and hosting providers from the distinct endpoint names. Changes are written to the audit log.
+  - **Runs must respect the hosting list.** OpenRouter is the internal runner and cost source, and it can route a model to any endpoint. When a hosting list is set, send OpenRouter provider routing for each benchmark and Quick Compare call: only the allowed endpoints, with fallbacks off. Otherwise the run can be served by a host the org did not approve.
+  - **Cost follows the host.** Estimates and charges use the allowed endpoint's pricing (`endpoints[].pricing`), not the model's default price. Record the host that served each response.
+  - Enforce both lists on the server for benchmark runs and Quick Compares, not only in the picker.
+  - OpenRouter is not a hosting provider admins choose. It is the internal runner and never appears in these lists.
+- [ ] **Project level: approved model per scenario.** An approval means "model X for scenario Y in this project". It comes from a benchmark result (or a Quick Compare with a written reason, as today). A newer approval for the same scenario replaces the previous one, and the history is kept.
+- [ ] Keep the current propose → approve / reject / request changes workflow and comments, re-keyed from workspace to project + scenario.
+
+### 6. Drift watch is an optional step after a benchmark
+- [ ] After a benchmark has a selected model, offer "Watch this model for drift" on the result. It is stored on the benchmark.
+- [ ] Any user who can run benchmarks in the project can turn it on or off. Approval permissions for drift watch come later.
+- [ ] Drift alerts link back to the benchmark and its scenario.
+
+### 7. Requirements
+- [ ] Compliance requirements (HIPAA, GDPR, SOC2) live on the project and feed filter layer 2.
+- [ ] Latency and budget limits live on each benchmark. The scenario can suggest defaults.
+
+## Phase 1 build steps: project container, rename, project-scoped datasets and prompts
+
+### Facts checked (2026-12-02)
+- Workspaces are `presets` docs with `presetKind: "workspace"` (`lib/modules/presets`, 1,443 lines incl. owner transfer and delete rules). API: `/api/orgs/:orgId/presets/:presetId/*` (9 routes). Pages: `/app/workspaces/*` (16 pages).
+- A team-scoped `projects` collection exists (`lib/modules/project`: name, slug, `teamId` required, status, per-team limit). It has only a team API (`/teams/:teamId/projects`) and no UI. `projectId` is already on benchmarks, Quick Compares, datasets, synthesis jobs, presets and spend lines, but nothing in the UI sets it.
+- Size: `presetId` in 119 files, `workspaceId` in 139, the word "workspace" in 293. Billing attribution has `workspaceId`; the plan limit is "workspaces per org"; RBAC uses `preset.create/read/update/delete` for workspaces.
+- Datasets: scope `org | team | benchmark`, plus `presetId`. Prompts: visibility `private | team | org`, plus `presetId`. Org-level pages: `/app/datasets`, `/app/prompts`.
+
+### Approach
+- Fields that later phases re-home stay on the project during phase 1 so the app keeps working between phases: `scenarioId` and `pinnedPrompt` move in phase 2, approvals and `driftWatch` in phase 4.
+- Split into three commits, each with tests and the Astro check passing.
+
+### 1a. Project container and id (done 2026-12-02)
+- [x] Removed the unused team-project module (`lib/modules/project`, `/teams/:teamId/projects` API) and its `projectId` dimension on benchmarks, Quick Compares, datasets, synthesis jobs, quick prompts and spend lines.
+- [x] Renamed the workspace code to project: `lib/modules/presets` → `lib/modules/projects`, collection `presets` → `projects`, `presetId`/`workspaceId` → `projectId`, `Preset*`/`Workspace*` types → `Project*`, `ScenarioWorkspace` → `Project`. Provider-source presets and OpenRouter `@preset` keep their names.
+- [x] Removed `presetKind`/`requirements_profile`: every `projects` document is a project (default visibility team, owner = creator).
+- [x] API: `/api/orgs/:orgId/projects` and `/projects/:projectId/*` (examples run moved under it).
+- [x] RBAC: `preset.*` merged into `project.*` (50 permissions); audit actions deduplicated; permission inventory regenerated.
+- [x] Plan limits: `maxWorkspaces` → `maxProjects`; per-team project limit removed.
+- [x] Dev reset: `pnpm db:reset-projects -- --confirm` deletes projects, the legacy `presets` collection and everything that belongs to a project. Not run yet.
+- Scenario, pinned prompt, approvals and drift watch still live on the project and benchmark as before (phases 2 and 4).
+
+### 1b. Routes and copy (done 2026-12-02)
+- [x] `/app/workspaces/*` → `/app/projects/*`; legacy `/app/find/*` redirects to `/app/projects`.
+- [x] Components, helpers and files renamed (`Workspace*.svelte` → `Project*.svelte`, `lib/find/workspace-*` → `project-*`, `workspace-api.ts` → `project-api.ts`).
+- [x] User-facing copy says Project. Docs under `docs/` not yet updated.
+- Checks after 1a + 1b: type-check clean, Astro check 0 errors, 1,283 tests pass. Not yet checked in the browser.
+
+### 1c. Datasets and prompts belong to one project (done 2026-12-02)
+- [x] Datasets: `projectId` required; remove scopes `org | team | benchmark`. Names unique per project. Sample datasets are copied into the project that imports them.
+- [x] Prompts: `projectId` required; remove visibility `private | team | org`. Names unique per project.
+- [x] Access: project members (by project visibility) can read and use them. A second project cannot read them; the API returns 404.
+- [x] Project nav gets Datasets and Prompts tabs. Remove org-level `/app/datasets` and `/app/prompts` and their nav links.
+- [x] Dev database reset with `pnpm db:reset-projects -- --confirm`, then `pnpm db:seed`.
+
+#### Review
+- Datasets, synthesis jobs and prompts follow their project's access through `findAccessibleProject`; a hidden one returns 404 (`dataset-access.ts`, `PromptTemplateService`). A run rejects a prompt from another project, and a benchmark rejects another project's dataset (`DatasetNotInProjectError`).
+- Prompt pages moved to `/app/projects/:id/prompts/new` and `/app/projects/:id/prompts/:promptId`; datasets live at `/app/projects/:id/datasets`. The stage bar has a Datasets tab.
+- Checks: type-check clean, 1,279 tests pass (new `dataset-project-scope.test.ts`, rewritten `prompt.service.test.ts`), production build passes.
+- Browser (org2-admin1): sidebar has no Datasets or Prompts; a template dataset imports into a project; a new prompt saves, lists and pins on the Prompt stage, with no console errors.
+
+### Decisions (confirmed 2026-12-02)
+1. Existing local data: **reset the dev database**. No migration. Drop workspace presets and their child records, then re-seed.
+2. Org-level Datasets and Prompts pages: **remove them** and their nav links. Datasets and prompts are reached only from inside a project.
+
+## Build order
+1. Project rename and data model (rec. 1, 4). Everything else depends on `projectId`.
+2. Scenario on benchmark and Quick Compare, and the three-layer filter (rec. 2, 3, 7).
+3. Org model access setting (creator and hosting provider lists), removal of provider lists from compliance policies, and host-pinned OpenRouter routing and pricing (rec. 5, org level).
+4. Project approvals per scenario and drift watch on the benchmark (rec. 5 project level, rec. 6).
+
+## Verify (each phase)
+- Control-plane tests and Astro check pass, with new tests for the shared filter (each layer and their combination) and for project-only dataset/prompt access (a second project cannot read them).
+- Browser check: create a project, run a Quick Compare and a benchmark with different scenarios, confirm the model list changes per scenario and hides creators the org has not approved, approve a model per scenario, and turn on drift watch.
+- A server request for a model from a denied creator, or with no allowed hosting provider, is rejected.
+- With a hosting list set, the OpenRouter request carries only the allowed endpoints with fallbacks off, the recorded host matches, and the charge uses that endpoint's price.
+
+## Out of scope
+- Sharing or copying datasets and prompts across projects.
+- Approval permissions for drift watch.
+- Custom (non-catalog) scenarios.
+
+---
+
 # Simplify Quick Compare results
 
 ## Plan
@@ -51,7 +191,7 @@ Sample tables on Datasets truncate input and expected text. A row click opens th
 ## Review
 - [x] Dataset sample rows and sample-catalog preview rows open `GuideSlideOver`.
 - [x] The panel shows the full input, expected output, and any other fields on the record.
-- [ ] Click-through on `/app/datasets` still needs a signed-in session. The local browser login was rejected.
+- [x] Datasets now live inside a project (`/app/projects/:id/datasets`); the row slide-over is unchanged.
 
 ---
 

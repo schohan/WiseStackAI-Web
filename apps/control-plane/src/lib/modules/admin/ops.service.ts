@@ -60,7 +60,7 @@ export interface EvalRunSummary {
   startedAt: string | null;
   completedAt: string | null;
   createdAt: string;
-  presetId: string | null;
+  projectId: string | null;
   definitionId: string | null;
 }
 
@@ -73,7 +73,7 @@ export interface QuickCompareJobSummary {
   modelCount: number;
   progress: number | null;
   creditsCharged: number;
-  presetId: string | null;
+  projectId: string | null;
   createdAt: string;
   completedAt: string | null;
   errorMessage: string | null;
@@ -303,7 +303,7 @@ function toEvalRunSummary(doc: BenchmarkDocument, orgNames: Map<string, string>)
     startedAt: doc.startedAt?.toISOString() ?? null,
     completedAt: doc.completedAt?.toISOString() ?? null,
     createdAt: doc.createdAt.toISOString(),
-    presetId: doc.presetId?.toString() ?? null,
+    projectId: doc.projectId?.toString() ?? null,
     definitionId: doc.definitionId?.toString() ?? null,
   };
 }
@@ -351,7 +351,7 @@ function toQuickCompareSummary(
         ? doc.progress.completed / doc.progress.total
         : null,
     creditsCharged: doc.creditsCharged,
-    presetId: doc.presetId?.toString() ?? null,
+    projectId: doc.projectId?.toString() ?? null,
     createdAt: doc.createdAt.toISOString(),
     completedAt: doc.completedAt?.toISOString() ?? null,
     errorMessage: doc.errorMessage ?? null,

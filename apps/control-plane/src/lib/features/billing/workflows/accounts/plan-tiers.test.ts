@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   formatTierLimit,
-  getMaxWorkspacesForPlan,
+  getMaxProjectsForPlan,
   getMockPlanTierOptions,
   isMockSelfServePlan,
 } from "./plan-tiers.js";
@@ -18,11 +18,11 @@ describe("plan-tiers", () => {
     expect(formatTierLimit(undefined)).toBe("—");
   });
 
-  it("getMaxWorkspacesForPlan reads from plan config", () => {
-    expect(getMaxWorkspacesForPlan("free")).toBe(1);
-    expect(getMaxWorkspacesForPlan("starter")).toBe(5);
-    expect(getMaxWorkspacesForPlan("growth")).toBe(50);
-    expect(getMaxWorkspacesForPlan("enterprise")).toBe(-1);
+  it("getMaxProjectsForPlan reads from plan config", () => {
+    expect(getMaxProjectsForPlan("free")).toBe(1);
+    expect(getMaxProjectsForPlan("starter")).toBe(5);
+    expect(getMaxProjectsForPlan("growth")).toBe(50);
+    expect(getMaxProjectsForPlan("enterprise")).toBe(-1);
   });
 
   it("mock self-serve plans exclude enterprise", () => {
@@ -38,7 +38,7 @@ describe("plan-tiers", () => {
       "growth",
       "enterprise",
     ]);
-    expect(options.find((t) => t.plan === "free")?.maxWorkspaces).toBe(1);
+    expect(options.find((t) => t.plan === "free")?.maxProjects).toBe(1);
   });
 
   it("enables drift on every plan except free", () => {

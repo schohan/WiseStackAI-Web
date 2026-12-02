@@ -5,7 +5,7 @@
 		listModelCollections,
 		type ModelCollectionSummary,
 	} from "../../lib/registry/model-collection-api";
-	import type { PresetMatchResult } from "../../lib/find";
+	import type { ProjectMatchResult } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -14,7 +14,7 @@
 		matchModelIds: Set<string>;
 		selectedIds: Set<string>;
 		onMergeSelection: (modelIds: string[]) => void;
-		onExtraRowsChange: (rows: PresetMatchResult[], collectionName: string | null) => void;
+		onExtraRowsChange: (rows: ProjectMatchResult[], collectionName: string | null) => void;
 	}
 
 	let {
@@ -35,9 +35,9 @@
 
 	function entriesToMatchRows(
 		data: Awaited<ReturnType<typeof fetchCollectionEvalModels>>,
-	): PresetMatchResult[] {
+	): ProjectMatchResult[] {
 		const byId = new Map(data.models.map((m) => [m._id, m]));
-		const rows: PresetMatchResult[] = [];
+		const rows: ProjectMatchResult[] = [];
 
 		for (const entry of data.entries ?? []) {
 			if (!entry.catalogModelId || matchModelIds.has(entry.catalogModelId)) continue;

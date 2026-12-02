@@ -4,23 +4,15 @@
 		listPromptTemplates,
 		PromptApiError,
 		promptPreview,
-		promptSharingWord,
 		type PromptTemplateRecord,
-		type PromptVisibility,
 	} from "../../lib/prompt-template-api";
-
-	interface TeamOption {
-		id: string;
-		name: string;
-	}
 
 	interface Props {
 		orgId: string;
-		presetId?: string | null;
+		/** Saved prompts are listed from, and saved to, this project. */
+		projectId: string;
 		disabled?: boolean;
 		text: string;
-		teams?: TeamOption[];
-		activeTeamId?: string;
 		templateId?: string | null;
 		templateName?: string | null;
 		baseline?: string | null;
@@ -30,11 +22,9 @@
 
 	let {
 		orgId,
-		presetId = null,
+		projectId,
 		disabled = false,
 		text,
-		teams = [],
-		activeTeamId,
 		templateId = null,
 		templateName = null,
 		baseline = null,
@@ -58,21 +48,12 @@
 	let name = $state("");
 	let body = $state("");
 	let description = $state("");
-	let visibility = $state<PromptVisibility>("private");
-	let teamId = $state("");
 	let saving = $state(false);
 	let saveError = $state<string | null>(null);
 	let nameError = $state<string | null>(null);
 
 	const edited = $derived(
 		Boolean(templateId) && text.trim() !== (baseline ?? "").trim(),
-	);
-	const teamOptions = $derived(teams);
-	const selectedTeamName = $derived(teamOptions.find((team) => team.id === teamId)?.name ?? "");
-	const teamOptionLabel = $derived(
-		selectedTeamName
-			? `Team — visible to everyone on ${selectedTeamName}`
-			: "Team — visible to everyone on this team",
 	);
 
 	$effect(() => {
@@ -118,6 +99,7 @@
 			let total = 0;
 			do {
 				const page = await listPromptTemplates(orgId, {
+					projectId,
 					q: q.trim() || undefined,
 					limit: 50,
 					offset,
@@ -151,8 +133,6 @@
 		name = firstLine(text).slice(0, 60);
 		body = text;
 		description = "";
-		visibility = "private";
-		teamId = teamOptions.find((team) => team.id === activeTeamId)?.id ?? teamOptions[0]?.id ?? "";
 		saveError = null;
 		nameError = null;
 		open = true;
@@ -163,8 +143,6 @@
 		name = firstLine(text).slice(0, 60);
 		body = text;
 		description = "";
-		visibility = "private";
-		teamId = teamOptions.find((team) => team.id === activeTeamId)?.id ?? teamOptions[0]?.id ?? "";
 		saveError = null;
 		nameError = null;
 	}
@@ -200,14 +178,7 @@
 		saveError = null;
 		nameError = null;
 		try {
-			const created = await createPromptTemplate(orgId, {
-				name,
-				body,
-				description,
-				visibility,
-				teamId: visibility === "team" ? teamId : null,
-				presetId,
-			});
+			const created = await createPromptTemplate(orgId, projectId, { name, body, description });
 			apply(created);
 		} catch (err) {
 			if (err instanceof PromptApiError && err.code === "NAME_CONFLICT") nameError = err.message;
@@ -326,7 +297,7 @@
 						<p class="mt-4 text-sm text-slate-700 dark:text-slate-200" role="alert">{error}</p>
 						<button type="button" class="btn btn--ghost mt-2 min-h-11" onclick={() => load(query)}>Retry</button>
 					{:else if items.length === 0}
-						<p class="mt-4 text-sm text-slate-700 dark:text-slate-200">No saved prompts yet.</p>
+						<p class="mt-4 text-sm text-slate-700 dark:text-slate-200">No saved prompts in this project yet.</p>
 						{#if canCreate}
 							<button type="button" class="btn btn--primary mt-3 min-h-11" onclick={openCreate}>New prompt</button>
 						{/if}
@@ -343,7 +314,7 @@
 									>
 										<span class="text-sm font-medium text-slate-900 dark:text-white">{item.name}</span>
 										<span class="text-xs text-slate-500">
-											{promptSharingWord(item)} · {promptPreview(item)}
+											{promptPreview(item)}
 										</span>
 									</button>
 								</li>
@@ -382,27 +353,7 @@
 							<label class="form-label" for="save-prompt-description">When to use this (optional)</label>
 							<input id="save-prompt-description" class="form-input" maxlength="280" bind:value={description} />
 						</div>
-						<div class="form-group mt-3">
-							<label class="form-label" for="save-prompt-sharing">Sharing</label>
-							<select id="save-prompt-sharing" class="form-input" bind:value={visibility}>
-								<option value="private">Private — only you</option>
-								<option value="team" disabled={teamOptions.length === 0}>{teamOptionLabel}</option>
-								<option value="org">Organization — visible org-wide</option>
-							</select>
-							{#if teamOptions.length === 0}
-								<p class="text-xs text-slate-500">Select a team to share with a team.</p>
-							{/if}
-						</div>
-						{#if visibility === "team"}
-							<div class="form-group mt-3">
-								<label class="form-label" for="save-prompt-team">Team</label>
-								<select id="save-prompt-team" class="form-input" bind:value={teamId}>
-									{#each teamOptions as team (team.id)}
-										<option value={team.id}>{team.name}</option>
-									{/each}
-								</select>
-							</div>
-						{/if}
+						<p class="mt-3 text-xs text-slate-500">Everyone who can open this project can use it.</p>
 						{#if saveError}
 							<p class="mt-3 text-sm text-danger" role="alert">{saveError}</p>
 						{/if}

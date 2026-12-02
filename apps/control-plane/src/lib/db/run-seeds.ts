@@ -14,7 +14,7 @@ import { seed004BillingTiers } from "./seeds/004-billing-tiers.js";
 import { seed006SuperadminDefaultOrg } from "./seeds/006-superadmin-default-org.js";
 import { seed014BenchmarkScenarios } from "./seeds/014-benchmark-scenarios.js";
 import { seed016RbacSync } from "./seeds/016-rbac-sync.js";
-import { seed017PresetUpdateMemberRoles } from "./seeds/017-preset-update-member-roles.js";
+import { seed017ProjectUpdateMemberRoles } from "./seeds/017-preset-update-member-roles.js";
 import { seed018UnifiedCreditsBilling } from "./seeds/018-unified-credits-billing.js";
 import { seed019ModelScoringAndTrials } from "./seeds/019-model-scoring-and-trials.js";
 import { seed020CurrentPlanFeatureFlags } from "./seeds/020-current-plan-feature-flags.js";
@@ -33,7 +33,7 @@ const ALL_SEEDS: Seed[] = [
   seed006SuperadminDefaultOrg,
   seed014BenchmarkScenarios,
   seed016RbacSync,
-  seed017PresetUpdateMemberRoles,
+  seed017ProjectUpdateMemberRoles,
   seed018UnifiedCreditsBilling,
   seed019ModelScoringAndTrials,
   seed020CurrentPlanFeatureFlags,

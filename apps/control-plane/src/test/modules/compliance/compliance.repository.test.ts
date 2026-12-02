@@ -128,9 +128,9 @@ describe("Compliance Dashboard", () => {
     });
   });
 
-  it("uses the latest approved model per workspace, flags missing models and refreshes against current policy and registry", async () => {
+  it("uses the latest approved model per project, flags missing models and refreshes against current policy and registry", async () => {
     const orgId = new ObjectId();
-    const presetId = new ObjectId();
+    const projectId = new ObjectId();
     const modelId = new ObjectId();
     const missingModelId = new ObjectId();
     const providerId = new ObjectId();
@@ -144,8 +144,8 @@ describe("Compliance Dashboard", () => {
     const current = new ObjectId();
     const missing = new ObjectId();
     await db.collection(BENCHMARKS_COLLECTION).insertMany([
-      { organizationId: orgId, presetId, updatedAt: older, approvedModel: { modelId: String(missingModelId) } },
-      { _id: current, organizationId: orgId, presetId, updatedAt: newer, approvedModel: { modelId: String(modelId) } },
+      { organizationId: orgId, projectId, updatedAt: older, approvedModel: { modelId: String(missingModelId) } },
+      { _id: current, organizationId: orgId, projectId, updatedAt: newer, approvedModel: { modelId: String(modelId) } },
       { _id: missing, organizationId: orgId, updatedAt: older, approvedModel: { modelId: String(missingModelId) } },
       { organizationId: new ObjectId(), updatedAt: newer, approvedModel: { modelId: String(modelId) } },
     ]);

@@ -1,0 +1,8 @@
+---
+import { migrateFindPath } from "../../../../lib/find/routes";
+
+export const prerender = false;
+
+const target = migrateFindPath(Astro.url.pathname, Astro.url.search);
+return Astro.redirect(target ?? "/app/projects");
+---

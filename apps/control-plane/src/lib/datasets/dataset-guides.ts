@@ -15,8 +15,8 @@ export interface DatasetGuideMeta {
 
 export const DATASET_GUIDE_META: Record<DatasetGuideId, DatasetGuideMeta> = {
 	list: {
-		title: "Workspace datasets",
-		subtitle: "Golden datasets linked to this workspace for model benchmarks.",
+		title: "Project datasets",
+		subtitle: "Golden datasets linked to this project for model benchmarks.",
 	},
 	samples: {
 		title: "Browse sample datasets",

@@ -22,7 +22,7 @@ const superadminRoleId = new ObjectId();
 const teamMemberRoleId = new ObjectId();
 
 function requestWithCookie(cookie: string): Request {
-	return new Request("http://localhost/app/workspaces", {
+	return new Request("http://localhost/app/projects", {
 		headers: { cookie },
 	});
 }
@@ -58,9 +58,9 @@ describe("isTeamContextExemptPath", () => {
 	});
 
 	it("requires team context on workflow routes", () => {
-		expect(isTeamContextExemptPath("/app/workspaces")).toBe(false);
+		expect(isTeamContextExemptPath("/app/projects")).toBe(false);
 		expect(isTeamContextExemptPath("/app/benchmarks")).toBe(false);
-		expect(isTeamContextExemptPath("/app/datasets")).toBe(false);
+		expect(isTeamContextExemptPath("/app/projects/p1/datasets")).toBe(false);
 	});
 });
 

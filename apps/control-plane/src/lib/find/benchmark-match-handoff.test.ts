@@ -29,11 +29,11 @@ vi.mock("../features/benchmarks/workflows/runs/benchmark.service", () => ({
 
 const orgId = new ObjectId();
 const teamId = new ObjectId();
-const workspaceId = new ObjectId();
+const projectId = new ObjectId();
 const matchId = new ObjectId();
 const modelId = new ObjectId().toString();
 const match = {
-	_id: matchId, teamId, presetId: workspaceId, status: "completed",
+	_id: matchId, teamId, projectId: projectId, status: "completed",
 	prompt: "Route this support request",
 	context: "Use the approved routing categories",
 	models: [
@@ -48,7 +48,7 @@ function create(overrides: Record<string, unknown> = {}) {
 		params: { orgId: orgId.toString() },
 		request: new Request(url, { method: "POST", body: JSON.stringify({
 			name: "Support routing", draft: true, sourceMatchId: matchId.toString(),
-			teamId: teamId.toString(), presetId: workspaceId.toString(), ...overrides,
+			teamId: teamId.toString(), projectId: projectId.toString(), ...overrides,
 		}) }),
 	} as unknown as APIContext);
 }
@@ -79,7 +79,7 @@ describe("creating a benchmark draft from a match", () => {
 	});
 
 	it.each([
-		["another workspace", { presetId: new ObjectId() }],
+		["another project", { projectId: new ObjectId() }],
 		["another team", { teamId: new ObjectId() }],
 	])("rejects a match from %s before resolving its models", async (_label, fields) => {
 		findMatch.mockResolvedValue({ ...match, ...fields });

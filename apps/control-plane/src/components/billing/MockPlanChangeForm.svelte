@@ -64,14 +64,14 @@
 			const data = (await res.json().catch(() => ({}))) as {
 				error?: string;
 				plan?: string;
-				maxWorkspaces?: number;
+				maxProjects?: number;
 				creditBalance?: number;
 			};
 			if (!res.ok) {
 				throw new Error(data.error ?? "Could not change plan");
 			}
-			const wsLabel = formatTierLimit(data.maxWorkspaces ?? -1);
-			success = `Plan updated to ${data.plan ?? plan} (${wsLabel} workspaces).`;
+			const wsLabel = formatTierLimit(data.maxProjects ?? -1);
+			success = `Plan updated to ${data.plan ?? plan} (${wsLabel} projects).`;
 			if (typeof data.creditBalance === "number") {
 				publishCreditBalance(data.creditBalance);
 			}
@@ -88,7 +88,7 @@
 	<div class="card-header">
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Plan</h2>
 		<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-			Each plan sets your organization’s workspace limit. Benchmark usage is paid with credits.
+			Each plan sets your organization’s project limit. Benchmark usage is paid with credits.
 		</p>
 	</div>
 	<div class="card-body space-y-4">
@@ -125,7 +125,7 @@
 								{/if}
 							</p>
 							<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-								{formatTierLimit(tier.maxWorkspaces)} workspaces · {formatUsd(
+								{formatTierLimit(tier.maxProjects)} projects · {formatUsd(
 									tier.priceUsdMonthly,
 								)}/mo
 							</p>

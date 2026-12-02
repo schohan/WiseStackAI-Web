@@ -8,7 +8,7 @@
 		provider: { name: string; slug: string };
 	}
 
-	interface PresetOption {
+	interface ProjectOption {
 		_id: string;
 		name: string;
 	}
@@ -86,9 +86,9 @@
 	let { orgId }: Props = $props();
 
 	let availableModels = $state<ModelOption[]>([]);
-	let presets = $state<PresetOption[]>([]);
+	let projects = $state<ProjectOption[]>([]);
 	let selectedModelIds = $state<string[]>([]);
-	let selectedPresetId = $state<string>("");
+	let selectedProjectId = $state<string>("");
 	let planningMode = $state<"profile" | "inline">("inline");
 	let scenarioName = $state("Comparison workload");
 	let requestsPerMonth = $state(10000);
@@ -96,7 +96,7 @@
 	let outputTokensPerRequest = $state(250);
 	let searchQuery = $state("");
 	let modelsLoading = $state(true);
-	let presetsLoading = $state(true);
+	let projectsLoading = $state(true);
 
 	let result = $state<ComparisonResult | null>(null);
 	let comparing = $state(false);
@@ -233,17 +233,17 @@
 		}
 	}
 
-	async function fetchPresets() {
-		presetsLoading = true;
+	async function fetchProjects() {
+		projectsLoading = true;
 		try {
-			const res = await fetch(`/api/orgs/${orgId}/presets`);
-			if (!res.ok) throw new Error("Failed to load presets");
-			const data = (await res.json()) as { presets: PresetOption[] };
-			presets = data.presets;
+			const res = await fetch(`/api/orgs/${orgId}/projects`);
+			if (!res.ok) throw new Error("Failed to load projects");
+			const data = (await res.json()) as { projects: ProjectOption[] };
+			projects = data.projects;
 		} catch {
-			presets = [];
+			projects = [];
 		} finally {
-			presetsLoading = false;
+			projectsLoading = false;
 		}
 	}
 
@@ -256,8 +256,8 @@
 
 		try {
 			const body: Record<string, unknown> = { modelIds: selectedModelIds };
-			if (selectedPresetId) body.presetId = selectedPresetId;
-			if (planningMode === "profile" && selectedPresetId) {
+			if (selectedProjectId) body.projectId = selectedProjectId;
+			if (planningMode === "profile" && selectedProjectId) {
 				body.workloadProfile = { scenario: "base" };
 			} else {
 				body.inlineScenario = {
@@ -298,7 +298,7 @@
 
 	$effect(() => {
 		fetchModels();
-		fetchPresets();
+		fetchProjects();
 	});
 </script>
 
@@ -348,20 +348,20 @@
 				</div>
 			{/if}
 
-			<!-- Preset selector -->
-			{#if presets.length > 0}
+			<!-- Project selector -->
+			{#if projects.length > 0}
 				<div class="mb-4">
-					<label for="preset-select" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-						Load from preset (optional)
+					<label for="project-select" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+						Load from project (optional)
 					</label>
 					<select
-						id="preset-select"
+						id="project-select"
 						class="form-input w-full sm:w-64 text-sm"
-						bind:value={selectedPresetId}
+						bind:value={selectedProjectId}
 					>
-						<option value="">No preset</option>
-						{#each presets as preset (preset._id)}
-							<option value={preset._id}>{preset.name}</option>
+						<option value="">No project</option>
+						{#each projects as project (project._id)}
+							<option value={project._id}>{project.name}</option>
 						{/each}
 					</select>
 				</div>
@@ -372,8 +372,8 @@
 					<p class="text-sm font-medium">Planning scenario</p>
 					<label class="text-xs"><input type="radio" bind:group={planningMode} value="inline" /> Inline</label>
 					<label class="text-xs">
-						<input type="radio" bind:group={planningMode} value="profile" disabled={!selectedPresetId} />
-						Workspace profile
+						<input type="radio" bind:group={planningMode} value="profile" disabled={!selectedProjectId} />
+						Project profile
 					</label>
 				</div>
 				{#if planningMode === "inline"}
@@ -384,7 +384,7 @@
 						<label class="text-xs">Output tokens / request<input class="form-input mt-1 w-full" type="number" min="0" bind:value={outputTokensPerRequest} /></label>
 					</div>
 				{:else}
-					<p class="text-xs text-slate-500">Uses the effective base workload profile for the selected workspace.</p>
+					<p class="text-xs text-slate-500">Uses the effective base workload profile for the selected project.</p>
 				{/if}
 			</div>
 
@@ -519,7 +519,7 @@
 
 		<!-- Actions -->
 		<div class="mt-6 flex items-center gap-3">
-			<a href="/app/workspaces" class="btn btn--primary">
+			<a href="/app/projects" class="btn btn--primary">
 				Find models for a scenario
 			</a>
 			<button class="btn btn--secondary" onclick={runComparison}>

@@ -12,7 +12,7 @@
   }
   interface PostureItem {
     benchmarkId: string;
-    workspaceId: string | null;
+    projectId: string | null;
     modelId: string;
     modelName: string;
     registryUpdatedAt: string | null;
@@ -56,14 +56,14 @@
   let status = $state<"active" | "inactive">("active");
   let auditAction = $state("");
   let auditResource = $state("");
-  let auditWorkspace = $state("");
-  let workspaces = $state<Array<{ _id: string; name: string }>>([]);
+  let auditProject = $state("");
+  let projects = $state<Array<{ _id: string; name: string }>>([]);
 
   function auditFilters(): URLSearchParams {
     const params = new URLSearchParams();
     if (auditAction) params.set("action", auditAction);
     if (auditResource) params.set("resourceType", auditResource);
-    if (auditWorkspace) params.set("workspaceId", auditWorkspace);
+    if (auditProject) params.set("projectId", auditProject);
     return params;
   }
 
@@ -73,13 +73,13 @@
     return `/api/orgs/${orgId}/audit/export?${params}`;
   }
 
-  async function loadWorkspaces() {
+  async function loadProjects() {
     try {
-      const res = await fetch(`/api/orgs/${orgId}/presets`);
-      const data = (await res.json().catch(() => ({}))) as { presets?: Array<{ _id: string; name: string; presetKind?: string }> };
-      workspaces = (data.presets ?? []).filter((preset) => preset.presetKind === "workspace");
+      const res = await fetch(`/api/orgs/${orgId}/projects`);
+      const data = (await res.json().catch(() => ({}))) as { projects?: Array<{ _id: string; name: string }> };
+      projects = data.projects ?? [];
     } catch {
-      workspaces = [];
+      projects = [];
     }
   }
   let drilldown = $state<"all" | "noncompliant" | "manual_review">("all");
@@ -172,7 +172,7 @@
   }
 
   $effect(() => { load(); });
-  $effect(() => { if (canViewAudit) void loadWorkspaces(); });
+  $effect(() => { if (canViewAudit) void loadProjects(); });
 </script>
 
 <div class="space-y-8">
@@ -250,10 +250,10 @@
     <form class="flex flex-wrap gap-2" onsubmit={filterAudit}>
       <input class="input" bind:value={auditAction} placeholder="Action, e.g. recommendation.select" />
       <input class="input" bind:value={auditResource} placeholder="Resource type" />
-      <label class="sr-only" for="audit-workspace">Workspace</label>
-      <select id="audit-workspace" class="input" bind:value={auditWorkspace}>
-        <option value="">All workspaces</option>
-        {#each workspaces as workspace (workspace._id)}<option value={workspace._id}>{workspace.name}</option>{/each}
+      <label class="sr-only" for="audit-project">Project</label>
+      <select id="audit-project" class="input" bind:value={auditProject}>
+        <option value="">All projects</option>
+        {#each projects as project (project._id)}<option value={project._id}>{project.name}</option>{/each}
       </select>
       <button class="btn btn--secondary" type="submit">Filter</button>
       {#if canExportAudit}

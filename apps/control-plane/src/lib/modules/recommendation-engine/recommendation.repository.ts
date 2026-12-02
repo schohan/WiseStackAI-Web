@@ -11,13 +11,13 @@ export class RecommendationRepository {
     private orgId: ObjectId,
   ) {}
 
-  async findByPresetId(
-    presetId: ObjectId,
+  async findByProjectId(
+    projectId: ObjectId,
   ): Promise<RecommendationSetDocument | null> {
     return this.db
       .collection<RecommendationSetDocument>(RECOMMENDATION_SETS_COLLECTION)
       .findOne(
-        { organizationId: this.orgId, presetId },
+        { organizationId: this.orgId, projectId },
         { sort: { generatedAt: -1 } },
       );
   }
@@ -40,14 +40,14 @@ export class RecommendationRepository {
     return { _id: result.insertedId, ...doc } as RecommendationSetDocument;
   }
 
-  async upsertByPresetId(
-    presetId: ObjectId,
+  async upsertByProjectId(
+    projectId: ObjectId,
     doc: Omit<RecommendationSetDocument, "_id">,
   ): Promise<RecommendationSetDocument> {
     const result = await this.db
       .collection<RecommendationSetDocument>(RECOMMENDATION_SETS_COLLECTION)
       .findOneAndUpdate(
-        { organizationId: this.orgId, presetId },
+        { organizationId: this.orgId, projectId },
         { $set: { ...doc, updatedAt: new Date() } },
         { upsert: true, returnDocument: "after" },
       );

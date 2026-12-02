@@ -6,7 +6,7 @@ import type { BenchmarkDocument } from "./benchmark.schema";
 
 const orgId = new ObjectId();
 const teamId = new ObjectId();
-const workspaceId = new ObjectId();
+const projectId = new ObjectId();
 const actorId = new ObjectId();
 const currentModelId = new ObjectId();
 const historicalModelId = new ObjectId();
@@ -17,7 +17,7 @@ const definition: BenchmarkDocument = {
   _id: new ObjectId(),
   organizationId: orgId,
   teamId,
-  presetId: workspaceId,
+  projectId: projectId,
   kind: "definition",
   status: "active",
   name: "Support QA",
@@ -67,7 +67,7 @@ describe("copying a benchmark", () => {
   it("creates a draft from the chosen run without copying execution or monitoring state", async () => {
     const { db } = fixture();
     const service = new BenchmarkService(db, orgId);
-    const draft = await service.copyBenchmark(definition._id, workspaceId, teamId, run._id, {
+    const draft = await service.copyBenchmark(definition._id, projectId, teamId, run._id, {
       actorId,
       headers: new Headers(),
     });
@@ -102,13 +102,13 @@ describe("copying a benchmark", () => {
     });
   });
 
-  it("rejects copies from another workspace or team and runs outside the definition", async () => {
+  it("rejects copies from another project or team and runs outside the definition", async () => {
     const { db, insertOne } = fixture();
     const service = new BenchmarkService(db, orgId);
     const context = { actorId, headers: new Headers() };
     await expect(service.copyBenchmark(definition._id, new ObjectId(), teamId, undefined, context)).rejects.toThrow();
-    await expect(service.copyBenchmark(definition._id, workspaceId, new ObjectId(), undefined, context)).rejects.toThrow();
-    await expect(service.copyBenchmark(definition._id, workspaceId, teamId, new ObjectId(), context)).rejects.toThrow();
+    await expect(service.copyBenchmark(definition._id, projectId, new ObjectId(), undefined, context)).rejects.toThrow();
+    await expect(service.copyBenchmark(definition._id, projectId, teamId, new ObjectId(), context)).rejects.toThrow();
     expect(insertOne).not.toHaveBeenCalled();
   });
 });

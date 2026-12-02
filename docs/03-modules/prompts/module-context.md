@@ -1,29 +1,22 @@
 # Module: Prompts
 
+> **Changed 2026-12-02 (phase 1c):** prompts belong to one project. The organization library (`/app/prompts`), the `private | team | org` visibility and team sharing are gone. Sections below "Editor" that mention the library, sharing chips or visibility describe the old design.
+
 ## Responsibility
 
-Give the organization a **Prompts** library beside **Datasets** and **Model Collections**, and let people reuse those prompts when they try one registry model or start a match.
-
-A prompt here is a **named piece of text** the org keeps. It is not a run, and it does not belong to one workspace. Quick prompt runs stay in `quickPrompts`. Match jobs stay in `quickCompares`. This module stores the text people insert into those flows. `presetId` records the workspace a prompt was saved from, or null when it was saved from the registry.
+Each project keeps its own prompts. A prompt is a **named piece of text** used when someone tries one registry model, starts a Quick Compare, or pins the prompt a benchmark runs. It is not a run: quick prompt runs stay in `quickPrompts` and match jobs stay in `quickCompares`.
 
 **UC-1.14.** Shipped. Code lives in `apps/control-plane/src/lib/modules/prompts/`.
 
 ## What the user sees first
 
-App sidebar, with Datasets and Model Collections:
-
-- **Prompts**, for anyone with `prompt.read`. It is not behind the Quick Compare flag. The workspace column does not list Prompts.
+Inside a project, the **Prompt** stage (`/app/projects/:projectId/prompt`) lists the project's prompts and the pinned one. There is no sidebar item.
 
 Routes:
 
-- Library: `/app/prompts`
-- Create: `/app/prompts/new`
-- Editor: `/app/prompts/:promptId`
-- Saved from one workspace: `/app/prompts?workspace=:workspaceId`
-
-A prompt created from Quick Compare keeps that workspace as `presetId` and returns to the new-match form. A prompt created from Try this model has no workspace. Old `/app/workspaces/:workspaceId/prompts` URLs redirect into the library.
-
-The workspace hub detail panel does not list prompts. Create, edit, duplicate, and share happen in the library.
+- List and pin: `/app/projects/:projectId/prompt`
+- Create: `/app/projects/:projectId/prompts/new`
+- Editor: `/app/projects/:projectId/prompts/:promptId`
 
 ## Prompt document
 
@@ -31,134 +24,22 @@ Collection `promptTemplates`. Tenant-scoped (`organizationId` on every query).
 
 | Field | Rule |
 | --- | --- |
-| `name` | Required. 1–80 characters. Trimmed. Unique inside its sharing scope (see below). |
-| `body` | Required. 1–8,000 characters. Same cap as a quick prompt (`QUICK_PROMPT_MAX_CHARS`). Literal text. No variables, no placeholders, no rendered preview. |
+| `projectId` | Required. The project that owns the prompt. |
+| `name` | Required. 1–80 characters. Trimmed. Unique inside the project, ignoring case. |
+| `body` | Required. 1–8,000 characters (`QUICK_PROMPT_MAX_CHARS`). May contain `{{slot}}` variables. |
 | `description` | Optional. 0–280 characters. One line on when to use it. Not inserted into a run. |
-| `visibility` | `private` \| `team` \| `org`. Same three values as model collections. |
-| `teamId` | Required when `visibility` is `team`. Null otherwise. |
-| `presetId` | Workspace where it was created, or null when saved from the registry (no workspace). |
 | `createdBy` | User id. |
 | `createdAt` / `updatedAt` | Set by the server. |
 
-Name uniqueness is enforced by three partial unique indexes, not by a check-then-insert. Model collections only look up the name and then insert (`assertUniqueName` in `model-collection.service.ts`), which allows two simultaneous creates. Prompts must not copy that.
+Name uniqueness uses one unique index, `promptTemplates_project_name` on `{ organizationId, projectId, name }` with collation `{ locale: "en", strength: 2 }`. `ensurePromptTemplateIndexes` drops the three legacy per-visibility indexes. A duplicate key (Mongo 11000) becomes: `A prompt named "{name}" already exists in this project.`
 
-| Scope | Index keys | Partial filter |
-| --- | --- | --- |
-| `private` | `organizationId`, `createdBy`, `name` | `visibility: "private"` |
-| `team` | `organizationId`, `teamId`, `name` | `visibility: "team"` |
-| `org` | `organizationId`, `name` | `visibility: "org"` |
+`Duplicate` copies into the same project. It inserts `{original} copy` and on 11000 retries `copy 2` through `copy 20`.
 
-A duplicate key (Mongo 11000) becomes the same sentence: `A prompt named "{name}" already exists for this sharing setting.` Comparison is case-insensitive: `Refund policy` and `refund policy` are the same name. Each index uses collation `{ locale: "en", strength: 2 }`.
+## Access
 
-These indexes are created by migration `025-prompt-templates` (version 25), registered in `apps/control-plane/src/lib/db/run-migrations.ts` after `migration024EnterpriseReports`. Editing `rbac.schema.ts` or a seed that has already run does not install them on an existing database. `apps/control-plane/src/lib/db/seeds/016-rbac-sync.ts` will not run again. Follow `024-enterprise-reports.ts`: the migration upserts every row in `PERMISSION_DEFINITIONS`, then upserts `rolePermissions` from `ROLE_DEFINITIONS`.
-
-`Duplicate` does not look up the next name and then insert. It inserts `{original} copy`. On 11000 it retries `{original} copy 2`, then 3, through `copy 20`. After that it returns the conflict sentence. The name is still cut so the whole string stays within 80 characters.
-
-## Sharing
-
-Same vocabulary as Save to collection:
-
-| Value | Select label | Who can read |
-| --- | --- | --- |
-| `private` | Private — only you | `createdBy` |
-| `team` | Team — visible to everyone on this team | Members of `teamId` |
-| `org` | Organization — visible org-wide | Anyone in the organization |
-
-Default on create: **Private — only you.**
-
-Who can change or delete:
-
-- The creator.
-- An org admin (`org.manage`).
-
-Everyone else who can read it can **Duplicate**, which makes a private copy they own. Teammates do not edit a shared prompt in place. A match that already inserted the text keeps that text.
-
-Changing visibility is an edit. Narrowing from org to private hides it from everyone except the creator and org admins. Confirm: `Only you will be able to use "{name}" after this. People who already ran it keep their copy of the text.`
-
-Creating or editing a team prompt uses a `Team` dropdown of the teams the user belongs to. It defaults to the active team. The sharing option reads `Team — visible to everyone on {team name}`. The dropdown is hidden unless sharing is Team. If the user belongs to no team, the Team option is disabled and the helper under the select is `Select a team to share with a team.`
-
-No link that works outside the org. No email invite. No public token.
-
-## Screen map
-
-```
-App sidebar               Prompts page (default, no chip selected)
------------------         ------------------------------------------
-Workspaces                Prompts
-Datasets                  Reusable text for Try this model and Quick Compare.
-Prompts   <-- current     [ New prompt ]
-Model Collections         [ Search prompts                    ]
-Model Registry            All prompts
-                          ------------------------------------------
-                          Refund policy          Private    2h ago
-                          Support greeting       Team       yesterday
-                          Incident summary       Organization  3d ago
-```
-
-`/app/prompts?workspace=:id` replaces **All prompts** with **Saved from this workspace** and adds **Show all prompts**.
-
-## Library list
-
-`/app/prompts` in the app shell, the same kind of page as Datasets and Model Collections.
-
-Hierarchy, in order:
-
-1. Title `Prompts` (`text-lg font-semibold`, same weight as the Quick Compare list title).
-2. One sentence: `Reusable text for Try this model and Quick Compare.` When `workspace` is set: `Saved from {workspace name}. These prompts live in the organization library.` plus `Show all prompts`.
-3. Primary button `New prompt` (`btn btn--primary`). Hidden without `prompt.create`.
-4. Search field, label `Search prompts`, placeholder `Search by name or text`.
-5. Optional chips, none selected by default: **Mine**, **Team**, **Organization**. Choosing a chip replaces the two groups with one flat list. **Clear filter** returns to the two groups.
-6. One list, **All prompts**: every prompt the user can read, ordered by `updatedAt` descending. With `?workspace=`, the list is **Saved from this workspace** (`presetId` equals that workspace). Switching the active team does not hide another team's prompts, and it does not hide private prompts.
-
-**Mine** is `createdBy` = current user. **Team** is team-visible prompts from every team they belong to. **Organization** is org-visible prompts. Those chips are narrowers. They are not how you discover that shared prompts exist.
-
-Each row is one line group, not a card grid:
-
-- Name, `text-sm font-medium`, the only bold text. Full name in `title` when it overflows. Truncate with ellipsis.
-- Description, or the first 80 characters of `body` when description is empty. `text-xs text-slate-500`.
-- Sharing word in text: `Private`, `Team`, or `Organization`. A team prompt adds the team name: `Team · Support`. Color is not the only signal.
-- Relative updated time.
-
-Row click opens the prompt. The whole row is one link. Minimum height 44px. The creator, and an org admin, get the editor. Everyone else gets the read-only view.
-
-Sort: `updatedAt` descending inside each group. Each group loads 50 rows. Server query `q` filters name and body. Empty search: `No prompts match.` and `Clear`.
-
-When a group has more than 50, the group ends with a button `Show more` (`btn`, minimum height 44px). The label includes the count: `Show more (30 of 80)`. Click loads the next 50 in that group only. The other group does not move. While the request runs, the button reads `Loading…` and is disabled. If it fails, the rows already shown stay, and the button becomes `Couldn't load more. Try again.` A chip-filtered list uses the same button under the single list.
-
-### Empty
-
-Both groups empty, no search, no chip:
-
-> You don't have any prompts yet.
->
-> Save one here, or write it while you try a model.
-
-Primary: `New prompt`. No secondary link. There is nothing else to browse. Hide both group headings. This is the only time the page uses the full empty state.
-
-A workspace filter with zero rows, and no search or chip: `Nothing saved from this workspace yet.` **New prompt** and **Show all prompts** stay.
-
-A chip or a search with zero rows: `No prompts match.` and `Clear`. The two group headings are hidden while that message shows.
-
-### What the user sees
-
-| Feature | Loading | Empty | Error | Success | Partial |
-| --- | --- | --- | --- | --- | --- |
-| Prompts page | Title, search, and `Loading prompts…` in the list. Column stays. | Full empty state only when both groups are empty. One quiet line when only one group is empty. | `Couldn't load prompts.` and `Retry`. | Two groups, or one flat list when a chip is on. | One group full, the other a single quiet line. A group longer than 50 ends with `Show more (30 of 80)`. |
-| Search or chip | The list region says `Searching…` only if the request is in flight. The field stays editable. | `No prompts match.` and `Clear`. | Same load error, with `Retry`. | Matching rows only. A chip shows one list, not two headings. | Matches in one group only: show that group and the quiet line on the other, unless a chip is on. |
-| Save on the editor | `Save` becomes `Saving…` and is disabled. Fields stay visible and disabled. | Not an empty state. Name and body are required; Save stays disabled until both have text. | `role="alert"` under the buttons. Name conflict sits on the name field. The text you typed remains. | Return to the list. The new or edited row is in **In this workspace** (or **Mine** if it was saved with no workspace). | Over 8,000 characters: count turns danger, Save stays disabled, message `8,000 character limit.` |
-| Delete | Button shows `Deleting…` and is disabled after confirm. | — | Alert under the button. The prompt stays. | Return to the list. The row is gone. | — |
-| Read-only open | The view appears with the full body. No spinner unless the get is in flight, in which case the title area says `Loading prompt…`. | A deleted prompt: `This prompt is no longer available.` and `Back`. | `Couldn't load this prompt.` and `Retry`. | Full text, sharing word, `Duplicate` or no button if they cannot create. | — |
-| Duplicate | Button reads `Duplicating…`. | — | `Couldn't duplicate this prompt.` The original stays on screen. | Editor of the new private copy. Line: `Duplicated from {original name}.` | Name collision uses `{original} copy 2`. |
-| Picker | Dialog opens immediately. Rows area says `Loading prompts…`. | `No saved prompts yet.` and `New prompt`. | `Couldn't load prompts.` and `Retry`. | Rows you can arrow through. Enter inserts. | Textarea already has text: confirm `Replace the prompt you typed with "{name}"?` before insert. |
-| Save prompt from a run | Dialog `Save` becomes `Saving…`. | Name empty: Save disabled. | Alert in the dialog. Textarea is unchanged. | Dialog closes. Line under the label reads `From {name}`. | — |
-| Try this model / match run | Unchanged: `Running…` / `Starting…`. Picker and Save prompt are disabled while a run is in flight. | — | Existing run error. The prompt text stays. | Result block. Provenance is text, not a link: `From {name}` or `Edited from {name}`. | Deleted template: `From a deleted prompt`. Template still exists but unreadable: `From a prompt you can't access`. The run text stays. |
-
-### Loading, error, denied
-
-- Loading: the title and filters stay. The list region says `Loading prompts…`.
-- Load failure: `Couldn't load prompts.` and a `Retry` button. `role="alert"`.
-- `prompt.read` missing: the sidebar item is omitted. Direct URL shows `You don't have access to prompts.` No list, no create.
-- Create without `prompt.create`: `New prompt` is absent. Direct `/new` shows `You can view prompts, not create them.`
+- Read and use: anyone who can open the project (`findAccessibleProject`). A private project is visible only to its creator; a project created by a superadmin is hidden from non-superadmins. A hidden prompt returns 404.
+- Edit and delete: the creator, or anyone with `org.manage`, unless the caller is write-banned (an organization `viewer`).
+- A run (`resolveForRun`) rejects a prompt that belongs to a different project than the run.
 
 ## Editor
 
@@ -274,18 +155,18 @@ That write ban has to be explicit. `ensureOrgMembersOnGeneralTeam` gives every v
 
 `apps/control-plane/src/test/modules/rbac/rbac.schema.test.ts` expects exactly 49 keys and an `EXPECTED_PERMISSION_KEYS` list. Add the four `prompt.*` keys to that list and change the length assertion to 53 in the same change as `rbac.schema.ts`. Migration 025 is what grants those keys on a database that already ran.
 
-Audit actions: `prompt.create`, `prompt.update`, `prompt.delete`. Visibility changes are `prompt.update` with the before/after visibility in the audit payload.
+Audit actions: `prompt.create`, `prompt.update`, `prompt.delete`. 
 
 ## API
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| GET | `/api/orgs/:orgId/prompt-templates` | `prompt.read` | List. Query: `presetId`, `excludePresetId`, `visibility`, `mine=1`, `q`, `limit` (max 50), `offset`. Response: `{ items, total, teamDirectoryError }`. Each item includes `canEdit` and `teamName` (null unless visibility is team). |
-| POST | `/api/orgs/:orgId/prompt-templates` | `prompt.create` | Create |
+| GET | `/api/orgs/:orgId/prompt-templates` | `prompt.read` | List one project's prompts. Query: `projectId` (required), `mine=1`, `q`, `limit` (max 50), `offset`. Response: `{ items, total }`. Each item includes `canEdit`. |
+| POST | `/api/orgs/:orgId/prompt-templates` | `prompt.create` | Create. Body: `projectId`, `name`, `body`, `description?` |
 | GET | `/api/orgs/:orgId/prompt-templates/:promptId` | `prompt.read` | Get one, if visible |
 | PUT | `/api/orgs/:orgId/prompt-templates/:promptId` | `prompt.update` | Update, if actor may edit |
 | DELETE | `/api/orgs/:orgId/prompt-templates/:promptId` | `prompt.delete` | Delete, if actor may delete |
-| POST | `/api/orgs/:orgId/prompt-templates/:promptId/duplicate` | `prompt.create` | Private copy owned by the caller |
+| POST | `/api/orgs/:orgId/prompt-templates/:promptId/duplicate` | `prompt.create` | Copy in the same project, owned by the caller. No body. |
 
 Hidden prompts return 404, not 403, so existence does not leak.
 

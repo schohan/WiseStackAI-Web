@@ -14,7 +14,7 @@ import {
 } from "./benchmark-failure-message";
 
 const ROUTING_POLICY_FAILURE =
-	"Provider request failed (404): 0 endpoints are available matching your guardrail restrictions and data policy. ZDR violation (guardrail). See https://openrouter.ai/workspaces/default";
+	"Provider request failed (404): 0 endpoints are available matching your guardrail restrictions and data policy. ZDR violation (guardrail). See https://openrouter.ai/projects/default";
 const RETIRED_MODEL_FAILURE =
 	"Provider request failed (404): test/model is no longer available on OpenRouter: no provider serves this model anymore. See https://openrouter.ai/models";
 

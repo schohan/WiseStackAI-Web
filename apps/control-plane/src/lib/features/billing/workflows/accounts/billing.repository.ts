@@ -363,7 +363,6 @@ function ledgerRecord(
   if (attribution.activityId) record.activityId = attribution.activityId;
   if (attribution.teamId !== undefined) record.teamId = attribution.teamId;
   if (attribution.projectId !== undefined) record.projectId = attribution.projectId;
-  if (attribution.workspaceId !== undefined) record.workspaceId = attribution.workspaceId;
   if (attribution.createdBy) record.createdBy = attribution.createdBy;
   if (attribution.models && attribution.models.length > 0) record.models = attribution.models;
   if (attribution.reversesUsageId) record.reversesUsageId = attribution.reversesUsageId;

@@ -107,7 +107,7 @@ export function userFacingBenchmarkFailure(
 /**
  * Classify a failure for storage. Customer text stays on `errorMessage`.
  * `operatorCode` and `failureDetail` are for support and must not be returned
- * from org or workspace APIs.
+ * from org or project APIs.
  */
 export function classifyBenchmarkFailure(
 	raw: string | null | undefined,

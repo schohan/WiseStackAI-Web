@@ -12,13 +12,13 @@ export const MOCK_SELF_SERVE_PLANS: OrganizationPlan[] = [
 export interface MockPlanTierOption {
   plan: OrganizationPlan;
   name: string;
-  maxWorkspaces: number;
+  maxProjects: number;
   priceUsdMonthly: number | null;
   contactSales: boolean;
 }
 
-export function getMaxWorkspacesForPlan(plan: string): number {
-  return getPlanTierConfig(plan).maxWorkspaces;
+export function getMaxProjectsForPlan(plan: string): number {
+  return getPlanTierConfig(plan).maxProjects;
 }
 
 /** Human-readable cap; -1 → "Unlimited". */
@@ -33,7 +33,7 @@ export function getMockPlanTierOptions(): MockPlanTierOption[] {
     return {
       plan,
       name: tier.name,
-      maxWorkspaces: tier.maxWorkspaces,
+      maxProjects: tier.maxProjects,
       priceUsdMonthly: tier.priceUsdMonthly,
       contactSales: tier.contactSales,
     };

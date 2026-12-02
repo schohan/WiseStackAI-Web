@@ -10,7 +10,7 @@ const GLOBAL_COLLECTIONS = [
   "systemConfig",
   "providers",
   "stagedModels",
-  /** Platform-wide scenario catalog (templates for workspace journeys). */
+  /** Platform-wide scenario catalog (templates for project journeys). */
   "benchmarkScenarios",
 ] as const;
 
@@ -20,8 +20,8 @@ const TENANT_COLLECTIONS = [
   "memberships",
   "invites",
   "projects",
-  /** Workspaces (stored as presets with presetKind=workspace). */
-  "presets",
+  /** Projects (stored as projects with projectKind=project). */
+  "projects",
   "modelCollections",
   "goldenDatasets",
   "benchmarks",
@@ -139,7 +139,7 @@ async function createIndexes(db: Db): Promise<void> {
     { unique: true },
   );
   await ensureIndex(db, "projects", { organizationId: 1, teamId: 1 });
-  await ensureIndex(db, "presets", { organizationId: 1, teamId: 1 });
+  await ensureIndex(db, "projects", { organizationId: 1, teamId: 1 });
   await ensureIndex(db, "modelCollections", { organizationId: 1, teamId: 1 });
   await ensureIndex(
     db,

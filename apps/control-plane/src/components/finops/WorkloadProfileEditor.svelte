@@ -16,11 +16,11 @@
 
 	interface Props {
 		orgId: string;
-		workspaceId: string;
+		projectId: string;
 		readOnly?: boolean;
 	}
 
-	let { orgId, workspaceId, readOnly = false }: Props = $props();
+	let { orgId, projectId, readOnly = false }: Props = $props();
 	let name = $state("Base workload");
 	let requestsPerPeriod = $state(10000);
 	let requestPeriod = $state<"day" | "month">("month");
@@ -56,7 +56,7 @@
 		loading = true;
 		error = null;
 		try {
-			const params = new URLSearchParams({ workspaceId });
+			const params = new URLSearchParams({ projectId });
 			const response = await fetch(`/api/orgs/${orgId}/finops/workload-profiles?${params}`);
 			const data = (await response.json()) as { profile?: Profile; error?: string };
 			if (!response.ok) throw new Error(data.error ?? "Failed to load workload profile");
@@ -87,8 +87,8 @@
 				method: "PUT",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
-					scope: "workspace",
-					workspaceId,
+					scope: "project",
+					projectId,
 					name: name.trim() || "Base workload",
 					scenarios: {
 						base: {
@@ -186,6 +186,6 @@
 			</div>
 			</fieldset>
 		</form>
-		{#if readOnly}<p class="mt-3 text-xs text-slate-500">You can view this scenario, but preset.update is required to edit it.</p>{/if}
+		{#if readOnly}<p class="mt-3 text-xs text-slate-500">You can view this scenario, but project.update is required to edit it.</p>{/if}
 	{/if}
 </section>

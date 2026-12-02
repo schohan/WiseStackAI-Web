@@ -8,24 +8,14 @@
 		duplicatePromptTemplate,
 		getPromptTemplate,
 		PromptApiError,
-		promptSharingWord,
 		updatePromptTemplate,
 		type PromptTemplateRecord,
-		type PromptVisibility,
 	} from "../../lib/prompt-template-api";
-
-	interface TeamOption {
-		id: string;
-		name: string;
-	}
 
 	interface Props {
 		orgId: string;
-		/** Workspace this prompt was saved from, when the editor was opened from one. */
-		originWorkspaceId?: string | null;
-		activeTeamId?: string;
-		activeTeamName?: string;
-		teams?: TeamOption[];
+		/** Project the prompt belongs to. */
+		projectId: string;
 		canRead?: boolean;
 		canCreate?: boolean;
 		mode: "new" | "edit";
@@ -41,10 +31,7 @@
 
 	let {
 		orgId,
-		originWorkspaceId = null,
-		activeTeamId,
-		activeTeamName,
-		teams = [],
+		projectId,
 		canRead = false,
 		canCreate = false,
 		mode,
@@ -52,9 +39,7 @@
 	}: Props = $props();
 
 	const bodyMax = 8000;
-	const listHref = $derived(
-		originWorkspaceId ? FIND_ROUTES.promptsForWorkspace(originWorkspaceId) : FIND_ROUTES.prompts,
-	);
+	const listHref = $derived(FIND_ROUTES.projectPrompt(projectId));
 	let returnPath = $state<string | null>(null);
 	const leaveHref = $derived(returnPath ?? listHref);
 
@@ -71,13 +56,8 @@
 	let name = $state("");
 	let body = $state("");
 	let description = $state("");
-	let visibility = $state<PromptVisibility>("private");
-	let teamId = $state("");
-	let loadedTeamName = $state<string | null>(null);
 	let canEdit = $state(mode === "new");
-	let adminPrivateNote = $state(false);
 	let loadedName = $state("");
-	let initialVisibility = $state<PromptVisibility>("private");
 	let savedSnapshot = $state("");
 	let leaving = $state(false);
 	let confirm = $state<ConfirmState | null>(null);
@@ -89,31 +69,10 @@
 	const canSave = $derived(
 		name.trim().length > 0 && body.trim().length > 0 && !overLimit && !saving && !readOnly,
 	);
-	const teamOptions = $derived.by(() => {
-		const options = [...teams];
-		if (teamId && loadedTeamName && !options.some((team) => team.id === teamId)) {
-			options.unshift({ id: teamId, name: loadedTeamName });
-		}
-		return options;
-	});
-	const selectedTeamName = $derived(
-		teamOptions.find((team) => team.id === teamId)?.name ?? activeTeamName ?? "",
-	);
-	const teamOptionLabel = $derived(
-		selectedTeamName
-			? `Team — visible to everyone on ${selectedTeamName}`
-			: "Team — visible to everyone on this team",
-	);
 	const dirty = $derived(!leaving && !readOnly && !loading && snapshot() !== savedSnapshot);
 
 	function snapshot(): string {
-		return JSON.stringify({
-			name,
-			body,
-			description,
-			visibility,
-			teamId: visibility === "team" ? teamId : "",
-		});
+		return JSON.stringify({ name, body, description });
 	}
 
 	let formReady = false;
@@ -121,15 +80,14 @@
 	$effect(() => {
 		if (mode !== "new" || formReady) return;
 		formReady = true;
-		teamId = teams.find((team) => team.id === activeTeamId)?.id ?? teams[0]?.id ?? "";
-		if (typeof window !== "undefined" && originWorkspaceId) {
+		if (typeof window !== "undefined") {
 			returnPath = quickComparePromptReturnPath(
-				originWorkspaceId,
+				projectId,
 				new URLSearchParams(window.location.search).get("returnTo"),
 			);
 			if (returnPath) {
 				try {
-					const draft = sessionStorage.getItem(quickComparePromptDraftKey(originWorkspaceId));
+					const draft = sessionStorage.getItem(quickComparePromptDraftKey(projectId));
 					if (draft) body = draft;
 				} catch {
 					/* storage unavailable */
@@ -205,19 +163,8 @@
 		loadedName = prompt.name;
 		body = prompt.body;
 		description = prompt.description ?? "";
-		visibility = prompt.visibility;
-		initialVisibility = prompt.visibility;
-		teamId = prompt.teamId ?? teams.find((team) => team.id === activeTeamId)?.id ?? teams[0]?.id ?? "";
-		loadedTeamName = prompt.teamName;
 		canEdit = prompt.canEdit;
-		adminPrivateNote = prompt.adminPrivateNote;
-		savedSnapshot = JSON.stringify({
-			name: prompt.name,
-			body: prompt.body,
-			description: prompt.description ?? "",
-			visibility: prompt.visibility,
-			teamId: prompt.visibility === "team" ? (prompt.teamId ?? "") : "",
-		});
+		savedSnapshot = JSON.stringify({ name: prompt.name, body: prompt.body, description: prompt.description ?? "" });
 	}
 
 	function requestLeave(href: string) {
@@ -238,9 +185,9 @@
 
 	function goToList(focusId?: string) {
 		leaving = true;
-		if (focusId && returnPath && mode === "new" && originWorkspaceId) {
+		if (focusId && returnPath && mode === "new") {
 			try {
-				sessionStorage.removeItem(quickComparePromptDraftKey(originWorkspaceId));
+				sessionStorage.removeItem(quickComparePromptDraftKey(projectId));
 			} catch {
 				/* storage unavailable */
 			}
@@ -256,18 +203,11 @@
 		saving = true;
 		saveError = null;
 		nameError = null;
-		const input = {
-			name,
-			body,
-			description,
-			visibility,
-			teamId: visibility === "team" ? teamId : null,
-			presetId: mode === "new" ? originWorkspaceId : undefined,
-		};
+		const input = { name, body, description };
 		try {
 			const saved =
 				mode === "new" || !promptId
-					? await createPromptTemplate(orgId, input)
+					? await createPromptTemplate(orgId, projectId, input)
 					: await updatePromptTemplate(orgId, promptId, input);
 			goToList(saved.id);
 		} catch (err) {
@@ -282,18 +222,6 @@
 
 	function save() {
 		if (!canSave) return;
-		if (mode === "edit" && initialVisibility !== "private" && visibility === "private") {
-			confirm = {
-				message: `Only you will be able to use "${name.trim()}" after this. People who already ran it keep their copy of the text.`,
-				confirmLabel: "Save",
-				cancelLabel: "Cancel",
-				onConfirm: () => {
-					confirm = null;
-					void persist();
-				},
-			};
-			return;
-		}
 		void persist();
 	}
 
@@ -327,11 +255,10 @@
 		duplicating = true;
 		duplicateError = null;
 		try {
-			const copy = await duplicatePromptTemplate(orgId, promptId, originWorkspaceId);
+			const copy = await duplicatePromptTemplate(orgId, promptId);
 			leaving = true;
 			const params = new URLSearchParams({ duplicatedFrom: loadedName || name });
-			if (originWorkspaceId) params.set("workspace", originWorkspaceId);
-			window.location.href = `${FIND_ROUTES.prompt(copy.id)}?${params.toString()}`;
+			window.location.href = `${FIND_ROUTES.prompt(projectId, copy.id)}?${params.toString()}`;
 		} catch {
 			duplicating = false;
 			duplicateError = "Couldn't duplicate this prompt.";
@@ -339,15 +266,14 @@
 	}
 
 	function readOnlyLine(): string {
-		const scope = visibility === "org" ? "your organization" : "your team";
-		if (!canCreate) return `Shared with ${scope}. You can read this prompt.`;
-		return `Shared with ${scope}. You can read this. Duplicate it to make your own copy.`;
+		if (!canCreate) return "Shared with this project. You can read this prompt.";
+		return "Shared with this project. You can read this. Duplicate it to make your own copy.";
 	}
 </script>
 
 <div class="max-w-3xl">
 	<p class="mb-4 text-sm">
-		<a class="font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300" href={listHref}>Prompts</a>
+		<a class="font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300" href={listHref}>Project prompts</a>
 	</p>
 	{#if !canRead}
 			<p class="text-sm text-slate-700 dark:text-slate-200">You don't have access to prompts.</p>
@@ -374,9 +300,6 @@
 				{#if readOnly}
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">{name}</h2>
 					<p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{readOnlyLine()}</p>
-					<p class="mt-3 text-xs text-slate-500">
-						{promptSharingWord({ visibility, teamName: loadedTeamName })}
-					</p>
 					<label class="form-label mt-4" for="prompt-body">Prompt</label>
 					<textarea id="prompt-body" class="form-input" rows="8" readonly value={body}></textarea>
 					{#if description.trim()}
@@ -400,11 +323,6 @@
 						<p class="mt-3 text-sm text-danger" role="alert">{duplicateError}</p>
 					{/if}
 				{:else}
-					{#if adminPrivateNote}
-						<p class="mb-4 text-sm text-slate-600 dark:text-slate-300">
-							Private to its creator. You can edit this because you manage the organization.
-						</p>
-					{/if}
 					<form
 						onsubmit={(event) => {
 							event.preventDefault();
@@ -453,27 +371,7 @@
 								disabled={saving}
 							/>
 						</div>
-						<div class="form-group mt-4">
-							<label class="form-label" for="prompt-sharing">Sharing</label>
-							<select id="prompt-sharing" class="form-input" bind:value={visibility} disabled={saving}>
-								<option value="private">Private — only you</option>
-								<option value="team" disabled={teamOptions.length === 0}>{teamOptionLabel}</option>
-								<option value="org">Organization — visible org-wide</option>
-							</select>
-							{#if teamOptions.length === 0}
-								<p class="text-xs text-slate-500">Select a team to share with a team.</p>
-							{/if}
-						</div>
-						{#if visibility === "team"}
-							<div class="form-group mt-4">
-								<label class="form-label" for="prompt-team">Team</label>
-								<select id="prompt-team" class="form-input" bind:value={teamId} disabled={saving}>
-									{#each teamOptions as team (team.id)}
-										<option value={team.id}>{team.name}</option>
-									{/each}
-								</select>
-							</div>
-						{/if}
+						<p class="mt-4 text-xs text-slate-500">Everyone who can open this project can use it.</p>
 						<div class="mt-6 flex flex-wrap gap-2">
 							<button type="submit" class="btn btn--primary min-h-11" disabled={!canSave}>
 								{saving ? "Saving…" : "Save"}
@@ -487,7 +385,7 @@
 						{/if}
 					</form>
 					{#if mode === "edit" && promptId}
-						<PromptPinPanel {orgId} {promptId} {originWorkspaceId} />
+						<PromptPinPanel {orgId} {promptId} {projectId} />
 					{/if}
 					{#if mode === "edit"}
 						<div class="mt-8">

@@ -4,7 +4,7 @@ import type {
   ModelDocument,
   ProviderDocument,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
-import { PresetService } from "../presets/preset.service";
+import { ProjectService } from "../projects/project.service";
 import { projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
 import {
   COST_METHODOLOGY_VERSION,
@@ -52,15 +52,15 @@ export class AnalysisService {
 
   async compareModels(
     modelIds: string[],
-    presetId?: string,
+    projectId?: string,
     planning?: Pick<CompareModelsInput, "workloadProfile" | "inlineScenario">,
   ): Promise<ComparisonResult> {
     let resolvedIds = modelIds;
 
-    if (presetId) {
-      const presetService = new PresetService(this.db, this.orgId);
-      const matches = await presetService.matchPresetToModels(
-        new ObjectId(presetId),
+    if (projectId) {
+      const projectService = new ProjectService(this.db, this.orgId);
+      const matches = await projectService.matchProjectToModels(
+        new ObjectId(projectId),
       );
       const matchedIds = matches.map((m) => m.modelId);
       resolvedIds = [...new Set([...modelIds, ...matchedIds])];
@@ -104,7 +104,7 @@ export class AnalysisService {
       this.toComparisonModel(m, providerMap),
     );
 
-    const planningScenario = await this.resolvePlanningScenario(presetId, planning);
+    const planningScenario = await this.resolvePlanningScenario(projectId, planning);
     return {
       models: comparisonModels,
       ...(planningScenario ? { planningScenario } : {}),
@@ -251,7 +251,7 @@ export class AnalysisService {
   }
 
   private async resolvePlanningScenario(
-    presetId: string | undefined,
+    projectId: string | undefined,
     planning?: Pick<CompareModelsInput, "workloadProfile" | "inlineScenario">,
   ): Promise<NamedPlanningScenario | undefined> {
     if (planning?.inlineScenario) {
@@ -260,9 +260,9 @@ export class AnalysisService {
       if (!name) throw new AnalysisValidationError("inlineScenario.name is required");
       return { name, scenario: planning.inlineScenario.scenario, source: "inline" };
     }
-    if (!presetId && !planning?.workloadProfile) return undefined;
+    if (!projectId && !planning?.workloadProfile) return undefined;
     const profile = await new WorkloadProfileService(this.db, this.orgId).getEffective({
-      workspaceId: presetId,
+      projectId: projectId,
     });
     if (!profile) {
       if (planning?.workloadProfile) {

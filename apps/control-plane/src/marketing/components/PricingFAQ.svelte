@@ -9,7 +9,7 @@
     {
       question: "Can I try WiseStackAI for free?",
       answer:
-        `Yes. Sign up without a credit card to browse the registry and create a workspace. Your organization starts with ${FREE_SEED_CREDITS.toLocaleString("en-US")} one-time credits.`,
+        `Yes. Sign up without a credit card to browse the registry and create a project. Your organization starts with ${FREE_SEED_CREDITS.toLocaleString("en-US")} one-time credits.`,
     },
     {
       question: "What are credits used for?",

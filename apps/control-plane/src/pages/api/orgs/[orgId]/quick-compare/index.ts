@@ -21,17 +21,17 @@ export async function GET(context: APIContext): Promise<Response> {
   const auth = await withQuickCompareAuth(context, "quickCompare.read");
   if (auth instanceof Response) return auth;
 
-  const presetIdParam =
-    context.url.searchParams.get("presetId") ??
-    context.url.searchParams.get("workspaceId");
-  const presetId = parseObjectId(presetIdParam ?? undefined, "presetId");
-  if (presetId instanceof Response) return presetId;
+  const projectIdParam =
+    context.url.searchParams.get("projectId") ??
+    context.url.searchParams.get("projectId");
+  const projectId = parseObjectId(projectIdParam ?? undefined, "projectId");
+  if (projectId instanceof Response) return projectId;
 
   const archived = context.url.searchParams.get("archived") === "true";
 
   try {
     const service = trialService(auth.db, auth.orgId, auth);
-    const trials = await service.listByPreset(presetId, { archived });
+    const trials = await service.listByProject(projectId, { archived });
     return jsonResponse({
       trials: await attachCreators(auth.db, trials.map(serializeQuickCompare)),
     });
@@ -51,14 +51,14 @@ export async function POST(context: APIContext): Promise<Response> {
     return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
   }
 
-  const presetId =
-    typeof body.presetId === "string"
-      ? body.presetId
-      : typeof body.workspaceId === "string"
-        ? body.workspaceId
+  const projectId =
+    typeof body.projectId === "string"
+      ? body.projectId
+      : typeof body.projectId === "string"
+        ? body.projectId
         : "";
-  if (!presetId) {
-    return jsonResponse({ error: "presetId is required", code: "VALIDATION_ERROR" }, 400);
+  if (!projectId) {
+    return jsonResponse({ error: "projectId is required", code: "VALIDATION_ERROR" }, 400);
   }
 
   const categoryId = typeof body.categoryId === "string" ? body.categoryId.trim() : "";
@@ -116,9 +116,8 @@ export async function POST(context: APIContext): Promise<Response> {
     const service = trialService(auth.db, auth.orgId, auth);
     const trial = await service.createAndRun(
       {
-        presetId,
+        projectId,
         teamId: teamIdResult ? teamIdResult.toString() : null,
-        projectId: typeof body.projectId === "string" ? body.projectId : undefined,
         categoryId,
         providerSlugs: providers.length ? providers : undefined,
         topN,

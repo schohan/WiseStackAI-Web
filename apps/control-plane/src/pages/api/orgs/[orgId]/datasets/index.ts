@@ -6,8 +6,8 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
-  resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
+import { requireProjectAccess } from "../../../../../lib/modules/projects/project-access";
 import { GoldenDatasetService } from "../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
 import { readImportRequest } from "../../../../../lib/features/golden-datasets/workflows/datasets/import-request";
 import {
@@ -43,42 +43,12 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   );
   if (permCheck instanceof Response) return permCheck;
 
-  const presetIdParam =
-    url.searchParams.get("presetId") ?? url.searchParams.get("workspaceId");
-  const presetId =
-    presetIdParam && ObjectId.isValid(presetIdParam)
-      ? new ObjectId(presetIdParam)
-      : undefined;
-
-  const benchmarkIdParam = url.searchParams.get("benchmarkId");
-  const benchmarkId =
-    benchmarkIdParam && ObjectId.isValid(benchmarkIdParam)
-      ? new ObjectId(benchmarkIdParam)
-      : undefined;
-
-  const teamIdResult = await resolveTeamIdForRequest(
-    db,
-    request,
-    orgId,
-    session.user.id,
-    url.searchParams.get("teamId"),
-  );
-  if (teamIdResult instanceof Response) return teamIdResult;
-
-  const projectIdParam = url.searchParams.get("projectId");
-  const projectId =
-    projectIdParam && ObjectId.isValid(projectIdParam)
-      ? new ObjectId(projectIdParam)
-      : undefined;
+  const project = await requireProjectAccess(db, orgId, session.user.id, url.searchParams.get("projectId"));
+  if (project instanceof Response) return project;
 
   try {
     const service = new GoldenDatasetService(db, orgId);
-    const datasets = await service.listDatasets(
-      teamIdResult ?? undefined,
-      projectId,
-      presetId,
-      benchmarkId,
-    );
+    const datasets = await service.listDatasets(project._id);
     const quickCompareId = url.searchParams.get("quickCompareId");
     if (!quickCompareId) return jsonResponse({ datasets });
     const found = await service.findDatasetForQuickCompare(quickCompareId);
@@ -135,45 +105,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  const scope =
-    body.scope === "org" || body.scope === "team" || body.scope === "benchmark"
-      ? body.scope
-      : "team";
-
-  const bodyTeamId =
-    typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
-  const teamIdResult =
-    scope === "org"
-      ? null
-      : await resolveTeamIdForRequest(
-          db,
-          request,
-          orgId,
-          session.user.id,
-          bodyTeamId,
-        );
-  if (teamIdResult instanceof Response) return teamIdResult;
-
-  if (scope === "benchmark") {
-    const benchmarkId = body.benchmarkId;
-    if (typeof benchmarkId !== "string" || !ObjectId.isValid(benchmarkId)) {
-      return jsonResponse(
-        { error: "benchmarkId is required for benchmark-scoped datasets", code: "VALIDATION_ERROR" },
-        400,
-      );
-    }
-  }
-
-  if (
-    body.projectId !== undefined &&
-    body.projectId !== null &&
-    (typeof body.projectId !== "string" || !ObjectId.isValid(body.projectId))
-  ) {
-    return jsonResponse(
-      { error: "projectId must be a valid ObjectId", code: "VALIDATION_ERROR" },
-      400,
-    );
-  }
+  const project = await requireProjectAccess(db, orgId, session.user.id, body.projectId);
+  if (project instanceof Response) return project;
 
   const taskFields = readTaskFields(body);
   if ("error" in taskFields) {
@@ -192,11 +125,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     const service = new GoldenDatasetService(db, orgId);
     const dataset = await service.createDataset(
       {
-        scope,
-        teamId: teamIdResult ? teamIdResult.toString() : null,
-        benchmarkId: body.benchmarkId as string | undefined,
-        presetId: body.presetId as string | undefined,
-        projectId: body.projectId as string | undefined,
+        projectId: project._id.toString(),
         name: (body.name as string).trim(),
         description:
           body.description && typeof body.description === "string"

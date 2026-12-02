@@ -38,8 +38,8 @@
 		),
 	);
 
-	const workspaceLimit = $derived(
-		planUsage?.limits.find((item) => item.key === "maxWorkspaces") ?? null,
+	const projectLimit = $derived(
+		planUsage?.limits.find((item) => item.key === "maxProjects") ?? null,
 	);
 
 	function formatLimit(item: PlanUsageLimitItem): string {
@@ -83,15 +83,15 @@
 					role="status"
 				>
 					<p class="text-sm font-medium text-amber-900 dark:text-amber-100">
-						{#if workspaceLimit?.atLimit}
-							Workspace limit reached ({workspaceLimit.current} of {workspaceLimit.limit}).
+						{#if projectLimit?.atLimit}
+							Project limit reached ({projectLimit.current} of {projectLimit.limit}).
 						{:else}
 							One or more plan limits are at capacity.
 						{/if}
 					</p>
 					<p class="text-sm text-amber-800/90 dark:text-amber-200/90 mt-1">
-						Benchmark credits are separate from workspace and seat limits. Upgrade your
-						plan to raise org caps (e.g. unlimited workspaces on Team).
+						Benchmark credits are separate from project and seat limits. Upgrade your
+						plan to raise org caps (e.g. unlimited projects on Team).
 					</p>
 					{#if showUpgradeActions}
 						{#if onUpgradeClick}
@@ -141,15 +141,15 @@
 						</li>
 					{/each}
 				</ul>
-			{:else if workspaceLimit && workspaceLimit.limit !== -1}
+			{:else if projectLimit && projectLimit.limit !== -1}
 				<p class="text-sm text-slate-600 dark:text-slate-300">
-					Workspaces: {usageLabel(workspaceLimit)}
+					Projects: {usageLabel(projectLimit)}
 				</p>
 			{/if}
 
 			{#if showUpgradeActions && !planUsage.hasLimitReached && planUsage.plan === "free"}
 				<p class="text-sm text-slate-500 dark:text-slate-400">
-					Need more workspaces, datasets, or seats?
+					Need more projects, datasets, or seats?
 					<a href={billingHref} class="text-brand-600 hover:text-brand-500 font-medium">
 						View plans & upgrade
 					</a>

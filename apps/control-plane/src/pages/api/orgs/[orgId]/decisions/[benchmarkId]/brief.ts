@@ -49,7 +49,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
     }),
   );
 
-  const slug = (brief.decision.workspace ?? brief.decision.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "decision";
+  const slug = (brief.decision.project ?? brief.decision.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "decision";
   const filename = `decision-brief-${slug}-${brief.generatedAt.slice(0, 10)}.${format}`;
   return new Response(format === "md" ? decisionBriefToMarkdown(brief) : JSON.stringify(brief, null, 2), {
     status: 200,

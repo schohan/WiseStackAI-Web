@@ -201,7 +201,7 @@ describe("MCP server", () => {
     const client = await connect(raw);
     const match = await client.callTool({
       name: "run_quick_compare",
-      arguments: { presetId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
+      arguments: { projectId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
     });
     const benchmark = await client.callTool({
       name: "run_benchmark",
@@ -221,7 +221,7 @@ describe("MCP server", () => {
     const client = await connect(raw, services({ credits: true }));
     const result = await client.callTool({
       name: "run_quick_compare",
-      arguments: { presetId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
+      arguments: { projectId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
     });
     expect(result.isError).toBe(true);
     expect((result.content as { text: string }[])[0].text).toContain("INSUFFICIENT_CREDITS");
@@ -234,7 +234,7 @@ describe("MCP server", () => {
     const client = await connect(raw);
     const result = await client.callTool({
       name: "run_quick_compare",
-      arguments: { presetId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
+      arguments: { projectId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
     });
     expect(result.isError).toBe(true);
     expect((result.content as { text: string }[])[0].text).toContain("KEY_PERMISSION_DENIED");

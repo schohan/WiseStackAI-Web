@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
 	import GoldenDatasetHelp from "../GoldenDatasetHelp.svelte";
-	import { workspaceTabNarrowPageClass } from "../../../lib/find/workspace-tab-layout";
+	import { projectTabNarrowPageClass } from "../../../lib/find/project-tab-layout";
 	import DatasetMetadataForm from "./DatasetMetadataForm.svelte";
 	import TaskTypePicker from "../TaskTypePicker.svelte";
 	import FieldSchemaEditor from "../FieldSchemaEditor.svelte";
@@ -19,20 +19,15 @@
 	import SynthesisReviewTable from "./SynthesisReviewTable.svelte";
 	import DatasetGuideButton from "../DatasetGuideButton.svelte";
 	import type { DatasetGuideId } from "../../../lib/datasets/dataset-guides";
-	import type { DatasetScope, IntakeMode, Sample, Team } from "./types";
+	import type { IntakeMode, Sample } from "./types";
 
 	interface Props {
 		orgId: string;
 		initialSample?: Sample;
-		teams: Team[];
 		datasetId?: string;
-		defaultTeamId?: string;
-		defaultScope?: DatasetScope;
-		presetId?: string;
-		benchmarkId?: string;
+		/** The project the new dataset (or generation job) belongs to. */
+		projectId: string;
 		resumeSynthesisJobId?: string;
-		allowOrgScope?: boolean;
-		allowBenchmarkScope?: boolean;
 		embedded?: boolean;
 		initialMode?: IntakeMode;
 		enabledModes?: IntakeMode[];
@@ -44,15 +39,9 @@
 	let {
 		orgId,
 		initialSample,
-		teams,
 		datasetId,
-		defaultTeamId = "",
-		defaultScope = "team",
-		presetId,
-		benchmarkId,
+		projectId,
 		resumeSynthesisJobId,
-		allowOrgScope = false,
-		allowBenchmarkScope = false,
 		embedded = false,
 		initialMode = "import",
 		enabledModes,
@@ -94,14 +83,6 @@
 	// Metadata
 	let name = $state("");
 	let description = $state("");
-	let scope = $state<DatasetScope>(
-		allowBenchmarkScope && benchmarkId
-			? "benchmark"
-			: defaultScope === "org" && allowOrgScope
-				? "org"
-				: defaultScope,
-	);
-	let selectedTeamId = $state(defaultTeamId || teams[0]?._id || "");
 
 	// Import mode
 	// svelte-ignore state_referenced_locally (The drawer mounts with a fresh starter case.)
@@ -149,18 +130,12 @@
 			!uploading &&
 			(isNewVersion ||
 				(taskType !== null &&
-				name.trim().length > 0 &&
-					(scope === "org" ||
-						(scope === "team" && selectedTeamId.length > 0) ||
-						(scope === "benchmark" && !!benchmarkId && selectedTeamId.length > 0)))),
+				name.trim().length > 0)),
 	);
 
 	const canStartSynthesis = $derived(
 		!uploading &&
 			name.trim().length > 0 &&
-			(scope === "org" ||
-				(scope === "team" && selectedTeamId.length > 0) ||
-				(scope === "benchmark" && !!benchmarkId && selectedTeamId.length > 0)) &&
 			((mode === "contexts" && contexts.some((g) => g.some((c) => c.trim()))) ||
 				(mode === "documents" && documents.length > 0)) &&
 			!synthesisJobId,
@@ -258,12 +233,7 @@
 				: { format: "json", samples: importSamples };
 			if (!isNewVersion) {
 				payload.name = name.trim();
-				payload.scope = scope;
-				if (scope !== "org") payload.teamId = selectedTeamId;
-				if (scope === "benchmark" && benchmarkId) {
-					payload.benchmarkId = benchmarkId;
-					if (presetId) payload.presetId = presetId;
-				}
+				payload.projectId = projectId;
 				if (description.trim()) payload.description = description.trim();
 				if (taskType) payload.taskType = taskType;
 				if (taskType === "field_extraction") {
@@ -296,7 +266,7 @@
 		try {
 			const body: Record<string, unknown> = {
 				name: name.trim(),
-				scope,
+				projectId,
 				mode: mode === "documents" ? "from_documents" : "from_contexts",
 				options: {
 					maxGoldensPerContext,
@@ -305,9 +275,6 @@
 				},
 			};
 			if (description.trim()) body.description = description.trim();
-			if (scope !== "org") body.teamId = selectedTeamId;
-			if (benchmarkId) body.benchmarkId = benchmarkId;
-			if (scope === "benchmark" && presetId) body.presetId = presetId;
 			if (mode === "contexts") {
 				body.contexts = contexts.filter((g) => g.some((c) => c.trim()));
 			} else {
@@ -390,7 +357,7 @@
 	}
 </script>
 
-<div class={workspaceTabNarrowPageClass(embedded)}>
+<div class={projectTabNarrowPageClass(embedded)}>
 	<div class="flex items-center gap-3 mb-6">
 		{#if showPageHeader}
 			<button
@@ -450,16 +417,8 @@
 				<DatasetMetadataForm
 					{name}
 					{description}
-					{scope}
-					{selectedTeamId}
-					{teams}
-					{allowOrgScope}
-					{allowBenchmarkScope}
-					{benchmarkId}
 					onNameChange={(v) => (name = v)}
 					onDescriptionChange={(v) => (description = v)}
-					onScopeChange={(v) => (scope = v)}
-					onTeamChange={(v) => (selectedTeamId = v)}
 				/>
 			{/if}
 
@@ -483,7 +442,6 @@
 			{:else if mode === "documents"}
 				<DocumentUploadPanel
 					{orgId}
-					teamId={selectedTeamId}
 					{documents}
 					ondocumentschange={(d) => (documents = d)}
 				/>

@@ -14,19 +14,19 @@ import { BillingAccountNotFoundError } from "../../../../../lib/features/billing
 
 import { logger } from "../../../../../lib/shared/logger";
 import { buildDashboardNotifications } from "../../../../../lib/dashboard/notifications";
-import { getWorkspaceResumeUrl } from "../../../../../lib/find/workspace-progress";
-import { benchmarkRecordToWorkspaceBenchmark } from "../../../../../lib/features/benchmarks/ui/benchmark-mapper";
-import type { WorkspaceBenchmark } from "../../../../../lib/find/types";
+import { getProjectResumeUrl } from "../../../../../lib/find/project-progress";
+import { benchmarkRecordToProjectBenchmark } from "../../../../../lib/features/benchmarks/ui/benchmark-mapper";
+import type { ProjectBenchmark } from "../../../../../lib/find/types";
 import { BenchmarkService } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.service";
 import { getDriftAccess } from "../../../../../lib/features/drift/workflows/watch/drift-access";
 import { DriftRepository } from "../../../../../lib/features/drift/workflows/watch/drift.repository";
 import type { DriftAlertSummary } from "../../../../../lib/features/drift/workflows/watch/drift.schema";
 import { ModelCollectionService } from "../../../../../lib/features/model-collections/workflows/collections/model-collection.service";
-import { PresetService } from "../../../../../lib/modules/presets/preset.service";
+import { ProjectService } from "../../../../../lib/modules/projects/project.service";
 import {
-  computeWorkspaceStats,
-  filterScenarioWorkspaces,
-} from "../../../../../lib/find/workspace-stats";
+  computeProjectStats,
+  toProjectViews,
+} from "../../../../../lib/find/project-stats";
 
 export const prerender = false;
 
@@ -39,7 +39,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 }
 
 interface DashboardStats {
-  workspaces: {
+  projects: {
     total: number;
     archived: number;
     benchmarkCount: number;
@@ -50,18 +50,18 @@ interface DashboardStats {
 }
 
 interface GettingStarted {
-  hasWorkspace: boolean;
+  hasProject: boolean;
   hasDataset: boolean;
   hasBenchmark: boolean;
 }
 
-interface MonitoringWorkspace {
-  presetId: string;
+interface MonitoringProject {
+  projectId: string;
   name: string;
   scenarioId?: string;
 }
 
-interface RecentWorkspaceSummary {
+interface RecentProjectSummary {
   id: string;
   name: string;
   updatedAt: string;
@@ -110,7 +110,7 @@ export async function GET({
       membersTotal,
       datasetsTotal,
       recentBenchmarks,
-      accessiblePresets,
+      accessibleProjects,
       modelCollections,
     ] = await Promise.all([
       db.collection("benchmarks").countDocuments(benchmarkFilter),
@@ -120,7 +120,7 @@ export async function GET({
         _id: ObjectId;
         name?: string;
         status: string;
-        presetId?: ObjectId;
+        projectId?: ObjectId;
         completedAt?: Date;
         createdAt?: Date;
         recommendations?: {
@@ -132,7 +132,7 @@ export async function GET({
         .sort({ updatedAt: -1, createdAt: -1 })
         .limit(8)
         .toArray(),
-      new PresetService(db, orgId).listPresets(teamIdResult, {
+      new ProjectService(db, orgId).listProjects(teamIdResult, {
         excludeCreatedByUserIds: isSuperadmin ? undefined : superadminUserIds,
         userId: currentUserOid,
       }),
@@ -142,51 +142,51 @@ export async function GET({
       }),
     ]);
 
-    const scenarioWorkspaces = filterScenarioWorkspaces(accessiblePresets);
+    const scenarioProjects = toProjectViews(accessibleProjects);
 
     const benchmarkService = new BenchmarkService(db, orgId);
     const teamBenchmarks = await benchmarkService.listBenchmarks(teamIdResult);
-    const benchmarksByWorkspace: Record<string, WorkspaceBenchmark[]> = {};
+    const benchmarksByProject: Record<string, ProjectBenchmark[]> = {};
     for (const doc of teamBenchmarks) {
-      const presetId = doc.presetId?.toString();
-      if (!presetId) continue;
-      const ev = benchmarkRecordToWorkspaceBenchmark(
+      const projectId = doc.projectId?.toString();
+      if (!projectId) continue;
+      const ev = benchmarkRecordToProjectBenchmark(
         doc as unknown as Record<string, unknown>,
       );
-      (benchmarksByWorkspace[presetId] ??= []).push(ev);
+      (benchmarksByProject[projectId] ??= []).push(ev);
     }
 
-    const workspaceStats = computeWorkspaceStats(
-      scenarioWorkspaces,
-      benchmarksByWorkspace,
+    const projectStats = computeProjectStats(
+      scenarioProjects,
+      benchmarksByProject,
     );
 
     const stats: DashboardStats = {
-      workspaces: workspaceStats,
+      projects: projectStats,
       members: { total: membersTotal },
       datasets: { total: datasetsTotal },
       collections: { total: modelCollections.length },
     };
 
-    const recentWorkspaces: RecentWorkspaceSummary[] = [...scenarioWorkspaces]
+    const recentProjects: RecentProjectSummary[] = [...scenarioProjects]
       .sort(
         (a, b) =>
           new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
       )
       .slice(0, 6)
       .map((w) => {
-        const evs = benchmarksByWorkspace[w._id] ?? [];
+        const evs = benchmarksByProject[w._id] ?? [];
         return {
           id: w._id,
           name: w.name,
           updatedAt: w.updatedAt,
           benchmarkCount: evs.length,
-          resumeHref: getWorkspaceResumeUrl(w, evs),
+          resumeHref: getProjectResumeUrl(w, evs),
         };
       });
 
     const gettingStarted: GettingStarted = {
-      hasWorkspace: workspaceStats.total > 0,
+      hasProject: projectStats.total > 0,
       hasDataset: datasetsTotal > 0,
       hasBenchmark: benchmarksTotal > 0,
     };
@@ -203,7 +203,7 @@ export async function GET({
         _id: { toString(): string };
         name: string;
         scenarioId?: string;
-        presetId?: { toString(): string };
+        projectId?: { toString(): string };
       }>("benchmarks")
       .find({
         organizationId: orgId,
@@ -211,12 +211,12 @@ export async function GET({
         "driftWatch.enabled": true,
         approvedModel: { $exists: true },
       })
-      .project({ name: 1, scenarioId: 1, presetId: 1 })
+      .project({ name: 1, scenarioId: 1, projectId: 1 })
       .limit(8)
       .toArray();
 
-    const monitoringWorkspaces: MonitoringWorkspace[] = monitoringEvals.map((e) => ({
-      presetId: e.presetId?.toString() ?? "",
+    const monitoringProjects: MonitoringProject[] = monitoringEvals.map((e) => ({
+      projectId: e.projectId?.toString() ?? "",
       name: e.name,
       scenarioId: e.scenarioId,
     }));
@@ -245,11 +245,11 @@ export async function GET({
 
     return jsonResponse({
       stats,
-      recentWorkspaces,
+      recentProjects,
       gettingStarted,
       notifications,
       driftAccess,
-      monitoringWorkspaces,
+      monitoringProjects,
       planUsage,
     });
   } catch {

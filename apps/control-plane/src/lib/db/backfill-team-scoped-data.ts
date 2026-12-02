@@ -10,11 +10,10 @@ export interface BackfillTeamStats {
 	generalTeamsCreated: number;
 	orgAdminTeamMembershipsAdded: number;
 	orgMemberTeamMembershipsAdded: number;
-	presetsUpdated: number;
-	presetsVisibilityUpdated: number;
+	projectsUpdated: number;
+	projectsVisibilityUpdated: number;
 	datasetsUpdated: number;
 	benchmarksUpdated: number;
-	projectsUpdated: number;
 }
 
 function teamRoleForOrgRole(orgRoleName: string): string | null {
@@ -138,7 +137,7 @@ export async function ensureGeneralTeam(
 	return { teamId: result.insertedId, created: true };
 }
 
-/** Give org-level admins a team_admin membership on General when missing (preset.create fix). */
+/** Give org-level admins a team_admin membership on General when missing (project.create fix). */
 export async function ensureOrgAdminsOnGeneralTeam(
 	db: Db,
 	orgId: ObjectId,
@@ -248,11 +247,10 @@ export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats>
 		generalTeamsCreated: 0,
 		orgAdminTeamMembershipsAdded: 0,
 		orgMemberTeamMembershipsAdded: 0,
-		presetsUpdated: 0,
-		presetsVisibilityUpdated: 0,
+		projectsUpdated: 0,
+		projectsVisibilityUpdated: 0,
 		datasetsUpdated: 0,
 		benchmarksUpdated: 0,
-		projectsUpdated: 0,
 	};
 
 	const orgIds = await db.collection("organizations").distinct("_id");
@@ -277,16 +275,16 @@ export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats>
 			generalTeamId,
 		);
 
-		const presetResult = await db.collection("presets").updateMany(
+		const projectResult = await db.collection("projects").updateMany(
 			{
 				organizationId: orgId,
 				...MISSING_TEAM_ID_FILTER,
 			},
 			{ $set: { teamId: generalTeamId, updatedAt: now } },
 		);
-		stats.presetsUpdated += presetResult.modifiedCount;
+		stats.projectsUpdated += projectResult.modifiedCount;
 
-		const visibilityResult = await db.collection("presets").updateMany(
+		const visibilityResult = await db.collection("projects").updateMany(
 			{
 				organizationId: orgId,
 				scenarioId: { $exists: true, $nin: [null, ""] },
@@ -294,7 +292,7 @@ export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats>
 			},
 			{ $set: { visibility: "team", updatedAt: now } },
 		);
-		stats.presetsVisibilityUpdated += visibilityResult.modifiedCount;
+		stats.projectsVisibilityUpdated += visibilityResult.modifiedCount;
 
 		const datasetResult = await db.collection("goldenDatasets").updateMany(
 			{
@@ -305,33 +303,24 @@ export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats>
 		);
 		stats.datasetsUpdated += datasetResult.modifiedCount;
 
-		const projectResult = await db.collection("projects").updateMany(
-			{
-				organizationId: orgId,
-				...MISSING_TEAM_ID_FILTER,
-			},
-			{ $set: { teamId: generalTeamId, updatedAt: now } },
-		);
-		stats.projectsUpdated += projectResult.modifiedCount;
-
 		const benchmarks = await db
 			.collection("benchmarks")
 			.find({
 				organizationId: orgId,
 				...MISSING_TEAM_ID_FILTER,
 			})
-			.project({ _id: 1, presetId: 1, datasetId: 1 })
+			.project({ _id: 1, projectId: 1, datasetId: 1 })
 			.toArray();
 
 		for (const benchmark of benchmarks) {
 			let teamId: ObjectId = generalTeamId;
 
-			if (benchmark.presetId) {
-				const preset = await db.collection("presets").findOne(
-					{ _id: benchmark.presetId },
+			if (benchmark.projectId) {
+				const project = await db.collection("projects").findOne(
+					{ _id: benchmark.projectId },
 					{ projection: { teamId: 1 } },
 				);
-				if (preset?.teamId) teamId = preset.teamId as ObjectId;
+				if (project?.teamId) teamId = project.teamId as ObjectId;
 			} else if (benchmark.datasetId) {
 				const dataset = await db.collection("goldenDatasets").findOne(
 					{ _id: benchmark.datasetId },

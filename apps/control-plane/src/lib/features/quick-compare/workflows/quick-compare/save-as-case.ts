@@ -86,21 +86,20 @@ export async function saveQuickCompareAsCase(
   if (input.datasetId) {
     if (!ObjectId.isValid(input.datasetId)) throw new SaveAsCaseError("Pick a dataset.");
     const dataset = await service.getDataset(new ObjectId(input.datasetId));
-    if (!dataset) throw new SaveAsCaseError("That dataset was not found.");
+    if (!dataset || !dataset.projectId.equals(trial.projectId)) {
+      throw new SaveAsCaseError("That dataset was not found.");
+    }
     return appendCase(service, dataset, sample, input.taskType, ctx);
   }
   const name = input.newDatasetName?.trim();
   if (!name) throw new SaveAsCaseError("Name the new dataset.");
-  const scope = trial.teamId ? "team" : "org";
-  const teamId = trial.teamId ?? null;
-  const existing = await service.findActiveByName(scope, name, teamId);
+  const existing = await service.findActiveByName(trial.projectId, name);
   if (existing) return appendCase(service, existing, sample, input.taskType, ctx);
   const taskType: DatasetTaskType = input.taskType;
   try {
     return await service.createDataset(
       {
-        scope,
-        teamId: teamId?.toString() ?? null,
+        projectId: trial.projectId.toString(),
         name,
         format: "json",
         taskType,
@@ -112,7 +111,7 @@ export async function saveQuickCompareAsCase(
     );
   } catch (err) {
     if (!(err instanceof DatasetNameConflictError)) throw err;
-    const raced = await service.findActiveByName(scope, name, teamId);
+    const raced = await service.findActiveByName(trial.projectId, name);
     if (!raced) {
       throw new SaveAsCaseConflictError(
         `A dataset named "${name}" already exists. Choose that dataset, or use a different name.`,

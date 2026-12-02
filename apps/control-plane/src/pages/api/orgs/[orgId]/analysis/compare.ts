@@ -70,14 +70,14 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  const presetId =
-    typeof body.presetId === "string" && ObjectId.isValid(body.presetId)
-      ? (body.presetId as string)
+  const projectId =
+    typeof body.projectId === "string" && ObjectId.isValid(body.projectId)
+      ? (body.projectId as string)
       : undefined;
 
   try {
     const service = new AnalysisService(db, orgId);
-    const result = await service.compareModels(modelIds, presetId, {
+    const result = await service.compareModels(modelIds, projectId, {
       workloadProfile:
         body.workloadProfile && typeof body.workloadProfile === "object"
           ? (body.workloadProfile as { scenario?: "low" | "base" | "high" })

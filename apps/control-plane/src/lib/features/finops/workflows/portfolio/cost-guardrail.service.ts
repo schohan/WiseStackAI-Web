@@ -1,7 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
-import { PRESETS_COLLECTION } from "../../../../modules/presets/preset.schema";
+import { PROJECTS_COLLECTION } from "../../../../modules/projects/project.schema";
 import {
   COST_GUARDRAIL_OVERRIDES_COLLECTION,
   COST_GUARDRAIL_POLICIES_COLLECTION,
@@ -100,16 +100,16 @@ export class CostGuardrailService {
 
   async getEffective(input: {
     teamId?: string;
-    workspaceId?: string;
+    projectId?: string;
   }): Promise<CostGuardrailPolicyDocument | null> {
     if (!(await costGuardrailsEnabled(this.db, this.orgId))) return null;
     const context = await this.resolveContext(input, false);
     const candidates: Record<string, unknown>[] = [];
-    if (context.workspaceId) {
+    if (context.projectId) {
       candidates.push({
         organizationId: this.orgId,
-        scope: "workspace",
-        workspaceId: context.workspaceId,
+        scope: "project",
+        projectId: context.projectId,
       });
     }
     if (context.teamId) {
@@ -147,7 +147,7 @@ export class CostGuardrailService {
           : {
               organizationId: this.orgId,
               scope: input.scope,
-              workspaceId: context.workspaceId,
+              projectId: context.projectId,
             };
     const before = await this.policies.findOne(scopeQuery);
     const updated = await this.policies.findOneAndUpdate(
@@ -157,7 +157,7 @@ export class CostGuardrailService {
           organizationId: this.orgId,
           scope: input.scope,
           ...(context.teamId ? { teamId: context.teamId } : {}),
-          ...(context.workspaceId ? { workspaceId: context.workspaceId } : {}),
+          ...(context.projectId ? { projectId: context.projectId } : {}),
           ...(input.maxProjectedMonthlyUsd == null
             ? {}
             : { maxProjectedMonthlyUsd: input.maxProjectedMonthlyUsd }),
@@ -200,7 +200,7 @@ export class CostGuardrailService {
 
   async enforceSelection(input: {
     teamId?: string;
-    workspaceId?: string;
+    projectId?: string;
     selectionType: "recommendation" | "approval";
     resourceId: ObjectId;
     modelId: string;
@@ -227,8 +227,8 @@ export class CostGuardrailService {
       ...(input.teamId && ObjectId.isValid(input.teamId)
         ? { teamId: new ObjectId(input.teamId) }
         : {}),
-      ...(input.workspaceId && ObjectId.isValid(input.workspaceId)
-        ? { workspaceId: new ObjectId(input.workspaceId) }
+      ...(input.projectId && ObjectId.isValid(input.projectId)
+        ? { projectId: new ObjectId(input.projectId) }
         : {}),
       selectionType: input.selectionType,
       resourceId: input.resourceId,
@@ -260,7 +260,7 @@ export class CostGuardrailService {
   }
 
   private validate(input: UpsertCostGuardrailPolicyInput): void {
-    if (!["organization", "team", "workspace"].includes(input.scope)) {
+    if (!["organization", "team", "project"].includes(input.scope)) {
       throw new CostGuardrailValidationError("scope is invalid");
     }
     if (
@@ -283,46 +283,46 @@ export class CostGuardrailService {
     if (input.scope === "team" && !input.teamId) {
       throw new CostGuardrailValidationError("teamId is required for team scope");
     }
-    if (input.scope === "workspace" && !input.workspaceId) {
+    if (input.scope === "project" && !input.projectId) {
       throw new CostGuardrailValidationError(
-        "workspaceId is required for workspace scope",
+        "projectId is required for project scope",
       );
     }
     if (
       input.scope === "organization" &&
-      (input.teamId || input.workspaceId)
+      (input.teamId || input.projectId)
     ) {
       throw new CostGuardrailValidationError(
-        "Organization guardrails cannot specify teamId or workspaceId",
+        "Organization guardrails cannot specify teamId or projectId",
       );
     }
-    if (input.scope === "team" && input.workspaceId) {
+    if (input.scope === "team" && input.projectId) {
       throw new CostGuardrailValidationError(
-        "Team guardrails cannot specify workspaceId",
+        "Team guardrails cannot specify projectId",
       );
     }
   }
 
   private async resolveContext(
-    input: { teamId?: string; workspaceId?: string },
+    input: { teamId?: string; projectId?: string },
     validateReferences: boolean,
-  ): Promise<{ teamId?: ObjectId; workspaceId?: ObjectId }> {
+  ): Promise<{ teamId?: ObjectId; projectId?: ObjectId }> {
     const teamId = parseId(input.teamId, "teamId");
-    const workspaceId = parseId(input.workspaceId, "workspaceId");
-    if (workspaceId) {
-      const workspace = await this.db.collection(PRESETS_COLLECTION).findOne({
-        _id: workspaceId,
+    const projectId = parseId(input.projectId, "projectId");
+    if (projectId) {
+      const project = await this.db.collection(PROJECTS_COLLECTION).findOne({
+        _id: projectId,
         organizationId: this.orgId,
       });
-      if (!workspace && validateReferences) {
-        throw new CostGuardrailValidationError("Workspace not found");
+      if (!project && validateReferences) {
+        throw new CostGuardrailValidationError("Project not found");
       }
-      if (workspace?.teamId && teamId && !workspace.teamId.equals(teamId)) {
+      if (project?.teamId && teamId && !project.teamId.equals(teamId)) {
         throw new CostGuardrailValidationError(
-          "Workspace does not belong to the selected team",
+          "Project does not belong to the selected team",
         );
       }
-      return { workspaceId, teamId: workspace?.teamId ?? teamId };
+      return { projectId, teamId: project?.teamId ?? teamId };
     }
     if (teamId && validateReferences) {
       const team = await this.db.collection("teams").findOne({

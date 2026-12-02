@@ -22,7 +22,7 @@
 	interface Props {
 		kind: "benchmark" | "model-match";
 		orgId: string;
-		workspaceId: string;
+		projectId: string;
 		teamId?: string;
 		canRun?: boolean;
 		open: boolean;
@@ -33,7 +33,7 @@
 	let {
 		kind,
 		orgId,
-		workspaceId,
+		projectId,
 		teamId,
 		canRun = false,
 		open,
@@ -72,7 +72,7 @@
 			runError = "Choose a team before using this example.";
 			return null;
 		}
-		const res = await fetch(`/api/orgs/${orgId}/workspaces/${workspaceId}/examples/run`, {
+		const res = await fetch(`/api/orgs/${orgId}/projects/${projectId}/examples/run`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
@@ -105,8 +105,8 @@
 			const payload = await post(item);
 			if (!payload?.copied) return;
 			if (payload.benchmarkId) {
-				window.location.href = FIND_ROUTES.workspaceBenchmarkNew(
-					workspaceId,
+				window.location.href = FIND_ROUTES.projectBenchmarkNew(
+					projectId,
 					{ benchmarkId: payload.benchmarkId },
 				);
 				return;

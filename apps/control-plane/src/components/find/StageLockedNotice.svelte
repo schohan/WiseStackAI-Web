@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { StageView } from "../../lib/find/workspace-stages";
+	import type { StageView } from "../../lib/find/project-stages";
 
 	let { stage }: { stage: StageView } = $props();
 </script>

@@ -6,20 +6,9 @@ import {
   readJsonBody,
   withPromptAuth,
 } from "../../../../../lib/modules/prompts/prompt-http";
-import {
-  PROMPT_LIST_MAX,
-  PROMPT_VISIBILITIES,
-  type PromptVisibility,
-} from "../../../../../lib/modules/prompts/prompt.schema";
+import { PROMPT_LIST_MAX } from "../../../../../lib/modules/prompts/prompt.schema";
 
 export const prerender = false;
-
-function visibilityParam(raw: string | null): PromptVisibility | undefined {
-  if (!raw) return undefined;
-  return PROMPT_VISIBILITIES.includes(raw as PromptVisibility)
-    ? (raw as PromptVisibility)
-    : undefined;
-}
 
 export async function GET(context: APIContext): Promise<Response> {
   const auth = await withPromptAuth(context, "prompt.read");
@@ -32,9 +21,7 @@ export async function GET(context: APIContext): Promise<Response> {
   try {
     const result = await promptService(auth.db, auth.orgId).list(
       {
-        presetId: params.get("presetId"),
-        excludePresetId: params.get("excludePresetId"),
-        visibility: visibilityParam(params.get("visibility")),
+        projectId: params.get("projectId"),
         mine: params.get("mine") === "1",
         q: params.get("q") ?? undefined,
         limit: Number.isFinite(limitRaw) ? limitRaw : PROMPT_LIST_MAX,
@@ -58,13 +45,10 @@ export async function POST(context: APIContext): Promise<Response> {
   try {
     const created = await promptService(auth.db, auth.orgId).create(
       {
+        projectId: typeof body.projectId === "string" ? body.projectId : "",
         name: typeof body.name === "string" ? body.name : "",
         body: typeof body.body === "string" ? body.body : "",
         description: typeof body.description === "string" ? body.description : null,
-        visibility:
-          typeof body.visibility === "string" ? (body.visibility as PromptVisibility) : "private",
-        teamId: typeof body.teamId === "string" ? body.teamId : null,
-        presetId: typeof body.presetId === "string" ? body.presetId : null,
       },
       auth.actor,
     );

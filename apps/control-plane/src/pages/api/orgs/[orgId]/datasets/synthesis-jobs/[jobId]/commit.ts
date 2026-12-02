@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { requireSynthesisJobAccess } from "../../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-access";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../../lib/db-config";
 import {
@@ -44,6 +45,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     "dataset.create",
   );
   if (permCheck instanceof Response) return permCheck;
+  const jobAccess = await requireSynthesisJobAccess(db, orgId, session.user.id, params.jobId);
+  if (jobAccess) return jobAccess;
 
   const jobId = params.jobId;
   if (!jobId || !ObjectId.isValid(jobId)) {

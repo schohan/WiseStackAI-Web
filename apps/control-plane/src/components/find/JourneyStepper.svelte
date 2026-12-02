@@ -3,11 +3,11 @@
 
 	interface Props {
 		currentStep: JourneyStepId;
-		workspaceId?: string;
+		projectId?: string;
 		lastBenchmarkId?: string;
 	}
 
-	let { currentStep, workspaceId, lastBenchmarkId }: Props = $props();
+	let { currentStep, projectId, lastBenchmarkId }: Props = $props();
 
 	const currentIndex = $derived(
 		JOURNEY_STEPS.findIndex((step) => step.id === currentStep),
@@ -15,13 +15,13 @@
 
 	function stepHref(step: (typeof JOURNEY_STEPS)[number]): string | null {
 		if (step.id === "scenario") return FIND_ROUTES.new;
-		if (!workspaceId) return null;
-		if (step.id === "candidates") return FIND_ROUTES.workspaceBenchmarkNew(workspaceId);
-		if (step.id === "evaluate") return FIND_ROUTES.workspaceBenchmarkNew(workspaceId);
+		if (!projectId) return null;
+		if (step.id === "candidates") return FIND_ROUTES.projectBenchmarkNew(projectId);
+		if (step.id === "evaluate") return FIND_ROUTES.projectBenchmarkNew(projectId);
 		if (step.id === "results" && lastBenchmarkId) {
-			return FIND_ROUTES.benchmarkResults(lastBenchmarkId, workspaceId);
+			return FIND_ROUTES.benchmarkResults(lastBenchmarkId, projectId);
 		}
-		if (step.id === "saved") return FIND_ROUTES.workspaceDecide(workspaceId);
+		if (step.id === "saved") return FIND_ROUTES.projectDecide(projectId);
 		return null;
 	}
 </script>
@@ -79,6 +79,6 @@
 		{/each}
 	</ol>
 	<!-- <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-		Each step updates your scenario workspace. Benchmarks and saved models stay linked to the same workspace.
+		Each step updates your project. Benchmarks and saved models stay linked to the same project.
 	</p> -->
 </nav>

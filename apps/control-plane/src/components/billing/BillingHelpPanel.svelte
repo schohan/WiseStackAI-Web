@@ -45,7 +45,7 @@
 			<ul class="text-sm text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-4">
 				<li>
 					<strong class="font-medium text-slate-800 dark:text-slate-200">Plans</strong>
-					set how many scenario workspaces your organization can create (Free: 1, Starter: 5,
+					set how many projects your organization can create (Free: 1, Starter: 5,
 					Growth: 50, Enterprise: unlimited).
 				</li>
 				<li>

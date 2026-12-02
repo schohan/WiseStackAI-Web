@@ -38,8 +38,8 @@
 	let setupError = $state<string | null>(null);
 	let orgName = $state<string | null>(null);
 	let billing = $state<BillingSnapshot | null>(null);
-	let workspaceCount = $state(0);
-	let workspaceLimit = $state<number | null>(null);
+	let projectCount = $state(0);
+	let projectLimit = $state<number | null>(null);
 
 	let autoTopOffEnabled = $state(false);
 	let autoTopOffThreshold = $state(500);
@@ -50,10 +50,10 @@
 	const planName = $derived(
 		billing ? getPlanDisplayName(billing.plan) : "Free",
 	);
-	const workspaceLabel = $derived(
-		workspaceLimit === null
+	const projectLabel = $derived(
+		projectLimit === null
 			? "—"
-			: `${workspaceCount} / ${formatTierLimit(workspaceLimit)}`,
+			: `${projectCount} / ${formatTierLimit(projectLimit)}`,
 	);
 
 	async function fetchBilling() {
@@ -72,14 +72,14 @@
 		const data = (await res.json()) as {
 			orgName?: string | null;
 			billing: BillingSnapshot;
-			workspaceCount?: number;
-			workspaceLimit?: number;
+			projectCount?: number;
+			projectLimit?: number;
 		};
 		orgName = data.orgName ?? null;
 		billing = data.billing;
-		workspaceCount = data.workspaceCount ?? 0;
-		workspaceLimit =
-			typeof data.workspaceLimit === "number" ? data.workspaceLimit : null;
+		projectCount = data.projectCount ?? 0;
+		projectLimit =
+			typeof data.projectLimit === "number" ? data.projectLimit : null;
 
 		if (typeof data.billing.creditBalance === "number") {
 			publishCreditBalance(data.billing.creditBalance);
@@ -223,7 +223,7 @@
 						{#if orgName}
 							{orgName} ·
 						{/if}
-						{planName} plan · {workspaceLabel} workspaces
+						{planName} plan · {projectLabel} projects
 					</p>
 				</div>
 				<BillingHelpPanel />

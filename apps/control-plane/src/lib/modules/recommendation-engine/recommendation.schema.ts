@@ -62,8 +62,8 @@ export interface RecommendationMetadata {
 export interface RecommendationSetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
-  presetId: ObjectId;
-  presetName: string;
+  projectId: ObjectId;
+  projectName: string;
   generatedAt: Date;
   recommendations: Recommendation[];
   metadata: RecommendationMetadata;

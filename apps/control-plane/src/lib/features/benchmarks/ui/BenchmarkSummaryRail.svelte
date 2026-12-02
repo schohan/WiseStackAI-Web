@@ -3,7 +3,7 @@
 
 	interface Props {
 		scenario: BenchmarkScenarioSummary | null;
-		/** Where "Set one" goes when the workspace has no scenario. */
+		/** Where "Set one" goes when the project has no scenario. */
 		settingsHref?: string;
 		models: Array<{ id: string; name: string }>;
 		onRemoveModel?: (id: string) => void;

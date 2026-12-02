@@ -1,17 +1,17 @@
 <script lang="ts">
 	import BenchmarkReport from "./BenchmarkReport.svelte";
-	import BenchmarkWorkspacePicker from "./BenchmarkWorkspacePicker.svelte";
-	import WorkspaceBenchmarkCard from "./WorkspaceBenchmarkCard.svelte";
+	import BenchmarkProjectPicker from "./BenchmarkProjectPicker.svelte";
+	import ProjectBenchmarkCard from "./ProjectBenchmarkCard.svelte";
 	import {
 		FIND_ROUTES,
 		benchmarksHref,
 		resumeBenchmarkCandidatesHref,
 		startBenchmarkHref,
-		toWorkspaceBenchmarkViewModel,
+		toProjectBenchmarkViewModel,
 	} from "../../../find";
-	import { benchmarkRecordToWorkspaceBenchmark } from "./benchmark-mapper";
+	import { benchmarkRecordToProjectBenchmark } from "./benchmark-mapper";
 	import { REGISTRY_ROUTES } from "../../../registry/routes";
-	import { fetchWorkspace } from "../../../find/workspace-api";
+	import { fetchProject } from "../../../find/project-api";
 
 	interface Team {
 		_id: string;
@@ -28,10 +28,9 @@
 		_id: string;
 		organizationId: string;
 		teamId: string;
-		projectId?: string;
 		name: string;
 		description?: string;
-		presetId?: string;
+		projectId?: string;
 		datasetId?: string;
 		datasetVersion?: number;
 		modelIds: string[];
@@ -58,9 +57,9 @@
 		teams: Team[];
 		activeTeamId?: string;
 		activeTeamName?: string;
-		/** When set, list is scoped to this workspace (overrides URL filter). */
-		workspaceFilterId?: string;
-		/** Hide outer page chrome when embedded in workspaces hub or workspace tab. */
+		/** When set, list is scoped to this project (overrides URL filter). */
+		projectFilterId?: string;
+		/** Hide outer page chrome when embedded in projects hub or project tab. */
 		embedded?: boolean;
 	}
 
@@ -70,16 +69,16 @@
 		teams,
 		activeTeamId,
 		activeTeamName,
-		workspaceFilterId: workspaceFilterIdProp,
+		projectFilterId: projectFilterIdProp,
 		embedded = false,
 	}: Props = $props();
 
 	let benchmarks = $state<Benchmark[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let workspaceFilterId = $state("");
-	let workspaceFilterName = $state("");
-	let showWorkspacePicker = $state(false);
+	let projectFilterId = $state("");
+	let projectFilterName = $state("");
+	let showProjectPicker = $state(false);
 
 	let view = $state<"list" | "report">("list");
 	let selectedBenchmark = $state<Benchmark | null>(null);
@@ -100,42 +99,42 @@
 		cancelled: { label: "Cancelled", class: "bg-slate-200 text-slate-600 dark:bg-gray-700 dark:text-slate-400" },
 	};
 
-	function readWorkspaceFilterFromUrl() {
-		if (workspaceFilterIdProp) {
-			workspaceFilterId = workspaceFilterIdProp;
-			showWorkspacePicker = false;
+	function readProjectFilterFromUrl() {
+		if (projectFilterIdProp) {
+			projectFilterId = projectFilterIdProp;
+			showProjectPicker = false;
 			return;
 		}
 		if (typeof window === "undefined") return;
 		const params = new URLSearchParams(window.location.search);
-		workspaceFilterId = params.get("workspaceId") ?? params.get("presetId") ?? "";
-		showWorkspacePicker = params.get("pickWorkspace") === "1";
+		projectFilterId = params.get("projectId") ?? params.get("projectId") ?? "";
+		showProjectPicker = params.get("pickProject") === "1";
 	}
 
-	function clearPickWorkspaceParam() {
+	function clearPickProjectParam() {
 		if (typeof window === "undefined") return;
 		const url = new URL(window.location.href);
-		if (!url.searchParams.has("pickWorkspace")) return;
-		url.searchParams.delete("pickWorkspace");
+		if (!url.searchParams.has("pickProject")) return;
+		url.searchParams.delete("pickProject");
 		const qs = url.searchParams.toString();
 		window.history.replaceState({}, "", qs ? `${url.pathname}?${qs}` : url.pathname);
 	}
 
-	function closeWorkspacePicker() {
-		showWorkspacePicker = false;
-		clearPickWorkspaceParam();
+	function closeProjectPicker() {
+		showProjectPicker = false;
+		clearPickProjectParam();
 	}
 
-	async function loadWorkspaceFilterLabel() {
-		if (!workspaceFilterId) {
-			workspaceFilterName = "";
+	async function loadProjectFilterLabel() {
+		if (!projectFilterId) {
+			projectFilterName = "";
 			return;
 		}
 		try {
-			const { workspace } = await fetchWorkspace(orgId, workspaceFilterId);
-			workspaceFilterName = workspace.name;
+			const { project } = await fetchProject(orgId, projectFilterId);
+			projectFilterName = project.name;
 		} catch {
-			workspaceFilterName = "Scenario workspace";
+			projectFilterName = "Project";
 		}
 	}
 
@@ -143,8 +142,8 @@
 		loading = true;
 		error = null;
 		try {
-			const url = workspaceFilterId
-				? `/api/orgs/${orgId}/benchmarks?presetId=${encodeURIComponent(workspaceFilterId)}`
+			const url = projectFilterId
+				? `/api/orgs/${orgId}/benchmarks?projectId=${encodeURIComponent(projectFilterId)}`
 				: `/api/orgs/${orgId}/benchmarks`;
 			const res = await fetch(url);
 			if (!res.ok) {
@@ -161,20 +160,20 @@
 	}
 
 	function openSetup() {
-		if (workspaceFilterId) {
-			window.location.href = startBenchmarkHref(workspaceFilterId, {
+		if (projectFilterId) {
+			window.location.href = startBenchmarkHref(projectFilterId, {
 				returnTo: "benchmarks",
 			});
 			return;
 		}
-		showWorkspacePicker = true;
+		showProjectPicker = true;
 		const url = new URL(window.location.href);
-		url.searchParams.set("pickWorkspace", "1");
+		url.searchParams.set("pickProject", "1");
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
 
 	function benchmarkDetailHref(benchmark: Benchmark): string {
-		const wsId = workspaceFilterId || benchmark.presetId;
+		const wsId = projectFilterId || benchmark.projectId;
 		if (benchmark.status === "draft" && wsId) {
 			return resumeBenchmarkCandidatesHref(wsId, benchmark._id);
 		}
@@ -188,10 +187,10 @@
 	}
 
 	function benchmarkCardView(benchmark: Benchmark) {
-		const workspaceId = workspaceFilterId || benchmark.presetId || "";
-		return toWorkspaceBenchmarkViewModel(
-			workspaceId,
-			benchmarkRecordToWorkspaceBenchmark(
+		const projectId = projectFilterId || benchmark.projectId || "";
+		return toProjectBenchmarkViewModel(
+			projectId,
+			benchmarkRecordToProjectBenchmark(
 				benchmark as unknown as Record<string, unknown>,
 			),
 		);
@@ -242,8 +241,8 @@
 	}
 
 	$effect(() => {
-		readWorkspaceFilterFromUrl();
-		void loadWorkspaceFilterLabel();
+		readProjectFilterFromUrl();
+		void loadProjectFilterLabel();
 		void fetchBenchmarks();
 	});
 </script>
@@ -256,25 +255,25 @@
 	/>
 {:else}
 	<div class="{embedded ? '' : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
-		{#if workspaceFilterId && !embedded}
+		{#if projectFilterId && !embedded}
 			<div
 				class="mb-4 card p-4 border-primary/30 bg-primary/5 dark:bg-primary/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
 				role="status"
 			>
 				<div class="min-w-0">
 					<p class="text-sm font-medium text-slate-900 dark:text-white">
-						Benchmarks for workspace: {workspaceFilterName || "…"}
+						Benchmarks for project: {projectFilterName || "…"}
 					</p>
 					<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
 						Each benchmark compares models for one catalog scenario. Save an approved model per benchmark when a run completes.
 						<span class="text-slate-400 dark:text-slate-500">·</span>
 						<a href={FIND_ROUTES.hubWithFilter("all")} class="text-primary hover:underline">
-							All workspaces
+							All projects
 						</a>
 					</p>
 				</div>
 				<a
-					href={startBenchmarkHref(workspaceFilterId, { returnTo: "benchmarks" })}
+					href={startBenchmarkHref(projectFilterId, { returnTo: "benchmarks" })}
 					class="btn btn--primary text-sm shrink-0"
 				>
 					New benchmark
@@ -282,24 +281,24 @@
 			</div>
 		{/if}
 
-		{#if !workspaceFilterId && !embedded}
+		{#if !projectFilterId && !embedded}
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
 				Benchmark runs belong to a
-				<a href={FIND_ROUTES.hub} class="text-primary hover:underline">scenario workspace</a>
+				<a href={FIND_ROUTES.hub} class="text-primary hover:underline">project</a>
 				or a
 				<a href={REGISTRY_ROUTES.collections()} class="text-primary hover:underline">model collection</a>
 				— curate candidates, then validate on your golden dataset when you need proof. This page is your run
-				history across workspaces.
+				history across projects.
 			</p>
 		{/if}
 
-		{#if showWorkspacePicker && canRun}
+		{#if showProjectPicker && canRun}
 			<div class="mb-6">
-				<BenchmarkWorkspacePicker
+				<BenchmarkProjectPicker
 					{orgId}
 					{activeTeamId}
-					suggestedWorkspaceId={workspaceFilterId || undefined}
-					onclose={closeWorkspacePicker}
+					suggestedProjectId={projectFilterId || undefined}
+					onclose={closeProjectPicker}
 				/>
 			</div>
 		{/if}
@@ -311,8 +310,8 @@
 					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Benchmarks</h1>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 						{benchmarks.length} benchmark{benchmarks.length !== 1 ? "s" : ""}
-						{#if workspaceFilterId}
-							for this workspace
+						{#if projectFilterId}
+							for this project
 						{:else if activeTeamName}
 							for {activeTeamName}
 						{/if}
@@ -324,8 +323,8 @@
 				</p>
 			{/if}
 			{#if canRun}
-				{#if showWorkspacePicker}
-					<button type="button" class="btn btn--ghost text-sm" onclick={closeWorkspacePicker}>
+				{#if showProjectPicker}
+					<button type="button" class="btn btn--ghost text-sm" onclick={closeProjectPicker}>
 						Hide picker
 					</button>
 				{:else}
@@ -383,23 +382,23 @@
 				</svg>
 				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No benchmarks yet</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-					{#if workspaceFilterId}
+					{#if projectFilterId}
 						Start with a catalog scenario, select models, then run on a golden dataset.
 					{:else}
-						Pick a workspace with models selected, or create one from the scenario catalog.
+						Pick a project with models selected, or create one from the scenario catalog.
 					{/if}
 				</p>
 				{#if canRun}
-					{#if workspaceFilterId}
+					{#if projectFilterId}
 						<a
-							href={startBenchmarkHref(workspaceFilterId, { returnTo: "benchmarks" })}
+							href={startBenchmarkHref(projectFilterId, { returnTo: "benchmarks" })}
 							class="btn btn--primary text-sm inline-flex"
 						>
 							New benchmark
 						</a>
 					{:else}
 						<button type="button" class="btn btn--primary text-sm" onclick={openSetup}>
-							Choose workspace to evaluate
+							Choose project to evaluate
 						</button>
 					{/if}
 				{/if}
@@ -408,9 +407,9 @@
 			<div class="space-y-3">
 				{#each benchmarks as benchmark (benchmark._id)}
 					{@const status = statusConfig[benchmark.status]}
-					{#if workspaceFilterId || benchmark.presetId}
+					{#if projectFilterId || benchmark.projectId}
 						<div class="relative">
-							<WorkspaceBenchmarkCard view={benchmarkCardView(benchmark)} />
+							<ProjectBenchmarkCard view={benchmarkCardView(benchmark)} />
 							{#if (benchmark.status === "queued" || benchmark.status === "running") && canRun}
 								<div class="absolute right-5 top-16">
 									<button
@@ -442,13 +441,13 @@
 										<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mb-2">{benchmark.description}</p>
 									{/if}
 									<div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500 flex-wrap">
-										{#if benchmark.presetId}
+										{#if benchmark.projectId}
 											<a
-												href={benchmarksHref(benchmark.presetId)}
+												href={benchmarksHref(benchmark.projectId)}
 												class="text-primary hover:underline"
 												onclick={(e) => e.stopPropagation()}
 											>
-												Workspace
+												Project
 											</a>
 											<span>&middot;</span>
 										{/if}

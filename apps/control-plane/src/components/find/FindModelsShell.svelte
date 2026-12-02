@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
-	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
-	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
+	import ProjectNameEditor from "./ProjectNameEditor.svelte";
+	import ProjectSubNav from "./ProjectSubNav.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
-	import type { ScenarioWorkspace } from "../../lib/find";
+	import type { Project } from "../../lib/find";
 
-	export type WorkspacesShellMode = "hub" | "new" | "workspace";
+	export type ProjectsShellMode = "hub" | "new" | "project";
 
 	export interface BreadcrumbItem {
 		label: string;
@@ -14,64 +14,64 @@
 
 	interface Props {
 		orgId: string;
-		workspaceId?: string;
-		workspaceName?: string;
-		workspaceDescription?: string;
+		projectId?: string;
+		projectName?: string;
+		projectDescription?: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
-		mode?: WorkspacesShellMode;
-		/** Overrides auto-detected step label in workspace breadcrumb (e.g. benchmark name). */
+		mode?: ProjectsShellMode;
+		/** Overrides auto-detected step label in project breadcrumb (e.g. benchmark name). */
 		breadcrumbLabel?: string;
-		/** Extra segments after workspace name (e.g. Benchmarks → definition → Run results). */
+		/** Extra segments after project name (e.g. Benchmarks → definition → Run results). */
 		breadcrumbTrail?: BreadcrumbItem[];
 		mobileBackLink?: Required<BreadcrumbItem>;
-		/** Hide workspace title block — use on nested pages that provide their own heading. */
+		/** Hide project title block — use on nested pages that provide their own heading. */
 		hidePageHeader?: boolean;
 		/**
-		 * `overview` keeps the workspace name and description.
+		 * `overview` keeps the project name and description.
 		 * `nested` leaves the title to the page. The section list lives in the column either way.
 		 */
 		chrome?: "overview" | "nested";
-		onWorkspaceNameChange?: (name: string) => void;
-		/** Overview actions, rendered beside the workspace title. */
+		onProjectNameChange?: (name: string) => void;
+		/** Overview actions, rendered beside the project title. */
 		headerActions?: Snippet;
 		children: Snippet;
 	}
 
 	let {
 		orgId,
-		workspaceId,
-		workspaceName,
-		workspaceDescription,
+		projectId,
+		projectName,
+		projectDescription,
 		activeTeamId,
 		activeTeamName,
-		mode = workspaceId ? "workspace" : "hub",
+		mode = projectId ? "project" : "hub",
 		breadcrumbLabel,
 		breadcrumbTrail = [],
 		mobileBackLink,
 		hidePageHeader = false,
 		chrome = "nested",
-		onWorkspaceNameChange,
+		onProjectNameChange,
 		headerActions,
 		children,
 	}: Props = $props();
 
 	const isHub = $derived(mode === "hub");
 	const isNew = $derived(mode === "new");
-	const isWorkspace = $derived(mode === "workspace");
+	const isProject = $derived(mode === "project");
 
 	let pathname = $state("");
 
-	let displayName = $state(workspaceName ?? "Workspace");
+	let displayName = $state(projectName ?? "Project");
 
 	const hasBreadcrumbTrail = $derived(breadcrumbTrail.length > 0);
 
-	/** Current journey segment for workspace sub-routes (e.g. Candidates). */
-	const workspaceStepLabel = $derived.by(() => {
+	/** Current journey segment for project sub-routes (e.g. Candidates). */
+	const projectStepLabel = $derived.by(() => {
 		if (hasBreadcrumbTrail) return null;
 		if (breadcrumbLabel?.trim()) return breadcrumbLabel.trim();
-		if (!workspaceId || !pathname) return null;
-		const base = `/app/workspaces/${workspaceId}`;
+		if (!projectId || !pathname) return null;
+		const base = `/app/projects/${projectId}`;
 		if (pathname === base || pathname === `${base}/`) return null;
 		if (pathname.endsWith("/benchmark/new")) return "New benchmark";
 		if (pathname.includes("/benchmark/")) return "Results";
@@ -85,12 +85,12 @@
 		return null;
 	});
 
-	const hubWorkspaceHref = $derived(
-		workspaceId ? FIND_ROUTES.hubWorkspace(workspaceId) : FIND_ROUTES.hub,
+	const hubProjectHref = $derived(
+		projectId ? FIND_ROUTES.hubProject(projectId) : FIND_ROUTES.hub,
 	);
 
 	$effect(() => {
-		displayName = workspaceName ?? "Workspace";
+		displayName = projectName ?? "Project";
 	});
 
 	$effect(() => {
@@ -103,34 +103,34 @@
 		return () => window.removeEventListener("popstate", syncPath);
 	});
 
-	const showTitleBlock = $derived(!hidePageHeader && (!isWorkspace || chrome === "overview"));
+	const showTitleBlock = $derived(!hidePageHeader && (!isProject || chrome === "overview"));
 
 	const pageTitle = $derived(
-		mode === "new" ? "Create workspace" : mode === "workspace" ? displayName : "Workspaces",
+		mode === "new" ? "Create project" : mode === "project" ? displayName : "Projects",
 	);
 
 	const pageSubtitle = $derived(
 		mode === "new"
-			? "A workspace is one scenario. Run Quick Compares and benchmarks here, then approve the model you choose."
-			: mode === "workspace"
-				? (workspaceDescription?.trim() ||
+			? "A project is one scenario. Run Quick Compares and benchmarks here, then approve the model you choose."
+			: mode === "project"
+				? (projectDescription?.trim() ||
 					"Run a Quick Compare across models, or benchmark them on a labeled dataset.")
 				: activeTeamName
-					? `${activeTeamName} · select a workspace to run Quick Compares and benchmarks.`
-					: "Select a workspace to run Quick Compares and benchmarks.",
+					? `${activeTeamName} · select a project to run Quick Compares and benchmarks.`
+					: "Select a project to run Quick Compares and benchmarks.",
 	);
 </script>
 
-<div class={isWorkspace ? "flex min-h-[calc(100vh-3.5rem)] flex-col lg:flex-row lg:items-stretch" : "min-w-0"}>
-	{#if isWorkspace && workspaceId}
-		<WorkspaceSubNav
+<div class={isProject ? "flex min-h-[calc(100vh-3.5rem)] flex-col lg:flex-row lg:items-stretch" : "min-w-0"}>
+	{#if isProject && projectId}
+		<ProjectSubNav
 			{orgId}
-			{workspaceId}
+			{projectId}
 			{activeTeamId}
-			workspaceName={displayName}
+			projectName={displayName}
 		/>
 	{/if}
-	<div class={isWorkspace ? "workspace-canvas app-page-padding" : "min-w-0"}>
+	<div class={isProject ? "project-canvas app-page-padding" : "min-w-0"}>
 	{#if !isHub}
 		{#if mobileBackLink}
 			<a class="link mb-3 inline-flex min-h-8 items-center gap-1.5 text-sm font-medium md:hidden" href={mobileBackLink.href}>
@@ -140,16 +140,16 @@
 		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400 {mobileBackLink ? 'hidden md:block' : ''}" aria-label="Breadcrumb">
 			<ol class="flex flex-wrap items-center gap-1.5">
 				<li>
-					<a href={FIND_ROUTES.hub} class="hover:text-primary font-medium">Workspaces</a>
+					<a href={FIND_ROUTES.hub} class="hover:text-primary font-medium">Projects</a>
 				</li>
 				{#if isNew}
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 					<li class="text-slate-700 dark:text-slate-200 font-medium" aria-current="page">New</li>
-				{:else if isWorkspace && workspaceId}
+				{:else if isProject && projectId}
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 					{#if hasBreadcrumbTrail}
 						<li class="truncate max-w-48">
-							<a href={hubWorkspaceHref} class="hover:text-primary font-medium">{displayName}</a>
+							<a href={hubProjectHref} class="hover:text-primary font-medium">{displayName}</a>
 						</li>
 						{#each breadcrumbTrail as item, index}
 							<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
@@ -166,16 +166,16 @@
 								{/if}
 							</li>
 						{/each}
-					{:else if workspaceStepLabel}
+					{:else if projectStepLabel}
 						<li class="truncate max-w-48">
-							<a href={hubWorkspaceHref} class="hover:text-primary font-medium">{displayName}</a>
+							<a href={hubProjectHref} class="hover:text-primary font-medium">{displayName}</a>
 						</li>
 						<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 						<li
 							class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-48"
 							aria-current="page"
 						>
-							{workspaceStepLabel}
+							{projectStepLabel}
 						</li>
 					{:else}
 						<li
@@ -193,15 +193,15 @@
 	{#if showTitleBlock}
 	<header class="page-header mb-6">
 		<div class="min-w-0 flex-1">
-			{#if isWorkspace && workspaceId}
-				<WorkspaceNameEditor
+			{#if isProject && projectId}
+				<ProjectNameEditor
 					{orgId}
-					workspaceId={workspaceId}
+					projectId={projectId}
 					name={displayName}
 					variant="heading"
-					onsaved={(workspace: ScenarioWorkspace) => {
-						displayName = workspace.name;
-						onWorkspaceNameChange?.(workspace.name);
+					onsaved={(project: Project) => {
+						displayName = project.name;
+						onProjectNameChange?.(project.name);
 					}}
 				/>
 			{:else}
@@ -214,11 +214,11 @@
 		<div class="flex items-center gap-2 shrink-0">
 			{#if isHub}
 				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm whitespace-nowrap">
-					New workspace
+					New project
 				</a>
 			{:else if isNew}
 				<a href={FIND_ROUTES.hub} class="btn btn--secondary text-sm whitespace-nowrap">
-					Back to workspaces
+					Back to projects
 				</a>
 			{:else if headerActions}
 				{@render headerActions()}

@@ -7,12 +7,11 @@
 
 	interface Props {
 		orgId: string;
-		teamId: string;
 		documents: UploadedDoc[];
 		ondocumentschange: (docs: UploadedDoc[]) => void;
 	}
 
-	let { orgId, teamId, documents, ondocumentschange }: Props = $props();
+	let { orgId, documents, ondocumentschange }: Props = $props();
 
 	let uploading = $state(false);
 	let error = $state<string | null>(null);
@@ -23,7 +22,6 @@
 		try {
 			const form = new FormData();
 			form.append("file", file);
-			if (teamId) form.append("teamId", teamId);
 			const res = await fetch(`/api/orgs/${orgId}/datasets/documents`, {
 				method: "POST",
 				body: form,

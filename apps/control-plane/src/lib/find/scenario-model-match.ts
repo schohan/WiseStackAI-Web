@@ -2,7 +2,7 @@ import {
 	capabilitiesMatchScenario,
 	capabilityFitScoreForScenario,
 } from "../modules/benchmark-scenarios/scenario-capability-match";
-import type { BenchmarkScenarioSummary, PresetMatchResult } from "./types";
+import type { BenchmarkScenarioSummary, ProjectMatchResult } from "./types";
 
 export { requiredCapabilitiesForScenario } from "../modules/benchmark-scenarios/scenario-capability-match";
 
@@ -29,7 +29,7 @@ export function modelMatchesScenario(
 export function modelsToScenarioMatches(
 	models: RegistryModelForMatch[],
 	scenario: BenchmarkScenarioSummary,
-): PresetMatchResult[] {
+): ProjectMatchResult[] {
 	return models
 		.filter((model) => modelMatchesScenario(model, scenario))
 		.map((model) => {

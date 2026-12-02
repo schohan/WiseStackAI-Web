@@ -52,8 +52,7 @@ function insertBillingAccount(
     limits: {
       maxSeats: 2,
       maxTeams: 1,
-      maxProjectsPerTeam: 2,
-      maxWorkspaces: 3,
+      maxProjects: 3,
       maxGoldenDatasets: 0,
       maxDatasetStorageMb: 0,
       maxBenchmarksPerMonth: 0,
@@ -75,7 +74,7 @@ function insertOrganization(orgId: ObjectId, plan: "free" | "starter" | "growth"
     slug: "test-org",
     ownerId: null,
     plan,
-    settings: { defaultPresetConfig: {}, complianceRequirements: [], budgetThresholds: {} },
+    settings: { defaultProjectConfig: {}, complianceRequirements: [], budgetThresholds: {} },
     featureFlags: {},
     status: "active",
     createdAt: new Date(),

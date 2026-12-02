@@ -193,13 +193,11 @@ function scopeFromRun(
 ): CreditSpendAttribution {
   const teamId = run.teamId instanceof ObjectId ? run.teamId : null;
   const projectId = run.projectId instanceof ObjectId ? run.projectId : null;
-  const workspaceId = run.presetId instanceof ObjectId ? run.presetId : null;
   const createdBy = run.createdBy instanceof ObjectId ? run.createdBy : undefined;
   return {
     activityId,
     teamId,
     projectId,
-    workspaceId,
     ...(createdBy ? { createdBy } : {}),
     ...(models.length > 0 ? { models } : {}),
   };
@@ -210,7 +208,6 @@ function attributionSet(attribution: CreditSpendAttribution): Record<string, unk
   if (attribution.activityId) set.activityId = attribution.activityId;
   if (attribution.teamId !== undefined) set.teamId = attribution.teamId;
   if (attribution.projectId !== undefined) set.projectId = attribution.projectId;
-  if (attribution.workspaceId !== undefined) set.workspaceId = attribution.workspaceId;
   if (attribution.createdBy) set.createdBy = attribution.createdBy;
   if (attribution.models && attribution.models.length > 0) set.models = attribution.models;
   if (attribution.reversesUsageId) set.reversesUsageId = attribution.reversesUsageId;

@@ -50,13 +50,8 @@ export const AUDIT_ACTIONS = [
   "project.create",
   "project.update",
   "project.delete",
-
-  // Preset CRUD
-  "preset.create",
-  "preset.update",
-  "preset.delete",
-  "preset.prompt_pin",
-  "preset.owner_transfer",
+  "project.prompt_pin",
+  "project.owner_transfer",
   "invite.resend",
   "audit.export",
   "audit.legal_hold",
@@ -272,8 +267,8 @@ export interface AuditLogQueryOptions {
   action?: AuditAction;
   actorId?: ObjectId;
   resourceType?: string;
-  /** Entries about a workspace: the workspace itself, its benchmarks, or payloads naming it. */
-  workspace?: { id: ObjectId; benchmarkIds: ObjectId[] };
+  /** Entries about a project: the project itself, its benchmarks, or payloads naming it. */
+  project?: { id: ObjectId; benchmarkIds: ObjectId[] };
   limit: number;
   offset: number;
 }

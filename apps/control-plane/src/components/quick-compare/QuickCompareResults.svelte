@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { tick } from "svelte";
 	import SaveAsTestCase from "./SaveAsTestCase.svelte";
-	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
-	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
+	import FindModelsProjectLayout from "../find/FindModelsProjectLayout.svelte";
+	import ProjectTabPanel from "../find/ProjectTabPanel.svelte";
 	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
 	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
-	import { FIND_ROUTES, type PresetMatchResult } from "../../lib/find";
+	import { FIND_ROUTES, type ProjectMatchResult } from "../../lib/find";
 	import { createDraftBenchmark } from "../../lib/features/benchmarks/ui/benchmark-api";
-	import { matchDisplayTitle } from "../../lib/find/workspace-home";
-	import { fetchWorkspace } from "../../lib/find/workspace-api";
+	import { matchDisplayTitle } from "../../lib/find/project-home";
+	import { fetchProject } from "../../lib/find/project-api";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
@@ -41,7 +41,7 @@
 		listModelCollections,
 		type ModelCollectionSummary,
 	} from "../../lib/registry/model-collection-api";
-	import type { ScenarioWorkspace } from "../../lib/find";
+	import type { Project } from "../../lib/find";
 	import {
 		QUICK_COMPARE_ELO_MIN_VOTES,
 		countDecisiveVotes,
@@ -52,7 +52,7 @@
 
 	interface Props {
 		orgId: string;
-		workspaceId: string;
+		projectId: string;
 		trialId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
@@ -62,7 +62,7 @@
 
 	let {
 		orgId,
-		workspaceId,
+		projectId,
 		trialId,
 		activeTeamId,
 		activeTeamName,
@@ -75,7 +75,7 @@
 	type FocusPane = "none" | "left" | "right";
 	type StarValue = 1 | 2 | 3 | 4 | 5;
 
-	let workspace = $state<ScenarioWorkspace | null>(null);
+	let project = $state<Project | null>(null);
 	let trial = $state<QuickCompareRecord | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
@@ -325,11 +325,11 @@
 		loading = true;
 		error = null;
 		try {
-			const [{ workspace: ws }, t] = await Promise.all([
-				fetchWorkspace(orgId, workspaceId),
+			const [{ project: ws }, t] = await Promise.all([
+				fetchProject(orgId, projectId),
 				fetchQuickCompare(orgId, trialId),
 			]);
-			workspace = ws;
+			project = ws;
 			trial = t;
 			if (promptDraft === promptSynced) promptDraft = t.prompt;
 			promptSynced = t.prompt;
@@ -387,7 +387,7 @@
 		selectedModelIds = next;
 	}
 
-	function handleCollectionRowsChange(rows: PresetMatchResult[]) {
+	function handleCollectionRowsChange(rows: ProjectMatchResult[]) {
 		const next = new Map(extraInferenceByCatalogId);
 		for (const row of rows) {
 			if (row.inferenceId) next.set(row.modelId, row.inferenceId);
@@ -509,7 +509,7 @@
 		error = null;
 		try {
 			await deleteQuickCompare(orgId, trialId);
-			window.location.href = FIND_ROUTES.workspaceQuickCompare(workspaceId);
+			window.location.href = FIND_ROUTES.projectQuickCompare(projectId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not delete this Quick Compare";
 			busy = false;
@@ -760,7 +760,7 @@
 		return row.games === 0 ? "—" : String(row.elo);
 	}
 
-	const matchesLink = $derived({ label: "Quick Compares", href: FIND_ROUTES.workspaceQuickCompare(workspaceId) });
+	const matchesLink = $derived({ label: "Quick Compares", href: FIND_ROUTES.projectQuickCompare(projectId) });
 	const breadcrumbTrail = $derived([
 		matchesLink,
 		{ label: "Quick Compare results" },
@@ -780,12 +780,12 @@
 		benchmarkError = null;
 		try {
 			const draft = await createDraftBenchmark(orgId, {
-				presetId: workspaceId,
+				projectId: projectId,
 				teamId: activeTeamId,
 				name: trial.name?.trim() || matchDisplayTitle(trial.prompt),
 				sourceMatchId: trial._id,
 			});
-			window.location.href = FIND_ROUTES.workspaceBenchmarkNew(workspaceId, { benchmarkId: draft._id });
+			window.location.href = FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: draft._id });
 		} catch (err) {
 			benchmarkError = err instanceof Error ? err.message : "Could not create the benchmark draft";
 			creatingBenchmark = false;
@@ -880,17 +880,17 @@
 	</header>
 {/snippet}
 
-<FindModelsWorkspaceLayout
+<FindModelsProjectLayout
 	{orgId}
-	{workspaceId}
+	{projectId}
 	{activeTeamId}
 	{activeTeamName}
-	workspaceName={workspace?.name}
-	workspaceDescription={workspace?.description}
+	projectName={project?.name}
+	projectDescription={project?.description}
 	{breadcrumbTrail}
 	mobileBackLink={matchesLink}
 >
-	<WorkspaceTabPanel>
+	<ProjectTabPanel>
 		{#if loading}
 			<p class="text-sm text-slate-500">Loading…</p>
 		{:else if error && !trial}
@@ -1616,7 +1616,7 @@
 									{#if canSaveCase}
 										<SaveAsTestCase
 											{orgId}
-											teamId={activeTeamId}
+											{projectId}
 											matchId={trial._id}
 											suggestedAnswer={suggestedCaseAnswer}
 											hasAttachment={Boolean(trial.attachment)}
@@ -1634,5 +1634,5 @@
 
 			</div>
 		{/if}
-	</WorkspaceTabPanel>
-</FindModelsWorkspaceLayout>
+	</ProjectTabPanel>
+</FindModelsProjectLayout>

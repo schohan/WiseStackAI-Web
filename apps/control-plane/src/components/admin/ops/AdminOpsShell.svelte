@@ -23,7 +23,7 @@
 		startedAt: string | null;
 		completedAt: string | null;
 		createdAt: string;
-		presetId: string | null;
+		projectId: string | null;
 		definitionId: string | null;
 	}
 
@@ -81,7 +81,7 @@
 		modelCount: number;
 		progress: number | null;
 		creditsCharged: number;
-		presetId: string | null;
+		projectId: string | null;
 		createdAt: string;
 		completedAt: string | null;
 		errorMessage: string | null;
@@ -460,7 +460,7 @@
 			`Name ${cp.name ?? ""}`,
 			`Status ${cp.status ?? ""}`,
 			`Tenant ${cp.organizationId ?? ""}`,
-			`Workspace ${cp.presetId ?? ""}`,
+			`Project ${cp.projectId ?? ""}`,
 			`Definition ${cp.definitionId ?? ""}`,
 			`Failure code ${cp.failureCode ?? ""}`,
 			`Customer message ${cp.errorMessage ?? ""}`,
@@ -473,10 +473,10 @@
 	}
 
 	function benchmarkHref(cp: Record<string, unknown> | undefined): string | null {
-		if (!cp?.presetId) return null;
+		if (!cp?.projectId) return null;
 		const definitionId = String(cp.definitionId ?? cp._id ?? "");
 		if (!definitionId) return null;
-		return `/app/workspaces/${cp.presetId}/benchmark/${definitionId}`;
+		return `/app/projects/${cp.projectId}/benchmark/${definitionId}`;
 	}
 
 	async function rerunDetail() {
@@ -962,7 +962,7 @@
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Progress</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Models</th>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Workspace</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Project</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Started</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Completed</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Details</th>
@@ -987,12 +987,12 @@
 								<td class="px-3 py-2">{fmtProgressPct(run.progress)}</td>
 								<td class="px-3 py-2">{run.modelCount}</td>
 								<td class="px-3 py-2 text-xs">
-									{#if run.presetId}
+									{#if run.projectId}
 										<a
-											href="/app/workspaces/{run.presetId}"
+											href="/app/projects/{run.projectId}"
 											class="text-brand-600 dark:text-brand-400 hover:underline font-mono"
 										>
-											{run.presetId.slice(0, 8)}…
+											{run.projectId.slice(0, 8)}…
 										</a>
 									{:else}
 										—

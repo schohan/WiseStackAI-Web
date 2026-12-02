@@ -1,6 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import type { ModelDocument } from "../../../model-registry/workflows/catalog/model-registry.schema";
-import { PRESETS_COLLECTION } from "../../../../modules/presets/preset.schema";
+import { PROJECTS_COLLECTION } from "../../../../modules/projects/project.schema";
 import {
   type PricingSnapshot,
   type UpsertWorkloadProfileInput,
@@ -23,7 +23,7 @@ export class WorkloadProfileService {
 
   async getEffective(input: {
     teamId?: string;
-    workspaceId?: string;
+    projectId?: string;
   }): Promise<WorkloadProfileDocument | null> {
     if (!(await finOpsPlanningEnabled(this.db, this.orgId))) return null;
     const context = await this.resolveContext(input, false);
@@ -39,7 +39,7 @@ export class WorkloadProfileService {
     await this.resolveContext(
       {
         teamId: input.teamId,
-        workspaceId: input.workspaceId,
+        projectId: input.projectId,
       },
       true,
     );
@@ -66,38 +66,38 @@ export class WorkloadProfileService {
 
   private async resolveContext(input: {
     teamId?: string;
-    workspaceId?: string;
+    projectId?: string;
   }, validateReferences: boolean): Promise<{
     teamId?: ObjectId;
-    workspaceId?: ObjectId;
+    projectId?: ObjectId;
   }> {
     const teamId = parseId(input.teamId, "teamId");
-    const workspaceId = parseId(input.workspaceId, "workspaceId");
+    const projectId = parseId(input.projectId, "projectId");
 
-    if (workspaceId) {
-      const workspace = await this.db.collection(PRESETS_COLLECTION).findOne({
-        _id: workspaceId,
+    if (projectId) {
+      const project = await this.db.collection(PROJECTS_COLLECTION).findOne({
+        _id: projectId,
         organizationId: this.orgId,
       });
-      if (!workspace) {
+      if (!project) {
         if (validateReferences) {
-          throw new WorkloadProfileValidationError("Workspace not found");
+          throw new WorkloadProfileValidationError("Project not found");
         }
-        return { workspaceId, teamId };
+        return { projectId, teamId };
       }
-      if (teamId && !workspace.teamId?.equals(teamId)) {
+      if (teamId && !project.teamId?.equals(teamId)) {
         if (validateReferences) {
           throw new WorkloadProfileValidationError(
-            "Workspace does not belong to the selected team",
+            "Project does not belong to the selected team",
           );
         }
-        // Reads follow the workspace. The caller's active team can differ
+        // Reads follow the project. The caller's active team can differ
         // (Quick Compare, recommendations) and must not fail the lookup.
-        return { workspaceId, teamId: workspace.teamId ?? undefined };
+        return { projectId, teamId: project.teamId ?? undefined };
       }
       return {
-        workspaceId,
-        teamId: workspace.teamId ?? teamId,
+        projectId,
+        teamId: project.teamId ?? teamId,
       };
     }
 
@@ -114,7 +114,7 @@ export class WorkloadProfileService {
   }
 
   private validateInput(input: UpsertWorkloadProfileInput): void {
-    if (!["organization", "team", "workspace"].includes(input.scope)) {
+    if (!["organization", "team", "project"].includes(input.scope)) {
       throw new WorkloadProfileValidationError("scope is invalid");
     }
     if (typeof input.name !== "string" || !input.name.trim()) {
@@ -137,17 +137,17 @@ export class WorkloadProfileService {
         "teamId is required for team scope",
       );
     }
-    if (input.scope === "workspace" && !input.workspaceId) {
+    if (input.scope === "project" && !input.projectId) {
       throw new WorkloadProfileValidationError(
-        "workspaceId is required for workspace scope",
+        "projectId is required for project scope",
       );
     }
     if (
       input.scope === "organization" &&
-      (input.teamId || input.workspaceId)
+      (input.teamId || input.projectId)
     ) {
       throw new WorkloadProfileValidationError(
-        "Organization profiles cannot specify teamId or workspaceId",
+        "Organization profiles cannot specify teamId or projectId",
       );
     }
     validateScenario(input.scenarios.base, "base");

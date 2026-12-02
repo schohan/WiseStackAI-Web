@@ -13,9 +13,9 @@ import { migration002ProviderStatusActiveInactive } from "./migrations/002-provi
 import { migration003BenchmarkScenarios } from "./migrations/003-benchmark-scenarios.js";
 import { migration004BackfillTeamScopedData } from "./migrations/004-backfill-team-scoped-data.js";
 import { migration005BenchmarkStatusQueued } from "./migrations/005-benchmark-status-queued.js";
-import { migration006PresetStatus } from "./migrations/006-preset-status.js";
-import { migration007WorkspaceEvalDatasetScope } from "./migrations/007-workspace-eval-dataset-scope.js";
-import { migration008BillingMaxWorkspaces } from "./migrations/008-billing-max-workspaces.js";
+import { migration006ProjectStatus } from "./migrations/006-project-status.js";
+import { migration007ProjectEvalDatasetScope } from "./migrations/007-project-eval-dataset-scope.js";
+import { migration008BillingMaxProjects } from "./migrations/008-billing-max-projects.js";
 import { migration009BackfillOrgMemberTeamMemberships } from "./migrations/009-backfill-org-member-team-memberships.js";
 import { migration010RenameModelsToStagedModels } from "./migrations/010-rename-models-to-staged-models.js";
 import { migration011RemoveStagedModelSupportFlags } from "./migrations/011-remove-staged-model-support-flags.js";
@@ -44,7 +44,7 @@ import { migration033ExampleShowcases } from "./migrations/033-example-showcases
 import { migration034AmazonBedrockLabel } from "./migrations/034-amazon-bedrock-label.js";
 import { migration035RegistryRefreshSourceIndexes } from "./migrations/035-registry-refresh-source-indexes.js";
 import { migration036BenchmarkRunIdempotencyIndex } from "./migrations/036-benchmark-run-idempotency-index.js";
-import { migration037WorkspaceOwner } from "./migrations/037-workspace-owner.js";
+import { migration037ProjectOwner } from "./migrations/037-project-owner.js";
 import { migration038DecisionComments } from "./migrations/038-decision-comments.js";
 
 const ALL_MIGRATIONS = [
@@ -53,9 +53,9 @@ const ALL_MIGRATIONS = [
   migration003BenchmarkScenarios,
   migration004BackfillTeamScopedData,
   migration005BenchmarkStatusQueued,
-  migration006PresetStatus,
-  migration007WorkspaceEvalDatasetScope,
-  migration008BillingMaxWorkspaces,
+  migration006ProjectStatus,
+  migration007ProjectEvalDatasetScope,
+  migration008BillingMaxProjects,
   migration009BackfillOrgMemberTeamMemberships,
   migration010RenameModelsToStagedModels,
   migration011RemoveStagedModelSupportFlags,
@@ -84,7 +84,7 @@ const ALL_MIGRATIONS = [
   migration034AmazonBedrockLabel,
   migration035RegistryRefreshSourceIndexes,
   migration036BenchmarkRunIdempotencyIndex,
-  migration037WorkspaceOwner,
+  migration037ProjectOwner,
   migration038DecisionComments,
 ];
 

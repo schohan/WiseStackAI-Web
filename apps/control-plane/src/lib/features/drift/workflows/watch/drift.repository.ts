@@ -1,5 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
-import { PRESETS_COLLECTION } from "../../../../modules/presets/preset.schema";
+import { PROJECTS_COLLECTION } from "../../../../modules/projects/project.schema";
 import {
 	DRIFT_ALERTS_COLLECTION,
 	DRIFT_CONFIGS_COLLECTION,
@@ -37,23 +37,23 @@ export class DriftRepository {
 
 		if (alerts.length === 0) return [];
 
-		const presetIds = [
+		const projectIds = [
 			...new Set(
 				alerts
-					.map((a) => a.presetId)
+					.map((a) => a.projectId)
 					.filter((id): id is ObjectId => id != null),
 			),
 		];
 
-		const presetNames = new Map<string, string>();
-		if (presetIds.length > 0) {
-			const presets = await this.db
-				.collection<{ _id: ObjectId; name: string }>(PRESETS_COLLECTION)
-				.find({ _id: { $in: presetIds }, organizationId: this.orgId })
+		const projectNames = new Map<string, string>();
+		if (projectIds.length > 0) {
+			const projects = await this.db
+				.collection<{ _id: ObjectId; name: string }>(PROJECTS_COLLECTION)
+				.find({ _id: { $in: projectIds }, organizationId: this.orgId })
 				.project({ name: 1 })
 				.toArray();
-			for (const preset of presets) {
-				presetNames.set(preset._id.toString(), preset.name);
+			for (const project of projects) {
+				projectNames.set(project._id.toString(), project.name);
 			}
 		}
 
@@ -63,9 +63,9 @@ export class DriftRepository {
 			severity: alert.severity,
 			status: alert.status,
 			benchmarkId: alert.benchmarkId?.toString(),
-			presetId: alert.presetId?.toString(),
-			presetName: alert.presetId
-				? presetNames.get(alert.presetId.toString())
+			projectId: alert.projectId?.toString(),
+			projectName: alert.projectId
+				? projectNames.get(alert.projectId.toString())
 				: undefined,
 			message: alert.message ?? ALERT_TYPE_LABELS[alert.type] ?? "Drift detected on a watched scenario",
 			alternativeModelId: alert.alternativeModelId,

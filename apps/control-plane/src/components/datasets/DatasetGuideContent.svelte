@@ -15,7 +15,7 @@
 			<strong class="font-medium text-slate-800 dark:text-slate-200">input</strong> (prompt or message) and an
 			<strong class="font-medium text-slate-800 dark:text-slate-200">expected output</strong> (ground truth).
 		</p>
-		<p>On this workspace page, you only see datasets linked to this workspace.</p>
+		<p>On this project page, you only see datasets linked to this project.</p>
 	</section>
 
 	<section>
@@ -62,8 +62,8 @@
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
 			<li>Browse by category and select a sample to preview its rows.</li>
-			<li>Choose the team that should own the imported dataset (when not fixed by the workspace).</li>
-			<li>Click import — the dataset appears in your workspace list and can be used in benchmarks.</li>
+			<li>Choose the team that should own the imported dataset (when not fixed by the project).</li>
+			<li>Click import — the dataset appears in your project list and can be used in benchmarks.</li>
 		</ul>
 	</section>
 

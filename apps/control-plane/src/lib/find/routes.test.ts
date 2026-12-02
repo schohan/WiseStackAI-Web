@@ -1,118 +1,97 @@
 import { describe, expect, it } from "vitest";
 import {
 	FIND_ROUTES,
-	datasetsHref,
 	benchmarksHref,
-	isDatasetsPath,
-	isPromptsPath,
-	isWorkspacesPath,
-	workspaceSectionFromPath,
-	workspaceTargetFromPath,
+	isProjectsPath,
+	projectSectionFromPath,
+	projectTargetFromPath,
 } from "./routes";
 
 describe("FIND_ROUTES", () => {
-	it("exposes a top-level datasets route", () => {
-		expect(FIND_ROUTES.datasets).toBe("/app/datasets");
+	it("puts datasets inside the project", () => {
+		expect(FIND_ROUTES.projectDatasets("ws1")).toBe("/app/projects/ws1/datasets");
+		expect(FIND_ROUTES.projectDatasets("ws1", { dataset: "ds1" })).toBe("/app/projects/ws1/datasets?dataset=ds1");
+		expect(FIND_ROUTES.projectDetailTab("ws1", "datasets")).toBe("/app/projects/ws1/datasets");
 	});
 
-	it("exposes the organization prompt library", () => {
-		expect(FIND_ROUTES.prompts).toBe("/app/prompts");
-		expect(FIND_ROUTES.prompt("p1")).toBe("/app/prompts/p1");
-		expect(FIND_ROUTES.promptNew({ presetId: "ws1", returnTo: "/app/workspaces/ws1/shortlist/new" })).toBe(
-			"/app/prompts/new?presetId=ws1&returnTo=%2Fapp%2Fworkspaces%2Fws1%2Fshortlist%2Fnew",
+	it("puts prompts inside the project", () => {
+		expect(FIND_ROUTES.prompt("ws1", "p1")).toBe("/app/projects/ws1/prompts/p1");
+		expect(FIND_ROUTES.promptNew("ws1")).toBe("/app/projects/ws1/prompts/new");
+		expect(FIND_ROUTES.promptNew("ws1", { returnTo: "/app/projects/ws1/shortlist/new" })).toBe(
+			"/app/projects/ws1/prompts/new?returnTo=%2Fapp%2Fprojects%2Fws1%2Fshortlist%2Fnew",
 		);
-		expect(FIND_ROUTES.promptsForWorkspace("ws1")).toBe("/app/prompts?workspace=ws1");
 	});
 
 	it("builds the hub filter URL", () => {
-		expect(FIND_ROUTES.hubWithFilter("active")).toBe("/app/workspaces");
-		expect(FIND_ROUTES.hubWithFilter("archived")).toBe("/app/workspaces?filter=archived");
-		expect(FIND_ROUTES.hubWithFilter("all")).toBe("/app/workspaces");
+		expect(FIND_ROUTES.hubWithFilter("active")).toBe("/app/projects");
+		expect(FIND_ROUTES.hubWithFilter("archived")).toBe("/app/projects?filter=archived");
+		expect(FIND_ROUTES.hubWithFilter("all")).toBe("/app/projects");
 	});
 
-	it("builds a hub deep-link to a selected workspace", () => {
-		expect(FIND_ROUTES.hubWorkspace("ws1")).toBe("/app/workspaces?workspace=ws1");
-		expect(FIND_ROUTES.hubWorkspace("ws1", "archived")).toBe(
-			"/app/workspaces?workspace=ws1&filter=archived",
+	it("builds a hub deep-link to a selected project", () => {
+		expect(FIND_ROUTES.hubProject("ws1")).toBe("/app/projects?project=ws1");
+		expect(FIND_ROUTES.hubProject("ws1", "archived")).toBe(
+			"/app/projects?project=ws1&filter=archived",
 		);
 	});
 
-	it("builds workspace-scoped benchmark results", () => {
+	it("builds project-scoped benchmark results", () => {
 		expect(FIND_ROUTES.benchmarkResults("ev1", "ws1")).toBe(
-			"/app/workspaces/ws1/benchmark/ev1",
+			"/app/projects/ws1/benchmark/ev1",
 		);
 		expect(FIND_ROUTES.benchmarkResults("ev1")).toBe("/app/benchmarks/ev1");
 	});
 });
 
 describe("scoped hrefs", () => {
-	it("benchmarks stay inside a workspace and fall back to the hub", () => {
-		expect(benchmarksHref("ws1")).toBe("/app/workspaces/ws1/benchmark");
-		expect(benchmarksHref()).toBe("/app/workspaces");
-	});
-
-	it("datasets always stay at the top level", () => {
-		expect(datasetsHref()).toBe("/app/datasets");
-		expect(datasetsHref("/app/workspaces/ws1")).toBe(
-			"/app/datasets?returnTo=%2Fapp%2Fworkspaces%2Fws1",
-		);
+	it("benchmarks stay inside a project and fall back to the hub", () => {
+		expect(benchmarksHref("ws1")).toBe("/app/projects/ws1/benchmark");
+		expect(benchmarksHref()).toBe("/app/projects");
 	});
 });
 
 describe("path matchers", () => {
-	it("treats workspaces and legacy find/eval deep-links as the workspaces section", () => {
-		expect(isWorkspacesPath("/app/workspaces")).toBe(true);
-		expect(isWorkspacesPath("/app/workspaces/ws1/benchmark")).toBe(true);
-		expect(isWorkspacesPath("/app/benchmarks/ev1")).toBe(true);
-		expect(isWorkspacesPath("/app/datasets")).toBe(false);
-	});
-
-	it("treats datasets as its own top-level section", () => {
-		expect(isDatasetsPath("/app/datasets")).toBe(true);
-		expect(isDatasetsPath("/app/datasets/ds1")).toBe(true);
-		expect(isDatasetsPath("/app/workspaces")).toBe(false);
-	});
-
-	it("treats prompts as their own top-level section", () => {
-		expect(isPromptsPath("/app/prompts")).toBe(true);
-		expect(isPromptsPath("/app/prompts/new")).toBe(true);
-		expect(isPromptsPath("/app/prompts/p1")).toBe(true);
-		expect(isPromptsPath("/app/workspaces/ws1/prompts")).toBe(false);
-		expect(isWorkspacesPath("/app/prompts")).toBe(false);
+	it("treats projects and legacy find/eval deep-links as the projects section", () => {
+		expect(isProjectsPath("/app/projects")).toBe(true);
+		expect(isProjectsPath("/app/projects/ws1/benchmark")).toBe(true);
+		expect(isProjectsPath("/app/benchmarks/ev1")).toBe(true);
+		expect(isProjectsPath("/app/projects/ws1/datasets")).toBe(true);
+		expect(isProjectsPath("/app/registry")).toBe(false);
 	});
 });
 
-describe("workspaceSectionFromPath", () => {
-	it("maps workspace routes onto stages", () => {
-		expect(workspaceSectionFromPath("/app/workspaces/ws1")).toBe("overview");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/prompt")).toBe("prompt");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/shortlist")).toBe("shortlist");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/shortlist/m1")).toBe("shortlist");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmark")).toBe("benchmark");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmark/ev1/runs/r1")).toBe("benchmark");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmark/new")).toBe("benchmark");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/decide")).toBe("decide");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/monitor/")).toBe("monitor");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("overview");
+describe("projectSectionFromPath", () => {
+	it("maps project routes onto stages", () => {
+		expect(projectSectionFromPath("/app/projects/ws1")).toBe("overview");
+		expect(projectSectionFromPath("/app/projects/ws1/prompt")).toBe("prompt");
+		expect(projectSectionFromPath("/app/projects/ws1/shortlist")).toBe("shortlist");
+		expect(projectSectionFromPath("/app/projects/ws1/shortlist/m1")).toBe("shortlist");
+		expect(projectSectionFromPath("/app/projects/ws1/benchmark")).toBe("benchmark");
+		expect(projectSectionFromPath("/app/projects/ws1/benchmark/ev1/runs/r1")).toBe("benchmark");
+		expect(projectSectionFromPath("/app/projects/ws1/benchmark/new")).toBe("benchmark");
+		expect(projectSectionFromPath("/app/projects/ws1/decide")).toBe("decide");
+		expect(projectSectionFromPath("/app/projects/ws1/monitor/")).toBe("monitor");
+		expect(projectSectionFromPath("/app/projects/ws1/settings")).toBe("settings");
+		expect(projectSectionFromPath("/app/projects/ws1/datasets")).toBe("datasets");
+		expect(projectSectionFromPath("/app/projects/ws1/prompts/p1")).toBe("prompt");
 	});
 });
 
-describe("workspaceTargetFromPath", () => {
+describe("projectTargetFromPath", () => {
 	it("identifies the open item and the library index", () => {
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmark")).toEqual({
+		expect(projectTargetFromPath("/app/projects/ws1/benchmark")).toEqual({
 			library: "benchmark",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmark/ev1/runs/run1")).toEqual({
+		expect(projectTargetFromPath("/app/projects/ws1/benchmark/ev1/runs/run1")).toEqual({
 			benchmarkId: "ev1",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmark/new")).toEqual({});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/shortlist")).toEqual({
+		expect(projectTargetFromPath("/app/projects/ws1/benchmark/new")).toEqual({});
+		expect(projectTargetFromPath("/app/projects/ws1/shortlist")).toEqual({
 			library: "shortlist",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/shortlist/m1")).toEqual({
+		expect(projectTargetFromPath("/app/projects/ws1/shortlist/m1")).toEqual({
 			matchId: "m1",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/shortlist/new")).toEqual({});
+		expect(projectTargetFromPath("/app/projects/ws1/shortlist/new")).toEqual({});
 	});
 });

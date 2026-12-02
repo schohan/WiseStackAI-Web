@@ -26,7 +26,7 @@ describe("audit redaction and CSV", () => {
         provider: { webhook_secret: "x", label: "Acme" },
         samples: [{ input: "card 4111" }],
         recommendation: { reason: "cheap", expected: { value: 1 } },
-        presetId: id,
+        projectId: id,
       }),
     ).toEqual({
       name: "Receipts",
@@ -34,7 +34,7 @@ describe("audit redaction and CSV", () => {
       provider: { webhook_secret: "[redacted]", label: "Acme" },
       samples: "[redacted]",
       recommendation: { reason: "cheap", expected: "[redacted]" },
-      presetId: id,
+      projectId: id,
     });
   });
 
@@ -65,12 +65,12 @@ describe("audit queries and retention", () => {
   afterAll(teardownTestDb);
   beforeEach(clearTestDb);
 
-  it("filters by workspace: the workspace, its benchmarks, and payloads that name it", async () => {
+  it("filters by project: the project, its benchmarks, and payloads that name it", async () => {
     const db = getTestDb();
     const orgId = new ObjectId();
-    const workspace = new ObjectId();
+    const project = new ObjectId();
     const benchmark = new ObjectId();
-    await db.collection("benchmarks").insertOne({ _id: benchmark, organizationId: orgId, presetId: workspace });
+    await db.collection("benchmarks").insertOne({ _id: benchmark, organizationId: orgId, projectId: project });
     const entry = (resourceId: unknown, after: Record<string, unknown> | null = null) => ({
       organizationId: orgId,
       actor: { userId: null, type: "system" },
@@ -83,16 +83,16 @@ describe("audit queries and retention", () => {
       timestamp: new Date(),
     });
     await db.collection("auditLogs").insertMany([
-      entry(workspace),
+      entry(project),
       entry(benchmark),
-      entry(new ObjectId(), { presetId: workspace.toString() }),
+      entry(new ObjectId(), { projectId: project.toString() }),
       entry(new ObjectId()),
     ]);
-    const options = await parseAuditQuery(db, orgId, new URLSearchParams({ workspaceId: workspace.toString() }), { limit: 50, offset: 0 });
+    const options = await parseAuditQuery(db, orgId, new URLSearchParams({ projectId: project.toString() }), { limit: 50, offset: 0 });
     if ("error" in options) throw new Error(options.error);
     expect(await new AuditLogRepository(db).findByOrg(orgId, options)).toHaveLength(3);
-    expect(await parseAuditQuery(db, orgId, new URLSearchParams({ workspaceId: "nope" }), { limit: 1, offset: 0 })).toEqual({
-      error: "Invalid workspace filter",
+    expect(await parseAuditQuery(db, orgId, new URLSearchParams({ projectId: "nope" }), { limit: 1, offset: 0 })).toEqual({
+      error: "Invalid project filter",
     });
   });
 

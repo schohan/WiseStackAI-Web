@@ -1,7 +1,7 @@
 import type { BenchmarkSummary } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import type { WorkloadScenario } from "../../../finops/workflows/portfolio/cost-projection.schema";
 import type { ModelDocument } from "../../../model-registry/workflows/catalog/model-registry.schema";
-import type { PresetRequirements } from "../../../../modules/presets/preset.schema";
+import type { ProjectRequirements } from "../../../../modules/projects/project.schema";
 import { eligibilityEvidence, savingsFor } from "./drift-scanner";
 
 export const DEFAULT_SCORE_TOLERANCE = 0.02;
@@ -54,13 +54,13 @@ export function scoresForModel(
 
 /**
  * ApprovedModel plus up to `maxChallengers` eligible models that project cheaper
- * on the workload profile. Similarity is preset and policy eligibility, not
+ * on the workload profile. Similarity is project and policy eligibility, not
  * embedding distance. Callers filter compliance before this.
  */
 export function selectSimilarChallengers(input: {
 	approvedModel: ModelDocument;
 	candidates: ModelDocument[];
-	requirements: PresetRequirements | undefined;
+	requirements: ProjectRequirements | undefined;
 	workload: WorkloadScenario | undefined;
 	maxChallengers: number;
 }): ModelDocument[] {

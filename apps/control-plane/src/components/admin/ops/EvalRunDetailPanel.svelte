@@ -66,12 +66,12 @@
 			});
 		}
 
-		if (cp.presetId) {
+		if (cp.projectId) {
 			fields.push({
 				kind: "href",
-				label: "Workspace",
-				text: String(cp.presetId),
-				href: `/app/workspaces/${cp.presetId}`,
+				label: "Project",
+				text: String(cp.projectId),
+				href: `/app/projects/${cp.projectId}`,
 			});
 		}
 

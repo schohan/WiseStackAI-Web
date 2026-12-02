@@ -7,7 +7,7 @@ export type CostKind =
   | "projected"
   | "observed_test_run"
   | "platform_credits";
-export type WorkloadProfileScope = "organization" | "team" | "workspace";
+export type WorkloadProfileScope = "organization" | "team" | "project";
 export type RequestPeriod = "day" | "month";
 export type WorkloadScenarioName = "low" | "base" | "high";
 
@@ -47,7 +47,7 @@ export interface WorkloadProfileDocument {
   organizationId: ObjectId;
   scope: WorkloadProfileScope;
   teamId?: ObjectId;
-  workspaceId?: ObjectId;
+  projectId?: ObjectId;
   name: string;
   scenarios: WorkloadScenarios;
   currency: string;
@@ -63,7 +63,7 @@ export interface WorkloadProfileDocument {
 export interface UpsertWorkloadProfileInput {
   scope: WorkloadProfileScope;
   teamId?: string;
-  workspaceId?: string;
+  projectId?: string;
   name: string;
   scenarios: WorkloadScenarios;
   currency?: string;

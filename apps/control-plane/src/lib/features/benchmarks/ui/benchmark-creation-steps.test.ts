@@ -34,7 +34,7 @@ describe("canSelectBenchmarkStep", () => {
 });
 
 describe("defaultBenchmarkName", () => {
-	it("names the benchmark after the workspace and the day", () => {
+	it("names the benchmark after the project and the day", () => {
 		const day = new Date("2026-11-30T12:00:00Z");
 		expect(defaultBenchmarkName("Support bot", day)).toBe("Support bot benchmark 30 Nov 2026");
 		expect(defaultBenchmarkName("  ", day)).toBe("Benchmark 30 Nov 2026");
@@ -48,7 +48,7 @@ describe("preselectedShortlist", () => {
 		{ _id: "m3", identifier: "google/gemini" },
 	];
 
-	it("starts from the workspace's Quick Compare winners", () => {
+	it("starts from the project's Quick Compare winners", () => {
 		const matches = [
 			{ winnerInferenceId: "anthropic/claude-sonnet", models: [{ inferenceId: "google/gemini" }] },
 			{ models: [{ inferenceId: "google/gemini" }] },

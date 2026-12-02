@@ -12,7 +12,7 @@ A **workspace** is the org’s living record for one **application scenario**: r
   - `?workspace=<workspaceId>` — deep-links the selected workspace in the detail panel
 - **Workspace shell:** `/app/workspaces/[workspaceId]` (overview), `/candidates`, `/evaluate`, `/saved`, `/benchmarks`, `/datasets`, `/decisions`
 - **Results (in workspace):** `/app/workspaces/[workspaceId]/benchmarks/[benchmarkId]`
-- **Datasets (top-level / reusable):** `/app/datasets` is its **own sidebar item** — golden datasets are shared/reusable across workspaces and are not nested under a single workspace. A workspace may still attach data (its `canonicalDataset` and a workspace-scoped `/app/workspaces/[id]/datasets` view).
+- **Datasets (per project):** every golden dataset has a required `projectId` and is used only inside that project, at `/app/projects/[id]/datasets`. There is no org-level Datasets page.
 - **Removed routes:** `/app/benchmarks` (list) and `/app/decisions` no longer exist (return 404) — reach benchmarks and decisions inside a workspace. The deep link `/app/benchmarks/[benchmarkId]` is retained and redirects to the workspace-scoped results when a `workspaceId`/`presetId` is present.
 - **Legacy:** `/app/find/*` redirects to `/app/workspaces/*`.
 - **Not a workspace:** presets without `scenarioId` (legacy requirement-only profiles) — excluded from workspace lists and dashboard counts
@@ -28,11 +28,11 @@ See also: [ui-flow-for-benchmark.md](../03-modules/benchmark/ui-flow-for-benchma
 | Workspace list (`WorkspaceListPanel`, selectable) | Scenario workspace list with `in_progress` / `all` / `saved` filters |
 | Detail panel (`WorkspaceDetailPanel`) | For the selected workspace: **Overview** (`WorkspaceContextHeader` + `WorkspaceStatusRail`), **Benchmarks** (`BenchmarkManager` scoped by `presetId`), **Decisions** (`DecisionHistory` scoped by `presetId`), plus an **Open workspace** link into the full journey |
 
-Datasets are **not** a hub tab — they live at top level under `/app/datasets` (`DatasetManager`).
+Datasets are a project tab at `/app/projects/[id]/datasets` (`ProjectDatasetsPage` → `DatasetManager`).
 
 ## Workspace detail tabs
 
-Inside a workspace (`/app/workspaces/[id]/*`): **All work**, **Benchmarks**, and **Matches** (Quick Compare, gated by `enableQuickCompare` and `quickCompare.read`). Settings remain available at the workspace settings route. Datasets stay a top-level sidebar item at `/app/datasets`. Prompts stay a top-level sidebar item at `/app/prompts`. The workspace hub detail panel does not list them. Decisions are reached from the workspace hub detail panel, not from this column.
+Inside a workspace (`/app/workspaces/[id]/*`): **All work**, **Benchmarks**, and **Matches** (Quick Compare, gated by `enableQuickCompare` and `quickCompare.read`). Settings remain available at the workspace settings route. Datasets (`/app/projects/[id]/datasets`) and prompts (`/app/projects/[id]/prompt`) are project tabs; neither has a sidebar item. Decisions are reached from the workspace hub detail panel, not from this column.
 
 ## Scenario
 
@@ -66,7 +66,7 @@ Superadmin additive 0–100 on an inference model’s score (`scoring.manualBoos
 
 ## Prompts (saved text)
 
-A **prompt template** is named text stored in `promptTemplates`, reused when someone tries one registry model or starts a Quick Compare run. It is not a quick-prompt run and not a match job. The library is an organization sidebar item **Prompts** at `/app/prompts`, beside Datasets and Model Collections. Sharing is `private` | `team` | `org`, same labels as model collections. A prompt saved from a workspace keeps that workspace on `presetId`; `/app/prompts?workspace=<id>` shows those. Old `/app/workspaces/[id]/prompts` URLs redirect into the library. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md).
+A **prompt template** is named text stored in `promptTemplates`, reused when someone tries one registry model or starts a Quick Compare run. It is not a quick-prompt run and not a match job. Each prompt has a required `projectId` and is listed on that project's Prompt stage (`/app/projects/[id]/prompt`). Everyone who can open the project can use it; there is no visibility setting. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md).
 
 ## Model collection
 
@@ -98,7 +98,7 @@ In-process ingest run (OpenRouter / Artificial Analysis) stored in `registryRefr
 
 **Golden synthesis** generates **draft** golden-dataset rows from uploaded documents (`from_documents`) or pasted context groups (`from_contexts`). A human reviews drafts and **commits** them as a normal golden dataset. Jobs live in `goldenSynthesisJobs`. Feature flag: `FEATURE_GOLDEN_SYNTHESIS`. Product spec: [golden-synthesis.md](../00-product/golden-synthesis.md).
 
-- **Tenant UI:** `/app/datasets` (From documents / From contexts tabs)
+- **Tenant UI:** `/app/projects/[id]/datasets` (From documents / From contexts tabs)
 - **Statuses:** `queued` → `parsing` → `generating` → `ready_for_review` → `committed` (also `failed`, `cancelled`)
 - **Credits:** 2 per golden + 1 per source document, deducted on commit (`golden_synthesis`)
 

@@ -39,7 +39,7 @@ let db: Db;
 let mock: MockHandle;
 let orgId: ObjectId;
 let teamId: ObjectId;
-let presetId: ObjectId;
+let projectId: ObjectId;
 const ctx = { headers: new Headers(), actorId: new ObjectId() };
 
 beforeAll(async () => {
@@ -56,7 +56,7 @@ beforeEach(async () => {
   await clearTestDb();
   orgId = new ObjectId();
   teamId = new ObjectId();
-  presetId = new ObjectId();
+  projectId = new ObjectId();
   await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
     key: "enableQuickCompare",
     value: { mode: "all", tenantIds: [] },
@@ -90,7 +90,7 @@ async function seedOrgAndBilling(creditBalance: number) {
     slug: "trial-org",
     ownerId: ctx.actorId,
     plan: "enterprise",
-    settings: { defaultPresetConfig: {}, complianceRequirements: [], budgetThresholds: {} },
+    settings: { defaultProjectConfig: {}, complianceRequirements: [], budgetThresholds: {} },
     featureFlags: {},
     status: "active",
     createdAt: new Date(),
@@ -151,6 +151,22 @@ async function waitForStatus(
   return trial;
 }
 
+
+async function seedPromptProject(id: ObjectId, createdBy: ObjectId, visibility: "org" | "private"): Promise<string> {
+  await db.collection("projects").insertOne({
+    _id: id,
+    organizationId: orgId,
+    teamId: null,
+    name: `Project ${id.toString()}`,
+    requirements: { taskType: "general" },
+    visibility,
+    createdBy,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  return id.toString();
+}
+
 describe("model trial async flow", () => {
   it("creates, syncs, and persists mock outputs", async () => {
     await seedOrgAndBilling(100);
@@ -159,7 +175,7 @@ describe("model trial async flow", () => {
 
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         teamId: teamId.toString(),
         categoryId: "text-generation",
         prompt: "Explain gravity in one sentence.",
@@ -189,7 +205,7 @@ describe("model trial async flow", () => {
 
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         teamId: teamId.toString(),
         categoryId: "text-generation",
         prompt: "Explain gravity in one sentence.",
@@ -226,7 +242,7 @@ describe("model trial async flow", () => {
     const svc = service();
     try {
       const created = await svc.createAndRun({
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "Describe this image.",
         inferenceIds: ids,
@@ -264,7 +280,7 @@ describe("model trial async flow", () => {
     }, ctx);
     const svc = service();
     const input = {
-      presetId: String(presetId), teamId: String(teamId), categoryId: "text-generation",
+      projectId: String(projectId), teamId: String(teamId), categoryId: "text-generation",
       prompt: "Explain gravity in one sentence.",
     };
 
@@ -286,7 +302,7 @@ describe("model trial async flow", () => {
 
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         teamId: teamId.toString(),
         categoryId: "text-generation",
         prompt: "Plan this workload.",
@@ -319,7 +335,7 @@ describe("model trial async flow", () => {
 
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "fail please",
         mockScenario: "fail-run",
@@ -342,7 +358,7 @@ describe("model trial async flow", () => {
       _id: trialId,
       organizationId: orgId,
       teamId,
-      presetId,
+      projectId,
       createdBy: ctx.actorId,
       categoryId: "text-generation",
       prompt: "orphan",
@@ -392,7 +408,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "slow cancel",
         mockScenario: "cancel-while-running",
@@ -414,7 +430,7 @@ describe("model trial async flow", () => {
     await expect(
       svc.createAndRun(
         {
-          presetId: presetId.toString(),
+          projectId: projectId.toString(),
           categoryId: "text-to-speech",
           prompt: "say hello",
         },
@@ -424,7 +440,7 @@ describe("model trial async flow", () => {
     await expect(
       svc.createAndRun(
         {
-          presetId: presetId.toString(),
+          projectId: projectId.toString(),
           categoryId: "text-to-image",
           prompt: "draw a cat",
         },
@@ -440,7 +456,7 @@ describe("model trial async flow", () => {
     await expect(
       svc.createAndRun(
         {
-          presetId: presetId.toString(),
+          projectId: projectId.toString(),
           categoryId: "text-generation",
           prompt: "hello",
         },
@@ -475,7 +491,7 @@ describe("model trial async flow", () => {
       teamId,
       kind: "definition",
       name: "Draft eval",
-      presetId,
+      projectId,
       modelIds: [],
       shortlistedModelIds: [],
       status: "draft",
@@ -487,7 +503,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "pick a winner",
       },
@@ -515,7 +531,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "unresolved winner",
       },
@@ -556,7 +572,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "no eval yet",
       },
@@ -579,7 +595,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "partial please",
         mockScenario: "partial-fail",
@@ -615,7 +631,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "compare outputs",
       },
@@ -670,7 +686,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "all fail",
         mockScenario: "all-fail",
@@ -689,14 +705,15 @@ describe("model trial async flow", () => {
   it("does not create a match when the prompt template is unreadable", async () => {
     await seedOrgAndBilling(20);
     const prompts = new PromptTemplateService(db, orgId);
+    const owner = new ObjectId();
     const secret = await prompts.create(
-      { name: "Secret", body: "Explain gravity", visibility: "private" },
-      { userId: new ObjectId(), canManageOrg: false, headers: new Headers() },
+      { projectId: await seedPromptProject(new ObjectId(), owner, "private"), name: "Secret", body: "Explain gravity" },
+      { userId: owner, canManageOrg: false, headers: new Headers() },
     );
     await expect(
       service().createAndRun(
         {
-          presetId: presetId.toString(),
+          projectId: projectId.toString(),
           categoryId: "text-generation",
           prompt: "Explain gravity",
           promptTemplateId: secret.id,
@@ -712,12 +729,12 @@ describe("model trial async flow", () => {
     await seedChatModels();
     const prompts = new PromptTemplateService(db, orgId);
     const saved = await prompts.create(
-      { name: "Gravity", body: "Explain gravity in one sentence.", visibility: "private" },
+      { projectId: await seedPromptProject(projectId, ctx.actorId, "private"), name: "Gravity", body: "Explain gravity in one sentence." },
       { userId: ctx.actorId, canManageOrg: false, headers: new Headers() },
     );
     const created = await service().createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         inferenceIds: ["acme/alpha"],
         prompt: "Explain gravity in one sentence. Extra.",
@@ -743,7 +760,7 @@ describe("model trial async flow", () => {
     await expect(
       svc.createAndRun(
         {
-          presetId: presetId.toString(),
+          projectId: projectId.toString(),
           categoryId: "text-generation",
           prompt: "Summarize news about AI stocks today",
           inferenceIds: ["acme/alpha"],
@@ -787,7 +804,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "Explain gravity in one sentence.",
         inferenceIds: ["acme/alpha", "acme/beta"],
@@ -876,7 +893,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "Explain gravity in one sentence.",
         inferenceIds: ["acme/alpha", "acme/beta"],
@@ -943,7 +960,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "Explain gravity in one sentence.",
         inferenceIds: ["acme/alpha", "acme/beta"],
@@ -968,7 +985,7 @@ describe("model trial async flow", () => {
     const svc = service();
     const created = await svc.createAndRun(
       {
-        presetId: presetId.toString(),
+        projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "fail please",
         inferenceIds: ["acme/alpha"],

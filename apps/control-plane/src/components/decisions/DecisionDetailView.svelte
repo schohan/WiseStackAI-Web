@@ -1,6 +1,6 @@
 <script lang="ts">
 	import DecisionComments from "./DecisionComments.svelte";
-	import { workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
+	import { projectTabPageClass } from "../../lib/find/project-tab-layout";
 
 	interface Recommendation {
 		tier: string;
@@ -20,7 +20,7 @@
 	}
 
 	interface RecommendationSet {
-		presetName: string;
+		projectName: string;
 		generatedAt: string;
 		recommendations: Recommendation[];
 		selectedTier: string;
@@ -76,7 +76,7 @@
 		benchmark: Benchmark;
 		modelNames: Record<string, string>;
 		datasetName: string | null;
-		presetName: string | null;
+		projectName: string | null;
 		selectedByName: string | null;
 		timeline: TimelineEvent[];
 	}
@@ -180,7 +180,7 @@
 	});
 </script>
 
-<div class={workspaceTabPageClass(embedded)}>
+<div class={projectTabPageClass(embedded)}>
 	<!-- Back button -->
 	<button
 		class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 mb-4"
@@ -245,8 +245,8 @@
 
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
 				<div>
-					<span class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Preset</span>
-					<span class="font-medium text-slate-900 dark:text-white">{detail.presetName ?? "—"}</span>
+					<span class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Project</span>
+					<span class="font-medium text-slate-900 dark:text-white">{detail.projectName ?? "—"}</span>
 				</div>
 				<div>
 					<span class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Dataset</span>

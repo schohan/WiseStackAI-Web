@@ -36,7 +36,7 @@ function insertBillingAccount(orgId: ObjectId, overrides?: Record<string, unknow
   return db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
     organizationId: orgId,
     plan: "starter",
-    limits: { maxSeats: 10, maxTeams: 3, maxProjectsPerTeam: 10, maxWorkspaces: -1, maxGoldenDatasets: 5, maxDatasetStorageMb: 100, maxBenchmarksPerMonth: 50, maxRecommendationsPerMonth: -1 },
+    limits: { maxSeats: 10, maxTeams: 3, maxProjects: -1, maxGoldenDatasets: 5, maxDatasetStorageMb: 100, maxBenchmarksPerMonth: 50, maxRecommendationsPerMonth: -1 },
     usage: { currentSeats: 0, benchmarksThisMonth: 0, datasetStorageUsedMb: 0 },
     creditBalance: 0,
     status: "active",
@@ -358,15 +358,14 @@ describe("BillingService (credits)", () => {
   });
 
   describe("applyMockPlanChange()", () => {
-    it("should update stored maxWorkspaces on billing account", async () => {
+    it("should update stored maxProjects on billing account", async () => {
       await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
         organizationId: testOrgId,
         plan: "free",
         limits: {
           maxSeats: 2,
           maxTeams: 1,
-          maxProjectsPerTeam: 2,
-          maxWorkspaces: 3,
+          maxProjects: 3,
           maxGoldenDatasets: 0,
           maxDatasetStorageMb: 0,
           maxBenchmarksPerMonth: 5,
@@ -393,7 +392,7 @@ describe("BillingService (credits)", () => {
       });
 
       expect(result.plan).toBe("starter");
-      expect(result.limits.maxWorkspaces).toBe(5);
+      expect(result.limits.maxProjects).toBe(5);
       expect(result.planChanged).toBe(true);
       expect(result.creditBalance).toBe(10_000);
 

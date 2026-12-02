@@ -57,17 +57,6 @@ export class BenchmarkRepository {
       .toArray();
   }
 
-  async findByProject(
-    projectId: ObjectId,
-    status?: BenchmarkStatus,
-  ): Promise<BenchmarkDocument[]> {
-    return this.db
-      .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
-      .find({ organizationId: this.orgId, projectId, kind: NOT_DECISION, ...(status ? { status } : {}) })
-      .sort({ createdAt: -1 })
-      .toArray();
-  }
-
   async findAll(status?: BenchmarkStatus): Promise<BenchmarkDocument[]> {
     return this.db
       .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
@@ -76,8 +65,8 @@ export class BenchmarkRepository {
       .toArray();
   }
 
-  async findByPreset(
-    presetId: ObjectId,
+  async findByProject(
+    projectId: ObjectId,
     status?: BenchmarkStatus,
     kind?: BenchmarkKind,
   ): Promise<BenchmarkDocument[]> {
@@ -85,7 +74,7 @@ export class BenchmarkRepository {
       .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
       .find({
         organizationId: this.orgId,
-        presetId,
+        projectId,
         ...(status ? { status } : {}),
         kind: kind ?? NOT_DECISION,
       })
@@ -93,15 +82,15 @@ export class BenchmarkRepository {
       .toArray();
   }
 
-  async findDefinitionsByPreset(
-    presetId: ObjectId,
+  async findDefinitionsByProject(
+    projectId: ObjectId,
     status?: BenchmarkStatus,
   ): Promise<BenchmarkDocument[]> {
     return this.db
       .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
       .find({
         organizationId: this.orgId,
-        presetId,
+        projectId,
         $or: [{ kind: "definition" }, { kind: { $exists: false }, status: "draft" }],
         ...(status ? { status } : { status: { $ne: "archived" as const } }),
       })
@@ -109,13 +98,13 @@ export class BenchmarkRepository {
       .toArray();
   }
 
-  /** Decisions made without a benchmark in this workspace (kind "decision"). */
-  async findDecisionRecordsByPreset(presetId: ObjectId, archived = false): Promise<BenchmarkDocument[]> {
+  /** Decisions made without a benchmark in this project (kind "decision"). */
+  async findDecisionRecordsByProject(projectId: ObjectId, archived = false): Promise<BenchmarkDocument[]> {
     return this.db
       .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
       .find({
         organizationId: this.orgId,
-        presetId,
+        projectId,
         kind: "decision",
         status: archived ? "archived" : { $ne: "archived" as const },
       })
@@ -202,7 +191,7 @@ export class BenchmarkRepository {
         ...(input.config?.judge ? { judge: input.config.judge } : {}),
       };
       doc.runMode = input.runMode ?? "full";
-      doc.benchmarkPreset = input.benchmarkPreset ?? "balanced";
+      doc.benchmarkProject = input.benchmarkProject ?? "balanced";
       doc.options = {
         enableConfidenceScoring: input.options?.enableConfidenceScoring ?? true,
         trackLatencyBreakdown: input.options?.trackLatencyBreakdown ?? true,
@@ -215,14 +204,11 @@ export class BenchmarkRepository {
       }
     }
 
-    if (input.projectId) {
-      doc.projectId = new ObjectId(input.projectId);
-    }
     if (input.description) {
       doc.description = input.description;
     }
-    if (input.presetId) {
-      doc.presetId = new ObjectId(input.presetId);
+    if (input.projectId) {
+      doc.projectId = new ObjectId(input.projectId);
     }
     if (input.scenarioId) {
       doc.scenarioId = input.scenarioId;
@@ -269,7 +255,6 @@ export class BenchmarkRepository {
       organizationId: this.orgId,
       teamId: definition.teamId,
       projectId: definition.projectId,
-      presetId: definition.presetId,
       kind: "definition",
       status: "draft",
       name: `${source.name.slice(0, 113).trimEnd()} (copy)`,
@@ -282,7 +267,7 @@ export class BenchmarkRepository {
       shortlistedModelIds: modelIds.map((id) => id.toString()),
       defaultConfig: source.kind === "run" ? source.config : source.defaultConfig ?? source.config,
       runMode: source.runMode,
-      benchmarkPreset: source.benchmarkPreset,
+      benchmarkProject: source.benchmarkProject,
       options: options ? {
         enableConfidenceScoring: options.enableConfidenceScoring,
         trackLatencyBreakdown: options.trackLatencyBreakdown,
@@ -321,7 +306,7 @@ export class BenchmarkRepository {
       definitionId: definition._id,
       name: definition.name,
       description: definition.description,
-      presetId: definition.presetId,
+      projectId: definition.projectId,
       scenarioId: definition.scenarioId,
       requirements: definition.requirements,
       shortlistedModelIds: definition.shortlistedModelIds,
@@ -344,7 +329,7 @@ export class BenchmarkRepository {
         ...(config.judge ? { judge: config.judge } : {}),
       },
       runMode: definition.runMode ?? "full",
-      benchmarkPreset: definition.benchmarkPreset ?? "balanced",
+      benchmarkProject: definition.benchmarkProject ?? "balanced",
       options: definition.options ?? {
         enableConfidenceScoring: true,
         trackLatencyBreakdown: true,
@@ -359,9 +344,6 @@ export class BenchmarkRepository {
       updatedAt: now,
     };
 
-    if (definition.projectId) {
-      doc.projectId = definition.projectId;
-    }
     if (definition.baseline) doc.baseline = definition.baseline;
     if (definition.dataPolicy) doc.dataPolicy = definition.dataPolicy;
     if (input.triggeredByDriftAlertId) {
@@ -662,13 +644,13 @@ export class BenchmarkRepository {
   }
 
   async findWithDriftWatchEnabled(
-    presetId: ObjectId,
+    projectId: ObjectId,
   ): Promise<BenchmarkDocument[]> {
     return this.db
       .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
       .find({
         organizationId: this.orgId,
-        presetId,
+        projectId,
         "driftWatch.enabled": true,
       })
       .toArray();

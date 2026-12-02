@@ -98,8 +98,7 @@ export interface QuickCompareDocument {
   _id: ObjectId;
   organizationId: ObjectId;
   teamId: ObjectId | null;
-  projectId?: ObjectId;
-  presetId: ObjectId;
+  projectId: ObjectId;
   createdBy: ObjectId;
   categoryId: string;
   providerSlugs?: string[];
@@ -110,7 +109,7 @@ export interface QuickCompareDocument {
   attachment?: { fileId: string; name: string; mimeType: string };
   promptTemplateId?: ObjectId;
   promptTemplateEdited?: boolean;
-  /** Prompt version the text came from (the workspace pin when it started from there). */
+  /** Prompt version the text came from (the project pin when it started from there). */
   promptTemplateVersion?: number;
   /** Slot values used to fill the template. */
   promptVariables?: Record<string, string>;
@@ -126,7 +125,7 @@ export interface QuickCompareDocument {
   /** Pairwise preference votes for the latest run. */
   judgments?: QuickCompareJudgment[];
   status: QuickCompareStatus;
-  /** Set while the match is hidden from the active workspace list. */
+  /** Set while the match is hidden from the active project list. */
   archivedAt?: Date;
   progress: QuickCompareProgress;
   winnerInferenceId?: string;
@@ -160,9 +159,8 @@ export interface RerunQuickCompareInput {
 }
 
 export interface CreateQuickCompareInput {
-  presetId: string;
+  projectId: string;
   teamId?: string | null;
-  projectId?: string;
   categoryId: string;
   providerSlugs?: string[];
   topN?: number;

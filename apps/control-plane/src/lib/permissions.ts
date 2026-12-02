@@ -13,14 +13,14 @@ export function hasPermission(
 	return ctx.permissionKeys?.includes(permission) ?? false;
 }
 
-/** Users who can create workspaces should be able to import/upload datasets. */
+/** Users who can create projects should be able to import/upload datasets. */
 export function canCreateDataset(ctx: PermissionContext): boolean {
-	return hasPermission(ctx, "dataset.create") || hasPermission(ctx, "preset.create");
+	return hasPermission(ctx, "dataset.create") || hasPermission(ctx, "project.create");
 }
 
-/** Users who can create workspaces should be able to run benchmarks. */
+/** Users who can create projects should be able to run benchmarks. */
 export function canRunBenchmarks(ctx: PermissionContext): boolean {
-	return hasPermission(ctx, "benchmark.run") || hasPermission(ctx, "preset.create");
+	return hasPermission(ctx, "benchmark.run") || hasPermission(ctx, "project.create");
 }
 
 export function canReadQuickCompare(ctx: PermissionContext): boolean {
@@ -48,9 +48,9 @@ export function canDeleteDataset(ctx: PermissionContext): boolean {
 }
 
 export function canUpdateModelCollection(ctx: PermissionContext): boolean {
-	return hasPermission(ctx, "collection.update") || hasPermission(ctx, "preset.update");
+	return hasPermission(ctx, "collection.update") || hasPermission(ctx, "project.update");
 }
 
 export function canDeleteModelCollection(ctx: PermissionContext): boolean {
-	return hasPermission(ctx, "collection.delete") || hasPermission(ctx, "preset.delete");
+	return hasPermission(ctx, "collection.delete") || hasPermission(ctx, "project.delete");
 }

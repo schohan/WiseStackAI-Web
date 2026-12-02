@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { evaluateCostGuardrail } from "./cost-guardrail.service";
 import {
   buildConsolidationSignals,
-  type PortfolioWorkspace,
+  type PortfolioProject,
 } from "./portfolio-planning.service";
 
 describe("portfolio cost guardrails", () => {
@@ -49,11 +49,11 @@ describe("portfolio cost guardrails", () => {
   });
 
   it("reports shared approved models and requirement overlap without claiming discounts", () => {
-    const workspaces = [
-      workspace("Support", "chat", "model-1"),
-      workspace("Sales", "chat", "model-1"),
+    const projects = [
+      project("Support", "chat", "model-1"),
+      project("Sales", "chat", "model-1"),
     ];
-    const signals = buildConsolidationSignals(workspaces);
+    const signals = buildConsolidationSignals(projects);
 
     expect(signals.map((signal) => signal.kind)).toEqual([
       "shared_approved_model",
@@ -67,14 +67,14 @@ describe("portfolio cost guardrails", () => {
   });
 });
 
-function workspace(
+function project(
   name: string,
   taskType: string,
   modelId: string,
-): PortfolioWorkspace {
+): PortfolioProject {
   return {
-    workspaceId: new ObjectId().toString(),
-    workspaceName: name,
+    projectId: new ObjectId().toString(),
+    projectName: name,
     teamId: null,
     teamName: null,
     owner: { userId: new ObjectId().toString(), label: null },

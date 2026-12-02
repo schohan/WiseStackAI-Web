@@ -29,7 +29,7 @@ describe("isNavLinkActive", () => {
 
 	it("treats the dashboard as the app home only", () => {
 		expect(isNavLinkActive("/app", "/app")).toBe(true);
-		expect(isNavLinkActive("/app/workspaces", "/app")).toBe(true);
+		expect(isNavLinkActive("/app/projects", "/app")).toBe(true);
 		expect(isNavLinkActive("/", "/app")).toBe(false);
 		expect(isNavLinkActive("/features", "/features")).toBe(true);
 		expect(isNavLinkActive("/contact", "/pricing")).toBe(false);

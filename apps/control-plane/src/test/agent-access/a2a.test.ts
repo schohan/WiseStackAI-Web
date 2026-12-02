@@ -143,7 +143,7 @@ describe("A2A tasks", () => {
         message: {
           metadata: {
             skill: "run-quick-compare",
-            input: { presetId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
+            input: { projectId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
           },
         },
       },

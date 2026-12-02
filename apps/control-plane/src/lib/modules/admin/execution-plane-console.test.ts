@@ -69,8 +69,8 @@ describe("execution plane console catalog", () => {
       for (const step of flow.steps) {
         const operation = getOperation(step.operationId);
         expect(operation, step.operationId).toBeDefined();
-        if (step.presetId) {
-          expect(operation?.presets.some((preset) => preset.id === step.presetId)).toBe(true);
+        if (step.projectId) {
+          expect(operation?.projects.some((project) => project.id === step.projectId)).toBe(true);
         }
       }
     }
@@ -110,12 +110,12 @@ describe("execution plane console catalog", () => {
     expect(prepared.body).toMatchObject({ run_id: "eval_1" });
   });
 
-  it("mints ids that presets and list responses can round-trip", () => {
+  it("mints ids that projects and list responses can round-trip", () => {
     const id = mintJobId("eval");
     expect(id.startsWith("eval_")).toBe(true);
     for (const operation of OPERATIONS) {
-      for (const preset of operation.presets) {
-        const body = preset.build();
+      for (const project of operation.projects) {
+        const body = project.build();
         expect(body).toEqual(expect.any(Object));
         expect(Array.isArray(body)).toBe(false);
       }

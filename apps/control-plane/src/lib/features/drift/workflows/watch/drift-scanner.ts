@@ -7,7 +7,7 @@ import {
 	STAGED_MODELS_COLLECTION,
 	type ModelDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
-import { uniqueIds, workspaceOwnerFor } from "../../../../modules/notification/notification-recipients";
+import { uniqueIds, projectOwnerFor } from "../../../../modules/notification/notification-recipients";
 import { NotificationService } from "../../../../modules/notification/notification.service";
 import { ComplianceService } from "../../../../modules/compliance/compliance.service";
 import { isFunctionalRecheckEnabled } from "../../../benchmarks/workflows/runs/benchmark-governance.schema";
@@ -16,7 +16,7 @@ import {
 	BENCHMARKS_COLLECTION,
 	type BenchmarkDocument,
 } from "../../../benchmarks/workflows/runs/benchmark.schema";
-import { PRESETS_COLLECTION, type PresetDocument, type PresetRequirements } from "../../../../modules/presets/preset.schema";
+import { PROJECTS_COLLECTION, type ProjectDocument, type ProjectRequirements } from "../../../../modules/projects/project.schema";
 import { DriftRepository } from "./drift.repository";
 import {
 	DRIFT_WATCH_SNAPSHOTS_COLLECTION,
@@ -60,14 +60,14 @@ export async function scanWatchedApprovedModels(
 		if (!config.enabled) continue;
 		const model = await findModel(db, watch.approvedModel.modelId);
 		if (!model) continue;
-		const preset = watch.presetId
-			? await db.collection<PresetDocument>(PRESETS_COLLECTION).findOne({
-					_id: watch.presetId,
+		const project = watch.projectId
+			? await db.collection<ProjectDocument>(PROJECTS_COLLECTION).findOne({
+					_id: watch.projectId,
 					organizationId: watch.organizationId,
 				})
 			: null;
 		const profile = await new WorkloadProfileRepository(db, watch.organizationId)
-			.findEffective({ teamId: watch.teamId, workspaceId: watch.presetId });
+			.findEffective({ teamId: watch.teamId, projectId: watch.projectId });
 		const previous = await db
 			.collection<DriftWatchSnapshotDocument>(DRIFT_WATCH_SNAPSHOTS_COLLECTION)
 			.findOne({ organizationId: watch.organizationId, benchmarkId: watch._id });
@@ -124,7 +124,7 @@ export async function scanWatchedApprovedModels(
 				message: `Compliance or residency data changed for ${model.displayName}.`,
 				dedupeKey: `terms:${watch._id}:${model.updatedAt.toISOString()}`,
 				priceSnapshots: { current: priceSnapshot(model) },
-				eligibilityEvidence: complianceEvidence(preset?.requirements, model),
+				eligibilityEvidence: complianceEvidence(project?.requirements, model),
 				compliance: { before: previous.compliance, current: model.compliance },
 			}, config.notifyInApp);
 		}
@@ -139,7 +139,7 @@ export async function scanWatchedApprovedModels(
 			const eligible = policyAllowed.allowed
 				.map((candidate) => ({
 					candidate,
-					evidence: eligibilityEvidence(preset?.requirements, candidate),
+					evidence: eligibilityEvidence(project?.requirements, candidate),
 				}))
 				.filter((entry) => entry.evidence.every((item) => item.eligible))
 			if (types.has("new_model") && previous) {
@@ -224,7 +224,7 @@ function buildCommon(
 		organizationId: watch.organizationId,
 		benchmarkId: watch._id,
 		teamId: watch.teamId,
-		presetId: watch.presetId,
+		projectId: watch.projectId,
 		currentModelId: watch.approvedModel!.modelId,
 		confidence: model.dataQuality === "complete" ? 0.95 : model.dataQuality === "partial" ? 0.75 : 0.5,
 		dataQuality: model.dataQuality,
@@ -251,7 +251,7 @@ function blended(model: ModelDocument): number | null {
 	return Number.isFinite(input) && Number.isFinite(output) ? input + output : null;
 }
 
-export function eligibilityEvidence(requirements: PresetRequirements | undefined, model: ModelDocument): DriftEligibilityEvidence[] {
+export function eligibilityEvidence(requirements: ProjectRequirements | undefined, model: ModelDocument): DriftEligibilityEvidence[] {
 	if (!requirements) return [{ requirement: "registry_active", eligible: model.status === "active", actual: model.status, expected: "active" }];
 	const evidence: DriftEligibilityEvidence[] = [
 		{ requirement: "registry_active", eligible: model.status === "active", actual: model.status, expected: "active" },
@@ -272,7 +272,7 @@ export function eligibilityEvidence(requirements: PresetRequirements | undefined
 	return evidence;
 }
 
-function complianceEvidence(requirements: PresetRequirements | undefined, model: ModelDocument): DriftEligibilityEvidence[] {
+function complianceEvidence(requirements: ProjectRequirements | undefined, model: ModelDocument): DriftEligibilityEvidence[] {
 	const c = requirements?.compliance;
 	if (!c) return [];
 	const evidence: DriftEligibilityEvidence[] = [];
@@ -320,10 +320,10 @@ export async function createAlert(
 	const result = await repo.upsertDetectedAlert(input);
 	if (!result.created) return 0;
 	const alert = result.alert;
-	const href = alert.presetId
-		? `/app/workspaces/${alert.presetId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}`
-		: "/app/workspaces";
-	// The workspace owner and whoever turned drift watch on, when the org sends drift alerts in-app.
+	const href = alert.projectId
+		? `/app/projects/${alert.projectId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}`
+		: "/app/projects";
+	// The project owner and whoever turned drift watch on, when the org sends drift alerts in-app.
 	const watched = inApp
 		? await db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).findOne(
 				{ _id: alert.benchmarkId, organizationId: alert.organizationId },
@@ -331,7 +331,7 @@ export async function createAlert(
 			)
 		: null;
 	const recipients = inApp
-		? uniqueIds([...(await workspaceOwnerFor(db, alert.organizationId, alert.presetId)), watched?.driftWatch?.enabledBy])
+		? uniqueIds([...(await projectOwnerFor(db, alert.organizationId, alert.projectId)), watched?.driftWatch?.enabledBy])
 		: [];
 	await new NotificationService(db, alert.organizationId).publish({
 		eventType: "drift.alert.created",
@@ -340,7 +340,7 @@ export async function createAlert(
 		href,
 		severity: alert.severity,
 		recipients,
-		data: { alertId: alert._id.toString(), benchmarkId: alert.benchmarkId.toString(), presetId: alert.presetId?.toString() },
+		data: { alertId: alert._id.toString(), benchmarkId: alert.benchmarkId.toString(), projectId: alert.projectId?.toString() },
 	});
 	await new AuditLogRepository(db).log(createAuditEntry({
 		organizationId: alert.organizationId,

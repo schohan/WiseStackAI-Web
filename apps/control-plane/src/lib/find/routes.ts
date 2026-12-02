@@ -1,146 +1,145 @@
-/** Route builders for scenario workspaces — single source for hrefs. */
+/** Route builders for projects — single source for hrefs. */
 
 import {
-	normalizeWorkspaceListFilter,
-	type LegacyWorkspaceListFilter,
-	type WorkspaceListFilter,
-} from "./workspace-stats";
+	normalizeProjectListFilter,
+	type LegacyProjectListFilter,
+	type ProjectListFilter,
+} from "./project-stats";
 
-export type FindHubTab = "workspaces" | "catalog";
+export type FindHubTab = "projects" | "catalog";
 
 /** Stages of the model-selection journey, in order. Overview sits before them. */
-export const WORKSPACE_STAGES = ["overview", "prompt", "shortlist", "benchmark", "decide", "monitor"] as const;
-export type WorkspaceStage = (typeof WORKSPACE_STAGES)[number];
+export const PROJECT_STAGES = ["overview", "prompt", "shortlist", "benchmark", "decide", "monitor"] as const;
+export type ProjectStage = (typeof PROJECT_STAGES)[number];
 
-/** Sections inside a single workspace: the stages plus settings. */
-export type WorkspaceDetailTab = WorkspaceStage | "settings";
+/** Sections inside a single project: the stages plus settings. */
+export type ProjectDetailTab = ProjectStage | "settings" | "datasets";
 
 export const FIND_ROUTES = {
-	hub: "/app/workspaces",
-	new: "/app/workspaces/new",
-	/** Top-level reusable datasets. */
-	datasets: "/app/datasets",
-	/** Organization prompt library. */
-	prompts: "/app/prompts",
-	hubWithFilter: (filter?: LegacyWorkspaceListFilter) => {
-		const normalized = normalizeWorkspaceListFilter(filter);
+	hub: "/app/projects",
+	new: "/app/projects/new",
+	hubWithFilter: (filter?: LegacyProjectListFilter) => {
+		const normalized = normalizeProjectListFilter(filter);
 		if (normalized === "archived") {
 			const params = new URLSearchParams({ filter: "archived" });
-			return `/app/workspaces?${params.toString()}`;
+			return `/app/projects?${params.toString()}`;
 		}
-		return "/app/workspaces";
+		return "/app/projects";
 	},
-	/** Deep-link to a specific workspace selected on the master-detail hub. */
-	hubWorkspace: (
-		workspaceId: string,
-		filter?: LegacyWorkspaceListFilter,
-		tab?: WorkspaceDetailTab,
+	/** Deep-link to a specific project selected on the master-detail hub. */
+	hubProject: (
+		projectId: string,
+		filter?: LegacyProjectListFilter,
+		tab?: ProjectDetailTab,
 	) => {
-		const params = new URLSearchParams({ workspace: workspaceId });
-		const normalized = normalizeWorkspaceListFilter(filter);
+		const params = new URLSearchParams({ project: projectId });
+		const normalized = normalizeProjectListFilter(filter);
 		if (normalized === "archived") params.set("filter", "archived");
 		if (tab && tab !== "overview") params.set("tab", tab);
-		return `/app/workspaces?${params.toString()}`;
+		return `/app/projects?${params.toString()}`;
 	},
-	/** @deprecated Prefer `new` or `hubWithFilter`. Maps catalog → new, workspaces → hub. */
-	hubTab: (tab: FindHubTab, options?: { filter?: LegacyWorkspaceListFilter }) => {
+	/** @deprecated Prefer `new` or `hubWithFilter`. Maps catalog → new, projects → hub. */
+	hubTab: (tab: FindHubTab, options?: { filter?: LegacyProjectListFilter }) => {
 		if (tab === "catalog") {
 			return FIND_ROUTES.new;
 		}
 		return FIND_ROUTES.hubWithFilter(options?.filter);
 	},
-	workspace: (workspaceId: string) => `/app/workspaces/${workspaceId}`,
-	workspaceOverview: (workspaceId: string) => `/app/workspaces/${workspaceId}`,
-	workspaceDetailTab: (workspaceId: string, tab: WorkspaceDetailTab) => {
-		if (tab === "settings") return `/app/workspaces/${workspaceId}/settings`;
-		return FIND_ROUTES.workspaceStage(workspaceId, tab);
+	project: (projectId: string) => `/app/projects/${projectId}`,
+	projectOverview: (projectId: string) => `/app/projects/${projectId}`,
+	projectDetailTab: (projectId: string, tab: ProjectDetailTab) => {
+		if (tab === "settings") return `/app/projects/${projectId}/settings`;
+		if (tab === "datasets") return `/app/projects/${projectId}/datasets`;
+		return FIND_ROUTES.projectStage(projectId, tab);
 	},
-	/** A stage page. Overview is the workspace home. */
-	workspaceStage: (workspaceId: string, stage: WorkspaceStage) =>
-		stage === "overview" ? `/app/workspaces/${workspaceId}` : `/app/workspaces/${workspaceId}/${stage}`,
-	workspacePrompt: (workspaceId: string) => `/app/workspaces/${workspaceId}/prompt`,
-	workspaceDecide: (workspaceId: string) => `/app/workspaces/${workspaceId}/decide`,
-	workspaceMonitor: (workspaceId: string) => `/app/workspaces/${workspaceId}/monitor`,
-	/** Benchmark stage: the workspace's benchmark list. */
-	workspaceBenchmarks: (workspaceId: string) =>
-		`/app/workspaces/${workspaceId}/benchmark`,
-	/** Shortlist stage: the workspace's Quick Compares. */
-	workspaceQuickCompare: (workspaceId: string) =>
-		`/app/workspaces/${workspaceId}/shortlist`,
-	workspaceQuickCompareNew: (workspaceId: string, query?: Record<string, string>) => {
-		const base = `/app/workspaces/${workspaceId}/shortlist/new`;
+	/** A stage page. Overview is the project home. */
+	projectStage: (projectId: string, stage: ProjectStage) =>
+		stage === "overview" ? `/app/projects/${projectId}` : `/app/projects/${projectId}/${stage}`,
+	projectPrompt: (projectId: string) => `/app/projects/${projectId}/prompt`,
+	projectDecide: (projectId: string) => `/app/projects/${projectId}/decide`,
+	projectMonitor: (projectId: string) => `/app/projects/${projectId}/monitor`,
+	/** Benchmark stage: the project's benchmark list. */
+	projectBenchmarks: (projectId: string) =>
+		`/app/projects/${projectId}/benchmark`,
+	/** Shortlist stage: the project's Quick Compares. */
+	projectQuickCompare: (projectId: string) =>
+		`/app/projects/${projectId}/shortlist`,
+	projectQuickCompareNew: (projectId: string, query?: Record<string, string>) => {
+		const base = `/app/projects/${projectId}/shortlist/new`;
 		if (!query || Object.keys(query).length === 0) return base;
 		return `${base}?${new URLSearchParams(query).toString()}`;
 	},
-	workspaceQuickCompareDetail: (workspaceId: string, trialId: string) =>
-		`/app/workspaces/${workspaceId}/shortlist/${trialId}`,
-	promptNew: (query?: Record<string, string>) => {
-		const base = "/app/prompts/new";
+	projectQuickCompareDetail: (projectId: string, trialId: string) =>
+		`/app/projects/${projectId}/shortlist/${trialId}`,
+	/** The project's datasets. Datasets belong to one project. */
+	projectDatasets: (projectId: string, query?: Record<string, string>) => {
+		const base = `/app/projects/${projectId}/datasets`;
 		if (!query || Object.keys(query).length === 0) return base;
 		return `${base}?${new URLSearchParams(query).toString()}`;
 	},
-	prompt: (promptId: string) => `/app/prompts/${promptId}`,
-	/** Library filtered to prompts saved from this workspace. */
-	promptsForWorkspace: (workspaceId: string) =>
-		`/app/prompts?workspace=${encodeURIComponent(workspaceId)}`,
-	workspaceBenchmarkNew: (workspaceId: string, query?: Record<string, string>) => {
-		const base = `/app/workspaces/${workspaceId}/benchmark/new`;
+	/** New prompt in a project. `returnTo` brings the user back to the flow that opened it. */
+	promptNew: (projectId: string, query?: Record<string, string>) => {
+		const base = `/app/projects/${projectId}/prompts/new`;
 		if (!query || Object.keys(query).length === 0) return base;
 		return `${base}?${new URLSearchParams(query).toString()}`;
 	},
-	workspaceBenchmarkResults: (workspaceId: string, benchmarkId: string) =>
-		`/app/workspaces/${workspaceId}/benchmark/${benchmarkId}`,
+	prompt: (projectId: string, promptId: string) => `/app/projects/${projectId}/prompts/${promptId}`,
+	projectBenchmarkNew: (projectId: string, query?: Record<string, string>) => {
+		const base = `/app/projects/${projectId}/benchmark/new`;
+		if (!query || Object.keys(query).length === 0) return base;
+		return `${base}?${new URLSearchParams(query).toString()}`;
+	},
+	projectBenchmarkResults: (projectId: string, benchmarkId: string) =>
+		`/app/projects/${projectId}/benchmark/${benchmarkId}`,
 	/** Benchmark definition detail (job status hub). */
-	workspaceBenchmarkDetail: (workspaceId: string, definitionId: string) =>
-		`/app/workspaces/${workspaceId}/benchmark/${definitionId}`,
-	workspaceBenchmarkRunResults: (
-		workspaceId: string,
+	projectBenchmarkDetail: (projectId: string, definitionId: string) =>
+		`/app/projects/${projectId}/benchmark/${definitionId}`,
+	projectBenchmarkRunResults: (
+		projectId: string,
 		definitionId: string,
 		runId: string,
 	) =>
-		`/app/workspaces/${workspaceId}/benchmark/${definitionId}/runs/${runId}`,
-	workspaceSettings: (workspaceId: string) => `/app/workspaces/${workspaceId}/settings`,
-	benchmarkResults: (benchmarkId: string, workspaceId?: string) => {
-		if (workspaceId) {
-			return FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmarkId);
+		`/app/projects/${projectId}/benchmark/${definitionId}/runs/${runId}`,
+	projectSettings: (projectId: string) => `/app/projects/${projectId}/settings`,
+	benchmarkResults: (benchmarkId: string, projectId?: string) => {
+		if (projectId) {
+			return FIND_ROUTES.projectBenchmarkResults(projectId, benchmarkId);
 		}
 		return `/app/benchmarks/${benchmarkId}`;
 	},
 } as const;
 
-export function isWorkspacesPath(pathname: string): boolean {
+export function isProjectsPath(pathname: string): boolean {
 	return (
-		pathname === "/app/workspaces" ||
-		pathname.startsWith("/app/workspaces/") ||
+		pathname === "/app/projects" ||
+		pathname.startsWith("/app/projects/") ||
 		pathname.startsWith("/app/benchmarks/") ||
 		pathname === "/app/find" ||
 		pathname.startsWith("/app/find/")
 	);
 }
 
-/** @deprecated Use `isWorkspacesPath`. */
+/** @deprecated Use `isProjectsPath`. */
 export function isFindModelsPath(pathname: string): boolean {
-	return isWorkspacesPath(pathname);
+	return isProjectsPath(pathname);
 }
 
-/** Top-level datasets path matcher (own sidebar entry). */
-export function isDatasetsPath(pathname: string): boolean {
-	return pathname === "/app/datasets" || pathname.startsWith("/app/datasets/");
-}
-
-/** Which workspace stage (or settings) a path belongs to. */
-export function workspaceSectionFromPath(pathname: string): WorkspaceDetailTab {
+/** Which project stage (or settings) a path belongs to. */
+export function projectSectionFromPath(pathname: string): ProjectDetailTab {
 	const path = pathname.split("?")[0].replace(/\/+$/, "") || "/";
-	const segment = path.match(/^\/app\/workspaces\/[^/]+\/([^/]+)/)?.[1];
+	const segment = path.match(/^\/app\/projects\/[^/]+\/([^/]+)/)?.[1];
 	if (segment === "settings") return "settings";
-	if (segment && (WORKSPACE_STAGES as readonly string[]).includes(segment)) {
-		return segment as WorkspaceStage;
+	if (segment === "datasets") return "datasets";
+	// Prompt editor pages sit under the Prompt stage.
+	if (segment === "prompts") return "prompt";
+	if (segment && (PROJECT_STAGES as readonly string[]).includes(segment)) {
+		return segment as ProjectStage;
 	}
 	return "overview";
 }
 
-/** Open benchmark, open Quick Compare, or a stage list inside a workspace path. */
-export function workspaceTargetFromPath(pathname: string): {
+/** Open benchmark, open Quick Compare, or a stage list inside a project path. */
+export function projectTargetFromPath(pathname: string): {
 	benchmarkId?: string;
 	matchId?: string;
 	library?: "benchmark" | "shortlist";
@@ -163,40 +162,28 @@ export function workspaceTargetFromPath(pathname: string): {
 }
 
 /**
- * Benchmarks always live inside a workspace. With a workspace id this points at
- * the workspace's benchmarks tab; without one it falls back to the workspace hub.
+ * Benchmarks always live inside a project. With a project id this points at
+ * the project's benchmarks tab; without one it falls back to the project hub.
  */
-export function benchmarksHref(workspaceId?: string): string {
-	if (workspaceId) return FIND_ROUTES.workspaceBenchmarks(workspaceId);
+export function benchmarksHref(projectId?: string): string {
+	if (projectId) return FIND_ROUTES.projectBenchmarks(projectId);
 	return FIND_ROUTES.hub;
 }
 
-/** Saved prompts live at the top level, beside datasets and model collections. */
-export function isPromptsPath(pathname: string): boolean {
-	return pathname === "/app/prompts" || pathname.startsWith("/app/prompts/");
-}
-
-/** Datasets live at the top level. `returnTo` brings the user back to a workspace flow. */
-export function datasetsHref(returnTo?: string): string {
-	if (!returnTo) return FIND_ROUTES.datasets;
-	const params = new URLSearchParams({ returnTo });
-	return `${FIND_ROUTES.datasets}?${params.toString()}`;
-}
-
 /** Start a new benchmark (details → scenario → models → dataset → run). */
-export function startBenchmarkHref(workspaceId: string, query?: Record<string, string>): string {
-	return FIND_ROUTES.workspaceBenchmarkNew(workspaceId, query);
+export function startBenchmarkHref(projectId: string, query?: Record<string, string>): string {
+	return FIND_ROUTES.projectBenchmarkNew(projectId, query);
 }
 
 /** Resume draft/in-progress benchmark in the step-by-step wizard. */
 export function resumeBenchmarkCandidatesHref(
-	workspaceId: string,
+	projectId: string,
 	benchmarkId: string,
 ): string {
-	return FIND_ROUTES.workspaceBenchmarkNew(workspaceId, { benchmarkId });
+	return FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId });
 }
 
-/** Map legacy `/app/find` URLs to `/app/workspaces`. */
+/** Map legacy `/app/find` URLs to `/app/projects`. */
 export function migrateFindPath(pathname: string, search = ""): string | null {
 	if (pathname === "/app/find" || pathname === "/app/find/") {
 		const params = new URLSearchParams(search);
@@ -213,9 +200,9 @@ export function migrateFindPath(pathname: string, search = ""): string | null {
 		return qs ? `${FIND_ROUTES.hub}?${qs}` : FIND_ROUTES.hub;
 	}
 	if (pathname.startsWith("/app/find/")) {
-		return pathname.replace(/^\/app\/find/, "/app/workspaces") + search;
+		return pathname.replace(/^\/app\/find/, "/app/projects") + search;
 	}
 	return null;
 }
 
-export type { WorkspaceListFilter };
+export type { ProjectListFilter };

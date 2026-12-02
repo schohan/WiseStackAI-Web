@@ -3,13 +3,12 @@ import { buildPlanUsageItems } from "./plan-usage.js";
 import { resolveEffectiveLimits, TIER_LIMITS } from "./billing.schema.js";
 
 describe("buildPlanUsageItems", () => {
-  it("marks workspace limit at capacity", () => {
+  it("marks project limit at capacity", () => {
     const limits = TIER_LIMITS.free;
     const items = buildPlanUsageItems(limits, {
       maxSeats: 1,
       maxTeams: 1,
-      maxProjectsPerTeam: 0,
-      maxWorkspaces: 1,
+      maxProjects: 1,
       maxGoldenDatasets: 0,
       maxDatasetStorageMb: 0,
       maxBenchmarksPerMonth: 2,
@@ -17,23 +16,22 @@ describe("buildPlanUsageItems", () => {
       maxMonitoredEvals: 0,
     });
 
-    const workspaces = items.find((i) => i.key === "maxWorkspaces");
-    expect(workspaces?.atLimit).toBe(true);
-    expect(workspaces?.percentUsed).toBe(100);
+    const projects = items.find((i) => i.key === "maxProjects");
+    expect(projects?.atLimit).toBe(true);
+    expect(projects?.percentUsed).toBe(100);
   });
 
   it("fills missing keys from tier when stored limits are partial", () => {
     const partial = resolveEffectiveLimits("free", {
       maxSeats: 5,
     } as Parameters<typeof resolveEffectiveLimits>[1]);
-    expect(partial.maxWorkspaces).toBe(1);
+    expect(partial.maxProjects).toBe(1);
     expect(partial.maxTeams).toBe(-1);
 
     const items = buildPlanUsageItems(TIER_LIMITS.free, {
       maxSeats: 2,
       maxTeams: 1,
-      maxProjectsPerTeam: 0,
-      maxWorkspaces: 1,
+      maxProjects: 1,
       maxGoldenDatasets: 0,
       maxDatasetStorageMb: 0,
       maxBenchmarksPerMonth: 0,
@@ -50,8 +48,7 @@ describe("buildPlanUsageItems", () => {
     const items = buildPlanUsageItems(limits, {
       maxSeats: 5,
       maxTeams: 2,
-      maxProjectsPerTeam: 0,
-      maxWorkspaces: 4,
+      maxProjects: 4,
       maxGoldenDatasets: 3,
       maxDatasetStorageMb: 10,
       maxBenchmarksPerMonth: 10,
@@ -59,8 +56,8 @@ describe("buildPlanUsageItems", () => {
       maxMonitoredEvals: 0,
     });
 
-    const workspaces = items.find((i) => i.key === "maxWorkspaces");
-    expect(workspaces?.limit).toBe(5);
-    expect(workspaces?.atLimit).toBe(false);
+    const projects = items.find((i) => i.key === "maxProjects");
+    expect(projects?.limit).toBe(5);
+    expect(projects?.atLimit).toBe(false);
   });
 });

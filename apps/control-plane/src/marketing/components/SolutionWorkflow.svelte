@@ -6,14 +6,14 @@
       details: ["Filter by task and capability", "Review model details and provider metadata", "Save models to a collection"],
     },
     {
-      title: "Build a Workspace Shortlist",
+      title: "Build a Project Shortlist",
       description: "Group candidates, prompts, datasets, and evaluation decisions around one use case.",
-      details: ["Add candidate models", "Save reusable prompts", "Organize related work in one workspace"],
+      details: ["Add candidate models", "Save reusable prompts", "Organize related work in one project"],
     },
     {
       title: "Compare Prompt Responses",
       description: "When Quick Compare is enabled, send the same prompt to selected models and record a winner.",
-      details: ["Choose a scoring category or selected models", "Compare responses and judgments", "Save the winner to the workspace shortlist"],
+      details: ["Choose a scoring category or selected models", "Compare responses and judgments", "Save the winner to the project shortlist"],
     },
     {
       title: "Run a Dataset Evaluation",
@@ -23,7 +23,7 @@
     {
       title: "Record a Model Decision",
       description: "Review the results, choose a model, and record why you chose it in the evaluation.",
-      details: ["Review model results and individual cases", "Export results as CSV or JSON", "See selection history in the workspace"],
+      details: ["Review model results and individual cases", "Export results as CSV or JSON", "See selection history in the project"],
     },
     {
       title: "Watch for Model Drift",

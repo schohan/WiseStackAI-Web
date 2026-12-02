@@ -6,11 +6,11 @@ import {
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
-import { PresetService } from "../../../../modules/presets/preset.service";
+import { ProjectService } from "../../../../modules/projects/project.service";
 import {
-  PRESETS_COLLECTION,
-  type PresetDocument,
-} from "../../../../modules/presets/preset.schema";
+  PROJECTS_COLLECTION,
+  type ProjectDocument,
+} from "../../../../modules/projects/project.schema";
 import type { Recommendation } from "../../../../modules/recommendation-engine/recommendation.schema";
 import { CostGuardrailService } from "./cost-guardrail.service";
 import type { CostGuardrailPolicyDocument } from "./cost-guardrail.schema";
@@ -22,12 +22,12 @@ import type {
 import { WorkloadProfileService } from "./workload-profile.service";
 import { requireFinOpsPlanning } from "./finops-access";
 
-export interface PortfolioWorkspace {
-  workspaceId: string;
-  workspaceName: string;
+export interface PortfolioProject {
+  projectId: string;
+  projectName: string;
   teamId: string | null;
   teamName: string | null;
-  /** Who answers for the workspace; email when no name is set. */
+  /** Who answers for the project; email when no name is set. */
   owner: { userId: string; label: string | null } | null;
   taskType: string;
   approvedModel: {
@@ -71,41 +71,41 @@ interface SerializedGuardrail {
 export interface ConsolidationSignal {
   kind: "shared_approved_model" | "similar_requirements";
   key: string;
-  workspaceIds: string[];
-  workspaceNames: string[];
+  projectIds: string[];
+  projectNames: string[];
   message: string;
   disclaimer: string;
 }
 
 export function buildConsolidationSignals(
-  workspaces: PortfolioWorkspace[],
+  projects: PortfolioProject[],
 ): ConsolidationSignal[] {
   const signals: ConsolidationSignal[] = [];
   const byApprovedModel = groupBy(
-    workspaces.filter((workspace) => workspace.approvedModel),
-    (workspace) => workspace.approvedModel!.modelId,
+    projects.filter((project) => project.approvedModel),
+    (project) => project.approvedModel!.modelId,
   );
   for (const [modelId, group] of byApprovedModel) {
     if (group.length < 2) continue;
     signals.push({
       kind: "shared_approved_model",
       key: modelId,
-      workspaceIds: group.map((workspace) => workspace.workspaceId),
-      workspaceNames: group.map((workspace) => workspace.workspaceName),
-      message: `${group.length} workspaces use ${group[0].approvedModel!.modelName}; review shared benchmark and operational patterns.`,
+      projectIds: group.map((project) => project.projectId),
+      projectNames: group.map((project) => project.projectName),
+      message: `${group.length} projects use ${group[0].approvedModel!.modelName}; review shared benchmark and operational patterns.`,
       disclaimer:
         "This is an overlap signal only. Provider volume discounts and negotiated rates are not assumed.",
     });
   }
-  const byTask = groupBy(workspaces, (workspace) => workspace.taskType || "other");
+  const byTask = groupBy(projects, (project) => project.taskType || "other");
   for (const [taskType, group] of byTask) {
     if (group.length < 2) continue;
     signals.push({
       kind: "similar_requirements",
       key: taskType,
-      workspaceIds: group.map((workspace) => workspace.workspaceId),
-      workspaceNames: group.map((workspace) => workspace.workspaceName),
-      message: `${group.length} ${taskType} workspaces may be candidates for shared model validation or consolidation.`,
+      projectIds: group.map((project) => project.projectId),
+      projectNames: group.map((project) => project.projectName),
+      message: `${group.length} ${taskType} projects may be candidates for shared model validation or consolidation.`,
       disclaimer:
         "Potential consolidation is based on requirement overlap; savings are not claimed and provider discounts are not assumed.",
     });
@@ -124,28 +124,27 @@ export class PortfolioPlanningService {
       projectedMonthlyCostUsd: number;
       projectedAnnualCostUsd: number;
       observedTestRunCostUsd: number;
-      projectedWorkspaceCount: number;
+      projectedProjectCount: number;
       projectionUnavailableCount: number;
     };
     wiseStackCredits: {
       kind: "platform_credits";
       platformCredits: number;
     };
-    workspaces: PortfolioWorkspace[];
+    projects: PortfolioProject[];
     consolidationSignals: ConsolidationSignal[];
   }> {
     await requireFinOpsPlanning(this.db, this.orgId);
-    const presets = await this.db
-      .collection<PresetDocument>(PRESETS_COLLECTION)
+    const projectDocs = await this.db
+      .collection<ProjectDocument>(PROJECTS_COLLECTION)
       .find({
         organizationId: this.orgId,
-        presetKind: "workspace",
         status: { $ne: "archived" },
       })
       .sort({ name: 1 })
       .toArray();
-    const teamIds = presets
-      .map((preset) => preset.teamId)
+    const teamIds = projectDocs
+      .map((project) => project.teamId)
       .filter((id): id is ObjectId => id instanceof ObjectId);
     const teams = await this.db
       .collection<{ _id: ObjectId; name: string }>("teams")
@@ -155,17 +154,17 @@ export class PortfolioPlanningService {
       teams.map((team) => [team._id.toString(), team.name]),
     );
 
-    const workspaces = await Promise.all(
-      presets.map((preset) => this.buildWorkspace(preset, teamNames)),
+    const projects = await Promise.all(
+      projectDocs.map((project) => this.buildProject(project, teamNames)),
     );
-    const projected = workspaces
-      .map((workspace) => workspace.projectedEconomics)
+    const projected = projects
+      .map((project) => project.projectedEconomics)
       .filter(
         (cost): cost is ProjectedCost =>
           cost?.projectedMonthlyCostUsd != null,
       );
-    const observed = workspaces
-      .map((workspace) => workspace.observedTestRunEconomics)
+    const observed = projects
+      .map((project) => project.observedTestRunEconomics)
       .filter((cost) => cost != null);
     const platformCredits = await new BillingService(
       this.db,
@@ -192,20 +191,20 @@ export class PortfolioPlanningService {
             0,
           ),
         ),
-        projectedWorkspaceCount: projected.length,
-        projectionUnavailableCount: workspaces.length - projected.length,
+        projectedProjectCount: projected.length,
+        projectionUnavailableCount: projects.length - projected.length,
       },
       wiseStackCredits: {
         kind: "platform_credits",
         platformCredits,
       },
-      workspaces,
-      consolidationSignals: buildConsolidationSignals(workspaces),
+      projects,
+      consolidationSignals: buildConsolidationSignals(projects),
     };
   }
 
-  private async ownerOf(preset: PresetDocument): Promise<PortfolioWorkspace["owner"]> {
-    const ownerId = preset.ownerId ?? preset.createdBy;
+  private async ownerOf(project: ProjectDocument): Promise<PortfolioProject["owner"]> {
+    const ownerId = project.ownerId ?? project.createdBy;
     if (!ownerId) return null;
     const user = await this.db
       .collection<{ _id: ObjectId; name?: string; email?: string }>(AUTH_COLLECTIONS.users)
@@ -213,21 +212,21 @@ export class PortfolioPlanningService {
     return { userId: ownerId.toString(), label: user?.name?.trim() || user?.email?.trim() || null };
   }
 
-  private async buildWorkspace(
-    preset: PresetDocument,
+  private async buildProject(
+    project: ProjectDocument,
     teamNames: Map<string, string>,
-  ): Promise<PortfolioWorkspace> {
-    const workspaceId = preset._id.toString();
-    const teamId = preset.teamId?.toString();
+  ): Promise<PortfolioProject> {
+    const projectId = project._id.toString();
+    const teamId = project.teamId?.toString();
     const [benchmark, profile, guardrail] = await Promise.all([
-      this.latestApprovedModel(preset._id),
+      this.latestApprovedModel(project._id),
       new WorkloadProfileService(this.db, this.orgId).getEffective({
         teamId,
-        workspaceId,
+        projectId,
       }),
       new CostGuardrailService(this.db, this.orgId).getEffective({
         teamId,
-        workspaceId,
+        projectId,
       }),
     ]);
     const modelId = benchmark?.approvedModel?.modelId;
@@ -251,19 +250,19 @@ export class PortfolioPlanningService {
           )
         : null;
     const alternatives = await this.getAlternatives(
-      preset,
+      project,
       profile,
       modelId,
       projection?.projectedMonthlyCostUsd ?? null,
     );
 
     return {
-      workspaceId,
-      workspaceName: preset.name,
+      projectId,
+      projectName: project.name,
       teamId: teamId ?? null,
       teamName: teamId ? (teamNames.get(teamId) ?? null) : null,
-      owner: await this.ownerOf(preset),
-      taskType: preset.requirements.taskType,
+      owner: await this.ownerOf(project),
+      taskType: project.requirements.taskType,
       approvedModel:
         benchmark?.approvedModel && model
           ? {
@@ -292,12 +291,12 @@ export class PortfolioPlanningService {
   }
 
   private async latestApprovedModel(
-    workspaceId: ObjectId,
+    projectId: ObjectId,
   ): Promise<BenchmarkDocument | null> {
     return this.db.collection<BenchmarkDocument>("benchmarks").findOne(
       {
         organizationId: this.orgId,
-        presetId: workspaceId,
+        projectId: projectId,
         approvedModel: { $exists: true },
       },
       { sort: { updatedAt: -1 } },
@@ -319,16 +318,16 @@ export class PortfolioPlanningService {
   }
 
   private async getAlternatives(
-    preset: PresetDocument,
+    project: ProjectDocument,
     profile: WorkloadProfileDocument | null,
     approvedModelId: string | undefined,
     approvedModelMonthly: number | null,
-  ): Promise<PortfolioWorkspace["optimizationAlternatives"]> {
+  ): Promise<PortfolioProject["optimizationAlternatives"]> {
     if (!profile) return [];
-    const matches = await new PresetService(
+    const matches = await new ProjectService(
       this.db,
       this.orgId,
-    ).matchPresetToModels(preset._id);
+    ).matchProjectToModels(project._id);
     return matches
       .filter(
         (match) =>
@@ -364,7 +363,7 @@ export class PortfolioPlanningService {
       .filter(
         (
           alternative,
-        ): alternative is PortfolioWorkspace["optimizationAlternatives"][number] =>
+        ): alternative is PortfolioProject["optimizationAlternatives"][number] =>
           alternative != null,
       )
       .sort(
@@ -377,7 +376,7 @@ export class PortfolioPlanningService {
 
 function serializeProfile(
   profile: WorkloadProfileDocument | null,
-): PortfolioWorkspace["workloadProfile"] {
+): PortfolioProject["workloadProfile"] {
   return profile
     ? {
         id: profile._id.toString(),

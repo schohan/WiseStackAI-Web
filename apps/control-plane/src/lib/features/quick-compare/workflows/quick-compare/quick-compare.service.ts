@@ -278,12 +278,12 @@ export class QuickCompareService {
     };
   }
 
-  async listByPreset(
-    presetId: ObjectId,
+  async listByProject(
+    projectId: ObjectId,
     options?: { archived?: boolean },
   ): Promise<QuickCompareDocument[]> {
     await this.assertEnabled();
-    return this.repo.findByPreset(presetId, options);
+    return this.repo.findByProject(projectId, options);
   }
 
   async getQuickCompare(trialId: ObjectId, ctx?: QuickCompareContext): Promise<QuickCompareDocument> {
@@ -319,11 +319,11 @@ export class QuickCompareService {
         canManageOrg: ctx.canManageOrg === true,
         headers: ctx.headers,
       },
-      { version: input.promptTemplateVersion, variables: input.promptVariables },
+      { version: input.promptTemplateVersion, variables: input.promptVariables, projectId: input.projectId },
     );
 
-    if (!ObjectId.isValid(input.presetId)) {
-      throw new QuickCompareInvalidStateError("presetId is invalid");
+    if (!ObjectId.isValid(input.projectId)) {
+      throw new QuickCompareInvalidStateError("projectId is invalid");
     }
 
     const resolvedModels = await this.resolveSnapshotModels(input);
@@ -338,8 +338,7 @@ export class QuickCompareService {
         input.teamId && input.teamId.trim() !== ""
           ? new ObjectId(input.teamId)
           : null,
-      projectId: input.projectId ? new ObjectId(input.projectId) : undefined,
-      presetId: new ObjectId(input.presetId),
+      projectId: new ObjectId(input.projectId),
       createdBy: ctx.actorId,
       categoryId: input.categoryId,
       providerSlugs: input.providerSlugs?.length ? input.providerSlugs : undefined,
@@ -420,12 +419,12 @@ export class QuickCompareService {
   }
 
   /**
-   * Save a workspace copy of an example match, including its saved outputs.
+   * Save a project copy of an example match, including its saved outputs.
    * Does not call a model or charge credits. A later rerun is a new attempt.
    */
   async recordExampleCopy(
     input: {
-      presetId: string;
+      projectId: string;
       teamId?: string | null;
       categoryId: string;
       prompt: string;
@@ -445,8 +444,8 @@ export class QuickCompareService {
     if (!prompt) {
       throw new QuickCompareInvalidStateError("prompt is required");
     }
-    if (!ObjectId.isValid(input.presetId)) {
-      throw new QuickCompareInvalidStateError("presetId is invalid");
+    if (!ObjectId.isValid(input.projectId)) {
+      throw new QuickCompareInvalidStateError("projectId is invalid");
     }
 
     const models = input.models.length
@@ -467,7 +466,7 @@ export class QuickCompareService {
         input.teamId && input.teamId.trim() !== ""
           ? new ObjectId(input.teamId)
           : null,
-      presetId: new ObjectId(input.presetId),
+      projectId: new ObjectId(input.projectId),
       createdBy: ctx.actorId,
       categoryId: input.categoryId,
       prompt,
@@ -828,7 +827,7 @@ export class QuickCompareService {
     }
     const profile = await new WorkloadProfileService(this.db, this.orgId).getEffective({
       teamId: input.teamId ?? undefined,
-      workspaceId: input.presetId,
+      projectId: input.projectId,
     });
     if (!profile) {
       if (input.workloadProfile) {
@@ -863,7 +862,7 @@ export class QuickCompareService {
       const workloadService = new WorkloadProfileService(this.db, this.orgId);
       const profile = await workloadService.getEffective({
         teamId: trial.teamId?.toString(),
-        workspaceId: trial.presetId.toString(),
+        projectId: trial.projectId.toString(),
       });
       if (
         profile &&
@@ -1010,7 +1009,7 @@ export class QuickCompareService {
         resourceId: trialId,
         before: {
           status: trial.status,
-          presetId: trial.presetId.toString(),
+          projectId: trial.projectId.toString(),
         },
         after: null,
         headers: ctx.headers,
@@ -1222,16 +1221,16 @@ export class QuickCompareService {
       if (!benchmark) {
         throw new QuickCompareInvalidStateError("Benchmark not found");
       }
-      if (benchmark.presetId?.toString() !== trial.presetId.toString()) {
+      if (benchmark.projectId?.toString() !== trial.projectId.toString()) {
         throw new QuickCompareInvalidStateError(
-          "Benchmark does not belong to this workspace",
+          "Benchmark does not belong to this project",
         );
       }
       return benchmark;
     }
 
-    const definitions = await this.evalRepo.findDefinitionsByPreset(
-      trial.presetId,
+    const definitions = await this.evalRepo.findDefinitionsByProject(
+      trial.projectId,
       "draft",
     );
     return definitions[0] ?? null;
@@ -1446,8 +1445,7 @@ export class QuickCompareService {
       attribution: {
         activityId: trial._id.toString(),
         teamId: trial.teamId,
-        projectId: trial.projectId ?? null,
-        workspaceId: trial.presetId,
+        projectId: trial.projectId,
         createdBy: actorId,
         ...(lines.length > 0 ? { models: lines } : {}),
       },

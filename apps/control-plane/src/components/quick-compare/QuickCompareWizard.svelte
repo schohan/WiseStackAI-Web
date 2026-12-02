@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from "svelte";
 	import { z } from "zod";
-	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
-	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
+	import FindModelsProjectLayout from "../find/FindModelsProjectLayout.svelte";
+	import ProjectTabPanel from "../find/ProjectTabPanel.svelte";
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
 	import CaseFileInput, { type AttachedFile } from "../datasets/CaseFileInput.svelte";
 	import { modelReadsImages } from "../../lib/model-image-input";
@@ -10,9 +10,9 @@
 	import QuickComparePromptSelect from "./QuickComparePromptSelect.svelte";
 	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 	import { quickComparePromptDraftKey } from "../../lib/find/quick-compare-prompt-return";
-	import { FIND_ROUTES, type PresetMatchResult, type ScenarioWorkspace } from "../../lib/find";
-	import { fetchWorkspace } from "../../lib/find/workspace-api";
-	import { createWorkspaceCreationDraft } from "../../lib/find/workspace-creation-draft";
+	import { FIND_ROUTES, type ProjectMatchResult, type Project } from "../../lib/find";
+	import { fetchProject } from "../../lib/find/project-api";
+	import { createProjectCreationDraft } from "../../lib/find/project-creation-draft";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
@@ -26,7 +26,7 @@
 	interface Props {
 		userId: string;
 		orgId: string;
-		workspaceId: string;
+		projectId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		canRunQuickCompare?: boolean;
@@ -35,13 +35,13 @@
 	let {
 		userId,
 		orgId,
-		workspaceId,
+		projectId,
 		activeTeamId,
 		activeTeamName,
 		canRunQuickCompare = false,
 	}: Props = $props();
 
-	let workspace = $state<ScenarioWorkspace | null>(null);
+	let project = $state<Project | null>(null);
 	let capabilityFilters = $state<string[]>([]);
 	let prompt = $state("");
 	let matchName = $state("");
@@ -50,7 +50,7 @@
 	let attachmentNote = $state<string | null>(null);
 	let templateId = $state<string | null>(null);
 	let templateName = $state<string | null>(null);
-	/** Version the template text came from. Starts as the workspace pin. */
+	/** Version the template text came from. Starts as the project pin. */
 	let templateVersion = $state<number | null>(null);
 	let slotValues = $state<Record<string, string>>({});
 	let baseline = $state<string | null>(null);
@@ -91,8 +91,8 @@
 		extraInference: z.array(z.tuple([z.string(), z.string()])),
 		capabilityFilters: z.array(z.string()),
 	});
-	const draft = $derived(createWorkspaceCreationDraft(
-		"quick-compare", { userId, orgId, workspaceId, teamId: activeTeamId }, draftSchema,
+	const draft = $derived(createProjectCreationDraft(
+		"quick-compare", { userId, orgId, projectId, teamId: activeTeamId }, draftSchema,
 	));
 
 	let modelsPromise: Promise<void> | null = null;
@@ -105,7 +105,7 @@
 	);
 
 	const slots = $derived(templateSlots(prompt));
-	const pinned = $derived(workspace?.pinnedPrompt ?? null);
+	const pinned = $derived(project?.pinnedPrompt ?? null);
 	const usesPin = $derived(Boolean(pinned && templateId === pinned.templateId && templateVersion === pinned.version));
 
 	/** Attaching a file keeps only selected models that read images, and says what was dropped. */
@@ -121,9 +121,9 @@
 		attachmentNote = `Removed ${dropped.map((model) => model.displayName ?? model.identifier).join(", ")}: ${dropped.length === 1 ? "it can't" : "they can't"} read images.`;
 	}
 
-	async function loadWorkspace() {
-		const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
-		workspace = ws;
+	async function loadProject() {
+		const { project: ws } = await fetchProject(orgId, projectId);
+		project = ws;
 		// Start from the pinned prompt, unless a draft or an example already filled the form.
 		if (!ws.pinnedPrompt || hasEditedPrompt || templateId) return;
 		try {
@@ -180,7 +180,7 @@
 			capabilitySeed = { token: ++capabilitySeedToken, filters: saved.capabilityFilters };
 		}
 		draftReady = true;
-		void loadWorkspace().catch(() => { /* Keep editing when workspace details cannot load. */ });
+		void loadProject().catch(() => { /* Keep editing when project details cannot load. */ });
 		void ensureModels().catch(() => { /* ensureModels displays the error. */ });
 	});
 
@@ -227,7 +227,7 @@
 		selectedModelIds = next;
 	}
 
-	function handleCollectionRowsChange(rows: PresetMatchResult[]) {
+	function handleCollectionRowsChange(rows: ProjectMatchResult[]) {
 		const next = new Map(extraInferenceByCatalogId);
 		for (const row of rows) {
 			if (row.inferenceId) next.set(row.modelId, row.inferenceId);
@@ -256,14 +256,14 @@
 			return;
 		}
 		clearDraft();
-		window.location.href = FIND_ROUTES.workspaceQuickCompare(workspaceId);
+		window.location.href = FIND_ROUTES.projectQuickCompare(projectId);
 	}
 
 	function clearDraft() {
 		draftClosed = true;
 		draft.clear();
 		try {
-			sessionStorage.removeItem(quickComparePromptDraftKey(workspaceId));
+			sessionStorage.removeItem(quickComparePromptDraftKey(projectId));
 		} catch {
 			/* The saved-prompt handoff may be unavailable. */
 		}
@@ -362,7 +362,7 @@
 		error = null;
 		try {
 			const trial = await createQuickCompare(orgId, {
-				presetId: workspaceId,
+				projectId: projectId,
 				categoryId: quickCompareCategory.categoryId,
 				name: matchName.trim() || undefined,
 				prompt: slots.length > 0 ? renderPromptTemplate(prompt, variables) : prompt,
@@ -375,7 +375,7 @@
 				teamId: activeTeamId,
 			});
 			clearDraft();
-			window.location.href = FIND_ROUTES.workspaceQuickCompareDetail(workspaceId, trial._id);
+			window.location.href = FIND_ROUTES.projectQuickCompareDetail(projectId, trial._id);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to start Quick Compare";
 			submitting = false;
@@ -383,15 +383,15 @@
 	}
 </script>
 
-<FindModelsWorkspaceLayout
+<FindModelsProjectLayout
 	{orgId}
-	{workspaceId}
+	{projectId}
 	{activeTeamId}
 	{activeTeamName}
-	workspaceName={workspace?.name}
-	workspaceDescription={workspace?.description}
+	projectName={project?.name}
+	projectDescription={project?.description}
 >
-	<WorkspaceTabPanel>
+	<ProjectTabPanel>
 		<header class="page-header mb-6">
 			<div class="min-w-0 flex-1">
 				<h2 class="page-title">New Quick Compare</h2>
@@ -406,7 +406,7 @@
 		<ExampleDrawer
 			kind="model-match"
 			{orgId}
-			{workspaceId}
+			{projectId}
 			teamId={activeTeamId}
 			canRun={canRunQuickCompare}
 			open={examplesOpen}
@@ -461,13 +461,13 @@
 								></textarea>
 								{#if usesPin}
 									<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-										From the workspace's pinned prompt, {templateName} v{templateVersion}. Editing the text here records this
+										From the project's pinned prompt, {templateName} v{templateVersion}. Editing the text here records this
 										Quick Compare as edited.
 									</p>
-								{:else if workspace && !pinned}
+								{:else if project && !pinned}
 									<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-										This workspace has no pinned prompt, so this run won't be tied to a prompt version.
-										<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.workspacePrompt(workspaceId)}>Pin a prompt</a>
+										This project has no pinned prompt, so this run won't be tied to a prompt version.
+										<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectPrompt(projectId)}>Pin a prompt</a>
 									</p>
 								{/if}
 							</div>
@@ -501,7 +501,7 @@
 							<div class="mt-3">
 								<QuickComparePromptSelect
 									{orgId}
-									{workspaceId}
+									{projectId}
 									disabled={submitting}
 									text={prompt}
 									{templateId}
@@ -555,8 +555,8 @@
 									<input id="match-name" class="form-input mt-1 w-full" maxlength="100" bind:value={matchName} placeholder="e.g. Support ticket routing" />
 								</div>
 								<p class="text-sm text-slate-600 dark:text-slate-400">
-									Cost projections use the workspace’s base workload.
-									<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.workspaceSettings(workspaceId)}>Edit workload</a>
+									Cost projections use the project’s base workload.
+									<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectSettings(projectId)}>Edit workload</a>
 								</p>
 							</div>
 						</details>
@@ -591,7 +591,7 @@
 									Discard draft
 								</button>
 							{:else}
-								<a href={FIND_ROUTES.workspaceQuickCompare(workspaceId)} class="btn btn--ghost text-sm">Cancel</a>
+								<a href={FIND_ROUTES.projectQuickCompare(projectId)} class="btn btn--ghost text-sm">Cancel</a>
 							{/if}
 							{#if step === "prompt"}
 								<button type="button" class="btn btn--primary text-sm" onclick={() => void goToStep("models")}>
@@ -619,5 +619,5 @@
 				{/snippet}
 			</BenchmarkModelShortlistEditor>
 		</form>
-	</WorkspaceTabPanel>
-</FindModelsWorkspaceLayout>
+	</ProjectTabPanel>
+</FindModelsProjectLayout>

@@ -40,7 +40,7 @@ function makeOrg(overrides?: Partial<OrganizationDocument> & Record<string, unkn
     ownerId: null,
     plan: "starter",
     settings: {
-      defaultPresetConfig: {},
+      defaultProjectConfig: {},
       complianceRequirements: [],
       budgetThresholds: {},
     },
@@ -199,7 +199,7 @@ describe("organization operational settings", () => {
     const org = makeOrg({
       plan: "enterprise",
       settings: {
-        defaultPresetConfig: {},
+        defaultProjectConfig: {},
         complianceRequirements: [],
         budgetThresholds: {},
         operational: { auditLogRetentionWeeks: 10 },

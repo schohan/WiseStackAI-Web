@@ -14,7 +14,6 @@
 		maxSeats?: number;
 		maxBenchmarksPerMonth?: number;
 		maxDatasetStorageMb?: number;
-		maxProjectsPerTeam?: number;
 	}
 
 	interface BillingUsage {
@@ -519,7 +518,6 @@
 				max: billing.limits?.maxDatasetStorageMb,
 				unit: " MB",
 			},
-			{ label: "Projects per team", max: billing.limits?.maxProjectsPerTeam, unit: "" },
 		];
 		return specs
 			.filter((row) => row.used != null || row.max != null)

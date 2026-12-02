@@ -15,7 +15,7 @@ describe("registry-driven drift scanner", () => {
 		const db = getTestDb();
 		const organizationId = new ObjectId();
 		const teamId = new ObjectId();
-		const presetId = new ObjectId();
+		const projectId = new ObjectId();
 		const benchmarkId = new ObjectId();
 		const currentId = new ObjectId();
 		const challengerId = new ObjectId();
@@ -54,8 +54,8 @@ describe("registry-driven drift scanner", () => {
 			model(currentId, "Current", 0.01),
 			model(challengerId, "Challenger", 0.004),
 		]);
-		await db.collection("presets").insertOne({
-			_id: presetId,
+		await db.collection("projects").insertOne({
+			_id: projectId,
 			organizationId,
 			teamId,
 			name: "Support",
@@ -69,7 +69,7 @@ describe("registry-driven drift scanner", () => {
 			_id: benchmarkId,
 			organizationId,
 			teamId,
-			presetId,
+			projectId,
 			name: "Support benchmark",
 			status: "completed",
 			modelIds: [currentId],
@@ -81,8 +81,8 @@ describe("registry-driven drift scanner", () => {
 		});
 		await db.collection("billingAccounts").insertOne({ organizationId, creditBalance: 99 });
 		await new WorkloadProfileRepository(db, organizationId).upsert({
-			scope: "workspace",
-			workspaceId: presetId.toString(),
+			scope: "project",
+			projectId: projectId.toString(),
 			name: "Support traffic",
 			scenarios: {
 				base: {

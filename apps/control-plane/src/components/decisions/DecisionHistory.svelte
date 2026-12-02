@@ -1,6 +1,6 @@
 <script lang="ts">
 	import DecisionDetailView from "./DecisionDetailView.svelte";
-	import { workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
+	import { projectTabPageClass } from "../../lib/find/project-tab-layout";
 
 	interface Team {
 		_id: string;
@@ -16,7 +16,7 @@
 	interface DecisionSummary {
 		benchmarkId: string;
 		benchmarkName: string;
-		presetName: string | null;
+		projectName: string | null;
 		datasetId: string;
 		selectedModel: SelectedModel | null;
 		tierChosen: string;
@@ -37,7 +37,7 @@
 		teams: Team[];
 		activeTeamId?: string;
 		activeTeamName?: string;
-		workspaceFilterId?: string;
+		projectFilterId?: string;
 		embedded?: boolean;
 		canExportBrief?: boolean;
 	}
@@ -47,7 +47,7 @@
 		teams,
 		activeTeamId,
 		activeTeamName,
-		workspaceFilterId = "",
+		projectFilterId = "",
 		embedded = false,
 		canExportBrief = false,
 	}: Props = $props();
@@ -96,8 +96,8 @@
 				end.setHours(23, 59, 59, 999);
 				params.set("to", end.toISOString());
 			}
-			if (workspaceFilterId) {
-				params.set("presetId", workspaceFilterId);
+			if (projectFilterId) {
+				params.set("projectId", projectFilterId);
 			}
 
 			const res = await fetch(`/api/orgs/${orgId}/decisions?${params}`);
@@ -195,14 +195,14 @@
 		onback={handleDetailBack}
 	/>
 {:else}
-	<div class={workspaceTabPageClass(embedded)}>
+	<div class={projectTabPageClass(embedded)}>
 		{#if !embedded}
 			<!-- Header -->
 			<div class="mb-6">
 				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Decision History</h1>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-					{#if workspaceFilterId}
-						Model selection decisions for this workspace.
+					{#if projectFilterId}
+						Model selection decisions for this project.
 					{:else}
 						Chronological log of all model selection decisions for your team.
 					{/if}
@@ -218,7 +218,7 @@
 					<input
 						id="decision-search"
 						type="text"
-						placeholder="Model, workspace, benchmark..."
+						placeholder="Model, project, benchmark..."
 						class="w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
 						value={searchText}
 						oninput={handleSearchInput}
@@ -340,8 +340,8 @@
 								{/if}
 
 								<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 dark:text-slate-500">
-									{#if decision.presetName}
-										<span>Preset: {decision.presetName}</span>
+									{#if decision.projectName}
+										<span>Project: {decision.projectName}</span>
 										<span>&middot;</span>
 									{/if}
 									<span>{getTeamName(decision.teamId)}</span>

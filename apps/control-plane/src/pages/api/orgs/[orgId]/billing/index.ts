@@ -45,7 +45,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         .collection(ORGANIZATIONS_COLLECTION)
         .findOne({ _id: orgId }, { projection: { name: 1 } }),
     ]);
-    const workspaceUsage = planUsage.limits.find((l) => l.key === "maxWorkspaces");
+    const projectUsage = planUsage.limits.find((l) => l.key === "maxProjects");
     return jsonResponse({
       orgName: (org?.name as string) ?? null,
       billing: {
@@ -54,8 +54,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         limits: billing.limits,
         autoTopOff: billing.autoTopOff ?? null,
       },
-      workspaceCount: workspaceUsage?.current ?? 0,
-      workspaceLimit: workspaceUsage?.limit ?? billing.limits.maxWorkspaces,
+      projectCount: projectUsage?.current ?? 0,
+      projectLimit: projectUsage?.limit ?? billing.limits.maxProjects,
     });
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {

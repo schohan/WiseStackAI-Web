@@ -31,7 +31,7 @@ Gated by `FEATURE_GOLDEN_SYNTHESIS` (`true` / `1`). In non-production the flag d
 
 ## Dataset intake paths (all of UC-1.6 / UC-1.12)
 
-On `/app/datasets` (and the workspace datasets view), dataset creation supports:
+On a project's Datasets tab (`/app/projects/:id/datasets`), dataset creation supports:
 
 | Path | When to use | Result |
 | --- | --- | --- |
@@ -155,7 +155,7 @@ Persisted jobs survive process restart. Live execution-plane jobs do not.
 
 | Surface | Location |
 | --- | --- |
-| Tenant UI | `/app/datasets` — From documents / From contexts / review |
+| Tenant UI | `/app/projects/:id/datasets` — From documents / From contexts / review |
 | Tenant APIs | `POST /api/orgs/:orgId/datasets/documents`; `POST/GET/DELETE .../synthesis-jobs`; `POST .../synthesis-jobs/:id/commit` |
 | Superadmin UI | `/app/admin/ops#synthesis` |
 | Superadmin APIs | `/api/admin/ops/synthesis-jobs`, `/api/admin/ops/execution-plane/synthesis/:jobId` |

@@ -2,7 +2,7 @@
 	import { FIND_ROUTES, startBenchmarkHref } from "../../lib/find";
 
 	interface Props {
-		workspaceId: string;
+		projectId: string;
 		selectedCount: number;
 		totalCount: number;
 		saving?: boolean;
@@ -15,7 +15,7 @@
 	}
 
 	let {
-		workspaceId,
+		projectId,
 		selectedCount,
 		totalCount,
 		saving = false,
@@ -55,7 +55,7 @@
 				{/if}
 			</div>
 			<div class="flex flex-col-reverse sm:flex-row sm:items-center gap-2 shrink-0">
-				<a href={FIND_ROUTES.workspaceBenchmarks(workspaceId)} class="btn btn--ghost text-sm justify-center sm:hidden">
+				<a href={FIND_ROUTES.projectBenchmarks(projectId)} class="btn btn--ghost text-sm justify-center sm:hidden">
 					Back to benchmarks
 				</a>
 				<button
@@ -85,12 +85,12 @@
 			</div>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-xs border-t border-slate-100 dark:border-gray-800 pt-2">
-			<a href={FIND_ROUTES.workspaceBenchmarks(workspaceId)} class="text-slate-500 hover:text-primary hidden sm:inline">
+			<a href={FIND_ROUTES.projectBenchmarks(projectId)} class="text-slate-500 hover:text-primary hidden sm:inline">
 				Back to benchmarks
 			</a>
 			<span class="text-slate-300 dark:text-gray-600 hidden sm:inline" aria-hidden="true">·</span>
 			<a
-				href={startBenchmarkHref(workspaceId, { returnTo: "benchmarks" })}
+				href={startBenchmarkHref(projectId, { returnTo: "benchmarks" })}
 				class="text-slate-500 hover:text-primary hidden sm:inline"
 			>
 				New benchmark

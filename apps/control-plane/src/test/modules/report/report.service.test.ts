@@ -3,7 +3,7 @@ import { MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { ReportService } from "../../../lib/modules/report/report.service.js";
 import { REPORT_SNAPSHOTS_COLLECTION } from "../../../lib/modules/report/report.schema.js";
-import { PRESETS_COLLECTION } from "../../../lib/modules/presets/preset.schema.js";
+import { PROJECTS_COLLECTION } from "../../../lib/modules/projects/project.schema.js";
 
 describe("Audit-Ready Reports", () => {
   let server: MongoMemoryServer;
@@ -73,28 +73,28 @@ describe("Audit-Ready Reports", () => {
     expect(service.serialize(report, "csv")).toContain("manual_review");
   });
 
-  it("exports cost planning for an unpriced workspace and excludes archived workspaces", async () => {
+  it("exports cost planning for an unpriced project and excludes archived projects", async () => {
     const db = client.db("cost-planning-report");
     const orgId = new ObjectId();
-    const workspaceId = new ObjectId();
+    const projectId = new ObjectId();
     await db.collection("organizations").insertOne({ _id: orgId, plan: "enterprise", featureFlags: {} });
-    await db.collection(PRESETS_COLLECTION).insertMany([
+    await db.collection(PROJECTS_COLLECTION).insertMany([
       {
-        _id: workspaceId, organizationId: orgId, presetKind: "workspace", name: 'Planning, "EU"',
+        _id: projectId, organizationId: orgId, name: 'Planning, "EU"',
         requirements: { taskType: "classification" },
       },
-      { organizationId: orgId, presetKind: "workspace", status: "archived", name: "Archived workspace" },
+      { organizationId: orgId, status: "archived", name: "Archived project" },
     ]);
     const service = new ReportService(db, orgId);
     const report = await service.generate("cost_planning", new ObjectId());
 
     expect(JSON.parse(service.serialize(report, "json")).payload).toMatchObject({
-      workspaceProjections: [{ workspaceId: String(workspaceId), projectedEconomics: null }],
-      portfolioProjections: { projectedWorkspaceCount: 0, projectionUnavailableCount: 1 },
+      projectProjections: [{ projectId: String(projectId), projectedEconomics: null }],
+      portfolioProjections: { projectedProjectCount: 0, projectionUnavailableCount: 1 },
       platformCredits: { kind: "platform_credits" },
     });
     const csv = service.serialize(report, "csv");
     expect(csv).toContain('"Planning, ""EU"""');
-    expect(csv).not.toContain("Archived workspace");
+    expect(csv).not.toContain("Archived project");
   });
 });

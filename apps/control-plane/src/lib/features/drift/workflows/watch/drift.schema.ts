@@ -41,7 +41,7 @@ export interface DriftAlertDocument {
 	_id: ObjectId;
 	organizationId: ObjectId;
 	type: DriftAlertType;
-	presetId?: ObjectId;
+	projectId?: ObjectId;
 	currentModelId?: string;
 	alternativeModelId?: string;
 	benchmarkId: ObjectId;
@@ -141,8 +141,8 @@ export interface DriftAlertSummary {
 	severity: DriftAlertSeverity;
 	status: DriftAlertStatus;
 	benchmarkId?: string;
-	presetId?: string;
-	presetName?: string;
+	projectId?: string;
+	projectName?: string;
 	message: string;
 	alternativeModelId?: string;
 	projectedSavings?: DriftAlertDocument["projectedSavings"];

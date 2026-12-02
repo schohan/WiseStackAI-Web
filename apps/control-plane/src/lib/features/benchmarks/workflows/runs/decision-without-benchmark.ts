@@ -37,7 +37,7 @@ export function checkNoBenchmarkReason(reason: string): string {
 
 /**
  * The model as the Quick Compare ran it, from any of its runs. Only models a Quick Compare in
- * this workspace actually ran can be picked: that is the shortlist the decision rests on.
+ * this project actually ran can be picked: that is the shortlist the decision rests on.
  */
 export function shortlistedModel(
   match: Pick<QuickCompareDocument, "models" | "outputs" | "runs">,
@@ -67,7 +67,7 @@ export interface DecisionRecordInput {
   id: ObjectId;
   organizationId: ObjectId;
   teamId: ObjectId;
-  workspace: { _id: ObjectId; name: string };
+  project: { _id: ObjectId; name: string };
   match: { _id: ObjectId; prompt: string; context?: string };
   model: { modelId: string; displayName: string; providerSlug: string; costs: DecisionCosts };
   reason: string;
@@ -111,7 +111,7 @@ export function decisionRecord(input: DecisionRecordInput): BenchmarkDocument {
     teamId: input.teamId,
     kind: "decision",
     name: `${input.model.displayName}, picked without a benchmark`,
-    presetId: input.workspace._id,
+    projectId: input.project._id,
     sourceMatch: {
       matchId: input.match._id.toString(),
       prompt: input.match.prompt,
@@ -121,7 +121,7 @@ export function decisionRecord(input: DecisionRecordInput): BenchmarkDocument {
     shortlistedModelIds: [input.model.modelId],
     status: "active",
     recommendations: {
-      presetName: input.workspace.name,
+      projectName: input.project.name,
       generatedAt: input.now,
       recommendations: [recommendation],
       metadata: { totalModelsConsidered: 1, modelsExcluded: 0 },

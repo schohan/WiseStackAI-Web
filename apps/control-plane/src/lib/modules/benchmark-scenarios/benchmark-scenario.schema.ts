@@ -34,7 +34,7 @@ export interface BenchmarkScenarioDocument {
   datasetTaskTypes?: string[];
   /**
    * False when benchmark runs can't call these models yet (embeddings, speech, video and
-   * media generation). The scenario still sets up the workspace and the model shortlist.
+   * media generation). The scenario still sets up the project and the model shortlist.
    */
   runsSupported?: boolean;
   createdAt: Date;

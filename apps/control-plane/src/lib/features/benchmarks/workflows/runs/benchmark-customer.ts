@@ -3,7 +3,7 @@ import { benchmarkModelAvailabilityMessage } from "./benchmark-failure-message";
 
 const OPERATOR_FAILURE_KEYS = ["failureCode", "failureDetail", "failureSource"] as const;
 
-/** Drop operator-only failure fields before an org or workspace response. */
+/** Drop operator-only failure fields before an org or project response. */
 export function toCustomerBenchmark<T>(value: T): T {
 	if (Array.isArray(value)) {
 		return value.map((item) => toCustomerBenchmark(item)) as T;

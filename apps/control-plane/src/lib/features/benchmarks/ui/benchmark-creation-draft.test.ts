@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openBenchmarkCreationDraft, type BenchmarkCreationDraft } from "./benchmark-creation-draft";
 
-const scope = { userId: "user", orgId: "org", workspaceId: "workspace", teamId: "team" };
+const scope = { userId: "user", orgId: "org", projectId: "project", teamId: "team" };
 const modelsDraft: BenchmarkCreationDraft = {
 	benchmarkId: null,
 	step: "models",

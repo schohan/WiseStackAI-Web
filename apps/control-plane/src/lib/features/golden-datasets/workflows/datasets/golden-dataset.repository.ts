@@ -21,66 +21,14 @@ export class GoldenDatasetRepository {
 
   // ── Dataset CRUD ────────────────────────────────────────────────────
 
-  async findByTeam(teamId: ObjectId): Promise<GoldenDatasetDocument[]> {
-    return this.db
-      .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
-      .find({
-        organizationId: this.orgId,
-        status: "active",
-        $or: [
-          { scope: "org" },
-          { scope: "team", teamId },
-        ],
-      })
-      .sort({ createdAt: -1 })
-      .toArray();
-  }
-
-  async findOrgScoped(): Promise<GoldenDatasetDocument[]> {
-    return this.db
-      .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
-      .find({ organizationId: this.orgId, scope: "org", status: "active" })
-      .sort({ createdAt: -1 })
-      .toArray();
-  }
-
-  async findByBenchmark(benchmarkId: ObjectId): Promise<GoldenDatasetDocument[]> {
-    return this.db
-      .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
-      .find({
-        organizationId: this.orgId,
-        scope: "benchmark",
-        benchmarkId,
-        status: "active",
-      })
-      .sort({ createdAt: -1 })
-      .toArray();
-  }
-
-  async findByPreset(presetId: ObjectId): Promise<GoldenDatasetDocument[]> {
-    return this.db
-      .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
-      .find({
-        organizationId: this.orgId,
-        presetId,
-        status: "active",
-      })
-      .sort({ createdAt: -1 })
-      .toArray();
-  }
-
   async findByProject(projectId: ObjectId): Promise<GoldenDatasetDocument[]> {
     return this.db
       .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
-      .find({ organizationId: this.orgId, projectId, status: "active" })
-      .sort({ createdAt: -1 })
-      .toArray();
-  }
-
-  async findAll(): Promise<GoldenDatasetDocument[]> {
-    return this.db
-      .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
-      .find({ organizationId: this.orgId, status: "active" })
+      .find({
+        organizationId: this.orgId,
+        projectId,
+        status: "active",
+      })
       .sort({ createdAt: -1 })
       .toArray();
   }
@@ -91,31 +39,10 @@ export class GoldenDatasetRepository {
       .findOne({ _id: id, organizationId: this.orgId });
   }
 
-  async findByNameInScope(
-    scope: "org" | "team" | "benchmark",
-    name: string,
-    scopeIds: {
-      teamId?: ObjectId | null;
-      benchmarkId?: ObjectId;
-    },
-  ): Promise<GoldenDatasetDocument | null> {
-    const filter: Record<string, unknown> = {
-      organizationId: this.orgId,
-      scope,
-      name,
-      status: "active",
-    };
-    if (scope === "org") {
-      filter.teamId = null;
-    } else if (scope === "team" && scopeIds.teamId) {
-      filter.teamId = scopeIds.teamId;
-    } else if (scope === "benchmark" && scopeIds.benchmarkId) {
-      filter.benchmarkId = scopeIds.benchmarkId;
-    }
-
+  async findByNameInProject(projectId: ObjectId, name: string): Promise<GoldenDatasetDocument | null> {
     return this.db
       .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
-      .findOne(filter);
+      .findOne({ organizationId: this.orgId, projectId, name, status: "active" });
   }
 
   /** Versions whose current cases include a row saved from this Quick Compare. Newest first. */
@@ -131,11 +58,12 @@ export class GoldenDatasetRepository {
       .toArray();
   }
 
-  async findBySampleId(sampleId: string): Promise<GoldenDatasetDocument | null> {
+  async findBySampleId(projectId: ObjectId, sampleId: string): Promise<GoldenDatasetDocument | null> {
     return this.db
       .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
       .findOne({
         organizationId: this.orgId,
+        projectId,
         sampleId,
         status: "active",
       });
@@ -166,15 +94,11 @@ export class GoldenDatasetRepository {
     const now = new Date();
 
     const teamId =
-      input.scope === "org"
-        ? null
-        : input.teamId && input.teamId.trim() !== ""
-          ? new ObjectId(input.teamId)
-          : null;
+      input.teamId && input.teamId.trim() !== "" ? new ObjectId(input.teamId) : null;
 
     const doc: Omit<GoldenDatasetDocument, "_id"> = {
       organizationId: this.orgId,
-      scope: input.scope,
+      projectId: new ObjectId(input.projectId),
       teamId,
       name: input.name,
       currentVersion: 0,
@@ -186,9 +110,6 @@ export class GoldenDatasetRepository {
       updatedAt: now,
     };
 
-    if (input.projectId) {
-      doc.projectId = new ObjectId(input.projectId);
-    }
     if (input.description) {
       doc.description = input.description;
     }
@@ -203,12 +124,6 @@ export class GoldenDatasetRepository {
     }
     if (input.fieldSchema?.length) {
       doc.fieldSchema = input.fieldSchema;
-    }
-    if (input.presetId) {
-      doc.presetId = new ObjectId(input.presetId);
-    }
-    if (input.benchmarkId) {
-      doc.benchmarkId = new ObjectId(input.benchmarkId);
     }
 
     const result = await this.db

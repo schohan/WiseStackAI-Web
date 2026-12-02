@@ -3,7 +3,7 @@ import { type Db, MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { GoldenDatasetService } from "../../golden-datasets/workflows/datasets/golden-dataset.service";
 import { BenchmarkService } from "../workflows/runs/benchmark.service";
-import { PresetService } from "../../../modules/presets/preset.service";
+import { ProjectService } from "../../../modules/projects/project.service";
 import { BenchmarkScenarioNotFoundError } from "../../../modules/benchmark-scenarios/benchmark-scenario.schema";
 
 const testCase = (index: number) => ({
@@ -16,13 +16,14 @@ const testCase = (index: number) => ({
   tags: [],
 });
 
-describe("Quick check and workspace scenarios", () => {
+describe("Quick check and project scenarios", () => {
   let server: MongoMemoryServer;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
   const teamId = new ObjectId();
   const ctx = { actorId: new ObjectId(), headers: new Headers() };
+  const projectId = new ObjectId();
 
   beforeAll(async () => {
     server = await MongoMemoryServer.create();
@@ -39,11 +40,22 @@ describe("Quick check and workspace scenarios", () => {
   beforeEach(async () => {
     await db.dropDatabase();
     await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "enterprise", settings: {} });
+    await db.collection("projects").insertOne({
+      _id: projectId,
+      organizationId: orgId,
+      teamId: null,
+      name: "Support bot",
+      requirements: { taskType: "general" },
+      visibility: "org",
+      createdBy: ctx.actorId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
   });
 
   async function benchmarkOn30Cases(config: Record<string, unknown>) {
     const dataset = await new GoldenDatasetService(db, orgId).createDataset(
-      { scope: "org", name: `Tickets ${new ObjectId()}`, format: "json" },
+      { projectId: projectId.toString(), name: `Tickets ${new ObjectId()}`, format: "json" },
       Array.from({ length: 30 }, (_, index) => testCase(index)),
       ctx,
     );
@@ -74,37 +86,37 @@ describe("Quick check and workspace scenarios", () => {
     expect(quick.estimatedCredits).toBe(BenchmarkService.estimateCreditCost(2, 20, { runsPerSample: 1, metrics: ["exact_match"] }));
   });
 
-  it("stores a workspace's scenario, changes and clears it, and refuses unknown ones", async () => {
-    const presets = new PresetService(db, orgId);
-    const workspace = await presets.createPreset(
-      { presetKind: "workspace", teamId: teamId.toString(), name: "Doc answers", scenarioId: "DOC_QA" },
+  it("stores a project's scenario, changes and clears it, and refuses unknown ones", async () => {
+    const projects = new ProjectService(db, orgId);
+    const project = await projects.createProject(
+      { teamId: teamId.toString(), name: "Doc answers", scenarioId: "DOC_QA" },
       ctx,
     );
-    expect(workspace.scenarioId).toBe("DOC_QA");
+    expect(project.scenarioId).toBe("DOC_QA");
 
-    const changed = await presets.updatePreset(workspace._id, { scenarioId: "PII_DETECTION" }, ctx);
+    const changed = await projects.updateProject(project._id, { scenarioId: "PII_DETECTION" }, ctx);
     expect(changed.scenarioId).toBe("PII_DETECTION");
 
-    const cleared = await presets.updatePreset(workspace._id, { scenarioId: null }, ctx);
+    const cleared = await projects.updateProject(project._id, { scenarioId: null }, ctx);
     expect(cleared.scenarioId).toBeUndefined();
 
     await expect(
-      presets.createPreset({ presetKind: "workspace", teamId: teamId.toString(), name: "Other", scenarioId: "NOPE" }, ctx),
+      projects.createProject({ teamId: teamId.toString(), name: "Other", scenarioId: "NOPE" }, ctx),
     ).rejects.toBeInstanceOf(BenchmarkScenarioNotFoundError);
-    await expect(presets.updatePreset(workspace._id, { scenarioId: "NOPE" }, ctx)).rejects.toBeInstanceOf(
+    await expect(projects.updateProject(project._id, { scenarioId: "NOPE" }, ctx)).rejects.toBeInstanceOf(
       BenchmarkScenarioNotFoundError,
     );
   });
 
-  it("gives a new benchmark draft its workspace's scenario unless one is given", async () => {
-    const workspace = await new PresetService(db, orgId).createPreset(
-      { presetKind: "workspace", teamId: teamId.toString(), name: "Doc answers", scenarioId: "DOC_QA" },
+  it("gives a new benchmark draft its project's scenario unless one is given", async () => {
+    const project = await new ProjectService(db, orgId).createProject(
+      { teamId: teamId.toString(), name: "Doc answers", scenarioId: "DOC_QA" },
       ctx,
     );
     const benchmarks = new BenchmarkService(db, orgId);
     const draft = (scenarioId?: string) =>
       benchmarks.createBenchmark(
-        { teamId: teamId.toString(), name: `Draft ${new ObjectId()}`, presetId: workspace._id.toString(), draft: true, modelIds: [], scenarioId },
+        { teamId: teamId.toString(), name: `Draft ${new ObjectId()}`, projectId: project._id.toString(), draft: true, modelIds: [], scenarioId },
         ctx,
       );
     expect((await draft()).scenarioId).toBe("DOC_QA");

@@ -8,7 +8,7 @@ import {
 describe("customerFacingProviderError", () => {
 	it("replaces an OpenRouter token limit with the application message", () => {
 		const raw =
-			"This request requires more credits, or fewer max_tokens. You requested up to 65536 tokens, but can only afford 2405. To increase, visit https://openrouter.ai/workspaces/default/keys/abc and adjust the key's monthly limit";
+			"This request requires more credits, or fewer max_tokens. You requested up to 65536 tokens, but can only afford 2405. To increase, visit https://openrouter.ai/projects/default/keys/abc and adjust the key's monthly limit";
 		expect(customerFacingProviderError(raw)).toBe(PROVIDER_ACCOUNT_LIMIT_MESSAGE);
 		expect(customerFacingProviderError(raw)).not.toContain("openrouter.ai");
 		expect(isProviderAccountLimitFailure(PROVIDER_ACCOUNT_LIMIT_MESSAGE)).toBe(true);

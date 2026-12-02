@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createWorkspaceCreationDraft } from "../../../find/workspace-creation-draft";
+import { createProjectCreationDraft } from "../../../find/project-creation-draft";
 
 export const benchmarkCreationDraftSchema = z.object({
 	benchmarkId: z.string().nullable(),
@@ -29,15 +29,15 @@ export const benchmarkCreationDraftSchema = z.object({
 export type BenchmarkCreationDraft = z.infer<typeof benchmarkCreationDraftSchema>;
 
 export function openBenchmarkCreationDraft(
-	scope: { userId: string; orgId: string; workspaceId: string; teamId: string },
+	scope: { userId: string; orgId: string; projectId: string; teamId: string },
 	benchmarkId?: string,
 ) {
-	const newDraftStore = createWorkspaceCreationDraft("benchmark", scope, benchmarkCreationDraftSchema);
+	const newDraftStore = createProjectCreationDraft("benchmark", scope, benchmarkCreationDraftSchema);
 	const newDraft = newDraftStore.read();
 	if (!benchmarkId || benchmarkId === newDraft?.benchmarkId) {
 		return { store: newDraftStore, draft: newDraft };
 	}
-	const existingDraftStore = createWorkspaceCreationDraft(
+	const existingDraftStore = createProjectCreationDraft(
 		"benchmark", { ...scope, flowId: benchmarkId }, benchmarkCreationDraftSchema,
 	);
 	return { store: existingDraftStore, draft: existingDraftStore.read() };

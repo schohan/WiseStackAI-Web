@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { requireDatasetAccess } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-access";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../lib/db-config";
 import {
@@ -51,6 +52,8 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
     "dataset.read",
   );
   if (permCheck instanceof Response) return permCheck;
+  const datasetAccess = await requireDatasetAccess(db, orgId, session.user.id, params.datasetId);
+  if (datasetAccess) return datasetAccess;
 
   const datasetOid = validateDatasetId(params.datasetId);
   if (datasetOid instanceof Response) return datasetOid;
@@ -108,6 +111,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     "dataset.update",
   );
   if (permCheck instanceof Response) return permCheck;
+  const datasetAccess = await requireDatasetAccess(db, orgId, session.user.id, params.datasetId);
+  if (datasetAccess) return datasetAccess;
 
   const datasetOid = validateDatasetId(params.datasetId);
   if (datasetOid instanceof Response) return datasetOid;

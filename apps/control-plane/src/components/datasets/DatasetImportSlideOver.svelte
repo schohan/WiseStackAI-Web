@@ -4,22 +4,13 @@
 	import type { DatasetAddIntent, DatasetDisplay } from "./dataset-display";
 	import type { IntakeMode, Sample } from "./intake/types";
 
-	interface Team {
-		_id: string;
-		name: string;
-	}
-
 	interface Props {
 		orgId: string;
 		initialSample?: Sample;
-		teams: Team[];
-		importTeamId?: string;
-		presetId?: string;
+		/** New datasets land in this project. */
+		projectId: string;
 		scenarioId?: string;
-		benchmarkId?: string;
 		resumeSynthesisJobId?: string;
-		allowBenchmarkScope?: boolean;
-		allowOrgScope?: boolean;
 		intent: DatasetAddIntent;
 		onimported: (dataset: DatasetDisplay) => void | Promise<void>;
 		onclose: () => void;
@@ -28,14 +19,9 @@
 	let {
 		orgId,
 		initialSample,
-		teams,
-		importTeamId = "",
-		presetId,
+		projectId,
 		scenarioId,
-		benchmarkId,
 		resumeSynthesisJobId,
-		allowBenchmarkScope = !!benchmarkId,
-		allowOrgScope = false,
 		intent,
 		onimported,
 		onclose,
@@ -131,9 +117,8 @@
 			{:else if intent === "templates"}
 				<SampleDatasetGallery
 					{orgId}
-					{teams}
+					{projectId}
 					canCreate
-					importTeamId={importTeamId}
 					scenarioIdFilter={scenarioId}
 					variant="accordion"
 					onimported={handleImported}
@@ -141,14 +126,9 @@
 			{:else}
 				<DatasetUploader
 					{orgId}
-					{teams}
-					defaultTeamId={importTeamId}
 					{initialSample}
-					{presetId}
-					{benchmarkId}
+					{projectId}
 					{resumeSynthesisJobId}
-					{allowOrgScope}
-					{allowBenchmarkScope}
 					initialMode={uploaderMode}
 					enabledModes={uploaderModes}
 					showPageHeader={false}

@@ -13,7 +13,7 @@ import {
 function trial(overrides: Partial<QuickCompareRecord> = {}): QuickCompareRecord {
 	return {
 		_id: "match",
-		presetId: "workspace",
+		projectId: "project",
 		categoryId: "text-generation",
 		prompt: "second prompt",
 		currentRunId: "run-2",

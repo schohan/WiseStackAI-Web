@@ -26,27 +26,27 @@ test.describe("AI/ML Engineer — F-9: Browse and filter model registry", () => 
   });
 });
 
-test.describe("AI/ML Engineer — F-10: Workspaces", () => {
+test.describe("AI/ML Engineer — F-10: Projects", () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
   });
 
-  test("E2E-F10-001 — Presets URL redirects to Workspaces", async ({ page }) => {
-    await page.goto("/app/presets");
-    await expect(page).toHaveURL(/\/app\/workspaces/);
-    await expect(page.getByRole("heading", { name: /^workspaces$/i })).toBeVisible({
+  test("E2E-F10-001 — Projects URL redirects to Projects", async ({ page }) => {
+    await page.goto("/app/projects");
+    await expect(page).toHaveURL(/\/app\/projects/);
+    await expect(page.getByRole("heading", { name: /^projects$/i })).toBeVisible({
       timeout: 15_000,
     });
   });
 
-  test("E2E-F10-002 — Hub list and new workspace flow", async ({ page }) => {
-    await page.goto("/app/workspaces");
-    await expect(page.getByRole("heading", { name: /^workspaces$/i })).toBeVisible({
+  test("E2E-F10-002 — Hub list and new project flow", async ({ page }) => {
+    await page.goto("/app/projects");
+    await expect(page.getByRole("heading", { name: /^projects$/i })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByRole("tablist", { name: /workspace filters/i })).toBeVisible();
-    await page.goto("/app/workspaces/new");
-    await expect(page.getByRole("heading", { name: /create workspace/i })).toBeVisible({
+    await expect(page.getByRole("tablist", { name: /project filters/i })).toBeVisible();
+    await page.goto("/app/projects/new");
+    await expect(page.getByRole("heading", { name: /create project/i })).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByRole("searchbox", { name: /search scenarios/i })).toBeVisible();
@@ -85,8 +85,8 @@ test.describe("AI/ML Engineer — F-12: Three-tier recommendations", () => {
     const selectBtn = page.getByRole("button", { name: /select|choose/i }).first();
     if (await selectBtn.isVisible()) {
       await selectBtn.click();
-      await page.goto("/app/workspaces?filter=all");
-      await expect(page.getByText(/decision|rationale|workspace/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
+      await page.goto("/app/projects?filter=all");
+      await expect(page.getByText(/decision|rationale|project/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
     }
   });
 });
@@ -142,7 +142,7 @@ test.describe("AI/ML Engineer — F-14: Run custom benchmark", () => {
   });
 
   test("E2E-F14-001 — Run benchmark against dataset", async ({ page }) => {
-    await page.goto("/app/workspaces?filter=all");
+    await page.goto("/app/projects?filter=all");
     await expect(page).not.toHaveURL(/\/login/);
     const newEvalBtn = page.getByRole("button", { name: /new benchmark|run benchmark/i });
     if (await newEvalBtn.isVisible()) {
@@ -163,7 +163,7 @@ test.describe("AI/ML Engineer — F-15: Share and export benchmark results", () 
   });
 
   test("E2E-F15-001 — Share and export PDF/CSV", async ({ page }) => {
-    await page.goto("/app/workspaces?filter=all");
+    await page.goto("/app/projects?filter=all");
     const reportLink = page.getByRole("link", { name: /report|view|benchmark/i }).first();
     if (await reportLink.isVisible()) {
       await reportLink.click();
@@ -187,10 +187,10 @@ test.describe("AI/ML Engineer — F-16: View decision history", () => {
   });
 
   test("E2E-F16-001 — Decision history list, search, detail", async ({ page }) => {
-    // Decisions now live inside a workspace; reach them from the workspaces hub.
-    await page.goto("/app/workspaces?filter=all");
+    // Decisions now live inside a project; reach them from the projects hub.
+    await page.goto("/app/projects?filter=all");
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(page.getByText(/decision|history|rationale|model|workspace/i)).toBeVisible({ timeout: 15_000 }).catch(() => {});
+    await expect(page.getByText(/decision|history|rationale|model|project/i)).toBeVisible({ timeout: 15_000 }).catch(() => {});
     const dateFilter = page.getByLabel(/date|filter/i);
     if (await dateFilter.isVisible()) await dateFilter.fill("");
     const viewLink = page.getByRole("link", { name: /view/i }).or(page.getByRole("button", { name: /view/i })).first();

@@ -80,12 +80,12 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   try {
     const service = new BenchmarkService(db, orgId);
     if (action === "copy") {
-      const { workspaceId, runId } = body;
+      const { projectId, runId } = body;
       if (
-        typeof workspaceId !== "string" || !ObjectId.isValid(workspaceId) ||
+        typeof projectId !== "string" || !ObjectId.isValid(projectId) ||
         (runId !== undefined && (typeof runId !== "string" || !ObjectId.isValid(runId)))
       ) {
-        return jsonResponse({ error: "Invalid workspace or run ID", code: "VALIDATION_ERROR" }, 400);
+        return jsonResponse({ error: "Invalid project or run ID", code: "VALIDATION_ERROR" }, 400);
       }
       const readCheck = await requirePermission(db, session.user.id, orgId, "benchmark.read");
       if (readCheck instanceof Response) return readCheck;
@@ -93,7 +93,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       if (teamId instanceof Response) return teamId;
       const draft = await service.copyBenchmark(
         benchmarkId,
-        new ObjectId(workspaceId),
+        new ObjectId(projectId),
         teamId,
         typeof runId === "string" ? new ObjectId(runId) : undefined,
         ctx,

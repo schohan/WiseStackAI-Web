@@ -51,7 +51,6 @@ export interface CreateQuickPromptInput {
   promptTemplateId?: string;
   teamId?: string;
   projectId?: string;
-  workspaceId?: string;
 }
 
 function submitErrorMessage(err: unknown): string {
@@ -195,6 +194,7 @@ export class QuickPromptService {
         canManageOrg: ctx.canManageOrg === true,
         headers: ctx.headers,
       },
+      { projectId: input.projectId },
     );
 
     const detail = await this.registry.getInferenceRegistryDetail(inferenceId);
@@ -211,7 +211,6 @@ export class QuickPromptService {
 
     const teamId = optionalObjectId(input.teamId, "teamId");
     const projectId = optionalObjectId(input.projectId, "projectId");
-    const presetId = optionalObjectId(input.workspaceId, "workspaceId");
     const creditsEstimated = estimateQuickPromptCredits();
     const now = new Date();
     const run = await this.repo.create({
@@ -230,7 +229,6 @@ export class QuickPromptService {
         : {}),
       ...(teamId ? { teamId } : {}),
       ...(projectId ? { projectId } : {}),
-      ...(presetId ? { presetId } : {}),
       creditsEstimated,
       creditsCharged: 0,
       createdAt: now,
@@ -248,7 +246,6 @@ export class QuickPromptService {
               activityId: run._id.toString(),
               teamId: teamId ?? null,
               projectId: projectId ?? null,
-              workspaceId: presetId ?? null,
               createdBy: ctx.actorId,
               models: buildEqualModelLines(-creditsEstimated, [
                 {
@@ -508,7 +505,6 @@ export function serializeQuickPrompt(doc: QuickPromptDocument) {
     promptTemplateEdited: doc.promptTemplateEdited,
     teamId: doc.teamId?.toString(),
     projectId: doc.projectId?.toString(),
-    workspaceId: doc.presetId?.toString(),
     status: doc.status,
     output: doc.output
       ? {

@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { PROJECTS_COLLECTION, type ProjectDocument } from "../../../../modules/projects/project.schema";
 import { taskTypeForFamily } from "../../../../dataset-task-types";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
@@ -6,8 +7,7 @@ import type { OrganizationPlan } from "../../../../modules/organization/organiza
 import { normalizeOrganizationPlan } from "../../../../modules/organization/organization.schema";
 import { tryChargeStorageOverage } from "../../../billing/workflows/accounts/storage-overage";
 import { GoldenDatasetRepository } from "./golden-dataset.repository";
-import { PresetRepository } from "../../../../modules/presets/preset.repository";
-import { BenchmarkRepository } from "../../../benchmarks/workflows/runs/benchmark.repository";
+import { ProjectRepository } from "../../../../modules/projects/project.repository";
 import {
   TIER_DATASET_LIMITS,
   TIER_DATASET_STORAGE_LIMITS,
@@ -83,26 +83,19 @@ export class GoldenDatasetService {
     samples: GoldenDatasetSample[],
     ctx: DatasetContext,
   ): Promise<GoldenDatasetDocument> {
-    if (input.scope === "benchmark" && !input.benchmarkId) {
-      throw new DatasetFormatError("benchmarkId is required for benchmark-scoped datasets");
+    if (!ObjectId.isValid(input.projectId)) {
+      throw new DatasetFormatError("projectId is required");
     }
-    if (input.scope === "team" && (!input.teamId || input.teamId.trim() === "")) {
-      throw new DatasetFormatError("teamId is required for team-scoped datasets");
+    const projectId = new ObjectId(input.projectId);
+    const project = await this.db
+      .collection<ProjectDocument>(PROJECTS_COLLECTION)
+      .findOne({ _id: projectId, organizationId: this.orgId });
+    if (!project) {
+      throw new DatasetFormatError("Project not found");
     }
+    input = { ...input, teamId: project.teamId?.toString() ?? null };
 
-    const existing = await this.repo.findByNameInScope(
-      input.scope,
-      input.name,
-      {
-        teamId:
-          input.teamId && input.teamId.trim() !== ""
-            ? new ObjectId(input.teamId)
-            : null,
-        benchmarkId: input.benchmarkId
-          ? new ObjectId(input.benchmarkId)
-          : undefined,
-      },
-    );
+    const existing = await this.repo.findByNameInProject(projectId, input.name);
     if (existing) {
       throw new DatasetNameConflictError(input.name);
     }
@@ -162,10 +155,10 @@ export class GoldenDatasetService {
   }
 
   async importSample(
-    input: { sampleId: string; teamId: string; projectId?: string },
+    input: { sampleId: string; projectId: string; teamId: string | null },
     ctx: DatasetContext,
   ): Promise<GoldenDatasetDocument> {
-    const existing = await this.repo.findBySampleId(input.sampleId);
+    const existing = await this.repo.findBySampleId(new ObjectId(input.projectId), input.sampleId);
     if (existing) {
       throw new SampleAlreadyImportedError(input.sampleId);
     }
@@ -177,7 +170,7 @@ export class GoldenDatasetService {
 
     const rows = await loadSampleRows(input.sampleId);
     // Document samples carry bundled images; store them for this organisation first.
-    const teamId = ObjectId.isValid(input.teamId) ? new ObjectId(input.teamId) : null;
+    const teamId = input.teamId && ObjectId.isValid(input.teamId) ? new ObjectId(input.teamId) : null;
     const files = new CaseFileService(this.db, this.orgId);
     const samples = entry.hasFiles
       ? await materializeBundledFiles(rows, (name, data) => files.upload({ teamId, fileName: name, data }, ctx))
@@ -185,8 +178,6 @@ export class GoldenDatasetService {
     const parsed = GoldenDatasetService.parseSamples(samples, "json");
 
     const createInput: CreateDatasetInput = {
-      scope: "team",
-      teamId: input.teamId,
       projectId: input.projectId,
       name: entry.title,
       description: entry.description,
@@ -204,7 +195,7 @@ export class GoldenDatasetService {
   async ensureExampleSlice(
     input: {
       sampleId: string;
-      teamId: string;
+      projectId: string;
       name: string;
       description: string;
       rows: GoldenDatasetSample[];
@@ -214,15 +205,14 @@ export class GoldenDatasetService {
     if (!isExampleSliceSampleId(input.sampleId)) {
       throw new DatasetFormatError(`Not an example dataset id: ${input.sampleId}`);
     }
-    const existing = await this.repo.findBySampleId(input.sampleId);
+    const existing = await this.repo.findBySampleId(new ObjectId(input.projectId), input.sampleId);
     if (existing) return existing;
     if (input.rows.length === 0) {
       throw new DatasetFormatError(`Example ${input.sampleId} has no rows`);
     }
     return this.createDataset(
       {
-        scope: "team",
-        teamId: input.teamId,
+        projectId: input.projectId,
         name: input.name,
         description: input.description,
         format: "json",
@@ -241,11 +231,10 @@ export class GoldenDatasetService {
   }
 
   async findActiveByName(
-    scope: "org" | "team" | "benchmark",
+    projectId: ObjectId,
     name: string,
-    teamId: ObjectId | null,
   ): Promise<GoldenDatasetDocument | null> {
-    return this.repo.findByNameInScope(scope, name, { teamId });
+    return this.repo.findByNameInProject(projectId, name);
   }
 
   /** The active dataset whose current version holds a case saved from this Quick Compare. */
@@ -260,96 +249,9 @@ export class GoldenDatasetService {
     return null;
   }
 
-  async listDatasets(
-    teamId?: ObjectId,
-    projectId?: ObjectId,
-    presetId?: ObjectId,
-    benchmarkId?: ObjectId,
-  ): Promise<GoldenDatasetDocument[]> {
-    if (benchmarkId) {
-      const evalScoped = await this.repo.findByBenchmark(benchmarkId);
-      const team = teamId ? await this.repo.findByTeam(teamId) : [];
-      const org = await this.repo.findOrgScoped();
-      const byId = new Map<string, GoldenDatasetDocument>();
-      for (const d of [...evalScoped, ...team, ...org]) {
-        byId.set(d._id.toString(), d);
-      }
-      // A copied draft can retain the source benchmark's pinned version.
-      if (teamId) {
-        const benchmark = await new BenchmarkRepository(this.db, this.orgId).findById(benchmarkId);
-        if (benchmark?.teamId?.equals(teamId) && benchmark.datasetId &&
-            benchmark.copiedFrom?.benchmarkDatasetId === benchmark.datasetId.toString() &&
-            !byId.has(benchmark.datasetId.toString())) {
-          const attached = await this.repo.findById(benchmark.datasetId);
-          if (attached?.scope === "benchmark" && attached.status === "active" && attached.teamId?.equals(teamId)) {
-            byId.set(attached._id.toString(), attached);
-          }
-        }
-      }
-      return [...byId.values()].sort(
-        (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
-      );
-    }
-    if (presetId) {
-      return this.listDatasetsForWorkspace(presetId, teamId);
-    }
-    if (projectId) {
-      return this.repo.findByProject(projectId);
-    }
-    if (teamId) {
-      const team = await this.repo.findByTeam(teamId);
-      const org = await this.repo.findOrgScoped();
-      const byId = new Map<string, GoldenDatasetDocument>();
-      for (const d of [...team, ...org]) {
-        byId.set(d._id.toString(), d);
-      }
-      return [...byId.values()].sort(
-        (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
-      );
-    }
-    return this.repo.findAll();
-  }
-
-  /** Datasets visible in a workspace (org + team + benchmark-scoped under workspace). */
-  async listDatasetsForWorkspace(
-    presetId: ObjectId,
-    teamId?: ObjectId,
-  ): Promise<GoldenDatasetDocument[]> {
-    const evalRepo = new BenchmarkRepository(this.db, this.orgId);
-    const benchmarks = await evalRepo.findByPreset(presetId);
-
-    const datasetIds = new Set<string>();
-    for (const benchmark of benchmarks) {
-      if (benchmark.canonicalDataset?.datasetId) {
-        datasetIds.add(benchmark.canonicalDataset.datasetId.toString());
-      }
-      if (benchmark.datasetId) {
-        datasetIds.add(benchmark.datasetId.toString());
-      }
-    }
-
-    const presetScoped = await this.repo.findByPreset(presetId);
-    const results: GoldenDatasetDocument[] = [...presetScoped];
-
-    if (teamId) {
-      const teamAndOrg = await this.listDatasets(teamId, undefined, undefined);
-      for (const d of teamAndOrg) {
-        results.push(d);
-      }
-    }
-
-    for (const idStr of datasetIds) {
-      const dataset = await this.repo.findById(new ObjectId(idStr));
-      if (dataset) results.push(dataset);
-    }
-
-    const byId = new Map<string, GoldenDatasetDocument>();
-    for (const d of results) {
-      byId.set(d._id.toString(), d);
-    }
-    return [...byId.values()].sort(
-      (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
-    );
+  /** Active datasets of one project, newest first. */
+  async listDatasets(projectId: ObjectId): Promise<GoldenDatasetDocument[]> {
+    return this.repo.findByProject(projectId);
   }
 
   async getVersionSamples(
@@ -642,11 +544,8 @@ export class GoldenDatasetService {
     }
 
     if (input.name !== undefined && input.name !== before.name) {
-      // Names are unique within the dataset's sharing scope, as when it was created.
-      const existing = await this.repo.findByNameInScope(before.scope, input.name, {
-        teamId: before.teamId,
-        benchmarkId: before.benchmarkId,
-      });
+      // Names are unique within the project.
+      const existing = await this.repo.findByNameInProject(before.projectId, input.name);
       if (existing && !existing._id.equals(datasetId)) {
         throw new DatasetNameConflictError(input.name);
       }

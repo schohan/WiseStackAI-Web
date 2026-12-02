@@ -37,6 +37,7 @@ describe("PII scanning of datasets", () => {
   let db: Db;
   const orgId = new ObjectId();
   const ctx = { actorId: new ObjectId(), headers: new Headers() };
+  const projectId = new ObjectId();
 
   beforeAll(async () => {
     server = await MongoMemoryServer.create();
@@ -53,11 +54,22 @@ describe("PII scanning of datasets", () => {
   beforeEach(async () => {
     await db.dropDatabase();
     await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "enterprise", settings: {} });
+    await db.collection("projects").insertOne({
+      _id: projectId,
+      organizationId: orgId,
+      teamId: null,
+      name: "Support bot",
+      requirements: { taskType: "general" },
+      visibility: "org",
+      createdBy: ctx.actorId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
   });
 
   async function create(samples = [PII_CASE, CLEAN_CASE]) {
     return new GoldenDatasetService(db, orgId).createDataset(
-      { scope: "org", name: `Support ${new ObjectId()}`, format: "json" },
+      { projectId: projectId.toString(), name: `Support ${new ObjectId()}`, format: "json" },
       samples,
       ctx,
     );

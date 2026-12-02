@@ -87,7 +87,7 @@ export const RELEASE_FEATURE_FLAG_KEYS = [
 
 const FEATURE_FLAG_LABELS: Record<FeatureFlagKey, string> = {
   enableModelRegistry: "Model Registry",
-  enablePresets: "Presets",
+  enablePresets: "Projects",
   enableGoldenDatasets: "Golden Datasets",
   enableCustomBenchmark: "Benchmarks",
   enableQuickCompare: "Quick Compare",

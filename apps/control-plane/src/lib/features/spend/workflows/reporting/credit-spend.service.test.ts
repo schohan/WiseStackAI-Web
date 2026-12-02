@@ -11,7 +11,7 @@ import {
 } from "../../../billing/workflows/accounts/billing.schema.js";
 import { BillingRepository } from "../../../billing/workflows/accounts/billing.repository.js";
 import { TEAMS_COLLECTION } from "../../../../modules/teams/team.schema.js";
-import { PROJECTS_COLLECTION } from "../../../../modules/project/project.schema.js";
+import { PROJECTS_COLLECTION } from "../../../../modules/projects/project.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organization.schema.js";
 import { BENCHMARKS_COLLECTION } from "../../../benchmarks/workflows/runs/benchmark.schema.js";
 import { QUICK_COMPARES_COLLECTION } from "../../../quick-compare/workflows/quick-compare/quick-compare.schema.js";
@@ -234,7 +234,6 @@ describe("CreditSpendService", () => {
         activityId: "prompt-1",
         teamId,
         projectId: null,
-        workspaceId: null,
         models: buildEqualModelLines(-6, [
           {
             inferenceId: "openai/gpt",
@@ -372,7 +371,7 @@ describe("credit spend backfill", () => {
   it("fills eval and model-match scope once and marks rates as backfill", async () => {
     const benchmarkId = new ObjectId();
     const teamId = new ObjectId();
-    const presetId = new ObjectId();
+    const projectId = new ObjectId();
     const modelId = new ObjectId();
     const quickCompareId = new ObjectId();
     const chargeId = new ObjectId();
@@ -386,7 +385,7 @@ describe("credit spend backfill", () => {
       _id: benchmarkId,
       organizationId: testOrgId,
       teamId,
-      presetId,
+      projectId,
       modelIds: [modelId],
       name: "Nightly",
     });
@@ -394,7 +393,7 @@ describe("credit spend backfill", () => {
       _id: quickCompareId,
       organizationId: testOrgId,
       teamId,
-      presetId,
+      projectId,
       prompt: "hello",
       models: [
         {
@@ -442,7 +441,7 @@ describe("credit spend backfill", () => {
       .findOne({ _id: chargeId });
     expect(evalCharge?.activityId).toBe(benchmarkId.toString());
     expect(evalCharge?.teamId).toEqual(teamId);
-    expect(evalCharge?.workspaceId).toEqual(presetId);
+    expect(evalCharge?.projectId).toEqual(projectId);
     expect(evalCharge?.models?.[0]?.rateSource).toBe("backfill");
     expect(evalCharge?.models?.[0]?.input1kTokens).toBe(1.5);
     expect(evalCharge?.models?.reduce((sum: number, line: { credits: number }) => sum + line.credits, 0)).toBeCloseTo(

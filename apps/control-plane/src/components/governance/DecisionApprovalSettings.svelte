@@ -74,7 +74,7 @@
 <section class="card mb-6 p-5" aria-labelledby="approval-settings-title">
 	<h2 id="approval-settings-title" class="text-base font-semibold text-slate-900 dark:text-white">Decision approvals</h2>
 	<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-		Who approves a model before it becomes a workspace's approved model. Approvers also need a role that can approve decisions.
+		Who approves a model before it becomes a project's approved model. Approvers also need a role that can approve decisions.
 	</p>
 	{#if loading}
 		<p class="mt-3 text-sm text-slate-500" role="status">Loading…</p>

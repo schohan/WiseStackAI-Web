@@ -30,8 +30,8 @@ interface Props {
 	/** When true, block workflow content until user picks a team. */
 	teamContextRequired?: boolean;
 	currentRoleName?: string;
-	/** The workspace shell applies content padding beside its own navigation. */
-	workspaceShell?: boolean;
+	/** The project shell applies content padding beside its own navigation. */
+	projectShell?: boolean;
 }
 
 const {
@@ -49,7 +49,7 @@ const {
 	needsTeamSelection = false,
 	teamContextRequired = false,
 	currentRoleName,
-	workspaceShell = false,
+	projectShell = false,
 } = Astro.props;
 const currentPath = Astro.url.pathname;
 const showTeamSwitcher = !hideAppNav && orgId && accessibleTeams.length > 0;
@@ -82,8 +82,8 @@ const primaryNavItems: NavItem[] = [
 		}]
 		: []),
 	{
-		label: "Workspaces",
-		href: "/app/workspaces",
+		label: "Projects",
+		href: "/app/projects",
 		icon: "M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z M18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.456-2.456L14.25 6l1.035-.259a3.375 3.375 0 002.456-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z",
 	},
 	...(orgId
@@ -95,20 +95,8 @@ const primaryNavItems: NavItem[] = [
 		: [])
 ];
 
-/** Reusable assets shared across workspaces. */
+/** Reusable assets shared across projects. Datasets and prompts live inside each project. */
 const libraryNavItems: NavItem[] = [
-	...(isSuperadmin || permissionKeys.includes("prompt.read")
-		? [{
-			label: "Prompts",
-			href: "/app/prompts",
-			icon: "M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z",
-		}]
-		: []),
-	{
-		label: "Datasets",
-		href: "/app/datasets",
-		icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
-	},
 	{
 		label: "Model Collections",
 		href: "/app/collections",
@@ -213,18 +201,12 @@ const adminNavItems: NavItem[] = [
 
 function isActive(href: string): boolean {
 	if (href === "/app") return currentPath === "/app" || currentPath === "/app/";
-	if (href === "/app/workspaces") {
+	if (href === "/app/projects") {
 		return (
-			currentPath.startsWith("/app/workspaces") ||
+			currentPath.startsWith("/app/projects") ||
 			currentPath.startsWith("/app/find") ||
 			currentPath.startsWith("/app/benchmarks")
 		);
-	}
-	if (href === "/app/datasets") {
-		return currentPath === "/app/datasets" || currentPath.startsWith("/app/datasets/");
-	}
-	if (href === "/app/prompts") {
-		return currentPath === "/app/prompts" || currentPath.startsWith("/app/prompts/");
 	}
 	if (href === "/app/collections") {
 		return currentPath === "/app/collections" || currentPath.startsWith("/app/collections/");
@@ -512,7 +494,7 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 			)}
 
 			<!-- Main content -->
-			<main class:list={["flex-1 min-w-0", (!workspaceShell || blockForTeamSelection) && "app-page-padding"]}>
+			<main class:list={["flex-1 min-w-0", (!projectShell || blockForTeamSelection) && "app-page-padding"]}>
 				{blockForTeamSelection ? (
 					<TeamRequiredGate client:load teams={accessibleTeams} orgName={orgName} />
 				) : (

@@ -5,34 +5,18 @@ import {
   type PromptTemplateDocument,
 } from "./prompt.schema";
 
+/** Indexes from before prompts belonged to a project; dropped where they still exist. */
+const LEGACY_INDEXES = ["promptTemplates_private_name", "promptTemplates_team_name", "promptTemplates_org_name"];
+
 export async function ensurePromptTemplateIndexes(db: Db): Promise<void> {
   const col = db.collection(PROMPT_TEMPLATES_COLLECTION);
+  const existing = new Set((await col.indexes().catch(() => [])).map((index) => index.name));
+  for (const name of LEGACY_INDEXES) {
+    if (existing.has(name)) await col.dropIndex(name);
+  }
   await col.createIndex(
-    { organizationId: 1, createdBy: 1, name: 1 },
-    {
-      unique: true,
-      name: "promptTemplates_private_name",
-      collation: PROMPT_NAME_COLLATION,
-      partialFilterExpression: { visibility: "private" },
-    },
-  );
-  await col.createIndex(
-    { organizationId: 1, teamId: 1, name: 1 },
-    {
-      unique: true,
-      name: "promptTemplates_team_name",
-      collation: PROMPT_NAME_COLLATION,
-      partialFilterExpression: { visibility: "team" },
-    },
-  );
-  await col.createIndex(
-    { organizationId: 1, name: 1 },
-    {
-      unique: true,
-      name: "promptTemplates_org_name",
-      collation: PROMPT_NAME_COLLATION,
-      partialFilterExpression: { visibility: "org" },
-    },
+    { organizationId: 1, projectId: 1, name: 1 },
+    { unique: true, name: "promptTemplates_project_name", collation: PROMPT_NAME_COLLATION },
   );
 }
 

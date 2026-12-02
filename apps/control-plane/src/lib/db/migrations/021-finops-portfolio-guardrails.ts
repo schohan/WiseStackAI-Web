@@ -37,11 +37,11 @@ export const migration021FinopsPortfolioGuardrails: Migration = {
       },
     );
     await policies.createIndex(
-      { organizationId: 1, workspaceId: 1 },
+      { organizationId: 1, projectId: 1 },
       {
         unique: true,
-        partialFilterExpression: { scope: "workspace" },
-        name: "costGuardrails_workspace_scope",
+        partialFilterExpression: { scope: "project" },
+        name: "costGuardrails_project_scope",
       },
     );
 

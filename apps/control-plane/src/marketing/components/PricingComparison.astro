@@ -20,7 +20,7 @@ const categories: { category: string; rows: FeatureRow[] }[] = [
   {
     category: "Plan limits",
     rows: [
-      { name: "Workspaces", value: (plan) => formatTierLimit(getPlanTierConfig(plan).maxWorkspaces) },
+      { name: "Projects", value: (plan) => formatTierLimit(getPlanTierConfig(plan).maxProjects) },
       {
         name: "Included credits",
         value: (plan) => {

@@ -17,14 +17,10 @@ Generated from `rbac.schema.ts` and `system-config.schema.ts` by `pnpm docs:inve
 | `member.invite` | Invite users to an organization or team | ✓ | ✓ |  | ✓ |  |  |
 | `member.remove` | Remove members from an organization or team | ✓ | ✓ |  |  |  |  |
 | `member.manage` | Manage member roles and permissions | ✓ | ✓ |  |  |  |  |
-| `project.create` | Create a project within a team | ✓ |  | ✓ | ✓ | ✓ |  |
-| `project.read` | View project details and contents | ✓ |  | ✓ |  | ✓ | ✓ |
-| `project.update` | Update project settings | ✓ |  |  | ✓ | ✓ |  |
-| `project.delete` | Delete a project | ✓ |  |  | ✓ |  |  |
-| `preset.create` | Create scenario workspaces | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| `preset.read` | View scenario workspaces | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `preset.update` | Update scenario workspaces | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| `preset.delete` | Delete scenario workspaces | ✓ | ✓ |  |  |  |  |
+| `project.create` | Create projects | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `project.read` | View projects | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `project.update` | Update projects | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `project.delete` | Delete projects | ✓ | ✓ |  | ✓ |  |  |
 | `collection.create` | Create model collections | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `collection.read` | View model collections | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `collection.update` | Update model collections | ✓ | ✓ | ✓ | ✓ | ✓ |  |
@@ -73,7 +69,7 @@ Release flags are canaries: off for every plan until a superadmin opens them to 
 | `enableCustomBenchmark` | Benchmarks | release | off | on | on | on |
 | `enableDriftMonitoring` | Benchmark Drift Monitoring | release | off | on | on | on |
 | `enableModelRegistry` | Model Registry | plan | on | on | on | on |
-| `enablePresets` | Presets | plan | on | on | on | on |
+| `enablePresets` | Projects | plan | on | on | on | on |
 | `enableGoldenDatasets` | Golden Datasets | plan | off | on | on | on |
 | `enableThreeTierRecommendations` | Three-tier Recommendations | plan | on | on | on | on |
 | `enableTcoDashboard` | Planning | plan | off | off | off | on |

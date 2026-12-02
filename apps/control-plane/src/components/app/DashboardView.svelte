@@ -2,9 +2,9 @@
 	import PlanUsageLimitsPanel from "../billing/PlanUsageLimitsPanel.svelte";
 	import type { PlanUsageSummary } from "../../lib/features/billing/workflows/accounts/billing.service";
 	import DashboardNotificationsPanel from "./DashboardNotificationsPanel.svelte";
-	import RecentlyUpdatedWorkspacesStrip from "../find/RecentlyUpdatedWorkspacesStrip.svelte";
-	import type { RecentWorkspaceItem } from "../find/RecentlyUpdatedWorkspacesStrip.svelte";
-	import { FIND_ROUTES, formatWorkspaceStatsSubtitle } from "../../lib/find";
+	import RecentlyUpdatedProjectsStrip from "../find/RecentlyUpdatedProjectsStrip.svelte";
+	import type { RecentProjectItem } from "../find/RecentlyUpdatedProjectsStrip.svelte";
+	import { FIND_ROUTES, formatProjectStatsSubtitle } from "../../lib/find";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import type { DashboardNotification } from "../../lib/dashboard/notifications";
 
@@ -28,14 +28,14 @@
 		showPlanUsage = false,
 	}: Props = $props();
 
-	interface WorkspaceStats {
+	interface ProjectStats {
 		total: number;
 		archived: number;
 		benchmarkCount: number;
 	}
 
 	interface DashboardStats {
-		workspaces: WorkspaceStats;
+		projects: ProjectStats;
 		members: { total: number };
 		datasets: { total: number };
 		collections: { total: number };
@@ -43,8 +43,8 @@
 
 	interface DashboardData {
 		stats: DashboardStats;
-		recentWorkspaces: RecentWorkspaceItem[];
-		gettingStarted: { hasWorkspace: boolean };
+		recentProjects: RecentProjectItem[];
+		gettingStarted: { hasProject: boolean };
 		notifications: DashboardNotification[];
 		planUsage: PlanUsageSummary | null;
 	}
@@ -58,10 +58,10 @@
 	let restoreError = $state<string | null>(null);
 
 	let showGettingStarted = $derived(
-		!loading && data !== null && !data.gettingStarted.hasWorkspace,
+		!loading && data !== null && !data.gettingStarted.hasProject,
 	);
 
-	let recentWorkspaces = $derived(data?.recentWorkspaces ?? []);
+	let recentProjects = $derived(data?.recentProjects ?? []);
 	let notifications = $derived(data?.notifications ?? []);
 	let planUsage = $derived(showPlanUsage ? (data?.planUsage ?? null) : null);
 
@@ -114,8 +114,8 @@
 
 	const baseStatCards = [
 		{
-			key: "workspaces",
-			label: "Workspaces",
+			key: "projects",
+			label: "Projects",
 			icon: "M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75",
 			href: FIND_ROUTES.hub,
 			color: "text-purple-600 dark:text-purple-400",
@@ -143,7 +143,7 @@
 	function getStatValue(key: string): number {
 		if (!data) return 0;
 		switch (key) {
-			case "workspaces": return data.stats.workspaces.total;
+			case "projects": return data.stats.projects.total;
 			case "collections": return data.stats.collections.total;
 			case "members": return data.stats.members.total;
 			default: return 0;
@@ -152,8 +152,8 @@
 
 	function getStatSub(key: string): string | null {
 		if (!data) return null;
-		if (key === "workspaces") {
-			return formatWorkspaceStatsSubtitle(data.stats.workspaces);
+		if (key === "projects") {
+			return formatProjectStatsSubtitle(data.stats.projects);
 		}
 		if (key === "collections" && data.stats.collections.total > 0) {
 			return "View and manage";
@@ -236,7 +236,7 @@
 		{/each}
 	</div>
 
-	<RecentlyUpdatedWorkspacesStrip workspaces={recentWorkspaces} {loading} />
+	<RecentlyUpdatedProjectsStrip projects={recentProjects} {loading} />
 
 	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 		<div class="{showGettingStarted ? 'lg:col-span-2' : 'lg:col-span-3'}">
@@ -253,7 +253,7 @@
 						href={FIND_ROUTES.hub}
 						class="inline-flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
 					>
-						Workspaces
+						Projects
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
 						</svg>

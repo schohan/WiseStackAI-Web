@@ -86,15 +86,15 @@
 		teams?: { id: string; name: string }[];
 	} = $props();
 
-	let workspaceIdFromUrl = $state("");
+	let projectIdFromUrl = $state("");
 	let collectionOpen = $state(false);
 	let collectionMessage = $state<string | null>(null);
 	let containingCollections = $state<ModelCollectionSummary[]>([]);
 	let membershipRefresh = $state(0);
 
-	function readWorkspaceFromUrl() {
+	function readProjectFromUrl() {
 		if (typeof window === "undefined") return;
-		workspaceIdFromUrl = new URLSearchParams(window.location.search).get("workspaceId") ?? "";
+		projectIdFromUrl = new URLSearchParams(window.location.search).get("projectId") ?? "";
 	}
 
 	let model = $state<DetailModel | null>(null);
@@ -189,7 +189,7 @@
 	}
 
 	$effect(() => {
-		readWorkspaceFromUrl();
+		readProjectFromUrl();
 		void modelRef;
 		load();
 	});
@@ -316,10 +316,8 @@
 		modelName={model.name}
 		status={model.status}
 		outputModalities={model.outputModalities}
-		{teams}
-		{activeTeamId}
 		teamId={activeTeamId}
-		workspaceId={workspaceIdFromUrl}
+		projectId={projectIdFromUrl}
 	/>
 
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -545,7 +543,7 @@
 				{activeTeamId}
 				catalogModelId={model.catalogModelId}
 				modelName={model.name}
-				workspaceId={workspaceIdFromUrl}
+				projectId={projectIdFromUrl}
 			/>
 
 			<div class="card">

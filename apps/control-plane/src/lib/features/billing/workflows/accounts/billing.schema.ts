@@ -19,8 +19,7 @@ export type BillingAccountStatus = "active" | "trial" | "past_due" | "cancelled"
 export interface BillingLimits {
   maxSeats: number;
   maxTeams: number;
-  maxProjectsPerTeam: number;
-  maxWorkspaces: number;
+  maxProjects: number;
   maxGoldenDatasets: number;
   maxDatasetStorageMb: number;
   maxBenchmarksPerMonth: number;
@@ -91,7 +90,6 @@ export interface CreditSpendAttribution {
   activityId?: string;
   teamId?: ObjectId | null;
   projectId?: ObjectId | null;
-  workspaceId?: ObjectId | null;
   createdBy?: ObjectId;
   models?: CreditSpendModelLine[];
   /** Charge row this refund reverses. */
@@ -120,9 +118,8 @@ export interface CreditUsageRecordDocument {
   /** Run or job id for spend and refund rows. */
   activityId?: string;
   teamId?: ObjectId | null;
+  /** Project id. */
   projectId?: ObjectId | null;
-  /** Workspace preset id. */
-  workspaceId?: ObjectId | null;
   createdBy?: ObjectId;
   models?: CreditSpendModelLine[];
   reversesUsageId?: ObjectId;
@@ -167,17 +164,16 @@ export interface BillingAccountDocument {
 
 // ── Tier limit constants (SYS-10) ───────────────────────────────────
 
-export type StoredBillingLimits = Partial<BillingLimits> & { maxPresets?: number };
+export type StoredBillingLimits = Partial<BillingLimits> & { maxProjects?: number };
 
-/** Build tier limits from centralized plan config (workspace cap only; rest unlimited). */
+/** Build tier limits from centralized plan config (project cap only; rest unlimited). */
 function limitsForPlan(plan: OrganizationPlan): BillingLimits {
   const tier = getPlanTierConfig(plan);
   const unlimited = -1;
   return {
-    maxWorkspaces: tier.maxWorkspaces,
+    maxProjects: tier.maxProjects,
     maxSeats: unlimited,
     maxTeams: unlimited,
-    maxProjectsPerTeam: unlimited,
     maxGoldenDatasets: unlimited,
     maxDatasetStorageMb: unlimited,
     maxBenchmarksPerMonth: 0,
@@ -197,9 +193,8 @@ export function resolveEffectiveLimits(
   return {
     maxSeats: stored.maxSeats ?? tier.maxSeats,
     maxTeams: stored.maxTeams ?? tier.maxTeams,
-    maxProjectsPerTeam: stored.maxProjectsPerTeam ?? tier.maxProjectsPerTeam,
-    maxWorkspaces:
-      stored.maxWorkspaces ?? stored.maxPresets ?? tier.maxWorkspaces,
+    maxProjects:
+      stored.maxProjects ?? stored.maxProjects ?? tier.maxProjects,
     maxGoldenDatasets: stored.maxGoldenDatasets ?? tier.maxGoldenDatasets,
     maxDatasetStorageMb:
       stored.maxDatasetStorageMb ?? tier.maxDatasetStorageMb,

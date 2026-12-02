@@ -6,7 +6,7 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { RoleDocument } from "../rbac/rbac.schema";
 import { MembershipRepository } from "./membership.repository";
-import { reassignWorkspacesOfDepartedMember } from "../presets/workspace-owner";
+import { reassignProjectsOfDepartedMember } from "../projects/project-owner";
 import {
   MEMBERSHIP_STATUS,
   ORG_LEVEL_ROLES,
@@ -167,7 +167,7 @@ export class MembershipService {
         headers: ctx.headers,
       }),
     );
-    await reassignWorkspacesOfDepartedMember(this.db, this.orgId, userId, ctx);
+    await reassignProjectsOfDepartedMember(this.db, this.orgId, userId, ctx);
 
     return { removedCount: membershipIds.length };
   }
@@ -206,8 +206,8 @@ export class MembershipService {
         headers: ctx.headers,
       }),
     );
-    // Moves their workspaces only once they have no active membership left in the org.
-    await reassignWorkspacesOfDepartedMember(this.db, this.orgId, membership.userId, ctx);
+    // Moves their projects only once they have no active membership left in the org.
+    await reassignProjectsOfDepartedMember(this.db, this.orgId, membership.userId, ctx);
     return updated;
   }
 
@@ -247,7 +247,7 @@ export class MembershipService {
         headers: ctx.headers,
       }),
     );
-    await reassignWorkspacesOfDepartedMember(this.db, this.orgId, membership.userId, ctx);
+    await reassignProjectsOfDepartedMember(this.db, this.orgId, membership.userId, ctx);
     return updated;
   }
 

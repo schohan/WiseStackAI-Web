@@ -82,7 +82,7 @@ export async function saveApprovalSettings(db: Db, orgId: ObjectId, settings: De
     .updateOne({ _id: orgId }, { $set: { "settings.governance.approval": settings, updatedAt: new Date() } });
 }
 
-/** Who can approve decisions for a workspace's team under these settings. */
+/** Who can approve decisions for a project's team under these settings. */
 export async function decisionApprovers(
   db: Db,
   orgId: ObjectId,

@@ -1,24 +1,24 @@
 <script lang="ts">
-	import { approvedModelModelLabel } from "../../../find/workspace-home";
+	import { approvedModelModelLabel } from "../../../find/project-home";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
-	import WorkspaceWorkCard from "../../../../components/find/WorkspaceWorkCard.svelte";
-	import WorkspaceWorkOutcome from "../../../../components/find/WorkspaceWorkOutcome.svelte";
+	import ProjectWorkCard from "../../../../components/find/ProjectWorkCard.svelte";
+	import ProjectWorkOutcome from "../../../../components/find/ProjectWorkOutcome.svelte";
 	import {
 		FIND_ROUTES,
-		sortWorkspaceBenchmarkViewModels,
-		toWorkspaceBenchmarkViewModel,
+		sortProjectBenchmarkViewModels,
+		toProjectBenchmarkViewModel,
 	} from "../../../find";
 	import {
 		deleteBenchmarkDefinition,
 		discardBenchmarkDraft,
 		setBenchmarkArchived,
 	} from "./benchmark-api";
-	import type { WorkspaceBenchmark } from "../../../find";
+	import type { ProjectBenchmark } from "../../../find";
 
 	interface Props {
 		orgId: string;
-		workspaceId: string;
-		benchmarks: WorkspaceBenchmark[];
+		projectId: string;
+		benchmarks: ProjectBenchmark[];
 		canRun?: boolean;
 		view?: "active" | "archived";
 		onChanged?: () => void;
@@ -26,7 +26,7 @@
 
 	let {
 		orgId,
-		workspaceId,
+		projectId,
 		benchmarks,
 		canRun = true,
 		view = "active",
@@ -61,7 +61,7 @@
 		return () => { cancelled = true; };
 	});
 
-	function draftAction(benchmark: WorkspaceBenchmark) {
+	function draftAction(benchmark: ProjectBenchmark) {
 		if (!(benchmark.shortlistedModelIds?.length || benchmark.modelIds?.length)) return "Choose models";
 		if (!benchmark.datasetId && benchmark.sourceMatch?.unavailableModels?.length) return "Review models";
 		const dataset = benchmark.datasetId ? draftDatasets[benchmark.datasetId] : undefined;
@@ -72,9 +72,9 @@
 	let actionError = $state<string | null>(null);
 
 	const views = $derived(
-		sortWorkspaceBenchmarkViewModels(
+		sortProjectBenchmarkViewModels(
 			benchmarks.map((benchmark) =>
-				toWorkspaceBenchmarkViewModel(workspaceId, benchmark),
+				toProjectBenchmarkViewModel(projectId, benchmark),
 			),
 		),
 	);
@@ -93,7 +93,7 @@
 		if (event.key === "Escape") openMenuId = null;
 	}
 
-	async function archiveBenchmark(benchmark: WorkspaceBenchmark) {
+	async function archiveBenchmark(benchmark: ProjectBenchmark) {
 		if (!canRun || actingId) return;
 		actingId = benchmark._id;
 		actionError = null;
@@ -108,7 +108,7 @@
 		}
 	}
 
-	async function removeBenchmark(benchmark: WorkspaceBenchmark) {
+	async function removeBenchmark(benchmark: ProjectBenchmark) {
 		if (!canRun || actingId) return;
 		const isDraft = benchmark.status === "draft" && !benchmark.runs?.length;
 		const activeRun = (benchmark.runs ?? []).some(
@@ -154,11 +154,11 @@
 		{@const menuOpen = openMenuId === view.benchmark._id}
 		{@const runCount = view.runCount}
 		{@const hasResult = view.primaryActionLabel === "View results"}
-		{@const detailHref = FIND_ROUTES.workspaceBenchmarkDetail(workspaceId, view.benchmark._id)}
+		{@const detailHref = FIND_ROUTES.projectBenchmarkDetail(projectId, view.benchmark._id)}
 		{@const baselineId = view.benchmark.approvedModel?.modelId}
 		{@const baselineName = baselineId ? approvedModelModelLabel(view.benchmark) ?? modelNames[baselineId] : undefined}
 		<li>
-			<WorkspaceWorkCard
+			<ProjectWorkCard
 				title={view.benchmark.name}
 				href={detailHref}
 				actionHref={view.primaryActionHref}
@@ -197,7 +197,7 @@
 						>
 							<a
 								role="menuitem"
-								href={FIND_ROUTES.workspaceBenchmarkDetail(workspaceId, view.benchmark._id)}
+								href={FIND_ROUTES.projectBenchmarkDetail(projectId, view.benchmark._id)}
 								class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
 								onclick={() => (openMenuId = null)}
 							>
@@ -239,11 +239,11 @@
 			{/snippet}
 			{#snippet benchmarkOutcome()}
 				{#if view.activeRunCount}
-					<WorkspaceWorkOutcome label="Run progress" text={`${view.activeRunCount} active ${view.activeRunCount === 1 ? "run" : "runs"}`} />
+					<ProjectWorkOutcome label="Run progress" text={`${view.activeRunCount} active ${view.activeRunCount === 1 ? "run" : "runs"}`} />
 				{:else if view.attentionLabel}
-					<WorkspaceWorkOutcome label="Needs attention" text={view.attentionLabel} />
+					<ProjectWorkOutcome label="Needs attention" text={view.attentionLabel} />
 				{:else if hasResult}
-					<WorkspaceWorkOutcome
+					<ProjectWorkOutcome
 						label="Results"
 						text={view.resultsLabel}
 						detail={baselineName ? `Monitoring baseline: ${baselineName}` : undefined}

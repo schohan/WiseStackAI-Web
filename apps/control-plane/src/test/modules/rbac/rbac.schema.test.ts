@@ -14,7 +14,6 @@ const EXPECTED_PERMISSION_KEYS: readonly string[] = [
   "team.create", "team.manage", "team.delete", "team.view",
   "member.invite", "member.remove", "member.manage",
   "project.create", "project.read", "project.update", "project.delete",
-  "preset.create", "preset.read", "preset.update", "preset.delete",
   "collection.create", "collection.read", "collection.update", "collection.delete",
   "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
   "benchmark.run", "benchmark.read", "benchmark.export", "benchmark.approve",
@@ -48,10 +47,10 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "member.manage",
     "billing.manage",
     "billing.view",
-    "preset.create",
-    "preset.read",
-    "preset.update",
-    "preset.delete",
+    "project.create",
+    "project.read",
+    "project.update",
+    "project.delete",
     "collection.create",
     "collection.read",
     "collection.update",
@@ -88,9 +87,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "team.view",
     "project.create",
     "project.read",
-    "preset.create",
-    "preset.read",
-    "preset.update",
+    "project.update",
     "collection.create",
     "collection.read",
     "collection.update",
@@ -110,7 +107,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   ],
   team_admin: [
     "project.create", "project.update", "project.delete",
-    "member.invite", "preset.create", "preset.read", "preset.update",
+    "member.invite", "project.read", 
     "collection.create", "collection.read", "collection.update", "collection.delete",
     "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
     "benchmark.run", "benchmark.read", "benchmark.export", "benchmark.approve",
@@ -120,7 +117,6 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   ],
   team_member: [
     "project.create", "project.read", "project.update",
-    "preset.create", "preset.read", "preset.update",
     "collection.create", "collection.read", "collection.update",
     "dataset.create", "dataset.read", "benchmark.run", "benchmark.read", "benchmark.export",
     "quickCompare.run", "quickCompare.read",
@@ -128,7 +124,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "prompt.read", "prompt.create", "prompt.update", "prompt.delete",
   ],
   viewer: [
-    "project.read", "preset.read", "collection.read", "dataset.read", "benchmark.read",
+    "project.read", "collection.read", "dataset.read", "benchmark.read",
     "quickCompare.read",
     "compliance.view", "billing.view", "audit.read", "report.export",
     "drift.view",
@@ -160,8 +156,8 @@ describe("PERMISSION_KEYS", () => {
     }
   });
 
-  it("should have exactly 54 permissions", () => {
-    expect(PERMISSION_KEYS).toHaveLength(54);
+  it("should have exactly 50 permissions", () => {
+    expect(PERMISSION_KEYS).toHaveLength(50);
   });
 
   it("should have no duplicate keys", () => {

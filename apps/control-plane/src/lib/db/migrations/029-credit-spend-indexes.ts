@@ -16,8 +16,8 @@ export const migration029CreditSpendIndexes: Migration = {
       { name: "creditUsage_org_project_created" },
     );
     await col.createIndex(
-      { organizationId: 1, workspaceId: 1, createdAt: -1 },
-      { name: "creditUsage_org_workspace_created" },
+      { organizationId: 1, projectId: 1, createdAt: -1 },
+      { name: "creditUsage_org_project_created" },
     );
     await col.createIndex(
       { organizationId: 1, reason: 1, createdAt: -1 },

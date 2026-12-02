@@ -5,12 +5,12 @@
 
 	interface Props {
 		orgId: string;
-		workspaceId: string;
+		projectId: string;
 		quickCompares: QuickCompareRecord[];
 		onsubmitted: () => void;
 	}
 
-	let { orgId, workspaceId, quickCompares, onsubmitted }: Props = $props();
+	let { orgId, projectId, quickCompares, onsubmitted }: Props = $props();
 	const formId = $props.id();
 
 	const candidates = $derived(decisionCandidates(quickCompares));
@@ -41,7 +41,7 @@
 		busy = true;
 		error = null;
 		try {
-			const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}/decision-without-benchmark`, {
+			const res = await fetch(`/api/orgs/${orgId}/projects/${projectId}/decision-without-benchmark`, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({

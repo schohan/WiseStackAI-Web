@@ -1,7 +1,7 @@
 <script lang="ts">
 	import FindModelsShell from "./FindModelsShell.svelte";
-	import WorkspaceCreateForm from "./WorkspaceCreateForm.svelte";
-	import WorkspaceFlowFrame from "./WorkspaceFlowFrame.svelte";
+	import ProjectCreateForm from "./ProjectCreateForm.svelte";
+	import ProjectFlowFrame from "./ProjectFlowFrame.svelte";
 
 	interface Props {
 		orgId: string;
@@ -15,9 +15,9 @@
 </script>
 
 <FindModelsShell {orgId} mode="new" {activeTeamId}>
-	<WorkspaceFlowFrame {orgId} {activeTeamId}>
+	<ProjectFlowFrame {orgId} {activeTeamId}>
 		<div class="min-w-0 max-w-4xl">
-<WorkspaceCreateForm {orgId} {activeTeamId} {activeTeamName} {collectionId} />
+<ProjectCreateForm {orgId} {activeTeamId} {activeTeamName} {collectionId} />
 		</div>
-	</WorkspaceFlowFrame>
+	</ProjectFlowFrame>
 </FindModelsShell>

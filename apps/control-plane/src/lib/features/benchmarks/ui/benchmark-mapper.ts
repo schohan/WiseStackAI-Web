@@ -1,5 +1,5 @@
 import { readBenchmarkJudgeConfig } from "../workflows/runs/benchmark.schema";
-import type { WorkspaceBenchmark, WorkspaceBenchmarkRun, WorkspaceDecisionWithoutBenchmark } from "../../../find/types";
+import type { ProjectBenchmark, ProjectBenchmarkRun, ProjectDecisionWithoutBenchmark } from "../../../find/types";
 
 function stringifyArray(value: unknown): string[] | undefined {
 	if (!Array.isArray(value)) return undefined;
@@ -9,7 +9,7 @@ function stringifyArray(value: unknown): string[] | undefined {
 
 function parseCreator(
 	raw: unknown,
-): WorkspaceBenchmark["creator"] {
+): ProjectBenchmark["creator"] {
 	if (!raw || typeof raw !== "object") return undefined;
 	const record = raw as Record<string, unknown>;
 	const name = typeof record.name === "string" ? record.name.trim() : "";
@@ -47,14 +47,14 @@ function mapSummary(raw: Record<string, unknown> | undefined) {
 	};
 }
 
-function mapWithoutBenchmark(raw: unknown): WorkspaceDecisionWithoutBenchmark | undefined {
+function mapWithoutBenchmark(raw: unknown): ProjectDecisionWithoutBenchmark | undefined {
 	const value = raw as Record<string, unknown> | undefined;
 	return value && typeof value.reason === "string" && value.quickCompareId
 		? { reason: value.reason, quickCompareId: String(value.quickCompareId), modelName: String(value.modelName ?? "") }
 		: undefined;
 }
 
-function mapApprovedModel(raw: unknown): WorkspaceBenchmark["approvedModel"] {
+function mapApprovedModel(raw: unknown): ProjectBenchmark["approvedModel"] {
 	const approvedModel = raw as Record<string, unknown> | undefined;
 	if (!approvedModel?.modelId || !approvedModel.acceptedAt) return undefined;
 	const prompt = approvedModel.prompt as Record<string, unknown> | undefined;
@@ -69,7 +69,7 @@ function mapApprovedModel(raw: unknown): WorkspaceBenchmark["approvedModel"] {
 	};
 }
 
-function mapPromptSnapshot(raw: unknown): WorkspaceBenchmarkRun["promptSnapshot"] {
+function mapPromptSnapshot(raw: unknown): ProjectBenchmarkRun["promptSnapshot"] {
 	const snapshot = raw as Record<string, unknown> | undefined;
 	if (!snapshot?.templateId || typeof snapshot.version !== "number") return undefined;
 	return {
@@ -81,13 +81,13 @@ function mapPromptSnapshot(raw: unknown): WorkspaceBenchmarkRun["promptSnapshot"
 
 const PROPOSAL_STATUSES = new Set(["proposed", "approved", "rejected", "changes_requested", "withdrawn"]);
 
-export function mapRecommendation(raw: unknown): WorkspaceBenchmark["recommendation"] {
+export function mapRecommendation(raw: unknown): ProjectBenchmark["recommendation"] {
 	const p = raw as Record<string, unknown> | undefined;
 	if (!p?.modelId || !p.proposedAt || !PROPOSAL_STATUSES.has(String(p.status))) return undefined;
 	return {
 		modelId: String(p.modelId),
 		tier: String(p.tier),
-		status: String(p.status) as NonNullable<WorkspaceBenchmark["recommendation"]>["status"],
+		status: String(p.status) as NonNullable<ProjectBenchmark["recommendation"]>["status"],
 		proposedAt: String(p.proposedAt),
 		proposedBy: String(p.proposedBy),
 		...(p.reason ? { reason: String(p.reason) } : {}),
@@ -98,9 +98,9 @@ export function mapRecommendation(raw: unknown): WorkspaceBenchmark["recommendat
 	};
 }
 
-export function benchmarkRunRecordToWorkspaceRun(
+export function benchmarkRunRecordToProjectRun(
 	raw: Record<string, unknown>,
-): WorkspaceBenchmarkRun {
+): ProjectBenchmarkRun {
 	return {
 		_id: String(raw._id),
 		status: String(raw.status ?? "queued"),
@@ -126,20 +126,20 @@ export function benchmarkRunRecordToWorkspaceRun(
 	};
 }
 
-export function benchmarkRecordToWorkspaceBenchmark(
+export function benchmarkRecordToProjectBenchmark(
 	raw: Record<string, unknown>,
-): WorkspaceBenchmark {
+): ProjectBenchmark {
 	const drift = raw.driftWatch as Record<string, unknown> | undefined;
 	const canonical = raw.canonicalDataset as Record<string, unknown> | undefined;
 	const recommendations = raw.recommendations as Record<string, unknown> | undefined;
 	const defaultConfig = raw.defaultConfig as Record<string, unknown> | undefined;
-	const copiedFrom = raw.copiedFrom as WorkspaceBenchmark["copiedFrom"];
+	const copiedFrom = raw.copiedFrom as ProjectBenchmark["copiedFrom"];
 	const runsRaw = raw.runs as Record<string, unknown>[] | undefined;
 
 	return {
 		_id: String(raw._id),
 		name: String(raw.name),
-		sourceMatch: raw.sourceMatch as WorkspaceBenchmark["sourceMatch"],
+		sourceMatch: raw.sourceMatch as ProjectBenchmark["sourceMatch"],
 		description: raw.description ? String(raw.description) : undefined,
 		kind: raw.kind === "definition" || raw.kind === "run" || raw.kind === "decision" ? raw.kind : undefined,
 		definitionId: raw.definitionId ? String(raw.definitionId) : undefined,
@@ -217,7 +217,7 @@ export function benchmarkRecordToWorkspaceBenchmark(
 		triggeredByDriftAlertId: raw.triggeredByDriftAlertId
 			? String(raw.triggeredByDriftAlertId)
 			: undefined,
-		runs: runsRaw?.map(benchmarkRunRecordToWorkspaceRun),
+		runs: runsRaw?.map(benchmarkRunRecordToProjectRun),
 		creator: parseCreator(raw.creator),
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),

@@ -56,10 +56,10 @@ export function benchmarkStepBlockedReason(
 }
 
 /** "Support bot benchmark 30 Nov 2026": a name to start from, editable on the Run step. */
-export function defaultBenchmarkName(workspaceName: string, date = new Date()): string {
+export function defaultBenchmarkName(projectName: string, date = new Date()): string {
 	const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-	const workspace = workspaceName.trim();
-	return workspace ? `${workspace} benchmark ${day}` : `Benchmark ${day}`;
+	const project = projectName.trim();
+	return project ? `${project} benchmark ${day}` : `Benchmark ${day}`;
 }
 
 interface QuickCompareForShortlist {
@@ -68,7 +68,7 @@ interface QuickCompareForShortlist {
 }
 
 /**
- * Models to start a new benchmark's shortlist with: the winners recorded in this workspace's
+ * Models to start a new benchmark's shortlist with: the winners recorded in this project's
  * Quick Compares, or else the models of its latest Quick Compare. `matches` are newest first;
  * models no longer in the catalog are skipped.
  */

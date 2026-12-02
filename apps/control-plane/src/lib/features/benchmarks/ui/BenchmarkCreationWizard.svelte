@@ -8,7 +8,7 @@
 	import BenchmarkDatasetPicker from "./BenchmarkDatasetPicker.svelte";
 	import BenchmarkMetricsChecklist from "./BenchmarkMetricsChecklist.svelte";
 	import BenchmarkRunConfig from "./BenchmarkRunConfig.svelte";
-	import { FIND_ROUTES, type PresetMatchResult } from "../../../find";
+	import { FIND_ROUTES, type ProjectMatchResult } from "../../../find";
 	import { openBenchmarkCreationDraft, type BenchmarkCreationDraft } from "./benchmark-creation-draft";
 	import {
 		createDraftBenchmark,
@@ -18,7 +18,7 @@
 		updateBenchmarkModelSelection,
 	} from "./benchmark-api";
 	import { estimateBenchmarkCredits, evalChecksFromMetrics } from "../../billing/workflows/accounts/credit-costs";
-	import type { WorkspaceBenchmark } from "../../../find/types";
+	import type { ProjectBenchmark } from "../../../find/types";
 	import type { RegistryModelForMatch } from "../../../find/scenario-model-match";
 	import {
 		BENCHMARK_CREATION_STEPS,
@@ -32,8 +32,8 @@
 		shortlistWithoutImageInput,
 	} from "./benchmark-creation-steps";
 	import { modelReadsImages } from "../../../model-image-input";
-	import { listWorkspaceQuickCompares } from "../../../quick-compare-api";
-	import { benchmarkRecordToWorkspaceBenchmark } from "./benchmark-mapper";
+	import { listProjectQuickCompares } from "../../../quick-compare-api";
+	import { benchmarkRecordToProjectBenchmark } from "./benchmark-mapper";
 	import { fetchActiveInferenceModelsForSelection } from "../../../find/inference-model-selection";
 	import type { GoldenDatasetCaseKind, GoldenDatasetSample } from "../../golden-datasets/workflows/datasets/golden-dataset.schema";
 	import { retrieverMetricsAvailable } from "../../golden-datasets/workflows/datasets/dataset-profile";
@@ -60,16 +60,16 @@
 	interface Props {
 		userId: string;
 		orgId: string;
-		workspaceId: string;
+		projectId: string;
 		activeTeamId: string;
 		teams: Team[];
 		canCreateDataset?: boolean;
 		initialBenchmarkId?: string;
 		benchmarkName?: string;
-		/** Names a new benchmark ("<workspace> benchmark <date>") until the person renames it on the Run step. */
-		workspaceName?: string;
-		/** The workspace's scenario; a new benchmark starts with it. */
-		workspaceScenarioId?: string;
+		/** Names a new benchmark ("<project> benchmark <date>") until the person renames it on the Run step. */
+		projectName?: string;
+		/** The project's scenario; a new benchmark starts with it. */
+		projectScenarioId?: string;
 		/** `?collectionId=`: a new benchmark starts with that collection's models. */
 		collectionId?: string;
 	}
@@ -77,14 +77,14 @@
 	let {
 		userId,
 		orgId,
-		workspaceId,
+		projectId,
 		activeTeamId,
 		teams,
 		canCreateDataset = false,
 		initialBenchmarkId,
 		benchmarkName = $bindable(""),
-		workspaceName = "",
-		workspaceScenarioId,
+		projectName = "",
+		projectScenarioId,
 		collectionId,
 	}: Props = $props();
 
@@ -101,19 +101,19 @@
 	let benchmarkDescription = $state("");
 	let draftBenchmarkId = $state<string | null>(null);
 	let draftStatus = $state<string | null>(null);
-	let sourceMatch = $state<WorkspaceBenchmark["sourceMatch"]>();
+	let sourceMatch = $state<ProjectBenchmark["sourceMatch"]>();
 	let sourceCopied = $state(false);
 	let finishedResume = $state(false);
 	let draftStarted = $state(false);
 	let draftSaved = $state<boolean | null>(null);
 	let draftStore: ReturnType<typeof openBenchmarkCreationDraft>["store"];
-	let copiedFrom = $state<WorkspaceBenchmark["copiedFrom"]>(undefined);
+	let copiedFrom = $state<ProjectBenchmark["copiedFrom"]>(undefined);
 	let unavailableModelIds = $state<string[]>([]);
 	let copiedJudge = $state<BenchmarkJudgeConfig | undefined>(undefined);
 
 	let allModels = $state<RegistryModelForMatch[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
-	let collectionRows = $state<PresetMatchResult[]>([]);
+	let collectionRows = $state<ProjectMatchResult[]>([]);
 	let collectionLabel = $state<string | null>(null);
 	let modelsLoading = $state(false);
 	let modelsLoaded = $state(false);
@@ -192,7 +192,7 @@
 	}
 
 	const scenario = $derived(
-		scenarios.find((item) => item.id === (draftScenarioId ?? workspaceScenarioId)) ?? null,
+		scenarios.find((item) => item.id === (draftScenarioId ?? projectScenarioId)) ?? null,
 	);
 	const runCases = $derived(casesToRun(sampleCount, runConfig.caseLimit));
 	const isQuickCheck = $derived(runConfig.caseLimit !== undefined && runCases < sampleCount);
@@ -271,7 +271,7 @@
 	async function initializeDraft() {
 		error = null;
 		const { store, draft: localDraft } = openBenchmarkCreationDraft(
-			{ userId, orgId, workspaceId, teamId: activeTeamId }, initialBenchmarkId,
+			{ userId, orgId, projectId, teamId: activeTeamId }, initialBenchmarkId,
 		);
 		draftStore = store;
 		const benchmarkId = initialBenchmarkId ?? localDraft?.benchmarkId;
@@ -292,13 +292,13 @@
 		}
 		if (!res.ok) throw new Error("Could not load the benchmark draft.");
 		const raw = (await res.json()) as Record<string, unknown>;
-		if (raw.presetId && String(raw.presetId) !== workspaceId) {
-			throw new Error("This benchmark belongs to another workspace.");
+		if (raw.projectId && String(raw.projectId) !== projectId) {
+			throw new Error("This benchmark belongs to another project.");
 		}
-		const ev = benchmarkRecordToWorkspaceBenchmark(raw);
+		const ev = benchmarkRecordToProjectBenchmark(raw);
 		if (ev.status === "active" || ev.status === "archived") {
 			clearLocalDraft();
-			if (initialBenchmarkId) window.location.href = FIND_ROUTES.workspaceBenchmarkDetail(workspaceId, ev._id);
+			if (initialBenchmarkId) window.location.href = FIND_ROUTES.projectBenchmarkDetail(projectId, ev._id);
 			return;
 		}
 		draftScenarioId = ev.scenarioId;
@@ -333,7 +333,7 @@
 			};
 		}
 		draftStatus = ev.status === "draft" ? "draft" : null;
-		if (!ev.name.trim()) benchmarkName = defaultBenchmarkName(workspaceName);
+		if (!ev.name.trim()) benchmarkName = defaultBenchmarkName(projectName);
 		if (localDraft) restoreLocalDraft(localDraft);
 		if (!initialBenchmarkId) syncUrl();
 		await loadModels();
@@ -373,10 +373,7 @@
 		const evalId = draftBenchmarkId;
 		datasetsLoading = true;
 		try {
-			const params = new URLSearchParams({
-				benchmarkId: evalId,
-				teamId: activeTeamId,
-			});
+			const params = new URLSearchParams({ projectId });
 			const res = await fetch(`/api/orgs/${orgId}/datasets?${params.toString()}`);
 			if (!res.ok) throw new Error("Failed to load datasets");
 			const data = (await res.json()) as { datasets: DatasetDisplay[] };
@@ -395,14 +392,14 @@
 	}
 
 	async function persistDraftAndModels() {
-		const name = benchmarkName.trim() || defaultBenchmarkName(workspaceName);
+		const name = benchmarkName.trim() || defaultBenchmarkName(projectName);
 		benchmarkName = name;
 		if (!modelsLoaded) throw new Error("Load the model catalog before continuing.");
 		if (selectedModelIds.size === 0) throw new Error("Select at least one model.");
 
 		if (!draftBenchmarkId) {
 			const ev = await createDraftBenchmark(orgId, {
-				presetId: workspaceId,
+				projectId: projectId,
 				teamId: activeTeamId,
 				name,
 				description: benchmarkDescription.trim() || undefined,
@@ -483,7 +480,7 @@
 		selectedModelIds = next;
 	}
 
-	function handleCollectionRowsChange(rows: PresetMatchResult[], name: string | null) {
+	function handleCollectionRowsChange(rows: ProjectMatchResult[], name: string | null) {
 		collectionRows = rows;
 		collectionLabel = name;
 	}
@@ -641,8 +638,8 @@
 				},
 			});
 			clearLocalDraft();
-			window.location.href = FIND_ROUTES.workspaceBenchmarkDetail(
-				workspaceId,
+			window.location.href = FIND_ROUTES.projectBenchmarkDetail(
+				projectId,
 				draftBenchmarkId,
 			);
 		} catch (err) {
@@ -672,7 +669,7 @@
 		try {
 			if (draftBenchmarkId) await discardBenchmarkDraft(orgId, draftBenchmarkId);
 			clearLocalDraft();
-			window.location.href = FIND_ROUTES.workspaceBenchmarks(workspaceId);
+			window.location.href = FIND_ROUTES.projectBenchmarks(projectId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not discard this benchmark";
 			discarding = false;
@@ -735,16 +732,16 @@
 	});
 
 	$effect(() => {
-		if (!finishedResume || draftBenchmarkId || nameDefaulted || benchmarkName.trim() || !workspaceName) return;
+		if (!finishedResume || draftBenchmarkId || nameDefaulted || benchmarkName.trim() || !projectName) return;
 		nameDefaulted = true;
-		benchmarkName = defaultBenchmarkName(workspaceName);
+		benchmarkName = defaultBenchmarkName(projectName);
 	});
 
 	$effect(() => {
-		// A new benchmark starts from the models this workspace's Quick Compares picked.
+		// A new benchmark starts from the models this project's Quick Compares picked.
 		if (!finishedResume || draftStarted || draftBenchmarkId || preselectTried || collectionId || !modelsLoaded || selectedModelIds.size > 0) return;
 		preselectTried = true;
-		void listWorkspaceQuickCompares(orgId, workspaceId)
+		void listProjectQuickCompares(orgId, projectId)
 			.then((matches) => {
 				if (draftStarted || selectedModelIds.size > 0) return;
 				const { modelIds, source } = preselectedShortlist(matches, allModels);
@@ -752,8 +749,8 @@
 				selectedModelIds = new Set(modelIds);
 				preselectNote =
 					source === "winners"
-						? "Shortlisted the winners of this workspace's Quick Compares. Add or remove models as you need."
-						: "Shortlisted the models from this workspace's latest Quick Compare. Add or remove models as you need.";
+						? "Shortlisted the winners of this project's Quick Compares. Add or remove models as you need."
+						: "Shortlisted the models from this project's latest Quick Compare. Add or remove models as you need.";
 			})
 			.catch(() => undefined);
 	});
@@ -919,12 +916,9 @@
 		{/if}
 		<BenchmarkDatasetPicker
 			{orgId}
-			{teams}
-			{activeTeamId}
 			canCreate={canCreateDataset}
 			matchPrompt={sourceMatch}
-			presetId={workspaceId}
-			benchmarkId={draftBenchmarkId ?? undefined}
+			projectId={projectId}
 			scenarioId={scenario?.id}
 			{scenario}
 			{datasets}
@@ -934,7 +928,7 @@
 			onselect={selectDataset}
 			onimported={handleSampleImported}
 			libraryHref={draftBenchmarkId && typeof window !== "undefined"
-				? buildDatasetsHref({ returnTo: currentReturnPath(), teamId: activeTeamId })
+				? buildDatasetsHref({ projectId, returnTo: currentReturnPath() })
 				: undefined}
 		/>
 	{:else if currentStep === "run"}
@@ -1129,7 +1123,7 @@
 	</div>
 		<BenchmarkSummaryRail
 			{scenario}
-			settingsHref={FIND_ROUTES.workspaceSettings(workspaceId)}
+			settingsHref={FIND_ROUTES.projectSettings(projectId)}
 			models={railModels}
 			onRemoveModel={currentStep === "run" ? undefined : removeModel}
 			{datasetLabel}

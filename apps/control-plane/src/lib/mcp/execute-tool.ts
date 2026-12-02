@@ -177,7 +177,7 @@ export async function executeTool(
       case "compare_models": {
         const modelIds = asStringArray(args.modelIds);
         if (!modelIds?.length) return fail("VALIDATION_ERROR", "modelIds is required");
-        const data = await services.analysis.compareModels(modelIds, asString(args.presetId));
+        const data = await services.analysis.compareModels(modelIds, asString(args.projectId));
         return { ok: true, data };
       }
       case "estimate_quick_compare": {
@@ -191,15 +191,15 @@ export async function executeTool(
         return { ok: true, data };
       }
       case "run_quick_compare": {
-        const presetId = asString(args.presetId);
+        const projectId = asString(args.projectId);
         const categoryId = asString(args.categoryId);
         const prompt = asString(args.prompt);
-        if (!presetId || !categoryId || !prompt) {
-          return fail("VALIDATION_ERROR", "presetId, categoryId, and prompt are required");
+        if (!projectId || !categoryId || !prompt) {
+          return fail("VALIDATION_ERROR", "projectId, categoryId, and prompt are required");
         }
         const trial = await services.matcher.createAndRun(
           {
-            presetId,
+            projectId,
             categoryId,
             prompt,
             context: asString(args.context),
@@ -207,7 +207,6 @@ export async function executeTool(
             topN: asNumber(args.topN),
             inferenceIds: asStringArray(args.inferenceIds),
             teamId: asString(args.teamId),
-            projectId: asString(args.projectId),
           },
           ctx,
         );
@@ -260,7 +259,7 @@ export async function executeTool(
           datasetId: asString(args.datasetId),
           datasetVersion: asNumber(args.datasetVersion),
           modelIds: asStringArray(args.modelIds),
-          presetId: asString(args.presetId),
+          projectId: asString(args.projectId),
           draft: args.draft === true,
         };
         const created = await services.benchmarks.createBenchmark(input, ctx);
@@ -329,7 +328,6 @@ export async function executeTool(
         }
         const teamId = asString(args.teamId);
         const projectId = asString(args.projectId);
-        const workspaceId = asString(args.workspaceId);
         if (teamId) {
           const id = oid(teamId, "teamId");
           if (!(id instanceof ObjectId)) return id;
@@ -339,11 +337,6 @@ export async function executeTool(
           const id = oid(projectId, "projectId");
           if (!(id instanceof ObjectId)) return id;
           query.projectId = id;
-        }
-        if (workspaceId) {
-          const id = oid(workspaceId, "workspaceId");
-          if (!(id instanceof ObjectId)) return id;
-          query.workspaceId = id;
         }
         const reason = asString(args.reason);
         if (reason) {

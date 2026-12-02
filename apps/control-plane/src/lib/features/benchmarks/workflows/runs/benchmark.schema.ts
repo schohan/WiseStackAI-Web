@@ -2,7 +2,7 @@ import type { ObjectId } from "mongodb";
 import { TICKET_ROUTING_METRICS, TICKET_ROUTING_METRIC_IDS } from "./ticket-routing";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
-import type { PresetRequirements } from "../../../../modules/presets/preset.schema";
+import type { ProjectRequirements } from "../../../../modules/projects/project.schema";
 import type {
   Recommendation,
   RecommendationMetadata,
@@ -160,7 +160,7 @@ export interface BenchmarkConfig {
 }
 
 export type BenchmarkRunMode = "full" | "sample";
-export type BenchmarkPreset = "performance" | "cost" | "balanced";
+export type BenchmarkProject = "performance" | "cost" | "balanced";
 
 export interface BenchmarkOptions {
   enableConfidenceScoring: boolean;
@@ -178,7 +178,7 @@ export interface BenchmarkProgress {
 }
 
 export interface BenchmarkRecommendationSet {
-  presetName: string;
+  projectName: string;
   generatedAt: Date;
   recommendations: Recommendation[];
   metadata: RecommendationMetadata;
@@ -223,7 +223,7 @@ export interface BenchmarkSourceMatch {
   unavailableModels?: string[];
 }
 
-/** Workspace prompt version a run used. Text is copied so later edits never change what was tested. */
+/** Project prompt version a run used. Text is copied so later edits never change what was tested. */
 export interface BenchmarkPromptSnapshot {
   templateId: string;
   version: number;
@@ -236,7 +236,6 @@ export interface BenchmarkDocument {
   _id: ObjectId;
   organizationId: ObjectId;
   teamId: ObjectId;
-  projectId?: ObjectId;
   /** When absent, treated as legacy flat benchmark (pre–definition/run split). */
   kind?: BenchmarkKind;
   /** Parent definition for kind=run. */
@@ -247,7 +246,6 @@ export interface BenchmarkDocument {
     name: string;
     runId?: string;
     runNumber?: number;
-    benchmarkDatasetId?: string;
   };
   /** Last-used metrics config on kind=definition (for re-runs). */
   defaultConfig?: BenchmarkConfig;
@@ -257,18 +255,18 @@ export interface BenchmarkDocument {
   description?: string;
   /** Catalog scenario for this benchmark (catalog-only in v1). */
   scenarioId?: string;
-  /** Parent workspace (preset with presetKind workspace). */
-  presetId?: ObjectId;
+  /** Parent project. */
+  projectId?: ObjectId;
   /** Model shortlist before running the benchmark. */
   shortlistedModelIds?: string[];
-  requirements?: PresetRequirements;
+  requirements?: ProjectRequirements;
   /** Required when status is not `draft`. */
   datasetId?: ObjectId;
   datasetVersion?: number;
   modelIds: ObjectId[];
   config?: BenchmarkConfig;
   runMode?: BenchmarkRunMode;
-  benchmarkPreset?: BenchmarkPreset;
+  benchmarkProject?: BenchmarkProject;
   options?: BenchmarkOptions;
   status: BenchmarkStatus;
   /**
@@ -308,7 +306,7 @@ export interface BenchmarkDocument {
   triggeredByDriftAlertId?: ObjectId;
   /** Models dispatched on this run. Display uses this snapshot, not a later catalog lookup. */
   modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
-  /** Pinned workspace prompt this run sent. Absent when no prompt was pinned. */
+  /** Pinned project prompt this run sent. Absent when no prompt was pinned. */
   promptSnapshot?: BenchmarkPromptSnapshot;
   /** Judge copied onto the run. Historical scores keep this identity. */
   judgeSnapshot?: {
@@ -400,12 +398,11 @@ export interface BenchmarkTraceFilters {
 export interface CreateBenchmarkInput {
   sourceMatch?: BenchmarkSourceMatch;
   teamId: string;
-  projectId?: string;
   name: string;
   description?: string;
-  presetId?: string;
+  projectId?: string;
   scenarioId?: string;
-  requirements?: PresetRequirements;
+  requirements?: ProjectRequirements;
   shortlistedModelIds?: string[];
   /** Omit for draft benchmarks created before dataset selection. */
   datasetId?: string;
@@ -413,7 +410,7 @@ export interface CreateBenchmarkInput {
   modelIds?: string[];
   triggeredByDriftAlertId?: string;
   runMode?: BenchmarkRunMode;
-  benchmarkPreset?: BenchmarkPreset;
+  benchmarkProject?: BenchmarkProject;
   options?: Partial<BenchmarkOptions>;
   config?: {
     metrics: string[];
@@ -439,7 +436,7 @@ export interface UpdateBenchmarkInput {
   name?: string;
   description?: string;
   scenarioId?: string;
-  requirements?: Partial<PresetRequirements>;
+  requirements?: Partial<ProjectRequirements>;
   shortlistedModelIds?: string[];
   datasetId?: string;
   datasetVersion?: number;

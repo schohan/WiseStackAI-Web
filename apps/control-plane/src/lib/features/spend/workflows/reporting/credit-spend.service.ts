@@ -1,7 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organization.schema";
-import { PROJECTS_COLLECTION } from "../../../../modules/project/project.schema";
-import { PRESETS_COLLECTION } from "../../../../modules/presets/preset.schema";
+import { PROJECTS_COLLECTION } from "../../../../modules/projects/project.schema";
 import { TEAMS_COLLECTION } from "../../../../modules/teams/team.schema";
 import { BENCHMARKS_COLLECTION } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import { GOLDEN_SYNTHESIS_JOBS_COLLECTION } from "../../../golden-synthesis/workflows/synthesis/golden-synthesis.schema";
@@ -44,7 +43,6 @@ export interface CreditSpendQuery {
   to?: Date;
   teamId?: ObjectId;
   projectId?: ObjectId;
-  workspaceId?: ObjectId;
   reason?: CreditUsageReason;
   createdBy?: ObjectId;
 }
@@ -75,8 +73,6 @@ export interface CreditSpendRunRow {
   teamName: string;
   projectId: string | null;
   projectName: string;
-  workspaceId: string | null;
-  workspaceName: string;
   credits: number;
   models: string[];
 }
@@ -148,7 +144,6 @@ interface RunBucket {
   reason: string;
   teamId: string | null;
   projectId: string | null;
-  workspaceId: string | null;
   credits: number;
   models: Set<string>;
 }
@@ -224,7 +219,6 @@ export class CreditSpendService {
     ];
     if (query.teamId) clauses.push({ teamId: query.teamId });
     if (query.projectId) clauses.push({ projectId: query.projectId });
-    if (query.workspaceId) clauses.push({ workspaceId: query.workspaceId });
     if (query.createdBy) clauses.push({ createdBy: query.createdBy });
     if (query.reason) {
       clauses.push({
@@ -361,7 +355,6 @@ export class CreditSpendService {
         reason: reason ?? row.reason,
         teamId: row.teamId?.toString() ?? null,
         projectId: row.projectId?.toString() ?? null,
-        workspaceId: row.workspaceId?.toString() ?? null,
         credits: 0,
         models: new Set<string>(),
       };
@@ -378,17 +371,17 @@ export class CreditSpendService {
       }
     }
 
-    const [teamNames, projectNames, memberNames, workspaceNames, runNames] = await Promise.all([
+    const [teamNames, memberNames, projectNames, runNames] = await Promise.all([
       namesById(this.db, TEAMS_COLLECTION, idsOf(teams)),
-      namesById(this.db, PROJECTS_COLLECTION, idsOf(projects)),
       userLabels(this.db, idsOf(members)),
-      namesById(
-        this.db,
-        PRESETS_COLLECTION,
-        [...runs.values()]
-          .map((run) => run.workspaceId)
-          .filter((id): id is string => Boolean(id)),
-      ),
+      namesById(this.db, PROJECTS_COLLECTION, [
+        ...new Set([
+          ...idsOf(projects),
+          ...[...runs.values()]
+            .map((run) => run.projectId)
+            .filter((id): id is string => Boolean(id)),
+        ]),
+      ]),
       this.runNames(runs),
     ]);
 
@@ -401,8 +394,6 @@ export class CreditSpendService {
         teamName: label(run.teamId, teamNames),
         projectId: run.projectId,
         projectName: label(run.projectId, projectNames),
-        workspaceId: run.workspaceId,
-        workspaceName: label(run.workspaceId, workspaceNames),
         credits: roundCredits(run.credits),
         models: [...run.models],
       }))
@@ -492,7 +483,6 @@ export class CreditSpendService {
         reason: entry.reason,
         teamId: null,
         projectId: null,
-        workspaceId: null,
         credits: 0,
         models: new Set<string>(),
       });
@@ -509,10 +499,8 @@ export function parseCreditSpendQuery(url: URL): CreditSpendQuery {
   if (to) query.to = parseDateParam(to, "to");
   const teamId = url.searchParams.get("teamId");
   const projectId = url.searchParams.get("projectId");
-  const workspaceId = url.searchParams.get("workspaceId");
   if (teamId) query.teamId = parseObjectIdParam(teamId, "teamId");
   if (projectId) query.projectId = parseObjectIdParam(projectId, "projectId");
-  if (workspaceId) query.workspaceId = parseObjectIdParam(workspaceId, "workspaceId");
   const reason = url.searchParams.get("reason");
   if (reason) {
     if (!isCreditUsageReason(reason)) {
@@ -610,7 +598,6 @@ function matchFor(
   };
   if (query.teamId) match.teamId = query.teamId;
   if (query.projectId) match.projectId = query.projectId;
-  if (query.workspaceId) match.workspaceId = query.workspaceId;
   if (query.reason) {
     match.$or = [{ reason: query.reason }, { reason: "refund", spendReason: query.reason }];
   }

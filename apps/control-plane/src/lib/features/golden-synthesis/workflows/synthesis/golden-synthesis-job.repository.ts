@@ -29,19 +29,15 @@ export class GoldenSynthesisJobRepository {
     return await this.col().findOne({ _id: id, organizationId: this.orgId });
   }
 
-  async listDrafts(benchmarkId: ObjectId | null, createdBy: ObjectId, teamId: ObjectId | null) {
+  async listDrafts(projectId: ObjectId, createdBy: ObjectId) {
     return await this.col().find(
       {
         organizationId: this.orgId,
         createdBy,
+        projectId,
         status: { $nin: ["committed", "cancelled"] },
-        $or: [
-          ...(benchmarkId && teamId ? [{ benchmarkId, teamId, datasetScope: "benchmark" as const }] : []),
-          { datasetScope: "org" },
-          ...(teamId ? [{ teamId, datasetScope: "team" as const }] : []),
-        ],
       },
-      { projection: { _id: 1, datasetName: 1, datasetScope: 1, status: 1 } },
+      { projection: { _id: 1, datasetName: 1, status: 1 } },
     ).sort({ _id: -1 }).toArray();
   }
 

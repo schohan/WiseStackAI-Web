@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { updateBenchmarkDriftWatch } from "../../lib/features/benchmarks/ui/benchmark-api";
-	import type { WorkspaceDriftWatch } from "../../lib/find/types";
+	import type { ProjectDriftWatch } from "../../lib/find/types";
 
 	interface DriftAccess {
 		featureEnabled: boolean;
@@ -31,9 +31,9 @@
 		orgId: string;
 		/** Benchmark that owns drift monitoring (required). */
 		benchmarkId: string;
-		workspaceId?: string;
+		projectId?: string;
 		hasSavedModel: boolean;
-		driftWatch?: WorkspaceDriftWatch;
+		driftWatch?: ProjectDriftWatch;
 		compact?: boolean;
 		/** Shown when no saved model exists. Defaults to the results-link explanation. */
 		emptyMessage?: string;
@@ -42,7 +42,7 @@
 		/** Run complete → Save a model → Turn on monitoring. */
 		showSetupSteps?: boolean;
 		savedModel?: DriftSavedModel;
-		onupdated?: (watch: WorkspaceDriftWatch | undefined) => void;
+		onupdated?: (watch: ProjectDriftWatch | undefined) => void;
 	}
 
 	let {
@@ -177,14 +177,14 @@
 			const res = await fetch(`/api/orgs/${orgId}/drift/alerts/${alert._id}/re-evaluate`, { method: "POST" });
 			const data = await res.json();
 			if (!res.ok) throw new Error(data.error ?? "Failed to prepare re-benchmark");
-			if (data.benchmark?._id && workspaceId) {
-				window.location.href = `/app/workspaces/${workspaceId}/benchmark/${data.benchmark._id}`;
-			} else if (data.prefill && workspaceId) {
+			if (data.benchmark?._id && projectId) {
+				window.location.href = `/app/projects/${projectId}/benchmark/${data.benchmark._id}`;
+			} else if (data.prefill && projectId) {
 				const query = new URLSearchParams({
 					modelIds: data.prefill.modelIds.join(","),
 					triggeredByDriftAlertId: data.prefill.triggeredByDriftAlertId,
 				});
-				window.location.href = `/app/workspaces/${workspaceId}/benchmark/new?${query}`;
+				window.location.href = `/app/projects/${projectId}/benchmark/new?${query}`;
 			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to prepare re-benchmark";

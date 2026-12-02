@@ -32,9 +32,8 @@ export interface QuickPromptDocument {
   promptTemplateEdited?: boolean;
   /** Team that started the prompt, when the caller has one. */
   teamId?: ObjectId | null;
+  /** Project id. */
   projectId?: ObjectId | null;
-  /** Workspace preset id. */
-  presetId?: ObjectId | null;
   /** Upstream connection billed for this prompt. */
   billingProvider?: string;
   billingConnectionId?: string;

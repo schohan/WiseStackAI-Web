@@ -5,26 +5,26 @@
 	interface Props {
 		orgId: string;
 		benchmarkId: string;
-		workspaceId?: string;
+		projectId?: string;
 		activeTeamId?: string;
 	}
 
-	let { orgId, benchmarkId, workspaceId: workspaceIdProp, activeTeamId }: Props = $props();
+	let { orgId, benchmarkId, projectId: projectIdProp, activeTeamId }: Props = $props();
 
-	let workspaceId = $state(workspaceIdProp ?? "");
+	let projectId = $state(projectIdProp ?? "");
 
 	$effect(() => {
-		if (!workspaceId && typeof window !== "undefined") {
-			const fromUrl = new URLSearchParams(window.location.search).get("workspaceId");
-			if (fromUrl) workspaceId = fromUrl;
+		if (!projectId && typeof window !== "undefined") {
+			const fromUrl = new URLSearchParams(window.location.search).get("projectId");
+			if (fromUrl) projectId = fromUrl;
 		}
 	});
 
 	function goToList() {
-		window.location.href = workspaceId
-			? benchmarksHref(workspaceId)
+		window.location.href = projectId
+			? benchmarksHref(projectId)
 			: FIND_ROUTES.hubWithFilter("all");
 	}
 </script>
 
-<BenchmarkResultsDashboard {orgId} {benchmarkId} {workspaceId} {activeTeamId} onback={goToList} />
+<BenchmarkResultsDashboard {orgId} {benchmarkId} {projectId} {activeTeamId} onback={goToList} />

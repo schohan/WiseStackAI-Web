@@ -26,5 +26,5 @@ test("a seeded member signs in and reaches the dashboard", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill(fixtures.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/app(\/|$|\?)/, { timeout: 30_000 });
-  await expect(page.getByRole("link", { name: "Workspaces" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Projects" }).first()).toBeVisible();
 });

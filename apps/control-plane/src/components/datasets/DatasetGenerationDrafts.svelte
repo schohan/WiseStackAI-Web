@@ -1,8 +1,8 @@
 <script lang="ts">
-	let { orgId, activeTeamId, benchmarkId, refresh, onresume }: {
+	let { orgId, projectId, refresh, onresume }: {
 		orgId: string;
-		activeTeamId?: string;
-		benchmarkId?: string;
+		/** Drafts started in this project. */
+		projectId: string;
 		refresh: number;
 		onresume: (jobId: string) => void;
 	} = $props();
@@ -10,7 +10,6 @@
 	let jobs = $state<Array<{
 		jobId: string;
 		datasetName?: string;
-		datasetScope?: "org" | "team" | "benchmark";
 		status: string;
 	}>>([]);
 	let jobsError = $state(false);
@@ -22,9 +21,7 @@
 		jobsRequest = request;
 		jobsError = false;
 		try {
-			const params = new URLSearchParams();
-			if (benchmarkId) params.set("benchmarkId", benchmarkId);
-			if (activeTeamId) params.set("teamId", activeTeamId);
+			const params = new URLSearchParams({ projectId });
 			const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs?${params}`, {
 				signal: request.signal,
 			});

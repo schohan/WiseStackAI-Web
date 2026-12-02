@@ -87,7 +87,7 @@ export class DriftService {
 	async triggerReBenchmark(id: ObjectId, ctx: DriftContext): Promise<{
 		alert: DriftAlertDocument;
 		benchmark?: BenchmarkDocument;
-		prefill?: { workspaceId?: string; modelIds: string[]; triggeredByDriftAlertId: string };
+		prefill?: { projectId?: string; modelIds: string[]; triggeredByDriftAlertId: string };
 	}> {
 		const alert = await this.requireAlert(id);
 		const source = await this.db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
@@ -100,7 +100,7 @@ export class DriftService {
 			return {
 				alert,
 				prefill: {
-					workspaceId: alert.presetId?.toString(),
+					projectId: alert.projectId?.toString(),
 					modelIds,
 					triggeredByDriftAlertId: id.toString(),
 				},
@@ -109,7 +109,7 @@ export class DriftService {
 		const benchmarks = new BenchmarkService(this.db, this.orgId);
 		const benchmark = await benchmarks.createBenchmark({
 			teamId: source.teamId.toString(),
-			presetId: alert.presetId?.toString(),
+			projectId: alert.projectId?.toString(),
 			name: `${source.name} — drift re-benchmark`,
 			description: `Triggered by drift alert ${id.toString()}`,
 			datasetId: source.canonicalDataset.datasetId.toString(),
@@ -119,7 +119,7 @@ export class DriftService {
 			runTrigger: "drift",
 			definitionId: source._id.toString(),
 			runMode: source.runMode ?? "full",
-			benchmarkPreset: source.benchmarkPreset ?? "balanced",
+			benchmarkProject: source.benchmarkProject ?? "balanced",
 			config: source.config ?? source.defaultConfig ?? { metrics: ["accuracy"], runsPerSample: 1 },
 		}, ctx);
 		await benchmarks.runBenchmark(benchmark._id, ctx);
@@ -155,7 +155,7 @@ export class DriftService {
 			eventType,
 			title: "Drift alert updated",
 			message: alert.message,
-			href: alert.presetId ? `/app/workspaces/${alert.presetId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}` : "/app/workspaces",
+			href: alert.projectId ? `/app/projects/${alert.projectId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}` : "/app/projects",
 			severity: alert.severity,
 			recipients: [],
 			data: { alertId: alert._id.toString(), status: alert.status },

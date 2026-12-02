@@ -60,11 +60,11 @@ import {
   buildEvalSubmitPayload,
   type EvalJobResultsResponse,
 } from "../../../../modules/benchmark-backend-client";
-import { PresetRepository } from "../../../../modules/presets/preset.repository";
+import { ProjectRepository } from "../../../../modules/projects/project.repository";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { describeMissingSlots, missingTemplateSlots } from "../../../../prompt-template-render";
 import { extractionDatasetProblem, FIELD_METRIC_IDS, type DatasetField } from "../../../../dataset-task-types";
-import { PresetNotFoundError, PresetDatasetTeamMismatchError } from "../../../../modules/presets/preset.schema";
+import { ProjectNotFoundError, DatasetNotInProjectError } from "../../../../modules/projects/project.schema";
 import { getDriftAccess } from "../../../drift/workflows/watch/drift-access";
 import { DriftRepository } from "../../../drift/workflows/watch/drift.repository";
 import { BenchmarkRepository } from "./benchmark.repository";
@@ -115,7 +115,7 @@ import type { WorkloadProfileDocument } from "../../../finops/workflows/portfoli
 import { WorkloadProfileService } from "../../../finops/workflows/portfolio/workload-profile.service";
 import { CostGuardrailService } from "../../../finops/workflows/portfolio/cost-guardrail.service";
 import type { RunModelRunner } from "../../../../modules/platform-models/run-model";
-import { uniqueIds, workspaceOwnerFor } from "../../../../modules/notification/notification-recipients";
+import { uniqueIds, projectOwnerFor } from "../../../../modules/notification/notification-recipients";
 import { describePiiTotals, piiScanIsSettled, scanSamples } from "../../../golden-datasets/workflows/datasets/pii-scan";
 import { getPiiPolicy } from "../../../golden-datasets/workflows/datasets/pii-policy";
 import { decisionApprovers, getApprovalSettings, settingsAllowApprover } from "./approval-settings";
@@ -221,10 +221,10 @@ export class BenchmarkService {
   ): Promise<BenchmarkDocument> {
     const isDraft = input.draft === true;
 
-    // A benchmark created in a workspace takes the workspace's scenario unless one was given.
-    if (!input.scenarioId && input.presetId && ObjectId.isValid(input.presetId)) {
-      const workspace = await new PresetRepository(this.db, this.orgId).findById(new ObjectId(input.presetId));
-      if (workspace?.scenarioId) input = { ...input, scenarioId: workspace.scenarioId };
+    // A benchmark created in a project takes the project's scenario unless one was given.
+    if (!input.scenarioId && input.projectId && ObjectId.isValid(input.projectId)) {
+      const project = await new ProjectRepository(this.db, this.orgId).findById(new ObjectId(input.projectId));
+      if (project?.scenarioId) input = { ...input, scenarioId: project.scenarioId };
     }
 
     if (input.scenarioId && input.config) {
@@ -242,6 +242,9 @@ export class BenchmarkService {
         throw new BenchmarkNotFoundError(
           `Dataset "${input.datasetId}" not found`,
         );
+      }
+      if (!input.projectId || !dataset.projectId.equals(new ObjectId(input.projectId))) {
+        throw new DatasetNotInProjectError();
       }
 
       const versionNumber = input.datasetVersion ?? 1;
@@ -829,7 +832,7 @@ export class BenchmarkService {
     if (!skipGuardrail) {
       await new CostGuardrailService(this.db, this.orgId).enforceSelection({
         teamId: benchmark.teamId?.toString(),
-        workspaceId: benchmark.presetId?.toString(),
+        projectId: benchmark.projectId?.toString(),
         selectionType: "recommendation",
         resourceId: benchmarkId,
         modelId: recommendation.modelId,
@@ -879,6 +882,13 @@ export class BenchmarkService {
     }
     const candidateIds = input.shortlistedModelIds ?? input.modelIds;
     if (candidateIds?.length) await this.validateModelsExist(candidateIds);
+    if (input.datasetId) {
+      const dataset = await this.datasetRepo.findById(new ObjectId(input.datasetId));
+      if (!dataset) throw new DatasetNotFoundError(input.datasetId);
+      if (!before.projectId || !dataset.projectId.equals(before.projectId)) {
+        throw new DatasetNotInProjectError();
+      }
+    }
 
     const updated = await this.repo.update(benchmarkId, input);
     if (!updated) {
@@ -903,13 +913,13 @@ export class BenchmarkService {
 
   async copyBenchmark(
     benchmarkId: ObjectId,
-    workspaceId: ObjectId,
+    projectId: ObjectId,
     teamId: ObjectId,
     runId: ObjectId | undefined,
     ctx: BenchmarkContext,
   ): Promise<BenchmarkDocument> {
     const definition = await this.requireDefinition(benchmarkId);
-    if (!definition.presetId?.equals(workspaceId) || !definition.teamId?.equals(teamId)) {
+    if (!definition.projectId?.equals(projectId) || !definition.teamId?.equals(teamId)) {
       throw new BenchmarkNotFoundError(benchmarkId.toString());
     }
 
@@ -928,15 +938,6 @@ export class BenchmarkService {
       source = run;
       copiedFrom.runId = runId.toString();
       copiedFrom.runNumber = runs.length - index;
-    }
-
-    if (source.datasetId) {
-      const dataset = await this.datasetRepo.findById(source.datasetId);
-      if (dataset?.scope === "benchmark" && dataset.teamId?.equals(teamId) &&
-          (dataset.benchmarkId?.equals(benchmarkId) || dataset.benchmarkId?.equals(source._id) ||
-            definition.copiedFrom?.benchmarkDatasetId === source.datasetId.toString())) {
-        copiedFrom.benchmarkDatasetId = source.datasetId.toString();
-      }
     }
 
     const draft = await this.repo.createCopyDraft(definition, source, copiedFrom, ctx.actorId);
@@ -1033,12 +1034,6 @@ export class BenchmarkService {
         "discard",
         "This benchmark has already been run.",
       );
-    }
-
-    const datasets = await this.datasetRepo.findByBenchmark(benchmarkId);
-    for (const dataset of datasets) {
-      await this.datasetRepo.deleteVersionsByDataset(dataset._id);
-      await this.datasetRepo.delete(dataset._id);
     }
 
     const deleted = await this.repo.deleteDefinitionCascade(benchmarkId);
@@ -1140,7 +1135,7 @@ export class BenchmarkService {
 
     await new CostGuardrailService(this.db, this.orgId).enforceSelection({
       teamId: benchmark.teamId?.toString(),
-      workspaceId: benchmark.presetId?.toString(),
+      projectId: benchmark.projectId?.toString(),
       selectionType: "approval",
       resourceId: benchmarkId,
       modelId: tierRec.modelId,
@@ -1487,12 +1482,12 @@ export class BenchmarkService {
 
   /**
    * Submits a model for approval without running a benchmark. The model must come from one of
-   * this workspace's Quick Compares, and the proposer must write why no benchmark ran; approvers
+   * this project's Quick Compares, and the proposer must write why no benchmark ran; approvers
    * see that reason in place of results. Approval goes through `reviewRecommendation` as usual.
    */
   async proposeWithoutBenchmark(
     input: {
-      workspaceId: ObjectId;
+      projectId: ObjectId;
       quickCompareId: ObjectId;
       inferenceId: string;
       reason: string;
@@ -1501,11 +1496,11 @@ export class BenchmarkService {
     ctx: BenchmarkContext,
   ): Promise<BenchmarkDocument> {
     const reason = checkNoBenchmarkReason(input.reason);
-    const workspace = await new PresetRepository(this.db, this.orgId).findById(input.workspaceId);
-    if (!workspace) throw new DecisionWithoutBenchmarkError("The workspace was not found.");
+    const project = await new ProjectRepository(this.db, this.orgId).findById(input.projectId);
+    if (!project) throw new DecisionWithoutBenchmarkError("The project was not found.");
     const match = await new QuickCompareRepository(this.db, this.orgId).findById(input.quickCompareId);
-    if (!match || !match.presetId.equals(workspace._id)) {
-      throw new DecisionWithoutBenchmarkError("Pick a Quick Compare from this workspace.");
+    if (!match || !match.projectId.equals(project._id)) {
+      throw new DecisionWithoutBenchmarkError("Pick a Quick Compare from this project.");
     }
     const picked = shortlistedModel(match, input.inferenceId.trim());
     const resolved = await new InferenceRegistryService(this.db).resolveCatalogModelIds([input.inferenceId.trim()]);
@@ -1513,13 +1508,13 @@ export class BenchmarkService {
     if (!modelId) {
       throw new DecisionWithoutBenchmarkError(`${picked.displayName} is no longer in the model catalog.`);
     }
-    const teamId = match.teamId ?? workspace.teamId;
-    if (!teamId) throw new DecisionWithoutBenchmarkError("The workspace has no team to record the decision under.");
+    const teamId = match.teamId ?? project.teamId;
+    if (!teamId) throw new DecisionWithoutBenchmarkError("The project has no team to record the decision under.");
 
     const id = new ObjectId();
     await new CostGuardrailService(this.db, this.orgId).enforceSelection({
       teamId: teamId.toString(),
-      workspaceId: workspace._id.toString(),
+      projectId: project._id.toString(),
       selectionType: "approval",
       resourceId: id,
       modelId,
@@ -1529,14 +1524,14 @@ export class BenchmarkService {
     });
 
     const promptSnapshot = await this.resolvePromptSnapshot(
-      { presetId: workspace._id, status: "active" } as BenchmarkDocument,
+      { projectId: project._id, status: "active" } as BenchmarkDocument,
       undefined,
     );
     const record = decisionRecord({
       id,
       organizationId: this.orgId,
       teamId: new ObjectId(teamId),
-      workspace: { _id: workspace._id, name: workspace.name },
+      project: { _id: project._id, name: project.name },
       match: { _id: match._id, prompt: match.prompt, context: match.context },
       model: { modelId, displayName: picked.displayName, providerSlug: picked.providerSlug, costs: picked.costs },
       reason,
@@ -1583,7 +1578,7 @@ export class BenchmarkService {
     const model = modelName ?? proposal.modelId;
     const noBenchmark = benchmark.kind === "decision";
     const target = noBenchmark
-      ? `${benchmark.recommendations?.presetName ?? "a workspace"}, without a benchmark`
+      ? `${benchmark.recommendations?.projectName ?? "a project"}, without a benchmark`
       : benchmark.name;
     const copy = {
       proposed: {
@@ -1616,7 +1611,7 @@ export class BenchmarkService {
       // A proposal goes to the approvers (who can't mute it) and the owner, never the proposer;
       // a withdrawal to the same people, mutable. A review outcome goes back to the proposer and
       // the owner, never the reviewer.
-      const owner = await workspaceOwnerFor(this.db, this.orgId, benchmark.presetId);
+      const owner = await projectOwnerFor(this.db, this.orgId, benchmark.projectId);
       const toApprovers = status === "proposed" || status === "withdrawn";
       const approvers = toApprovers
         ? await decisionApprovers(this.db, this.orgId, benchmark.teamId, await getApprovalSettings(this.db, this.orgId))
@@ -1630,14 +1625,14 @@ export class BenchmarkService {
         ...copy,
         recipients,
         mandatoryRecipients: status === "proposed" ? uniqueIds(approvers, [proposal.proposedBy]) : [],
-        href: benchmark.presetId
+        href: benchmark.projectId
           ? noBenchmark
-            ? `/app/workspaces/${benchmark.presetId}/decide`
-            : `/app/workspaces/${benchmark.presetId}/benchmark/${benchmark._id}`
+            ? `/app/projects/${benchmark.projectId}/decide`
+            : `/app/projects/${benchmark.projectId}/benchmark/${benchmark._id}`
           : `/app/benchmarks/${benchmark._id}`,
         data: {
           benchmarkId: benchmark._id.toString(),
-          presetId: benchmark.presetId?.toString(),
+          projectId: benchmark.projectId?.toString(),
           modelId: proposal.modelId,
           tier: proposal.tier,
           status,
@@ -1681,13 +1676,8 @@ export class BenchmarkService {
       );
     }
 
-    if (
-      before.teamId &&
-      dataset.teamId &&
-      !dataset.teamId.equals(before.teamId) &&
-      dataset.scope === "team"
-    ) {
-      throw new PresetDatasetTeamMismatchError();
+    if (!before.projectId || !dataset.projectId.equals(before.projectId)) {
+      throw new DatasetNotInProjectError();
     }
 
     const link: BenchmarkCanonicalDatasetLink = {
@@ -2049,15 +2039,15 @@ export class BenchmarkService {
   }
 
   async listDefinitionsWithRuns(
-    presetId: ObjectId,
+    projectId: ObjectId,
     options?: { archived?: boolean },
   ): Promise<Array<{ definition: BenchmarkDocument; runs: BenchmarkDocument[] }>> {
     const definitions = options?.archived
-      ? await this.repo.findDefinitionsByPreset(presetId, "archived")
-      : await this.repo.findDefinitionsByPreset(presetId);
+      ? await this.repo.findDefinitionsByProject(projectId, "archived")
+      : await this.repo.findDefinitionsByProject(projectId);
     const ids = definitions.map((d) => d._id);
-    // Workspace pages read decisions from this list too, including those made without a benchmark.
-    const decisions = await this.repo.findDecisionRecordsByPreset(presetId, options?.archived);
+    // Project pages read decisions from this list too, including those made without a benchmark.
+    const decisions = await this.repo.findDecisionRecordsByProject(projectId, options?.archived);
     const allRuns = await this.repo.findRunsByDefinitionIds(ids);
     const runsByDef = new Map<string, BenchmarkDocument[]>();
     for (const run of allRuns) {
@@ -2076,24 +2066,21 @@ export class BenchmarkService {
   }
 
   async listDefinitions(
-    presetId: ObjectId,
+    projectId: ObjectId,
     status?: BenchmarkDocument["status"],
   ): Promise<BenchmarkDocument[]> {
-    return this.repo.findDefinitionsByPreset(presetId, status);
+    return this.repo.findDefinitionsByProject(projectId, status);
   }
 
   async listBenchmarks(
     teamId?: ObjectId,
-    projectId?: ObjectId,
     status?: BenchmarkDocument["status"],
-    presetId?: ObjectId,
+    projectId?: ObjectId,
     options?: { definitionsOnly?: boolean },
   ): Promise<BenchmarkDocument[]> {
     let rows: BenchmarkDocument[];
-    if (presetId && options?.definitionsOnly !== false) {
-      rows = await this.repo.findDefinitionsByPreset(presetId, status);
-    } else if (presetId) {
-      rows = await this.repo.findByPreset(presetId, status);
+    if (projectId && options?.definitionsOnly !== false) {
+      rows = await this.repo.findDefinitionsByProject(projectId, status);
     } else if (projectId) {
       rows = await this.repo.findByProject(projectId, status);
     } else if (teamId) {
@@ -2441,13 +2428,13 @@ export class BenchmarkService {
       eventType: "benchmark.completed",
       title: "Benchmark completed",
       message: `${benchmark.name} completed successfully.`,
-      href: benchmark.presetId
-        ? `/app/workspaces/${benchmark.presetId}/benchmark/${benchmarkId}`
+      href: benchmark.projectId
+        ? `/app/projects/${benchmark.projectId}/benchmark/${benchmarkId}`
         : `/app/benchmarks/${benchmarkId}`,
       severity: "info",
       // Whoever started the latest run hears that it finished.
       recipients: uniqueIds([benchmark.spendActorId ?? benchmark.createdBy]),
-      data: { benchmarkId: benchmarkId.toString(), presetId: benchmark.presetId?.toString() },
+      data: { benchmarkId: benchmarkId.toString(), projectId: benchmark.projectId?.toString() },
       webhookIdempotencyKey: `benchmark:${benchmarkId}:completed`,
     });
     const webhook = new WebhookService(this.db, this.orgId);
@@ -2928,7 +2915,7 @@ export class BenchmarkService {
     const workloadService = new WorkloadProfileService(this.db, this.orgId);
     const workloadProfile = await workloadService.getEffective({
       teamId: benchmark.teamId?.toString(),
-      workspaceId: benchmark.presetId?.toString(),
+      projectId: benchmark.projectId?.toString(),
     });
     if (workloadProfile) {
       await Promise.all(
@@ -3038,7 +3025,7 @@ export class BenchmarkService {
     }
 
     return {
-      presetName: benchmark.scenarioId ?? benchmark.name,
+      projectName: benchmark.scenarioId ?? benchmark.name,
       generatedAt: new Date(),
       recommendations,
       metadata: {
@@ -3220,7 +3207,6 @@ export class BenchmarkService {
         activityId: benchmark._id.toString(),
         teamId: benchmark.teamId,
         projectId: benchmark.projectId ?? null,
-        workspaceId: benchmark.presetId ?? null,
         createdBy: actorId,
         ...(lines.length > 0 ? { models: lines } : {}),
       },
@@ -3232,7 +3218,7 @@ export class BenchmarkService {
 
   /**
    * Prompt version a run sends. A drift re-run keeps the approved version; any other run uses the
-   * workspace pin. Null when nothing applies, which keeps the pre-pin behaviour.
+   * project pin. Null when nothing applies, which keeps the pre-pin behaviour.
    */
   private async resolvePromptSnapshot(
     source: BenchmarkDocument,
@@ -3246,8 +3232,8 @@ export class BenchmarkService {
         : source;
       target = definition?.approvedModel?.prompt;
     }
-    if (!target && source.presetId) {
-      const pin = (await new PresetRepository(this.db, this.orgId).findById(source.presetId))?.pinnedPrompt;
+    if (!target && source.projectId) {
+      const pin = (await new ProjectRepository(this.db, this.orgId).findById(source.projectId))?.pinnedPrompt;
       if (pin) target = { templateId: pin.templateId.toString(), version: pin.version };
     }
     if (!target || !ObjectId.isValid(target.templateId)) return null;
@@ -3256,7 +3242,7 @@ export class BenchmarkService {
       throw new BenchmarkInvalidStateError(
         source.status,
         "run",
-        "The workspace's pinned prompt was deleted or its version is gone. Pin a prompt on the Prompt stage and try again.",
+        "The project's pinned prompt was deleted or its version is gone. Pin a prompt on the Prompt stage and try again.",
       );
     }
     return { templateId: version.templateId, version: version.version, name: version.name, body: version.body };

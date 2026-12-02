@@ -168,12 +168,23 @@ describe("example showcase cache", () => {
     expect(opened.snapshot).toMatchObject({ judgeModelId });
   });
 
-  it("quotes a workspace run, then creates a 3-row dataset and spends credits", async () => {
+  it("quotes a project run, then creates a 3-row dataset and spends credits", async () => {
     const orgId = new ObjectId();
     const teamId = new ObjectId();
-    const workspaceId = new ObjectId();
+    const projectId = new ObjectId();
     const modelId = new ObjectId();
     const now = new Date();
+    await db.collection("projects").insertOne({
+      _id: projectId,
+      organizationId: orgId,
+      teamId,
+      name: "Ticket routing",
+      requirements: { taskType: "general" },
+      visibility: "team",
+      createdBy: new ObjectId(),
+      createdAt: now,
+      updatedAt: now,
+    });
     await db.collection(ORGANIZATIONS_COLLECTION).insertOne({
       _id: orgId,
       name: "Acme",
@@ -195,8 +206,7 @@ describe("example showcase cache", () => {
       limits: {
         maxSeats: 100,
         maxTeams: 20,
-        maxProjectsPerTeam: 50,
-        maxWorkspaces: -1,
+        maxProjects: -1,
         maxGoldenDatasets: -1,
         maxDatasetStorageMb: -1,
         maxBenchmarksPerMonth: -1,
@@ -257,8 +267,8 @@ describe("example showcase cache", () => {
 
     const client = new BenchmarkBackendClient(mock.url, "test-token");
     const service = new ExampleShowcaseService(db, { benchmarkBackend: client });
-    const adapted = await service.startWorkspaceRun({
-      orgId, workspaceId, teamId: teamId.toString(), kind: "benchmark",
+    const adapted = await service.startProjectRun({
+      orgId, projectId, teamId: teamId.toString(), kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION", confirm: false, adapt: true, actor: actor(),
     });
     expect(adapted).toMatchObject({ copied: true, benchmarkId: expect.any(String) });
@@ -268,9 +278,9 @@ describe("example showcase cache", () => {
     expect(adaptedDraft).toMatchObject({ status: "draft", shortlistedModelIds: [modelId.toString()] });
     expect(adaptedDraft?.datasetId).toBeFalsy();
     expect(await db.collection(BENCHMARKS_COLLECTION).countDocuments({ definitionId: adaptedId })).toBe(0);
-    const quote = await service.startWorkspaceRun({
+    const quote = await service.startProjectRun({
       orgId,
-      workspaceId,
+      projectId,
       teamId: teamId.toString(),
       kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
@@ -282,9 +292,9 @@ describe("example showcase cache", () => {
     expect(quote.rowCount).toBe(3);
     expect(await db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
 
-    const started = await service.startWorkspaceRun({
+    const started = await service.startProjectRun({
       orgId,
-      workspaceId,
+      projectId,
       teamId: teamId.toString(),
       kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
@@ -309,9 +319,9 @@ describe("example showcase cache", () => {
     const account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
     expect(account?.creditBalance).toBeLessThan(40);
 
-    const copied = await service.startWorkspaceRun({
+    const copied = await service.startProjectRun({
       orgId,
-      workspaceId,
+      projectId,
       teamId: teamId.toString(),
       kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
@@ -355,9 +365,9 @@ describe("example showcase cache", () => {
     const afterCopy = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
     expect(afterCopy?.creditBalance).toBe(account?.creditBalance);
 
-    const again = await service.startWorkspaceRun({
+    const again = await service.startProjectRun({
       orgId,
-      workspaceId,
+      projectId,
       teamId: teamId.toString(),
       kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
@@ -381,7 +391,7 @@ describe("example showcase cache", () => {
   it("copies a model match into a new completed entry and leaves the example alone", async () => {
     const orgId = new ObjectId();
     const teamId = new ObjectId();
-    const workspaceId = new ObjectId();
+    const projectId = new ObjectId();
     const now = new Date();
     await db.collection(ORGANIZATIONS_COLLECTION).insertOne({
       _id: orgId,
@@ -435,9 +445,9 @@ describe("example showcase cache", () => {
     });
 
     const service = new ExampleShowcaseService(db);
-    const first = await service.startWorkspaceRun({
+    const first = await service.startProjectRun({
       orgId,
-      workspaceId,
+      projectId,
       teamId: teamId.toString(),
       kind: "model-match",
       scenarioId: "TOPIC_CLASSIFICATION",
@@ -445,9 +455,9 @@ describe("example showcase cache", () => {
       copy: true,
       actor: actor(),
     });
-    const second = await service.startWorkspaceRun({
+    const second = await service.startProjectRun({
       orgId,
-      workspaceId,
+      projectId,
       teamId: teamId.toString(),
       kind: "model-match",
       scenarioId: "TOPIC_CLASSIFICATION",

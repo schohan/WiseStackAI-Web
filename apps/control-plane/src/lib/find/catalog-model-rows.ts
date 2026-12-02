@@ -1,7 +1,7 @@
 import type { RegistryModelForMatch } from "./scenario-model-match";
-import type { PresetMatchResult } from "./types";
+import type { ProjectMatchResult } from "./types";
 
-export function catalogModelToRow(model: RegistryModelForMatch): PresetMatchResult {
+export function catalogModelToRow(model: RegistryModelForMatch): ProjectMatchResult {
 	const pricing = model.pricing ?? {
 		input1kTokens: 0,
 		output1kTokens: 0,
@@ -23,6 +23,6 @@ export function catalogModelToRow(model: RegistryModelForMatch): PresetMatchResu
 	};
 }
 
-export function catalogModelsToRows(models: RegistryModelForMatch[]): PresetMatchResult[] {
+export function catalogModelsToRows(models: RegistryModelForMatch[]): ProjectMatchResult[] {
 	return models.map(catalogModelToRow);
 }

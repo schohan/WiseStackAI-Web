@@ -24,6 +24,7 @@ let teamId: ObjectId;
 let datasetId: ObjectId;
 let versionId: ObjectId;
 let modelId: ObjectId;
+const projectId = new ObjectId();
 
 const ctx = {
   headers: new Headers(),
@@ -57,8 +58,7 @@ function insertBillingAccount(
     limits: {
       maxSeats: 5,
       maxTeams: 1,
-      maxProjectsPerTeam: 3,
-      maxWorkspaces: 3,
+      maxProjects: 3,
       maxGoldenDatasets: 0,
       maxDatasetStorageMb: 100,
       maxBenchmarksPerMonth,
@@ -78,6 +78,7 @@ async function insertDatasetAndModel(orgId: ObjectId) {
   await db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
     _id: datasetId,
     organizationId: orgId,
+    projectId,
     teamId,
     name: "Test Dataset",
     currentVersion: 1,
@@ -134,6 +135,7 @@ async function insertDatasetAndModel(orgId: ObjectId) {
 }
 
 const createInput = {
+  projectId: projectId.toString(),
   teamId: "",
   name: "Limit test eval",
   datasetId: "",

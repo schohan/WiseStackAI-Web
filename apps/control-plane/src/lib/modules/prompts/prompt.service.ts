@@ -2,9 +2,9 @@ import { type Db, type Filter, ObjectId } from "mongodb";
 import { createAuditEntry } from "../audit/audit.helper";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { MEMBERSHIP_STATUS } from "../membership/membership.schema";
-import { TEAMS_COLLECTION } from "../teams/team.schema";
 import { PromptTemplateRepository } from "./prompt.repository";
-import { PRESETS_COLLECTION } from "../presets/preset.schema";
+import { PROJECTS_COLLECTION } from "../projects/project.schema";
+import { findAccessibleProject } from "../projects/project-access";
 import { renderPromptTemplate } from "../../prompt-template-render";
 import {
   duplicatePromptName,
@@ -14,7 +14,6 @@ import {
   PROMPT_DUPLICATE_MAX_ATTEMPT,
   PROMPT_LIST_MAX,
   PROMPT_NAME_MAX,
-  PROMPT_VISIBILITIES,
   PromptForbiddenError,
   PromptPinnedError,
   PromptVersionNotFoundError,
@@ -25,7 +24,6 @@ import {
   type ListPromptTemplatesQuery,
   type PromptActor,
   type PromptTemplateDocument,
-  type PromptVisibility,
   type UpdatePromptTemplateInput,
 } from "./prompt.schema";
 
@@ -39,20 +37,21 @@ interface MembershipRow {
   roleId: ObjectId;
 }
 
+function projectIdOrThrow(raw: string | null | undefined): ObjectId {
+  if (!raw || !ObjectId.isValid(raw)) throw new PromptValidationError("projectId is required");
+  return new ObjectId(raw);
+}
+
 export interface PromptTemplateView {
   id: string;
   name: string;
   body: string;
   description: string | null;
-  visibility: PromptVisibility;
-  teamId: string | null;
-  teamName: string | null;
-  presetId: string | null;
+  projectId: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
   canEdit: boolean;
-  adminPrivateNote: boolean;
   /** Current version number. */
   version: number;
   /** Version history, newest first. Bodies are fetched per version. */
@@ -68,7 +67,7 @@ export interface PromptVersionView {
   currentVersion: number;
 }
 
-export interface PromptPinnedWorkspace {
+export interface PromptPinnedProject {
   id: string;
   name: string;
   version: number;
@@ -77,13 +76,6 @@ export interface PromptPinnedWorkspace {
 export interface PromptTemplateListResult {
   items: PromptTemplateView[];
   total: number;
-  teamDirectoryError: boolean;
-}
-
-interface AccessSnapshot {
-  teamIds: ObjectId[];
-  teamDirectoryError: boolean;
-  writeBanned: boolean;
 }
 
 export interface PromptRunBinding {
@@ -97,14 +89,6 @@ export interface PromptRunBinding {
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function parseOptionalObjectId(raw: string | null | undefined, label: string): ObjectId | null {
-  if (raw == null || raw.trim() === "") return null;
-  if (!ObjectId.isValid(raw)) {
-    throw new PromptValidationError(`${label} is invalid`);
-  }
-  return new ObjectId(raw);
 }
 
 function normalizeText(value: string | null | undefined, max: number, label: string, required: boolean): string | null {
@@ -138,19 +122,6 @@ function normalizeDescription(value: string | null | undefined): string | null {
   return raw;
 }
 
-function uniqueIds(ids: Array<ObjectId | null | undefined>): ObjectId[] {
-  const seen = new Set<string>();
-  const out: ObjectId[] = [];
-  for (const id of ids) {
-    if (!id) continue;
-    const key = id.toString();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(id);
-  }
-  return out;
-}
-
 export class PromptTemplateService {
   private repo: PromptTemplateRepository;
   private audit: AuditLogRepository;
@@ -167,42 +138,37 @@ export class PromptTemplateService {
   }
 
   async list(query: ListPromptTemplatesQuery, actor: PromptActor): Promise<PromptTemplateListResult> {
-    const snap = await this.accessSnapshot(actor);
+    const projectId = await this.requireProject(query.projectId, actor);
+    const writeBanned = await this.writeBanned(actor);
     const limit = Math.min(PROMPT_LIST_MAX, Math.max(1, query.limit ?? PROMPT_LIST_MAX));
     const offset = Math.max(0, query.offset ?? 0);
-    const filter = this.listFilter(query, actor, snap);
-    const page = await this.repo.findPage(filter, offset, limit);
-    const teamNames = await this.teamNames(page.items);
+    const page = await this.repo.findPage(this.listFilter(projectId, query, actor), offset, limit);
     return {
-      items: page.items.map((doc) => this.toView(doc, actor, snap, teamNames)),
+      items: page.items.map((doc) => this.toView(doc, actor, writeBanned)),
       total: page.total,
-      teamDirectoryError: snap.teamDirectoryError,
     };
   }
 
   async get(id: ObjectId, actor: PromptActor): Promise<PromptTemplateView> {
     const doc = await this.requireReadable(id, actor);
-    const snap = await this.accessSnapshot(actor);
-    const teamNames = await this.teamNames([doc]);
-    return this.toView(doc, actor, snap, teamNames);
+    return this.toView(doc, actor, await this.writeBanned(actor));
   }
 
   async create(input: CreatePromptTemplateInput, actor: PromptActor): Promise<PromptTemplateView> {
     await this.assertCanWrite(actor);
-    const fields = await this.normalizeFields(input, actor);
+    const projectId = await this.requireProject(input.projectId, actor);
+    const fields = this.normalizeFields(input);
     const now = new Date();
     let doc: PromptTemplateDocument;
     try {
       doc = await this.repo.insert({
         organizationId: this.orgId,
+        projectId,
         name: fields.name,
         body: fields.body,
         version: 1,
         versions: [{ version: 1, body: fields.body, createdBy: actor.userId, createdAt: now }],
         description: fields.description,
-        visibility: fields.visibility,
-        teamId: fields.teamId,
-        presetId: parseOptionalObjectId(input.presetId, "presetId"),
         createdBy: actor.userId,
         createdAt: now,
         updatedAt: now,
@@ -212,9 +178,7 @@ export class PromptTemplateService {
       throw err;
     }
     await this.auditChange(actor, "prompt.create", doc._id, null, this.auditShape(doc));
-    const snap = await this.accessSnapshot(actor);
-    const teamNames = await this.teamNames([doc]);
-    return this.toView(doc, actor, snap, teamNames);
+    return this.toView(doc, actor, false);
   }
 
   async update(
@@ -224,19 +188,11 @@ export class PromptTemplateService {
   ): Promise<PromptTemplateView> {
     await this.assertCanWrite(actor);
     const existing = await this.requireReadable(id, actor);
-    const snap = await this.accessSnapshot(actor);
-    if (!this.canEditDoc(existing, actor, snap.writeBanned)) {
-      throw new PromptForbiddenError();
-    }
-    const fields = await this.normalizeFields(input, actor);
+    if (!this.canEditDoc(existing, actor, false)) throw new PromptForbiddenError();
+    const fields = this.normalizeFields(input);
     let doc: PromptTemplateDocument | null;
     try {
-      const meta = {
-        name: fields.name,
-        description: fields.description,
-        visibility: fields.visibility,
-        teamId: fields.teamId,
-      };
+      const meta = { name: fields.name, description: fields.description };
       doc =
         fields.body === existing.body
           ? await this.repo.update(id, meta)
@@ -252,19 +208,15 @@ export class PromptTemplateService {
     }
     if (!doc) throw new PromptNotFoundError();
     await this.auditChange(actor, "prompt.update", doc._id, this.auditShape(existing), this.auditShape(doc));
-    const teamNames = await this.teamNames([doc]);
-    return this.toView(doc, actor, snap, teamNames);
+    return this.toView(doc, actor, false);
   }
 
   async delete(id: ObjectId, actor: PromptActor): Promise<void> {
     await this.assertCanWrite(actor);
     const existing = await this.requireReadable(id, actor);
-    const snap = await this.accessSnapshot(actor);
-    if (!this.canEditDoc(existing, actor, snap.writeBanned)) {
-      throw new PromptForbiddenError();
-    }
+    if (!this.canEditDoc(existing, actor, false)) throw new PromptForbiddenError();
     const pins = await this.db
-      .collection(PRESETS_COLLECTION)
+      .collection(PROJECTS_COLLECTION)
       .countDocuments({ organizationId: this.orgId, "pinnedPrompt.templateId": id });
     if (pins > 0) throw new PromptPinnedError(pins);
     const removed = await this.repo.delete(id);
@@ -272,14 +224,10 @@ export class PromptTemplateService {
     await this.auditChange(actor, "prompt.delete", id, this.auditShape(existing), null);
   }
 
-  async duplicate(
-    id: ObjectId,
-    actor: PromptActor,
-    presetId: string | null,
-  ): Promise<PromptTemplateView> {
+  /** Copy a prompt within its project. */
+  async duplicate(id: ObjectId, actor: PromptActor): Promise<PromptTemplateView> {
     await this.assertCanWrite(actor);
     const source = await this.requireReadable(id, actor);
-    const workspaceId = parseOptionalObjectId(presetId, "presetId");
     let lastName = duplicatePromptName(source.name, 1);
     for (let attempt = 1; attempt <= PROMPT_DUPLICATE_MAX_ATTEMPT; attempt++) {
       lastName = duplicatePromptName(source.name, attempt);
@@ -287,22 +235,18 @@ export class PromptTemplateService {
       try {
         const doc = await this.repo.insert({
           organizationId: this.orgId,
+          projectId: source.projectId,
           name: lastName,
           body: source.body,
           version: 1,
           versions: [{ version: 1, body: source.body, createdBy: actor.userId, createdAt: now }],
           description: source.description,
-          visibility: "private",
-          teamId: null,
-          presetId: workspaceId,
           createdBy: actor.userId,
           createdAt: now,
           updatedAt: now,
         });
         await this.auditChange(actor, "prompt.create", doc._id, null, this.auditShape(doc));
-        const snap = await this.accessSnapshot(actor);
-        const teamNames = await this.teamNames([doc]);
-        return this.toView(doc, actor, snap, teamNames);
+        return this.toView(doc, actor, false);
       } catch (err) {
         if (!isDuplicateKeyError(err)) throw err;
       }
@@ -318,11 +262,13 @@ export class PromptTemplateService {
     templateId: string | undefined,
     promptText: string,
     actor: PromptActor,
-    options: { version?: number; variables?: Record<string, string> } = {},
+    options: { version?: number; variables?: Record<string, string>; projectId?: string } = {},
   ): Promise<PromptRunBinding> {
     if (templateId == null || templateId.trim() === "") return {};
     if (!ObjectId.isValid(templateId)) throw new PromptNotFoundError();
     const doc = await this.requireReadable(new ObjectId(templateId), actor);
+    // A run may only use a prompt from its own project.
+    if (options.projectId && doc.projectId.toString() !== options.projectId) throw new PromptNotFoundError();
     const version = options.version ?? doc.version ?? 1;
     const body = this.versionBody(doc, version);
     const variables = options.variables && Object.keys(options.variables).length > 0 ? options.variables : undefined;
@@ -352,11 +298,11 @@ export class PromptTemplateService {
     }
   }
 
-  /** Workspaces in this org that pin the prompt. */
-  async pinnedBy(id: ObjectId, actor: PromptActor): Promise<PromptPinnedWorkspace[]> {
+  /** Projects in this org that pin the prompt. */
+  async pinnedBy(id: ObjectId, actor: PromptActor): Promise<PromptPinnedProject[]> {
     await this.requireReadable(id, actor);
     const rows = await this.db
-      .collection(PRESETS_COLLECTION)
+      .collection(PROJECTS_COLLECTION)
       .find({ organizationId: this.orgId, "pinnedPrompt.templateId": id })
       .project<{ _id: ObjectId; name: string; pinnedPrompt: { version: number } }>({ name: 1, pinnedPrompt: 1 })
       .toArray();
@@ -388,8 +334,7 @@ export class PromptTemplateService {
     if (!templateId) return null;
     const doc = await this.repo.findById(templateId);
     if (!doc) return "From a deleted prompt";
-    const snap = await this.accessSnapshot(actor);
-    if (!this.canReadDoc(doc, actor, snap)) return "From a prompt you can't access";
+    if (!(await this.canReadDoc(doc, actor))) return "From a prompt you can't access";
     return edited ? `Edited from ${doc.name}` : `From ${doc.name}`;
   }
 
@@ -401,21 +346,21 @@ export class PromptTemplateService {
 
   private async requireReadable(id: ObjectId, actor: PromptActor): Promise<PromptTemplateDocument> {
     const doc = await this.repo.findById(id);
-    if (!doc) throw new PromptNotFoundError();
-    const snap = await this.accessSnapshot(actor);
-    if (!this.canReadDoc(doc, actor, snap)) throw new PromptNotFoundError();
+    if (!doc || !(await this.canReadDoc(doc, actor))) throw new PromptNotFoundError();
     return doc;
   }
 
-  private canReadDoc(doc: PromptTemplateDocument, actor: PromptActor, snap: AccessSnapshot): boolean {
-    if (snap.teamDirectoryError && doc.visibility === "team") return false;
-    if (actor.canManageOrg) return true;
-    if (doc.visibility === "private") return doc.createdBy.equals(actor.userId);
-    if (doc.visibility === "org") return true;
-    if (doc.visibility === "team" && doc.teamId) {
-      return snap.teamIds.some((id) => id.equals(doc.teamId));
-    }
-    return false;
+  /** A prompt is readable by everyone who can open its project. */
+  private async canReadDoc(doc: PromptTemplateDocument, actor: PromptActor): Promise<boolean> {
+    if (!doc.projectId) return false;
+    return (await findAccessibleProject(this.db, this.orgId, actor.userId, doc.projectId)) !== null;
+  }
+
+  private async requireProject(raw: string | null | undefined, actor: PromptActor): Promise<ObjectId> {
+    const projectId = projectIdOrThrow(raw);
+    const project = await findAccessibleProject(this.db, this.orgId, actor.userId, projectId);
+    if (!project) throw new PromptNotFoundError();
+    return projectId;
   }
 
   private canEditDoc(doc: PromptTemplateDocument, actor: PromptActor, writeBanned: boolean): boolean {
@@ -425,97 +370,33 @@ export class PromptTemplateService {
   }
 
   private listFilter(
+    projectId: ObjectId,
     query: ListPromptTemplatesQuery,
     actor: PromptActor,
-    snap: AccessSnapshot,
   ): Filter<PromptTemplateDocument> {
-    const and: Filter<PromptTemplateDocument>[] = [];
-    if (snap.teamDirectoryError) {
-      if (actor.canManageOrg) {
-        and.push({ visibility: { $in: ["private", "org"] } });
-      } else {
-        and.push({
-          $or: [
-            { visibility: "private", createdBy: actor.userId },
-            { visibility: "org" },
-          ],
-        });
-      }
-    } else if (!actor.canManageOrg) {
-      const visibilityOr: Filter<PromptTemplateDocument>[] = [
-        { visibility: "private", createdBy: actor.userId },
-        { visibility: "org" },
-      ];
-      if (snap.teamIds.length > 0) {
-        visibilityOr.push({ visibility: "team", teamId: { $in: snap.teamIds } });
-      }
-      and.push({ $or: visibilityOr });
-    }
-
-    if (query.presetId) {
-      and.push({ presetId: parseOptionalObjectId(query.presetId, "presetId") ?? undefined });
-    }
-    if (query.excludePresetId) {
-      const excluded = parseOptionalObjectId(query.excludePresetId, "presetId");
-      if (excluded) and.push({ presetId: { $ne: excluded } });
-    }
-    if (query.mine) and.push({ createdBy: actor.userId });
-    if (query.visibility) {
-      if (!PROMPT_VISIBILITIES.includes(query.visibility)) {
-        throw new PromptValidationError("visibility is invalid");
-      }
-      and.push({ visibility: query.visibility });
-    }
+    const filter: Filter<PromptTemplateDocument> = { projectId };
+    if (query.mine) filter.createdBy = actor.userId;
     const q = query.q?.trim();
     if (q) {
       const pattern = escapeRegex(q);
-      and.push({
-        $or: [
-          { name: { $regex: pattern, $options: "i" } },
-          { body: { $regex: pattern, $options: "i" } },
-        ],
-      });
+      filter.$or = [
+        { name: { $regex: pattern, $options: "i" } },
+        { body: { $regex: pattern, $options: "i" } },
+      ];
     }
-    if (and.length === 0) return {};
-    if (and.length === 1) return and[0] ?? {};
-    return { $and: and };
+    return filter;
   }
 
-  private async normalizeFields(
-    input: { name: string; body: string; description?: string | null; visibility: PromptVisibility; teamId?: string | null },
-    actor: PromptActor,
-  ): Promise<{ name: string; body: string; description: string | null; visibility: PromptVisibility; teamId: ObjectId | null }> {
-    if (!PROMPT_VISIBILITIES.includes(input.visibility)) {
-      throw new PromptValidationError("visibility is invalid");
-    }
-    const name = normalizeName(input.name);
-    const body = normalizeBody(input.body);
-    const description = normalizeDescription(input.description);
-    if (input.visibility === "team") {
-      const teamId = parseOptionalObjectId(input.teamId, "teamId");
-      if (!teamId) throw new PromptValidationError("Select a team to share with a team.");
-      await this.assertTeamAllowed(teamId, actor);
-      return { name, body, description, visibility: "team", teamId };
-    }
+  private normalizeFields(input: { name: string; body: string; description?: string | null }): {
+    name: string;
+    body: string;
+    description: string | null;
+  } {
     return {
-      name,
-      body,
-      description,
-      visibility: input.visibility,
-      teamId: null,
+      name: normalizeName(input.name),
+      body: normalizeBody(input.body),
+      description: normalizeDescription(input.description),
     };
-  }
-
-  private async assertTeamAllowed(teamId: ObjectId, actor: PromptActor): Promise<void> {
-    const team = await this.db.collection(TEAMS_COLLECTION).findOne({
-      _id: teamId,
-      organizationId: this.orgId,
-    });
-    if (!team) throw new PromptValidationError("Select a team to share with a team.");
-    if (actor.canManageOrg) return;
-    const memberships = await this.membershipsFor(actor.userId);
-    const allowed = memberships.some((membership) => membership.teamId?.equals(teamId));
-    if (!allowed) throw new PromptValidationError("Select a team to share with a team.");
   }
 
   private async assertCanWrite(actor: PromptActor): Promise<void> {
@@ -524,16 +405,12 @@ export class PromptTemplateService {
     if (await this.hasOrgViewer(memberships)) throw new PromptForbiddenError();
   }
 
-  private async accessSnapshot(actor: PromptActor): Promise<AccessSnapshot> {
+  private async writeBanned(actor: PromptActor): Promise<boolean> {
+    if (actor.canManageOrg) return false;
     try {
-      const memberships = await this.membershipsFor(actor.userId);
-      return {
-        teamIds: uniqueIds(memberships.map((membership) => membership.teamId)),
-        teamDirectoryError: false,
-        writeBanned: !actor.canManageOrg && (await this.hasOrgViewer(memberships)),
-      };
+      return await this.hasOrgViewer(await this.membershipsFor(actor.userId));
     } catch {
-      return { teamIds: [], teamDirectoryError: true, writeBanned: false };
+      return false;
     }
   }
 
@@ -561,44 +438,17 @@ export class PromptTemplateService {
     return orgScoped.some((membership) => viewerIds.has(membership.roleId.toString()));
   }
 
-  private async teamNames(docs: PromptTemplateDocument[]): Promise<Map<string, string>> {
-    const ids = uniqueIds(
-      docs.filter((doc) => doc.visibility === "team").map((doc) => doc.teamId),
-    );
-    const names = new Map<string, string>();
-    if (ids.length === 0) return names;
-    const teams = await this.db
-      .collection<{ _id: ObjectId; name: string }>(TEAMS_COLLECTION)
-      .find({ _id: { $in: ids }, organizationId: this.orgId })
-      .toArray();
-    for (const team of teams) names.set(team._id.toString(), team.name);
-    return names;
-  }
-
-  private toView(
-    doc: PromptTemplateDocument,
-    actor: PromptActor,
-    snap: AccessSnapshot,
-    teamNames: Map<string, string>,
-  ): PromptTemplateView {
-    const teamId = doc.teamId?.toString() ?? null;
+  private toView(doc: PromptTemplateDocument, actor: PromptActor, writeBanned: boolean): PromptTemplateView {
     return {
       id: doc._id.toString(),
       name: doc.name,
       body: doc.body,
       description: doc.description,
-      visibility: doc.visibility,
-      teamId,
-      teamName: doc.visibility === "team" && teamId ? teamNames.get(teamId) ?? null : null,
-      presetId: doc.presetId?.toString() ?? null,
+      projectId: doc.projectId.toString(),
       createdBy: doc.createdBy.toString(),
       createdAt: doc.createdAt.toISOString(),
       updatedAt: doc.updatedAt.toISOString(),
-      canEdit: this.canEditDoc(doc, actor, snap.writeBanned),
-      adminPrivateNote:
-        doc.visibility === "private" &&
-        !doc.createdBy.equals(actor.userId) &&
-        actor.canManageOrg,
+      canEdit: this.canEditDoc(doc, actor, writeBanned),
       version: doc.version ?? 1,
       versions: (doc.versions ?? [])
         .map((entry) => ({ version: entry.version, createdAt: entry.createdAt.toISOString() }))
@@ -609,9 +459,7 @@ export class PromptTemplateService {
   private auditShape(doc: PromptTemplateDocument): Record<string, unknown> {
     return {
       name: doc.name,
-      visibility: doc.visibility,
-      teamId: doc.teamId?.toString() ?? null,
-      presetId: doc.presetId?.toString() ?? null,
+      projectId: doc.projectId.toString(),
     };
   }
 

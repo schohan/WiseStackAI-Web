@@ -69,7 +69,7 @@
 		name: string;
 		description?: string;
 		teamId: string;
-		presetId?: string;
+		projectId?: string;
 		datasetId: string;
 		datasetVersion: number;
 		modelIds: string[];
@@ -82,12 +82,12 @@
 		status: "queued" | "running" | "completed" | "failed" | "cancelled";
 		errorMessage?: string;
 		definitionId?: string;
-		presetId?: string;
+		projectId?: string;
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
 		recommendations?: {
-			presetName: string;
+			projectName: string;
 			generatedAt: string;
 			recommendations: EvalRecommendation[];
 		};
@@ -143,9 +143,9 @@
 		rerunError = null;
 		try {
 			const run = await createBenchmarkRun(orgId, definitionId, { trigger: "manual_rerun" });
-			if (benchmark?.presetId && run._id) {
-				window.location.href = FIND_ROUTES.workspaceBenchmarkRunResults(
-					benchmark.presetId,
+			if (benchmark?.projectId && run._id) {
+				window.location.href = FIND_ROUTES.projectBenchmarkRunResults(
+					benchmark.projectId,
 					definitionId,
 					run._id,
 				);
@@ -471,8 +471,8 @@
 							</h3>
 							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 								From this benchmark run
-								{#if benchmark.recommendations.presetName}
-									&middot; {benchmark.recommendations.presetName}
+								{#if benchmark.recommendations.projectName}
+									&middot; {benchmark.recommendations.projectName}
 								{/if}
 							</p>
 						</div>

@@ -18,7 +18,7 @@ import {
 	type ModelDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { ComplianceService } from "../../../../modules/compliance/compliance.service";
-import { PRESETS_COLLECTION, type PresetDocument } from "../../../../modules/presets/preset.schema";
+import { PROJECTS_COLLECTION, type ProjectDocument } from "../../../../modules/projects/project.schema";
 import { getDriftAccess } from "./drift-access";
 import {
 	DRIFT_CONFIGS_COLLECTION,
@@ -64,7 +64,7 @@ async function defaultExecute(
 		if (!dataset) throw new Error("Watched benchmark has no canonical dataset");
 		const created = await service.createBenchmark({
 			teamId: input.watch.teamId.toString(),
-			presetId: input.watch.presetId?.toString(),
+			projectId: input.watch.projectId?.toString(),
 			name: `${input.watch.name} - drift re-benchmark`,
 			description: `Scheduled drift comparison for ${input.watch._id.toString()}`,
 			datasetId: dataset.datasetId.toString(),
@@ -73,7 +73,7 @@ async function defaultExecute(
 			runTrigger: "drift",
 			definitionId: input.watch._id.toString(),
 			runMode: input.watch.runMode ?? "full",
-			benchmarkPreset: input.watch.benchmarkPreset ?? "balanced",
+			benchmarkProject: input.watch.benchmarkProject ?? "balanced",
 			config: input.watch.config ?? input.watch.defaultConfig ?? {
 				metrics: ["accuracy"],
 				runsPerSample: 1,
@@ -201,7 +201,7 @@ async function runOneWatch(
 	const approvedModel = await findModel(db, approvedModelId);
 	if (!approvedModel) return { runs: 0, alertsCreated: 0 };
 	const profile = await new WorkloadProfileRepository(db, organizationId)
-		.findEffective({ teamId: watch.teamId, workspaceId: watch.presetId });
+		.findEffective({ teamId: watch.teamId, projectId: watch.projectId });
 	if (!profile) return { runs: 0, alertsCreated: 0 };
 
 	const version = await new GoldenDatasetRepository(db, organizationId)
@@ -209,9 +209,9 @@ async function runOneWatch(
 	const sampleCount = version?.samples?.length ?? 0;
 	if (sampleCount === 0) return { runs: 0, alertsCreated: 0 };
 
-	const preset = watch.presetId
-		? await db.collection<PresetDocument>(PRESETS_COLLECTION).findOne({
-			_id: watch.presetId,
+	const project = watch.projectId
+		? await db.collection<ProjectDocument>(PROJECTS_COLLECTION).findOne({
+			_id: watch.projectId,
 			organizationId,
 		})
 		: null;
@@ -223,7 +223,7 @@ async function runOneWatch(
 	const challengers = selectSimilarChallengers({
 		approvedModel,
 		candidates: allowed.allowed,
-		requirements: preset?.requirements,
+		requirements: project?.requirements,
 		workload: profile.scenarios.base,
 		maxChallengers: resolveMaxChallengers(watch.driftWatch),
 	});
@@ -273,11 +273,11 @@ async function applyOutcome(
 		?? scoresForModel(outcome.summary, approvedModelId);
 	if (!approvedModelScores) return 0;
 	const profile = await new WorkloadProfileRepository(db, organizationId)
-		.findEffective({ teamId: watch.teamId, workspaceId: watch.presetId });
+		.findEffective({ teamId: watch.teamId, projectId: watch.projectId });
 	if (!profile) return 0;
-	const preset = watch.presetId
-		? await db.collection<PresetDocument>(PRESETS_COLLECTION).findOne({
-			_id: watch.presetId,
+	const project = watch.projectId
+		? await db.collection<ProjectDocument>(PROJECTS_COLLECTION).findOne({
+			_id: watch.projectId,
 			organizationId,
 		})
 		: null;
@@ -297,7 +297,7 @@ async function applyOutcome(
 		created += await createAlert(db, repo, {
 			organizationId,
 			type: "economic",
-			presetId: watch.presetId,
+			projectId: watch.projectId,
 			currentModelId: approvedModelId,
 			alternativeModelId: challengerId,
 			benchmarkId: watch._id,
@@ -324,7 +324,7 @@ async function applyOutcome(
 				scenario: profile.scenarios.base,
 			},
 			projectedSavings: savings,
-			eligibilityEvidence: eligibilityEvidence(preset?.requirements, challenger),
+			eligibilityEvidence: eligibilityEvidence(project?.requirements, challenger),
 			functionalComparison: {
 				scoreTolerance: tolerance,
 				approvedModelId: approvedModel._id.toString(),

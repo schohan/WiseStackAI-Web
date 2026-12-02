@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
 import type { QuickCompareDocument } from "./quick-compare.schema";
 import { saveCaseTarget } from "./save-as-case-target";
-import { quickCompareCase, SaveAsCaseConflictError, SaveAsCaseError, saveQuickCompareAsCase } from "./save-as-case";
+import { quickCompareCase, SaveAsCaseError, saveQuickCompareAsCase } from "./save-as-case";
 
 const trial = {
   _id: new ObjectId("6b0c7f93b3baa4de8e21d4fc"),
@@ -66,12 +66,14 @@ describe("saveQuickCompareAsCase", () => {
   const orgId = new ObjectId();
   const teamId = new ObjectId();
   const trialId = new ObjectId();
+  const projectId = new ObjectId();
   const ctx = { actorId: new ObjectId(), headers: new Headers() };
   const name = "Custom Dataset from Test Cases";
 
   function compare(runs: unknown[] = []): QuickCompareDocument {
     return {
       _id: trialId,
+      projectId,
       teamId,
       prompt: "what is in there?",
       attachment: { fileId: "file", name: "receipt.pdf", mimeType: "application/pdf" },
@@ -84,6 +86,17 @@ describe("saveQuickCompareAsCase", () => {
     client = new MongoClient(server.getUri());
     await client.connect();
     db = client.db("save-as-case");
+    await db.collection("projects").insertOne({
+      _id: projectId,
+      organizationId: orgId,
+      teamId,
+      name: "Receipts",
+      requirements: { taskType: "general" },
+      visibility: "team",
+      createdBy: ctx.actorId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
   });
 
   afterAll(async () => {

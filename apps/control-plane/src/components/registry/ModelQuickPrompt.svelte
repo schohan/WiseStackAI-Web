@@ -13,22 +13,14 @@
 		type QuickPromptRecord,
 	} from "../../lib/quick-prompt-api";
 
-	interface TeamOption {
-		id: string;
-		name: string;
-	}
-
 	interface Props {
 		orgId: string;
 		inferenceId: string;
 		modelName: string;
 		status?: string;
 		outputModalities?: string[];
-		teams?: TeamOption[];
-		activeTeamId?: string;
 		teamId?: string;
 		projectId?: string;
-		workspaceId?: string;
 	}
 
 	let {
@@ -37,11 +29,8 @@
 		modelName,
 		status,
 		outputModalities = [],
-		teams = [],
-		activeTeamId,
 		teamId,
 		projectId,
-		workspaceId,
 	}: Props = $props();
 
 	let creditCost = $state(QUICK_PROMPT_CREDIT_COST);
@@ -104,7 +93,6 @@
 				...(templateId ? { promptTemplateId: templateId } : {}),
 				...(teamId ? { teamId } : {}),
 				...(projectId ? { projectId } : {}),
-				...(workspaceId ? { workspaceId } : {}),
 			});
 			if (generation !== pollGeneration) return;
 			result = current;
@@ -141,13 +129,12 @@
 			<label class="block text-sm font-medium text-slate-700 dark:text-slate-200" for="quick-prompt-input">
 				Prompt
 			</label>
+			{#if projectId}
 			<PromptPicker
 				{orgId}
-				presetId={null}
+				{projectId}
 				disabled={running}
 				text={prompt}
-				{teams}
-				{activeTeamId}
 				{templateId}
 				{templateName}
 				{baseline}
@@ -163,6 +150,7 @@
 					baseline = null;
 				}}
 			/>
+			{/if}
 			<textarea
 				id="quick-prompt-input"
 				bind:value={prompt}

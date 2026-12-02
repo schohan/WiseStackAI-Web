@@ -161,11 +161,11 @@
 	}
 
 	function goToDashboard() {
-		window.location.href = "/app/workspaces";
+		window.location.href = "/app/projects";
 	}
 
-	function goToWorkspaces() {
-		window.location.href = "/app/workspaces";
+	function goToProjects() {
+		window.location.href = "/app/projects";
 	}
 </script>
 
@@ -234,7 +234,7 @@
 			<div class="card-header">
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Organization Profile</h2>
 				<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-					Create your workspace. You can name it anything — a company, a project, or your name if you're working solo.
+					Create your project. You can name it anything — a company, a project, or your name if you're working solo.
 				</p>
 			</div>
 			<div class="card-body space-y-5">
@@ -398,7 +398,7 @@
 					{/if}
 				</div>
 
-				<button class="btn btn--primary mt-8" onclick={goToWorkspaces}>
+				<button class="btn btn--primary mt-8" onclick={goToProjects}>
 					Run your first benchmark
 				</button>
 				<button class="btn btn--ghost mt-3 text-sm" onclick={goToDashboard}>

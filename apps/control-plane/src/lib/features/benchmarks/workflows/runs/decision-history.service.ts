@@ -17,7 +17,7 @@ export interface DecisionHistoryOptions {
   from?: Date;
   to?: Date;
   teamId?: string;
-  presetId?: string;
+  projectId?: string;
   search?: string;
   limit: number;
   offset: number;
@@ -26,7 +26,7 @@ export interface DecisionHistoryOptions {
 export interface DecisionSummary {
   benchmarkId: string;
   benchmarkName: string;
-  presetName: string | null;
+  projectName: string | null;
   datasetId: string;
   selectedModel: {
     modelId: string;
@@ -37,7 +37,7 @@ export interface DecisionSummary {
   /**
    * Approval state: `approved` once promoted to approved model, `proposed` while
    * awaiting review, `rejected` after a rejection, `recorded` for selections
-   * outside a workspace (no approval step).
+   * outside a project (no approval step).
    */
   decisionStatus: DecisionStatus;
   selectedBy: string | null;
@@ -72,7 +72,7 @@ export interface DecisionDetail {
   benchmark: BenchmarkDocument;
   modelNames: Record<string, string>;
   datasetName: string | null;
-  presetName: string | null;
+  projectName: string | null;
   selectedByName: string | null;
   timeline: TimelineEvent[];
 }
@@ -128,15 +128,15 @@ export class DecisionHistoryService {
       filter.teamId = new ObjectId(options.teamId);
     }
 
-    if (options.presetId && ObjectId.isValid(options.presetId)) {
-      filter.presetId = new ObjectId(options.presetId);
+    if (options.projectId && ObjectId.isValid(options.projectId)) {
+      filter.projectId = new ObjectId(options.projectId);
     }
 
     if (options.search) {
       const searchRegex = { $regex: options.search, $options: "i" };
       filter.$or = [
         { name: searchRegex },
-        { "recommendations.presetName": searchRegex },
+        { "recommendations.projectName": searchRegex },
         { "recommendations.recommendations.modelName": searchRegex },
         { "recommendations.recommendations.providerName": searchRegex },
       ];
@@ -165,7 +165,7 @@ export class DecisionHistoryService {
       return {
         benchmarkId: ev._id.toString(),
         benchmarkName: ev.name,
-        presetName: recs?.presetName ?? null,
+        projectName: recs?.projectName ?? null,
         datasetId: ev.datasetId?.toString() ?? "",
         selectedModel: selectedRec
           ? {
@@ -203,11 +203,11 @@ export class DecisionHistoryService {
 
     if (!benchmark) return null;
 
-    const [modelNames, datasetName, presetName, selectedByName] =
+    const [modelNames, datasetName, projectName, selectedByName] =
       await Promise.all([
         this.resolveModelNames(benchmark.modelIds),
         benchmark.datasetId ? this.resolveDatasetName(benchmark.datasetId) : Promise.resolve(null),
-        Promise.resolve(benchmark.recommendations?.presetName ?? null),
+        Promise.resolve(benchmark.recommendations?.projectName ?? null),
         benchmark.recommendations?.selectedBy
           ? this.resolveUserName(benchmark.recommendations.selectedBy)
           : Promise.resolve(null),
@@ -219,7 +219,7 @@ export class DecisionHistoryService {
       benchmark,
       modelNames,
       datasetName,
-      presetName,
+      projectName,
       selectedByName,
       timeline,
     };

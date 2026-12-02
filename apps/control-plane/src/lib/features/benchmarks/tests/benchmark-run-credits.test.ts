@@ -87,8 +87,7 @@ function insertBillingAccount(orgId: ObjectId, creditBalance: number) {
     limits: {
       maxSeats: 10,
       maxTeams: 3,
-      maxProjectsPerTeam: 10,
-      maxWorkspaces: -1,
+      maxProjects: -1,
       maxGoldenDatasets: 5,
       maxDatasetStorageMb: 100,
       maxBenchmarksPerMonth: 50,

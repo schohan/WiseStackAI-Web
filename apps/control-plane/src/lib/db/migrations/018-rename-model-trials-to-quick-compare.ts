@@ -30,7 +30,7 @@ export const migration018RenameModelTrialsToQuickCompare: Migration = {
     }
 
     const col = db.collection(QUICK_COMPARES_COLLECTION);
-    await col.createIndex({ organizationId: 1, presetId: 1, createdAt: -1 });
+    await col.createIndex({ organizationId: 1, projectId: 1, createdAt: -1 });
     await col.createIndex({ organizationId: 1, status: 1, createdAt: -1 });
     console.log("[018] Ensured quickCompares indexes");
 

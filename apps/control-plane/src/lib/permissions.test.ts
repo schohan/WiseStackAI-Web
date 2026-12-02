@@ -10,8 +10,8 @@ import {
 } from "./permissions";
 
 const orgMemberKeys = [
-	"preset.create",
-	"preset.read",
+	"project.create",
+	"project.read",
 	"dataset.create",
 	"dataset.read",
 	"benchmark.run",
@@ -27,14 +27,14 @@ describe("permissions", () => {
 		expect(canDeleteDataset(ctx)).toBe(false);
 	});
 
-	it("grants workspace creators dataset access via preset.create", () => {
-		const ctx = { permissionKeys: ["preset.create"] };
+	it("grants project creators dataset access via project.create", () => {
+		const ctx = { permissionKeys: ["project.create"] };
 		expect(canCreateDataset(ctx)).toBe(true);
 		expect(canRunBenchmarks(ctx)).toBe(true);
 	});
 
 	it("denies viewers dataset create and benchmark run", () => {
-		const ctx = { permissionKeys: ["preset.read", "dataset.read", "benchmark.read"] };
+		const ctx = { permissionKeys: ["project.read", "dataset.read", "benchmark.read"] };
 		expect(canCreateDataset(ctx)).toBe(false);
 		expect(canRunBenchmarks(ctx)).toBe(false);
 	});

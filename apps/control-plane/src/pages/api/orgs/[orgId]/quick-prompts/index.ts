@@ -40,12 +40,11 @@ export async function POST(context: APIContext): Promise<Response> {
   const promptTemplateId =
     typeof body.promptTemplateId === "string" ? body.promptTemplateId : undefined;
   const teamId = typeof body.teamId === "string" ? body.teamId : undefined;
-  const projectId = typeof body.projectId === "string" ? body.projectId : undefined;
-  const workspaceId =
-    typeof body.workspaceId === "string"
-      ? body.workspaceId
-      : typeof body.presetId === "string"
-        ? body.presetId
+  const projectId =
+    typeof body.projectId === "string"
+      ? body.projectId
+      : typeof body.projectId === "string"
+        ? body.projectId
         : undefined;
   if (!inferenceId.trim() || !prompt.trim()) {
     return jsonResponse(
@@ -72,7 +71,7 @@ export async function POST(context: APIContext): Promise<Response> {
       context.request.headers,
     );
     const run = await service.createAndRun(
-      { inferenceId, prompt, promptTemplateId, teamId, projectId, workspaceId },
+      { inferenceId, prompt, promptTemplateId, teamId, projectId },
       {
         headers: context.request.headers,
         actorId: new ObjectId(auth.session.user.id),
