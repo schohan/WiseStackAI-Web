@@ -4,6 +4,7 @@
 	import BenchmarkCreationWizard from "./BenchmarkCreationWizard.svelte";
 	import { FIND_ROUTES } from "../../../find";
 	import { fetchProject } from "../../../find/project-api";
+	import type { ProjectCompliance } from "../../../find/types";
 	import { defaultBenchmarkName } from "./benchmark-creation-steps";
 
 	interface Team {
@@ -23,6 +24,8 @@
 		initialBenchmarkId?: string;
 		/** `?collectionId=`: start the shortlist from this model collection. */
 		collectionId?: string;
+		/** `?scenarioId=`: a new benchmark starts with this scenario chosen. */
+		initialScenarioId?: string;
 	}
 
 	let {
@@ -36,12 +39,13 @@
 		canRunBenchmarks = false,
 		initialBenchmarkId,
 		collectionId,
+		initialScenarioId,
 	}: Props = $props();
 
 	let examplesOpen = $state(false);
 
 	let projectName = $state("");
-	let projectScenarioId = $state<string>();
+	let projectCompliance = $state<ProjectCompliance | null>(null);
 	let benchmarkName = $state("");
 
 	// The generated "<project> benchmark <date>" name is a default, not a title the person chose.
@@ -55,7 +59,7 @@
 		try {
 			const { project } = await fetchProject(orgId, projectId);
 			projectName = project.name;
-			projectScenarioId = project.scenarioId;
+			projectCompliance = project.compliance ?? null;
 		} catch {
 			projectName = "Project";
 		}
@@ -88,7 +92,7 @@
 		<div>
 			<h1 class="text-xl font-semibold text-slate-900 dark:text-white">{pageTitle}</h1>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-				Shortlist models, attach a dataset, then choose how to run it.
+				Pick a scenario, shortlist models, attach a dataset, then choose how to run it.
 			</p>
 		</div>
 		<button type="button" class="btn text-sm shrink-0" onclick={() => (examplesOpen = true)}>
@@ -114,7 +118,8 @@
 		{canCreateDataset}
 		{initialBenchmarkId}
 		{projectName}
-		{projectScenarioId}
+		{initialScenarioId}
+		{projectCompliance}
 		{collectionId}
 		bind:benchmarkName
 	/>

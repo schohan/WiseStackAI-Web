@@ -12,6 +12,8 @@ import { ScoringProfileValidationError } from "../../../model-scoring/workflows/
 import { WorkloadProfileValidationError } from "../../../finops/workflows/portfolio/cost-projection.schema";
 import { QuickCompareBackendError } from "../../../../modules/quick-compare-backend-client";
 import { PromptNotFoundError } from "../../../../modules/prompts/prompt.schema";
+import { BenchmarkScenarioNotFoundError } from "../../../../modules/benchmark-scenarios/benchmark-scenario.schema";
+import { ModelsOutsideProjectRequirementsError } from "../../../../modules/projects/project-model-filter";
 import {
   QuickCompareFeatureDisabledError,
   QuickCompareInvalidStateError,
@@ -43,6 +45,8 @@ export function trialErrorResponse(err: unknown): Response {
   }
   if (
     err instanceof QuickCompareInvalidStateError ||
+    err instanceof BenchmarkScenarioNotFoundError ||
+    err instanceof ModelsOutsideProjectRequirementsError ||
     err instanceof ScoringProfileValidationError ||
     err instanceof WorkloadProfileValidationError
   ) {

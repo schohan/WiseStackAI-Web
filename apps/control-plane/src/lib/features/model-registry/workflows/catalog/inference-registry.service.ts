@@ -41,6 +41,7 @@ import {
   registryCapabilityMatchesFilter,
   REGISTRY_CAPABILITY_FILTER_OPTIONS,
 } from "./registry-capabilities";
+import { complianceGaps } from "../../../../find/model-filter";
 
 function jsonPlain(v: unknown): unknown {
   try {
@@ -734,13 +735,8 @@ function rowPassesCompliance(
   row: RegistryInferenceListRow,
   compliance: InferenceRegistryFilters["compliance"],
 ): boolean {
-  if (!compliance) return true;
-  const c = row.compliance;
-  if (!c) return false;
-  if (compliance.hipaa && !c.hipaa) return false;
-  if (compliance.gdpr && !c.gdpr) return false;
-  if (compliance.soc2 && !c.soc2) return false;
-  return true;
+  // Same rule as the benchmark and Quick Compare pickers (filter layer 2).
+  return complianceGaps(row.compliance, compliance).length === 0;
 }
 
 function rowPassesLeaderboardScoreThresholds(

@@ -1,6 +1,7 @@
 import { recordedWinner } from "../quick-compare-runs";
 import type { QuickCompareRecord } from "../quick-compare-api";
 import { FIND_ROUTES } from "./routes";
+import { scenarioLabel } from "./scenario-label";
 import type { ProjectBenchmark } from "./types";
 import {
 	benchmarkStatusClass,
@@ -87,6 +88,8 @@ export interface ProjectHomeActivity {
 	createdAt: string;
 	creatorLabel: string | null;
 	inProgress: boolean;
+	/** Scenario the work tests; null is General (a Quick Compare with no scenario, or an older benchmark). */
+	scenarioId: string | null;
 }
 
 /** Sidebar jump list length. The open item is kept even when it is older than this window. */
@@ -161,6 +164,7 @@ function matchActivity(projectId: string, match: QuickCompareRecord): ProjectHom
 		createdAt: match.createdAt,
 		creatorLabel: creatorLabel(match.creator),
 		inProgress,
+		scenarioId: match.scenarioId ?? null,
 	};
 }
 
@@ -188,6 +192,7 @@ function benchmarkActivity(
 		createdAt: benchmark.createdAt,
 		creatorLabel: creatorLabel(benchmark.creator),
 		inProgress,
+		scenarioId: benchmark.scenarioId ?? null,
 	};
 }
 
@@ -240,6 +245,47 @@ export function filterProjectWorkItems(
 	if (filter === "matches") return items.filter((item) => item.kind === "match");
 	if (filter === "benchmarks") return items.filter((item) => item.kind === "benchmark");
 	return items;
+}
+
+export interface ProjectScenarioGroup {
+	scenarioId: string | null;
+	label: string;
+	/** The newest approved model among this scenario's benchmarks. */
+	approved: { modelName: string; tierLabel: string; benchmarkId: string } | null;
+	items: ProjectHomeActivity[];
+}
+
+/**
+ * Work grouped by the scenario it tests. Groups keep the order of their newest item, and items keep
+ * the order they came in. Each group carries the newest approval among its benchmarks.
+ */
+export function groupProjectWorkByScenario(
+	items: ProjectHomeActivity[],
+	benchmarks: ProjectBenchmark[],
+): ProjectScenarioGroup[] {
+	const groups = new Map<string, ProjectScenarioGroup>();
+	for (const item of items) {
+		const key = item.scenarioId ?? "";
+		let group = groups.get(key);
+		if (!group) {
+			group = { scenarioId: item.scenarioId, label: scenarioLabel(item.scenarioId), approved: null, items: [] };
+			groups.set(key, group);
+		}
+		group.items.push(item);
+	}
+	for (const group of groups.values()) {
+		const latest = benchmarks
+			.filter((benchmark) => (benchmark.scenarioId ?? null) === group.scenarioId && benchmark.approvedModel && benchmark.status !== "archived")
+			.sort((a, b) => timeValue(b.approvedModel!.acceptedAt) - timeValue(a.approvedModel!.acceptedAt))[0];
+		if (latest?.approvedModel) {
+			group.approved = {
+				modelName: approvedModelModelLabel(latest) ?? latest.approvedModel.modelId,
+				tierLabel: approvedModelTierLabel(latest.approvedModel.tier),
+				benchmarkId: latest._id,
+			};
+		}
+	}
+	return [...groups.values()];
 }
 
 /** In-progress work, then the latest settled matches and benchmarks. */

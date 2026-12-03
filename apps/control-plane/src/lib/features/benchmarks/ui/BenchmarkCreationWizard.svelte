@@ -40,9 +40,10 @@
 	import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge, type BenchmarkConfig, type BenchmarkJudgeConfig } from "../workflows/runs/benchmark.schema";
 	import { TICKET_ROUTING_SCENARIO_ID } from "../workflows/runs/ticket-routing";
 	import BenchmarkSummaryRail from "./BenchmarkSummaryRail.svelte";
+	import ScenarioCardGrid from "../../../../components/scenarios/ScenarioCardGrid.svelte";
 	import { listBenchmarkScenarios } from "../../../find/scenario-api";
 	import { preselectMetrics } from "../../../find/scenario-fit";
-	import type { BenchmarkScenarioSummary } from "../../../find/types";
+	import type { BenchmarkScenarioSummary, ProjectCompliance } from "../../../find/types";
 	import { fetchCollectionEvalModels } from "../../../registry/model-collection-api";
 	import {
 		QUICK_CHECK_CASES,
@@ -68,10 +69,12 @@
 		benchmarkName?: string;
 		/** Names a new benchmark ("<project> benchmark <date>") until the person renames it on the Run step. */
 		projectName?: string;
-		/** The project's scenario; a new benchmark starts with it. */
-		projectScenarioId?: string;
+		/** `?scenarioId=`: a new benchmark starts with this scenario chosen. */
+		initialScenarioId?: string;
 		/** `?collectionId=`: a new benchmark starts with that collection's models. */
 		collectionId?: string;
+		/** The project's compliance requirements; models that miss them are not offered. */
+		projectCompliance?: ProjectCompliance | null;
 	}
 
 	let {
@@ -84,21 +87,49 @@
 		initialBenchmarkId,
 		benchmarkName = $bindable(""),
 		projectName = "",
-		projectScenarioId,
+		initialScenarioId,
 		collectionId,
+		projectCompliance = null,
 	}: Props = $props();
 
 	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
+	let scenariosLoading = $state(true);
 	let collectionTried = $state(false);
 
-	let currentStep = $state<BenchmarkCreationStepId>("models");
+	let currentStep = $state<BenchmarkCreationStepId>("scenario");
 	let nameDefaulted = $state(false);
 	/** Says where a new benchmark's starting shortlist came from. */
 	let preselectNote = $state<string | null>(null);
 	let preselectTried = $state(false);
-	let draftScenarioId = $state<string>();
+	/** The scenario this benchmark tests. Required before any later step; fixed once it runs. */
+	let scenarioId = $state<string>("");
 
 	let benchmarkDescription = $state("");
+	/** Recommendation limits, as typed. Empty means no limit. */
+	let maxLatencyText = $state("");
+	let maxPerRequestText = $state("");
+	/** Kept as loaded: the wizard has no field for it, and saving must not drop it. */
+	let monthlyBudgetUsd = $state<number | undefined>(undefined);
+	const parsedLimits = $derived.by(() => {
+		const read = (text: string) => {
+			const trimmed = text.trim();
+			if (!trimmed) return { value: null, valid: true };
+			const value = Number(trimmed);
+			return Number.isFinite(value) && value > 0 ? { value, valid: true } : { value: null, valid: false };
+		};
+		const latency = read(maxLatencyText);
+		const perRequest = read(maxPerRequestText);
+		return {
+			valid: latency.valid && perRequest.valid,
+			requirements: {
+				maxAvgLatencyMs: latency.value,
+				maxBudget: {
+					...(perRequest.value != null ? { perRequestUsd: perRequest.value } : {}),
+					...(monthlyBudgetUsd != null ? { monthlyUsd: monthlyBudgetUsd } : {}),
+				},
+			},
+		};
+	});
 	let draftBenchmarkId = $state<string | null>(null);
 	let draftStatus = $state<string | null>(null);
 	let sourceMatch = $state<ProjectBenchmark["sourceMatch"]>();
@@ -168,6 +199,7 @@
 	);
 
 	const stepGate = $derived({
+		hasScenario: scenarioId !== "",
 		modelCount: selectedModelIds.size,
 		hasDataset: hasReadyDataset,
 	});
@@ -192,7 +224,7 @@
 	}
 
 	const scenario = $derived(
-		scenarios.find((item) => item.id === (draftScenarioId ?? projectScenarioId)) ?? null,
+		scenarios.find((item) => item.id === scenarioId) ?? null,
 	);
 	const runCases = $derived(casesToRun(sampleCount, runConfig.caseLimit));
 	const isQuickCheck = $derived(runConfig.caseLimit !== undefined && runCases < sampleCount);
@@ -251,6 +283,7 @@
 
 	function restoreLocalDraft(draft: BenchmarkCreationDraft) {
 		draftStarted = true;
+		if (draft.scenarioId) scenarioId = draft.scenarioId;
 		benchmarkName = draft.name;
 		benchmarkDescription = draft.description;
 		selectedModelIds = new Set(draft.modelIds);
@@ -277,7 +310,12 @@
 		const benchmarkId = initialBenchmarkId ?? localDraft?.benchmarkId;
 		try {
 			if (benchmarkId) await loadDraftBenchmark(benchmarkId, localDraft);
-			else if (localDraft) restoreLocalDraft(localDraft);
+			else if (localDraft) {
+				restoreLocalDraft(localDraft);
+				if (scenarioId && localDraft.step !== "scenario") currentStep = "models";
+			} else if (initialScenarioId) {
+				scenarioId = initialScenarioId;
+			}
 			finishedResume = true;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not load the benchmark draft.";
@@ -301,10 +339,13 @@
 			if (initialBenchmarkId) window.location.href = FIND_ROUTES.projectBenchmarkDetail(projectId, ev._id);
 			return;
 		}
-		draftScenarioId = ev.scenarioId;
+		scenarioId = ev.scenarioId ?? "";
 		draftBenchmarkId = ev._id;
 		benchmarkName = ev.name;
 		benchmarkDescription = ev.description ?? "";
+		maxLatencyText = ev.requirements?.maxAvgLatencyMs != null ? String(ev.requirements.maxAvgLatencyMs) : "";
+		maxPerRequestText = ev.requirements?.maxBudget?.perRequestUsd != null ? String(ev.requirements.maxBudget.perRequestUsd) : "";
+		monthlyBudgetUsd = ev.requirements?.maxBudget?.monthlyUsd;
 		copiedFrom = ev.copiedFrom;
 		sourceMatch = ev.sourceMatch;
 		selectedModelIds = new Set(ev.shortlistedModelIds?.length ? ev.shortlistedModelIds : ev.modelIds ?? []);
@@ -336,6 +377,10 @@
 		if (!ev.name.trim()) benchmarkName = defaultBenchmarkName(projectName);
 		if (localDraft) restoreLocalDraft(localDraft);
 		if (!initialBenchmarkId) syncUrl();
+		if (!scenarioId) {
+			currentStep = "scenario";
+			return;
+		}
 		await loadModels();
 		if (selectedModelIds.size === 0 || unavailableModelIds.length || (!ev.datasetId && sourceMatch?.unavailableModels?.length) || !modelsLoaded) {
 			currentStep = "models";
@@ -397,12 +442,15 @@
 		if (!modelsLoaded) throw new Error("Load the model catalog before continuing.");
 		if (selectedModelIds.size === 0) throw new Error("Select at least one model.");
 
+		if (!scenarioId) throw new Error("Choose a scenario.");
+
 		if (!draftBenchmarkId) {
 			const ev = await createDraftBenchmark(orgId, {
 				projectId: projectId,
 				teamId: activeTeamId,
 				name,
 				description: benchmarkDescription.trim() || undefined,
+				scenarioId,
 			});
 			draftBenchmarkId = ev._id;
 			draftStatus = ev.status || "draft";
@@ -411,6 +459,7 @@
 			await updateBenchmarkDraft(orgId, draftBenchmarkId, {
 				name,
 				description: benchmarkDescription.trim() || undefined,
+				scenarioId,
 			});
 		}
 		syncUrl();
@@ -483,6 +532,21 @@
 	function handleCollectionRowsChange(rows: ProjectMatchResult[], name: string | null) {
 		collectionRows = rows;
 		collectionLabel = name;
+	}
+
+	function selectScenario(next: BenchmarkScenarioSummary | null) {
+		const id = next?.id ?? "";
+		if (id === scenarioId) return;
+		markDraftEdited();
+		scenarioId = id;
+		// Metrics follow the scenario, so pick them again for the new one.
+		selectedMetrics = [];
+		metricsFetchedKey = null;
+		restoredMetricsKey = null;
+	}
+
+	function continueFromScenario() {
+		void goToStep("models");
 	}
 
 	function continueFromModels() {
@@ -609,6 +673,10 @@
 			error = "Select a judge model for the metrics that use an LLM judge.";
 			return;
 		}
+		if (!parsedLimits.valid) {
+			error = "Limits must be positive numbers, or left empty.";
+			return;
+		}
 		submitting = true;
 		error = null;
 		try {
@@ -623,6 +691,7 @@
 			await persistDraftAndModels();
 			await persistDataset();
 			await updateBenchmarkDraft(orgId, draftBenchmarkId, {
+				requirements: parsedLimits.requirements,
 				defaultConfig: {
 					metrics: selectedMetrics,
 					...runConfig,
@@ -684,7 +753,8 @@
 		void initializeDraft();
 		listBenchmarkScenarios(orgId)
 			.then((list) => (scenarios = list))
-			.catch(() => (scenarios = []));
+			.catch(() => (scenarios = []))
+			.finally(() => (scenariosLoading = false));
 	});
 
 	$effect(() => {
@@ -718,6 +788,7 @@
 		draftSaved = draftStore.save({
 			benchmarkId: draftBenchmarkId,
 			step: currentStep,
+			scenarioId: scenarioId || undefined,
 			name: benchmarkName,
 			description: benchmarkDescription,
 			modelIds: [...selectedModelIds],
@@ -857,15 +928,19 @@
 		</div>
 	{/if}
 
-	{#if currentStep === "models"}
-		{#if scenario}
-			<p class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-slate-300">
-				Scenario: <span class="font-semibold">{scenario.title}</span> · {scenario.category}. {scenario.description}
-				{#if scenario.runsSupported === false}
-					<span class="block mt-1 text-amber-800 dark:text-amber-200">Benchmark runs can't call these models yet. You can shortlist and compare them now.</span>
-				{/if}
-			</p>
+	{#if currentStep === "scenario"}
+		<ScenarioCardGrid
+			{scenarios}
+			selectedId={scenarioId}
+			onselect={selectScenario}
+			loading={scenariosLoading}
+			disabled={wizardBusy}
+			allowBlank={false}
+		/>
+		{#if scenario?.runsSupported === false}
+			<p class="mt-4 text-sm text-amber-800 dark:text-amber-200">Benchmark runs can't call these models yet. You can shortlist and compare them now.</p>
 		{/if}
+	{:else if currentStep === "models"}
 		<BenchmarkModelShortlistEditor
 			{orgId}
 			{activeTeamId}
@@ -882,12 +957,13 @@
 			onExtraRowsChange={handleCollectionRowsChange}
 			requireImageInput={datasetNeedsImages}
 			initialDiscovery={scenario?.discovery ?? null}
+			{projectCompliance}
 		/>
 	{:else}
 	<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
 	<div class="min-w-0">
 	{#if currentStep === "dataset"}
-		{#if draftScenarioId === TICKET_ROUTING_SCENARIO_ID}
+		{#if scenarioId === TICKET_ROUTING_SCENARIO_ID}
 			<p class="mb-3 text-sm text-slate-600 dark:text-slate-400">
 				For exact routing checks, use structured output cases with expected <code>topic</code> and <code>queue</code> strings. Include your routing rules in the input or context.
 			</p>
@@ -1080,6 +1156,24 @@
 							{/each}
 						</select>
 					{/if}
+					<fieldset class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-4">
+						<legend class="text-sm font-semibold text-slate-900 dark:text-white">
+							Limits <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+						</legend>
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-3">
+							Models over a limit still run, but are not recommended. Both are measured in this run.
+						</p>
+						<div class="grid gap-3 sm:grid-cols-2">
+							<div>
+								<label class="form-label" for="limit-latency">Max average latency (ms)</label>
+								<input id="limit-latency" type="text" inputmode="numeric" class="form-input" placeholder="No limit" bind:value={maxLatencyText} oninput={markDraftEdited} disabled={wizardBusy} />
+							</div>
+							<div>
+								<label class="form-label" for="limit-per-request">Max cost per request (USD)</label>
+								<input id="limit-per-request" type="text" inputmode="decimal" class="form-input" placeholder="No limit" bind:value={maxPerRequestText} oninput={markDraftEdited} disabled={wizardBusy} />
+							</div>
+						</div>
+					</fieldset>
 					<details class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-4" bind:open={advancedOpen}>
 						<summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">
 							Advanced
@@ -1123,7 +1217,6 @@
 	</div>
 		<BenchmarkSummaryRail
 			{scenario}
-			settingsHref={FIND_ROUTES.projectSettings(projectId)}
 			models={railModels}
 			onRemoveModel={currentStep === "run" ? undefined : removeModel}
 			{datasetLabel}
@@ -1138,7 +1231,7 @@
 			<button
 				type="button"
 				class="btn btn--secondary"
-				disabled={currentStep === "models" || wizardBusy}
+				disabled={currentStep === "scenario" || wizardBusy}
 				onclick={goBack}
 			>
 				Back
@@ -1157,7 +1250,16 @@
 		</p>
 
 		<div class="flex gap-2">
-			{#if currentStep === "models"}
+			{#if currentStep === "scenario"}
+				<button
+					type="button"
+					class="btn btn--primary"
+					disabled={!scenarioId || wizardBusy}
+					onclick={continueFromScenario}
+				>
+					Continue to models
+				</button>
+			{:else if currentStep === "models"}
 				<button
 					type="button"
 					class="btn btn--primary"

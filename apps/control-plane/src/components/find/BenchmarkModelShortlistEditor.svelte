@@ -20,6 +20,7 @@
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "../registry/FilterSlider.svelte";
 	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
+	import { complianceGaps, filterModels, type ComplianceRequirementsInput } from "../../lib/find/model-filter";
 	import {
 		REGISTRY_CONTEXT_MAX,
 		REGISTRY_CONTEXT_STEP,
@@ -69,8 +70,10 @@
 		promptPreview?: string;
 		/** The cases or the Quick Compare have images: offer only models that read images. */
 		requireImageInput?: boolean;
-		/** Task filter to start from, such as a scenario's category. Applied once; the person can clear it. */
+		/** The scenario's task (filter layer 3). It starts the task filter, and the person can show all. */
 		initialDiscovery?: { categoryId: string; taskId?: string } | null;
+		/** The project's compliance requirements (filter layer 2). Models that miss them are never offered. */
+		projectCompliance?: ComplianceRequirementsInput | null;
 	}
 
 	let {
@@ -100,23 +103,51 @@
 		promptPreview = "",
 		requireImageInput = false,
 		initialDiscovery = null,
+		projectCompliance = null,
 	}: Props = $props();
+
+	// Layers 1 and 2 are hard: models that fail them are never listed. Layer 3 (the scenario) is the task filter below.
+	const layered = $derived(filterModels(allModels, {
+		compliance: projectCompliance,
+		complianceOf: (model) => model.compliance,
+		discoveryCapabilitiesOf: (model) => model.discoveryCapabilities ?? [],
+	}));
+	/** Shortlisted models the project's compliance requirements rule out, with what each lacks. */
+	const blockedShortlist = $derived(
+		allModels.flatMap((model) => {
+			if (!shortlistedIds.has(model._id)) return [];
+			const gaps = complianceGaps(model.compliance, projectCompliance);
+			return gaps.length ? [{ model, gaps }] : [];
+		}),
+	);
 
 	const imageModelIds = $derived(
 		new Set(allModels.filter(modelReadsImages).map((model) => model._id)),
 	);
-	const hiddenForImages = $derived(requireImageInput ? allModels.length - imageModelIds.size : 0);
+	const hiddenForImages = $derived(requireImageInput ? layered.allowed.length - layered.allowed.filter((model) => imageModelIds.has(model._id)).length : 0);
 
 	let discoveryCategories = $state<DiscoveryCategory[]>([]);
 	let categoryId = $state("");
 	let taskId = $state("");
 	let discoveryError = $state(false);
-	let initialDiscoveryApplied = false;
+	/** The scenario task last applied, so a new scenario re-seeds the filter but a manual change sticks. */
+	let appliedDiscoveryKey: string | null = null;
 
-	// Start from the scenario's task once categories load. Ids the admin removed are skipped.
+	// Start from the scenario's task once categories load, and again when the scenario changes.
+	// Ids the admin removed are skipped. General (null) clears the filter.
 	$effect(() => {
-		if (initialDiscoveryApplied || !initialDiscovery || discoveryCategories.length === 0) return;
-		initialDiscoveryApplied = true;
+		if (discoveryCategories.length === 0) return;
+		const key = initialDiscovery ? `${initialDiscovery.categoryId}/${initialDiscovery.taskId ?? ""}` : "";
+		if (key === appliedDiscoveryKey) return;
+		const firstApply = appliedDiscoveryKey === null;
+		appliedDiscoveryKey = key;
+		if (!initialDiscovery) {
+			if (!firstApply) {
+				categoryId = "";
+				taskId = "";
+			}
+			return;
+		}
 		const category = discoveryCategories.find((entry) => entry.id === initialDiscovery.categoryId);
 		if (!category) return;
 		categoryId = category.id;
@@ -177,7 +208,7 @@
 	function matchesDiscovery(model: RegistryModelForMatch) {
 		return !tasks || matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? []);
 	}
-	const rangeModels = $derived(allModels.filter((model) =>
+	const rangeModels = $derived(layered.allowed.filter((model) =>
 		(!requireImageInput || imageModelIds.has(model._id)) &&
 		(!showRangeFilters || catalogModelMatchesRange(model, {
 			minContextTokens,
@@ -189,7 +220,22 @@
 		matchesDiscovery(model) && catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters),
 	));
 	const discoveryCapabilities = (model: RegistryModelForMatch) => model.discoveryCapabilities ?? [];
-	const availableDiscovery = $derived(countDiscoveryMatches(allModels, discoveryCategories, discoveryCapabilities));
+	const availableDiscovery = $derived(countDiscoveryMatches(layered.allowed, discoveryCategories, discoveryCapabilities));
+	/** The task filter still shows the scenario's task, so the list is narrowed to the scenario. */
+	const scenarioFilterOn = $derived(Boolean(initialDiscovery && categoryId === initialDiscovery.categoryId && taskId === (initialDiscovery.taskId ?? "")));
+	const scenarioTasks = $derived.by(() => {
+		if (!initialDiscovery) return null;
+		const category = discoveryCategories.find((entry) => entry.id === initialDiscovery.categoryId);
+		return category?.tasks.filter((entry) => !initialDiscovery.taskId || entry.id === initialDiscovery.taskId) ?? null;
+	});
+	const outsideScenario = $derived(scenarioTasks
+		? filterModels(rangeModels, { complianceOf: () => undefined, discoveryCapabilitiesOf: discoveryCapabilities, scenarioTasks }).outsideScenario
+		: 0);
+
+	function showScenarioFit(on: boolean) {
+		if (on && initialDiscovery) changeDiscovery(initialDiscovery.categoryId, initialDiscovery.taskId ?? "");
+		else changeDiscovery("", "");
+	}
 	const discoveryCounts = $derived(countDiscoveryMatches(
 		rangeModels, discoveryCategories, discoveryCapabilities,
 		(model) => {
@@ -440,8 +486,38 @@
 	{/if}
 {/snippet}
 
+{#snippet filterNotes()}
+	{#if layered.hiddenByProject > 0}
+		<p class="text-xs text-slate-600 dark:text-slate-400" role="note">
+			{layered.hiddenByProject} {layered.hiddenByProject === 1 ? "model is" : "models are"} hidden because {layered.hiddenByProject === 1 ? "it doesn't" : "they don't"} meet this project's compliance requirements.
+		</p>
+	{/if}
+	{#if initialDiscovery && scenarioTasks && !loading}
+		<p class="text-xs text-slate-600 dark:text-slate-400" role="note">
+			{#if scenarioFilterOn}
+				Showing models that fit this scenario.{#if outsideScenario > 0}{" "}{outsideScenario} more {outsideScenario === 1 ? "is" : "are"} hidden.{/if}
+				<button type="button" class="ml-1 font-medium text-primary hover:underline" onclick={() => showScenarioFit(false)}>Show all</button>
+			{:else}
+				Showing models outside this scenario too.
+				<button type="button" class="ml-1 font-medium text-primary hover:underline" onclick={() => showScenarioFit(true)}>Only models that fit</button>
+			{/if}
+		</p>
+	{/if}
+	{#if blockedShortlist.length > 0}
+		<div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="alert">
+			{#each blockedShortlist as entry (entry.model._id)}
+				<p>
+					{entry.model.displayName} doesn't meet this project's requirements ({entry.gaps.join(", ")}).
+					<button type="button" class="ml-1 font-medium underline" onclick={() => onRemove(entry.model._id)}>Remove</button>
+				</p>
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet catalogBody()}
 	<div class="space-y-3">
+		{@render filterNotes()}
 		{#if layout !== "workflow" || quickCompareCreation}
 			<div>
 				<label for="model-search" class="form-label text-xs">Search models</label>

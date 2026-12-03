@@ -3,7 +3,8 @@ import { createProjectCreationDraft } from "../../../find/project-creation-draft
 
 export const benchmarkCreationDraftSchema = z.object({
 	benchmarkId: z.string().nullable(),
-	step: z.enum(["models", "dataset", "run"]),
+	step: z.enum(["scenario", "models", "dataset", "run"]),
+	scenarioId: z.string().optional(),
 	name: z.string(),
 	description: z.string(),
 	modelIds: z.array(z.string()),

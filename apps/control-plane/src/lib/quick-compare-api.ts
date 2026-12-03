@@ -60,6 +60,8 @@ export interface QuickCompareRun {
 export interface QuickCompareRecord {
   _id: string;
   projectId: string;
+  /** Benchmark scenario this compare tests; null or absent means General. */
+  scenarioId?: string | null;
   categoryId: string;
   name?: string;
   prompt: string;
@@ -131,6 +133,8 @@ export async function createQuickCompare(
   orgId: string,
   input: {
     projectId: string;
+    /** Scenario id, or null for General. */
+    scenarioId?: string | null;
     categoryId: string;
     name?: string;
     prompt: string;

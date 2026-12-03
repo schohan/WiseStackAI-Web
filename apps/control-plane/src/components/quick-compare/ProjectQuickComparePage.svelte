@@ -18,7 +18,7 @@
 	} from "../../lib/quick-compare-api";
 	import { recordedWinner } from "../../lib/quick-compare-runs";
 	import { startQuickComparePolling } from "../../lib/quick-compare-poll";
-	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
+	import { scenarioLabel } from "../../lib/find/scenario-label";
 	import type { Project } from "../../lib/find";
 
 	interface Props {
@@ -198,10 +198,6 @@
 		return FIND_ROUTES.projectQuickCompareDetail(projectId, trialId);
 	}
 
-	function categoryLabel(categoryId: string): string {
-		return SCORING_CATEGORIES.find((category) => category.id === categoryId)?.label ?? categoryId;
-	}
-
 	function statusLabel(status: string): string {
 		switch (status) {
 			case "queued":
@@ -318,7 +314,7 @@
 							statusLabel={statusLabel(trial.status)}
 							statusClass={benchmarkStatusClass(trial.status)}
 							updatedAt={trial.updatedAt ?? trial.completedAt ?? trial.createdAt}
-							metadata={[categoryLabel(trial.categoryId), `${trial.models.length} ${trial.models.length === 1 ? "model" : "models"}`, `${runCount} ${runCount === 1 ? "run" : "runs"}`]}
+							metadata={[scenarioLabel(trial.scenarioId), `${trial.models.length} ${trial.models.length === 1 ? "model" : "models"}`, `${runCount} ${runCount === 1 ? "run" : "runs"}`]}
 							{menuOpen}
 							menu={canRunQuickCompare ? matchMenu : undefined}
 							children={winner || !inProgress || trial.progress?.total ? matchBody : undefined}

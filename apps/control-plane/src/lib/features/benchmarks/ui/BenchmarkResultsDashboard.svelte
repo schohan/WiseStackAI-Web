@@ -20,6 +20,7 @@
 		listBenchmarkRuns,
 	} from "./benchmark-api";
 	import { unevaluatedModelIds } from "./unevaluated-benchmark-models";
+	import { scenarioLabel } from "../../../find/scenario-label";
 	import { fetchProject } from "../../../find/project-api";
 	import {
 		addModelsToCollection,
@@ -928,7 +929,7 @@
 			</h1>
 			{#if benchmark}
 				<p class="text-sm text-slate-500 dark:text-slate-400 {embedded ? 'mt-0.5' : 'mt-1'}">
-					{benchmark.scenarioId === "TOPIC_CLASSIFICATION" ? "Topic classification" : benchmark.scenarioId ?? "Custom scenario"} · Dataset v{benchmark.datasetVersion}
+					{scenarioLabel(benchmark.scenarioId, "No scenario")} · Dataset v{benchmark.datasetVersion}
 				</p>
 			{/if}
 		</div>

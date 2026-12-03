@@ -42,6 +42,7 @@
 		type ModelCollectionSummary,
 	} from "../../lib/registry/model-collection-api";
 	import type { Project } from "../../lib/find";
+	import { scenarioLabel } from "../../lib/find/scenario-label";
 	import {
 		QUICK_COMPARE_ELO_MIN_VOTES,
 		countDecisiveVotes,
@@ -783,6 +784,8 @@
 				projectId: projectId,
 				teamId: activeTeamId,
 				name: trial.name?.trim() || matchDisplayTitle(trial.prompt),
+				// A Quick Compare on General leaves the scenario for the wizard's first step.
+				scenarioId: trial.scenarioId ?? undefined,
 				sourceMatchId: trial._id,
 			});
 			window.location.href = FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: draft._id });
@@ -935,7 +938,7 @@
 				</div>
 				<div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
 					{#if trial.status !== "completed" || flowStep !== "results"}
-						<p class="text-slate-600 dark:text-slate-300">{trial.status.charAt(0).toUpperCase() + trial.status.slice(1)} · {trial.categoryId.replace(/-/g, " ")}</p>
+						<p class="text-slate-600 dark:text-slate-300">{trial.status.charAt(0).toUpperCase() + trial.status.slice(1)} · {scenarioLabel(trial.scenarioId)}</p>
 					{/if}
 					{#if runViews.length > 1 || trial.runner === "mock"}
 						<p class="text-xs text-slate-600 dark:text-slate-400">
@@ -947,7 +950,7 @@
 							<summary class="link w-fit font-medium">Prompt details</summary>
 							<div class="mt-3 max-w-3xl rounded-lg border border-slate-200 p-4 dark:border-gray-700">
 								{#if trial.status === "completed"}
-									<p class="mb-2 text-xs text-slate-600 dark:text-slate-400">Completed · {trial.categoryId.replace(/-/g, " ")}</p>
+									<p class="mb-2 text-xs text-slate-600 dark:text-slate-400">Completed · {scenarioLabel(trial.scenarioId)}</p>
 								{/if}
 								<p class="wrap-anywhere whitespace-pre-wrap">{trial.prompt}</p>
 								{#if trial.attachment}

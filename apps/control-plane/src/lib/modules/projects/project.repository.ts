@@ -154,10 +154,6 @@ export class ProjectRepository {
       doc.description = input.description;
     }
 
-    if (input.scenarioId) {
-      doc.scenarioId = input.scenarioId;
-    }
-
     const result = await this.db
       .collection(PROJECTS_COLLECTION)
       .insertOne(doc);
@@ -196,14 +192,7 @@ export class ProjectRepository {
     if (input.status !== undefined) {
       setFields.status = input.status;
     }
-    const unsetFields: Record<string, ""> = {};
-    if (input.scenarioId !== undefined) {
-      if (input.scenarioId) setFields.scenarioId = input.scenarioId;
-      else unsetFields.scenarioId = "";
-    }
-
     const updateDoc: Record<string, unknown> = { $set: setFields };
-    if (Object.keys(unsetFields).length > 0) updateDoc.$unset = unsetFields;
 
     return this.db
       .collection<ProjectDocument>(PROJECTS_COLLECTION)

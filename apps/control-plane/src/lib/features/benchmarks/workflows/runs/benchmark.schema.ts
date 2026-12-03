@@ -2,7 +2,7 @@ import type { ObjectId } from "mongodb";
 import { TICKET_ROUTING_METRICS, TICKET_ROUTING_METRIC_IDS } from "./ticket-routing";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
-import type { ProjectRequirements } from "../../../../modules/projects/project.schema";
+import type { BenchmarkRequirements } from "../../../../modules/projects/project.schema";
 import type {
   Recommendation,
   RecommendationMetadata,
@@ -259,7 +259,7 @@ export interface BenchmarkDocument {
   projectId?: ObjectId;
   /** Model shortlist before running the benchmark. */
   shortlistedModelIds?: string[];
-  requirements?: ProjectRequirements;
+  requirements?: BenchmarkRequirements;
   /** Required when status is not `draft`. */
   datasetId?: ObjectId;
   datasetVersion?: number;
@@ -402,7 +402,7 @@ export interface CreateBenchmarkInput {
   description?: string;
   projectId?: string;
   scenarioId?: string;
-  requirements?: ProjectRequirements;
+  requirements?: BenchmarkRequirements;
   shortlistedModelIds?: string[];
   /** Omit for draft benchmarks created before dataset selection. */
   datasetId?: string;
@@ -436,7 +436,7 @@ export interface UpdateBenchmarkInput {
   name?: string;
   description?: string;
   scenarioId?: string;
-  requirements?: Partial<ProjectRequirements>;
+  requirements?: Partial<BenchmarkRequirements>;
   shortlistedModelIds?: string[];
   datasetId?: string;
   datasetVersion?: number;

@@ -8,6 +8,7 @@ import {
 } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { describePiiTotals } from "../../../golden-datasets/workflows/datasets/pii-scan";
 import { DecisionCommentService } from "./decision-comments";
+import { scenarioLabel } from "../../../../find/scenario-label";
 import { DecisionHistoryService, decisionStatusOf, type DecisionStatus } from "./decision-history.service";
 
 /**
@@ -23,6 +24,8 @@ export interface DecisionBrief {
     project: string | null;
     status: DecisionStatus;
     withoutBenchmark: boolean;
+    /** Title of the scenario the benchmark tested, or null when it has none. */
+    scenario: string | null;
   };
   /** The project prompt version the decision was made on. */
   prompt: { name: string; version: number } | null;
@@ -101,6 +104,7 @@ export async function buildDecisionBrief(
       project: detail.projectName,
       status: decisionStatusOf(benchmark),
       withoutBenchmark: benchmark.kind === "decision",
+      scenario: benchmark.scenarioId ? scenarioLabel(benchmark.scenarioId) : null,
     },
     prompt: benchmark.promptSnapshot ? { name: benchmark.promptSnapshot.name, version: benchmark.promptSnapshot.version } : null,
     candidates: benchmark.kind === "decision" ? [] : (benchmark.modelIds ?? []).map((id) => nameOf(id.toString())),
@@ -220,6 +224,7 @@ export function decisionBriefToMarkdown(brief: DecisionBrief): string {
   out.push(`- **Status:** ${STATUS_TEXT[brief.decision.status]}`);
   if (brief.model) out.push(`- **Model:** ${brief.model.name} (${brief.model.tier === "manual" ? "picked without a benchmark" : `${brief.model.tier} tier`})`);
   if (brief.decision.project) out.push(`- **Project:** ${brief.decision.project}`);
+  if (brief.decision.scenario) out.push(`- **Scenario:** ${brief.decision.scenario}`);
   if (!brief.decision.withoutBenchmark) out.push(`- **Benchmark:** ${brief.decision.name}`);
   if (brief.prompt) out.push(`- **Prompt:** ${brief.prompt.name}, version ${brief.prompt.version}`);
   out.push(`- **Drift watch:** ${brief.drift.watching ? `on${brief.drift.since ? ` since ${brief.drift.since}` : ""}` : "off"}`);

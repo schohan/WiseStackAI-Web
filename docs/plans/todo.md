@@ -119,6 +119,55 @@ Organization
 1. Existing local data: **reset the dev database**. No migration. Drop workspace presets and their child records, then re-seed.
 2. Org-level Datasets and Prompts pages: **remove them** and their nav links. Datasets and prompts are reached only from inside a project.
 
+## Phase 2 build steps: scenario per benchmark and Quick Compare, three-layer filter
+
+### Facts checked (2026-12-02)
+- Only `scenarioId` and `pinnedPrompt` sit on the project. `shortlistedModelIds`, `approvedModel`, `recommendation` and `driftWatch` are already on the benchmark.
+- Benchmarks already store `scenarioId`, but the wizard has no scenario step. `benchmark.service.ts:225` copies the project's scenario, and the wizard shows it as a read-only banner. `ScenarioCardGrid` is used only by `ProjectCreateForm`.
+- Quick Compare has no `scenarioId`. Its `categoryId` comes from the capability chips (`deriveQuickCompareCategory`) and defaults to `text-generation`.
+- The benchmark and Quick Compare pickers both use `BenchmarkModelShortlistEditor`, which filters on the client by discovery, capabilities and range. `fetchActiveInferenceModelsForSelection` drops `compliance`, so neither picker applies project compliance. The registry has a second server-side copy of the same filters (`inference-registry.service.ts:900`). `modelMatchesScenario` exists, but no picker calls it.
+- Project requirements (`maxLatency`, `maxBudget`, `compliance`) have no edit UI. `benchmark.requirements` is set only when the API body sends it.
+- Cards, results and the Summary rail show the raw scenario id. Decision briefs and the project overview show no scenario.
+
+### Decisions (confirmed 2026-12-03)
+1. The project-wide pinned prompt **stays** in phase 2. Per-run prompt choice comes later.
+2. Project settings **get a Compliance section**; layer 2 filters on it and the server enforces it.
+3. Latency and budget limits **move to the benchmark** (run step), and come off the project.
+
+### 2a. Scenario moves to the benchmark and Quick Compare
+- [x] Remove `scenarioId` from the project: schema, repository, service, POST/PATCH API, client types, `ProjectCreateForm` (scenario grid) and `ProjectSettingsPage` (dropdown). Remove the copy at `benchmark.service.ts:225`.
+- [x] Benchmark wizard: a new first step, **Scenario** (`ScenarioCardGrid`, required). The draft is created on that step with `scenarioId`. Scenario drives suggested metrics (`preselectMetrics`), dataset fit (`splitDatasetsByFit`) and the model filter (layer 3). The read-only banner goes; the step can be changed while the benchmark is a draft.
+- [x] Quick Compare: add `scenarioId: string | null` (null = General) to the schema, service and API, validated against the catalog. The wizard gets a chip row of scenarios with General first, pre-selecting the last scenario used in this project. The scenario seeds the picker's task filter (`initialDiscovery`). `categoryId` still comes from the capability chips: scenario discovery categories and scoring categories are different id sets.
+- [x] `scenarioLabel(id)` helper: cards (`project-benchmark-summary.ts`, `BenchmarkManager`), results dashboard, Summary rail, Quick Compare list and results, admin run detail and decision brief show the scenario title, not the id.
+- [x] Project overview (`ProjectAllItemsPage`) and hub detail (`ProjectDetailPanel`) group benchmarks and Quick Compares by scenario, with the latest `approvedModel` per scenario. Items with no scenario go under General.
+
+### 2b. Three-layer model filter
+- [x] New pure module `lib/find/model-filter.ts`: `filterModels(models, { orgAllows?, compliance?, scenarioTasks?, showAllScenario? })` returns `{ allowed, visible, hiddenByOrg, hiddenByProject, outsideScenario }`. `complianceGaps` gives the reason in words; the pickers and the server error use it.
+  - Layer 1 (org): a pass-through slot until phase 3 adds `settings.modelAccess`.
+  - Layer 2 (project): project `requirements.compliance` checked against each model's `compliance` (the logic `matchProjectToModels` uses, extracted so the server and client share it).
+  - Layer 3 (scenario): `modelMatchesScenario` (discovery category/task and required capabilities). Soft: "N fit · M hidden (Show all)".
+- [x] `fetchActiveInferenceModelsForSelection` keeps `compliance`. The benchmark and Quick Compare pickers call `filterModels` before their own chip and range filters, and show the hidden counts per layer.
+- [x] Collections' benchmark dialog has no picker of its own: it opens the benchmark wizard, which applies the filter. The registry's server filter now calls the same `complianceGaps`, so no separate agreement test is needed.
+- [x] Server: Quick Compare create and benchmark run reject models that fail layer 2 (layer 1 joins in phase 3). Layer 3 is never enforced on the server.
+
+### 2c. Requirements
+- [x] Project settings get a Compliance section (HIPAA, GDPR, SOC 2, data residency) that writes `project.requirements.compliance`. It feeds layer 2.
+- [x] Benchmark wizard run step: optional limits stored on `benchmark.requirements`: max average latency (ms) and max cost per request (USD), both checked against what the run measured (`withinBenchmarkLimits`). A monthly budget, if set through the API, still uses the workload projection. Changed from the plan: average, not p95, because runs record average latency; no pre-fill, because scenarios have no sensitivity data.
+- [x] Remove `maxLatency`/`maxBudget` from project requirements.
+
+### Verify
+- Unit tests for `filterModels`: each layer alone, all three together, and Show all.
+- Service tests: a benchmark draft needs a scenario; Quick Compare stores `scenarioId` and null for General; a model that fails project compliance is rejected on the server.
+- Browser: create two benchmarks with different scenarios in one project and see the model list change; run a Quick Compare with General and with a scenario; overview groups by scenario.
+
+### Review (2026-12-03)
+- The project has no scenario. Each benchmark picks one on the wizard's first step (changeable while a draft; the server refuses a change after that with 409), and each Quick Compare picks one from chips (General, recent scenarios, "Other scenario…"). Titles replace raw ids on cards, results, the rail, admin run detail and decision briefs. The overview and hub group work by scenario with the approved model for each.
+- `filterModels` drives both pickers: compliance hides models outright with a count; the scenario narrows the list with "Show all". Quick Compare create and rerun and benchmark runs refuse models that miss project compliance, before any run record or credits.
+- Project settings have a Compliance section. Latency and budget limits are on the benchmark run step; `maxLatency`/`maxBudget` are gone from project requirements, along with the client `project-requirements.ts`.
+- Checks: `tsc` clean; Svelte compile clean (only the known `_tenant-detail-template` failure); 205 test files and 1,292 tests pass; production build passes.
+- Browser (dev server on port 4323, because another project holds 4321): the scenario step gates the wizard and seeds the Chat filter ("221 more are hidden. Show all"); a missing space in that note was fixed. Limits save, refuse bad values (400 and a wizard message), clear, and reload into the run step. HIPAA on the project hid 564 models in Quick Compare (no dev model lists HIPAA), and submitting a benchmark with two Grok models was refused with a named message while credits stayed at 144. HIPAA was then turned off again. The overview showed the draft under "Chat Assistant · No approved model yet". The test draft benchmark is still in the dev database.
+- Not covered: a full benchmark run with limits set (it would spend credits; `withinBenchmarkLimits` has unit tests). Quick Compare `categoryId` still comes from the capability chips, not the scenario. Decisions made without a benchmark do not appear in the overview's approved models.
+
 ## Build order
 1. Project rename and data model (rec. 1, 4). Everything else depends on `projectId`.
 2. Scenario on benchmark and Quick Compare, and the three-layer filter (rec. 2, 3, 7).

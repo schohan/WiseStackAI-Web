@@ -2,6 +2,7 @@ import type {
 	BenchmarkScenarioSummary,
 	ProjectMatchResult,
 	Project,
+	ProjectCompliance,
 } from "./types";
 
 export async function fetchScenarios(orgId: string): Promise<BenchmarkScenarioSummary[]> {
@@ -37,6 +38,19 @@ function parsePinnedPrompt(raw: unknown): Project["pinnedPrompt"] {
 	};
 }
 
+function parseCompliance(raw: unknown): ProjectCompliance | undefined {
+	const requirements = raw && typeof raw === "object" ? (raw as Record<string, unknown>).compliance : undefined;
+	if (!requirements || typeof requirements !== "object") return undefined;
+	const c = requirements as Record<string, unknown>;
+	const regions = Array.isArray(c.dataResidency) ? c.dataResidency.filter((r): r is string => typeof r === "string") : [];
+	return {
+		hipaa: c.hipaa === true,
+		gdpr: c.gdpr === true,
+		soc2: c.soc2 === true,
+		dataResidency: regions,
+	};
+}
+
 function parseProject(raw: Record<string, unknown>): Project {
 	return {
 		_id: String(raw._id),
@@ -55,7 +69,7 @@ function parseProject(raw: Record<string, unknown>): Project {
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
 		pinnedPrompt: parsePinnedPrompt(raw.pinnedPrompt),
-		scenarioId: typeof raw.scenarioId === "string" && raw.scenarioId ? raw.scenarioId : undefined,
+		compliance: parseCompliance(raw.requirements),
 	};
 }
 
@@ -134,7 +148,6 @@ export async function createProject(
 		name: string;
 		description?: string;
 		visibility?: "private" | "team" | "org";
-		scenarioId?: string;
 	},
 ): Promise<Project> {
 	const name = options.name.trim();
@@ -150,7 +163,6 @@ export async function createProject(
 			description: options.description?.trim() || undefined,
 			teamId: options.teamId,
 			visibility: options.visibility ?? "team",
-			scenarioId: options.scenarioId || undefined,
 		}),
 	});
 
@@ -190,13 +202,16 @@ export async function updateProject(
 		description?: string;
 		visibility?: "private" | "team" | "org";
 		teamId?: string | null;
-		scenarioId?: string | null;
+		/** Replaces the project's compliance requirements. */
+		compliance?: ProjectCompliance;
 	},
 ): Promise<Project> {
+	const { compliance, ...rest } = payload;
+	const body = compliance ? { ...rest, requirements: { compliance } } : rest;
 	const res = await fetch(`/api/orgs/${orgId}/projects/${projectId}`, {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(payload),
+		body: JSON.stringify(body),
 	});
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;

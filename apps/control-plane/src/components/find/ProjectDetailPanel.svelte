@@ -19,6 +19,8 @@
 	import {
 		buildProjectHomeActivity,
 		formatProjectRelativeTime,
+		groupProjectWorkByScenario,
+		listProjectWorkItems,
 	} from "../../lib/find/project-home";
 
 	interface Props {
@@ -55,6 +57,9 @@
 	const openHref = $derived(projectOpenHref(projectId, sectionAccess));
 	const activity = $derived(
 		buildProjectHomeActivity(projectId, benchmarks, showQuickCompare ? matches : []),
+	);
+	const approvals = $derived(
+		groupProjectWorkByScenario(listProjectWorkItems(projectId, benchmarks, []), benchmarks).filter((group) => group.approved),
 	);
 	const archived = $derived(project ? isArchivedProject(project) : false);
 	const continueItem = $derived(activity.inProgress[0] ?? null);
@@ -175,11 +180,27 @@
 				</section>
 			{/if}
 
+			{#if approvals.length > 0}
+				<section class="mt-5" aria-label="Approved models">
+					<h3 class="mb-2 text-sm font-semibold">Approved models</h3>
+					<ul class="space-y-1 text-sm">
+						{#each approvals as group (group.scenarioId ?? "")}
+							<li class="flex flex-wrap justify-between gap-x-3">
+								<span class="text-slate-600 dark:text-slate-400">{group.label}</span>
+								<a class="font-medium hover:underline" href={FIND_ROUTES.projectBenchmarkDetail(projectId, group.approved!.benchmarkId)}>
+									{group.approved!.modelName} · {group.approved!.tierLabel}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+
 			{#if continueItem}
 				<section class="mt-5" aria-label="Continue">
 					<h3 class="mb-2 text-sm font-semibold">Continue</h3>
 					<ul class="overflow-hidden rounded-lg border border-(--card-border)">
-						<ProjectActivityRow item={continueItem} />
+						<ProjectActivityRow item={continueItem} showScenario />
 					</ul>
 				</section>
 			{/if}
@@ -189,7 +210,7 @@
 					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h3>
 					<ul class="mt-2 divide-y divide-(--card-border) overflow-hidden rounded-lg border border-(--card-border)">
 						{#each recentItems as item (item.id)}
-							<ProjectActivityRow {item} />
+							<ProjectActivityRow {item} showScenario />
 						{/each}
 					</ul>
 				</section>

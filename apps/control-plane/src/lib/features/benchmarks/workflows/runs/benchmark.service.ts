@@ -61,6 +61,7 @@ import {
   type EvalJobResultsResponse,
 } from "../../../../modules/benchmark-backend-client";
 import { ProjectRepository } from "../../../../modules/projects/project.repository";
+import { assertModelsMeetProjectCompliance } from "../../../../modules/projects/project-model-filter";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { describeMissingSlots, missingTemplateSlots } from "../../../../prompt-template-render";
 import { extractionDatasetProblem, FIELD_METRIC_IDS, type DatasetField } from "../../../../dataset-task-types";
@@ -221,15 +222,10 @@ export class BenchmarkService {
   ): Promise<BenchmarkDocument> {
     const isDraft = input.draft === true;
 
-    // A benchmark created in a project takes the project's scenario unless one was given.
-    if (!input.scenarioId && input.projectId && ObjectId.isValid(input.projectId)) {
-      const project = await new ProjectRepository(this.db, this.orgId).findById(new ObjectId(input.projectId));
-      if (project?.scenarioId) input = { ...input, scenarioId: project.scenarioId };
-    }
-
-    if (input.scenarioId && input.config) {
+    if (input.scenarioId) {
+      // Throws BenchmarkScenarioNotFoundError for an id the catalog doesn't know.
       const scenario = await this.scenarioService.getScenario(input.scenarioId);
-      if (input.config.metrics.length === 0) {
+      if (input.config && input.config.metrics.length === 0) {
         input.config.metrics = scenario.evalMetrics;
       }
     }
@@ -879,6 +875,11 @@ export class BenchmarkService {
     const before = await this.repo.findById(benchmarkId);
     if (!before) {
       throw new BenchmarkNotFoundError(benchmarkId.toString());
+    }
+    if (input.scenarioId !== undefined && input.scenarioId !== before.scenarioId) {
+      // The scenario picks metrics and the dataset, so it is fixed once the benchmark leaves draft.
+      if (before.status !== "draft") throw new BenchmarkInvalidStateError(before.status, "change scenario");
+      await this.scenarioService.getScenario(input.scenarioId);
     }
     const candidateIds = input.shortlistedModelIds ?? input.modelIds;
     if (candidateIds?.length) await this.validateModelsExist(candidateIds);
@@ -1903,6 +1904,10 @@ export class BenchmarkService {
     }
 
     await this.validateModelsExist(modelIds);
+    await assertModelsMeetProjectCompliance(this.db, this.orgId, definition.projectId, {
+      by: "catalogModelId",
+      ids: modelIds,
+    });
     await this.checkBenchmarkLimit();
 
     // Resolve the prompt and check the dataset before a run record exists or credits move.
@@ -2951,19 +2956,7 @@ export class BenchmarkService {
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
       .filter((entry) => !entry.modelResult.selfJudged)
-      .filter((entry) => {
-        const budget = benchmark.requirements?.maxBudget;
-        if (!budget) return true;
-        if (!workloadProfile) return false;
-        return meetsBudget(
-          projectCost(workloadProfile.scenarios.base, {
-            inputUsdPer1kTokens: entry.model.pricing?.input1kTokens,
-            outputUsdPer1kTokens: entry.model.pricing?.output1kTokens,
-            currency: entry.model.pricing?.currency,
-          }),
-          budget,
-        );
-      });
+      .filter((entry) => withinBenchmarkLimits(entry, benchmark.requirements, workloadProfile));
 
     const recommendations: Recommendation[] = [];
     const routing = benchmark.config?.metrics.includes("routing_ticket_pass") ?? false;
@@ -3399,4 +3392,41 @@ function latencyP50Ms(model: ModelDocument): number | null {
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * A model's run results against the benchmark's limits. Latency and per-request cost are what the run
+ * measured; a monthly budget is projected from the workload profile. A limit that cannot be checked
+ * (no measured latency, no workload profile) counts as not met.
+ */
+export function withinBenchmarkLimits(
+  entry: {
+    avgLatency: number | null;
+    totalCost: number;
+    completedCalls: number;
+    model: { pricing?: { input1kTokens?: number; output1kTokens?: number; currency?: string } };
+  },
+  limits: Pick<NonNullable<BenchmarkDocument["requirements"]>, "maxAvgLatencyMs" | "maxBudget"> | undefined,
+  workloadProfile: Pick<WorkloadProfileDocument, "scenarios"> | null | undefined,
+): boolean {
+  if (!limits) return true;
+  // Like a monthly budget with no workload profile, a limit the run could not measure is not met.
+  if (limits.maxAvgLatencyMs != null && (entry.avgLatency == null || entry.avgLatency > limits.maxAvgLatencyMs)) {
+    return false;
+  }
+  const perRequest = limits.maxBudget?.perRequestUsd;
+  if (perRequest != null && entry.completedCalls > 0 && entry.totalCost / entry.completedCalls > perRequest) {
+    return false;
+  }
+  const monthly = limits.maxBudget?.monthlyUsd;
+  if (monthly == null) return true;
+  if (!workloadProfile) return false;
+  return meetsBudget(
+    projectCost(workloadProfile.scenarios.base, {
+      inputUsdPer1kTokens: entry.model.pricing?.input1kTokens,
+      outputUsdPer1kTokens: entry.model.pricing?.output1kTokens,
+      currency: entry.model.pricing?.currency,
+    }),
+    { monthlyUsd: monthly },
+  );
 }

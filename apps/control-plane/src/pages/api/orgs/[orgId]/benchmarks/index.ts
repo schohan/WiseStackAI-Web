@@ -7,6 +7,7 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
+import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
 import { toCustomerBenchmark } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
 import { attachCreators } from "../../../../../lib/modules/auth/creator-profiles";
 import { QuickCompareRepository } from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.repository";
@@ -375,6 +376,9 @@ export async function POST({
         { error: err.message, code: "BENCHMARK_LIMIT_REACHED" },
         403,
       );
+    }
+    if (err instanceof BenchmarkScenarioNotFoundError) {
+      return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },

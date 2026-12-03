@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ProjectOwnerSection from "./ProjectOwnerSection.svelte";
+	import ProjectComplianceSection from "./ProjectComplianceSection.svelte";
 	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
 	import ProjectTabPanel from "./ProjectTabPanel.svelte";
 	import WorkloadProfileEditor from "../finops/WorkloadProfileEditor.svelte";
@@ -11,8 +12,6 @@
 		deleteProject,
 	} from "../../lib/find/project-api";
 	import type { Project } from "../../lib/find";
-	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
-	import { listBenchmarkScenarios } from "../../lib/find/scenario-api";
 
 	interface Props {
 		orgId: string;
@@ -44,8 +43,6 @@
 	// Rename / description
 	let name = $state("");
 	let description = $state("");
-	let scenarioId = $state("");
-	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
 	let savingDetails = $state(false);
 	let detailsError = $state<string | null>(null);
 	let detailsSaved = $state(false);
@@ -63,8 +60,7 @@
 	const detailsDirty = $derived(
 		project !== null &&
 			(name.trim() !== project.name ||
-				description.trim() !== (project.description ?? "") ||
-				scenarioId !== (project.scenarioId ?? "")),
+				description.trim() !== (project.description ?? "")),
 	);
 	const canManage = $derived(
 		canAdminister ||
@@ -87,7 +83,6 @@
 			project = ws;
 			name = ws.name;
 			description = ws.description ?? "";
-			scenarioId = ws.scenarioId ?? "";
 		} catch (err) {
 			loadError = err instanceof Error ? err.message : "Failed to load project";
 		} finally {
@@ -97,12 +92,6 @@
 
 	$effect(() => {
 		void load();
-	});
-
-	$effect(() => {
-		listBenchmarkScenarios(orgId)
-			.then((list) => (scenarios = list))
-			.catch(() => (scenarios = []));
 	});
 
 	function onProjectNameChange(next: string) {
@@ -124,12 +113,10 @@
 			const updated = await updateProject(orgId, projectId, {
 				name: trimmed,
 				description: description.trim(),
-				...(scenarioId !== (project.scenarioId ?? "") ? { scenarioId: scenarioId || null } : {}),
 			});
 			project = keepCreator(updated);
 			name = updated.name;
 			description = updated.description ?? "";
-			scenarioId = updated.scenarioId ?? "";
 			detailsSaved = true;
 			onProjectNameChange(updated.name);
 		} catch (err) {
@@ -189,7 +176,7 @@
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Project details</h2>
 				{#if canManage}
 					<p class="text-sm text-slate-500 dark:text-slate-400 {project.creator?.email ? 'mb-1' : 'mb-4'}">
-						Update the name, description and scenario for this project.
+						Update the name and description for this project.
 					</p>
 				{/if}
 				{#if project.creator?.email}
@@ -224,25 +211,6 @@
 							disabled={savingDetails || !canManage}
 						></textarea>
 					</div>
-					<div>
-						<label for="ws-scenario" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-							Scenario
-						</label>
-						<select
-							id="ws-scenario"
-							class="form-input w-full text-sm"
-							bind:value={scenarioId}
-							disabled={savingDetails || !canManage}
-						>
-							<option value="">No scenario</option>
-							{#each scenarios as scenario (scenario.id)}
-								<option value={scenario.id}>{scenario.title} · {scenario.category}</option>
-							{/each}
-						</select>
-						<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-							New benchmarks use it to suggest datasets and metrics. Existing benchmarks keep the scenario they ran with.
-						</p>
-					</div>
 					{#if detailsError}
 						<p class="text-sm text-danger" role="alert">{detailsError}</p>
 					{:else if detailsSaved}
@@ -261,6 +229,14 @@
 					{/if}
 				</form>
 			</section>
+
+			<ProjectComplianceSection
+				{orgId}
+				{projectId}
+				compliance={project.compliance}
+				{canManage}
+				onsaved={(updated) => (project = keepCreator(updated))}
+			/>
 
 			<ProjectOwnerSection {orgId} {projectId} {currentUserId} />
 

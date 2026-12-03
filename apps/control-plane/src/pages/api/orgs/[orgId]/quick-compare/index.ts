@@ -118,6 +118,7 @@ export async function POST(context: APIContext): Promise<Response> {
       {
         projectId,
         teamId: teamIdResult ? teamIdResult.toString() : null,
+        scenarioId: typeof body.scenarioId === "string" && body.scenarioId.trim() ? body.scenarioId.trim() : null,
         categoryId,
         providerSlugs: providers.length ? providers : undefined,
         topN,

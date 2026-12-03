@@ -13,7 +13,6 @@ import {
   ProjectNameConflictError,
   ProjectLimitError,
 } from "../../../../../lib/modules/projects/project.schema";
-import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
 
 export const prerender = false;
 
@@ -159,10 +158,6 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
             ? body.description.trim()
             : undefined,
         visibility: (body.visibility as "private" | "team" | "org" | undefined) ?? "team",
-        scenarioId:
-          typeof body.scenarioId === "string" && body.scenarioId.trim()
-            ? body.scenarioId.trim()
-            : undefined,
       },
       {
         headers: request.headers,
@@ -177,9 +172,6 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         { error: err.message, code: "PROJECT_NAME_CONFLICT" },
         409,
       );
-    }
-    if (err instanceof BenchmarkScenarioNotFoundError) {
-      return jsonResponse({ error: err.message, code: "SCENARIO_NOT_FOUND" }, 400);
     }
     if (err instanceof ProjectLimitError) {
       return jsonResponse(

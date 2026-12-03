@@ -9,14 +9,13 @@ import type {
   ProviderDocument,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import { BenchmarkRepository } from "../../features/benchmarks/workflows/runs/benchmark.repository";
-import { meetsBudget, projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
+import { complianceGaps } from "../../find/model-filter";
 import type { WorkloadScenario } from "../../features/finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
 import { CompliancePolicyRepository } from "../compliance/compliance.repository";
 import { evaluateModelCompliance } from "../compliance/policy-evaluator";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { ProjectRepository } from "./project.repository";
-import { BenchmarkScenarioService } from "../benchmark-scenarios/benchmark-scenario.service";
 import {
   TIER_PROJECT_LIMITS,
   type CreateProjectInput,
@@ -25,6 +24,7 @@ import {
   type ProjectMatchResult,
   type ProjectMatchCriteria,
   type ProjectRequirements,
+  type ComplianceRequirements,
   ProjectNameConflictError,
   ProjectNotFoundError,
   ProjectLimitError,
@@ -89,7 +89,6 @@ export class ProjectService {
     }
 
     await this.checkProjectLimit();
-    if (input.scenarioId) await this.assertScenarioExists(input.scenarioId);
 
     const project = await this.repo.create(input, ctx.actorId);
 
@@ -127,8 +126,6 @@ export class ProjectService {
       }
     }
 
-    if (input.scenarioId) await this.assertScenarioExists(input.scenarioId);
-
     const updated = await this.repo.update(projectId, input);
     if (!updated) {
       throw new ProjectNotFoundError(projectId.toString());
@@ -148,11 +145,6 @@ export class ProjectService {
     );
 
     return updated;
-  }
-
-  /** Throws BenchmarkScenarioNotFoundError for an id the scenario catalog doesn't know. */
-  private async assertScenarioExists(scenarioId: string): Promise<void> {
-    await new BenchmarkScenarioService(this.db).getScenario(scenarioId);
   }
 
   /** Pin a prompt version to the project, or clear it with null. The caller checks the version exists. */
@@ -382,7 +374,8 @@ export class ProjectService {
       taskType: this.matchesTaskType(model, req.taskType),
       performance: this.matchesPerformance(model, req.minPerformance),
       latency: true, // Latency data requires runtime benchmarks; always passes for registry matching
-      budget: this.matchesBudget(model, req.maxBudget, workload),
+      // Budget limits live on each benchmark, not on the project.
+      budget: true,
       compliance: policyCompliant && this.matchesCompliance(model, req.compliance),
       providers: this.matchesProviderPrefs(model, provider, req.providers),
       deployment: this.matchesDeployment(model, provider, req.deployment),
@@ -413,54 +406,8 @@ export class ProjectService {
     return true;
   }
 
-  private matchesBudget(
-    model: ModelDocument,
-    maxBudget?: { monthlyUsd?: number; perRequestUsd?: number },
-    workload?: WorkloadScenario,
-  ): boolean {
-    if (!maxBudget) return true;
-    if (!workload || !model.pricing) return false;
-    return meetsBudget(
-      projectCost(workload, {
-        inputUsdPer1kTokens: model.pricing.input1kTokens,
-        outputUsdPer1kTokens: model.pricing.output1kTokens,
-        currency: model.pricing.currency,
-      }),
-      maxBudget,
-    );
-  }
-
-  private matchesCompliance(
-    model: ModelDocument,
-    compliance?: {
-      hipaa?: boolean;
-      gdpr?: boolean;
-      soc2?: boolean;
-      dataResidency?: string[];
-    },
-  ): boolean {
-    if (!compliance) return true;
-
-    const modelCompliance = model.compliance ?? {
-      hipaa: false,
-      gdpr: false,
-      soc2: false,
-      dataResidency: [],
-    };
-
-    if (compliance.hipaa && !modelCompliance.hipaa) return false;
-    if (compliance.gdpr && !modelCompliance.gdpr) return false;
-    if (compliance.soc2 && !modelCompliance.soc2) return false;
-
-    if (compliance.dataResidency?.length) {
-      const modelRegions = modelCompliance.dataResidency ?? [];
-      const hasRequired = compliance.dataResidency.every((r) =>
-        modelRegions.some((mr) => mr.toLowerCase() === r.toLowerCase()),
-      );
-      if (!hasRequired) return false;
-    }
-
-    return true;
+  private matchesCompliance(model: ModelDocument, compliance?: ComplianceRequirements): boolean {
+    return complianceGaps(model.compliance, compliance).length === 0;
   }
 
   private matchesProviderPrefs(

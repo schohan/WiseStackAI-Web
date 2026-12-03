@@ -39,6 +39,8 @@ import {
 } from "../../../model-ingestion/workflows/source-management/resolve-credentials";
 import { PromptNotFoundError } from "../../../../modules/prompts/prompt.schema";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
+import { BenchmarkScenarioService } from "../../../../modules/benchmark-scenarios/benchmark-scenario.service";
+import { assertModelsMeetProjectCompliance } from "../../../../modules/projects/project-model-filter";
 import { QuickCompareBackendClient, QuickCompareBackendError } from "../../../../modules/quick-compare-backend-client";
 import { customerFacingProviderError } from "../../../../shared/provider-account-failure";
 import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
@@ -325,8 +327,15 @@ export class QuickCompareService {
     if (!ObjectId.isValid(input.projectId)) {
       throw new QuickCompareInvalidStateError("projectId is invalid");
     }
+    const scenarioId = input.scenarioId?.trim() || null;
+    // Throws BenchmarkScenarioNotFoundError for an id the catalog doesn't know.
+    if (scenarioId) await new BenchmarkScenarioService(this.db).getScenario(scenarioId);
 
     const resolvedModels = await this.resolveSnapshotModels(input);
+    await assertModelsMeetProjectCompliance(this.db, this.orgId, input.projectId, {
+      by: "inferenceId",
+      ids: resolvedModels.map((model) => model.inferenceId),
+    });
     const attachment = await this.resolveAttachment(input.attachmentFileId, resolvedModels);
     const creditsEstimated = estimateQuickCompareCredits(resolvedModels.length);
     const now = new Date();
@@ -340,6 +349,7 @@ export class QuickCompareService {
           : null,
       projectId: new ObjectId(input.projectId),
       createdBy: ctx.actorId,
+      scenarioId,
       categoryId: input.categoryId,
       providerSlugs: input.providerSlugs?.length ? input.providerSlugs : undefined,
       ...(input.name?.trim() ? { name: input.name.trim().slice(0, 100) } : {}),
@@ -537,6 +547,11 @@ export class QuickCompareService {
           inferenceIds: input.inferenceIds,
         })
       : trial.models;
+    // The project's requirements may have changed since the last run, so check every rerun.
+    await assertModelsMeetProjectCompliance(this.db, this.orgId, trial.projectId, {
+      by: "inferenceId",
+      ids: nextModels.map((model) => model.inferenceId),
+    });
     await this.resolveAttachment(trial.attachment?.fileId, nextModels);
     const modelsChanged = nextModels !== trial.models;
     const previousModels = trial.models;

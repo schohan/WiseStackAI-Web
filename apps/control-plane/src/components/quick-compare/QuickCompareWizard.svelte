@@ -8,6 +8,9 @@
 	import { modelReadsImages } from "../../lib/model-image-input";
 	import ExampleDrawer from "../examples/ExampleDrawer.svelte";
 	import QuickComparePromptSelect from "./QuickComparePromptSelect.svelte";
+	import QuickCompareScenarioChips from "./QuickCompareScenarioChips.svelte";
+	import { listBenchmarkScenarios } from "../../lib/find/scenario-api";
+	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
 	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 	import { quickComparePromptDraftKey } from "../../lib/find/quick-compare-prompt-return";
 	import { FIND_ROUTES, type ProjectMatchResult, type Project } from "../../lib/find";
@@ -18,6 +21,7 @@
 	import {
 		createQuickCompare,
 		fetchQuickCompareEstimateByCount,
+		listProjectQuickCompares,
 	} from "../../lib/quick-compare-api";
 	import { deriveQuickCompareCategory } from "../../lib/features/quick-compare/workflows/quick-compare/quick-compare-category-from-filters";
 	import { getPromptVersion } from "../../lib/prompt-template-api";
@@ -74,6 +78,13 @@
 	let draftClosed = $state(false);
 	let draftSaved = $state<boolean | null>(null);
 	let hasEditedPrompt = $state(false);
+	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
+	/** Scenarios this project's Quick Compares used, newest first. */
+	let recentScenarioIds = $state<string[]>([]);
+	/** Null is General: no task filter. */
+	let scenarioId = $state<string | null>(null);
+	/** Set once the person picks a scenario, so the project default no longer applies. */
+	let scenarioChosen = $state(false);
 
 	const draftSchema = z.object({
 		step: z.enum(["prompt", "models"]),
@@ -90,6 +101,8 @@
 		selectedModelIds: z.array(z.string()),
 		extraInference: z.array(z.tuple([z.string(), z.string()])),
 		capabilityFilters: z.array(z.string()),
+		scenarioId: z.string().nullable().optional(),
+		scenarioChosen: z.boolean().optional(),
 	});
 	const draft = $derived(createProjectCreationDraft(
 		"quick-compare", { userId, orgId, projectId, teamId: activeTeamId }, draftSchema,
@@ -101,8 +114,23 @@
 	const liveAllowed = $derived(quickCompareCategory.liveAllowed);
 	const matchDrafted = $derived(
 		hasEditedPrompt || matchName.length > 0 || context.length > 0 || attachment !== null ||
-		Object.values(slotValues).some(Boolean) || selectedModelIds.size > 0 || capabilityFilters.length > 0 || step === "models",
+		Object.values(slotValues).some(Boolean) || selectedModelIds.size > 0 || capabilityFilters.length > 0 || scenarioChosen || step === "models",
 	);
+
+	const scenario = $derived(scenarios.find((item) => item.id === scenarioId) ?? null);
+
+	function selectScenario(id: string | null) {
+		scenarioId = id;
+		scenarioChosen = true;
+	}
+
+	/** Scenario ids in the order the project's Quick Compares last used them. */
+	async function loadRecentScenarios() {
+		const matches = await listProjectQuickCompares(orgId, projectId);
+		recentScenarioIds = [...new Set(matches.flatMap((match) => (match.scenarioId ? [match.scenarioId] : [])))];
+		// Start from the scenario this project used last, unless a draft already chose one.
+		if (!scenarioChosen && matches.length > 0) scenarioId = matches[0].scenarioId ?? null;
+	}
 
 	const slots = $derived(templateSlots(prompt));
 	const pinned = $derived(project?.pinnedPrompt ?? null);
@@ -175,6 +203,10 @@
 				step, prompt, hasEditedPrompt, matchName, context, attachment, templateId,
 				templateName, templateVersion, baseline, slotValues, capabilityFilters,
 			} = saved);
+			if (saved.scenarioChosen) {
+				scenarioId = saved.scenarioId ?? null;
+				scenarioChosen = true;
+			}
 			selectedModelIds = new Set(saved.selectedModelIds);
 			extraInferenceByCatalogId = new Map(saved.extraInference);
 			capabilitySeed = { token: ++capabilitySeedToken, filters: saved.capabilityFilters };
@@ -182,6 +214,10 @@
 		draftReady = true;
 		void loadProject().catch(() => { /* Keep editing when project details cannot load. */ });
 		void ensureModels().catch(() => { /* ensureModels displays the error. */ });
+		listBenchmarkScenarios(orgId)
+			.then((list) => (scenarios = list))
+			.catch(() => (scenarios = []));
+		void loadRecentScenarios().catch(() => { /* General stays selected. */ });
 	});
 
 	$effect(() => {
@@ -193,7 +229,7 @@
 		}
 		draftSaved = draft.save({
 			step, prompt, hasEditedPrompt, matchName, context, attachment, templateId,
-			templateName, templateVersion, baseline, slotValues, capabilityFilters,
+			templateName, templateVersion, baseline, slotValues, capabilityFilters, scenarioId, scenarioChosen,
 			selectedModelIds: [...selectedModelIds],
 			extraInference: [...extraInferenceByCatalogId].filter(([id]) => selectedModelIds.has(id)),
 		});
@@ -363,6 +399,7 @@
 		try {
 			const trial = await createQuickCompare(orgId, {
 				projectId: projectId,
+				scenarioId,
 				categoryId: quickCompareCategory.categoryId,
 				name: matchName.trim() || undefined,
 				prompt: slots.length > 0 ? renderPromptTemplate(prompt, variables) : prompt,
@@ -437,6 +474,8 @@
 				onMergeSelection={mergeModelSelection}
 				onExtraRowsChange={handleCollectionRowsChange}
 				{capabilitySeed}
+				initialDiscovery={scenario?.discovery ?? null}
+				projectCompliance={project?.compliance ?? null}
 				onCapabilityFiltersChange={(filters) => {
 					capabilityFilters = filters;
 				}}
@@ -448,6 +487,17 @@
 			>
 				{#snippet leading()}
 					<div class="page-stack">
+						<section class="card" aria-label="Scenario">
+							<div class="card-body">
+								<QuickCompareScenarioChips
+									{scenarios}
+									recentIds={recentScenarioIds}
+									selectedId={scenarioId}
+									onselect={selectScenario}
+									disabled={submitting}
+								/>
+							</div>
+						</section>
 						<section class="card" aria-label="Prompt text">
 							<div class="card-body">
 								<label class="form-label" for="trial-prompt">Prompt</label>

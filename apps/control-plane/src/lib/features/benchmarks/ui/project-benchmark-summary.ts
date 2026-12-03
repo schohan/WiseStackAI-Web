@@ -9,6 +9,7 @@ import type {
 	ProjectBenchmarkRun,
 	ProjectProgress,
 } from "../../../find/types";
+import { scenarioLabel } from "../../../find/scenario-label";
 
 export interface ProjectBenchmarkViewModel {
 	benchmark: ProjectBenchmark;
@@ -327,7 +328,7 @@ export function toProjectBenchmarkViewModel(
 		progress,
 		statusLabel,
 		statusClass: activeRunCount > 0 ? "badge--info" : benchmarkStatusClass(benchmark.status),
-		scenarioLabel: benchmark.scenarioId ?? "No scenario",
+		scenarioLabel: scenarioLabel(benchmark.scenarioId, "No scenario"),
 		modelsLabel:
 			modelIds.length > 0 ? formatCount(modelIds.length, "model") : "No models selected",
 		datasetLabel: benchmark.datasetId

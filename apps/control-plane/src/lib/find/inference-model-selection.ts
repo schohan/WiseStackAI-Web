@@ -14,7 +14,7 @@ export interface InferenceSelectionApiRow {
 	catalogModelId?: string;
 	providerLabel: string;
 	status?: string;
-	compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
+	compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean; dataResidency?: string[] };
 }
 
 /** Registry browse already holds every row in memory; one page can return the full active set. */
@@ -37,6 +37,7 @@ export function inferenceRowToRegistryModel(
 		...(row.readsImages !== undefined && { readsImages: row.readsImages }),
 		...(row.discoveryCapabilities && { discoveryCapabilities: row.discoveryCapabilities }),
 		contextWindow: row.contextTokens,
+		...(row.compliance && { compliance: row.compliance }),
 		pricing: {
 			input1kTokens: row.pricing.input1kTokens,
 			output1kTokens: row.pricing.output1kTokens,

@@ -56,12 +56,21 @@ export interface DeploymentConstraints {
 export interface ProjectRequirements {
   taskType: string;
   minPerformance?: PerformanceThresholds;
-  maxLatency?: LatencyThresholds;
-  maxBudget?: BudgetThresholds;
   compliance?: ComplianceRequirements;
   providers?: ProviderPreferences;
   deployment?: DeploymentConstraints;
   minContextWindow?: number;
+}
+
+/**
+ * A benchmark's requirements: the project's, plus limits that live on each benchmark. Models over a
+ * limit are left out of the recommendations. Latency and per-request cost are measured in the run;
+ * a monthly budget is projected from the workload profile.
+ */
+export interface BenchmarkRequirements extends ProjectRequirements {
+  /** Highest average response time, in milliseconds, measured over the run. */
+  maxAvgLatencyMs?: number | null;
+  maxBudget?: BudgetThresholds;
 }
 
 // ── Document ─────────────────────────────────────────────────────────
@@ -138,8 +147,6 @@ export interface ProjectDocument {
   createdAt: Date;
   updatedAt: Date;
   pinnedPrompt?: ProjectPinnedPrompt;
-  /** Benchmark scenario this project tests (`benchmarkScenarios.id`). New benchmarks here copy it. */
-  scenarioId?: string;
 }
 
 // ── Input types ──────────────────────────────────────────────────────
@@ -152,8 +159,6 @@ export interface CreateProjectInput {
   /** Compliance and limits; defaults to a general task type. */
   requirements?: ProjectRequirements;
   visibility?: ProjectVisibility;
-  /** Benchmark scenario id; projects only. */
-  scenarioId?: string;
 }
 
 export interface UpdateProjectInput {
@@ -165,8 +170,6 @@ export interface UpdateProjectInput {
   teamId?: string | null;
   /** Project lifecycle status (archive / unarchive). */
   status?: ProjectStatus;
-  /** Benchmark scenario id, or null to clear. */
-  scenarioId?: string | null;
 }
 
 // ── Match result ─────────────────────────────────────────────────────

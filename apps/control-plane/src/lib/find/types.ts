@@ -99,15 +99,6 @@ export interface ProjectBenchmarkRecommendations {
 	recommendations?: unknown[];
 }
 
-/** Subset of project requirements shown on project UI. */
-export interface ProjectRequirements {
-	taskType: string;
-	maxLatency?: { p50?: number; p95?: number; p99?: number };
-	maxBudget?: { monthlyUsd?: number; perRequestUsd?: number };
-	compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
-	minContextWindow?: number;
-}
-
 /** A project: the container for benchmarks, Quick Compares, datasets and prompts. */
 export interface Project {
 	_id: string;
@@ -138,8 +129,15 @@ export interface Project {
 		pinnedAt: string;
 		pinnedBy: string;
 	};
-	/** Benchmark scenario this project tests. New benchmarks copy it. */
-	scenarioId?: string;
+	/** Compliance the project's models must meet (model filter layer 2). Absent means none. */
+	compliance?: ProjectCompliance;
+}
+
+export interface ProjectCompliance {
+	hipaa?: boolean;
+	gdpr?: boolean;
+	soc2?: boolean;
+	dataResidency?: string[];
 }
 
 /** Benchmark summary for project overview / lists. */
@@ -173,6 +171,8 @@ export interface ProjectBenchmark {
 	kind?: "definition" | "run" | "decision";
 	definitionId?: string;
 	scenarioId?: string;
+	/** Limits a model must meet to be recommended. */
+	requirements?: BenchmarkLimits;
 	status: string;
 	shortlistedModelIds?: string[];
 	modelIds?: string[];
@@ -242,4 +242,10 @@ export interface ProjectMatchResult {
 	contextWindow: number;
 	/** Present when the row came from a collection entry that has an inference id. */
 	inferenceId?: string;
+}
+
+/** A benchmark's recommendation limits. Latency and per-request cost are measured in the run. */
+export interface BenchmarkLimits {
+	maxAvgLatencyMs?: number | null;
+	maxBudget?: { perRequestUsd?: number; monthlyUsd?: number };
 }

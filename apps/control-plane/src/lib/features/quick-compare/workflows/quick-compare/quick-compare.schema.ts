@@ -100,6 +100,8 @@ export interface QuickCompareDocument {
   teamId: ObjectId | null;
   projectId: ObjectId;
   createdBy: ObjectId;
+  /** Benchmark scenario (`benchmarkScenarios.id`) this compare tests. Null means General: no task filter. */
+  scenarioId?: string | null;
   categoryId: string;
   providerSlugs?: string[];
   name?: string;
@@ -161,6 +163,8 @@ export interface RerunQuickCompareInput {
 export interface CreateQuickCompareInput {
   projectId: string;
   teamId?: string | null;
+  /** Scenario id, or null/omitted for General. */
+  scenarioId?: string | null;
   categoryId: string;
   providerSlugs?: string[];
   topN?: number;

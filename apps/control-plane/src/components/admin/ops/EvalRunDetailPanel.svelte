@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DetailFieldTable, { type DetailField } from "./DetailFieldTable.svelte";
+	import { scenarioLabel } from "../../../lib/find/scenario-label";
 
 	interface Props {
 		data: Record<string, unknown>;
@@ -88,7 +89,7 @@
 		if (progress) fields.push({ kind: "text", label: "Progress", value: progress });
 
 		if (cp.runTrigger) fields.push({ kind: "text", label: "Trigger", value: String(cp.runTrigger) });
-		if (cp.scenarioId) fields.push({ kind: "text", label: "Scenario", value: String(cp.scenarioId) });
+		if (cp.scenarioId) fields.push({ kind: "text", label: "Scenario", value: scenarioLabel(String(cp.scenarioId)) });
 		if (cp.errorMessage) fields.push({ kind: "text", label: "Customer message", value: String(cp.errorMessage) });
 		if (cp.failureCode) fields.push({ kind: "text", label: "Failure code", value: String(cp.failureCode), mono: true });
 		if (cp.status === "failed") {

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { formatProjectRelativeTime, type ProjectHomeActivity } from "../../lib/find/project-home";
+	import { scenarioLabel } from "../../lib/find/scenario-label";
 
-	let { item }: { item: ProjectHomeActivity } = $props();
+	/** `showScenario` names the scenario on lists that are not already grouped by it. */
+	let { item, showScenario = false }: { item: ProjectHomeActivity; showScenario?: boolean } = $props();
 	const updated = $derived(formatProjectRelativeTime(item.at));
 </script>
 
@@ -10,6 +12,7 @@
 		<a href={item.detailHref ?? item.href} class="line-clamp-1 wrap-anywhere text-sm font-semibold hover:text-primary hover:underline" title={item.name}>{item.name}</a>
 		<p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
 			<span>{item.kindLabel}</span>
+			{#if showScenario}<span>{scenarioLabel(item.scenarioId)}</span>{/if}
 			<span class="badge {item.statusClass}">{item.statusLabel}</span>
 			{#if updated}<time datetime={item.at}>Updated {updated}</time>{/if}
 			{#if item.attentionLabel}<span class="text-amber-700 dark:text-amber-300">{item.attentionLabel}</span>{/if}

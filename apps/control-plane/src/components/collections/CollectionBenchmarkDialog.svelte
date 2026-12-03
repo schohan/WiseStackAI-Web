@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listProjects } from "../../lib/find/project-api";
-	import { listBenchmarkScenarios } from "../../lib/find/scenario-api";
 	import type { Project } from "../../lib/find";
-	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
 
 	interface Props {
 		orgId: string;
@@ -18,7 +16,6 @@
 
 	let dialog = $state<HTMLDialogElement>();
 	let projects = $state<Project[]>([]);
-	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
 	let loading = $state(false);
 	let error = $state<string | null>(null);
 	let loadedFor = $state<string | null>(null);
@@ -28,10 +25,6 @@
 			.filter((project) => project.status !== "archived")
 			.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
 	);
-
-	function scenarioTitle(id?: string): string | null {
-		return id ? (scenarios.find((scenario) => scenario.id === id)?.title ?? null) : null;
-	}
 
 	function benchmarkHref(projectId: string): string {
 		return FIND_ROUTES.projectBenchmarkNew(projectId, { collectionId });
@@ -47,12 +40,7 @@
 		loading = true;
 		error = null;
 		try {
-			const [list, catalog] = await Promise.all([
-				listProjects(orgId, activeTeamId),
-				listBenchmarkScenarios(orgId).catch(() => []),
-			]);
-			projects = list;
-			scenarios = catalog;
+			projects = await listProjects(orgId, activeTeamId);
 			loadedFor = activeTeamId;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not load projects";
@@ -104,7 +92,7 @@
 							>
 								<span class="block text-sm font-medium text-slate-900 dark:text-white">{project.name}</span>
 								<span class="block text-xs text-slate-500 dark:text-slate-400">
-									{scenarioTitle(project.scenarioId) ?? "No scenario"}
+									{project.description || "No description"}
 								</span>
 							</a>
 						</li>

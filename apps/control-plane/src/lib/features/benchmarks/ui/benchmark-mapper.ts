@@ -144,6 +144,7 @@ export function benchmarkRecordToProjectBenchmark(
 		kind: raw.kind === "definition" || raw.kind === "run" || raw.kind === "decision" ? raw.kind : undefined,
 		definitionId: raw.definitionId ? String(raw.definitionId) : undefined,
 		scenarioId: raw.scenarioId ? String(raw.scenarioId) : undefined,
+		requirements: readBenchmarkLimits(raw.requirements),
 		status: String(raw.status ?? "draft"),
 		shortlistedModelIds: stringifyArray(raw.shortlistedModelIds),
 		modelIds: stringifyArray(raw.modelIds),
@@ -221,5 +222,16 @@ export function benchmarkRecordToProjectBenchmark(
 		creator: parseCreator(raw.creator),
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
+	};
+}
+
+function readBenchmarkLimits(raw: unknown): ProjectBenchmark["requirements"] {
+	if (!raw || typeof raw !== "object") return undefined;
+	const record = raw as Record<string, unknown>;
+	const budget = (record.maxBudget ?? {}) as Record<string, unknown>;
+	const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
+	return {
+		maxAvgLatencyMs: num(record.maxAvgLatencyMs),
+		maxBudget: { perRequestUsd: num(budget.perRequestUsd), monthlyUsd: num(budget.monthlyUsd) },
 	};
 }

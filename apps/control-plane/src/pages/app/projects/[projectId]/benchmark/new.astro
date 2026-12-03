@@ -26,6 +26,7 @@ if (!(await isBenchmarksEnabled(db, ctx.membership.organizationId))) {
 
 const initialBenchmarkId = Astro.url.searchParams.get("benchmarkId") ?? undefined;
 const collectionId = Astro.url.searchParams.get("collectionId") ?? undefined;
+const initialScenarioId = Astro.url.searchParams.get("scenarioId") || undefined;
 
 const teams = await db
 	.collection("teams")
@@ -66,5 +67,6 @@ const canCreateDatasetFlag = canCreateDataset(permissionCtx);
 		canRunBenchmarks={canRunBenchmarks(permissionCtx)}
 		{initialBenchmarkId}
 		{collectionId}
+		{initialScenarioId}
 	/>
 </AppLayout>

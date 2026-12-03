@@ -34,6 +34,7 @@ import { BENCHMARKS_COLLECTION } from "../../../lib/features/benchmarks/workflow
 import { ComplianceService } from "../../../lib/modules/compliance/compliance.service.js";
 import { CaseFileService } from "../../../lib/features/golden-datasets/workflows/case-files/case-files.js";
 import { DATASET_SOURCE_DOCUMENTS_COLLECTION } from "../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.js";
+import { BenchmarkScenarioNotFoundError } from "../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
 
 let db: Db;
 let mock: MockHandle;
@@ -217,6 +218,53 @@ describe("model trial async flow", () => {
     expect(created.models.map((model) => model.inferenceId)).toEqual(["acme/alpha"]);
     expect(created.creditsCharged).toBe(1);
     expect(created.models[0]?.rank).toBe(1);
+  });
+
+  it("stores the scenario a Quick Compare tests, null for General, and refuses unknown ones", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    const svc = service();
+    const base = {
+      projectId: projectId.toString(),
+      teamId: teamId.toString(),
+      categoryId: "text-generation",
+      prompt: "Explain gravity in one sentence.",
+      inferenceIds: ["acme/alpha"],
+    };
+    expect((await svc.createAndRun({ ...base, scenarioId: "DOC_QA" }, ctx)).scenarioId).toBe("DOC_QA");
+    expect((await svc.createAndRun(base, ctx)).scenarioId).toBeNull();
+    await expect(svc.createAndRun({ ...base, scenarioId: "NOPE" }, ctx)).rejects.toBeInstanceOf(
+      BenchmarkScenarioNotFoundError,
+    );
+  });
+
+  it("refuses models that miss the project's compliance requirements, as the picker hides them", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    await db.collection(INFERENCE_MODELS_COLLECTION).updateOne({ id: "acme/alpha" }, { $set: { compliance: { hipaa: true } } });
+    await db.collection("projects").insertOne({
+      _id: projectId,
+      organizationId: orgId,
+      teamId: null,
+      name: "Clinic notes",
+      requirements: { taskType: "general", compliance: { hipaa: true } },
+      visibility: "org",
+      createdBy: ctx.actorId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const svc = service();
+    const base = {
+      projectId: projectId.toString(),
+      teamId: teamId.toString(),
+      categoryId: "text-generation",
+      prompt: "Summarise this visit.",
+    };
+    await expect(svc.createAndRun({ ...base, inferenceIds: ["acme/alpha", "acme/beta"] }, ctx)).rejects.toThrow(
+      "Beta (HIPAA) doesn't meet this project's compliance requirements.",
+    );
+    const allowed = await svc.createAndRun({ ...base, inferenceIds: ["acme/alpha"] }, ctx);
+    expect(allowed.models.map((model) => model.inferenceId)).toEqual(["acme/alpha"]);
   });
 
   it("starts an attached comparison with legacy Vision models and rejects a text-only rerun", async () => {

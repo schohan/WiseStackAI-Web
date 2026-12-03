@@ -12,6 +12,7 @@
 	import { benchmarkRecordToProjectBenchmark } from "./benchmark-mapper";
 	import { REGISTRY_ROUTES } from "../../../registry/routes";
 	import { fetchProject } from "../../../find/project-api";
+	import { scenarioLabel } from "../../../find/scenario-label";
 
 	interface Team {
 		_id: string;
@@ -454,7 +455,7 @@
 										<span>{getTeamName(benchmark.teamId)}</span>
 										<span>&middot;</span>
 										{#if benchmark.scenarioId}
-											<span>{benchmark.scenarioId}</span>
+											<span>{scenarioLabel(benchmark.scenarioId)}</span>
 											<span>&middot;</span>
 										{/if}
 										<span>{benchmark.shortlistedModelIds?.length ?? benchmark.modelIds.length} model{(benchmark.shortlistedModelIds?.length ?? benchmark.modelIds.length) !== 1 ? "s" : ""}</span>

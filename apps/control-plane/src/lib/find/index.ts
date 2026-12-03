@@ -9,6 +9,5 @@ export * from "./project-stats";
 export * from "./project-nav";
 export * from "./project-api";
 export * from "../features/benchmarks/ui/benchmark-api";
-export * from "./project-requirements";
 export * from "./project-tab-layout";
 export * from "./project-stages";

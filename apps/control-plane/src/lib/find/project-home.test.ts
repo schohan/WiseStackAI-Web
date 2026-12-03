@@ -10,6 +10,7 @@ import {
 	filterProjectWorkItems,
 	jumpItemsForTarget,
 	listProjectWorkItems,
+	groupProjectWorkByScenario,
 	matchDisplayTitle,
 	type ProjectHomeActivity,
 } from "./project-home";
@@ -283,5 +284,26 @@ describe("formatProjectRelativeTime", () => {
 		expect(formatProjectRelativeTime("2026-03-10T09:00:00.000Z", now)).toBe("3h ago");
 		expect(formatProjectRelativeTime("2026-03-08T12:00:00.000Z", now)).toBe("2d ago");
 		expect(formatProjectRelativeTime("not-a-date", now)).toBe("");
+	});
+});
+
+describe("groupProjectWorkByScenario", () => {
+	const match = (id: string, scenarioId: string | null, updatedAt: string) =>
+		({ _id: id, projectId: "ws1", scenarioId, categoryId: "text-generation", prompt: id, models: [], outputs: [], status: "completed", createdAt: updatedAt, updatedAt }) as unknown as QuickCompareRecord;
+
+	it("groups work by scenario, newest group first, with each scenario's latest approval", () => {
+		const benchmarks = [
+			benchmark({ _id: "b-old", scenarioId: "PII_DETECTION", updatedAt: "2026-02-01T00:00:00.000Z", approvedModel: { modelId: "m-old", tier: "budget", acceptedAt: "2026-02-01T00:00:00.000Z" } }),
+			benchmark({ _id: "b-new", scenarioId: "PII_DETECTION", updatedAt: "2026-02-02T00:00:00.000Z", approvedModel: { modelId: "m-new", tier: "performance", acceptedAt: "2026-02-03T00:00:00.000Z" } }),
+		];
+		const items = listProjectWorkItems("ws1", benchmarks, [
+			match("q-general", null, "2026-03-01T00:00:00.000Z"),
+			match("q-pii", "PII_DETECTION", "2026-01-01T00:00:00.000Z"),
+		]);
+		const groups = groupProjectWorkByScenario(items, benchmarks);
+		expect(groups.map((group) => group.label)).toEqual(["General", "PII Detection"]);
+		expect(groups[0].approved).toBeNull();
+		expect(groups[1].items.map((item) => item.id)).toEqual(["benchmark:b-new", "benchmark:b-old", "match:q-pii"]);
+		expect(groups[1].approved).toEqual({ modelName: "m-new", tierLabel: "Performance", benchmarkId: "b-new" });
 	});
 });

@@ -21,6 +21,7 @@
 	} from "../../lib/quick-compare-api";
 	import {
 		listProjectWorkItems,
+		groupProjectWorkByScenario,
 	} from "../../lib/find/project-home";
 
 	interface Props {
@@ -51,6 +52,7 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	const items = $derived(listProjectWorkItems(projectId, benchmarks, matches));
+	const groups = $derived(groupProjectWorkByScenario(items, benchmarks));
 	const archived = $derived(project ? isArchivedProject(project) : false);
 	const hasPinnedPrompt = $derived(project ? Boolean(project.pinnedPrompt) : undefined);
 	const checklist = $derived(buildProjectChecklist(projectId, benchmarks, matches, { hasPinnedPrompt }));
@@ -185,11 +187,29 @@
 					</div>
 				{/if}
 			{/snippet}
-			<ul aria-label="Work, most recently updated first" class="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
-				{#each items as item (item.id)}
-					<ProjectActivityRow {item} />
+			<div class="space-y-6">
+				{#each groups as group (group.scenarioId ?? "")}
+					<section aria-labelledby="scenario-{group.scenarioId ?? 'general'}">
+						<div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+							<h3 id="scenario-{group.scenarioId ?? 'general'}" class="text-sm font-semibold text-slate-900 dark:text-white">
+								{group.label}
+							</h3>
+							{#if group.approved}
+								<a class="text-sm text-slate-600 hover:underline dark:text-slate-300" href={FIND_ROUTES.projectBenchmarkDetail(projectId, group.approved.benchmarkId)}>
+									Approved: <span class="font-medium text-slate-900 dark:text-white">{group.approved.modelName}</span> · {group.approved.tierLabel}
+								</a>
+							{:else if group.scenarioId}
+								<span class="text-sm text-slate-500 dark:text-slate-400">No approved model yet</span>
+							{/if}
+						</div>
+						<ul aria-label="{group.label} work, most recently updated first" class="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
+							{#each group.items as item (item.id)}
+								<ProjectActivityRow {item} />
+							{/each}
+						</ul>
+					</section>
 				{/each}
-			</ul>
+			</div>
 		</ProjectWorkList>
 	</ProjectTabPanel>
 </FindModelsProjectLayout>

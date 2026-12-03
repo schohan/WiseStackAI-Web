@@ -3,6 +3,7 @@ import { type Db, MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { GoldenDatasetService } from "../../golden-datasets/workflows/datasets/golden-dataset.service";
 import { BenchmarkService } from "../workflows/runs/benchmark.service";
+import { BenchmarkInvalidStateError } from "../workflows/runs/benchmark.schema";
 import { ProjectService } from "../../../modules/projects/project.service";
 import { BenchmarkScenarioNotFoundError } from "../../../modules/benchmark-scenarios/benchmark-scenario.schema";
 
@@ -86,31 +87,9 @@ describe("Quick check and project scenarios", () => {
     expect(quick.estimatedCredits).toBe(BenchmarkService.estimateCreditCost(2, 20, { runsPerSample: 1, metrics: ["exact_match"] }));
   });
 
-  it("stores a project's scenario, changes and clears it, and refuses unknown ones", async () => {
-    const projects = new ProjectService(db, orgId);
-    const project = await projects.createProject(
-      { teamId: teamId.toString(), name: "Doc answers", scenarioId: "DOC_QA" },
-      ctx,
-    );
-    expect(project.scenarioId).toBe("DOC_QA");
-
-    const changed = await projects.updateProject(project._id, { scenarioId: "PII_DETECTION" }, ctx);
-    expect(changed.scenarioId).toBe("PII_DETECTION");
-
-    const cleared = await projects.updateProject(project._id, { scenarioId: null }, ctx);
-    expect(cleared.scenarioId).toBeUndefined();
-
-    await expect(
-      projects.createProject({ teamId: teamId.toString(), name: "Other", scenarioId: "NOPE" }, ctx),
-    ).rejects.toBeInstanceOf(BenchmarkScenarioNotFoundError);
-    await expect(projects.updateProject(project._id, { scenarioId: "NOPE" }, ctx)).rejects.toBeInstanceOf(
-      BenchmarkScenarioNotFoundError,
-    );
-  });
-
-  it("gives a new benchmark draft its project's scenario unless one is given", async () => {
+  it("keeps the scenario each benchmark draft was given and refuses unknown ones", async () => {
     const project = await new ProjectService(db, orgId).createProject(
-      { teamId: teamId.toString(), name: "Doc answers", scenarioId: "DOC_QA" },
+      { teamId: teamId.toString(), name: "Doc answers" },
       ctx,
     );
     const benchmarks = new BenchmarkService(db, orgId);
@@ -119,7 +98,18 @@ describe("Quick check and project scenarios", () => {
         { teamId: teamId.toString(), name: `Draft ${new ObjectId()}`, projectId: project._id.toString(), draft: true, modelIds: [], scenarioId },
         ctx,
       );
-    expect((await draft()).scenarioId).toBe("DOC_QA");
+    expect((await draft("DOC_QA")).scenarioId).toBe("DOC_QA");
     expect((await draft("PII_DETECTION")).scenarioId).toBe("PII_DETECTION");
+    await expect(draft("NOPE")).rejects.toBeInstanceOf(BenchmarkScenarioNotFoundError);
+
+    const changed = await benchmarks.updateBenchmark((await draft("DOC_QA"))._id, { scenarioId: "PII_DETECTION" }, ctx);
+    expect(changed.scenarioId).toBe("PII_DETECTION");
+    await expect(benchmarks.updateBenchmark(changed._id, { scenarioId: "NOPE" }, ctx)).rejects.toBeInstanceOf(
+      BenchmarkScenarioNotFoundError,
+    );
+    await db.collection("benchmarks").updateOne({ _id: changed._id }, { $set: { status: "active" } });
+    await expect(benchmarks.updateBenchmark(changed._id, { scenarioId: "DOC_QA" }, ctx)).rejects.toBeInstanceOf(
+      BenchmarkInvalidStateError,
+    );
   });
 });

@@ -3,8 +3,6 @@
 
 	interface Props {
 		scenario: BenchmarkScenarioSummary | null;
-		/** Where "Set one" goes when the project has no scenario. */
-		settingsHref?: string;
 		models: Array<{ id: string; name: string }>;
 		onRemoveModel?: (id: string) => void;
 		datasetLabel?: string | null;
@@ -15,7 +13,6 @@
 
 	let {
 		scenario,
-		settingsHref,
 		models,
 		onRemoveModel,
 		datasetLabel = null,
@@ -41,10 +38,7 @@
 				</div>
 			{/if}
 		{:else}
-			<p class="text-sm text-slate-600 dark:text-slate-300">
-				No scenario.
-				{#if settingsHref}<a class="text-primary hover:underline" href={settingsHref}>Set one</a>{/if}
-			</p>
+			<p class="text-sm text-slate-600 dark:text-slate-300">No scenario yet.</p>
 		{/if}
 	</section>
 

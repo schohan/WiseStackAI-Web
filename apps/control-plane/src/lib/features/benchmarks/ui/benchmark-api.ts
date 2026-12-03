@@ -129,6 +129,7 @@ export async function createDraftBenchmark(
 		teamId: string;
 		name: string;
 		description?: string;
+		scenarioId?: string;
 		sourceMatchId?: string;
 	},
 ): Promise<ProjectBenchmark> {
@@ -140,6 +141,7 @@ export async function createDraftBenchmark(
 			teamId: input.teamId,
 			name: input.name,
 			description: input.description,
+			scenarioId: input.scenarioId,
 			sourceMatchId: input.sourceMatchId,
 			draft: true,
 			modelIds: [],
@@ -227,6 +229,8 @@ export async function updateBenchmarkDraft(
 		name?: string;
 		description?: string;
 		scenarioId?: string;
+		/** Null fields clear a limit. */
+		requirements?: { maxAvgLatencyMs: number | null; maxBudget: { perRequestUsd?: number; monthlyUsd?: number } };
 		shortlistedModelIds?: string[];
 		modelIds?: string[];
 		datasetId?: string;

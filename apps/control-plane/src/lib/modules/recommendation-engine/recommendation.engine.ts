@@ -3,7 +3,8 @@ import type {
   ProviderDocument,
   ModelLeaderboardScores,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
-import { meetsBudget, projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
+import { projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
+import { complianceGaps } from "../../find/model-filter";
 import type {
   ProjectedCost,
   WorkloadProfileDocument,
@@ -102,32 +103,11 @@ function filterHardConstraints(
   return models.filter((model) => {
     const req = project.requirements;
 
-    if (req.compliance) {
-      if (req.compliance.hipaa && !model.compliance.hipaa) return false;
-      if (req.compliance.gdpr && !model.compliance.gdpr) return false;
-      if (req.compliance.soc2 && !model.compliance.soc2) return false;
-      if (req.compliance.dataResidency?.length) {
-        const modelRegions = model.compliance.dataResidency ?? [];
-        const hasAll = req.compliance.dataResidency.every((r) =>
-          modelRegions.some((mr) => mr.toLowerCase() === r.toLowerCase()),
-        );
-        if (!hasAll) return false;
-      }
-    }
+    // Model filter layer 2: the same rule the pickers and run checks use.
+    if (complianceGaps(model.compliance, req.compliance).length > 0) return false;
 
     if (req.minContextWindow != null) {
       if (model.contextWindow < req.minContextWindow) return false;
-    }
-    if (req.maxBudget) {
-      if (!workloadProfile) return false;
-      if (
-        !meetsBudget(
-          projectionFor(model, workloadProfile),
-          req.maxBudget,
-        )
-      ) {
-        return false;
-      }
     }
 
     return true;
@@ -360,12 +340,6 @@ function describeUnsatisfiedConstraints(
 ): string[] {
   const constraints: string[] = [];
   const req = project.requirements;
-
-  if (req.maxBudget && !workloadProfile) {
-    constraints.push(
-      "Budget constraints require a declared workload profile",
-    );
-  }
 
   if (req.compliance) {
     const failedCompliance = models.filter((m) => {

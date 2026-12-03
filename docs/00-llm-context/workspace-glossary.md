@@ -2,6 +2,8 @@
 
 Product and engineering terminology for **workspaces** in WiseStackAI.
 
+> **Superseded (2026-12):** workspaces are now **projects** (`/app/projects`). A project has no scenario: each benchmark and Quick Compare stores its own `scenarioId` (Quick Compare allows null for General). Project requirements hold only compliance; latency and budget limits live on each benchmark. The sections below describe the older preset-backed model and are kept for history. See `docs/application-features.md` for the current behavior.
+
 ## Workspace (scenario workspace)
 
 A **workspace** is the org’s living record for one **application scenario**: requirements, **model selection** (`shortlistedModelIds`), **benchmarks** (and their runs/results), production model choice (`validatedSelection`), decision history, and optional **drift watch**. A workspace acts like a project: it **contains** one or more benchmarks and attached data.

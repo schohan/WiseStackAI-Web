@@ -1,4 +1,5 @@
 export type BenchmarkCreationStepId =
+	| "scenario"
 	| "models"
 	| "dataset"
 	| "run";
@@ -10,6 +11,11 @@ export interface BenchmarkCreationStep {
 }
 
 export const BENCHMARK_CREATION_STEPS: BenchmarkCreationStep[] = [
+	{
+		id: "scenario",
+		label: "Scenario",
+		description: "What this benchmark tests. It suggests models, datasets and metrics.",
+	},
 	{
 		id: "models",
 		label: "Models",
@@ -33,6 +39,7 @@ export function stepIndex(stepId: BenchmarkCreationStepId): number {
 
 /** What the wizard already has. Later steps stay locked until these are set. */
 export interface BenchmarkStepGate {
+	hasScenario: boolean;
 	modelCount: number;
 	hasDataset: boolean;
 }
@@ -41,6 +48,8 @@ export function canSelectBenchmarkStep(
 	step: BenchmarkCreationStepId,
 	gate: BenchmarkStepGate,
 ): boolean {
+	if (step === "scenario") return true;
+	if (!gate.hasScenario) return false;
 	if (step === "models") return true;
 	if (step === "dataset") return gate.modelCount > 0;
 	return gate.modelCount > 0 && gate.hasDataset;
@@ -51,6 +60,7 @@ export function benchmarkStepBlockedReason(
 	gate: BenchmarkStepGate,
 ): string | null {
 	if (canSelectBenchmarkStep(step, gate)) return null;
+	if (!gate.hasScenario) return "Choose a scenario first";
 	if (gate.modelCount <= 0) return "Select at least one model first";
 	return "Attach a dataset first";
 }

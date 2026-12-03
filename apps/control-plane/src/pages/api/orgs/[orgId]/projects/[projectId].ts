@@ -11,13 +11,13 @@ import {
 } from "../../../../../lib/middleware";
 import { userIsOrgAdmin } from "../../../../../lib/team-context";
 import { ProjectService } from "../../../../../lib/modules/projects/project.service";
+import type { ComplianceRequirements } from "../../../../../lib/modules/projects/project.schema";
 import { findAccessibleProject } from "../../../../../lib/modules/projects/project-access";
 import {
   ProjectNameConflictError,
   ProjectNotFoundError,
   ProjectDeleteBlockedError,
 } from "../../../../../lib/modules/projects/project.schema";
-import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
 
 export const prerender = false;
 
@@ -203,7 +203,12 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   const input: Record<string, unknown> = {};
   if (body.name !== undefined) input.name = (body.name as string).trim();
   if (body.description !== undefined) input.description = body.description;
-  if (body.requirements !== undefined) input.requirements = body.requirements;
+  if (body.requirements !== undefined) {
+    // Only compliance is edited here; it decides which models the project may use (filter layer 2).
+    const compliance = readComplianceRequirements(body.requirements);
+    if (compliance instanceof Response) return compliance;
+    input.requirements = { compliance };
+  }
   if (body.visibility !== undefined) input.visibility = body.visibility;
   if (body.teamId !== undefined) {
     input.teamId =
@@ -213,17 +218,6 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   }
   if (body.status !== undefined) {
     input.status = body.status;
-  }
-  if (body.scenarioId !== undefined) {
-    if (body.scenarioId !== null && typeof body.scenarioId !== "string") {
-      return jsonResponse(
-        { error: "scenarioId must be a string or null", code: "VALIDATION_ERROR" },
-        400,
-      );
-    }
-    input.scenarioId = typeof body.scenarioId === "string" && body.scenarioId.trim()
-      ? body.scenarioId.trim()
-      : null;
   }
 
   if (Object.keys(input).length === 0) {
@@ -261,7 +255,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
       const changesLifecycle =
         body.name !== undefined ||
         body.description !== undefined ||
-        body.scenarioId !== undefined ||
+        body.requirements !== undefined ||
         body.status !== undefined;
       if (
         changesLifecycle &&
@@ -280,7 +274,6 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         visibility?: "private" | "team" | "org";
         teamId?: string | null;
         status?: "active" | "archived";
-        scenarioId?: string | null;
       },
       {
         headers: request.headers,
@@ -301,9 +294,6 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         { error: err.message, code: "PROJECT_NAME_CONFLICT" },
         409,
       );
-    }
-    if (err instanceof BenchmarkScenarioNotFoundError) {
-      return jsonResponse({ error: err.message, code: "SCENARIO_NOT_FOUND" }, 400);
     }
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
@@ -399,4 +389,28 @@ export async function DELETE({
       500,
     );
   }
+}
+
+/** `{ compliance: { hipaa, gdpr, soc2, dataResidency } }` from a request body, or a 400. */
+function readComplianceRequirements(raw: unknown): ComplianceRequirements | Response {
+  const compliance = raw && typeof raw === "object" ? (raw as Record<string, unknown>).compliance : undefined;
+  if (!compliance || typeof compliance !== "object" || Array.isArray(compliance)) {
+    return jsonResponse({ error: "requirements.compliance must be an object", code: "VALIDATION_ERROR" }, 400);
+  }
+  const c = compliance as Record<string, unknown>;
+  for (const key of ["hipaa", "gdpr", "soc2"] as const) {
+    if (c[key] !== undefined && typeof c[key] !== "boolean") {
+      return jsonResponse({ error: `requirements.compliance.${key} must be true or false`, code: "VALIDATION_ERROR" }, 400);
+    }
+  }
+  const regions = c.dataResidency ?? [];
+  if (!Array.isArray(regions) || regions.some((region) => typeof region !== "string" || !region.trim() || region.length > 40)) {
+    return jsonResponse({ error: "requirements.compliance.dataResidency must be a list of region names", code: "VALIDATION_ERROR" }, 400);
+  }
+  return {
+    hipaa: c.hipaa === true,
+    gdpr: c.gdpr === true,
+    soc2: c.soc2 === true,
+    dataResidency: [...new Set((regions as string[]).map((region) => region.trim()))].slice(0, 20),
+  };
 }
