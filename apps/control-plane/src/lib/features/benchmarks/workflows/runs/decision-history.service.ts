@@ -10,6 +10,8 @@ import {
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { AUTH_COLLECTIONS } from "../../../../modules/auth/auth.schema";
 import type { DecisionWithoutBenchmark } from "./benchmark-governance.schema";
+import { isSupersededApproval } from "../../../../find/approval-scope";
+import { scenarioFilter } from "./approval-supersede";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -18,6 +20,8 @@ export interface DecisionHistoryOptions {
   to?: Date;
   teamId?: string;
   projectId?: string;
+  /** A scenario id, or "general" for work with no scenario. */
+  scenarioId?: string;
   search?: string;
   limit: number;
   offset: number;
@@ -27,6 +31,8 @@ export interface DecisionSummary {
   benchmarkId: string;
   benchmarkName: string;
   projectName: string | null;
+  /** Null for General. */
+  scenarioId: string | null;
   datasetId: string;
   selectedModel: {
     modelId: string;
@@ -35,7 +41,8 @@ export interface DecisionSummary {
   } | null;
   tierChosen: string;
   /**
-   * Approval state: `approved` once promoted to approved model, `proposed` while
+   * Approval state: `approved` once promoted to approved model, `superseded` once a later approval
+   * in the same project and scenario replaced it, `proposed` while
    * awaiting review, `rejected` after a rejection, `recorded` for selections
    * outside a project (no approval step).
    */
@@ -51,13 +58,13 @@ export interface DecisionSummary {
   completedAt: string | null;
 }
 
-export type DecisionStatus = "approved" | "proposed" | "changes_requested" | "rejected" | "withdrawn" | "recorded";
+export type DecisionStatus = "approved" | "superseded" | "proposed" | "changes_requested" | "rejected" | "withdrawn" | "recorded";
 
 export function decisionStatusOf(ev: Pick<BenchmarkDocument, "approvedModel" | "recommendation">): DecisionStatus {
   const proposal = ev.recommendation;
   if (proposal?.status === "proposed") return "proposed";
   if (proposal?.status === "changes_requested") return "changes_requested";
-  if (ev.approvedModel) return "approved";
+  if (ev.approvedModel) return isSupersededApproval(ev.approvedModel) ? "superseded" : "approved";
   if (proposal?.status === "rejected") return "rejected";
   if (proposal?.status === "withdrawn") return "withdrawn";
   return "recorded";
@@ -132,6 +139,10 @@ export class DecisionHistoryService {
       filter.projectId = new ObjectId(options.projectId);
     }
 
+    if (options.scenarioId) {
+      Object.assign(filter, scenarioFilter(options.scenarioId));
+    }
+
     if (options.search) {
       const searchRegex = { $regex: options.search, $options: "i" };
       filter.$or = [
@@ -166,6 +177,7 @@ export class DecisionHistoryService {
         benchmarkId: ev._id.toString(),
         benchmarkName: ev.name,
         projectName: recs?.projectName ?? null,
+        scenarioId: ev.scenarioId || null,
         datasetId: ev.datasetId?.toString() ?? "",
         selectedModel: selectedRec
           ? {
@@ -280,6 +292,15 @@ export class DecisionHistoryService {
     );
   }
 
+  /** Display name of a catalog model id (an ObjectId or an inference id). */
+  private async resolveCatalogModelName(modelId: string): Promise<string | null> {
+    const filter = ObjectId.isValid(modelId) ? { _id: new ObjectId(modelId) } : { inferenceId: modelId };
+    const model = await this.db
+      .collection(STAGED_MODELS_COLLECTION)
+      .findOne(filter as Filter<Record<string, unknown>>, { projection: { displayName: 1 } });
+    return (model?.displayName as string | undefined) ?? null;
+  }
+
   private async resolveUserName(userId: ObjectId): Promise<string | null> {
     const user = await this.db
       .collection(AUTH_COLLECTIONS.users)
@@ -354,6 +375,20 @@ export class DecisionHistoryService {
         action: `decision.${event.status}`,
         actorName: names[event.actorId.toString()] ?? null,
         ...(event.note ? { note: event.note } : {}),
+      });
+    }
+    const replacedAt = benchmark.approvedModel?.supersededAt;
+    if (replacedAt) {
+      const by = benchmark.approvedModel?.supersededBy;
+      const approver = by ? (await this.resolveUserNames([by.approvedBy]))[by.approvedBy.toString()] : null;
+      const modelName = by ? await this.resolveCatalogModelName(by.modelId) : null;
+      events.push({
+        type: "decision",
+        timestamp: replacedAt.toISOString(),
+        label: "Replaced by a newer approval",
+        action: "decision.superseded",
+        actorName: approver ?? null,
+        note: `${modelName ?? by?.modelId ?? "Another model"} was approved for the same scenario in this project.`,
       });
     }
     if (history.length > 0) {

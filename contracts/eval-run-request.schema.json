@@ -113,6 +113,12 @@
             "inference_id": { "type": "string" },
             "provider_slug": { "type": "string" },
             "adapter": { "type": "string" },
+            "hosting_only": {
+              "type": "array",
+              "minItems": 1,
+              "description": "OpenRouter hosts the org allows for this model (provider slugs). Set only for OpenRouter models while the org has a hosting provider list; requests go only to these hosts, with no fallback.",
+              "items": { "type": "string", "minLength": 1 }
+            },
             "api_base_url": { "type": "string" },
             "api_key": { "type": "string" },
             "temperature": { "type": "number" },

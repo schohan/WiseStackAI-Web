@@ -53,9 +53,12 @@
 
 				<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
 					Updated {formatDate(view.updatedAt)}
-					{#if view.benchmark.approvedModel}
+					{#if view.benchmark.approvedModel?.supersededAt}
 						<span class="text-slate-300 dark:text-gray-600" aria-hidden="true"> · </span>
-						ApprovedModel: {view.benchmark.approvedModel.tier}
+						Approval replaced by a newer one
+					{:else if view.benchmark.approvedModel}
+						<span class="text-slate-300 dark:text-gray-600" aria-hidden="true"> · </span>
+						Approved: {view.benchmark.approvedModel.tier}
 					{/if}
 				</p>
 			</div>

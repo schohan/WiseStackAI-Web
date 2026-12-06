@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDashboardNotifications } from "./notifications";
+import { buildDashboardNotifications, driftAlertTitle } from "./notifications";
 
 describe("buildDashboardNotifications", () => {
 	it("merges drift and benchmark events sorted by time", () => {
@@ -35,5 +35,13 @@ describe("buildDashboardNotifications", () => {
 		expect(items[0].id).toBe("eval-done:ev1");
 		expect(items[1].id).toBe("drift:a1");
 		expect(items[0].href).toContain("/app/projects/ws2/benchmark/ev1");
+	});
+});
+
+describe("driftAlertTitle", () => {
+	it("names the project and the scenario of the watched approval", () => {
+		expect(driftAlertTitle({ projectName: "Support bot", scenarioId: "DOC_QA" })).toBe("Support bot · Document Q&A");
+		expect(driftAlertTitle({ projectName: "Support bot", scenarioId: null })).toBe("Support bot");
+		expect(driftAlertTitle({ scenarioId: undefined })).toBe("Project drift");
 	});
 });

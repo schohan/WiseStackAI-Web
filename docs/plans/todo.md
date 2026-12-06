@@ -38,7 +38,7 @@ Organization
 - [ ] Project overview groups benchmarks and Quick Compares by scenario, with each scenario's approved model.
 
 ### 3. Model filtering: three layers, one list
-- [ ] Layer 1, org: only models that pass the org's creator and hosting provider lists (rec. 5). Always applied. The list says when the org filter hides models.
+- [x] Layer 1, org: only models that pass the org's creator and hosting provider lists (rec. 5). Always applied. The list says when the org filter hides models.
 - [ ] Layer 2, project: models that meet the project's compliance requirements (`evaluateModelCompliance`).
 - [ ] Layer 3, scenario: the scenario's `discovery` category/task plus required capabilities (`modelMatchesScenario`). Default on, with "N fit · M hidden (Show all)". Do not hard-hide: capability tags from the catalog are incomplete.
 - [ ] One shared filter function used by the benchmark model picker, the Quick Compare model picker and collections, so the three cannot drift apart.
@@ -50,7 +50,7 @@ Organization
 - [ ] Copying a dataset or prompt to another project is out of scope for now.
 
 ### 5. Approvals at two levels
-- [ ] **Org level: model creators and hosting providers.** An org admin sets two independent lists. Each list is either allow-only or deny. An empty list means no restriction.
+- [x] **Org level: model creators and hosting providers.** An org admin sets two independent lists. Each list is either allow-only or deny. An empty list means no restriction.
   - **Creators** (who made the model): for example "deny DeepSeek". Matches `model.providerId` (the registry provider document, which is the creator for OpenRouter-canonical rows).
   - **Hosting providers** (who serves the model): for example "allow only Amazon Bedrock". Matches `model.openRouter.endpoints[].providerName`. A model passes when at least one of its endpoints is allowed.
   - A model must pass both lists. The picker says which list hid a model ("Hidden by org policy: creator" / "hosting provider").
@@ -62,13 +62,13 @@ Organization
   - **Cost follows the host.** Estimates and charges use the allowed endpoint's pricing (`endpoints[].pricing`), not the model's default price. Record the host that served each response.
   - Enforce both lists on the server for benchmark runs and Quick Compares, not only in the picker.
   - OpenRouter is not a hosting provider admins choose. It is the internal runner and never appears in these lists.
-- [ ] **Project level: approved model per scenario.** An approval means "model X for scenario Y in this project". It comes from a benchmark result (or a Quick Compare with a written reason, as today). A newer approval for the same scenario replaces the previous one, and the history is kept.
-- [ ] Keep the current propose → approve / reject / request changes workflow and comments, re-keyed from workspace to project + scenario.
+- [x] **Project level: approved model per scenario.** An approval means "model X for scenario Y in this project". It comes from a benchmark result (or a Quick Compare with a written reason, as today). A newer approval for the same scenario replaces the previous one, and the history is kept.
+- [x] Keep the current propose → approve / reject / request changes workflow and comments, re-keyed from workspace to project + scenario.
 
 ### 6. Drift watch is an optional step after a benchmark
-- [ ] After a benchmark has a selected model, offer "Watch this model for drift" on the result. It is stored on the benchmark.
-- [ ] Any user who can run benchmarks in the project can turn it on or off. Approval permissions for drift watch come later.
-- [ ] Drift alerts link back to the benchmark and its scenario.
+- [x] After a benchmark has a selected model, offer "Watch this model for drift" on the result. It is stored on the benchmark.
+- [x] Any user who can run benchmarks in the project can turn it on or off. Approval permissions for drift watch come later.
+- [x] Drift alerts link back to the benchmark and its scenario.
 
 ### 7. Requirements
 - [ ] Compliance requirements (HIPAA, GDPR, SOC2) live on the project and feed filter layer 2.
@@ -167,6 +167,169 @@ Organization
 - Checks: `tsc` clean; Svelte compile clean (only the known `_tenant-detail-template` failure); 205 test files and 1,292 tests pass; production build passes.
 - Browser (dev server on port 4323, because another project holds 4321): the scenario step gates the wizard and seeds the Chat filter ("221 more are hidden. Show all"); a missing space in that note was fixed. Limits save, refuse bad values (400 and a wizard message), clear, and reload into the run step. HIPAA on the project hid 564 models in Quick Compare (no dev model lists HIPAA), and submitting a benchmark with two Grok models was refused with a named message while credits stayed at 144. HIPAA was then turned off again. The overview showed the draft under "Chat Assistant · No approved model yet". The test draft benchmark is still in the dev database.
 - Not covered: a full benchmark run with limits set (it would spend credits; `withinBenchmarkLimits` has unit tests). Quick Compare `categoryId` still comes from the capability chips, not the scenario. Decisions made without a benchmark do not appear in the overview's approved models.
+
+## Phase 3 build steps: org model access (creators and hosting providers)
+
+### Facts checked (2026-12-03)
+- Org settings: `PUT /api/orgs/:orgId` (`org.manage`) takes any `settings` and `featureFlags` without validation. The PII policy (`settings.governance.pii`, its own route and audit action) is the pattern to follow.
+- Compliance policies already have `allowedProviders`/`deniedProviders`. They match the catalog provider `slug`/`name`, which is the **creator**, not the host. They are enterprise-only (`enableCompliancePolicies`) and enforced on runs: benchmarks throw (`validateModelsExist` → `assertModelsAllowed`), Quick Compare silently drops failing models, Quick Prompt throws, drift filters alternatives.
+- Registry rows carry no creator id and no endpoint list. The creator is the `inferenceId` prefix (`providerPrefixFromInferenceId`). Endpoints (`openRouter.endpoints[].providerName`, per-token `pricing`) live on `stagedModels`, are refreshed by the registry refresh worker, and reach rows only as `hostingProviderCount` and price ranges. `resolveRegistryEnrichment` already maps them to `hostingEndpoints{providerName, providerSlug, ...}` for the detail view.
+- `browseInferenceRegistry` already returns `creators[{slug, name}]`. No API lists distinct hosts.
+- OpenRouter requests are built only in the execution plane (`openrouter_chat.py`), with no `provider` routing field. Contracts are strict (`EvalSubmitPayload` forbids extra fields).
+- Quick Compare and Quick Prompt record the serving host (`providerCostRecords.servingProvider`). **Benchmarks record none**: `benchmark_runtime.py` never sets `provider`/`provider_cost_usd`, so their real cost and host are lost.
+- **Credits are flat** (1 per model per case, 1 per Quick Compare model). Model prices only feed spend attribution, the recommendation cost projection and the execution plane's fallback cost estimate.
+- Runs start from many places: benchmark create/update/run routes, Quick Compare create/rerun, Quick Prompt, drift re-benchmark and alternatives, MCP/A2A tools, examples, admin ops. Most go through `validateModelsExist` (benchmarks) or `resolveSnapshotModels` (Quick Compare). The judge model is checked by nothing.
+
+### Decisions (confirmed 2026-12-03)
+1. Existing compliance-policy provider lists **move into** `modelAccess.creators` by migration, then come off policies.
+2. **Credits stay flat.** The allowed host's price drives shown prices, cost projections and recommendations only.
+3. **Execution plane changes are in phase 3:** OpenRouter `provider.only` with fallbacks off, and benchmarks record the serving host and real cost.
+4. The Model Registry browse page **shows and marks** models outside the org's lists; every run picker hides them.
+
+### 3a. The setting
+- [x] `settings.modelAccess: { creators: { mode: "allow" | "deny", ids: string[] }, hosts: { mode, ids: string[] } }` on the organization. Empty ids = no restriction. Ids are slugs (creator slug from the `inferenceId` prefix; host slug from `providerSlug` of the endpoint, normalized).
+- [x] Dedicated route `GET/PUT /api/orgs/:orgId/model-access`: read for members, write with `org.manage`, validated, audited as `org.model_access_update`.
+- [x] Hosts list API: distinct endpoint hosts from the registry with model counts.
+- [x] Settings page: a **Model access** tab (all plans) with the two lists, each allow/deny, a searchable checklist, and a count of models each list hides.
+
+### 3b. Layer 1 in the filter and on the server
+- [x] Registry rows gain `creatorSlug` and `hostSlugs` (from enrichment). Pure `modelAccessGap(model, access)` in `lib/find/model-access.ts` (rows carry `hosts` with per-host prices rather than bare slugs); a model with no endpoint data fails a host list. The pickers pass `orgGap` and say which list hid a model.
+- [x] Same rule for the judge picker, Quick Prompt, the registry browse page (marked, not hidden) and collections add-model (collections add from the registry page, so they get its marks).
+- [x] Server: one `assertModelsMeetOrgAccess` next to `assertModelsAllowed`, called from `validateModelsExist`, `resolveSnapshotModels`, Quick Prompt, the judge check and drift alternatives. Refuse with a named error (Quick Compare stops silently dropping for this check).
+
+### 3c. Compliance policies lose provider lists
+- [x] Migration: copy existing `allowedProviders`/`deniedProviders` into `modelAccess.creators` (denies are unioned, allow lists intersected minus denies; only active policies, only when policies are enabled, never overwriting an existing creator list), then unset them.
+- [x] Remove the fields from the schema, service, evaluator and tests, the Governance dashboard and the report service.
+
+### 3d. Host-pinned routing and cost
+- [x] Contracts (TS and Python): optional `hosting_only: string[]` per model and on the judge on benchmark and Quick Compare payloads, set only when a host list is set and the adapter is OpenRouter.
+- [x] Execution plane sends `provider: { only, allow_fallbacks: false }`; OpenRouter's provider slugs are what `only` takes.
+- [x] Execution plane returns the serving host and `usage.cost` for benchmark calls (fixes the gap) and the control plane stores them as it does for Quick Compare.
+- [x] Price shown and used in cost projections = the cheapest allowed endpoint's price when a host list is set. Credits stay flat.
+
+### Verify
+- Unit: `modelAccessGaps` (each list, allow and deny, unknown endpoints), migration conversion, route validation.
+- Service: benchmark run, Quick Compare, Quick Prompt and judge refuse a denied creator or a model with no allowed host; payload carries `routing.only` only for OpenRouter with a host list.
+- Execution plane: request body includes `provider.only` and `allow_fallbacks: false`; benchmark results carry provider and cost.
+- Browser: set "deny DeepSeek" and "allow only Amazon Bedrock", see the pickers' counts, try a refused run, clear both.
+
+### Phase 3 review (2026-12-03)
+- **Setting:** `organizations.settings.modelAccess`, edited on Settings → Model access and saved through `GET/PUT /api/orgs/:orgId/model-access` (audited). `PUT /api/orgs/:orgId` now refuses `settings.modelAccess`, `governance` and `operational`.
+- **Filter:** `lib/find/model-access.ts` is shared by client and server. Pickers (benchmark shortlist, judge, Quick Compare) hide models and say how many each list hid; the registry marks them with the reason.
+- **Server:** `assertModelsMeetOrgAccess` in benchmark create/update/run, the judge, Quick Compare (chosen models refused, top-N skips them) and Quick Prompt; drift alternatives filtered. Model refusals (org, project, compliance policy) are all 400s with a code via `modelRefusal`; policy refusals used to be 500s.
+- **Routing and cost:** OpenRouter models get `hosting_only` when a host list is set, sent as `provider: { only, allow_fallbacks: false }`. A model with no allowed host is refused at dispatch (credits refunded), never sent unpinned. Benchmark results now record `provider`, `provider_cost_usd`, `generation_id` and `served_model`. Picker prices and recommendation cost projections use the cheapest allowed host; credits unchanged.
+- **Policies:** migration 039 moves provider lists into the creator list and removes the fields everywhere.
+- **Checks:** tsc clean; Svelte compile clean (except the pre-existing `_tenant-detail-template`); vitest 1303 passed; pytest 181 passed; build passes.
+- **Browser (port 4323):** deny DeepSeek + allow only Amazon Bedrock saved; settings showed "hides 17 of 564" and 9 models with no hosting data; benchmark picker said "17 by the creator list, 509 by the hosting provider list" (38 left = Bedrock's count); prices matched Bedrock (Kimi K3 $3/$15 per 1M); the draft's two Grok models were flagged and the save was refused with a 400; registry marked models "Not allowed in this organization". Both lists cleared afterwards.
+- **Not checked live:** a real OpenRouter run pinned to a host (would spend credits); covered by execution-plane tests of the request body and recorded host.
+
+## Phase 4 build steps: one approved model per scenario, drift watch on the benchmark
+
+Status: built 2026-12-04. Decisions 1–4 confirmed as recommended.
+
+### Facts checked (2026-12-04)
+- Approvals already live on benchmark records, not on the project:
+  - `recommendation` holds the proposal and its status (proposed → approved / rejected / changes_requested / withdrawn), with `history`.
+  - `approvedModel` is set by `promoteApproved` on the run and its definition.
+  - Comments (`decisionComments`) are keyed by `benchmarkId`.
+  - Approver rules come from `getApprovalSettings` / `decisionApprovers` and are per team.
+  - So the workflow is already keyed by project (`projectId` on the benchmark). The scenario key is `benchmark.scenarioId`.
+- Nothing ties approvals in one scenario together. Every benchmark keeps its own `approvedModel` for good. The overview (`project-home.ts:278`) and the Decide page just show the newest one, and older ones still look approved.
+- Decisions made without a benchmark (`kind: "decision"`, from `decisionRecord`) store **no `scenarioId`**. So they fall under General and are missing from the overview's approved models. The Quick Compare they come from already has `scenarioId`.
+- Drift watch is mostly built:
+  - it is stored on the benchmark (`setDriftWatch`) and needs an `approvedModel`;
+  - it is offered on the results page (`BenchmarkResultsDashboard`), the benchmark detail page and the Monitor page;
+  - the route needs `benchmark.run`.
+- What drift watch still lacks:
+  - the route does not check project access;
+  - it can stay on for a benchmark whose approval has since been replaced;
+  - alerts link to the benchmark (`notifications.ts`) but carry no scenario.
+
+### Decisions (confirmed 2026-12-04)
+1. **Where the "current approval" lives:** keep it on benchmark records. A replaced approval gets `approvedModel.supersededAt`, `supersededBy` (the replacing benchmark id) and `supersededByActor`. There is no new collection; this matches Phase 1's choice to keep decisions on benchmarks. *Recommended.*
+2. **Benchmarks and Quick Compares with no scenario:** they count as one scenario, General, with one current approval like any other. *Recommended.*
+3. **Drift watch when an approval is replaced:** the old benchmark's watch moves to the new one with the same settings, and an audit entry and a note on both records say so. *Recommended*, so monitoring never silently stops. The alternative is to turn the old watch off and ask the person to turn it on for the new approval.
+4. **Pending proposals in a scenario that gets a new approval:** leave them open. Approving one of them later replaces the current approval in turn. The review panel warns "Approving this replaces <model> (approved <date>)".
+
+### 4a. Scenario on every decision
+- [x] `decisionRecord` copies the Quick Compare's `scenarioId` (null → General). `proposeWithoutBenchmark` passes it.
+- [x] One helper, `scenarioKey(scenarioId) = scenarioId ?? "general"`, used by the server and client.
+- [x] Dev data: a one-off migration that sets `scenarioId` on existing `kind: "decision"` records from their Quick Compare.
+
+### 4b. One current approval per project + scenario
+- [x] `promoteApproved`, in one step: set the new `approvedModel`, then mark every other current approval with the same `projectId` and `scenarioKey` as replaced. That covers definitions, runs and decision records, but not the new benchmark's own definition or runs. Write an audit entry (`benchmark.approval.superseded`) and a `DecisionEvent` on the replaced proposal's history ("Replaced by <model> from <benchmark>").
+- [x] Repository: `findCurrentApproval(projectId, scenarioKey)` and `listApprovalHistory(projectId, scenarioKey)`, with an index on `{ organizationId, projectId, scenarioId, "approvedModel.supersededAt" }`.
+- [x] `decisionStatusOf` gains `superseded`. Decision history, the decision detail timeline and the decision brief show "Replaced by …" or "Replaces …".
+- [x] The review panel (`RecommendationApprovalPanel`) and `approveOnSubmitIfAllowed` show or return the approval about to be replaced.
+- [x] Project data for the UI: `approvalsByScenario[]` = `{ scenarioId, current, history[] }`, built on the server from the repository. `project-home.ts` stops working out "latest" on the client.
+
+### 4c. Project UI per scenario
+- [x] The Decide page lists approvals by scenario: the current model with its source (benchmark or Quick Compare), the approver and the prompt version, then a collapsed history of replaced approvals, then pending proposals for that scenario.
+- [x] The overview and hub (`ProjectAllItemsPage`, `ProjectDetailPanel`) read `approvalsByScenario`, so decisions made without a benchmark now appear.
+- [x] Org decision history (`/app/decisions`): a Scenario column and filter, with the Superseded status.
+
+### 4d. Drift watch follows the current approval
+- [x] `setDriftWatch` refuses to turn on a watch for a replaced approval: "A newer approval replaced this model. Watch <benchmark> instead."
+- [x] When an approval is replaced, the old watch moves to the new benchmark (decision 3). For a `kind: "decision"` target, `functionalRecheck` is forced off, as today.
+- [x] Drift scanner: skip benchmarks whose approval was replaced (`approvedModel.supersededAt` exists).
+- [x] Drift-watch route: add the project access check that benchmark routes use (`findAccessibleProject`). The permission stays `benchmark.run`.
+- [x] Alerts: store `scenarioId` on `DriftAlertDocument` and return it in `DriftAlertSummary`. The notification title becomes "<project> · <scenario title>", and it links to the benchmark as today.
+
+### Verify
+- Unit: `scenarioKey`; replacing in `promoteApproved` (same scenario is replaced; another scenario, another project and the same benchmark's own definition and runs are not); `decisionStatusOf` superseded; the watch moves and is refused on a replaced approval.
+- Mongo service tests:
+  - approve benchmark A, then benchmark B in the same scenario: A is replaced, `findCurrentApproval` returns B, and the history has both;
+  - a decision made without a benchmark lands in the Quick Compare's scenario;
+  - the drift-watch route returns 404 for a project the user cannot see.
+- Browser: in one project, approve models in two scenarios, then approve a second model in one of them. The Decide page shows one current approval per scenario with the replaced one in history, drift watch moved to the new benchmark, and the overview lists a decision made without a benchmark.
+- `astro check`, full Vitest, and pytest if the execution plane is touched (not expected).
+
+### Out of scope
+- Approval permissions specific to drift watch (later, as agreed).
+- Approval at the scenario level without any benchmark or Quick Compare.
+- Moving decisions to their own collection.
+
+### Phase 4 review (2026-12-04)
+- **One current approval per scenario:**
+  - `promoteApproved` calls `supersedePreviousApprovals` (`approval-supersede.ts`). Every other current approval in the same project and scenario gets `approvedModel.supersededAt` and `supersededBy` (`{ benchmarkId, modelId, approvedBy }`) and a `benchmark.approval.supersede` audit entry.
+  - This covers other benchmarks' definitions and runs, decision records and older runs of the same definition. The approving record and its own definition are left alone.
+  - General = no scenario (`scenarioKey`, shared by client and server in `lib/find/approval-scope.ts`).
+- **Decisions without a benchmark:** they take the Quick Compare's `scenarioId`.
+- **Status and history:**
+  - `decisionStatusOf` adds `superseded`. Decision history shows it as "Replaced" and gets a Scenario filter (`?scenarioId=`, `general` for none) and a Scenario label.
+  - The decision timeline and brief add "Replaced by a newer approval" with the approver and the new model's name.
+- **Review panel:** `GET review-recommendation` returns `replaces`. The panel warns "Approving this replaces the current approval for this scenario", and adds "Its drift watch moves to this model" when one was on.
+- **Project UI:**
+  - The Decide page is "Approved model per scenario": the current approval, then a collapsed "N earlier approvals". Pending proposals show their scenario.
+  - The overview, Monitor and stats count only current approvals, and the card says "Approval replaced by a newer one".
+- **Drift watch:**
+  - It moves to the replacing approval: a run's definition, or the record itself; never re-run for a decision record.
+  - `setDriftWatch` refuses a replaced approval, and the scanner skips them.
+  - The route now returns 404 for a project the user can't see.
+  - Alerts store `scenarioId`, and the notification title is "<project> · <scenario>".
+- **Migration 040:**
+  - sets the scenario on old decision records and drift alerts;
+  - keeps the newest approval per project and scenario (a definition copy counts as the same approval) and moves watches;
+  - adds an index. It is idempotent, and was applied to the dev DB.
+- **Changed from the plan:**
+  - No new `approvalsByScenario` API. The project's benchmark list already holds definitions and decision records, and the server now keeps one current per scenario, so `groupApprovalsByScenario` builds the view on the client.
+  - Replacement is recorded on `approvedModel`, not as a `DecisionEvent`, because adding a status to the proposal state machine would affect review rules. The timeline reads it from `supersededAt`.
+  - Pending proposals stay in "In review" with a scenario label instead of being nested under each scenario.
+- **Found on the way:** the project overview showed an empty model name for decisions made without a benchmark, because `modelName` is `""` in the list mapper and `??` didn't fall through. Fixed with `||`.
+- **Checks:**
+  - `tsc` adds no errors (the existing test-support and `auth-state` ones remain);
+  - `astro check` 0 errors;
+  - Vitest 1,315 pass. New: `approval-per-scenario.test.ts` (8, Mongo), `groupApprovalsByScenario` (3), `driftAlertTitle` (1).
+- **Browser (org 2, port 4321):**
+  - `org2-user1` proposed General/Astra, Document Q&A/Astra and Document Q&A/Sol; `org2-admin1` approved the first two and turned on drift watch for Document Q&A/Astra;
+  - the Sol review panel warned it would replace Astra and move its watch;
+  - after approving, the Decide page showed Sol current with "drift watch on" and Astra under "1 earlier approval". Decision history marked Astra "Replaced", the scenario filter split Document Q&A and General, and the brief said "Replaced by a newer approval";
+  - turning drift watch on for Astra was refused (400). Monitor and the overview listed only Sol and General/Astra.
+  - The temporary project, decisions and Quick Compares were deleted afterwards. Their audit entries and notifications remain.
+- **Not checked:**
+  - a run-level approval in the browser (covered by the Mongo test with a definition and runs);
+  - a drift scan producing an alert with a scenario (covered by the type and the title test only).
+  - Self-approval stayed off in org 2; a member proposed and the admin approved instead.
 
 ## Build order
 1. Project rename and data model (rec. 1, 4). Everything else depends on `projectId`.

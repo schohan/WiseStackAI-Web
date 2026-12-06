@@ -1,6 +1,13 @@
 <script lang="ts">
 	import DecisionDetailView from "./DecisionDetailView.svelte";
 	import { projectTabPageClass } from "../../lib/find/project-tab-layout";
+	import { scenarioLabel } from "../../lib/find/scenario-label";
+	import { GENERAL_SCENARIO_KEY } from "../../lib/find/approval-scope";
+	import { BENCHMARK_SCENARIO_SEEDS } from "../../lib/modules/benchmark-scenarios/benchmark-scenario.catalog";
+
+	const scenarioOptions = [...BENCHMARK_SCENARIO_SEEDS]
+		.map((scenario) => ({ id: scenario.id, title: scenario.title }))
+		.sort((a, b) => a.title.localeCompare(b.title));
 
 	interface Team {
 		_id: string;
@@ -17,10 +24,12 @@
 		benchmarkId: string;
 		benchmarkName: string;
 		projectName: string | null;
+		/** Null for General. */
+		scenarioId?: string | null;
 		datasetId: string;
 		selectedModel: SelectedModel | null;
 		tierChosen: string;
-		decisionStatus?: "approved" | "proposed" | "changes_requested" | "rejected" | "withdrawn" | "recorded";
+		decisionStatus?: "approved" | "superseded" | "proposed" | "changes_requested" | "rejected" | "withdrawn" | "recorded";
 		selectedBy: string | null;
 		selectedAt: string | null;
 		overrideReason: string | null;
@@ -65,6 +74,7 @@
 	let selectedTeamId = $state(activeTeamId ?? "");
 	let dateFrom = $state("");
 	let dateTo = $state("");
+	let scenarioFilterId = $state("");
 
 	// Pagination
 	let page = $state(0);
@@ -90,6 +100,7 @@
 			params.set("offset", String(page * pageSize));
 			if (searchText.trim()) params.set("search", searchText.trim());
 			if (selectedTeamId) params.set("teamId", selectedTeamId);
+			if (scenarioFilterId) params.set("scenarioId", scenarioFilterId);
 			if (dateFrom) params.set("from", new Date(dateFrom).toISOString());
 			if (dateTo) {
 				const end = new Date(dateTo);
@@ -138,10 +149,11 @@
 		searchText = "";
 		dateFrom = "";
 		dateTo = "";
+		scenarioFilterId = "";
 		page = 0;
 	}
 
-	let hasFilters = $derived(searchText.trim() !== "" || dateFrom !== "" || dateTo !== "");
+	let hasFilters = $derived(searchText.trim() !== "" || dateFrom !== "" || dateTo !== "" || scenarioFilterId !== "");
 
 	function viewDetail(benchmarkId: string) {
 		selectedBenchmarkId = benchmarkId;
@@ -181,6 +193,7 @@
 		void selectedTeamId;
 		void dateFrom;
 		void dateTo;
+		void scenarioFilterId;
 		void page;
 		fetchDecisions();
 	});
@@ -212,7 +225,7 @@
 
 		<!-- Filters -->
 		<div class="card p-4 mb-6">
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
 				<div>
 					<label for="decision-search" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Search</label>
 					<input
@@ -227,6 +240,24 @@
 				<div>
 					<p class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Team</p>
 					<p class="text-sm text-slate-900 dark:text-white py-1.5">{activeTeamName ?? "—"}</p>
+				</div>
+				<div>
+					<label for="decision-scenario" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Scenario</label>
+					<select
+						id="decision-scenario"
+						class="w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+						value={scenarioFilterId}
+						onchange={(e) => {
+							scenarioFilterId = (e.target as HTMLSelectElement).value;
+							page = 0;
+						}}
+					>
+						<option value="">All scenarios</option>
+						<option value={GENERAL_SCENARIO_KEY}>General</option>
+						{#each scenarioOptions as scenario (scenario.id)}
+							<option value={scenario.id}>{scenario.title}</option>
+						{/each}
+					</select>
 				</div>
 				<div>
 					<label for="decision-from" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">From</label>
@@ -323,6 +354,8 @@
 										<span class="badge badge--warning text-xs shrink-0">Awaiting approval</span>
 									{:else if decision.decisionStatus === "approved"}
 										<span class="badge badge--success text-xs shrink-0">Approved</span>
+									{:else if decision.decisionStatus === "superseded"}
+										<span class="badge badge--neutral text-xs shrink-0" title="A newer approval for the same scenario in this project replaced it">Replaced</span>
 									{:else if decision.decisionStatus === "changes_requested"}
 										<span class="badge badge--warning text-xs shrink-0">Changes requested</span>
 									{:else if decision.decisionStatus === "rejected"}
@@ -344,6 +377,8 @@
 										<span>Project: {decision.projectName}</span>
 										<span>&middot;</span>
 									{/if}
+									<span>Scenario: {scenarioLabel(decision.scenarioId)}</span>
+									<span>&middot;</span>
 									<span>{getTeamName(decision.teamId)}</span>
 									<span>&middot;</span>
 									<span>{decision.selectedAt ? formatDateTime(decision.selectedAt) : formatDate(decision.createdAt)}</span>

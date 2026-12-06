@@ -1,3 +1,4 @@
+import { modelRefusal } from "../../../../../lib/modules/model-access/model-refusal";
 import { readBenchmarkJudgeConfig } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
@@ -187,6 +188,8 @@ export async function PUT({
     );
     return jsonResponse(toCustomerBenchmark(benchmark));
   } catch (err) {
+    const refusal = modelRefusal(err);
+    if (refusal) return jsonResponse(refusal, 400);
     if (err instanceof BenchmarkNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }

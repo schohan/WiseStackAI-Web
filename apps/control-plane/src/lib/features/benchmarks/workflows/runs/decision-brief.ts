@@ -70,6 +70,7 @@ export interface DecisionBrief {
 
 const STATUS_TEXT: Record<DecisionStatus, string> = {
   approved: "Approved",
+  superseded: "Replaced by a newer approval",
   proposed: "Awaiting approval",
   changes_requested: "Changes requested",
   rejected: "Rejected",

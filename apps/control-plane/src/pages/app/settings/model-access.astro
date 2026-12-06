@@ -1,0 +1,31 @@
+---
+import ModelAccessSettings from "../../../components/settings/ModelAccessSettings.svelte";
+import SettingsLayout from "../../../layouts/SettingsLayout.astro";
+import { getAppUserContext } from "../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../lib/app-layout-props";
+import { getAuth } from "../../../lib/auth";
+import { getMongoDb } from "../../../lib/db-config";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId) return Astro.redirect("/app/no-access");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+---
+
+<SettingsLayout
+  title="Model access — WiseStackAI"
+  activeTab="model-access"
+  userEmail={session.user?.email}
+  orgName={ctx.orgName}
+  orgId={ctx.orgId}
+  isSuperadmin={ctx.isSuperadmin}
+  assumedOrg={ctx.assumedOrg}
+  permissionKeys={ctx.permissionKeys}
+  {...teamLayout}
+>
+  <ModelAccessSettings client:load orgId={ctx.orgId} />
+</SettingsLayout>

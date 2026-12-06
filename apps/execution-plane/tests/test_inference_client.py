@@ -132,3 +132,55 @@ async def test_provider_agent_turn_sends_typed_messages_and_parses_tool_calls() 
     assert response.is_final is False
     assert response.tool_calls == [ExpectedToolCall("lookup", {"id": "42"})]
     assert seen["messages"] == [{"role": "user", "content": "lookup 42"}]
+
+
+@pytest.mark.asyncio
+async def test_hosting_list_pins_openrouter_requests_and_the_served_host_is_returned() -> None:
+    bodies: list[dict] = []
+
+    async def transport(url, json_body, headers, timeout_s):  # type: ignore[no-untyped-def]
+        del url, headers, timeout_s
+        bodies.append(json_body)
+        import httpx
+
+        return httpx.Response(
+            200,
+            json={
+                "id": "gen-7",
+                "model": "meta-llama/llama-3.3-70b",
+                "provider": "Amazon Bedrock",
+                "choices": [{"message": {"content": "ok"}}],
+                "usage": {"total_tokens": 4, "cost": 0.0002},
+            },
+        )
+
+    client = ProviderInferenceClient(Settings(inference_mode="live", openrouter_api_key="sk-test"), transport=transport)
+    record = NormalizedRecord(index=0, input="hi", expected_output="")
+    pinned = ModelMeta(
+        model_id="m1",
+        display_name="Llama",
+        provider_id="openrouter",
+        inference_id="meta-llama/llama-3.3-70b",
+        hosting_only=["amazon-bedrock"],
+    )
+    response = await client.infer(record=record, model=pinned, run_index=0)
+    assert bodies[-1]["provider"] == {"only": ["amazon-bedrock"], "allow_fallbacks": False}
+    assert (response.provider, response.generation_id, response.served_model) == (
+        "Amazon Bedrock",
+        "gen-7",
+        "meta-llama/llama-3.3-70b",
+    )
+    assert response.cost == 0.0002 and response.cost_from_provider
+
+    await client.infer(record=record, model=pinned.model_copy(update={"hosting_only": None}), run_index=0)
+    assert "provider" not in bodies[-1]
+
+    # A direct (non-OpenRouter) adapter has one host: no routing is sent.
+    await client.infer(
+        record=record,
+        model=pinned.model_copy(
+            update={"adapter": "openai-compatible", "api_key": "k", "api_base_url": "https://llm.example/v1"}
+        ),
+        run_index=0,
+    )
+    assert "provider" not in bodies[-1]

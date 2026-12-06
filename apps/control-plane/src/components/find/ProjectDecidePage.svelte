@@ -14,7 +14,9 @@
 		approvedModelModelLabel,
 		approvedModelTierLabel,
 		formatProjectHomeDate,
+		groupApprovalsByScenario,
 	} from "../../lib/find/project-home";
+	import { scenarioLabel } from "../../lib/find/scenario-label";
 	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { listProjectQuickCompares, type QuickCompareRecord } from "../../lib/quick-compare-api";
 
@@ -49,6 +51,7 @@
 	);
 	const active = $derived(benchmarks.filter((benchmark) => !benchmark.archivedAt));
 	const approved = $derived(active.filter((benchmark) => benchmark.approvedModel));
+	const byScenario = $derived(groupApprovalsByScenario(active));
 	const pending = $derived(
 		active.filter(
 			(benchmark) =>
@@ -110,6 +113,49 @@
 	}
 </script>
 
+{#snippet approvalRow(benchmark: ProjectBenchmark)}
+<li class="flex flex-wrap items-center justify-between gap-3 pt-1">
+	<div class="min-w-0">
+		<p class="text-sm font-medium text-slate-900 dark:text-white">
+			{modelLabel(benchmark, benchmark.approvedModel?.modelId)}
+			<span class="badge badge--success ml-2">{approvedModelTierLabel(benchmark.approvedModel?.tier)}</span>
+		</p>
+		<p class="text-xs text-slate-500 dark:text-slate-400">
+			{benchmark.approvedModel?.withoutBenchmark ? "Approved without a benchmark" : `From ${benchmark.name}`} · approved {formatProjectHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
+			{#if benchmark.driftWatch?.enabled}· drift watch on{/if}
+			{#if benchmark.approvedModel?.prompt}· prompt v{benchmark.approvedModel.prompt.version}{/if}
+		</p>
+		{#if benchmark.approvedModel?.withoutBenchmark}
+			<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-xs text-slate-600 dark:text-slate-300">
+				<span class="font-medium">No benchmark:</span> {benchmark.approvedModel.withoutBenchmark.reason}
+			</p>
+		{/if}
+		{#if stalePrompt(benchmark)}
+			<p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+				Approved on prompt v{benchmark.approvedModel?.prompt?.version}; this project now pins
+				v{project?.pinnedPrompt?.version}. Re-run the benchmark and approve again to ship the new version.
+			</p>
+		{/if}
+	</div>
+	<div class="flex flex-wrap items-center gap-3">
+	{#if benchmark.approvedModel?.withoutBenchmark}
+		<a href={FIND_ROUTES.projectQuickCompareDetail(projectId, benchmark.approvedModel.withoutBenchmark.quickCompareId)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
+			View Quick Compare
+		</a>
+	{:else}
+		<a href={FIND_ROUTES.projectBenchmarkResults(projectId, benchmark._id)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
+			View evidence
+		</a>
+	{/if}
+	{#if canExportBrief}
+		<a href="/api/orgs/{orgId}/decisions/{benchmark._id}/brief?format=md" download class="btn btn--secondary text-sm">
+			Download brief
+		</a>
+	{/if}
+	</div>
+</li>
+{/snippet}
+
 <FindModelsProjectLayout
 	{orgId}
 	{projectId}
@@ -140,51 +186,39 @@
 				<StageLockedNotice {stage} />
 			{:else}
 				<section aria-labelledby="decide-approved" class="card p-4">
-					<h3 id="decide-approved" class="text-sm font-semibold text-slate-900 dark:text-white">Approved model</h3>
+					<h3 id="decide-approved" class="text-sm font-semibold text-slate-900 dark:text-white">Approved model per scenario</h3>
+					<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Each scenario has one approved model. Approving another for the same scenario replaces it, and the earlier one stays in its history.</p>
 					{#if approved.length === 0}
 						<p class="mt-2 text-sm text-slate-600 dark:text-slate-300">No model is approved for this project yet.</p>
 					{:else}
 						<ul class="mt-2 divide-y divide-slate-100 dark:divide-gray-800">
-							{#each approved as benchmark (benchmark._id)}
-								<li class="flex flex-wrap items-center justify-between gap-3 py-3">
-									<div class="min-w-0">
-										<p class="text-sm font-medium text-slate-900 dark:text-white">
-											{modelLabel(benchmark, benchmark.approvedModel?.modelId)}
-											<span class="badge badge--success ml-2">{approvedModelTierLabel(benchmark.approvedModel?.tier)}</span>
-										</p>
-										<p class="text-xs text-slate-500 dark:text-slate-400">
-											{benchmark.approvedModel?.withoutBenchmark ? "Approved without a benchmark" : `From ${benchmark.name}`} · approved {formatProjectHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
-											{#if benchmark.driftWatch?.enabled}· drift watch on{/if}
-											{#if benchmark.approvedModel?.prompt}· prompt v{benchmark.approvedModel.prompt.version}{/if}
-										</p>
-										{#if benchmark.approvedModel?.withoutBenchmark}
-											<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-xs text-slate-600 dark:text-slate-300">
-												<span class="font-medium">No benchmark:</span> {benchmark.approvedModel.withoutBenchmark.reason}
-											</p>
-										{/if}
-										{#if stalePrompt(benchmark)}
-											<p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
-												Approved on prompt v{benchmark.approvedModel?.prompt?.version}; this project now pins
-												v{project?.pinnedPrompt?.version}. Re-run the benchmark and approve again to ship the new version.
-											</p>
-										{/if}
-									</div>
-									<div class="flex flex-wrap items-center gap-3">
-									{#if benchmark.approvedModel?.withoutBenchmark}
-										<a href={FIND_ROUTES.projectQuickCompareDetail(projectId, benchmark.approvedModel.withoutBenchmark.quickCompareId)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
-											View Quick Compare
-										</a>
+							{#each byScenario as group (group.scenarioId ?? "general")}
+								<li class="py-3">
+									<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{group.label}</p>
+									{#if group.current}
+										<ul>{@render approvalRow(group.current)}</ul>
 									{:else}
-										<a href={FIND_ROUTES.projectBenchmarkResults(projectId, benchmark._id)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
-											View evidence
-										</a>
+										<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">No current approval.</p>
 									{/if}
-									{#if canExportBrief}
-										<a href="/api/orgs/{orgId}/decisions/{benchmark._id}/brief?format=md" download class="btn btn--secondary text-sm">
-											Download brief
-										</a>
+									{#if group.replaced.length > 0}
+										<details class="mt-1">
+											<summary class="cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+												{group.replaced.length} earlier approval{group.replaced.length === 1 ? "" : "s"}
+											</summary>
+											<ul class="mt-1 divide-y divide-slate-100 border-l-2 border-slate-200 pl-3 dark:divide-gray-800 dark:border-gray-700">
+												{#each group.replaced as benchmark (benchmark._id)}
+													<li class="py-2 text-sm">
+														<span class="text-slate-700 dark:text-slate-300">{modelLabel(benchmark, benchmark.approvedModel?.modelId)}</span>
+														<span class="text-xs text-slate-500 dark:text-slate-400">
+															· {benchmark.approvedModel?.withoutBenchmark ? "without a benchmark" : benchmark.name}
+															· approved {formatProjectHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
+															· replaced {formatProjectHomeDate(benchmark.approvedModel?.supersededAt ?? "")}
+														</span>
+													</li>
+												{/each}
+											</ul>
+										</details>
 									{/if}
-									</div>
 								</li>
 							{/each}
 						</ul>
@@ -216,6 +250,7 @@
 										<p class="text-sm font-medium text-slate-900 dark:text-white">
 											{approvedModelTierLabel(benchmark.recommendation?.tier)} recommendation from {benchmark.name}
 										</p>
+										<p class="text-xs text-slate-500 dark:text-slate-400">Scenario: {scenarioLabel(benchmark.scenarioId)}</p>
 										<p class="text-xs text-slate-500 dark:text-slate-400">
 											{benchmark.recommendation?.status === "changes_requested" ? "Changes requested" : "Submitted"}
 											{formatProjectHomeDate(benchmark.recommendation?.reviewedAt ?? benchmark.recommendation?.proposedAt ?? "")}

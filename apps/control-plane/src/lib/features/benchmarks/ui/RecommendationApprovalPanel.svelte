@@ -31,6 +31,15 @@
 
 	type Busy = "approve" | "reject" | "request_changes" | "resubmit" | "withdraw";
 	let access = $state({ canReview: false, isProposer: false, canResubmit: false, canWithdraw: false });
+	interface ReplacedApproval {
+		benchmarkId: string;
+		name: string;
+		modelName: string;
+		approvedAt: string | null;
+		watched: boolean;
+	}
+	/** Current approvals for the same scenario in this project that approving would replace. */
+	let replaces = $state<ReplacedApproval[]>([]);
 	let note = $state("");
 	let revised = $state("");
 	let busy = $state<Busy | null>(null);
@@ -46,7 +55,8 @@
 		const url = reviewUrl;
 		void fetch(url)
 			.then((res) => (res.ok ? res.json() : null))
-			.then((data: Partial<typeof access> | null) => {
+			.then((data: (Partial<typeof access> & { replaces?: ReplacedApproval[] }) | null) => {
+				replaces = Array.isArray(data?.replaces) ? data.replaces : [];
 				access = {
 					canReview: Boolean(data?.canReview),
 					isProposer: Boolean(data?.isProposer),
@@ -146,6 +156,24 @@
 			Proposed {formatProjectHomeDate(proposal.proposedAt)}. It becomes the monitoring baseline once approved.
 		</p>
 		{@render evidence()}
+		{#if replaces.length > 0}
+			<div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-900" role="note">
+				<p class="font-medium">Approving this replaces the current approval for this scenario:</p>
+				<ul class="mt-1 space-y-0.5">
+					{#each replaces as previous (previous.benchmarkId)}
+						<li class="wrap-anywhere">
+							{previous.modelName}
+							<span class="text-slate-600 dark:text-slate-400">
+								· {previous.name}{previous.approvedAt ? ` · approved ${formatProjectHomeDate(previous.approvedAt)}` : ""}
+							</span>
+						</li>
+					{/each}
+				</ul>
+				{#if replaces.some((previous) => previous.watched)}
+					<p class="mt-1 text-slate-600 dark:text-slate-400">Its drift watch moves to this model.</p>
+				{/if}
+			</div>
+		{/if}
 
 		{#if access.canReview}
 			<label class="mt-3 block text-sm font-medium">

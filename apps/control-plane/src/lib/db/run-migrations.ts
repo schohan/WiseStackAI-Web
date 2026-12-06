@@ -46,6 +46,8 @@ import { migration035RegistryRefreshSourceIndexes } from "./migrations/035-regis
 import { migration036BenchmarkRunIdempotencyIndex } from "./migrations/036-benchmark-run-idempotency-index.js";
 import { migration037ProjectOwner } from "./migrations/037-project-owner.js";
 import { migration038DecisionComments } from "./migrations/038-decision-comments.js";
+import { migration039ModelAccessFromPolicies } from "./migrations/039-model-access-from-policies.js";
+import { migration040ApprovalPerScenario } from "./migrations/040-approval-per-scenario.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -86,6 +88,8 @@ const ALL_MIGRATIONS = [
   migration036BenchmarkRunIdempotencyIndex,
   migration037ProjectOwner,
   migration038DecisionComments,
+  migration039ModelAccessFromPolicies,
+  migration040ApprovalPerScenario,
 ];
 
 async function main(): Promise<void> {

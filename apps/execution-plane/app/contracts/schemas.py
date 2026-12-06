@@ -64,6 +64,9 @@ class ModelMeta(BaseModel):
     adapter: str | None = None
     inference_id: str | None = None
     provider_slug: str | None = None
+    # OpenRouter hosts the org allows for this model. Set only for OpenRouter models while the org
+    # has a hosting provider list; requests then go only to these hosts, with no fallback.
+    hosting_only: list[str] | None = None
 
 
 class EvalSubmitPayload(EvalRunRequest):
@@ -178,6 +181,8 @@ class QuickCompareRunModel(BaseModel):
     output_modalities: list[Literal["text", "image", "audio", "video"]] | None = Field(
         default=None, min_length=1
     )
+    # See ModelMeta.hosting_only.
+    hosting_only: list[str] | None = Field(default=None, min_length=1)
 
 
 class QuickCompareAttachment(BaseModel):

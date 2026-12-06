@@ -1,3 +1,4 @@
+import { assertModelsMeetOrgAccess, hostPricesFor, hostRoutingFor, modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
 import { CaseFileService } from "../../../golden-datasets/workflows/case-files/case-files";
 import { caseFileIds, caseFileRunProblem, samplesWithFileLinks } from "./case-file-run";
 import { type Db, ObjectId } from "mongodb";
@@ -54,6 +55,8 @@ import {
   type BenchmarkFailureSource,
 } from "./benchmark-failure-message";
 import { benchmarkTrace } from "./benchmark-trace";
+import { findApprovalsToReplace, supersedePreviousApprovals } from "./approval-supersede";
+import { isSupersededApproval } from "../../../../find/approval-scope";
 import {
   BenchmarkBackendClient,
   BenchmarkBackendError,
@@ -271,6 +274,7 @@ export class BenchmarkService {
       }
 
       await this.validateModelsExist(input.modelIds ?? []);
+      await this.assertJudgeAllowed(input.config?.judge?.modelId, input.projectId);
       await this.checkBenchmarkLimit();
     } else if (input.modelIds?.length) {
       await this.validateModelsExist(input.modelIds);
@@ -460,6 +464,10 @@ export class BenchmarkService {
         judgeModel,
         prompt: promptSnapshot,
         fieldSchema,
+        hostRouting: await hostRoutingFor(this.db, this.orgId, {
+          by: "catalogModelId",
+          ids: [...models.map((model) => model._id.toString()), ...(judgeModel ? [judgeModel._id.toString()] : [])],
+        }),
       });
 
       log.info(
@@ -1264,7 +1272,7 @@ export class BenchmarkService {
     const hadCanonical = Boolean(benchmark.canonicalDataset);
     const approved = input.decision === "approve";
     if (approved) {
-      updated = await this.promoteApproved(benchmark, pending, now, ctx.actorId);
+      updated = await this.promoteApproved(benchmark, pending, now, ctx);
     }
 
     await this.auditRepo.log(
@@ -1407,8 +1415,9 @@ export class BenchmarkService {
     benchmark: BenchmarkDocument,
     proposal: BenchmarkRecommendation,
     now: Date,
-    approverId: ObjectId,
+    ctx: BenchmarkContext,
   ): Promise<BenchmarkDocument> {
+    const approverId = ctx.actorId;
     const selection: BenchmarkApprovedModel = {
       modelId: proposal.modelId,
       tier: proposal.tier,
@@ -1428,7 +1437,40 @@ export class BenchmarkService {
     if (benchmark.kind === "run" && benchmark.definitionId) {
       await this.repo.setApprovedModel(benchmark.definitionId, selection);
     }
-    return withApprovedModel;
+    const { replaced, movedWatchTo } = await supersedePreviousApprovals(
+      this.db,
+      this.orgId,
+      withApprovedModel,
+      { benchmarkId: benchmark._id.toString(), modelId: proposal.modelId, approvedBy: approverId },
+      now,
+    );
+    for (const previous of replaced) {
+      await this.auditRepo.log(
+        createAuditEntry({
+          organizationId: this.orgId,
+          actor: { userId: approverId, type: "user" },
+          action: "benchmark.approval.supersede",
+          resourceType: "benchmark",
+          resourceId: previous._id,
+          before: { approvedModel: previous.approvedModel, driftWatch: previous.driftWatch },
+          after: {
+            supersededBy: { benchmarkId: benchmark._id.toString(), modelId: proposal.modelId },
+            scenarioId: benchmark.scenarioId ?? null,
+            ...(previous.driftWatch?.enabled && movedWatchTo ? { driftWatchMovedTo: movedWatchTo.toString() } : {}),
+          },
+          headers: ctx.headers,
+        }),
+      );
+    }
+    // The drift watch may have moved onto this record.
+    return movedWatchTo?.equals(benchmark._id) ? (await this.repo.findById(benchmark._id)) ?? withApprovedModel : withApprovedModel;
+  }
+
+  /** The approvals approving this benchmark's pending decision would replace (same project and scenario). */
+  async approvalsReplacedBy(benchmarkId: ObjectId): Promise<BenchmarkDocument[]> {
+    const benchmark = await this.repo.findById(benchmarkId);
+    if (!benchmark) throw new BenchmarkNotFoundError(benchmarkId.toString());
+    return findApprovalsToReplace(this.db, this.orgId, benchmark);
   }
 
   /**
@@ -1457,7 +1499,7 @@ export class BenchmarkService {
     if (!(await this.repo.setRecommendation(benchmark._id, approved))) {
       throw new BenchmarkNotFoundError(benchmark._id.toString());
     }
-    const updated = await this.promoteApproved(benchmark, proposal, now, ctx.actorId);
+    const updated = await this.promoteApproved(benchmark, proposal, now, ctx);
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
@@ -1533,7 +1575,7 @@ export class BenchmarkService {
       organizationId: this.orgId,
       teamId: new ObjectId(teamId),
       project: { _id: project._id, name: project.name },
-      match: { _id: match._id, prompt: match.prompt, context: match.context },
+      match: { _id: match._id, prompt: match.prompt, context: match.context, scenarioId: match.scenarioId },
       model: { modelId, displayName: picked.displayName, providerSlug: picked.providerSlug, costs: picked.costs },
       reason,
       promptSnapshot,
@@ -1730,6 +1772,11 @@ export class BenchmarkService {
           "Get the chosen model approved for this benchmark before enabling drift monitoring.",
         );
       }
+      if (isSupersededApproval(before.approvedModel)) {
+        throw new BenchmarkDriftWatchError(
+          "A newer approval for this scenario replaced this model. Watch the current approval instead.",
+        );
+      }
 
       const access = await getDriftAccess(this.db, this.orgId);
       if (!access.featureEnabled) {
@@ -1908,6 +1955,7 @@ export class BenchmarkService {
       by: "catalogModelId",
       ids: modelIds,
     });
+    await this.assertJudgeAllowed(config.judge?.modelId, definition.projectId);
     await this.checkBenchmarkLimit();
 
     // Resolve the prompt and check the dataset before a run record exists or credits move.
@@ -2915,7 +2963,24 @@ export class BenchmarkService {
       this.db,
       this.orgId,
     ).filterModels(models);
-    models = compliant.allowed;
+    const outsideOrgAccess = new Set(
+      (await modelsOutsideOrgAccess(this.db, this.orgId, {
+        by: "catalogModelId",
+        ids: compliant.allowed.map((model) => model._id.toString()),
+      })).map((model) => model.id),
+    );
+    models = compliant.allowed.filter((model) => !outsideOrgAccess.has(model._id.toString()));
+    // Under a hosting list, cost is projected at the cheapest allowed host, not the model's list price.
+    const hostPrices = await hostPricesFor(this.db, this.orgId, {
+      by: "catalogModelId",
+      ids: models.map((model) => model._id.toString()),
+    });
+    models = models.map((model) => {
+      const host = hostPrices.get(model._id.toString());
+      return host
+        ? { ...model, pricing: { ...model.pricing, input1kTokens: host.inputPer1m / 1000, output1kTokens: host.outputPer1m / 1000 } }
+        : model;
+    });
     const providers = await this.loadProviders(models);
     const workloadService = new WorkloadProfileService(this.db, this.orgId);
     const workloadProfile = await workloadService.getEffective({
@@ -3302,6 +3367,17 @@ export class BenchmarkService {
       );
     }
     await new ComplianceService(this.db, this.orgId).assertModelsAllowed(modelIds);
+    await assertModelsMeetOrgAccess(this.db, this.orgId, { by: "catalogModelId", ids: modelIds });
+  }
+
+  /** The judge reads every case and answer, so it must pass the same org and project checks as a candidate. */
+  private async assertJudgeAllowed(
+    judgeModelId: string | undefined,
+    projectId: ObjectId | string | null | undefined,
+  ): Promise<void> {
+    if (!judgeModelId) return;
+    await assertModelsMeetOrgAccess(this.db, this.orgId, { by: "catalogModelId", ids: [judgeModelId] });
+    await assertModelsMeetProjectCompliance(this.db, this.orgId, projectId, { by: "catalogModelId", ids: [judgeModelId] });
   }
 
   private async loadJudgeModel(modelId: string): Promise<ModelDocument | null> {

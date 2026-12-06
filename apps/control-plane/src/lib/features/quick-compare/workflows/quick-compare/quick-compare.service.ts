@@ -1,3 +1,4 @@
+import { assertModelsMeetOrgAccess, hostRoutingFor, modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
 import { CaseFileService } from "../../../golden-datasets/workflows/case-files/case-files";
 import { modelsThatCannotReadImages } from "./quick-compare-attachment";
 import { type Db, ObjectId } from "mongodb";
@@ -710,6 +711,25 @@ export class QuickCompareService {
       }
     }
 
+    // Org model access (filter layer 1): chosen models are refused by name; top-N picks skip them.
+    if (input.inferenceIds?.length) {
+      await assertModelsMeetOrgAccess(this.db, this.orgId, {
+        by: "inferenceId",
+        ids: resolvedModels.map((model) => model.inferenceId),
+      });
+    } else {
+      const outside = new Set(
+        (await modelsOutsideOrgAccess(this.db, this.orgId, {
+          by: "inferenceId",
+          ids: resolvedModels.map((model) => model.inferenceId),
+        })).map((model) => model.id),
+      );
+      resolvedModels = resolvedModels.filter((model) => !outside.has(model.inferenceId));
+      if (resolvedModels.length === 0) {
+        throw new QuickCompareInvalidStateError("No models in this category are allowed by your organization's model access settings.");
+      }
+    }
+
     return resolvedModels.map((model) => ({
       inferenceId: model.inferenceId,
       displayName: model.displayName,
@@ -1285,6 +1305,11 @@ export class QuickCompareService {
     >();
     const modelsWithCredentials = [];
     const billingRoutes: NonNullable<QuickCompareDocument["billingRoutes"]> = [];
+    // Checked at dispatch so a hosting list changed after the run was accepted still applies.
+    const hostRouting = await hostRoutingFor(this.db, this.orgId, {
+      by: "inferenceId",
+      ids: trial.models.map((model) => model.inferenceId),
+    });
     for (const model of trial.models) {
       let resolved = credentialCache.get(model.providerSlug);
       if (resolved === undefined) {
@@ -1303,6 +1328,10 @@ export class QuickCompareService {
         ...toInferenceCredentialWire(resolved),
         ...(trial.categoryId === "text-to-image"
           ? { output_modalities: ["image" as const] }
+          : {}),
+        // Host pinning applies only to OpenRouter; a direct adapter (BYOK) has one host.
+        ...((resolved?.adapter ?? "openrouter") === "openrouter" && hostRouting.has(model.inferenceId)
+          ? { hosting_only: hostRouting.get(model.inferenceId)!.hosts }
           : {}),
       });
     }

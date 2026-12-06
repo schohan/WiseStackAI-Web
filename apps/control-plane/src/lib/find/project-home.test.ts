@@ -10,6 +10,7 @@ import {
 	filterProjectWorkItems,
 	jumpItemsForTarget,
 	listProjectWorkItems,
+	groupApprovalsByScenario,
 	groupProjectWorkByScenario,
 	matchDisplayTitle,
 	type ProjectHomeActivity,
@@ -305,5 +306,45 @@ describe("groupProjectWorkByScenario", () => {
 		expect(groups[0].approved).toBeNull();
 		expect(groups[1].items.map((item) => item.id)).toEqual(["benchmark:b-new", "benchmark:b-old", "match:q-pii"]);
 		expect(groups[1].approved).toEqual({ modelName: "m-new", tierLabel: "Performance", benchmarkId: "b-new" });
+	});
+});
+
+describe("groupApprovalsByScenario", () => {
+	const approval = (acceptedAt: string, supersededAt?: string) => ({
+		modelId: `m-${acceptedAt}`,
+		tier: "balanced",
+		acceptedAt,
+		...(supersededAt ? { supersededAt } : {}),
+	});
+
+	it("gives each scenario one current approval and lists replaced ones, newest first", () => {
+		const groups = groupApprovalsByScenario([
+			benchmark({ _id: "pii-1", scenarioId: "PII_DETECTION", approvedModel: approval("2026-01-01T00:00:00.000Z", "2026-02-01T00:00:00.000Z") }),
+			benchmark({ _id: "pii-2", scenarioId: "PII_DETECTION", approvedModel: approval("2026-02-01T00:00:00.000Z") }),
+			benchmark({ _id: "gen-1", kind: "decision", approvedModel: approval("2026-01-15T00:00:00.000Z") }),
+			benchmark({ _id: "archived", scenarioId: "PII_DETECTION", status: "archived", approvedModel: approval("2026-03-01T00:00:00.000Z") }),
+			benchmark({ _id: "none" }),
+		]);
+		expect(groups.map((group) => [group.label, group.current?._id ?? null, group.replaced.map((item) => item._id)])).toEqual([
+			["PII Detection", "pii-2", ["pii-1"]],
+			["General", "gen-1", []],
+		]);
+	});
+
+	it("leaves a scenario with no current approval when every one was replaced", () => {
+		const [group] = groupApprovalsByScenario([
+			benchmark({ _id: "old", scenarioId: "DOC_QA", approvedModel: approval("2026-01-01T00:00:00.000Z", "2026-02-01T00:00:00.000Z") }),
+		]);
+		expect(group.current).toBeNull();
+		expect(group.replaced.map((item) => item._id)).toEqual(["old"]);
+	});
+
+	it("does not show a replaced approval as the scenario's approved model in the overview", () => {
+		const benchmarks = [
+			benchmark({ _id: "old", scenarioId: "DOC_QA", approvedModel: approval("2026-03-01T00:00:00.000Z", "2026-03-02T00:00:00.000Z") }),
+			benchmark({ _id: "current", scenarioId: "DOC_QA", approvedModel: approval("2026-02-01T00:00:00.000Z") }),
+		];
+		const [group] = groupProjectWorkByScenario(listProjectWorkItems("ws1", benchmarks, []), benchmarks);
+		expect(group.approved?.benchmarkId).toBe("current");
 	});
 });

@@ -41,6 +41,7 @@ export const EvalRunRequestSchema = z
             inference_id: z.string().optional(),
             provider_slug: z.string().optional(),
             adapter: z.string().optional(),
+            hosting_only: z.array(z.string().min(1)).min(1).optional(),
             api_base_url: z.string().optional(),
             api_key: z.string().optional(),
             temperature: z.number().optional(),

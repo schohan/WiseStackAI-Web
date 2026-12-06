@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { filterModels } from "../../../find/model-filter";
+	import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
+	import { fetchModelAccess } from "../../../find/model-access-api";
 	import { onMount } from "svelte";
 	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
 	import BenchmarkCreationStepper from "./BenchmarkCreationStepper.svelte";
@@ -180,8 +183,18 @@
 	);
 
 	const needsJudge = $derived(selectedMetrics.some((metric) => metricUsesJudge(metric)));
+	/** The org's model access lists; the judge sees the dataset, so it must pass them like a candidate. */
+	let orgAccess = $state<ModelAccess | null>(null);
+	$effect(() => {
+		void fetchModelAccess(orgId).then((access) => (orgAccess = access));
+	});
 	const judgeChoices = $derived(
-		[...allModels].sort((left, right) => {
+		filterModels(allModels, {
+			orgGap: (model) => modelAccessGap({ creatorSlug: model.creatorSlug ?? model.identifier.split("/")[0].toLowerCase(), hosts: model.hosts }, orgAccess),
+			compliance: projectCompliance,
+			complianceOf: (model) => model.compliance,
+			discoveryCapabilitiesOf: () => [],
+		}).allowed.sort((left, right) => {
 			const leftCandidate = selectedModelIds.has(left._id) ? 1 : 0;
 			const rightCandidate = selectedModelIds.has(right._id) ? 1 : 0;
 			return leftCandidate - rightCandidate || left.displayName.localeCompare(right.displayName);

@@ -202,6 +202,9 @@ export interface ProjectBenchmark {
 		/** Prompt version the approved run used. */
 		prompt?: { templateId: string; version: number };
 		withoutBenchmark?: ProjectDecisionWithoutBenchmark;
+		/** Set when a later approval for the same scenario in this project replaced this one. */
+		supersededAt?: string;
+		supersededBy?: { benchmarkId: string; modelId: string };
 	};
 	/** Latest model decision submitted for approval. */
 	recommendation?: ProjectRecommendation;

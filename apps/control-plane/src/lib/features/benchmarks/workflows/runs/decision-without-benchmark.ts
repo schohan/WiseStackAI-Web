@@ -68,7 +68,8 @@ export interface DecisionRecordInput {
   organizationId: ObjectId;
   teamId: ObjectId;
   project: { _id: ObjectId; name: string };
-  match: { _id: ObjectId; prompt: string; context?: string };
+  /** The Quick Compare the model was picked from. Its scenario becomes the decision's (none = General). */
+  match: { _id: ObjectId; prompt: string; context?: string; scenarioId?: string | null };
   model: { modelId: string; displayName: string; providerSlug: string; costs: DecisionCosts };
   reason: string;
   promptSnapshot: BenchmarkPromptSnapshot | null;
@@ -112,6 +113,7 @@ export function decisionRecord(input: DecisionRecordInput): BenchmarkDocument {
     kind: "decision",
     name: `${input.model.displayName}, picked without a benchmark`,
     projectId: input.project._id,
+    ...(input.match.scenarioId ? { scenarioId: input.match.scenarioId } : {}),
     sourceMatch: {
       matchId: input.match._id.toString(),
       prompt: input.match.prompt,

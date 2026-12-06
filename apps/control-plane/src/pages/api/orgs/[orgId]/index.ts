@@ -74,6 +74,14 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     if (typeof body.settings !== "object" || body.settings === null) {
       return jsonResponse({ error: "settings must be an object", code: "VALIDATION_ERROR" }, 400);
     }
+    // These have their own validated, audited routes (operational is superadmin only).
+    const owned = ["modelAccess", "governance", "operational"].filter((key) => key in (body.settings as object));
+    if (owned.length > 0) {
+      return jsonResponse(
+        { error: `settings.${owned[0]} can't be changed here`, code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
     input.settings = body.settings as UpdateOrganizationInput["settings"];
   }
   if (body.featureFlags !== undefined) {

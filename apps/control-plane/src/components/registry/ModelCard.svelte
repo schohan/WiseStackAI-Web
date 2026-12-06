@@ -21,9 +21,12 @@
 		selectable = false,
 		selected = false,
 		onToggle,
+		notAllowed = null,
 	}: {
 		model: RegistryInferenceRow;
 		href: string;
+		/** Why the org's model access lists exclude this model, if they do. Shown, not hidden. */
+		notAllowed?: string | null;
 		selectable?: boolean;
 		selected?: boolean;
 		onToggle?: (inferenceId: string, next: boolean, catalogModelId?: string) => void;
@@ -107,6 +110,11 @@
 				<h3 class="text-sm font-semibold text-slate-900 dark:text-white truncate">
 					{model.name}
 				</h3>
+				{#if notAllowed}
+					<p class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300" title={`Not allowed in this organization: ${notAllowed}`}>
+						Not allowed in this organization
+					</p>
+				{/if}
 			</div>
 			{#if model.status}
 				<span class="badge {statusClass} shrink-0">{model.status}</span>

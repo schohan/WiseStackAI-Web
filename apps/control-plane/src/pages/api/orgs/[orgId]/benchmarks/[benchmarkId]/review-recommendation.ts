@@ -10,6 +10,10 @@ import { BenchmarkService } from "../../../../../../lib/features/benchmarks/work
 import { BenchmarkNotFoundError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import { BenchmarkRecommendationReviewError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
 import { BenchmarkRepository } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.repository";
+import {
+  describeReplacedApprovals,
+  findApprovalsToReplace,
+} from "../../../../../../lib/features/benchmarks/workflows/runs/approval-supersede";
 import { toCustomerBenchmark } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
 import {
   getApprovalSettings,
@@ -27,7 +31,8 @@ function jsonResponse(data: unknown, status = 200): Response {
 
 /**
  * What the current user may do with the decision, so the UI shows the right controls:
- * { pending, status, isProposer, canReview, canResubmit, canWithdraw }.
+ * { pending, replaces, status, isProposer, canReview, canResubmit, canWithdraw }. `replaces` lists the
+ * approvals in the same project and scenario that approving would replace.
  */
 export async function GET({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
@@ -62,8 +67,12 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     approveCheck !== null && !(approveCheck instanceof Response) && settingsAllowApprover(settings, userId);
   const open = proposal?.status === "proposed" || proposal?.status === "changes_requested";
 
+  // What approving would replace: the current approval for the same project and scenario.
+  const replaces = pending ? describeReplacedApprovals(await findApprovalsToReplace(db, orgId, benchmark)) : [];
+
   return jsonResponse({
     pending,
+    replaces,
     status: proposal?.status ?? null,
     isProposer,
     canReview: pending && canApprove && (!isProposer || settings.allowSelfApproval),

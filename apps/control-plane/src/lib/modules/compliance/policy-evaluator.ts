@@ -18,7 +18,10 @@ function normalized(values: string[] | undefined): Set<string> {
   return new Set((values ?? []).map((value) => value.trim().toLowerCase()).filter(Boolean));
 }
 
-/** Pure, shared evaluator. Unknown registry metadata always requires manual review. */
+/**
+ * Pure, shared evaluator for frameworks and regions. Unknown registry metadata always requires
+ * manual review. Which creators and hosts may be used is org model access, not a policy.
+ */
 export function evaluateModelCompliance(
   model: ModelDocument,
   provider: ProviderDocument | undefined,
@@ -31,7 +34,6 @@ export function evaluateModelCompliance(
 
   const failures: string[] = [];
   const unknowns: string[] = [];
-  const providerKeys = normalized(provider ? [provider.slug, provider.name] : []);
   const regions = normalized([
     ...(model.compliance?.dataResidency ?? []),
     ...(provider?.regions ?? []),
@@ -43,18 +45,6 @@ export function evaluateModelCompliance(
       const value = model.compliance?.[FRAMEWORK_FIELD[framework]];
       if (value === false) failures.push(`${framework} is not supported`);
       if (value == null) unknowns.push(`${framework} status is unknown`);
-    }
-
-    const deniedProviders = normalized(policy.deniedProviders);
-    if ([...providerKeys].some((key) => deniedProviders.has(key))) {
-      failures.push("Provider is denied");
-    }
-    const allowedProviders = normalized(policy.allowedProviders);
-    if (allowedProviders.size > 0) {
-      if (providerKeys.size === 0) unknowns.push("Provider identity is unknown");
-      else if (![...providerKeys].some((key) => allowedProviders.has(key))) {
-        failures.push("Provider is not allowlisted");
-      }
     }
 
     const deniedRegions = normalized(policy.deniedRegions);

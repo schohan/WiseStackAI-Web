@@ -17,6 +17,7 @@ export const QuickCompareRunModelSchema = z
       .array(z.enum(["text", "image", "audio", "video"]))
       .min(1)
       .optional(),
+    hosting_only: z.array(z.string().min(1)).min(1).optional(),
   })
   .strict();
 

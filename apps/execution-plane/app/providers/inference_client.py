@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 import httpx
@@ -31,6 +31,7 @@ from app.providers.openrouter_chat import (
     ChatTransport,
     OpenRouterChatError,
     chat_completion,
+    openrouter_provider_routing,
     usage_from_payload,
 )
 
@@ -63,6 +64,10 @@ class InferenceResponse:
     cost_from_provider: bool = False
     is_final: bool = True
     tool_call_ids: list[str] = field(default_factory=list)
+    # The host OpenRouter used, its generation id and served model, when the provider reports them.
+    provider: str | None = None
+    generation_id: str | None = None
+    served_model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -442,6 +447,9 @@ class ProviderInferenceClient:
             body["temperature"] = self._temperature
         if self._max_tokens is not None:
             body["max_tokens"] = self._max_tokens
+        routing = openrouter_provider_routing(model.hosting_only) if adapter == "openrouter" else None
+        if routing:
+            body["provider"] = routing
         headers = {
             "authorization": f"Bearer {key}",
             "content-type": "application/json",
@@ -507,6 +515,9 @@ class ProviderInferenceClient:
             cost_from_provider=bool(usage and usage.cost_usd is not None),
             is_final=not tool_calls,
             tool_call_ids=tool_call_ids,
+            provider=usage.provider if usage else None,
+            generation_id=usage.generation_id if usage else None,
+            served_model=usage.model if usage else None,
         )
 
     async def embed(self, *, model: ModelMeta, texts: list[str]) -> EmbeddingResponse:
@@ -631,6 +642,7 @@ class ProviderInferenceClient:
         run_index: int = 0,
         temperature: float | None = None,
         attachments: list[dict[str, Any]] | None = None,
+        hosting_only: list[str] | None = None,
     ) -> InferenceResponse:
         """`attachments` are OpenAI-style content parts (images, files) sent after the prompt."""
         del run_index
@@ -659,6 +671,7 @@ class ProviderInferenceClient:
                 temperature=self._temperature if temperature is None else temperature,
                 max_tokens=self._max_tokens,
                 attachments=attachments,
+                hosting_only=hosting_only if chosen == "openrouter" else None,
             )
         except OpenRouterChatError as err:
             raise InferenceError(str(err), permanent=_permanent_http(err.status), status=err.status) from err
@@ -676,6 +689,9 @@ class ProviderInferenceClient:
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             cost_from_provider=priced,
+            provider=result.usage.provider if result.usage else None,
+            generation_id=result.usage.generation_id if result.usage else None,
+            served_model=result.usage.model if result.usage else None,
         )
 
     async def infer(
@@ -705,16 +721,12 @@ class ProviderInferenceClient:
             context=context,
             display_name=model.display_name,
             run_index=run_index,
+            hosting_only=model.hosting_only,
         )
         if not response.cost_from_provider:
-            response = InferenceResponse(
-                text=response.text,
-                tool_calls=response.tool_calls,
-                latency_ms=response.latency_ms,
-                token_count=response.token_count,
+            response = replace(
+                response,
                 cost=_estimate_cost(model, record.input, response.text),
-                prompt_tokens=response.prompt_tokens,
-                completion_tokens=response.completion_tokens,
                 cost_from_provider=False,
             )
         return response

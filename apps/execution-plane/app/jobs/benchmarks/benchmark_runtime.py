@@ -137,6 +137,12 @@ def _result_from_checkpoint(payload: dict[str, Any]) -> tuple[RecordBenchmarkRes
         cost=float(raw.get("cost") or 0),
         prompt_tokens=raw.get("prompt_tokens"),
         completion_tokens=raw.get("completion_tokens"),
+        provider_cost_usd=(
+            float(raw["provider_cost_usd"]) if isinstance(raw.get("provider_cost_usd"), (int, float)) else None
+        ),
+        generation_id=raw.get("generation_id") if isinstance(raw.get("generation_id"), str) else None,
+        served_model=raw.get("served_model") if isinstance(raw.get("served_model"), str) else None,
+        provider=raw.get("provider") if isinstance(raw.get("provider"), str) else None,
         evaluator_evidence=(
             raw.get("evaluator_evidence") if isinstance(raw.get("evaluator_evidence"), dict) else None
         ),
@@ -166,6 +172,10 @@ def _checkpoint_payload(
             "cost": result.cost,
             "prompt_tokens": result.prompt_tokens,
             "completion_tokens": result.completion_tokens,
+            "provider_cost_usd": result.provider_cost_usd,
+            "generation_id": result.generation_id,
+            "served_model": result.served_model,
+            "provider": result.provider,
             "evaluator_evidence": result.evaluator_evidence,
             "judge_tokens": result.judge_tokens,
         },
@@ -638,6 +648,10 @@ class BenchmarkRuntime:
                 cost=inference.cost,
                 prompt_tokens=inference.prompt_tokens,
                 completion_tokens=inference.completion_tokens,
+                provider_cost_usd=inference.cost if inference.cost_from_provider else None,
+                generation_id=inference.generation_id,
+                served_model=inference.served_model,
+                provider=inference.provider,
                 evaluator_evidence=evidence,
                 judge_tokens=judge_tokens,
             )

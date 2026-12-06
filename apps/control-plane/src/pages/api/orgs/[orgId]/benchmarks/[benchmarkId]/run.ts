@@ -1,3 +1,4 @@
+import { modelRefusal } from "../../../../../../lib/modules/model-access/model-refusal";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../lib/db-config";
@@ -98,6 +99,8 @@ export async function POST({
     trace.info({ status: benchmark.status, runId: payload.runId }, "benchmark run accepted");
     return jsonResponse(payload, 202);
   } catch (err) {
+    const refusal = modelRefusal(err);
+    if (refusal) return jsonResponse(refusal, 400);
     if (err instanceof BenchmarkNotFoundError) {
       trace.warn({ err: err.message }, "benchmark not found");
       return jsonResponse(

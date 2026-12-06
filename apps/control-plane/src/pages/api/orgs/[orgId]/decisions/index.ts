@@ -66,6 +66,8 @@ export async function GET({
   const projectId =
     projectIdParam && ObjectId.isValid(projectIdParam) ? projectIdParam : undefined;
 
+  const scenarioId = url.searchParams.get("scenarioId")?.trim().slice(0, 100) || undefined;
+
   const from = fromParam ? new Date(fromParam) : undefined;
   const to = toParam ? new Date(toParam) : undefined;
 
@@ -89,6 +91,7 @@ export async function GET({
       to,
       teamId: projectId ? undefined : teamId,
       projectId,
+      scenarioId,
       search,
       limit,
       offset,

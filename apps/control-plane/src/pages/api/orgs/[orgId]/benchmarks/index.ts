@@ -1,3 +1,4 @@
+import { modelRefusal } from "../../../../../lib/modules/model-access/model-refusal";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
@@ -365,6 +366,8 @@ export async function POST({
 
     return jsonResponse(toCustomerBenchmark(benchmark), 201);
   } catch (err) {
+    const refusal = modelRefusal(err);
+    if (refusal) return jsonResponse(refusal, 400);
     if (err instanceof BenchmarkNotFoundError) {
       return jsonResponse(
         { error: err.message, code: "NOT_FOUND" },

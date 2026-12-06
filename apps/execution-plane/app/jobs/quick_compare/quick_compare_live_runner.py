@@ -149,6 +149,7 @@ def create_openrouter_chat_fn(
             anthropic=adapter == "anthropic",
             modalities=["image"] if wants_image else None,
             attachments=await cache.parts_for(files) if files else None,
+            hosting_only=getattr(model, "hosting_only", None) if adapter == "openrouter" else None,
         )
         assets = [
             GeneratedAsset(

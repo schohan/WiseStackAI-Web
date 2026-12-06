@@ -6,8 +6,6 @@
     frameworks: string[];
     allowedRegions: string[];
     deniedRegions: string[];
-    allowedProviders: string[];
-    deniedProviders: string[];
     status: "active" | "inactive";
   }
   interface PostureItem {
@@ -51,8 +49,6 @@
   let frameworks = $state<string[]>([]);
   let allowedRegions = $state("");
   let deniedRegions = $state("");
-  let allowedProviders = $state("");
-  let deniedProviders = $state("");
   let status = $state<"active" | "inactive">("active");
   let auditAction = $state("");
   let auditResource = $state("");
@@ -124,8 +120,6 @@
     frameworks = [...(policy?.frameworks ?? [])];
     allowedRegions = policy?.allowedRegions.join(", ") ?? "";
     deniedRegions = policy?.deniedRegions.join(", ") ?? "";
-    allowedProviders = policy?.allowedProviders.join(", ") ?? "";
-    deniedProviders = policy?.deniedProviders.join(", ") ?? "";
     status = policy?.status ?? "active";
   }
 
@@ -140,8 +134,6 @@
           name, description, frameworks, status,
           allowedRegions: list(allowedRegions),
           deniedRegions: list(deniedRegions),
-          allowedProviders: list(allowedProviders),
-          deniedProviders: list(deniedProviders),
         }),
       },
     );
@@ -236,9 +228,10 @@
           <div class="grid gap-3 md:grid-cols-2">
             <label class="text-sm">Allowed regions<input class="input mt-1 w-full" bind:value={allowedRegions} placeholder="eu-west-1, eu-central-1" /></label>
             <label class="text-sm">Denied regions<input class="input mt-1 w-full" bind:value={deniedRegions} /></label>
-            <label class="text-sm">Allowed providers<input class="input mt-1 w-full" bind:value={allowedProviders} placeholder="openai, anthropic" /></label>
-            <label class="text-sm">Denied providers<input class="input mt-1 w-full" bind:value={deniedProviders} /></label>
           </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Which model creators and hosting providers may be used is set in <a class="text-primary hover:underline" href="/app/settings/model-access">Model access</a>.
+          </p>
           <button class="btn btn--primary" type="submit">Save policy</button>
         </form>
       {/if}

@@ -1,3 +1,4 @@
+import type { ModelHost } from "./model-access";
 import {
 	capabilitiesMatchScenario,
 	capabilityFitScoreForScenario,
@@ -19,6 +20,9 @@ export interface RegistryModelForMatch {
 	pricing?: { input1kTokens: number; output1kTokens: number; currency?: string };
 	/** Certifications and regions from the catalog; feeds the project compliance filter. */
 	compliance?: ModelComplianceFacts;
+	/** Creator slug and hosts, for the org's model access lists (filter layer 1). */
+	creatorSlug?: string;
+	hosts?: ModelHost[];
 }
 
 export function modelMatchesScenario(

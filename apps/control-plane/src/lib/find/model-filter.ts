@@ -1,9 +1,11 @@
+import type { ModelAccessGap } from "./model-access";
 import { matchesDiscoveryTasks, type DiscoveryTask } from "../features/model-registry/workflows/catalog/discovery-categories";
 
 /**
  * One model filter for every picker (benchmark, Quick Compare, collections) and for the server.
  *
- * Layer 1, org: the organization's model access lists (creators and hosting providers). Hard.
+ * Layer 1, org: the organization's model access lists (creators and hosting providers, see
+ * `model-access.ts`). Hard.
  * Layer 2, project: the project's compliance requirements. Hard.
  * Layer 3, scenario: the scenario's discovery task. Soft: the picker shows how many it hides and
  * lets the person show them all, because catalog capability tags are incomplete.
@@ -49,8 +51,8 @@ export function hasComplianceRequirements(required: ComplianceRequirementsInput 
 }
 
 export interface ModelFilterLayers<M> {
-	/** Layer 1: return false to hide a model the org has not approved. Omitted until org model access exists. */
-	orgAllows?: (model: M) => boolean;
+	/** Layer 1: which of the org's model access lists hides the model, or null when it passes. */
+	orgGap?: (model: M) => ModelAccessGap | null;
 	/** Layer 2: the project's compliance requirements. */
 	compliance?: ComplianceRequirementsInput | null;
 	complianceOf: (model: M) => ModelComplianceFacts | undefined;
@@ -67,18 +69,21 @@ export interface ModelFilterResult<M> {
 	/** Allowed models that also fit the scenario, or all allowed ones when showing all. */
 	visible: M[];
 	hiddenByOrg: number;
+	/** Layer 1 split by the list that hid each model. */
+	hiddenByOrgList: Record<ModelAccessGap, number>;
 	hiddenByProject: number;
 	/** Allowed models outside the scenario, whether or not they are currently shown. */
 	outsideScenario: number;
 }
 
 export function filterModels<M>(models: readonly M[], layers: ModelFilterLayers<M>): ModelFilterResult<M> {
-	let hiddenByOrg = 0;
+	const hiddenByOrgList: Record<ModelAccessGap, number> = { creator: 0, host: 0 };
 	let hiddenByProject = 0;
 	const allowed: M[] = [];
 	for (const model of models) {
-		if (layers.orgAllows && !layers.orgAllows(model)) {
-			hiddenByOrg += 1;
+		const orgGap = layers.orgGap?.(model) ?? null;
+		if (orgGap) {
+			hiddenByOrgList[orgGap] += 1;
 		} else if (complianceGaps(layers.complianceOf(model), layers.compliance).length > 0) {
 			hiddenByProject += 1;
 		} else {
@@ -92,7 +97,8 @@ export function filterModels<M>(models: readonly M[], layers: ModelFilterLayers<
 	return {
 		allowed,
 		visible: layers.showAllScenario ? allowed : fit,
-		hiddenByOrg,
+		hiddenByOrg: hiddenByOrgList.creator + hiddenByOrgList.host,
+		hiddenByOrgList,
 		hiddenByProject,
 		outsideScenario: allowed.length - fit.length,
 	};

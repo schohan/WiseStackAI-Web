@@ -24,8 +24,6 @@ describe("Compliance Policy Engine", () => {
       frameworks: ["HIPAA"] as const,
       allowedRegions: [],
       deniedRegions: [],
-      allowedProviders: [],
-      deniedProviders: [],
       status: "active" as const,
     };
     const created = await repoA.create({ ...input, frameworks: [...input.frameworks] }, actor);
@@ -98,8 +96,6 @@ describe("Data Residency Filtering in benchmarks", () => {
       frameworks: ["GDPR"],
       allowedRegions: ["eu-west-1"],
       deniedRegions: ["us-east-1"],
-      allowedProviders: [],
-      deniedProviders: [],
       status: "active",
     }, actor);
 

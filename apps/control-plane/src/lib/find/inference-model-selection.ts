@@ -1,5 +1,6 @@
 import type { DiscoveryCategory } from "../features/model-registry/workflows/catalog/discovery-categories";
 import { isOpenRouterNonProviderId } from "../features/model-registry/workflows/catalog/inference-model.schema";
+import type { ModelHost } from "./model-access";
 import type { RegistryModelForMatch } from "./scenario-model-match";
 
 /** Row shape from `GET /api/registry/inference-models`. */
@@ -15,6 +16,8 @@ export interface InferenceSelectionApiRow {
 	providerLabel: string;
 	status?: string;
 	compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean; dataResidency?: string[] };
+	creatorSlug?: string;
+	hosts?: ModelHost[];
 }
 
 /** Registry browse already holds every row in memory; one page can return the full active set. */
@@ -38,6 +41,8 @@ export function inferenceRowToRegistryModel(
 		...(row.discoveryCapabilities && { discoveryCapabilities: row.discoveryCapabilities }),
 		contextWindow: row.contextTokens,
 		...(row.compliance && { compliance: row.compliance }),
+		creatorSlug: row.creatorSlug ?? row.inferenceId.split("/")[0].toLowerCase(),
+		...(row.hosts && { hosts: row.hosts }),
 		pricing: {
 			input1kTokens: row.pricing.input1kTokens,
 			output1kTokens: row.pricing.output1kTokens,

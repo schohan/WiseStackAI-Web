@@ -1,3 +1,4 @@
+import type { ModelHost } from "../../../../find/model-access";
 import type { DiscoveryTask } from "./discovery-categories";
 import type { ObjectId } from "mongodb";
 import type { ModelLeaderboardScores, ModelCompliance } from "./model-registry.schema";
@@ -143,6 +144,10 @@ export interface RegistryInferenceListRow {
   status?: string;
   dataQuality?: string;
   providerLabel: string;
+  /** Creator slug (`deepseek` in `deepseek/deepseek-r1`), matched by the org's creator list. */
+  creatorSlug: string;
+  /** Hosts serving the model, by OpenRouter slug. Undefined when there is no endpoint data. */
+  hosts?: ModelHost[];
   hostingProviderCount?: number;
   priceRangeInputPer1m?: RegistryPriceRange;
   priceRangeOutputPer1m?: RegistryPriceRange;

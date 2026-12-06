@@ -21,6 +21,8 @@
 	import FilterSlider from "../registry/FilterSlider.svelte";
 	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
 	import { complianceGaps, filterModels, type ComplianceRequirementsInput } from "../../lib/find/model-filter";
+	import { modelAccessGap, pricedHost, type ModelAccess } from "../../lib/find/model-access";
+	import { fetchModelAccess, modelAccessGapLabel } from "../../lib/find/model-access-api";
 	import {
 		REGISTRY_CONTEXT_MAX,
 		REGISTRY_CONTEXT_STEP,
@@ -106,18 +108,47 @@
 		projectCompliance = null,
 	}: Props = $props();
 
+	/** The org's model access lists (filter layer 1). Null until loaded. */
+	let orgAccess = $state<ModelAccess | null>(null);
+	$effect(() => {
+		let cancelled = false;
+		void fetchModelAccess(orgId).then((access) => {
+			if (!cancelled) orgAccess = access;
+		});
+		return () => {
+			cancelled = true;
+		};
+	});
+	const accessFacts = (model: RegistryModelForMatch) => ({
+		creatorSlug: model.creatorSlug ?? model.identifier.split("/")[0].toLowerCase(),
+		hosts: model.hosts,
+	});
+
+	/** Under a hosting list, each model is shown, sorted and filtered at its cheapest allowed host's price. */
+	const pricedModels = $derived(
+		allModels.map((model) => {
+			const host = pricedHost(accessFacts(model), orgAccess);
+			return host
+				? { ...model, pricing: { ...model.pricing, input1kTokens: host.inputPer1m / 1000, output1kTokens: host.outputPer1m / 1000 } }
+				: model;
+		}),
+	);
+
 	// Layers 1 and 2 are hard: models that fail them are never listed. Layer 3 (the scenario) is the task filter below.
-	const layered = $derived(filterModels(allModels, {
+	const layered = $derived(filterModels(pricedModels, {
+		orgGap: (model) => modelAccessGap(accessFacts(model), orgAccess),
 		compliance: projectCompliance,
 		complianceOf: (model) => model.compliance,
 		discoveryCapabilitiesOf: (model) => model.discoveryCapabilities ?? [],
 	}));
-	/** Shortlisted models the project's compliance requirements rule out, with what each lacks. */
+	/** Shortlisted models the org's lists or the project's compliance requirements rule out, and why. */
 	const blockedShortlist = $derived(
 		allModels.flatMap((model) => {
 			if (!shortlistedIds.has(model._id)) return [];
+			const orgReason = modelAccessGapLabel(accessFacts(model), orgAccess);
+			if (orgReason) return [{ model, reason: orgReason }];
 			const gaps = complianceGaps(model.compliance, projectCompliance);
-			return gaps.length ? [{ model, gaps }] : [];
+			return gaps.length ? [{ model, reason: `doesn't meet this project's requirements: ${gaps.join(", ")}` }] : [];
 		}),
 	);
 
@@ -268,7 +299,7 @@
 
 	const matchById = $derived.by(() => {
 		const map = new Map<string, ProjectMatchResult>();
-		for (const model of allModels) {
+		for (const model of pricedModels) {
 			const row = catalogModelToRow(model);
 			map.set(row.modelId, row);
 		}
@@ -487,6 +518,15 @@
 {/snippet}
 
 {#snippet filterNotes()}
+	{#if layered.hiddenByOrg > 0}
+		<p class="text-xs text-slate-600 dark:text-slate-400" role="note">
+			Hidden by your organization's model access:
+			{[
+				layered.hiddenByOrgList.creator ? `${layered.hiddenByOrgList.creator} by the creator list` : "",
+				layered.hiddenByOrgList.host ? `${layered.hiddenByOrgList.host} by the hosting provider list` : "",
+			].filter(Boolean).join(", ")}.
+		</p>
+	{/if}
 	{#if layered.hiddenByProject > 0}
 		<p class="text-xs text-slate-600 dark:text-slate-400" role="note">
 			{layered.hiddenByProject} {layered.hiddenByProject === 1 ? "model is" : "models are"} hidden because {layered.hiddenByProject === 1 ? "it doesn't" : "they don't"} meet this project's compliance requirements.
@@ -507,7 +547,7 @@
 		<div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="alert">
 			{#each blockedShortlist as entry (entry.model._id)}
 				<p>
-					{entry.model.displayName} doesn't meet this project's requirements ({entry.gaps.join(", ")}).
+					{entry.model.displayName}: {entry.reason}.
 					<button type="button" class="ml-1 font-medium underline" onclick={() => onRemove(entry.model._id)}>Remove</button>
 				</p>
 			{/each}

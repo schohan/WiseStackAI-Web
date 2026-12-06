@@ -178,13 +178,8 @@ export class ComplianceService {
       [...new Set((next ?? fallback).map((value) => value.trim().toLowerCase()).filter(Boolean))];
     const allowedRegions = values(input.allowedRegions, current?.allowedRegions);
     const deniedRegions = values(input.deniedRegions, current?.deniedRegions);
-    const allowedProviders = values(input.allowedProviders, current?.allowedProviders);
-    const deniedProviders = values(input.deniedProviders, current?.deniedProviders);
     if (allowedRegions.some((value) => deniedRegions.includes(value))) {
       throw new ComplianceValidationError("A region cannot be both allowed and denied");
-    }
-    if (allowedProviders.some((value) => deniedProviders.includes(value))) {
-      throw new ComplianceValidationError("A provider cannot be both allowed and denied");
     }
     return {
       name,
@@ -192,8 +187,6 @@ export class ComplianceService {
       frameworks,
       allowedRegions,
       deniedRegions,
-      allowedProviders,
-      deniedProviders,
       status: input.status ?? current?.status ?? "active",
     };
   }

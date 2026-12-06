@@ -13,6 +13,8 @@ import {
   BenchmarkDriftWatchError,
   type DriftWatchType,
 } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
+import { BenchmarkRepository } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.repository";
+import { findAccessibleProject } from "../../../../../../lib/modules/projects/project-access";
 
 export const prerender = false;
 
@@ -45,6 +47,15 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
       { error: "Invalid benchmark ID", code: "VALIDATION_ERROR" },
       400,
     );
+  }
+
+  // A benchmark in a project the user can't see looks the same as a missing one.
+  const target = await new BenchmarkRepository(db, orgId).findById(new ObjectId(benchmarkId));
+  if (!target) {
+    return jsonResponse({ error: "Benchmark not found", code: "NOT_FOUND" }, 404);
+  }
+  if (target.projectId && !(await findAccessibleProject(db, orgId, new ObjectId(session.user.id), target.projectId))) {
+    return jsonResponse({ error: "Benchmark not found", code: "NOT_FOUND" }, 404);
   }
 
   let body: Record<string, unknown>;

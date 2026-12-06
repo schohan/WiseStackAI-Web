@@ -6,6 +6,7 @@ import { BenchmarkService } from "../workflows/runs/benchmark.service";
 import { BenchmarkInvalidStateError } from "../workflows/runs/benchmark.schema";
 import { ProjectService } from "../../../modules/projects/project.service";
 import { BenchmarkScenarioNotFoundError } from "../../../modules/benchmark-scenarios/benchmark-scenario.schema";
+import { ModelsOutsideOrgAccessError } from "../../../modules/model-access/model-access";
 
 const testCase = (index: number) => ({
   id: `c${index}`,
@@ -85,6 +86,55 @@ describe("Quick check and project scenarios", () => {
     expect(quick.sampleCount).toBe(20);
     expect(quick.estimatedCredits).toBeLessThan(full.estimatedCredits);
     expect(quick.estimatedCredits).toBe(BenchmarkService.estimateCreditCost(2, 20, { runsPerSample: 1, metrics: ["exact_match"] }));
+  });
+
+  it("refuses candidates and judges from a creator the org has blocked", async () => {
+    const staged = (name: string) => ({ _id: new ObjectId(), name, status: "active", createdAt: new Date(), updatedAt: new Date() });
+    const [claude, deepseek] = [staged("Claude"), staged("DeepSeek R1")];
+    await db.collection("stagedModels").insertMany([claude, deepseek]);
+    await db.collection("inferenceModels").insertMany(
+      [
+        { id: "anthropic/claude", name: "Claude", stagedModelId: claude._id.toString() },
+        { id: "deepseek/deepseek-r1", name: "DeepSeek R1", stagedModelId: deepseek._id.toString() },
+      ].map((doc) => ({ ...doc, _id: new ObjectId(), status: "active", capabilities: ["Chat"], context_length: 128_000 })),
+    );
+    await db.collection("organizations").updateOne(
+      { _id: orgId },
+      { $set: { "settings.modelAccess": { creators: { mode: "deny", ids: ["deepseek"] }, hosts: { mode: "deny", ids: [] } } } },
+    );
+    const benchmarks = new BenchmarkService(db, orgId);
+    const draft = (modelIds: string[]) =>
+      benchmarks.createBenchmark(
+        { teamId: teamId.toString(), name: `Draft ${new ObjectId()}`, projectId: projectId.toString(), draft: true, modelIds, scenarioId: "DOC_QA" },
+        ctx,
+      );
+    await expect(draft([claude._id.toString(), deepseek._id.toString()])).rejects.toThrow(
+      "DeepSeek R1 (creator not allowed) isn't allowed",
+    );
+    const ok = await draft([claude._id.toString()]);
+    await expect(benchmarks.updateBenchmark(ok._id, { shortlistedModelIds: [deepseek._id.toString()] }, ctx)).rejects.toBeInstanceOf(
+      ModelsOutsideOrgAccessError,
+    );
+
+    const dataset = await new GoldenDatasetService(db, orgId).createDataset(
+      { projectId: projectId.toString(), name: "Tickets", format: "json" },
+      [testCase(1)],
+      ctx,
+    );
+    await expect(
+      benchmarks.createBenchmark(
+        {
+          teamId: teamId.toString(),
+          name: "Judged",
+          projectId: projectId.toString(),
+          datasetId: dataset._id.toString(),
+          datasetVersion: 1,
+          modelIds: [claude._id.toString()],
+          config: { metrics: ["exact_match"], runsPerSample: 1, judge: { modelId: deepseek._id.toString() } },
+        },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(ModelsOutsideOrgAccessError);
   });
 
   it("keeps the scenario each benchmark draft was given and refuses unknown ones", async () => {

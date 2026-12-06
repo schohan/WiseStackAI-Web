@@ -1,4 +1,5 @@
 import { FIND_ROUTES } from "../find/routes";
+import { scenarioLabel } from "../find/scenario-label";
 import type { DriftAlertSummary } from "../features/drift/workflows/watch/drift.schema";
 
 export type DashboardNotificationType =
@@ -40,7 +41,7 @@ export function buildDashboardNotifications(
 		items.push({
 			id: `drift:${alert.alertId}`,
 			type: "drift",
-			title: alert.projectName ?? "Project drift",
+			title: driftAlertTitle(alert),
 			message: alert.message,
 			href: alert.projectId && alert.benchmarkId
 				? `${FIND_ROUTES.projectBenchmarkDetail(alert.projectId, alert.benchmarkId)}?driftAlert=${encodeURIComponent(alert.alertId)}`
@@ -101,4 +102,10 @@ export function buildDashboardNotifications(
 	return items
 		.sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime())
 		.slice(0, limit);
+}
+
+/** "<project> · <scenario>", so the alert says which approval it is about. */
+export function driftAlertTitle(alert: Pick<DriftAlertSummary, "projectName" | "scenarioId">): string {
+	const project = alert.projectName ?? "Project drift";
+	return alert.scenarioId ? `${project} · ${scenarioLabel(alert.scenarioId)}` : project;
 }

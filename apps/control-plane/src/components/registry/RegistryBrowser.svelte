@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { ModelAccess } from "../../lib/find/model-access";
+	import { fetchModelAccess, modelAccessGapLabel } from "../../lib/find/model-access-api";
 	import { untrack } from "svelte";
 	import type { RegistryFacetCounts } from "../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 	import type { RegistryInferenceListRow } from "../../lib/features/model-registry/workflows/catalog/inference-model.schema";
@@ -25,6 +27,12 @@
 	}
 
 	let { orgId, activeTeamId, embedded = false }: Props = $props();
+
+	/** The org's model access lists. The registry is for research, so it marks excluded models rather than hiding them. */
+	let orgAccess = $state<ModelAccess | null>(null);
+	$effect(() => {
+		void fetchModelAccess(orgId).then((access) => (orgAccess = access));
+	});
 
 	interface Provider {
 		name: string;
@@ -517,6 +525,7 @@
 					{#each models as model (model.inferenceId)}
 						<ModelCard
 							{model}
+							notAllowed={modelAccessGapLabel(model, orgAccess)}
 							href={modelHref(model.inferenceId)}
 							selectable={selectionMode}
 							selected={selectedIds.has(model.inferenceId)}
@@ -558,6 +567,9 @@
 									{/if}
 									<th scope="row" class="min-w-36 px-3 py-3 font-medium">
 										<a class="text-brand-700 hover:underline dark:text-brand-300" href={modelHref(model.inferenceId)}>{model.name}</a>
+										{#if modelAccessGapLabel(model, orgAccess)}
+											<span class="block text-xs font-normal text-amber-700 dark:text-amber-300">Not allowed in this organization: {modelAccessGapLabel(model, orgAccess)}</span>
+										{/if}
 									</th>
 									<td class="px-3 py-3">{model.providerLabel || "—"}</td>
 									<td class="px-3 py-3 capitalize">{model.outputModalities?.join(", ") || "—"}</td>

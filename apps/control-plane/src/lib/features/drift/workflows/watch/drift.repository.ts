@@ -67,6 +67,7 @@ export class DriftRepository {
 			projectName: alert.projectId
 				? projectNames.get(alert.projectId.toString())
 				: undefined,
+			scenarioId: alert.scenarioId ?? null,
 			message: alert.message ?? ALERT_TYPE_LABELS[alert.type] ?? "Drift detected on a watched scenario",
 			alternativeModelId: alert.alternativeModelId,
 			projectedSavings: alert.projectedSavings,

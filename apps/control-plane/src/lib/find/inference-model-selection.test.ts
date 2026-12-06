@@ -23,6 +23,7 @@ describe("inferenceRowToRegistryModel", () => {
 			_id: "507f1f77bcf86cd799439011",
 			displayName: "GPT-4",
 			identifier: "openai/gpt-4",
+			creatorSlug: "openai",
 			provider: { name: "OpenAI" },
 			capabilities: ["Chat"],
 			contextWindow: 128000,

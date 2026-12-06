@@ -1,3 +1,4 @@
+import { filterByOrgAccess } from "../../../../modules/model-access/model-access";
 import { type Db, ObjectId } from "mongodb";
 import { BenchmarkService } from "../../../benchmarks/workflows/runs/benchmark.service";
 import {
@@ -222,7 +223,7 @@ async function runOneWatch(
 	const allowed = await new ComplianceService(db, organizationId).filterModels(alternatives);
 	const challengers = selectSimilarChallengers({
 		approvedModel,
-		candidates: allowed.allowed,
+		candidates: await filterByOrgAccess(db, organizationId, allowed.allowed),
 		requirements: project?.requirements,
 		workload: profile.scenarios.base,
 		maxChallengers: resolveMaxChallengers(watch.driftWatch),
@@ -298,6 +299,7 @@ async function applyOutcome(
 			organizationId,
 			type: "economic",
 			projectId: watch.projectId,
+			...(watch.scenarioId ? { scenarioId: watch.scenarioId } : {}),
 			currentModelId: approvedModelId,
 			alternativeModelId: challengerId,
 			benchmarkId: watch._id,

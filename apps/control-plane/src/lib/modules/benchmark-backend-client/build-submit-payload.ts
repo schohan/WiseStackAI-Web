@@ -1,3 +1,4 @@
+import type { HostRouting } from "../model-access/model-access";
 import type { ObjectId } from "mongodb";
 import { resolveModelPricing } from "../../features/model-registry/workflows/catalog/model-pricing";
 import type { ModelDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
@@ -64,6 +65,7 @@ export interface EvalSubmitPayload {
       api_base_url?: string;
       api_key?: string;
       adapter?: string;
+      hosting_only?: string[];
       temperature: number;
       seed?: number;
       prompt_template_id: string;
@@ -84,6 +86,8 @@ export interface EvalSubmitPayload {
     adapter?: string;
     inference_id?: string;
     provider_slug?: string;
+    /** OpenRouter hosts the org allows; set only for OpenRouter models under a hosting list. */
+    hosting_only?: string[];
   }>;
 }
 
@@ -98,6 +102,8 @@ export function buildEvalSubmitPayload(input: {
   judgeModel?: ModelDocument | null;
   /** Pinned project prompt for this run. Omitted when nothing is pinned. */
   prompt?: BenchmarkPromptSnapshot | null;
+  /** Allowed hosts per catalog model id, from the org's hosting provider list. */
+  hostRouting?: Map<string, HostRouting>;
   /** Dataset fields for field_accuracy and line_item_f1. */
   fieldSchema?: Array<{ name: string; type: string }>;
 }): EvalSubmitPayload {
@@ -131,6 +137,18 @@ export function buildEvalSubmitPayload(input: {
       inference_id: resolveInferenceId(model, provider),
       provider_slug: provider.slug,
     };
+  };
+  /** Host pinning applies only to OpenRouter; a direct adapter (BYOK) has one host. */
+  const hostingFor = (model: ModelDocument) => {
+    const routing = input.hostRouting?.get(model._id.toString());
+    if (!routing || (credentialsFor(model.providerId).adapter ?? "openrouter") !== "openrouter") return {};
+    return { hosting_only: routing.hosts };
+  };
+  const pricingFor = (model: ModelDocument) => {
+    const priced = input.hostRouting?.get(model._id.toString())?.priced;
+    if (priced) return { input1kTokens: priced.inputPer1m / 1000, output1kTokens: priced.outputPer1m / 1000 };
+    const pricing = resolveModelPricing(model.pricing);
+    return { input1kTokens: pricing.input1kTokens, output1kTokens: pricing.output1kTokens };
   };
   const primaryCredentials = credentialsFor(primary.providerId);
   const temperature = optionalNumber(config.temperature);
@@ -192,6 +210,7 @@ export function buildEvalSubmitPayload(input: {
               provider_id: input.judgeModel.providerId.toString(),
               ...credentialsFor(input.judgeModel.providerId),
               ...inferenceFor(input.judgeModel),
+              ...hostingFor(input.judgeModel),
               temperature: config.judge?.temperature ?? 0,
               ...(typeof config.judge?.seed === "number" ? { seed: config.judge.seed } : {}),
               prompt_template_id: config.judge?.promptTemplateId ?? JUDGE_PROMPT_TEMPLATE_ID,
@@ -210,20 +229,15 @@ export function buildEvalSubmitPayload(input: {
     },
     model_ids: benchmark.modelIds.map((id) => id.toString()),
     runs_per_sample: runs,
-    models: models.map((m) => {
-      const pricing = resolveModelPricing(m.pricing);
-      return {
-        model_id: m._id.toString(),
-        display_name: m.displayName,
-        provider_id: m.providerId.toString(),
-        pricing: {
-          input1kTokens: pricing.input1kTokens,
-          output1kTokens: pricing.output1kTokens,
-        },
-        latency_p50_ms: m.latency?.p50 ?? undefined,
-        ...credentialsFor(m.providerId),
-        ...inferenceFor(m),
-      };
-    }),
+    models: models.map((m) => ({
+      model_id: m._id.toString(),
+      display_name: m.displayName,
+      provider_id: m.providerId.toString(),
+      pricing: pricingFor(m),
+      latency_p50_ms: m.latency?.p50 ?? undefined,
+      ...credentialsFor(m.providerId),
+      ...inferenceFor(m),
+      ...hostingFor(m),
+    })),
   };
 }

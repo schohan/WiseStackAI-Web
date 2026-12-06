@@ -42,6 +42,8 @@ export interface DriftAlertDocument {
 	organizationId: ObjectId;
 	type: DriftAlertType;
 	projectId?: ObjectId;
+	/** Scenario of the watched approval (absent = General). */
+	scenarioId?: string;
 	currentModelId?: string;
 	alternativeModelId?: string;
 	benchmarkId: ObjectId;
@@ -143,6 +145,8 @@ export interface DriftAlertSummary {
 	benchmarkId?: string;
 	projectId?: string;
 	projectName?: string;
+	/** Null for General or alerts stored before scenarios were recorded. */
+	scenarioId?: string | null;
 	message: string;
 	alternativeModelId?: string;
 	projectedSavings?: DriftAlertDocument["projectedSavings"];

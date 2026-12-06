@@ -18,7 +18,7 @@ import { InsufficientCreditsError } from "../../../../../../../lib/features/bill
 import { benchmarkRunClientError } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark-run-error";
 import { BenchmarkBackendError } from "../../../../../../../lib/modules/benchmark-backend-client";
 import { logger } from "../../../../../../../lib/shared/logger";
-import { ModelsOutsideProjectRequirementsError } from "../../../../../../../lib/modules/projects/project-model-filter";
+import { modelRefusal } from "../../../../../../../lib/modules/model-access/model-refusal";
 import { normalizeCaseLimit, readRunProfile } from "../../../../../../../lib/features/benchmarks/workflows/runs/run-profile";
 
 export const prerender = false;
@@ -216,9 +216,8 @@ export async function POST({
       202,
     );
   } catch (err) {
-    if (err instanceof ModelsOutsideProjectRequirementsError) {
-      return jsonResponse({ error: err.message, code: "MODELS_OUTSIDE_PROJECT_REQUIREMENTS" }, 400);
-    }
+    const refusal = modelRefusal(err);
+    if (refusal) return jsonResponse(refusal, 400);
     if (err instanceof BenchmarkNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }

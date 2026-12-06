@@ -66,7 +66,15 @@ function mapApprovedModel(raw: unknown): ProjectBenchmark["approvedModel"] {
 			? { prompt: { templateId: String(prompt.templateId), version: prompt.version } }
 			: {}),
 		...(mapWithoutBenchmark(approvedModel.withoutBenchmark) ? { withoutBenchmark: mapWithoutBenchmark(approvedModel.withoutBenchmark) } : {}),
+		...(approvedModel.supersededAt ? { supersededAt: String(approvedModel.supersededAt) } : {}),
+		...(mapReplacement(approvedModel.supersededBy) ? { supersededBy: mapReplacement(approvedModel.supersededBy) } : {}),
 	};
+}
+
+function mapReplacement(raw: unknown): { benchmarkId: string; modelId: string } | undefined {
+	const replacement = raw as Record<string, unknown> | undefined;
+	if (!replacement?.benchmarkId || !replacement.modelId) return undefined;
+	return { benchmarkId: String(replacement.benchmarkId), modelId: String(replacement.modelId) };
 }
 
 function mapPromptSnapshot(raw: unknown): ProjectBenchmarkRun["promptSnapshot"] {

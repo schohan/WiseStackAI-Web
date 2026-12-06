@@ -267,6 +267,38 @@ describe("model trial async flow", () => {
     expect(allowed.models.map((model) => model.inferenceId)).toEqual(["acme/alpha"]);
   });
 
+  it("refuses models the org's creator or hosting provider list excludes, and skips them in top-N picks", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    const svc = service();
+    const base = {
+      projectId: projectId.toString(),
+      teamId: teamId.toString(),
+      categoryId: "text-generation",
+      prompt: "Explain gravity in one sentence.",
+    };
+    const setAccess = (modelAccess: unknown) =>
+      db.collection(ORGANIZATIONS_COLLECTION).updateOne({ _id: orgId }, { $set: { "settings.modelAccess": modelAccess } });
+
+    await setAccess({ creators: { mode: "deny", ids: ["acme"] }, hosts: { mode: "deny", ids: [] } });
+    await expect(svc.createAndRun({ ...base, inferenceIds: ["acme/alpha"] }, ctx)).rejects.toThrow(
+      "Alpha (creator not allowed) isn't allowed by your organization's model access settings.",
+    );
+    await expect(svc.createAndRun({ ...base, topN: 2 }, ctx)).rejects.toThrow("allowed by your organization's model access");
+
+    // A host list hides models with no endpoint data, and passes one served by an allowed host.
+    await setAccess({ creators: { mode: "deny", ids: [] }, hosts: { mode: "allow", ids: ["amazon-bedrock"] } });
+    await expect(svc.createAndRun({ ...base, inferenceIds: ["acme/alpha"] }, ctx)).rejects.toThrow(
+      "Alpha (no allowed hosting provider)",
+    );
+    await db.collection(INFERENCE_MODELS_COLLECTION).updateOne(
+      { id: "acme/alpha" },
+      { $set: { openRouter: { endpoints: [{ providerName: "Amazon Bedrock", tag: "amazon-bedrock", pricing: { prompt: "0.000001", completion: "0.000002" } }] } } },
+    );
+    const topN = await svc.createAndRun({ ...base, topN: 2 }, ctx);
+    expect(topN.models.map((model) => model.inferenceId)).toEqual(["acme/alpha"]);
+  });
+
   it("starts an attached comparison with legacy Vision models and rejects a text-only rerun", async () => {
     await seedOrgAndBilling(100);
     await seedChatModels();

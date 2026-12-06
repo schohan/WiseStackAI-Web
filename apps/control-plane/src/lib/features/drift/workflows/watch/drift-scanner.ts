@@ -1,3 +1,4 @@
+import { filterByOrgAccess } from "../../../../modules/model-access/model-access";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
@@ -43,6 +44,8 @@ export async function scanWatchedApprovedModels(
 	const filter: Record<string, unknown> = {
 		"driftWatch.enabled": true,
 		approvedModel: { $exists: true },
+		// A replaced approval's watch moves to the approval that replaced it.
+		"approvedModel.supersededAt": { $exists: false },
 		status: { $ne: "archived" },
 	};
 	if (options.organizationId) filter.organizationId = options.organizationId;
@@ -136,7 +139,8 @@ export async function scanWatchedApprovedModels(
 				.toArray();
 			const policyAllowed = await new ComplianceService(db, watch.organizationId)
 				.filterModels(alternatives);
-			const eligible = policyAllowed.allowed
+			const orgAllowed = await filterByOrgAccess(db, watch.organizationId, policyAllowed.allowed);
+			const eligible = orgAllowed
 				.map((candidate) => ({
 					candidate,
 					evidence: eligibilityEvidence(project?.requirements, candidate),
@@ -225,6 +229,7 @@ function buildCommon(
 		benchmarkId: watch._id,
 		teamId: watch.teamId,
 		projectId: watch.projectId,
+		...(watch.scenarioId ? { scenarioId: watch.scenarioId } : {}),
 		currentModelId: watch.approvedModel!.modelId,
 		confidence: model.dataQuality === "complete" ? 0.95 : model.dataQuality === "partial" ? 0.75 : 0.5,
 		dataQuality: model.dataQuality,

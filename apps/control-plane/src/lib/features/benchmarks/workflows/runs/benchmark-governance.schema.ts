@@ -72,6 +72,17 @@ export interface BenchmarkApprovedModel {
   prompt?: { templateId: string; version: number };
   /** Decisions made without a benchmark: why none ran, and what they rest on. */
   withoutBenchmark?: DecisionWithoutBenchmark;
+  /** Set when a later approval for the same project and scenario replaced this one. */
+  supersededAt?: Date;
+  supersededBy?: ApprovalReplacement;
+}
+
+/** The approval that replaced an earlier one in the same project and scenario. */
+export interface ApprovalReplacement {
+  /** The record the new approval was made on (a run, a decision record or a legacy benchmark). */
+  benchmarkId: string;
+  modelId: string;
+  approvedBy: ObjectId;
 }
 
 /** Shown to approvers in place of benchmark evidence. */

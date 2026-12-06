@@ -10,6 +10,7 @@ import type {
 	ProjectProgress,
 } from "../../../find/types";
 import { scenarioLabel } from "../../../find/scenario-label";
+import { isCurrentApproval } from "../../../find/approval-scope";
 
 export interface ProjectBenchmarkViewModel {
 	benchmark: ProjectBenchmark;
@@ -388,7 +389,7 @@ export function summarizeProjectBenchmarks(
 			(r) => r.status === "running" || r.status === "queued",
 		).length;
 		if (runs.some((r) => r.status === "completed")) stats.completed += 1;
-		if (benchmark.approvedModel) stats.approvedModels += 1;
+		if (isCurrentApproval(benchmark.approvedModel)) stats.approvedModels += 1;
 		if (benchmark.driftWatch?.enabled) stats.monitored += 1;
 		if (getAttentionLabel(benchmark)) stats.needsAttention += 1;
 	}

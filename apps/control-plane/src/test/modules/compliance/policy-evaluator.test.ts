@@ -14,8 +14,6 @@ const policy = (overrides: Partial<CompliancePolicyDocument> = {}): CompliancePo
   frameworks: ["HIPAA", "GDPR", "SOC2"],
   allowedRegions: ["eu-west-1"],
   deniedRegions: [],
-  allowedProviders: ["allowed-provider"],
-  deniedProviders: [],
   unknownBehavior: "manual_review",
   status: "active",
   createdBy: new ObjectId(),
@@ -56,34 +54,32 @@ const provider = (modelValue: ModelDocument): ProviderDocument => ({
 });
 
 describe("Compliance Policy Engine", () => {
-  it("passes a model satisfying framework, region, and provider policy", () => {
+  it("passes a model satisfying framework and region policy", () => {
     const candidate = model();
     expect(evaluateModelCompliance(candidate, provider(candidate), [policy()]).decision)
       .toBe("compliant");
   });
 
-  it("denies explicit framework and provider violations", () => {
+  it("denies explicit framework violations, whoever the provider is", () => {
     const candidate = model({
       compliance: { hipaa: false, gdpr: true, soc2: true, dataResidency: ["eu-west-1"] },
     });
     const result = evaluateModelCompliance(candidate, {
       ...provider(candidate),
-      slug: "blocked-provider",
-      name: "Blocked Provider",
+      slug: "other-provider",
+      name: "Other Provider",
     }, [policy()]);
     expect(result.decision).toBe("noncompliant");
-    expect(result.reasons).toContain("HIPAA is not supported");
-    expect(result.reasons).toContain("Provider is not allowlisted");
+    expect(result.reasons).toEqual(["HIPAA is not supported"]);
   });
 
-  it("routes unknown provider and region metadata to manual review", () => {
+  it("routes unknown region metadata to manual review", () => {
     const candidate = model({
       compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: [] },
     });
     const result = evaluateModelCompliance(candidate, undefined, [policy()]);
     expect(result.decision).toBe("manual_review");
-    expect(result.reasons).toContain("Provider identity is unknown");
-    expect(result.reasons).toContain("Processing region is unknown");
+    expect(result.reasons).toEqual(["Processing region is unknown"]);
   });
 
   it("ignores inactive policies", () => {

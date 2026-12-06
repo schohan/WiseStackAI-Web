@@ -1,3 +1,4 @@
+import { assertModelsMeetOrgAccess, hostRoutingFor } from "../model-access/model-access";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
@@ -208,6 +209,7 @@ export class QuickPromptService {
     }
 
     await this.assertCompliance(detail.catalogModelId);
+    await assertModelsMeetOrgAccess(this.db, this.orgId, { by: "inferenceId", ids: [detail.inferenceId] });
 
     const teamId = optionalObjectId(input.teamId, "teamId");
     const projectId = optionalObjectId(input.projectId, "projectId");
@@ -289,6 +291,8 @@ export class QuickPromptService {
       ...(run.billingConnectionId ? { billingConnectionId: run.billingConnectionId } : {}),
     });
     try {
+      const hosts = (await hostRoutingFor(this.db, this.orgId, { by: "inferenceId", ids: [detail.inferenceId] }))
+        .get(detail.inferenceId)?.hosts;
       await this.backend.submitJob({
         job_id: executionJobId,
         organization_id: this.orgId.toString(),
@@ -299,6 +303,8 @@ export class QuickPromptService {
             display_name: detail.name,
             provider_slug: providerSlugFromInferenceId(detail.inferenceId),
             ...(promptHasMedia(outputKinds) ? { output_modalities: outputKinds } : {}),
+            // Host pinning applies only to OpenRouter; a direct adapter (BYOK) has one host.
+            ...(hosts && (resolved?.adapter ?? "openrouter") === "openrouter" ? { hosting_only: hosts } : {}),
           },
         ],
         metadata: { source: "quick_prompt" },

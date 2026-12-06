@@ -1,3 +1,4 @@
+import { hostIdFromEndpoint, type ModelHost } from "../../../../find/model-access";
 import { countDiscoveryMatches } from "./discovery-facets";
 import type { DiscoveryCategory } from "./discovery-categories";
 import { matchesDiscoveryTasks } from "./discovery-categories";
@@ -711,17 +712,33 @@ function listFieldsFromEnrichment(
   enrichment: RegistryModelEnrichment,
 ): Pick<
   RegistryInferenceListRow,
+  | "hosts"
   | "hostingProviderCount"
   | "priceRangeInputPer1m"
   | "priceRangeOutputPer1m"
   | "descriptionSnippet"
 > {
   return {
+    hosts: hostsFromEndpoints(enrichment.hostingEndpoints),
     hostingProviderCount: enrichment.hostingProviderCount,
     priceRangeInputPer1m: enrichment.priceRangeInputPer1m,
     priceRangeOutputPer1m: enrichment.priceRangeOutputPer1m,
     descriptionSnippet: descriptionSnippet(enrichment.description),
   };
+}
+
+/** One entry per host (OpenRouter slug), at its cheapest listed price. */
+function hostsFromEndpoints(endpoints: RegistryModelEnrichment["hostingEndpoints"]): ModelHost[] | undefined {
+  if (!endpoints?.length) return undefined;
+  const byId = new Map<string, ModelHost>();
+  for (const endpoint of endpoints) {
+    const id = hostIdFromEndpoint(endpoint.tag, endpoint.providerName);
+    if (!id) continue;
+    const host = { id, name: endpoint.providerName, inputPer1m: endpoint.inputPer1mTokens, outputPer1m: endpoint.outputPer1mTokens };
+    const existing = byId.get(id);
+    if (!existing || host.inputPer1m + host.outputPer1m < existing.inputPer1m + existing.outputPer1m) byId.set(id, host);
+  }
+  return byId.size ? [...byId.values()] : undefined;
 }
 
 function rowPassesCapabilityFilters(
@@ -924,6 +941,7 @@ export class InferenceRegistryService {
         status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),
         dataQuality: dataQualityFromInferenceDoc(doc),
         providerLabel: creatorLabel,
+        creatorSlug: creator.toLowerCase(),
         ...listFieldsFromEnrichment(enrichment),
       };
 
@@ -1140,6 +1158,7 @@ export class InferenceRegistryService {
           ? catalogProvider.name
           : undefined,
       ),
+      creatorSlug: providerPrefixFromInferenceId(inferenceId).toLowerCase(),
       ...listFieldsFromEnrichment(enrichment),
       enrichment,
       inferenceRaw: jsonPlain(doc) as Record<string, unknown>,

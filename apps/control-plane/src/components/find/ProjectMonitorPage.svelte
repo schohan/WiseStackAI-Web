@@ -6,6 +6,7 @@
 	import DriftWatchPanel from "./DriftWatchPanel.svelte";
 	import { FIND_ROUTES, type Project, type ProjectBenchmark } from "../../lib/find";
 	import { fetchProject } from "../../lib/find/project-api";
+	import { isCurrentApproval } from "../../lib/find/approval-scope";
 	import { buildProjectStages } from "../../lib/find/project-stages";
 	import {
 		approvedModelModelLabel,
@@ -36,7 +37,8 @@
 		buildProjectStages(projectId, { quickCompare: showQuickCompare, benchmarks: showBenchmarks }, benchmarks, quickCompares)
 			.find((item) => item.id === "monitor"),
 	);
-	const approved = $derived(benchmarks.filter((benchmark) => !benchmark.archivedAt && benchmark.approvedModel));
+	// Only current approvals: a replaced one's watch has moved to the approval that replaced it.
+	const approved = $derived(benchmarks.filter((benchmark) => !benchmark.archivedAt && isCurrentApproval(benchmark.approvedModel)));
 
 	async function load() {
 		loading = true;

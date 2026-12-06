@@ -14,8 +14,6 @@ export interface CompliancePolicyDocument {
   frameworks: ComplianceFramework[];
   allowedRegions: string[];
   deniedRegions: string[];
-  allowedProviders: string[];
-  deniedProviders: string[];
   unknownBehavior: "manual_review";
   status: "active" | "inactive";
   createdBy: ObjectId;
@@ -30,8 +28,6 @@ export interface CompliancePolicyInput {
   frameworks?: ComplianceFramework[];
   allowedRegions?: string[];
   deniedRegions?: string[];
-  allowedProviders?: string[];
-  deniedProviders?: string[];
   status?: "active" | "inactive";
 }
 

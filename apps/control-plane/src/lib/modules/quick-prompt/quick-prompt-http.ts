@@ -1,3 +1,4 @@
+import { modelRefusal } from "../model-access/model-refusal";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { InsufficientCreditsError } from "../../features/billing/workflows/accounts/billing.schema";
@@ -17,6 +18,8 @@ import { QuickPromptService } from "./quick-prompt.service";
 export { jsonResponse, parseObjectId, withQuickCompareAuth };
 
 export function quickPromptErrorResponse(err: unknown): Response {
+  const refusal = modelRefusal(err);
+  if (refusal) return jsonResponse(refusal, 400);
   if (err instanceof QuickPromptNotFoundError || err instanceof PromptNotFoundError) {
     return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
   }

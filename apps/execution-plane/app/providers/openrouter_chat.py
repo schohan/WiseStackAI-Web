@@ -198,6 +198,14 @@ def _token_count_from_payload(payload: Any) -> int:
     return 0
 
 
+def openrouter_provider_routing(hosting_only: list[str] | None) -> dict[str, Any] | None:
+    """OpenRouter provider routing for an org hosting list: only those hosts, never a fallback."""
+    hosts = [host for host in (hosting_only or []) if isinstance(host, str) and host.strip()]
+    if not hosts:
+        return None
+    return {"only": hosts, "allow_fallbacks": False}
+
+
 ChatTransport = Callable[[str, dict[str, Any], dict[str, str], float], Awaitable[httpx.Response]]
 
 
@@ -227,8 +235,13 @@ async def chat_completion(
     max_tokens: int | None = None,
     modalities: list[str] | None = None,
     attachments: list[dict[str, Any]] | None = None,
+    hosting_only: list[str] | None = None,
 ) -> ChatCompletionResult:
-    """`attachments` are OpenAI-style content parts (images, files) sent after the prompt."""
+    """`attachments` are OpenAI-style content parts (images, files) sent after the prompt.
+
+    `hosting_only` pins an OpenRouter request to those hosts with fallbacks off. It is ignored for
+    Anthropic and other direct adapters, which have one host.
+    """
     if not allow_plain_model_id and not anthropic and not is_openrouter_model_id(model):
         raise OpenRouterChatError("Model id is not an OpenRouter id")
     key = api_key if api_key is not None else (settings.openrouter_api_key or "")
@@ -278,6 +291,9 @@ async def chat_completion(
             body["max_tokens"] = max_tokens
         if modalities:
             body["modalities"] = modalities
+        routing = openrouter_provider_routing(hosting_only)
+        if routing and not allow_plain_model_id:
+            body["provider"] = routing
     timeout_s = max(1.0, settings.openrouter_timeout_ms / 1000)
     send = transport or _default_transport
     started = asyncio.get_running_loop().time()

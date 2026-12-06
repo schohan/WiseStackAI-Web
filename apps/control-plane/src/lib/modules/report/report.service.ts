@@ -126,8 +126,6 @@ function serializePolicy(policy: CompliancePolicyDocument): Record<string, unkno
     frameworks: policy.frameworks,
     allowedRegions: policy.allowedRegions,
     deniedRegions: policy.deniedRegions,
-    allowedProviders: policy.allowedProviders,
-    deniedProviders: policy.deniedProviders,
     status: policy.status,
     updatedAt: policy.updatedAt,
   };

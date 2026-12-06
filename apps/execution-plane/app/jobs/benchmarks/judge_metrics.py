@@ -126,6 +126,7 @@ class InferenceJudge:
             provider_slug=judge.get("provider_slug")
             if isinstance(judge.get("provider_slug"), str)
             else None,
+            hosting_only=[host for host in judge.get("hosting_only") or [] if isinstance(host, str)] or None,
         )
         raw_temperature = judge.get("temperature")
         self._temperature = (
@@ -150,6 +151,7 @@ class InferenceJudge:
             context=None,
             display_name=self._model.display_name,
             temperature=self._temperature,
+            hosting_only=self._model.hosting_only,
         )
         return JudgeCompletion(
             text=response.text, token_count=int(getattr(response, "token_count", 0) or 0)

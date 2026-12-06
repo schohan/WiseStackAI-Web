@@ -2,6 +2,7 @@ import { recordedWinner } from "../quick-compare-runs";
 import type { QuickCompareRecord } from "../quick-compare-api";
 import { FIND_ROUTES } from "./routes";
 import { scenarioLabel } from "./scenario-label";
+import { isCurrentApproval, scenarioKey } from "./approval-scope";
 import type { ProjectBenchmark } from "./types";
 import {
 	benchmarkStatusClass,
@@ -250,7 +251,7 @@ export function filterProjectWorkItems(
 export interface ProjectScenarioGroup {
 	scenarioId: string | null;
 	label: string;
-	/** The newest approved model among this scenario's benchmarks. */
+	/** The scenario's current approval (one per project and scenario). */
 	approved: { modelName: string; tierLabel: string; benchmarkId: string } | null;
 	items: ProjectHomeActivity[];
 }
@@ -275,17 +276,52 @@ export function groupProjectWorkByScenario(
 	}
 	for (const group of groups.values()) {
 		const latest = benchmarks
-			.filter((benchmark) => (benchmark.scenarioId ?? null) === group.scenarioId && benchmark.approvedModel && benchmark.status !== "archived")
+			.filter((benchmark) => (benchmark.scenarioId || null) === group.scenarioId && isCurrentApproval(benchmark.approvedModel) && benchmark.status !== "archived")
 			.sort((a, b) => timeValue(b.approvedModel!.acceptedAt) - timeValue(a.approvedModel!.acceptedAt))[0];
 		if (latest?.approvedModel) {
 			group.approved = {
-				modelName: approvedModelModelLabel(latest) ?? latest.approvedModel.modelId,
+				modelName: latest.approvedModel.withoutBenchmark?.modelName || approvedModelModelLabel(latest) || latest.approvedModel.modelId,
 				tierLabel: approvedModelTierLabel(latest.approvedModel.tier),
 				benchmarkId: latest._id,
 			};
 		}
 	}
 	return [...groups.values()];
+}
+
+export interface ScenarioApprovals {
+	scenarioId: string | null;
+	label: string;
+	/** The approval that stands for this scenario, if any. */
+	current: ProjectBenchmark | null;
+	/** Approvals a later one replaced, newest first. */
+	replaced: ProjectBenchmark[];
+}
+
+/**
+ * Approvals grouped by scenario: one current approval each, then the ones it replaced. Scenarios
+ * are ordered by their newest approval. Archived records are left out.
+ */
+export function groupApprovalsByScenario(benchmarks: ProjectBenchmark[]): ScenarioApprovals[] {
+	const groups = new Map<string, ScenarioApprovals>();
+	const approved = benchmarks
+		.filter((benchmark) => benchmark.approvedModel && benchmark.status !== "archived")
+		.sort((a, b) => approvalTime(b) - approvalTime(a));
+	for (const benchmark of approved) {
+		const key = scenarioKey(benchmark.scenarioId);
+		let group = groups.get(key);
+		if (!group) {
+			group = { scenarioId: benchmark.scenarioId || null, label: scenarioLabel(benchmark.scenarioId), current: null, replaced: [] };
+			groups.set(key, group);
+		}
+		if (isCurrentApproval(benchmark.approvedModel) && !group.current) group.current = benchmark;
+		else group.replaced.push(benchmark);
+	}
+	return [...groups.values()];
+}
+
+function approvalTime(benchmark: ProjectBenchmark): number {
+	return timeValue(benchmark.approvedModel?.acceptedAt ?? "");
 }
 
 /** In-progress work, then the latest settled matches and benchmarks. */

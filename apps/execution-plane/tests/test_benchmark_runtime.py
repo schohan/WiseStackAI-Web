@@ -115,6 +115,34 @@ async def test_routing_summary_keeps_failed_calls_in_the_denominator() -> None:
     }
 
 
+@pytest.mark.asyncio
+async def test_results_keep_the_served_host_and_real_cost_and_models_carry_the_hosting_list() -> None:
+    seen_hosts: list[list[str] | None] = []
+
+    class HostedInference:
+        async def infer(self, *, record, model, run_index):
+            del record, run_index
+            seen_hosts.append(model.hosting_only)
+            return InferenceResponse(text="answer one", tool_calls=[], latency_ms=5, token_count=4, cost=0.0003,
+                                     cost_from_provider=True, provider="Amazon Bedrock", generation_id="gen-1",
+                                     served_model="acme/alpha")
+
+    payload = _runtime_payload(
+        model_ids=["model_a"],
+        models=[{"model_id": "model_a", "display_name": "Model A", "provider_id": "openai", "hosting_only": ["amazon-bedrock"]}],
+    )
+    registry = JobRegistry()
+    entry = registry.register(run_id=payload.run_id, status="queued", started_at=datetime.now(UTC), scenario_name="runtime")
+    stored = await BenchmarkRuntime(payload=payload, registry=registry, abort_event=entry.abort_event,
+                                     max_concurrent_records=2, inference=HostedInference()).run()
+    assert stored is not None
+    assert seen_hosts == [["amazon-bedrock"], ["amazon-bedrock"]]
+    meta = stored.results[0].metadata
+    assert (meta["provider"], meta["provider_cost_usd"], meta["generation_id"], meta["served_model"]) == (
+        "Amazon Bedrock", 0.0003, "gen-1", "acme/alpha",
+    )
+
+
 class _CountingInference:
     def __init__(self) -> None:
         self.calls = 0

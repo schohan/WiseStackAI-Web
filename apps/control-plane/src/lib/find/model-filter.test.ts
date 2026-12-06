@@ -44,9 +44,10 @@ describe("filterModels", () => {
 	});
 
 	it("layer 1 hides models the org has not approved", () => {
-		const result = filterModels(models, { ...base, orgAllows: (model) => model.creator !== "deepseek" });
+		const result = filterModels(models, { ...base, orgGap: (model) => (model.creator === "deepseek" ? "creator" : null) });
 		expect(ids(result.allowed)).not.toContain("chat-denied");
 		expect(result.hiddenByOrg).toBe(1);
+		expect(result.hiddenByOrgList).toEqual({ creator: 1, host: 0 });
 	});
 
 	it("layer 2 hides models that miss the project's compliance requirements", () => {
@@ -67,11 +68,11 @@ describe("filterModels", () => {
 	it("applies all three layers together, counting each model once at the first layer that hides it", () => {
 		const result = filterModels(models, {
 			...base,
-			orgAllows: (model) => model.creator !== "deepseek",
+			orgGap: (model) => (model.creator === "deepseek" ? "host" : null),
 			compliance: { hipaa: true },
 			scenarioTasks: chatTasks,
 		});
 		expect(ids(result.visible)).toEqual(["chat-hipaa"]);
-		expect(result).toMatchObject({ hiddenByOrg: 1, hiddenByProject: 1, outsideScenario: 1 });
+		expect(result).toMatchObject({ hiddenByOrg: 1, hiddenByOrgList: { creator: 0, host: 1 }, hiddenByProject: 1, outsideScenario: 1 });
 	});
 });
