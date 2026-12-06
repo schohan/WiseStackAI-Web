@@ -65,7 +65,7 @@ describe("buildProjectStages", () => {
 		const unpinned = byId(buildProjectStages("ws1", full, [], [], { hasPinnedPrompt: false }));
 		expect(unpinned.shortlist).toMatchObject({
 			state: "locked",
-			reason: "Pin a prompt first.",
+			reason: "Set a default prompt first.",
 			unlock: { href: "/app/projects/ws1/prompt" },
 		});
 		expect(unpinned.prompt.done).toBe(false);

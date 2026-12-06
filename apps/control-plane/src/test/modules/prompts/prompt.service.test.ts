@@ -235,7 +235,7 @@ describe("PromptTemplateService", () => {
     await expect(svc.getVersion(id, 9, actor(creatorId))).rejects.toBeInstanceOf(PromptVersionNotFoundError);
   });
 
-  it("blocks deleting a pinned prompt and lists the projects that pin it", async () => {
+  it("blocks deleting a default prompt and lists the projects that use it", async () => {
     const svc = service();
     const created = await svc.create(inProject(projectId, "Pinned", "Hello"), actor(creatorId));
     const id = new ObjectId(created.id);
@@ -245,9 +245,28 @@ describe("PromptTemplateService", () => {
     );
 
     expect(await svc.pinnedBy(id, actor(creatorId))).toEqual([{ id: projectId.toString(), name: "Receipts", version: 1 }]);
-    await expect(svc.delete(id, actor(creatorId))).rejects.toBeInstanceOf(PromptPinnedError);
+    await expect(svc.delete(id, actor(creatorId))).rejects.toThrow("This prompt can't be deleted: it is the project's default prompt.");
 
     await db.collection("projects").updateOne({ _id: projectId }, { $unset: { pinnedPrompt: "" } });
+    await expect(svc.delete(id, actor(creatorId))).resolves.toBeUndefined();
+  });
+
+  it("blocks deleting a prompt that a live benchmark sends, but not one only past runs sent", async () => {
+    const svc = service();
+    const created = await svc.create(inProject(projectId, "In use", "Hello"), actor(creatorId));
+    const id = new ObjectId(created.id);
+    const promptChoice = { templateId: created.id, version: 1 };
+    const benchmark = new ObjectId();
+    await db.collection("benchmarks").insertMany([
+      { _id: benchmark, organizationId: orgId, projectId, kind: "definition", status: "active", promptChoice },
+      { organizationId: orgId, projectId, kind: "run", status: "completed", promptChoice },
+    ]);
+
+    const blocked = svc.delete(id, actor(creatorId));
+    await expect(blocked).rejects.toBeInstanceOf(PromptPinnedError);
+    await expect(blocked).rejects.toThrow("This prompt can't be deleted: a benchmark uses it.");
+
+    await db.collection("benchmarks").updateOne({ _id: benchmark }, { $set: { status: "archived" } });
     await expect(svc.delete(id, actor(creatorId))).resolves.toBeUndefined();
   });
 

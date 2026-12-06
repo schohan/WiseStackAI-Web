@@ -57,6 +57,7 @@ import {
 import { benchmarkTrace } from "./benchmark-trace";
 import { findApprovalsToReplace, supersedePreviousApprovals } from "./approval-supersede";
 import { isSupersededApproval } from "../../../../find/approval-scope";
+import { BenchmarkPromptChoiceError } from "./prompt-choice";
 import {
   BenchmarkBackendClient,
   BenchmarkBackendError,
@@ -74,6 +75,7 @@ import { DriftRepository } from "../../../drift/workflows/watch/drift.repository
 import { BenchmarkRepository } from "./benchmark.repository";
 import {
   type BenchmarkDocument,
+  type BenchmarkPromptChoice,
   type BenchmarkPromptSnapshot,
   type BenchmarkResultDocument,
   type BenchmarkResultFilters,
@@ -280,6 +282,7 @@ export class BenchmarkService {
       await this.validateModelsExist(input.modelIds);
     }
 
+    input.promptChoice = await this.initialPromptChoice(input.projectId, input.promptChoice);
     const benchmark = await this.repo.create(input, ctx.actorId);
 
     await this.auditRepo.log(
@@ -891,6 +894,9 @@ export class BenchmarkService {
     }
     const candidateIds = input.shortlistedModelIds ?? input.modelIds;
     if (candidateIds?.length) await this.validateModelsExist(candidateIds);
+    if (input.promptChoice !== undefined) {
+      input.promptChoice = await this.checkPromptChoice(before.projectId, input.promptChoice);
+    }
     if (input.datasetId) {
       const dataset = await this.datasetRepo.findById(new ObjectId(input.datasetId));
       if (!dataset) throw new DatasetNotFoundError(input.datasetId);
@@ -1566,10 +1572,14 @@ export class BenchmarkService {
       ctx,
     });
 
-    const promptSnapshot = await this.resolvePromptSnapshot(
-      { projectId: project._id, status: "active" } as BenchmarkDocument,
-      undefined,
-    );
+    // The decision rests on the prompt the Quick Compare actually sent. Edited text isn't a saved
+    // version, so it records none.
+    const promptSnapshot = match.promptTemplateId && !match.promptTemplateEdited
+      ? await this.promptSnapshotFor({
+          templateId: match.promptTemplateId.toString(),
+          version: match.promptTemplateVersion ?? 1,
+        })
+      : null;
     const record = decisionRecord({
       id,
       organizationId: this.orgId,
@@ -3275,35 +3285,69 @@ export class BenchmarkService {
   }
 
   /**
-   * Prompt version a run sends. A drift re-run keeps the approved version; any other run uses the
-   * project pin. Null when nothing applies, which keeps the pre-pin behaviour.
+   * Prompt version a run sends. A drift re-run keeps the approved version; any other run sends the
+   * benchmark's chosen prompt. Null when the benchmark has none.
    */
   private async resolvePromptSnapshot(
     source: BenchmarkDocument,
     trigger: BenchmarkDocument["runTrigger"],
   ): Promise<BenchmarkPromptSnapshot | null> {
-    const prompts = new PromptTemplateService(this.db, this.orgId);
-    let target: { templateId: string; version: number } | undefined;
-    if (trigger === "drift") {
-      const definition = source.kind === "run" && source.definitionId
-        ? await this.repo.findById(source.definitionId)
-        : source;
-      target = definition?.approvedModel?.prompt;
-    }
-    if (!target && source.projectId) {
-      const pin = (await new ProjectRepository(this.db, this.orgId).findById(source.projectId))?.pinnedPrompt;
-      if (pin) target = { templateId: pin.templateId.toString(), version: pin.version };
-    }
-    if (!target || !ObjectId.isValid(target.templateId)) return null;
-    const version = await prompts.findVersionForRun(new ObjectId(target.templateId), target.version);
-    if (!version) {
+    const definition = source.kind === "run" && source.definitionId
+      ? await this.repo.findById(source.definitionId)
+      : source;
+    const approved = trigger === "drift" ? definition?.approvedModel?.prompt : undefined;
+    const target = approved ?? definition?.promptChoice ?? null;
+    if (!target) return null;
+    const snapshot = await this.promptSnapshotFor(target);
+    if (!snapshot) {
       throw new BenchmarkInvalidStateError(
         source.status,
         "run",
-        "The project's pinned prompt was deleted or its version is gone. Pin a prompt on the Prompt stage and try again.",
+        approved
+          ? "The prompt version this model was approved on was deleted. Approve the model again on a current prompt."
+          : "This benchmark's prompt was deleted or its version is gone. Pick another prompt on the benchmark and try again.",
       );
     }
-    return { templateId: version.templateId, version: version.version, name: version.name, body: version.body };
+    return snapshot;
+  }
+
+  /** The prompt text to send for a choice, or null when the prompt or its version no longer exists. */
+  private async promptSnapshotFor(choice: BenchmarkPromptChoice): Promise<BenchmarkPromptSnapshot | null> {
+    if (!ObjectId.isValid(choice.templateId)) return null;
+    const version = await new PromptTemplateService(this.db, this.orgId).findVersionForRun(
+      new ObjectId(choice.templateId),
+      choice.version,
+    );
+    return version ? { templateId: version.templateId, version: version.version, name: version.name, body: version.body } : null;
+  }
+
+  /** A new benchmark's prompt: the one asked for, else the project's default prompt, else none. */
+  private async initialPromptChoice(
+    projectId: string | undefined,
+    requested: BenchmarkPromptChoice | null | undefined,
+  ): Promise<BenchmarkPromptChoice | null> {
+    const project = projectId && ObjectId.isValid(projectId) ? new ObjectId(projectId) : undefined;
+    if (requested !== undefined) return this.checkPromptChoice(project, requested);
+    if (!project) return null;
+    const pin = (await new ProjectRepository(this.db, this.orgId).findById(project))?.pinnedPrompt;
+    if (!pin) return null;
+    // A default whose version is gone starts the benchmark with no prompt rather than failing.
+    return this.checkPromptChoice(project, { templateId: pin.templateId.toString(), version: pin.version }).catch(() => null);
+  }
+
+  /** The choice, when it names an existing version of a prompt in the benchmark's own project. */
+  private async checkPromptChoice(
+    projectId: ObjectId | undefined,
+    choice: BenchmarkPromptChoice | null,
+  ): Promise<BenchmarkPromptChoice | null> {
+    if (choice === null) return null;
+    const version = ObjectId.isValid(choice.templateId)
+      ? await new PromptTemplateService(this.db, this.orgId).findVersionForRun(new ObjectId(choice.templateId), choice.version)
+      : null;
+    if (!version || !projectId || version.projectId !== projectId.toString()) {
+      throw new BenchmarkPromptChoiceError("Pick a prompt version from this project.");
+    }
+    return { templateId: version.templateId, version: version.version };
   }
 
   /**

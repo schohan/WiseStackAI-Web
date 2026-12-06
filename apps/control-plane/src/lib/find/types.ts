@@ -208,6 +208,8 @@ export interface ProjectBenchmark {
 	};
 	/** Latest model decision submitted for approval. */
 	recommendation?: ProjectRecommendation;
+	/** Prompt every run of this benchmark sends. Null = no prompt; absent on records from before the choice existed. */
+	promptChoice?: { templateId: string; version: number } | null;
 	driftWatch?: ProjectDriftWatch;
 	canonicalDataset?: ProjectCanonicalDataset;
 	triggeredByDriftAlertId?: string;

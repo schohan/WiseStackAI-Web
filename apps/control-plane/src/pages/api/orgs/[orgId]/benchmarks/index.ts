@@ -20,6 +20,7 @@ import {
   type BenchmarkSourceMatch,
   type BenchmarkStatus,
 } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
+import { BenchmarkPromptChoiceError, readPromptChoice } from "../../../../../lib/features/benchmarks/workflows/runs/prompt-choice";
 
 export const prerender = false;
 
@@ -293,9 +294,15 @@ export async function POST({
     }
 
 
+    const promptChoice = readPromptChoice(body.promptChoice);
+    if (promptChoice === "invalid") {
+      return jsonResponse({ error: "promptChoice must be { templateId, version } or null.", code: "VALIDATION_ERROR" }, 400);
+    }
+
     const benchmark = await service.createBenchmark(
       {
         teamId: teamIdResult.toString(),
+        promptChoice,
         name: (body.name as string).trim(),
         description:
           body.description && typeof body.description === "string"
@@ -380,7 +387,7 @@ export async function POST({
         403,
       );
     }
-    if (err instanceof BenchmarkScenarioNotFoundError) {
+    if (err instanceof BenchmarkScenarioNotFoundError || err instanceof BenchmarkPromptChoiceError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
     return jsonResponse(

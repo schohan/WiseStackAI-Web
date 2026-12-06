@@ -56,7 +56,7 @@
 		try {
 			pinned = await getPromptVersion(orgId, ws.pinnedPrompt.templateId, ws.pinnedPrompt.version);
 		} catch (err) {
-			pinnedError = err instanceof Error ? err.message : "The pinned prompt can't be loaded.";
+			pinnedError = err instanceof Error ? err.message : "The default prompt can't be loaded.";
 		}
 	}
 
@@ -96,14 +96,14 @@
 			if (project) project = { ...project, pinnedPrompt };
 			await loadPinned(project);
 		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not pin the prompt";
+			actionError = err instanceof Error ? err.message : "Could not set the default prompt";
 		} finally {
 			busy = false;
 		}
 	}
 
 	async function unpin() {
-		if (busy || !confirm("Unpin this prompt? New Quick Compares and benchmark runs won't use a project prompt until you pin one.")) {
+		if (busy || !confirm("Clear the default prompt? New benchmarks and Quick Compares will start without a prompt. Existing benchmarks keep theirs.")) {
 			return;
 		}
 		busy = true;
@@ -113,7 +113,7 @@
 			if (project) project = { ...project, pinnedPrompt: undefined };
 			pinned = null;
 		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not unpin the prompt";
+			actionError = err instanceof Error ? err.message : "Could not clear the default prompt";
 		} finally {
 			busy = false;
 		}
@@ -161,8 +161,9 @@
 			<div>
 				<h2 id="prompt-stage-title" class="text-base font-semibold text-slate-900 dark:text-white">Prompt</h2>
 				<p class="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-					Pin the prompt your app will send. Every Quick Compare and benchmark run in this project uses the pinned
-					version, and an approval records it, so what you approve is what ships.
+					Set the prompt your app will send as the project's default. New benchmarks and Quick Compares start with
+					it; each one can pick another prompt or version. An approval records the version it was tested on, so what
+					you approve is what ships.
 				</p>
 			</div>
 
@@ -184,11 +185,11 @@
 			{:else}
 				<section aria-labelledby="pinned-prompt-title" class="card p-4">
 					<div class="flex flex-wrap items-start justify-between gap-3">
-						<h3 id="pinned-prompt-title" class="text-sm font-semibold text-slate-900 dark:text-white">Pinned prompt</h3>
+						<h3 id="pinned-prompt-title" class="text-sm font-semibold text-slate-900 dark:text-white">Default prompt</h3>
 						{#if pinned && canPinPrompt}
 							<div class="flex flex-wrap gap-2">
 								<a href={promptHref(pinned.templateId)} class="btn btn--ghost text-sm">Edit prompt</a>
-								<button type="button" class="btn btn--ghost text-sm" disabled={busy} onclick={unpin}>Unpin</button>
+								<button type="button" class="btn btn--ghost text-sm" disabled={busy} onclick={unpin}>Clear default</button>
 							</div>
 						{/if}
 					</div>
@@ -196,7 +197,7 @@
 						<p role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300">{pinnedError}</p>
 					{:else if !pinned}
 						<p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
-							No prompt pinned yet. Pin one below, or create one with <strong>New prompt</strong>.
+							No default prompt yet. Set one below, or create one with <strong>New prompt</strong>.
 						</p>
 					{:else}
 						<p class="mt-2 text-sm font-medium text-slate-900 dark:text-white">
@@ -205,7 +206,7 @@
 						</p>
 						{#if pinned.currentVersion > pinned.version}
 							<div class="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-								<span>Version {pinned.currentVersion} of this prompt exists. Runs here still use v{pinned.version}.</span>
+								<span>Version {pinned.currentVersion} of this prompt exists. New benchmarks and Quick Compares still start with v{pinned.version}.</span>
 								{#if canPinPrompt}
 									<button
 										type="button"
@@ -215,10 +216,10 @@
 											pin(
 												pinned!.templateId,
 												pinned!.currentVersion,
-												`Move the pin to v${pinned!.currentVersion}? New runs will use it. Results from v${pinned!.version} stay labelled with that version.`,
+												`Make v${pinned!.currentVersion} the default? New benchmarks and Quick Compares will start with it. Existing benchmarks keep their version.`,
 											)}
 									>
-										Move pin to v{pinned.currentVersion}
+										Make v{pinned.currentVersion} the default
 									</button>
 								{/if}
 							</div>
@@ -239,7 +240,7 @@
 					<div class="rounded-xl border border-dashed border-slate-300 px-6 py-8 text-center dark:border-gray-700">
 						<p class="text-sm font-medium text-slate-900 dark:text-white">No prompts in this project yet</p>
 						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-							Write the prompt your app will send, then pin it so runs use it.
+							Write the prompt your app will send, then set it as the default.
 						</p>
 						{#if canCreatePrompts}
 							<a href={FIND_ROUTES.promptNew(projectId)} class="btn btn--secondary mt-4 text-sm">New prompt</a>
@@ -260,7 +261,7 @@
 									<span class="block text-xs text-slate-500 dark:text-slate-400">Updated {formatProjectHomeDate(prompt.updatedAt)}</span>
 								</a>
 								{#if isPinned(prompt)}
-									<span class="badge badge--success shrink-0">Pinned v{project?.pinnedPrompt?.version}</span>
+									<span class="badge badge--success shrink-0">Default v{project?.pinnedPrompt?.version}</span>
 								{:else if canPinPrompt}
 									<button
 										type="button"
@@ -270,10 +271,10 @@
 											pin(
 												prompt.id,
 												prompt.version,
-												project?.pinnedPrompt ? `Pin "${prompt.name}" instead? New runs will use it.` : undefined,
+												project?.pinnedPrompt ? `Make "${prompt.name}" the default instead? New benchmarks and Quick Compares will start with it.` : undefined,
 											)}
 									>
-										Pin
+										Set as default
 									</button>
 								{/if}
 							</li>

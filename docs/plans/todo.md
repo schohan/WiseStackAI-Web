@@ -331,6 +331,69 @@ Status: built 2026-12-04. Decisions 1–4 confirmed as recommended.
   - a drift scan producing an alert with a scenario (covered by the type and the title test only).
   - Self-approval stayed off in org 2; a member proposed and the admin approved instead.
 
+## Phase 5 build steps: prompt chosen per benchmark (rec. 4, deferred in phase 2)
+
+Status: built 2026-12-06, not committed. Decisions 1–4 approved as recommended.
+
+### Facts checked (2026-12-06)
+- **Quick Compare already chooses per run.** The wizard has a prompt select (`QuickComparePromptSelect`) and starts from the project pin. The record stores `promptTemplateId`, `promptTemplateVersion`, `promptTemplateEdited` and `promptVariables`, and `resolveForRun` checks the prompt belongs to the project. Nothing to build there except the default.
+- **Benchmarks don't choose.** The wizard has no prompt step. At run time `resolvePromptSnapshot` takes the project pin (`project.pinnedPrompt`), except drift re-runs, which keep `approvedModel.prompt`. Each run stores `promptSnapshot` (template, version, name and body), so results already say which version ran.
+- **Decisions made without a benchmark** take the project pin as their prompt (`proposeWithoutBenchmark` → `resolvePromptSnapshot`), not the prompt the Quick Compare actually used.
+- **Other readers of the pin:**
+  - the stage bar (`hasPinnedPrompt` marks the Prompt stage done);
+  - the Decide page's "approved on prompt vN; the project now pins vM" warning;
+  - the benchmark detail page's "(pin is now vN)" note;
+  - the prompt delete guard and "pinned by" list (`prompt.service.ts`);
+  - `PUT …/prompt-pin` and the Prompt stage page.
+
+### Decisions (approved)
+1. **The pin becomes the project's default prompt.** It pre-fills new benchmarks and Quick Compares, and nothing reads it at run time. It is renamed "Default prompt" in the UI; the API and field names stay. *Recommended:* it keeps the Prompt stage meaningful and changes the least. The alternative is to remove the pin entirely and have the Prompt stage just list prompts.
+2. **The choice lives on the benchmark definition** as `promptChoice: { templateId, version } | null`, where null means no prompt (dataset inputs sent as they are, as today with no pin). Every run of that definition uses it. Drift re-runs keep the approved version, as today.
+3. **A newer version doesn't switch over by itself.** When the chosen prompt has a newer version, the benchmark page says "v4 is available" with a "Use v4" button that updates the choice. *Recommended*, so results stay comparable across runs.
+4. **Existing benchmarks:** a migration copies the project pin into `promptChoice` on every non-archived definition that lacks one. Then the fallback to the pin is removed.
+
+### 5a. Server
+- [x] `BenchmarkDocument.promptChoice` on definitions, in the create/update input and API, validated like `resolveForRun`: the prompt belongs to the same project and the version exists. It can change after runs exist, since each run's `promptSnapshot` records what that run used.
+- [x] `resolvePromptSnapshot`: drift → approved version; otherwise → `definition.promptChoice`; otherwise none. Remove the project-pin fallback. The error message names the benchmark's prompt, not the pin.
+- [x] A new benchmark is created with `promptChoice` = the project default (decision 1), unless the request gives one (including null).
+- [x] `proposeWithoutBenchmark` takes the Quick Compare's `promptTemplateId` and `promptTemplateVersion` as the decision's prompt, and none when the Quick Compare had no template.
+- [x] Prompt delete guard and "used by" list: count projects that default to the prompt **and** non-archived definitions that choose it.
+- [x] Migration 041 (decision 4).
+
+### 5b. Benchmark wizard and pages
+- [x] Run step: a "Prompt" field before metrics. It lists the project's prompts with their versions (reusing `QuickComparePromptSelect` or its list API), has a "No prompt" option, and starts on the project default. It shows the prompt body read-only.
+- [x] Check against the dataset as the run does (`assertPromptFitsSamples`), so a prompt whose slots the dataset can't fill is flagged in the wizard, not at run time.
+- [x] Benchmark detail page:
+  - show the chosen prompt and version;
+  - offer "vN is available · Use vN" (decision 3);
+  - the run list keeps showing each run's own version;
+  - replace "(pin is now vN)" with "(the benchmark now uses vN)".
+- [x] Decide page: compare the approved version with the benchmark's choice, not the project default ("Approved on v2; this benchmark now uses v3. Re-run it and approve again to ship v3.").
+
+### 5c. Project default
+- [x] Prompt stage and copy: "Pin" → "Set as default", "Pinned vN" → "Default vN". Explain: "New benchmarks and Quick Compares start with it. Each one can pick another."
+- [x] The stage bar still treats a default as "Prompt done"; a project whose benchmarks choose prompts without a default also counts as done.
+- [x] The Quick Compare wizard keeps starting from the default (no change beyond copy).
+
+### Verify
+- Unit: `resolvePromptSnapshot` order (drift, choice, none); the migration copying the pin; the delete guard counting definitions; a decision without a benchmark taking the Quick Compare's version.
+- Mongo service: two benchmarks in one project with different prompts run with their own snapshots; changing the project default doesn't change a benchmark's next run; a prompt from another project is refused.
+- Browser: create two benchmarks with different prompts and check the run step, the detail page and the run snapshot. Publish a new prompt version and use "Use vN". Change the default and confirm existing benchmarks keep their choice. Check that a decision without a benchmark shows the Quick Compare's prompt version.
+
+### Out of scope
+- Prompt variables per benchmark (benchmarks fill slots from dataset inputs, as today).
+- Comparing two prompts in one benchmark run (prompt A/B testing).
+- Copying prompts between projects.
+
+### Review (2026-12-06)
+- **Server.** `promptChoice` on definitions (schema, repository, create/update API with `readPromptChoice`, 400 on a bad or foreign choice). New benchmarks start from the project default unless the request names one. `resolvePromptSnapshot` is drift → approved version, else the benchmark's choice, else none; the pin fallback is gone. Copies keep the source's prompt (a copied run uses the version that run sent). Decisions without a benchmark record the Quick Compare's own version, or none when its text was edited.
+- **Delete guard.** `PromptPinnedError` counts project defaults and live (non-run, non-archived) benchmarks; past runs don't block, since each keeps its own copy of the text.
+- **Migration 041** gave existing non-archived definitions their project's pin. Applied to the dev DB; the one QA draft in org2 got `QA refund prompt v1`.
+- **UI.** `BenchmarkPromptPicker` in the wizard (prompt, version, body, missing-slot warning that blocks the run). Benchmark page: Prompt row, "vN is available · Use vN", and runs labelled "(the benchmark now uses vN)". Decide page compares the approval with the benchmark's choice. "Pin" copy became "default prompt" on the Prompt stage, prompt page panel, Quick Compare wizard, stage bar and checklist; a benchmark with its own prompt also counts the Prompt stage done.
+- **Checks.** 1,324 tests pass (new `prompt-choice.test.ts`: parsing, default/explicit/none, foreign and missing versions refused, default change leaves benchmarks alone, drift/choice/none order, deleted-version errors, migration 041; plus delete-guard and Quick Compare version cases). tsc and astro check: 0 errors.
+- **Browser** (org2 admin, QA check project): the page showed v1 and offered "Use v2" after a temporary v2 was added; clicking it saved v2 and the page showed v2 after reload; the wizard listed the prompt as "project default" with "v2 (latest)" and flagged the dataset's missing `{{question}}` slot; the Prompt stage showed the new default wording. The temporary v2 was then removed and the draft set back to v1.
+- **Not checked in the browser:** the Decide page stale-prompt note (no approved benchmark with a prompt in the dev data), and a full benchmark run sending the chosen snapshot (covered by the service tests).
+
 ## Build order
 1. Project rename and data model (rec. 1, 4). Everything else depends on `projectId`.
 2. Scenario on benchmark and Quick Compare, and the three-layer filter (rec. 2, 3, 7).

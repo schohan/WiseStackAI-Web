@@ -87,6 +87,13 @@ function mapPromptSnapshot(raw: unknown): ProjectBenchmarkRun["promptSnapshot"] 
 	};
 }
 
+/** Null means the benchmark sends no prompt. */
+function mapPromptChoice(raw: unknown): ProjectBenchmark["promptChoice"] {
+	const choice = raw as Record<string, unknown> | null | undefined;
+	if (!choice?.templateId || typeof choice.version !== "number") return null;
+	return { templateId: String(choice.templateId), version: choice.version };
+}
+
 const PROPOSAL_STATUSES = new Set(["proposed", "approved", "rejected", "changes_requested", "withdrawn"]);
 
 export function mapRecommendation(raw: unknown): ProjectBenchmark["recommendation"] {
@@ -210,6 +217,7 @@ export function benchmarkRecordToProjectBenchmark(
 			: undefined,
 		approvedModel: mapApprovedModel(raw.approvedModel),
 		recommendation: mapRecommendation(raw.recommendation),
+		...(raw.promptChoice !== undefined ? { promptChoice: mapPromptChoice(raw.promptChoice) } : {}),
 		driftWatch: drift
 			? {
 					enabled: Boolean(drift.enabled),

@@ -223,6 +223,15 @@ export interface BenchmarkSourceMatch {
   unavailableModels?: string[];
 }
 
+/**
+ * The project prompt and version a benchmark sends. Every run of the benchmark uses it; null means
+ * no prompt (dataset inputs go as they are). A newer version is only used once someone picks it.
+ */
+export interface BenchmarkPromptChoice {
+  templateId: string;
+  version: number;
+}
+
 /** Project prompt version a run used. Text is copied so later edits never change what was tested. */
 export interface BenchmarkPromptSnapshot {
   templateId: string;
@@ -260,6 +269,8 @@ export interface BenchmarkDocument {
   /** Model shortlist before running the benchmark. */
   shortlistedModelIds?: string[];
   requirements?: BenchmarkRequirements;
+  /** Prompt every run of this benchmark sends (definitions and legacy flat benchmarks). Null = none. */
+  promptChoice?: BenchmarkPromptChoice | null;
   /** Required when status is not `draft`. */
   datasetId?: ObjectId;
   datasetVersion?: number;
@@ -306,7 +317,7 @@ export interface BenchmarkDocument {
   triggeredByDriftAlertId?: ObjectId;
   /** Models dispatched on this run. Display uses this snapshot, not a later catalog lookup. */
   modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
-  /** Pinned project prompt this run sent. Absent when no prompt was pinned. */
+  /** Project prompt this run sent. Absent when the benchmark had none. */
   promptSnapshot?: BenchmarkPromptSnapshot;
   /** Judge copied onto the run. Historical scores keep this identity. */
   judgeSnapshot?: {
@@ -404,6 +415,8 @@ export interface CreateBenchmarkInput {
   scenarioId?: string;
   requirements?: BenchmarkRequirements;
   shortlistedModelIds?: string[];
+  /** The prompt every run sends. Omit to start from the project's default prompt; null for none. */
+  promptChoice?: BenchmarkPromptChoice | null;
   /** Omit for draft benchmarks created before dataset selection. */
   datasetId?: string;
   datasetVersion?: number;
@@ -441,6 +454,8 @@ export interface UpdateBenchmarkInput {
   datasetId?: string;
   datasetVersion?: number;
   modelIds?: string[];
+  /** Null for no prompt. */
+  promptChoice?: BenchmarkPromptChoice | null;
   driftWatch?: BenchmarkDriftWatchConfig | null;
   defaultConfig?: BenchmarkConfig;
   status?: DefinitionStatus;

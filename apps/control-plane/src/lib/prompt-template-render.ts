@@ -115,5 +115,5 @@ export function missingTemplateSlots(body: string, samples: TemplateCase[]): Mis
 
 export function describeMissingSlots(missing: MissingSlot[], total: number): string {
 	const parts = missing.map(({ slot, cases }) => `{{${slot}}} (${cases} of ${total} cases)`);
-	return `The pinned prompt uses ${parts.join(", ")}, which the dataset cases don't provide. Edit the prompt or pick a dataset whose cases have these fields.`;
+	return `This benchmark's prompt uses ${parts.join(", ")}, which the dataset cases don't provide. Edit the prompt or pick a dataset whose cases have these fields.`;
 }

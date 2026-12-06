@@ -235,6 +235,8 @@ export async function updateBenchmarkDraft(
 		modelIds?: string[];
 		datasetId?: string;
 		datasetVersion?: number;
+		/** Null for no prompt. */
+		promptChoice?: { templateId: string; version: number } | null;
 		defaultConfig?: {
 			metrics: string[];
 			runsPerSample?: number;

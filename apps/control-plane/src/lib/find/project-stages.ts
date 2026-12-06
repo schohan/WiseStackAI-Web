@@ -48,16 +48,16 @@ export function buildProjectStages(
 	const monitorDone = doneById.get("approve_monitor") ?? false;
 
 	const noAccess = { state: "no-access" as const, reason: NO_ACCESS_REASON };
-	const pinned = options.hasPinnedPrompt === true;
+	const promptDone = doneById.get("prompt") ?? false;
 
-	// Shortlist runs the pinned prompt. Existing Quick Compares keep it open so earlier work stays reachable.
+	// Shortlist starts from the default prompt. Existing Quick Compares keep it open so earlier work stays reachable.
 	const shortlist: Pick<StageView, "state" | "reason" | "unlock"> = !access.quickCompare
 		? noAccess
-		: options.hasPinnedPrompt === false && !shortlistDone
+		: options.hasPinnedPrompt === false && !promptDone && !shortlistDone
 			? {
 				state: "locked",
-				reason: "Pin a prompt first.",
-				unlock: { label: "Pin a prompt", href: FIND_ROUTES.projectPrompt(projectId) },
+				reason: "Set a default prompt first.",
+				unlock: { label: "Set a default prompt", href: FIND_ROUTES.projectPrompt(projectId) },
 			}
 			: { state: "open" };
 
@@ -85,7 +85,7 @@ export function buildProjectStages(
 
 	return [
 		{ id: "overview", number: null, label: "Overview", href: FIND_ROUTES.project(projectId), state: "open", done: false },
-		{ id: "prompt", number: 1, label: "Prompt", href: FIND_ROUTES.projectPrompt(projectId), state: "open", done: pinned },
+		{ id: "prompt", number: 1, label: "Prompt", href: FIND_ROUTES.projectPrompt(projectId), state: "open", done: promptDone },
 		{
 			id: "shortlist",
 			number: 2,

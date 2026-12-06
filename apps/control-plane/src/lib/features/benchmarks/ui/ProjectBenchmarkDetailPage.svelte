@@ -22,7 +22,9 @@
 		fetchBenchmarkDefinition,
 		listBenchmarkRuns,
 		setBenchmarkArchived,
+		updateBenchmarkDraft,
 	} from "./benchmark-api";
+	import { getPromptTemplate } from "../../../prompt-template-api";
 	import { benchmarkRunRecordToProjectRun } from "./benchmark-mapper";
 	import { fetchProject } from "../../../find/project-api";
 	import type { ProjectBenchmark, ProjectBenchmarkRun } from "../../../find";
@@ -51,8 +53,6 @@
 	}: Props = $props();
 
 	let projectName = $state<string | undefined>(undefined);
-	/** Project prompt pin, to label runs that used an older version. */
-	let projectPin = $state<{ templateId: string; version: number } | null>(null);
 	let definition = $state<ProjectBenchmark | null>(null);
 	let runs = $state<ProjectBenchmarkRun[]>([]);
 	let loading = $state(true);
@@ -63,6 +63,10 @@
 	let initialHistoryLinkHandled = false;
 	let datasets = $state<Record<string, DatasetDetails>>({});
 	let catalogModelNames = $state<Record<string, string>>({});
+	/** Name and latest version of the benchmark's chosen prompt. */
+	let promptInfo = $state<{ templateId: string; name: string; latest: number } | null>(null);
+	let promptInfoError = $state(false);
+	let promptUpdating = $state(false);
 
 	interface DatasetDetails {
 		name: string;
@@ -257,6 +261,39 @@
 		return Object.fromEntries(entries.flat());
 	}
 
+	$effect(() => {
+		const templateId = definition?.promptChoice?.templateId;
+		promptInfo = null;
+		promptInfoError = false;
+		if (!templateId) return;
+		void getPromptTemplate(orgId, templateId)
+			.then((prompt) => {
+				if (definition?.promptChoice?.templateId === templateId) {
+					promptInfo = { templateId, name: prompt.name, latest: prompt.version };
+				}
+			})
+			.catch(() => {
+				promptInfoError = true;
+			});
+	});
+
+	/** Move the benchmark to the prompt's latest version; later runs send it. */
+	async function useLatestPrompt() {
+		const choice = definition?.promptChoice;
+		if (!canRun || !definition || !choice || !promptInfo || promptUpdating) return;
+		promptUpdating = true;
+		actionError = null;
+		const next = { templateId: choice.templateId, version: promptInfo.latest };
+		try {
+			await updateBenchmarkDraft(orgId, definitionId, { promptChoice: next });
+			definition = { ...definition, promptChoice: next };
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not change the prompt version";
+		} finally {
+			promptUpdating = false;
+		}
+	}
+
 	async function handleCopy() {
 		if (!canRun || actionLoading || copying) return;
 		copying = true;
@@ -433,9 +470,6 @@
 		void fetchProject(orgId, projectId)
 			.then(({ project }) => {
 				projectName = project.name;
-				projectPin = project.pinnedPrompt
-					? { templateId: project.pinnedPrompt.templateId, version: project.pinnedPrompt.version }
-					: null;
 			})
 			.catch(() => {
 				projectName = undefined;
@@ -558,6 +592,25 @@
 						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{definition.defaultConfig?.runsPerSample} attempts per example and model</dd>
 					{/if}
 				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-slate-600 dark:text-slate-400">Prompt</dt>
+					{#if definition.promptChoice}
+						<dd class="mt-1 wrap-anywhere">
+							{promptInfo?.name ?? (promptInfoError ? "Prompt unavailable" : "Prompt")}
+							<span class="text-slate-600 dark:text-slate-400"> · v{definition.promptChoice.version}</span>
+						</dd>
+						{#if promptInfo && promptInfo.latest > definition.promptChoice.version}
+							<dd class="mt-0.5 text-slate-600 dark:text-slate-400">
+								v{promptInfo.latest} is available{#if canRun && definition.status !== "archived"} ·
+									<button type="button" class="font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300" disabled={promptUpdating} onclick={useLatestPrompt}>
+										{promptUpdating ? "Switching…" : `Use v${promptInfo.latest}`}
+									</button>{/if}
+							</dd>
+						{/if}
+					{:else}
+						<dd class="mt-1 text-slate-600 dark:text-slate-400">No prompt. Dataset inputs are sent as they are.</dd>
+					{/if}
+				</div>
 			</dl>
 			{#if canRun}
 				<div class="flex flex-wrap items-center gap-x-3 border-t border-(--card-border) px-4 py-2 sm:px-5">
@@ -657,8 +710,8 @@
 										{#if runExampleCount != null} · {examplesLabel(runExampleCount)}{/if}
 										{#if runView.run.promptSnapshot}
 											· Prompt v{runView.run.promptSnapshot.version}
-											{#if projectPin && projectPin.templateId === runView.run.promptSnapshot.templateId && projectPin.version !== runView.run.promptSnapshot.version}
-												<span class="text-amber-700 dark:text-amber-300">(pin is now v{projectPin.version})</span>
+											{#if definition.promptChoice && definition.promptChoice.templateId === runView.run.promptSnapshot.templateId && definition.promptChoice.version !== runView.run.promptSnapshot.version}
+												<span class="text-amber-700 dark:text-amber-300">(the benchmark now uses v{definition.promptChoice.version})</span>
 											{/if}
 										{/if}
 									</p>

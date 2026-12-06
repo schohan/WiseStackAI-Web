@@ -511,13 +511,13 @@
 								></textarea>
 								{#if usesPin}
 									<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-										From the project's pinned prompt, {templateName} v{templateVersion}. Editing the text here records this
+										From the project's default prompt, {templateName} v{templateVersion}. Editing the text here records this
 										Quick Compare as edited.
 									</p>
 								{:else if project && !pinned}
 									<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-										This project has no pinned prompt, so this run won't be tied to a prompt version.
-										<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectPrompt(projectId)}>Pin a prompt</a>
+										This project has no default prompt, so this run won't be tied to a prompt version.
+										<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectPrompt(projectId)}>Set a default prompt</a>
 									</p>
 								{/if}
 							</div>

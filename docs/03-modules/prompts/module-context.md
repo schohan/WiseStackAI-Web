@@ -4,17 +4,17 @@
 
 ## Responsibility
 
-Each project keeps its own prompts. A prompt is a **named piece of text** used when someone tries one registry model, starts a Quick Compare, or pins the prompt a benchmark runs. It is not a run: quick prompt runs stay in `quickPrompts` and match jobs stay in `quickCompares`.
+Each project keeps its own prompts. A prompt is a **named piece of text** used when someone tries one registry model, starts a Quick Compare, or chooses the prompt a benchmark runs. It is not a run: quick prompt runs stay in `quickPrompts` and match jobs stay in `quickCompares`.
 
 **UC-1.14.** Shipped. Code lives in `apps/control-plane/src/lib/modules/prompts/`.
 
 ## What the user sees first
 
-Inside a project, the **Prompt** stage (`/app/projects/:projectId/prompt`) lists the project's prompts and the pinned one. There is no sidebar item.
+Inside a project, the **Prompt** stage (`/app/projects/:projectId/prompt`) lists the project's prompts and its default prompt, which pre-fills new benchmarks and Quick Compares. Each benchmark keeps its own choice (`promptChoice`). A prompt can't be deleted while it is a project's default or a live benchmark's choice. There is no sidebar item.
 
 Routes:
 
-- List and pin: `/app/projects/:projectId/prompt`
+- List and set the default: `/app/projects/:projectId/prompt`
 - Create: `/app/projects/:projectId/prompts/new`
 - Editor: `/app/projects/:projectId/prompts/:promptId`
 

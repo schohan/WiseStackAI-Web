@@ -133,11 +133,12 @@ export function buildProjectChecklist(
 		},
 		{
 			id: "prompt",
-			label: "Pin the prompt",
-			description: "Pick the prompt your app will send. Every run here uses it.",
-			done: options.hasPinnedPrompt === true,
+			label: "Set a default prompt",
+			description: "The prompt your app will send. New benchmarks and Quick Compares start with it; each can pick another.",
+			// A benchmark that chose its own prompt counts too: the project has one in use.
+			done: options.hasPinnedPrompt === true || realBenchmarks.some((benchmark) => Boolean(benchmark.promptChoice)),
 			href: FIND_ROUTES.projectPrompt(projectId),
-			ctaLabel: "Pin a prompt",
+			ctaLabel: "Set a default prompt",
 		},
 		{
 			id: "shortlist",

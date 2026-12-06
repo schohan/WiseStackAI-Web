@@ -95,11 +95,12 @@
 		void load();
 	});
 
-	/** The approval used a different version of the same prompt than the project now pins. */
+	/** The approval used a different prompt version than the benchmark now sends. */
 	function stalePrompt(benchmark: ProjectBenchmark): boolean {
+		if (benchmark.approvedModel?.withoutBenchmark) return false;
 		const approved = benchmark.approvedModel?.prompt;
-		const pin = project?.pinnedPrompt;
-		return Boolean(approved && pin && (approved.templateId !== pin.templateId || approved.version !== pin.version));
+		const choice = benchmark.promptChoice;
+		return Boolean(approved && choice && (approved.templateId !== choice.templateId || approved.version !== choice.version));
 	}
 
 	function modelLabel(benchmark: ProjectBenchmark, modelId?: string): string {
@@ -132,8 +133,8 @@
 		{/if}
 		{#if stalePrompt(benchmark)}
 			<p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
-				Approved on prompt v{benchmark.approvedModel?.prompt?.version}; this project now pins
-				v{project?.pinnedPrompt?.version}. Re-run the benchmark and approve again to ship the new version.
+				Approved on prompt v{benchmark.approvedModel?.prompt?.version}; this benchmark now uses
+				v{benchmark.promptChoice?.version}. Re-run it and approve again to ship v{benchmark.promptChoice?.version}.
 			</p>
 		{/if}
 	</div>

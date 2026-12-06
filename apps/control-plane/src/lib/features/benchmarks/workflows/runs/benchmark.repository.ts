@@ -219,6 +219,9 @@ export class BenchmarkRepository {
     if (input.shortlistedModelIds?.length) {
       doc.shortlistedModelIds = input.shortlistedModelIds.map(String);
     }
+    if (input.promptChoice !== undefined) {
+      doc.promptChoice = input.promptChoice;
+    }
     if (input.triggeredByDriftAlertId) {
       doc.triggeredByDriftAlertId = new ObjectId(
         input.triggeredByDriftAlertId,
@@ -261,6 +264,12 @@ export class BenchmarkRepository {
       description: source.description,
       scenarioId: source.scenarioId,
       requirements: source.requirements,
+      // A copied run sends the prompt version that run sent; a copied benchmark keeps its choice.
+      promptChoice: source.kind === "run"
+        ? source.promptSnapshot
+          ? { templateId: source.promptSnapshot.templateId, version: source.promptSnapshot.version }
+          : null
+        : source.promptChoice ?? null,
       datasetId: source.datasetId,
       datasetVersion: source.datasetVersion,
       modelIds,
@@ -469,6 +478,9 @@ export class BenchmarkRepository {
     }
     if (input.modelIds !== undefined) {
       setFields.modelIds = input.modelIds.map((mid) => new ObjectId(mid));
+    }
+    if (input.promptChoice !== undefined) {
+      setFields.promptChoice = input.promptChoice;
     }
     if (input.requirements !== undefined) {
       for (const [key, value] of Object.entries(input.requirements)) {

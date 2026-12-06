@@ -17,6 +17,7 @@ import {
 import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
 import { DatasetNotInProjectError } from "../../../../../lib/modules/projects/project.schema";
 import { normalizeCaseLimit, readRunProfile } from "../../../../../lib/features/benchmarks/workflows/runs/run-profile";
+import { BenchmarkPromptChoiceError, readPromptChoice } from "../../../../../lib/features/benchmarks/workflows/runs/prompt-choice";
 
 export const prerender = false;
 
@@ -134,6 +135,11 @@ export async function PUT({
   if (Array.isArray(body.shortlistedModelIds)) {
     input.shortlistedModelIds = body.shortlistedModelIds.map(String);
   }
+  const promptChoice = readPromptChoice(body.promptChoice);
+  if (promptChoice === "invalid") {
+    return jsonResponse({ error: "promptChoice must be { templateId, version } or null.", code: "VALIDATION_ERROR" }, 400);
+  }
+  if (promptChoice !== undefined) input.promptChoice = promptChoice;
   if (Array.isArray(body.modelIds)) {
     input.modelIds = body.modelIds.map(String);
   }
@@ -193,7 +199,7 @@ export async function PUT({
     if (err instanceof BenchmarkNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }
-    if (err instanceof BenchmarkScenarioNotFoundError || err instanceof DatasetNotInProjectError) {
+    if (err instanceof BenchmarkScenarioNotFoundError || err instanceof DatasetNotInProjectError || err instanceof BenchmarkPromptChoiceError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
     if (err instanceof BenchmarkInvalidStateError) {

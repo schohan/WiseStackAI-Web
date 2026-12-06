@@ -46,6 +46,7 @@
 
 	let projectName = $state("");
 	let projectCompliance = $state<ProjectCompliance | null>(null);
+	let projectDefaultPrompt = $state<{ templateId: string; version: number } | null>(null);
 	let benchmarkName = $state("");
 
 	// The generated "<project> benchmark <date>" name is a default, not a title the person chose.
@@ -60,6 +61,9 @@
 			const { project } = await fetchProject(orgId, projectId);
 			projectName = project.name;
 			projectCompliance = project.compliance ?? null;
+			projectDefaultPrompt = project.pinnedPrompt
+				? { templateId: project.pinnedPrompt.templateId, version: project.pinnedPrompt.version }
+				: null;
 		} catch {
 			projectName = "Project";
 		}
@@ -120,6 +124,7 @@
 		{projectName}
 		{initialScenarioId}
 		{projectCompliance}
+		{projectDefaultPrompt}
 		{collectionId}
 		bind:benchmarkName
 	/>

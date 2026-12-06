@@ -11,6 +11,7 @@
 	import BenchmarkDatasetPicker from "./BenchmarkDatasetPicker.svelte";
 	import BenchmarkMetricsChecklist from "./BenchmarkMetricsChecklist.svelte";
 	import BenchmarkRunConfig from "./BenchmarkRunConfig.svelte";
+	import BenchmarkPromptPicker from "./BenchmarkPromptPicker.svelte";
 	import { FIND_ROUTES, type ProjectMatchResult } from "../../../find";
 	import { openBenchmarkCreationDraft, type BenchmarkCreationDraft } from "./benchmark-creation-draft";
 	import {
@@ -78,6 +79,8 @@
 		collectionId?: string;
 		/** The project's compliance requirements; models that miss them are not offered. */
 		projectCompliance?: ProjectCompliance | null;
+		/** The project's default prompt, labelled in the prompt list. */
+		projectDefaultPrompt?: { templateId: string; version: number } | null;
 	}
 
 	let {
@@ -93,6 +96,7 @@
 		initialScenarioId,
 		collectionId,
 		projectCompliance = null,
+		projectDefaultPrompt = null,
 	}: Props = $props();
 
 	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
@@ -173,6 +177,11 @@
 	let includeRetrieverMetrics = $state(false);
 	/** The chosen dataset sends images, so every shortlisted model must read them. */
 	let datasetNeedsImages = $state(false);
+	/** The prompt every run sends; the server starts a new draft on the project default. */
+	let promptChoice = $state<{ templateId: string; version: number } | null>(null);
+	let promptProblem = $state<string | null>(null);
+	/** A first page of the dataset's cases, to check the prompt's slots before running. */
+	let datasetSamples = $state<GoldenDatasetSample[]>([]);
 	let judgeModelId = $state("");
 	let runConfig = $state<Omit<BenchmarkConfig, "metrics" | "judge">>({ runsPerSample: 1 });
 	let runParametersText = $state<string>();
@@ -361,6 +370,7 @@
 		monthlyBudgetUsd = ev.requirements?.maxBudget?.monthlyUsd;
 		copiedFrom = ev.copiedFrom;
 		sourceMatch = ev.sourceMatch;
+		promptChoice = ev.promptChoice ?? null;
 		selectedModelIds = new Set(ev.shortlistedModelIds?.length ? ev.shortlistedModelIds : ev.modelIds ?? []);
 		if (ev.datasetId) {
 			selectedDatasetId = ev.datasetId;
@@ -653,6 +663,7 @@
 	async function loadTaskKinds() {
 		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
 			taskKinds = [];
+			datasetSamples = [];
 			datasetNeedsImages = false;
 			return;
 		}
@@ -666,6 +677,7 @@
 				metadata?: { warnings?: string[]; reviewStatus?: string };
 			};
 			const samples = data.samples ?? [];
+			datasetSamples = samples;
 			taskKinds = [...new Set(samples.map((sample) => sample.kind).filter((kind): kind is GoldenDatasetCaseKind => !!kind))];
 			datasetWarnings = data.metadata?.warnings ?? [];
 			datasetReviewed = data.metadata?.reviewStatus !== "unreviewed";
@@ -690,6 +702,10 @@
 			error = "Limits must be positive numbers, or left empty.";
 			return;
 		}
+		if (promptProblem) {
+			error = promptProblem;
+			return;
+		}
 		submitting = true;
 		error = null;
 		try {
@@ -705,6 +721,7 @@
 			await persistDataset();
 			await updateBenchmarkDraft(orgId, draftBenchmarkId, {
 				requirements: parsedLimits.requirements,
+				promptChoice,
 				defaultConfig: {
 					metrics: selectedMetrics,
 					...runConfig,
@@ -1098,6 +1115,19 @@
 							Mark dataset reviewed
 						</button>
 					{/if}
+					<BenchmarkPromptPicker
+						{orgId}
+						{projectId}
+						value={promptChoice}
+						projectDefault={projectDefaultPrompt}
+						samples={datasetSamples}
+						disabled={wizardBusy}
+						onchange={(choice) => {
+							promptChoice = choice;
+							markDraftEdited();
+						}}
+						onproblem={(problem) => (promptProblem = problem)}
+					/>
 					<fieldset class="mb-5">
 						<legend class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Run size</legend>
 						<div class="grid gap-2 sm:grid-cols-2">

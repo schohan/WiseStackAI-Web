@@ -4,6 +4,7 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { MEMBERSHIP_STATUS } from "../membership/membership.schema";
 import { PromptTemplateRepository } from "./prompt.repository";
 import { PROJECTS_COLLECTION } from "../projects/project.schema";
+import { BENCHMARKS_COLLECTION } from "../../features/benchmarks/workflows/runs/benchmark.schema";
 import { findAccessibleProject } from "../projects/project-access";
 import { renderPromptTemplate } from "../../prompt-template-render";
 import {
@@ -61,6 +62,8 @@ export interface PromptTemplateView {
 /** One version's text, used to pin a prompt and to snapshot it onto runs. */
 export interface PromptVersionView {
   templateId: string;
+  /** Project the prompt belongs to. */
+  projectId: string;
   name: string;
   version: number;
   body: string;
@@ -215,10 +218,17 @@ export class PromptTemplateService {
     await this.assertCanWrite(actor);
     const existing = await this.requireReadable(id, actor);
     if (!this.canEditDoc(existing, actor, false)) throw new PromptForbiddenError();
-    const pins = await this.db
-      .collection(PROJECTS_COLLECTION)
-      .countDocuments({ organizationId: this.orgId, "pinnedPrompt.templateId": id });
-    if (pins > 0) throw new PromptPinnedError(pins);
+    const [defaults, benchmarks] = await Promise.all([
+      this.db.collection(PROJECTS_COLLECTION).countDocuments({ organizationId: this.orgId, "pinnedPrompt.templateId": id }),
+      // Benchmarks that still run it. Each past run keeps its own copy of the text.
+      this.db.collection(BENCHMARKS_COLLECTION).countDocuments({
+        organizationId: this.orgId,
+        "promptChoice.templateId": id.toString(),
+        kind: { $ne: "run" },
+        status: { $ne: "archived" },
+      }),
+    ]);
+    if (defaults > 0 || benchmarks > 0) throw new PromptPinnedError({ defaults, benchmarks });
     const removed = await this.repo.delete(id);
     if (!removed) throw new PromptNotFoundError();
     await this.auditChange(actor, "prompt.delete", id, this.auditShape(existing), null);
@@ -319,6 +329,7 @@ export class PromptTemplateService {
   private versionView(doc: PromptTemplateDocument, version: number): PromptVersionView {
     return {
       templateId: doc._id.toString(),
+      projectId: doc.projectId.toString(),
       name: doc.name,
       version,
       body: this.versionBody(doc, version),

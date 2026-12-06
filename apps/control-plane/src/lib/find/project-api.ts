@@ -117,7 +117,7 @@ export async function fetchProject(
 	};
 }
 
-/** Pin a prompt version to the project. Every Quick Compare and benchmark run here uses it. */
+/** Set the project's default prompt. New benchmarks and Quick Compares start with it. */
 export async function pinProjectPrompt(
 	orgId: string,
 	projectId: string,

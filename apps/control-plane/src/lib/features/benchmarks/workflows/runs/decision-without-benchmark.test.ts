@@ -58,6 +58,7 @@ describe("approving a model without a benchmark", () => {
   const teamId = new ObjectId();
   const projectId = new ObjectId();
   const matchId = new ObjectId();
+  const promptId = new ObjectId();
   const proposer = { actorId: new ObjectId(), headers: new Headers() };
   const approver = { actorId: new ObjectId(), headers: new Headers() };
 
@@ -77,6 +78,22 @@ describe("approving a model without a benchmark", () => {
       { organizationId: orgId, userId: approver.actorId, roleId: adminRole, teamId: null, status: "active" },
       { organizationId: orgId, userId: proposer.actorId, roleId: new ObjectId(), teamId, status: "active" },
     ]);
+    await db.collection("promptTemplates").insertOne({
+      _id: promptId,
+      organizationId: orgId,
+      projectId,
+      name: "Summariser",
+      body: "Summarise briefly.",
+      version: 2,
+      versions: [
+        { version: 1, body: "Summarise this ticket", createdBy: proposer.actorId, createdAt: now },
+        { version: 2, body: "Summarise briefly.", createdBy: proposer.actorId, createdAt: now },
+      ],
+      description: null,
+      createdBy: proposer.actorId,
+      createdAt: now,
+      updatedAt: now,
+    });
     await db.collection("quickCompares").insertOne({
       _id: matchId,
       organizationId: orgId,
@@ -87,6 +104,10 @@ describe("approving a model without a benchmark", () => {
       models: [{ inferenceId: "openai/gpt-x", displayName: "GPT X", providerSlug: "openai", rank: 1, finalScore: 1 }],
       outputs: [],
       winnerInferenceId: "openai/gpt-x",
+      // The Quick Compare sent v1 of a prompt that has a v2 now.
+      promptTemplateId: promptId,
+      promptTemplateVersion: 1,
+      promptTemplateEdited: false,
       createdAt: now,
       updatedAt: now,
     });
@@ -129,6 +150,8 @@ describe("approving a model without a benchmark", () => {
       recommendations: { selectedTier: "manual", projectName: "Support bot" },
     });
     expect(record.datasetId).toBeUndefined();
+    // It records the prompt version the Quick Compare sent, not the latest.
+    expect(record.promptSnapshot).toMatchObject({ templateId: promptId.toString(), version: 1, body: "Summarise this ticket" });
 
     // The request to approve reaches the approver, not the proposer.
     const proposed = await db.collection("notifications").find({ eventType: "benchmark.decision.proposed" }).toArray();

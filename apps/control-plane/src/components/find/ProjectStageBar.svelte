@@ -16,7 +16,7 @@
 		/** Pass when the page already loaded them; otherwise the bar loads its own. */
 		benchmarks?: ProjectBenchmark[];
 		quickCompares?: ChecklistMatch[];
-		/** Whether the project has a pinned prompt. Omit while unknown. */
+		/** Whether the project has a default prompt. Omit while unknown. */
 		hasPinnedPrompt?: boolean;
 		actions?: Snippet;
 	}

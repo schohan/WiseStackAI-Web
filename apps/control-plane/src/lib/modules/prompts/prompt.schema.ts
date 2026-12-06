@@ -91,13 +91,14 @@ export class PromptVersionNotFoundError extends Error {
   }
 }
 
+/** The prompt is still the project's default or a benchmark's chosen prompt. */
 export class PromptPinnedError extends Error {
-  constructor(count: number) {
-    super(
-      count === 1
-        ? "A project has this prompt pinned. Unpin it there before deleting."
-        : `${count} projects have this prompt pinned. Unpin it there before deleting.`,
-    );
+  constructor(use: { defaults: number; benchmarks: number }) {
+    const parts = [
+      use.defaults > 0 ? "it is the project's default prompt" : null,
+      use.benchmarks === 1 ? "a benchmark uses it" : use.benchmarks > 1 ? `${use.benchmarks} benchmarks use it` : null,
+    ].filter(Boolean);
+    super(`This prompt can't be deleted: ${parts.join(" and ")}. Pick another prompt there first.`);
     this.name = "PromptPinnedError";
   }
 }
