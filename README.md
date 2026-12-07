@@ -56,7 +56,8 @@ The command runs migrations, then seeds the bootstrap superadmin, roles, and bil
 Neither staging nor production exists yet. The deployment playbooks bring up a new environment from nothing. Each environment gets two containers, the control plane and the execution plane, behind HTTPS, plus MongoDB Atlas.
 
 - [Deployment overview](deploy/README.md) covers the shape of an environment, hosting options (VPS now; Fly.io or a dedicated VM later; Cloudflare in front), and how the database is initialized.
-- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. It uses [`provision.sh`](deploy/vps/provision.sh), [`release.sh`](deploy/vps/release.sh) and [`backup.sh`](deploy/vps/backup.sh).
+- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. It uses [`provision.sh`](deploy/vps/provision.sh), [`check-env.sh`](deploy/vps/check-env.sh) (preflight), [`release.sh`](deploy/vps/release.sh) and [`backup.sh`](deploy/vps/backup.sh).
+- [Existing LAN server](deploy/vps/README.md#existing-lan-server) covers staging on your own network, with a local MongoDB and LAN HTTPS.
 - [Fly.io playbook](deploy/fly/README.md) has app templates for both services. It has not been deployed yet.
 - [Deployment reference](DeploymentGuide.md) lists every setting for both services and the manual (non-container) steps.
 - Before a production cutover, run the [staging acceptance checklist](docs/release/staging-acceptance.md) and keep the [Execution Plane runbook](apps/execution-plane/docs/runbook.md) at hand.

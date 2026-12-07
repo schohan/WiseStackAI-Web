@@ -1,12 +1,15 @@
 # One WiseStackAI environment (staging or production) on one Docker host.
-# Driven by deploy/vps/release.sh, which sets ENVIRONMENT, RELEASE, SITE_DOMAIN and CONFIG_DIR.
-# MongoDB is external (Atlas). Only the gateway publishes ports.
+# Driven by deploy/vps/release.sh, which sets ENVIRONMENT, RELEASE, CONFIG_DIR, PUBLIC_URL,
+# SITE_ADDRESS, CADDY_TLS and DB_MODE from deploy.env. Only the gateway publishes ports.
+# MongoDB: Atlas (DB_MODE=atlas), the `mongo` service below (DB_MODE=container, profile localdb),
+# or a mongod on this host reached as host.docker.internal (DB_MODE=host).
 services:
   gateway:
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
-      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN}
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS}
+      CADDY_TLS: ${CADDY_TLS:-}
     ports:
       - "80:80"
       - "443:443"
@@ -24,16 +27,21 @@ services:
       - path: ${CONFIG_DIR:?set CONFIG_DIR}/control.env
         format: raw
     environment:
-      BETTER_AUTH_URL: https://${SITE_DOMAIN}
+      BETTER_AUTH_URL: ${PUBLIC_URL:?set PUBLIC_URL}
       EXECUTION_PLANE_URL: http://execution:8001
       # The execution plane downloads local uploads over the private network.
       FILE_STORAGE_PUBLIC_URL: http://control:4321
       FILE_STORAGE_LOCAL_PATH: /app/data/uploads
     volumes:
       - uploads:/app/data/uploads
+    extra_hosts:
+      - host.docker.internal:host-gateway
     depends_on:
       execution:
         condition: service_healthy
+      mongo:
+        condition: service_healthy
+        required: false
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4321/api/readyz',{signal:AbortSignal.timeout(4000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 10s
@@ -49,6 +57,12 @@ services:
         format: raw
     environment:
       EXEC_CONTROL_PLANE_URL: http://control:4321
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      mongo:
+        condition: service_healthy
+        required: false
     # Health check comes from the image (GET /readyz).
     stop_grace_period: 90s
 
@@ -79,7 +93,30 @@ services:
         format: raw
     environment:
       ENVIRONMENT: ${ENVIRONMENT}
+      DB_MODE: ${DB_MODE:-atlas}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      mongo:
+        condition: service_healthy
+        required: false
+
+  # Local MongoDB for DB_MODE=container (LAN staging). Reachable only on this
+  # project's Docker network as mongo:27017; no ports are published, so it runs without auth.
+  mongo:
+    profiles: [localdb]
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
 volumes:
   uploads:
   tls:
+  mongo-data:

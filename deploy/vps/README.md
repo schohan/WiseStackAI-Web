@@ -1,6 +1,13 @@
 # VPS playbook
 
-Bring up one WiseStackAI environment (staging or production) on a rented Linux VPS with Docker Compose and MongoDB Atlas. The same steps work on a dedicated VM. Do staging first, pass the [staging acceptance checklist](../../docs/release/staging-acceptance.md), then repeat for production on a **separate** host.
+Bring up one WiseStackAI environment (staging or production) on a rented Linux VPS with Docker Compose and MongoDB Atlas. The same steps work on a dedicated VM, and on an existing server on your local network with a local MongoDB (see [Existing LAN server](#existing-lan-server)). Do staging first, pass the [staging acceptance checklist](../../docs/release/staging-acceptance.md), then repeat for production on a **separate** host.
+
+Two settings in `deploy.env` decide the shape:
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| `DB_MODE` | `atlas` (MongoDB Atlas), `container` (a `mongo:7` container in the stack), `host` (a `mongod` installed on the server) | `atlas` |
+| `TLS_MODE` | `acme` (Let's Encrypt, public DNS), `internal` (Caddy's own CA, for a LAN), `off` (plain HTTP, trusted networks only) | `acme` |
 
 ## Contents
 
@@ -16,6 +23,8 @@ Bring up one WiseStackAI environment (staging or production) on a rented Linux V
 10. [Backups](#backups)
 11. [Restore](#restore)
 12. [Operate](#operate)
+13. [Existing LAN server](#existing-lan-server)
+14. [Preflight checks (check-env.sh)](#preflight-checks-check-envsh)
 
 ## 1. Before you start
 
@@ -103,13 +112,19 @@ As the deploy user:
 ~/wisestackai-web/deploy/vps/release.sh staging main
 ```
 
-`release.sh` checks the config: files are mode 600, required keys are set, the service tokens match, the two database URLs differ, and `MOCK_DEFAULT_SCENARIO` is unset. Then it:
+Run the [preflight](#preflight-checks-check-envsh) first and fix any `FAIL` lines:
+
+```bash
+~/wisestackai-web/deploy/vps/check-env.sh staging
+```
+
+`release.sh` runs the same preflight and stops if anything fails (`SKIP_CHECK_ENV=1` bypasses it). Then it:
 
 1. mirrors the repository into `/opt/wisestack/<env>/repo` and exports the commit into `releases/<sha>`, so no stray local files reach the build;
-2. builds `wisestack-control`, `wisestack-bootstrap` and `wisestack-execution`, tagged `<env>-<sha>`, with `PUBLIC_BETTER_AUTH_URL=https://SITE_DOMAIN` baked into the browser bundle;
+2. builds `wisestack-control`, `wisestack-bootstrap` and `wisestack-execution`, tagged `<env>-<sha>`, with the site URL (`https://SITE_DOMAIN`, or `http://` when `TLS_MODE=off`) baked into the browser bundle;
 3. backs up the databases and uploads (on every release after the first);
 4. runs the bootstrap container, which validates the database target and runs migrations and seeds;
-5. starts the gateway, control, execution and maintenance containers, waits for their health checks, then checks `https://SITE_DOMAIN/api/readyz` from the host;
+5. starts the gateway, control, execution and maintenance containers, waits for their health checks, then checks `/api/readyz` through the gateway (with `TLS_MODE=internal` or `off` it calls this host's gateway directly, since LAN names often don't resolve on the server itself);
 6. records the release as `current` (the old one becomes `previous`) and prunes old releases and images. `KEEP_RELEASES` defaults to 3.
 
 If step 5 fails and an earlier release exists, the script starts that release again and exits non-zero. Set `SKIP_PUBLIC_CHECK=1` to let the public HTTPS check fail without failing the release, for example while DNS is still propagating.
@@ -163,10 +178,12 @@ Rehearse this on staging before production (acceptance row 15). Stop writers fir
 
 ```bash
 B=/var/backups/wisestack/staging/20261207T031500Z
-docker compose -p wisestack-staging stop maintenance control execution
+docker compose -p wisestack-staging stop maintenance control execution   # leaves mongo running in container mode
 umask 077; printf 'uri: "%s"\n' "$(grep ^DATABASE_URL= /etc/wisestack/staging/control.env | cut -d= -f2-)" > /tmp/cp.yaml
 docker run --rm -v /tmp/cp.yaml:/c.yaml:ro -v $B:/b mongo:7 mongorestore --config=/c.yaml --gzip --archive=/b/control.archive.gz --drop
 # Repeat with EXEC_JOB_DATABASE_URL from execution.env and execution.archive.gz.
+# DB_MODE=container: add --network wisestack-staging_default to both docker run lines (keep the mongo service running).
+# DB_MODE=host: add --add-host host.docker.internal:host-gateway.
 docker run --rm -v wisestack-staging_uploads:/data -v $B:/b alpine tar -xzf /b/uploads.tar.gz -C /data
 rm /tmp/cp.yaml
 docker compose -p wisestack-staging start execution control maintenance
@@ -188,3 +205,65 @@ To load a production backup into staging, add `--nsFrom 'wisestack_production.*'
 | Apply an env file change | `release.sh <env> --compose up -d --wait` |
 
 **Moving later.** To move to a dedicated VM, run the same playbook on the new host and add its IP to Atlas. Copy the uploads volume over (or switch to S3), switch DNS, then remove the old IP. To move one service to Fly.io, see the [Fly playbook](../fly/README.md).
+
+## Existing LAN server
+
+Use this for a staging server on your own network that already runs Docker. The same scripts apply, with three differences: no firewall changes, a local MongoDB, and HTTPS from Caddy's own certificate authority.
+
+**1. Prepare the host.** Run the provisioning script with the firewall left alone, so other services on the server stay reachable:
+
+```bash
+sudo FIREWALL=0 bash provision.sh staging
+```
+
+An existing Docker is kept as is: no config change, no restart. The script still installs `git`, `curl` and unattended upgrades, adds swap if memory is low, and creates the `wisestack` user and directories. Docker Compose must be **2.30 or newer**. If `check-env.sh` reports an older one, upgrade the `docker-compose-plugin` package.
+
+**2. Choose the database.**
+
+- **`DB_MODE=container` (recommended).** The stack runs its own `mongo:7` with data in the `wisestack-staging_mongo-data` volume. Nothing is installed on the server, no port is published, and it is reachable only from this stack's containers, so it runs without authentication. Use these URLs:
+  - `DATABASE_URL=mongodb://mongo:27017/wisestack_staging`
+  - `EXEC_JOB_DATABASE_URL=mongodb://mongo:27017/wisestack_staging_exec`
+
+  `backup.sh` and the restore steps work with it. Removing that volume deletes the data.
+- **`DB_MODE=host`.** Use this if you install MongoDB on the server itself (MongoDB 7 from MongoDB's apt repository). The containers reach it as `host.docker.internal`, which is the Docker bridge address, usually `172.17.0.1`. To make that work:
+  - in `/etc/mongod.conf`, set `net.bindIp: 127.0.0.1,172.17.0.1` and `security.authorization: enabled`, then restart `mongod`;
+  - create a user with `readWrite` on both `wisestack_staging` and `wisestack_staging_exec`;
+  - if `ufw` is active, allow Docker networks to reach the port: `ufw allow from 172.16.0.0/12 to any port 27017 proto tcp`;
+  - use URLs like `mongodb://USER:PW@host.docker.internal:27017/wisestack_staging?authSource=admin`.
+
+A single MongoDB server (no replica set) is fine. The app uses no transactions.
+
+**3. Choose the name and HTTPS.** Set `SITE_DOMAIN` to a name your LAN resolves to this server (a DNS entry on your router, or `/etc/hosts` on each client), or to the server's IP address.
+
+- **`TLS_MODE=internal`.** Caddy issues the certificate from its own certificate authority. On each client, trust its root certificate once:
+
+  ```bash
+  release.sh staging --compose cp gateway:/data/caddy/pki/authorities/local/root.crt ./wisestack-staging-root.crt
+  ```
+
+  Import the file into the client's system keychain or certificate store. It stays valid across releases while the `wisestack-staging_tls` volume exists.
+- **`TLS_MODE=off`.** Serves plain `http://SITE_DOMAIN`, and sign-in works over it. Use it only on a network you trust, because session cookies travel unencrypted.
+
+Better Auth accepts only the one origin it was built with. Users must open exactly `SITE_DOMAIN`, not the IP address when the name is configured, or the other way around. Changing `SITE_DOMAIN` or `TLS_MODE` needs a new release, because the URL is baked into the browser bundle. `release.sh staging <same sha>` rebuilds it.
+
+**4. Release and verify** as in steps 5 to 7. From a client: `curl https://staging.lan/api/readyz` (add `--cacert wisestack-staging-root.crt` until the root certificate is trusted).
+
+## Preflight checks (check-env.sh)
+
+```bash
+deploy/vps/check-env.sh staging     # exit 0: no failures (warnings allowed); exit 1: something must be fixed
+```
+
+It is read-only and prints `ok`, `info`, `WARN` or `FAIL` per item:
+
+| Section | What it checks |
+| --- | --- |
+| Config files | All four env files exist with mode 600. The required keys are set, the service tokens match, and no mock or URL overrides are left in. Each database URL names the right database, the execution plane has its own database, and the URLs match `DB_MODE`. It also flags production with a local database or without public HTTPS. |
+| Host | OS (Ubuntu or Debian), memory plus swap (the build needs about 3 GB), free disk on `/var/lib/docker` |
+| Software | `git`, `curl`, `tar`, the Docker daemon reachable as this user, Compose 2.30 or newer, buildx |
+| Ports | 80 and 443 are free, or already held by this environment's gateway |
+| Outbound network | The repository is readable (deploy key), and Docker Hub, GHCR and PyPI are reachable. OpenRouter is checked if a key is set. With Atlas, it prints the public IP for the access list. |
+| Site name and TLS | `SITE_DOMAIN` resolves to this host, and the name fits `TLS_MODE` |
+| Databases | From a container on the app's network, both databases connect and have the expected name, and the user can write. With `DB_MODE=container` this is skipped until the first release has started the `mongo` service. |
+
+`release.sh` runs it before every release.

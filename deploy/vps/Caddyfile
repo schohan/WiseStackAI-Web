@@ -1,4 +1,9 @@
-{$SITE_DOMAIN} {
+# SITE_ADDRESS and CADDY_TLS come from release.sh (TLS_MODE in deploy.env):
+#   acme      staging.example.com             Let's Encrypt (public DNS, ports 80/443 open to the internet)
+#   internal  staging.lan + "tls internal"    Caddy's own CA (trust its root certificate on each client)
+#   off       http://staging.lan              plain HTTP, private networks only
+{$SITE_ADDRESS} {
+	{$CADDY_TLS}
 	@internal path /api/internal /api/internal/*
 	respond @internal 404
 	reverse_proxy control:4321

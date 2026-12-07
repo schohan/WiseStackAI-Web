@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Runs inside the bootstrap image before each release:
-# check that DATABASE_URL points at this environment's Atlas database, then run
+# check that DATABASE_URL points at this environment's database, then run
 # migrations and seeds. Both track applied versions, so a second run is a no-op.
+# DB_MODE=atlas (default) also requires an Atlas mongodb+srv:// URL on *.mongodb.net;
+# DB_MODE=container or host accepts a plain mongodb:// URL (LAN staging).
 set -euo pipefail
 node --input-type=module <<'JS'
 import { MongoClient } from "mongodb";
 
 const { DATABASE_URL, DATABASE_NAME, ENVIRONMENT, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD } = process.env;
-// Rehearsal only: lets a local MongoDB stand in for Atlas.
-const allowNonAtlas = process.env.ALLOW_NON_ATLAS_DATABASE === "true";
+const DB_MODE = process.env.DB_MODE || "atlas";
 const fail = (message) => { console.error(`[bootstrap] ${message}`); process.exit(1); };
+if (!["atlas", "container", "host"].includes(DB_MODE)) fail("DB_MODE must be atlas, container or host.");
+const allowNonAtlas = DB_MODE !== "atlas";
 
 if (!["staging", "production"].includes(ENVIRONMENT)) fail("ENVIRONMENT must be staging or production.");
 const expected = `wisestack_${ENVIRONMENT}`;

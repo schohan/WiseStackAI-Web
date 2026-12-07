@@ -1,0 +1,258 @@
+#!/usr/bin/env bash
+# Read-only preflight for one environment on this host. Run it before the first release and
+# whenever something changed; release.sh runs it too.
+#   check-env.sh <staging|production>
+# Checks the config files, host resources, required software, ports 80/443, outbound network,
+# the site name, and both databases (connect, database name, write access). Changes nothing.
+# Exit status: 0 when there are no failures (warnings allowed), 1 otherwise.
+set -uo pipefail
+
+ENVIRONMENT="${1:-}"
+case "$ENVIRONMENT" in staging|production) ;; *) echo "Usage: $0 staging|production" >&2; exit 1 ;; esac
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=env.sh
+. "$SCRIPT_DIR/env.sh"
+
+FAILS=0
+WARNS=0
+section() { printf '\n== %s\n' "$*"; }
+pass() { printf '  ok    %s\n' "$*"; }
+info() { printf '  info  %s\n' "$*"; }
+warn() { WARNS=$((WARNS + 1)); printf '  WARN  %s\n' "$*"; }
+fail() { FAILS=$((FAILS + 1)); printf '  FAIL  %s\n' "$*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# url_host / url_db <mongodb URL>: host list and database name from a connection string.
+url_rest() { local r="${1#*://}"; echo "${r#*@}"; }
+url_host() { local r; r="$(url_rest "$1")"; echo "${r%%/*}"; }
+url_db() { local r; r="$(url_rest "$1")"; case "$r" in */*) r="${r#*/}"; echo "${r%%\?*}" ;; *) echo "" ;; esac; }
+
+# version_ge A B: true when dotted version A >= B.
+version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" = "$2" ]; }
+
+printf 'WiseStackAI preflight: %s on %s\n' "$ENVIRONMENT" "$(hostname)"
+printf 'Site %s (TLS_MODE=%s), DB_MODE=%s, config %s\n' "$PUBLIC_URL" "$TLS_MODE" "$DB_MODE" "$CONFIG_DIR"
+
+# ---------------------------------------------------------------------------
+section "Config files"
+for file in deploy.env control.env execution.env bootstrap.env; do
+  if [ ! -f "$CONFIG_DIR/$file" ]; then
+    fail "$file is missing (copy deploy/vps/env/$file.example)"
+  elif [ "$(ls -l "$CONFIG_DIR/$file" | cut -c5-10)" != "------" ]; then
+    fail "$file is readable by group or others: chmod 600 $CONFIG_DIR/$file"
+  else
+    pass "$file present, mode 600"
+  fi
+done
+[ -n "${REPO_URL:-}" ] && pass "REPO_URL set" || fail "Set REPO_URL in deploy.env"
+
+missing=""
+for key in DATABASE_URL BETTER_AUTH_SECRET INTERNAL_SERVICE_TOKEN MAINTENANCE_WORKER_SECRET PROVIDER_CREDENTIALS_KEY; do
+  [ -n "$(env_value control.env "$key")" ] || missing="$missing $key"
+done
+[ -z "$missing" ] && pass "control.env has the required keys" || fail "control.env is missing:$missing"
+missing=""
+for key in EXEC_INTERNAL_SERVICE_TOKEN EXEC_JOB_DATABASE_URL EXEC_JOB_SEAL_KEY; do
+  [ -n "$(env_value execution.env "$key")" ] || missing="$missing $key"
+done
+[ -z "$missing" ] && pass "execution.env has the required keys" || fail "execution.env is missing:$missing"
+missing=""
+for key in SUPERADMIN_EMAIL SUPERADMIN_PASSWORD; do
+  [ -n "$(env_value bootstrap.env "$key")" ] || missing="$missing $key"
+done
+[ -z "$missing" ] && pass "bootstrap.env has the superadmin login" || fail "bootstrap.env is missing:$missing"
+
+if [ "$(env_value control.env INTERNAL_SERVICE_TOKEN)" = "$(env_value execution.env EXEC_INTERNAL_SERVICE_TOKEN)" ]; then
+  pass "service tokens match"
+else
+  fail "INTERNAL_SERVICE_TOKEN (control.env) and EXEC_INTERNAL_SERVICE_TOKEN (execution.env) differ"
+fi
+[ -z "$(env_value control.env MOCK_DEFAULT_SCENARIO)" ] && pass "MOCK_DEFAULT_SCENARIO unset" || fail "Unset MOCK_DEFAULT_SCENARIO in control.env"
+for key in BETTER_AUTH_URL EXECUTION_PLANE_URL BENCHMARK_BACKEND_URL; do
+  [ -z "$(env_value control.env "$key")" ] || warn "control.env sets $key; compose.yaml sets the right value, remove it"
+done
+
+CP_URL="$(env_value control.env DATABASE_URL)"
+EX_URL="$(env_value execution.env EXEC_JOB_DATABASE_URL)"
+EXPECTED_DB="wisestack_$ENVIRONMENT"
+if [ -n "$CP_URL" ] && [ -n "$EX_URL" ]; then
+  [ "$(url_db "$CP_URL")" = "$EXPECTED_DB" ] && pass "control database is $EXPECTED_DB" ||
+    fail "DATABASE_URL must name $EXPECTED_DB in its path (found '$(url_db "$CP_URL")')"
+  if [ -z "$(url_db "$EX_URL")" ]; then
+    fail "EXEC_JOB_DATABASE_URL must name its database in the path (e.g. ${EXPECTED_DB}_exec)"
+  elif [ "$(url_db "$EX_URL")" = "$(url_db "$CP_URL")" ]; then
+    fail "The execution plane needs its own database, not $(url_db "$CP_URL")"
+  else
+    pass "execution database is $(url_db "$EX_URL")"
+  fi
+  for pair in "DATABASE_URL|$CP_URL" "EXEC_JOB_DATABASE_URL|$EX_URL"; do
+    name="${pair%%|*}"; url="${pair#*|}"; host="$(url_host "$url")"
+    case "$DB_MODE" in
+      atlas)
+        case "$url" in mongodb+srv://*) ;; *) fail "$name must be an Atlas mongodb+srv:// URL (DB_MODE=atlas)"; continue ;; esac
+        case "$host" in *.mongodb.net) pass "$name points at Atlas ($host)" ;; *) fail "$name host $host is not *.mongodb.net" ;; esac ;;
+      container)
+        [ "${host%%:*}" = mongo ] && pass "$name points at the local mongo container" ||
+          warn "$name host is $host; with DB_MODE=container it is normally mongo:27017" ;;
+      host)
+        [ "${host%%:*}" = host.docker.internal ] && pass "$name points at this host's mongod" ||
+          warn "$name host is $host; with DB_MODE=host it is normally host.docker.internal:27017" ;;
+    esac
+  done
+fi
+if [ "$ENVIRONMENT" = production ] && [ "$DB_MODE" != atlas ]; then warn "production with DB_MODE=$DB_MODE: no managed backups or failover"; fi
+if [ "$ENVIRONMENT" = production ] && [ "$TLS_MODE" != acme ]; then warn "production with TLS_MODE=$TLS_MODE"; fi
+
+# ---------------------------------------------------------------------------
+section "Host"
+if [ -f /etc/os-release ]; then
+  # shellcheck source=/dev/null
+  os_id="$(. /etc/os-release; echo "$ID $VERSION_ID")"
+  case "$os_id" in ubuntu*|debian*) pass "OS $os_id" ;; *) warn "OS $os_id is untested (Ubuntu or Debian expected)" ;; esac
+else
+  warn "No /etc/os-release ($(uname -s)); only Ubuntu and Debian are tested"
+fi
+info "architecture $(uname -m)"
+if [ -r /proc/meminfo ]; then
+  mem_mb=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) / 1024 ))
+  swap_mb=$(( $(awk '/SwapTotal/ {print $2}' /proc/meminfo) / 1024 ))
+  if [ $((mem_mb + swap_mb)) -lt 2500 ]; then fail "memory ${mem_mb} MB + swap ${swap_mb} MB; the image build needs about 3 GB together"
+  elif [ "$mem_mb" -lt 1900 ]; then warn "memory ${mem_mb} MB (swap ${swap_mb} MB); 2 GB or more recommended"
+  else pass "memory ${mem_mb} MB, swap ${swap_mb} MB"; fi
+else
+  warn "can't read memory size"
+fi
+disk_path=/var/lib/docker; [ -d "$disk_path" ] || disk_path=/
+free_gb=$(df -Pk "$disk_path" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')
+if [ -z "$free_gb" ]; then warn "can't read free disk space"
+elif [ "$free_gb" -lt 5 ]; then fail "${free_gb} GB free on $disk_path; need at least 5 GB (10+ recommended)"
+elif [ "$free_gb" -lt 10 ]; then warn "${free_gb} GB free on $disk_path; 10 GB or more recommended"
+else pass "${free_gb} GB free on $disk_path"; fi
+
+# ---------------------------------------------------------------------------
+section "Software"
+for tool in git curl tar; do have "$tool" && pass "$tool installed" || fail "$tool is not installed"; done
+DOCKER_OK=0
+if ! have docker; then
+  fail "docker is not installed (run provision.sh)"
+elif ! docker info >/dev/null 2>&1; then
+  fail "can't talk to the Docker daemon as $(id -un): start Docker, or add the user to the docker group and log in again"
+else
+  DOCKER_OK=1
+  pass "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) running"
+  compose_version="$(docker compose version --short 2>/dev/null | sed 's/^v//')"
+  if [ -z "$compose_version" ]; then fail "Docker Compose plugin missing (apt-get install docker-compose-plugin)"
+  elif version_ge "$compose_version" 2.30.0; then pass "Docker Compose $compose_version"
+  else fail "Docker Compose $compose_version is too old; 2.30 or newer reads the raw env files (upgrade docker-compose-plugin)"; fi
+  docker buildx version >/dev/null 2>&1 && pass "buildx available" || warn "buildx missing; builds use the legacy builder"
+fi
+
+# ---------------------------------------------------------------------------
+section "Ports 80 and 443"
+ours=""
+[ "$DOCKER_OK" = 1 ] && ours="$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" --filter label=com.docker.compose.service=gateway)"
+for port in 80 443; do
+  in_use=""
+  if have ss; then in_use="$(ss -Hltn "sport = :$port" 2>/dev/null)"
+  elif have lsof; then in_use="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | tail -n +2)"
+  else warn "can't check port $port (no ss or lsof)"; continue; fi
+  if [ -z "$in_use" ]; then pass "port $port free"
+  elif [ -n "$ours" ]; then pass "port $port held by this environment's gateway"
+  else fail "port $port is already in use by another service; the gateway needs 80 and 443"; fi
+done
+
+# ---------------------------------------------------------------------------
+section "Outbound network"
+probe() { # probe <label> <url>: any HTTP answer counts as reachable
+  if curl -sS -o /dev/null --max-time 10 "$2" 2>/dev/null; then pass "$1 reachable"; else fail "$1 unreachable ($2)"; fi
+}
+if [ -n "${REPO_URL:-}" ] && have git; then
+  if GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" git ls-remote --heads "$REPO_URL" >/dev/null 2>&1; then
+    pass "git repository readable"
+  else
+    fail "can't read $REPO_URL as $(id -un) (deploy key, known_hosts, or network)"
+  fi
+fi
+probe "Docker Hub" https://registry-1.docker.io/v2/
+probe "GitHub container registry" https://ghcr.io/v2/
+probe "Python packages (PyPI)" https://pypi.org/simple/
+if [ -n "$(env_value control.env OPENROUTER_API_KEY)$(env_value execution.env EXEC_OPENROUTER_API_KEY)" ]; then
+  probe "OpenRouter" https://openrouter.ai/api/v1/models
+fi
+if [ "$DB_MODE" = atlas ]; then
+  info "public IP $(curl -fsS4 --max-time 5 https://api.ipify.org 2>/dev/null || echo unknown) must be on the Atlas IP access list"
+fi
+
+# ---------------------------------------------------------------------------
+section "Site name and TLS"
+case "$SITE_DOMAIN" in
+  *[!0-9.]*) is_ip=0 ;;
+  *) is_ip=1 ;;
+esac
+local_ips=" $( (hostname -I 2>/dev/null || ifconfig 2>/dev/null | awk '/inet / {print $2}') | tr '\n' ' ') "
+if [ "$is_ip" = 1 ]; then
+  [ "$TLS_MODE" = acme ] && fail "TLS_MODE=acme needs a DNS name, not an IP address"
+  case "$local_ips" in *" $SITE_DOMAIN "*) pass "$SITE_DOMAIN is an address of this host" ;; *) warn "$SITE_DOMAIN is not one of this host's addresses:$local_ips" ;; esac
+else
+  resolved=""
+  if have getent; then resolved="$(getent ahostsv4 "$SITE_DOMAIN" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
+  elif have dig; then resolved="$(dig +short "$SITE_DOMAIN" A | tr '\n' ' ')"; fi
+  if [ -z "$resolved" ]; then
+    if [ "$TLS_MODE" = acme ]; then fail "$SITE_DOMAIN does not resolve; create its DNS record first"
+    else warn "$SITE_DOMAIN does not resolve from this host; clients need a DNS or /etc/hosts entry"; fi
+  else
+    match=0
+    for ip in $resolved; do case "$local_ips" in *" $ip "*) match=1 ;; esac; done
+    if [ "$match" = 1 ]; then pass "$SITE_DOMAIN resolves to this host ($resolved)"
+    elif [ "$TLS_MODE" = acme ]; then info "$SITE_DOMAIN resolves to $resolved (behind NAT or a proxy, that can still be right)"
+    else warn "$SITE_DOMAIN resolves to $resolved, not to this host's addresses:$local_ips"; fi
+  fi
+fi
+case "$TLS_MODE" in
+  acme) info "Let's Encrypt must reach this host on ports 80 and 443 from the internet" ;;
+  internal) info "browsers will warn until they trust Caddy's root CA (see the playbook's LAN section)" ;;
+  off) warn "TLS_MODE=off serves plain HTTP; use it only on a trusted network" ;;
+esac
+
+# ---------------------------------------------------------------------------
+section "Databases"
+probe_db() { # probe_db <label> <url>
+  local label="$1" url="$2" want out
+  want="$(url_db "$url")"
+  # The URL travels as an environment variable, so it never appears on a command line.
+  out="$(URI="$url" WANT="$want" docker run --rm -e URI -e WANT $(db_net_args) --entrypoint mongosh mongo:7 \
+    --nodb --quiet --eval '
+      try {
+        const conn = new Mongo(process.env.URI);
+        const db = conn.getDB(process.env.WANT);
+        db.runCommand({ ping: 1 });
+        const status = db.runCommand({ connectionStatus: 1, showPrivileges: true }).authInfo;
+        let canWrite = status.authenticatedUsers.length === 0;
+        for (const p of status.authenticatedUserPrivileges || []) {
+          const r = p.resource || {};
+          if ((r.db === process.env.WANT || r.db === "" || r.anyResource) && p.actions.includes("insert") && p.actions.includes("createIndex")) canWrite = true;
+        }
+        const collections = db.getCollectionNames().length;
+        print("OK " + (canWrite ? "write" : "nowrite") + " " + collections + " " + (status.authenticatedUsers.length ? "auth" : "noauth"));
+      } catch (e) { print("ERR " + e.message); }' 2>&1 | tail -1)"
+  case "$out" in
+    "OK write "*)
+      set -- $out
+      pass "$label: connected to $want, can write, $3 collections$([ "$4" = noauth ] && echo ', no authentication')" ;;
+    "OK nowrite "*) fail "$label: connected to $want, but the user lacks readWrite on it" ;;
+    "ERR "*) fail "$label: ${out#ERR }" ;;
+    *) fail "$label: probe failed: $out" ;;
+  esac
+}
+if [ "$DOCKER_OK" != 1 ] || [ -z "$CP_URL" ] || [ -z "$EX_URL" ]; then
+  warn "database checks skipped (Docker or the database URLs are not ready)"
+elif [ "$DB_MODE" = container ] && [ -z "$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" --filter label=com.docker.compose.service=mongo)" ]; then
+  info "local mongo container is not running yet; the first release starts it (database checks skipped)"
+else
+  probe_db "control database" "$CP_URL"
+  probe_db "execution database" "$EX_URL"
+fi
+
+# ---------------------------------------------------------------------------
+printf '\n%s failure(s), %s warning(s).\n' "$FAILS" "$WARNS"
+[ "$FAILS" -eq 0 ]

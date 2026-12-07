@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Prepare a fresh Ubuntu 22.04/24.04 or Debian 12 VPS for one WiseStackAI environment.
-# Run once as root:  sudo bash provision.sh staging|production [deploy-user]
-# Safe to rerun. Installs Docker Engine + Compose plugin from Docker's apt repo,
-# opens only SSH/HTTP/HTTPS, adds swap for the image build, creates the deploy user
-# and the restricted config directory /etc/wisestack/<env>.
+# Prepare an Ubuntu 22.04/24.04 or Debian 12 host for one WiseStackAI environment.
+# Run once as root:  sudo [FIREWALL=0] bash provision.sh staging|production [deploy-user]
+# Safe to rerun. Installs Docker Engine + Compose plugin from Docker's apt repo when Docker
+# is missing, adds swap for the image build, creates the deploy user and the restricted
+# config directory /etc/wisestack/<env>.
+# FIREWALL=1 (default) enables ufw allowing only SSH/HTTP/HTTPS. Use FIREWALL=0 on a shared
+# or LAN server whose other services must stay reachable.
+# A Docker that was already installed is left as configured (no daemon.json, no restart).
 set -euo pipefail
 
 ENVIRONMENT="${1:-}"
@@ -19,7 +22,9 @@ apt-get update -q
 apt-get install -yq ca-certificates curl git gnupg ufw unattended-upgrades
 
 echo "== docker"
+FRESH_DOCKER=0
 if ! command -v docker >/dev/null; then
+  FRESH_DOCKER=1
   install -m 0755 -d /etc/apt/keyrings
   curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
   chmod a+r /etc/apt/keyrings/docker.asc
@@ -28,19 +33,24 @@ if ! command -v docker >/dev/null; then
   apt-get update -q
   apt-get install -yq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 fi
-# Rotate container logs so stdout logging can't fill the disk.
-if [ ! -f /etc/docker/daemon.json ]; then
+# Rotate container logs so stdout logging can't fill the disk. Only on a fresh install:
+# restarting an existing Docker would stop the containers already running on this host.
+if [ "$FRESH_DOCKER" = 1 ] && [ ! -f /etc/docker/daemon.json ]; then
   printf '{\n  "log-driver": "local",\n  "log-opts": { "max-size": "20m", "max-file": "5" }\n}\n' > /etc/docker/daemon.json
   systemctl restart docker
 fi
 systemctl enable --now docker
 
-echo "== firewall (22, 80, 443)"
-ufw allow OpenSSH
-ufw allow 80/tcp
-ufw allow 443/tcp
-ufw --force enable
-# Docker-published ports bypass ufw; compose.yaml publishes only the gateway's 80/443.
+if [ "${FIREWALL:-1}" = 1 ]; then
+  echo "== firewall (22, 80, 443)"
+  ufw allow OpenSSH
+  ufw allow 80/tcp
+  ufw allow 443/tcp
+  ufw --force enable
+  # Docker-published ports bypass ufw; compose.yaml publishes only the gateway's 80/443.
+else
+  echo "== firewall skipped (FIREWALL=0)"
+fi
 
 echo "== swap (the Astro build needs ~2 GB)"
 if ! swapon --show | grep -q . && [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 4000000 ]; then
@@ -64,8 +74,9 @@ install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$CONFIG_DIR"
 install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/opt/wisestack/$ENVIRONMENT" /var/backups/wisestack
 
 echo
-echo "Done. Public IP for the Atlas IP access list and DNS:"
-curl -fsS4 https://api.ipify.org || true
-echo
+echo "Done. Docker: $(docker --version)"
+echo "Compose: $(docker compose version --short 2>/dev/null || echo missing) (need 2.30 or newer)"
+echo "LAN addresses: $(hostname -I 2>/dev/null || true)"
+echo "Public IP (for the Atlas IP access list): $(curl -fsS4 --max-time 5 https://api.ipify.org || echo unknown)"
 echo "Next: copy deploy/vps/env/*.example into $CONFIG_DIR (drop .example), fill them in, chmod 600,"
-echo "then as $DEPLOY_USER run: release.sh $ENVIRONMENT <git-ref>. See deploy/vps/README.md."
+echo "then as $DEPLOY_USER run: check-env.sh $ENVIRONMENT, then release.sh $ENVIRONMENT <git-ref>. See deploy/vps/README.md."
