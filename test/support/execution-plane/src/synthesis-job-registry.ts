@@ -16,6 +16,8 @@ export interface SynthesisJobEntry {
   abort: AbortController;
   request?: GoldenSynthesisRequest;
   draftSamples?: GoldenDraftSample[];
+  /** draft_criteria jobs: the drafted criteria, and no samples. */
+  draftCriteria?: string[];
   errorMessage?: string;
 }
 
@@ -47,7 +49,7 @@ export class SynthesisJobRegistry {
     extra?: Partial<
       Pick<
         SynthesisJobEntry,
-        "message" | "progress" | "completedAt" | "draftSamples" | "errorMessage"
+        "message" | "progress" | "completedAt" | "draftSamples" | "draftCriteria" | "errorMessage"
       >
     >,
   ): void {
@@ -58,6 +60,7 @@ export class SynthesisJobRegistry {
     if (extra?.progress !== undefined) entry.progress = extra.progress;
     if (extra?.completedAt !== undefined) entry.completedAt = extra.completedAt;
     if (extra?.draftSamples !== undefined) entry.draftSamples = extra.draftSamples;
+    if (extra?.draftCriteria !== undefined) entry.draftCriteria = extra.draftCriteria;
     if (extra?.errorMessage !== undefined) entry.errorMessage = extra.errorMessage;
   }
 

@@ -66,7 +66,7 @@ describe("one scenario catalog for projects and the model step", () => {
 	it("fits datasets by the task types a scenario names", () => {
 		const receipts = { id: "DOCUMENT_EXTRACTION", category: "Documents", datasetTaskTypes: ["field_extraction"] };
 		expect(datasetFitsScenario({ sampleId: "RECEIPT_EXTRACTION", taskType: "field_extraction" }, receipts)).toBe(true);
-		expect(datasetFitsScenario({ taskType: "image_qa" }, receipts)).toBe(false);
+		expect(datasetFitsScenario({ taskType: "question_answering" }, receipts)).toBe(false);
 	});
 });
 

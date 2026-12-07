@@ -1,9 +1,10 @@
-"""LLM-judge scores for RAG claims. One prompt template, structured verdicts."""
+"""LLM-judge scores: RAG claims and rubric criteria. One prompt template, structured verdicts."""
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from collections.abc import Sequence
 from typing import Any, Protocol
 
 from app.contracts.schemas import ModelMeta
@@ -24,6 +25,7 @@ JUDGE_METRIC_IDS = frozenset(
         "contextual_recall",
         "contextual_relevancy",
         "citation_accuracy",
+        "rubric_score",
     }
 )
 RETRIEVER_METRIC_IDS = frozenset(
@@ -186,6 +188,18 @@ async def _judge_verdicts(
     return _verdicts_from(_parse_object(response.text), len(claims)), response.token_count
 
 
+def _criterion_verdicts(parsed: dict[str, Any], expected: int) -> list[dict[str, Any]]:
+    raw = parsed.get("verdicts")
+    if not isinstance(raw, list) or len(raw) != expected:
+        raise ValueError("judge verdicts did not match the criteria")
+    verdicts: list[dict[str, Any]] = []
+    for row in raw:
+        if not isinstance(row, dict) or not isinstance(row.get("met"), bool):
+            raise TypeError("judge verdict missing met")
+        verdicts.append(row)
+    return verdicts
+
+
 def _not_scored(reason: str) -> dict[str, str]:
     return {"verdict": "not_scored", "reason": reason}
 
@@ -198,7 +212,9 @@ async def score_judge_metrics(
     caller: JudgeCaller,
     shared_passages: bool,
     template_id: str = PROMPT_TEMPLATE_ID,
+    criteria: Sequence[str] = (),
 ) -> tuple[dict[str, float], dict[str, Any], int]:
+    """Judge scores for one case. `criteria` are the dataset's own, checked on every case."""
     requested = [metric for metric in metrics if metric in JUDGE_METRIC_IDS]
     scores: dict[str, float] = {}
     evidence: dict[str, Any] = {"prompt_template_id": template_id, "metrics": {}}
@@ -334,6 +350,34 @@ async def score_judge_metrics(
                 "score": score,
                 "cited_sentences": len(items),
                 "invalid_citations": len(items) - len(to_judge),
+                "verdicts": verdicts,
+            }
+
+    if "rubric_score" in requested:
+        # The dataset's criteria apply to every case; a case's own come after them.
+        rubric = list(dict.fromkeys([*criteria, *record.rubric]))
+        if not rubric:
+            metric_evidence["rubric_score"] = _not_scored("no criteria")
+        elif not actual_output.strip():
+            metric_evidence["rubric_score"] = _not_scored("missing answer")
+        else:
+            system = (
+                f"Template {template_id}. Decide whether the answer meets each criterion. "
+                "Judge only what the answer itself says. A criterion it does not clearly meet is not met. "
+                'Return JSON {"verdicts": [{"criterion": "...", "met": true, "reason": "..."}]} '
+                "with one item per criterion, in the same order."
+            )
+            user = json.dumps({"question": question, "answer": actual_output, "criteria": rubric})
+            response = await caller.complete_text(system=system, user=user)
+            tokens += response.token_count
+            verdicts = _criterion_verdicts(_parse_object(response.text), len(rubric))
+            met = sum(1 for row in verdicts if row["met"])
+            score = round(met / len(rubric), 4)
+            scores["rubric_score"] = score
+            metric_evidence["rubric_score"] = {
+                "score": score,
+                "met": met,
+                "criteria": len(rubric),
                 "verdicts": verdicts,
             }
 

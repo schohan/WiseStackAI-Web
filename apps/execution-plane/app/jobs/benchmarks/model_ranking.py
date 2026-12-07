@@ -21,6 +21,10 @@ def _quality(scores: dict[str, float]) -> float:
     routing = scores.get("routing_ticket_pass")
     if routing is not None:
         return routing
+    # The user's own definition of a good answer comes first.
+    rubric = scores.get("rubric_score")
+    if rubric is not None:
+        return rubric
     fields = scores.get("field_accuracy")
     if fields is not None:
         return fields
@@ -47,7 +51,7 @@ def assign_model_ranks(
     latencies: dict[str, float],
     judge_model_id: str | None = None,
 ) -> None:
-    """Higher factual correctness wins, then lower cost, then lower latency.
+    """Higher quality wins (criteria met, else fields, else factual correctness), then lower cost, then lower latency.
 
     The judge model is left at rank 0 when it is also a candidate.
     """

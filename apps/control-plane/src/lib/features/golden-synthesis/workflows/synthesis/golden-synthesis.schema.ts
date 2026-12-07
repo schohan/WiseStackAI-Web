@@ -1,6 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
-import type { DatasetField } from "../../../../dataset-task-types";
+import type { DatasetField, DatasetTaskType } from "../../../../dataset-task-types";
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { LegacySynthesisDraft } from "./synthesis-draft";
 import type { SynthesisStatus } from "../../../../modules/cross-service-contracts/golden-synthesis-status";
@@ -11,8 +11,15 @@ export const GOLDEN_SYNTHESIS_JOBS_COLLECTION = "goldenSynthesisJobs";
 export type StorageProvider = "local" | "s3" | "gcs";
 /** "expired": removed from storage under the organisation's file retention setting. */
 export type SourceDocumentStatus = "uploaded" | "parsed" | "error" | "expired";
-/** "from_images": a vision model pre-fills field extraction cases from document images. */
-export type SynthesisMode = "from_contexts" | "from_documents" | "from_images";
+/**
+ * "from_images": a vision model pre-fills field extraction cases from document images.
+ * "draft_criteria": the model turns a plain-words description of a good answer into pass/fail
+ * criteria for a dataset. It makes no cases, is never committed, and costs no credits.
+ */
+export type SynthesisMode = "from_contexts" | "from_documents" | "from_images" | "draft_criteria";
+
+/** Longest description of a good answer a criteria draft accepts. */
+export const CRITERIA_DESCRIPTION_MAX = 2000;
 export type SynthesisProvider = "deepeval";
 export type SynthesisJobStatus =
   | SynthesisStatus
@@ -79,6 +86,11 @@ export interface GoldenSynthesisJobDocument {
   targetDatasetId?: ObjectId;
   fieldSchema?: DatasetField[];
   extractionPrompt?: string;
+  /** draft_criteria: the user's description of a good answer, and what the dataset tests. */
+  criteriaDescription?: string;
+  taskLabel?: string;
+  /** draft_criteria: the drafted criteria, for the user to edit before saving them on a dataset. */
+  draftCriteria?: string[];
   executionJobId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -95,6 +107,10 @@ export interface CreateSynthesisJobInput {
   fileIds?: string[];
   /** from_images: the field extraction dataset to add the cases to. */
   datasetId?: string;
+  /** draft_criteria: what a good answer does, in the user's words. */
+  criteriaDescription?: string;
+  /** draft_criteria: what the dataset tests, for the drafting prompt. */
+  taskType?: DatasetTaskType;
   name: string;
   description?: string;
   teamId?: string | null;

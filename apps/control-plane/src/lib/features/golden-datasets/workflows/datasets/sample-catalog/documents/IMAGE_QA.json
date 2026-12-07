@@ -3,7 +3,7 @@
   "title": "Image Q&A \u2014 Sample",
   "description": "Questions about receipts and invoices, answered from the image alone.",
   "category": "Documents",
-  "taskType": "image_qa",
+  "taskType": "question_answering",
   "evaluationCriteria": [
     "factual_correctness",
     "answer_relevancy"

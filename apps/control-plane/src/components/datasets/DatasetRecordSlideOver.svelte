@@ -245,7 +245,7 @@
 				{/each}
 			</ol>
 		</section>
-	{:else if view?.kind === "image_qa"}
+	{:else if view?.kind === "image"}
 		{@const imageQa = view.review}
 		<div class="grid gap-4 md:grid-cols-2">
 			<section>

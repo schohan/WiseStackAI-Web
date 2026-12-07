@@ -8,6 +8,7 @@ import { datasetFamilyForScenarioCategory } from "../../../../modules/benchmark-
 import type { DatasetFamily, GoldenDatasetSample } from "./golden-dataset.schema";
 import { getCatalogEntry } from "./sample-catalog";
 import { presentSample, profileSamples, retrieverMetricsAvailable } from "./dataset-profile";
+import { taskTypeUsesCriteria, type DatasetTaskType } from "../../../../dataset-task-types";
 
 const AVAILABLE_METRICS_SET = new Set<string>(AVAILABLE_METRICS);
 const RETRIEVER_METRICS = new Set<string>(RETRIEVER_METRIC_IDS);
@@ -22,6 +23,11 @@ export interface DatasetMetricsInput {
 	/** Extraction datasets with fields default to field-level scoring. */
 	taskType?: string;
 	fieldSchema?: Array<{ name: string; type: string }>;
+}
+
+/** Research and custom datasets are judged on their criteria, plus the reference answer when cases have one. */
+function criteriaMetrics(samples: GoldenDatasetSample[] = []): string[] {
+	return samples.some(hasReference) ? ["rubric_score", "factual_correctness"] : ["rubric_score"];
 }
 
 /** Normalize metric id for comparison. */
@@ -156,6 +162,9 @@ export function inferSuggestedMetrics(
 	if (dataset.taskType === "field_extraction" && dataset.fieldSchema?.length) {
 		const lists = dataset.fieldSchema.some((field) => field.type === "list");
 		return lists ? ["field_accuracy", "line_item_f1", "formatCompliance"] : ["field_accuracy", "formatCompliance"];
+	}
+	if (taskTypeUsesCriteria(dataset.taskType as DatasetTaskType | undefined)) {
+		return criteriaMetrics(versionSamples);
 	}
 	if (versionSamples?.length && versionSamples.every((sample) =>
 		sample.kind === "structured_output" && sample.expected.type === "equals"

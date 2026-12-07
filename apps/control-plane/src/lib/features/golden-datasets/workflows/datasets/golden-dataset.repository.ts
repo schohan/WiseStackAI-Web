@@ -125,6 +125,12 @@ export class GoldenDatasetRepository {
     if (input.fieldSchema?.length) {
       doc.fieldSchema = input.fieldSchema;
     }
+    if (input.criteria?.length) {
+      doc.criteria = input.criteria;
+    }
+    if (input.hasImages) {
+      doc.hasImages = true;
+    }
 
     const result = await this.db
       .collection(GOLDEN_DATASETS_COLLECTION)
@@ -153,6 +159,12 @@ export class GoldenDatasetRepository {
     }
     if (input.fieldSchema !== undefined) {
       setFields.fieldSchema = input.fieldSchema;
+    }
+    if (input.criteria !== undefined) {
+      setFields.criteria = input.criteria;
+    }
+    if (input.hasImages !== undefined) {
+      setFields.hasImages = input.hasImages;
     }
 
     return this.db

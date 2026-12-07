@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import structlog
 
 from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
+from app.jobs.synthesis.criteria_draft import criteria_request, mock_criteria
 from app.jobs.synthesis.field_prefill import image_draft, mock_fields
 from app.jobs.synthesis.qa_cases import UNANSWERABLE_REFERENCE, assemble_context, plan_tasks, question_mix
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
@@ -36,6 +37,22 @@ async def run_mock_synthesis(
     options = payload.options
     max_per_context = options.max_goldens_per_context if options else 2
     include_expected = options.include_expected_output if options else True
+
+    if payload.mode == "draft_criteria":
+        try:
+            description, _ = criteria_request(payload)
+        except ValueError as err:
+            registry.set_status(job_id, "failed", progress=1.0, completed_at=datetime.now(UTC), error_message=str(err))
+            return
+        registry.set_status(
+            job_id,
+            "ready_for_review",
+            progress=1.0,
+            completed_at=datetime.now(UTC),
+            draft_criteria=list(mock_criteria(description)),
+            message="Criteria drafted",
+        )
+        return
 
     if payload.mode == "from_images":
         fields = (options.field_schema if options else None) or []

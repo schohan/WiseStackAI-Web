@@ -22,6 +22,8 @@ class SynthesisJobEntry:
     request: GoldenSynthesisRequest | None = None
     scenario_name: str = "mock"
     draft_samples: list[GoldenDraftSample] | None = None
+    # draft_criteria jobs: the drafted criteria, and no samples.
+    draft_criteria: list[str] | None = None
     error_message: str | None = None
     abort_event: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task[Any] | None = None
@@ -35,9 +37,11 @@ class SynthesisJobRegistry:
     def _publish(self, entry: SynthesisJobEntry) -> None:
         if self.store is None:
             return
-        drafts = None
+        drafts: dict[str, Any] | None = None
         if entry.draft_samples is not None:
             drafts = {"draft_samples": [sample.model_dump(mode="json") for sample in entry.draft_samples]}
+        if entry.draft_criteria is not None:
+            drafts = {**(drafts or {}), "draft_criteria": list(entry.draft_criteria)}
         self.store.enqueue(
             JobSnapshot(
                 job_id=entry.job_id,
@@ -89,6 +93,7 @@ class SynthesisJobRegistry:
         progress: float | None = None,
         completed_at: datetime | None = None,
         draft_samples: list[GoldenDraftSample] | None = None,
+        draft_criteria: list[str] | None = None,
         error_message: str | None = None,
     ) -> None:
         entry = self._jobs.get(job_id)
@@ -103,6 +108,8 @@ class SynthesisJobRegistry:
             entry.completed_at = completed_at
         if draft_samples is not None:
             entry.draft_samples = draft_samples
+        if draft_criteria is not None:
+            entry.draft_criteria = draft_criteria
         if error_message is not None:
             entry.error_message = error_message
         self._publish(entry)
@@ -115,6 +122,9 @@ class SynthesisJobRegistry:
         drafts = None
         if isinstance(stored.result, dict) and isinstance(stored.result.get("draft_samples"), list):
             drafts = [GoldenDraftSample.model_validate(row) for row in stored.result["draft_samples"]]
+        criteria = None
+        if isinstance(stored.result, dict) and isinstance(stored.result.get("draft_criteria"), list):
+            criteria = [item for item in stored.result["draft_criteria"] if isinstance(item, str)]
         entry = SynthesisJobEntry(
             job_id=stored.job_id,
             status=stored.status,  # type: ignore[arg-type]
@@ -125,6 +135,7 @@ class SynthesisJobRegistry:
             request=request,
             scenario_name=stored.scenario_name or "mock",
             draft_samples=drafts,
+            draft_criteria=criteria,
             error_message=stored.error_message,
         )
         self._jobs[stored.job_id] = entry

@@ -54,6 +54,12 @@
         }
       }
     },
+    "draft_criteria": {
+      "type": "array",
+      "maxItems": 25,
+      "description": "draft_criteria: the drafted pass/fail criteria, for the user to edit. draft_samples is empty.",
+      "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+    },
     "error_message": { "type": "string" },
     "credits_used": {
       "type": "integer",

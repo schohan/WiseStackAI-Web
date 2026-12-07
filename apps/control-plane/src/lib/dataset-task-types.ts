@@ -1,51 +1,78 @@
 /**
- * What a dataset tests, and for extraction datasets, which fields each case expects.
+ * What a dataset tests, and the dataset-level settings each kind needs:
+ * extraction fields, pass/fail criteria, and whether cases carry images.
  * Client-safe: used by dataset creation, the dataset page, benchmark run checks and the run payload.
- * Field types and scoring mirror apps/execution-plane/app/jobs/benchmarks/field_scoring.py.
+ * Field types and scoring mirror apps/execution-plane/app/jobs/benchmarks/field_scoring.py;
+ * criteria parsing mirrors criteria_list in dataset_normalizer.py.
  */
 
+/**
+ * Images are an input, not a task: any type can have cases with images or PDF pages (`hasImages`).
+ * `criteria` marks the types whose answers are judged against the dataset's pass/fail criteria.
+ */
 export const DATASET_TASK_TYPES = [
 	{
 		id: "document_qa",
 		label: "Document Q&A",
 		description: "Questions answered from your documents or retrieved passages.",
 		defaultMetrics: ["faithfulness", "factual_correctness", "abstention"],
+		criteria: false,
+	},
+	{
+		id: "question_answering",
+		label: "Answer questions",
+		description: "Questions with a known answer about an image, a PDF page or text, checked against that answer.",
+		defaultMetrics: ["factual_correctness", "answer_relevancy"],
+		criteria: false,
 	},
 	{
 		id: "field_extraction",
 		label: "Extract fields",
 		description: "Pull named fields, like a receipt's total and date, out of a document image or its text into JSON.",
 		defaultMetrics: ["field_accuracy", "line_item_f1", "formatCompliance"],
-	},
-	{
-		id: "image_qa",
-		label: "Ask about an image",
-		description: "Questions about a receipt, photo or chart, answered from the image.",
-		defaultMetrics: ["factual_correctness", "answer_relevancy"],
+		criteria: false,
 	},
 	{
 		id: "classification",
 		label: "Classify or route",
-		description: "Pick a label or queue for each input.",
+		description: "Pick a label or queue for each input, such as a ticket's team or a photo's damage level.",
 		defaultMetrics: ["label_match", "accuracy"],
+		criteria: false,
 	},
 	{
 		id: "summarization",
 		label: "Summarize",
 		description: "Condense a source text against a reference summary.",
 		defaultMetrics: ["factual_correctness", "completeness"],
+		criteria: false,
+	},
+	{
+		id: "research",
+		label: "Research or long report",
+		description: "Open-ended questions answered with a report, judged against what a good report must do.",
+		defaultMetrics: ["rubric_score", "factual_correctness"],
+		criteria: true,
 	},
 	{
 		id: "retrieval",
 		label: "Search / retrieval",
 		description: "Queries, each with candidate documents and the ones an embedding model should rank first.",
 		defaultMetrics: ["recall_at_5", "mrr", "ndcg_at_5"],
+		criteria: false,
 	},
 	{
 		id: "chat_agent",
 		label: "Chat or agent",
 		description: "Multi-turn conversations or tool use.",
 		defaultMetrics: ["task_success_rate", "tool_accuracy"],
+		criteria: false,
+	},
+	{
+		id: "custom",
+		label: "Something else",
+		description: "Any other task. Describe what a good answer does and every answer is checked against it.",
+		defaultMetrics: ["rubric_score"],
+		criteria: true,
 	},
 ] as const;
 
@@ -56,8 +83,63 @@ export function isDatasetTaskType(value: unknown): value is DatasetTaskType {
 	return typeof value === "string" && (DATASET_TASK_TYPE_IDS as string[]).includes(value);
 }
 
+/** True when the type's answers are judged against the dataset's criteria. */
+export function taskTypeUsesCriteria(taskType: DatasetTaskType | undefined | null): boolean {
+	return DATASET_TASK_TYPES.some((task) => task.id === taskType && task.criteria);
+}
+
 export function datasetTaskTypeLabel(taskType: DatasetTaskType | undefined | null): string | null {
 	return DATASET_TASK_TYPES.find((task) => task.id === taskType)?.label ?? null;
+}
+
+export const DATASET_CRITERIA_MAX = 25;
+export const DATASET_CRITERION_MAX_CHARS = 300;
+const LIST_MARKER = /^\s*(?:[-*\u2022]|\d+[.)])\s+/;
+
+/**
+ * Criteria from a list, or from text with one criterion per line. List markers are dropped and
+ * blanks and repeats skipped. Mirrors criteria_list in the execution plane's dataset_normalizer.py.
+ */
+export function criteriaList(raw: unknown): string[] {
+	const items = typeof raw === "string" ? raw.split(/\r?\n/) : Array.isArray(raw) ? raw : [];
+	const seen = new Set<string>();
+	const criteria: string[] = [];
+	for (const item of items) {
+		if (typeof item !== "string") continue;
+		const text = item.replace(LIST_MARKER, "").trim();
+		if (!text || seen.has(text.toLowerCase())) continue;
+		seen.add(text.toLowerCase());
+		criteria.push(text);
+	}
+	return criteria;
+}
+
+/** Validate dataset criteria from a request. Returns the clean list or a user-facing error. */
+export function normalizeCriteria(raw: unknown): { criteria: string[] } | { error: string } {
+	if (!Array.isArray(raw)) return { error: "criteria must be a list of strings." };
+	const criteria = criteriaList(raw);
+	if (criteria.length > DATASET_CRITERIA_MAX) {
+		return { error: `A dataset can have at most ${DATASET_CRITERIA_MAX} criteria.` };
+	}
+	const long = criteria.find((item) => item.length > DATASET_CRITERION_MAX_CHARS);
+	if (long) return { error: `Keep each criterion under ${DATASET_CRITERION_MAX_CHARS} characters: "${long.slice(0, 40)}…"` };
+	return { criteria };
+}
+
+/**
+ * Why a run asking for rubric_score can't run, or null when it can.
+ * Every case needs criteria: the dataset's own, or the case's rubric.
+ */
+export function criteriaDatasetProblem(
+	criteria: string[] | undefined,
+	samples: ReadonlyArray<{ rubric?: string }>,
+): string | null {
+	if (criteria?.length) return null;
+	const without = samples.filter((sample) => criteriaList(sample.rubric).length === 0).length;
+	if (without === 0) return null;
+	return without === samples.length
+		? "This dataset has no criteria for a good answer. Add them on the dataset page before running."
+		: `${without} of ${samples.length} cases have no criteria for a good answer. Add dataset criteria or a rubric to those cases.`;
 }
 
 export const DATASET_FIELD_TYPES = [
@@ -186,11 +268,16 @@ export function extractionDatasetProblem(
 	return null;
 }
 
-/** Read `taskType` and `fieldSchema` from a request body. Absent keys stay absent. */
-export function readTaskFields(
-	body: Record<string, unknown>,
-): { value: { taskType?: DatasetTaskType; fieldSchema?: DatasetField[] } } | { error: string } {
-	const value: { taskType?: DatasetTaskType; fieldSchema?: DatasetField[] } = {};
+export interface DatasetTaskFields {
+	taskType?: DatasetTaskType;
+	fieldSchema?: DatasetField[];
+	criteria?: string[];
+	hasImages?: boolean;
+}
+
+/** Read `taskType`, `fieldSchema`, `criteria` and `hasImages` from a request body. Absent keys stay absent. */
+export function readTaskFields(body: Record<string, unknown>): { value: DatasetTaskFields } | { error: string } {
+	const value: DatasetTaskFields = {};
 	if (body.taskType !== undefined) {
 		if (!isDatasetTaskType(body.taskType)) {
 			return { error: `taskType must be one of: ${DATASET_TASK_TYPE_IDS.join(", ")}` };
@@ -201,6 +288,15 @@ export function readTaskFields(
 		const parsed = normalizeFieldSchema(body.fieldSchema);
 		if ("error" in parsed) return { error: parsed.error };
 		value.fieldSchema = parsed.fields;
+	}
+	if (body.criteria !== undefined) {
+		const parsed = normalizeCriteria(body.criteria);
+		if ("error" in parsed) return { error: parsed.error };
+		value.criteria = parsed.criteria;
+	}
+	if (body.hasImages !== undefined) {
+		if (typeof body.hasImages !== "boolean") return { error: "hasImages must be true or false." };
+		value.hasImages = body.hasImages;
 	}
 	return { value };
 }

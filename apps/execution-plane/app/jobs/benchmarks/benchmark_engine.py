@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.jobs.benchmarks.dataset_normalizer import ExpectedToolCall, NormalizedRecord
+from app.jobs.benchmarks.judge_metrics import JUDGE_METRIC_IDS
 from app.jobs.benchmarks.field_scoring import (
     FIELD_METRICS,
     FieldSpec,
@@ -145,17 +146,7 @@ class BenchmarkEngine:
     SUPPORTED_METRICS = frozenset(
         _TEXT_METRICS | _FORMAT_METRICS | _TOOL_METRICS | ROUTING_METRICS | RETRIEVAL_METRICS
     )
-    JUDGE_METRICS = frozenset(
-        {
-            "faithfulness",
-            "factual_correctness",
-            "answer_relevancy",
-            "contextual_precision",
-            "contextual_recall",
-            "contextual_relevancy",
-            "citation_accuracy",
-        }
-    )
+    JUDGE_METRICS = JUDGE_METRIC_IDS
     OPTIONAL_METRICS = frozenset({"label_match", "abstention"})
     KNOWN_METRICS = frozenset(SUPPORTED_METRICS | JUDGE_METRICS | OPTIONAL_METRICS | FIELD_METRICS)
 

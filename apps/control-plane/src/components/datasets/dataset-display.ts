@@ -17,6 +17,8 @@ export interface DatasetDisplay {
 	sampleId?: string;
 	/** What the dataset tests (document_qa, classification, …). */
 	taskType?: string;
+	/** Cases send images or PDF pages, so only models that read images can run them. */
+	hasImages?: boolean;
 }
 
 export function readyDatasetVersions(dataset: DatasetDisplay) {

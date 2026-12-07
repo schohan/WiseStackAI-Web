@@ -27,10 +27,11 @@ import { DatasetSourceDocumentRepository } from "./dataset-source-document.repos
 import { mapSynthesisDraft, normalizeSynthesisDraft, synthesisMetadataFor } from "./synthesis-draft";
 import { GoldenSynthesisJobRepository } from "./golden-synthesis-job.repository";
 import { CaseFileService, isImageMimeType } from "../../../golden-datasets/workflows/case-files/case-files";
-import type { DatasetField } from "../../../../dataset-task-types";
+import { criteriaList, datasetTaskTypeLabel, DATASET_CRITERIA_MAX, type DatasetField } from "../../../../dataset-task-types";
 import { IMAGE_PREFILL_MAX, extractionPromptFor, imageDraftSample } from "./image-prefill";
 import {
   isAllowedDocumentUpload,
+  CRITERIA_DESCRIPTION_MAX,
   DEFAULT_SYNTHESIS_OPTIONS,
   DocumentUploadError,
   type CreateSynthesisJobInput,
@@ -134,13 +135,20 @@ export class GoldenSynthesisService {
       ? images.fileIds
       : (input.documentIds?.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) ?? []);
 
-    let contextPii: Partial<Record<PiiType, number>> | undefined;
+    const criteriaDescription = input.mode === "draft_criteria" ? criteriaDescriptionOf(input) : undefined;
     if (input.mode === "from_contexts") {
       if (!input.contexts || input.contexts.length === 0) {
         throw new SynthesisJobInvalidStateError("At least one context group is required");
       }
-      // Pasted text goes to a model, so it is scanned before anything is sent.
-      const totals = scanTexts(input.contexts.flat());
+    } else if (input.mode !== "draft_criteria" && documentIds.length === 0) {
+      throw new SynthesisJobInvalidStateError("At least one document is required");
+    }
+
+    let contextPii: Partial<Record<PiiType, number>> | undefined;
+    // Pasted text goes to a model, so it is scanned before anything is sent.
+    const pasted = input.mode === "from_contexts" ? (input.contexts ?? []).flat() : criteriaDescription ? [criteriaDescription] : [];
+    if (pasted.length > 0) {
+      const totals = scanTexts(pasted);
       if (Object.keys(totals).length > 0) {
         if ((await getPiiPolicy(this.db, this.orgId)).requireCleanScan) {
           throw new SynthesisJobInvalidStateError(
@@ -149,18 +157,19 @@ export class GoldenSynthesisService {
         }
         contextPii = totals;
       }
-    } else if (documentIds.length === 0) {
-      throw new SynthesisJobInvalidStateError("At least one document is required");
     }
 
     const contextCount =
       input.mode === "from_contexts" ? (input.contexts?.length ?? 0) : documentIds.length;
 
-    const creditsEstimated = estimateSynthesisCredits({
-      contextCount,
-      documentCount: documentIds.length,
-      maxGoldensPerContext: images ? 1 : options.maxGoldensPerContext,
-    });
+    // A criteria draft is never committed, and credits are charged on commit.
+    const creditsEstimated = criteriaDescription
+      ? 0
+      : estimateSynthesisCredits({
+          contextCount,
+          documentCount: documentIds.length,
+          maxGoldensPerContext: images ? 1 : options.maxGoldensPerContext,
+        });
 
     const resolved = await resolvePlatformModel(this.db, "goldenSynthesis");
     const modelSnapshot: RunModelSnapshot = {
@@ -190,11 +199,14 @@ export class GoldenSynthesisService {
       progress: 0,
       creditsEstimated,
       creditsCharged: 0,
-      datasetName: images ? images.name : input.name.trim(),
+      datasetName: images ? images.name : input.name.trim() || undefined,
       datasetDescription: input.description?.trim(),
       projectId: new ObjectId(input.projectId),
       ...(images
         ? { targetDatasetId: images.datasetId, fieldSchema: images.fieldSchema, extractionPrompt: images.prompt }
+        : {}),
+      ...(criteriaDescription
+        ? { criteriaDescription, ...(input.taskType ? { taskLabel: datasetTaskTypeLabel(input.taskType) ?? undefined } : {}) }
         : {}),
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -277,6 +289,15 @@ export class GoldenSynthesisService {
 
     if (status.status === "ready_for_review") {
       const results = await this.backend.getResults(executionJobId);
+      if (job.mode === "draft_criteria") {
+        const draftCriteria = criteriaList(results.draft_criteria ?? []).slice(0, DATASET_CRITERIA_MAX);
+        if (draftCriteria.length === 0) {
+          await this.markJobFailed(jobId, "The model did not draft any criteria. Try describing a good answer in more detail.");
+        } else {
+          await this.jobRepo.setStatus(jobId, "ready_for_review", { draftCriteria, progress: 1, creditsCharged: 0 });
+        }
+        return (await this.jobRepo.findById(jobId))!;
+      }
       const metadata = synthesisMetadataFor(jobId.toString(), job.provider, job.model);
       const files = job.mode === "from_images" ? await this.imageFiles(job.documentIds ?? []) : null;
       const draftSamples = results.draft_samples.map((draft, index) => {
@@ -325,6 +346,9 @@ export class GoldenSynthesisService {
     ctx: SynthesisContext,
   ) {
     const job = await this.syncJob(jobId);
+    if (job.mode === "draft_criteria") {
+      throw new SynthesisJobInvalidStateError("A criteria draft is saved on its dataset, not committed");
+    }
     if (job.status !== "ready_for_review") {
       throw new SynthesisJobInvalidStateError(
         `Job must be ready_for_review to commit (current: ${job.status})`,
@@ -501,6 +525,9 @@ export class GoldenSynthesisService {
         ...(job.mode === "from_images"
           ? { field_schema: job.fieldSchema ?? [], extraction_prompt: job.extractionPrompt }
           : {}),
+        ...(job.mode === "draft_criteria"
+          ? { criteria_description: job.criteriaDescription, ...(job.taskLabel ? { task_label: job.taskLabel } : {}) }
+          : {}),
       },
     };
   }
@@ -582,4 +609,16 @@ export class GoldenSynthesisService {
       }),
     );
   }
+}
+
+/** The description a criteria draft starts from, or why it can't be drafted. */
+function criteriaDescriptionOf(input: CreateSynthesisJobInput): string {
+  const description = input.criteriaDescription?.trim() ?? "";
+  if (description.length < 10) {
+    throw new SynthesisJobInvalidStateError("Describe what a good answer does in a sentence or two");
+  }
+  if (description.length > CRITERIA_DESCRIPTION_MAX) {
+    throw new SynthesisJobInvalidStateError(`Keep the description under ${CRITERIA_DESCRIPTION_MAX} characters`);
+  }
+  return description;
 }

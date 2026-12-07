@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from math import isfinite
 from typing import Any
@@ -40,6 +41,8 @@ class NormalizedRecord:
     # Retrieval cases: the candidate documents as (id, text), and the ids that should rank first.
     corpus: tuple[tuple[str, str], ...] = ()
     relevant_ids: tuple[str, ...] = ()
+    # Pass/fail criteria the case's answer must meet, scored by rubric_score.
+    rubric: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -187,6 +190,37 @@ def _reference_contexts(row: dict[str, Any]) -> list[str]:
     return []
 
 
+_LIST_MARKER = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)])\s+")
+MAX_CRITERIA = 25
+MAX_CRITERION_CHARS = 300
+
+
+def criteria_list(raw: Any) -> tuple[str, ...]:
+    """Criteria from a list of strings, or from text with one criterion per line.
+
+    List markers are dropped, blanks and repeats are skipped, and the list is capped.
+    """
+    if isinstance(raw, str):
+        items: list[Any] = raw.splitlines()
+    elif isinstance(raw, list):
+        items = raw
+    else:
+        return ()
+    seen: set[str] = set()
+    criteria: list[str] = []
+    for item in items:
+        if not isinstance(item, str):
+            continue
+        text = _LIST_MARKER.sub("", item).strip()[:MAX_CRITERION_CHARS]
+        if not text or text.lower() in seen:
+            continue
+        seen.add(text.lower())
+        criteria.append(text)
+        if len(criteria) == MAX_CRITERIA:
+            break
+    return tuple(criteria)
+
+
 def _case_files(raw: Any) -> tuple[tuple[str, str, str], ...]:
     if not isinstance(raw, list):
         return ()
@@ -327,6 +361,7 @@ def _record_from_case(index: int, row: dict[str, Any]) -> tuple[NormalizedRecord
             files=_case_files(row.get("files")),
             corpus=corpus,
             relevant_ids=relevant_ids,
+            rubric=criteria_list(row.get("rubric")),
         ),
         None,
     )

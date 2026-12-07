@@ -172,6 +172,10 @@ function handleSynthesisResults(
     });
     return true;
   }
+  if (entry.draftCriteria?.length) {
+    send(res, 200, { job_id: jobId, status: "ready_for_review", draft_samples: [], draft_criteria: entry.draftCriteria });
+    return true;
+  }
   if (!entry.draftSamples) {
     send(res, 500, { job_id: jobId, error: "results_missing" });
     return true;

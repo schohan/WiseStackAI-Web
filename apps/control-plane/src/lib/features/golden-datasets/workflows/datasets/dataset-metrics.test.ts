@@ -42,6 +42,14 @@ describe("inferSuggestedMetrics", () => {
 		expect(metrics).toContain("formatCompliance");
 	});
 
+	it("judges research and custom datasets on their criteria, plus the reference when cases have one", () => {
+		const open = [{ input: "Compare vendors", tags: [] }] as unknown as Parameters<typeof inferSuggestedMetrics>[1];
+		const referenced = [{ input: "Compare vendors", reference: "Vendor A", tags: [] }] as unknown as Parameters<typeof inferSuggestedMetrics>[1];
+		expect(inferSuggestedMetrics({ taskType: "research" }, open)).toEqual(["rubric_score"]);
+		expect(inferSuggestedMetrics({ taskType: "research" }, referenced)).toEqual(["rubric_score", "factual_correctness"]);
+		expect(inferSuggestedMetrics({ taskType: "custom" })).toEqual(["rubric_score"]);
+	});
+
 	it("returns empty array for custom uploads without criteria", () => {
 		expect(inferSuggestedMetrics({ isSample: false })).toEqual([]);
 		expect(inferSuggestedMetrics({ isSample: false }, [])).toEqual([]);

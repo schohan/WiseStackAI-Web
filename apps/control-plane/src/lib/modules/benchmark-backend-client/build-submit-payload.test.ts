@@ -278,4 +278,17 @@ describe("buildEvalSubmitPayload", () => {
     ]);
     expect(buildEvalSubmitPayload(base).dataset).not.toHaveProperty("field_schema");
   });
+
+  it("sends the dataset's criteria for rubric_score, and nothing when there are none", () => {
+    const benchmark = {
+      _id: new ObjectId(),
+      config: { metrics: ["rubric_score"], runsPerSample: 1 },
+      modelIds: [new ObjectId()],
+    } as unknown as BenchmarkDocument;
+    const model = { _id: benchmark.modelIds[0], displayName: "Test Model", providerId: new ObjectId() } as ModelDocument;
+    const base = { benchmark, organizationId: new ObjectId(), samples: [testCase()], models: [model] };
+
+    expect(buildEvalSubmitPayload({ ...base, criteria: ["Cites sources"] }).dataset.criteria).toEqual(["Cites sources"]);
+    expect(buildEvalSubmitPayload({ ...base, criteria: [] }).dataset).not.toHaveProperty("criteria");
+  });
 });

@@ -7,9 +7,12 @@
 		disabled?: boolean;
 		/** Shown under the heading, e.g. why the answer matters. */
 		hint?: string;
+		/** Whether cases send images or PDF pages. The checkbox shows only when this handler is given. */
+		hasImages?: boolean;
+		onimageschange?: (value: boolean) => void;
 	}
 
-	let { value, onchange, disabled = false, hint }: Props = $props();
+	let { value, onchange, disabled = false, hint, hasImages = false, onimageschange }: Props = $props();
 	const groupId = $props.id();
 </script>
 
@@ -40,4 +43,20 @@
 			</label>
 		{/each}
 	</div>
+	{#if onimageschange}
+		<label class="flex cursor-pointer items-start gap-3 pt-1 text-sm">
+			<input
+				type="checkbox"
+				class="mt-0.5"
+				checked={hasImages}
+				onchange={(event) => onimageschange(event.currentTarget.checked)}
+			/>
+			<span>
+				<span class="block font-medium text-slate-900 dark:text-white">Cases include images or PDF pages</span>
+				<span class="block text-xs text-slate-600 dark:text-slate-300">
+					Works with any choice above. Benchmarks then compare only models that can read images.
+				</span>
+			</span>
+		</label>
+	{/if}
 </fieldset>

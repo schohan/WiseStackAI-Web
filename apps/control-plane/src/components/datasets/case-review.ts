@@ -44,7 +44,7 @@ export interface ImageQaReview {
 export type CaseReview =
 	| { kind: "qa"; review: QaReview; covered: string[] }
 	| { kind: "extraction"; review: ExtractionReview; covered: string[] }
-	| { kind: "image_qa"; review: ImageQaReview; covered: string[] }
+	| { kind: "image"; review: ImageQaReview; covered: string[] }
 	| null;
 
 function filesOf(record: CaseRecord): CaseFileView[] {
@@ -178,13 +178,11 @@ export function caseReview(
 		const qa = qaReview(record);
 		return qa ? { kind: "qa", ...qa } : null;
 	}
-	if (taskType === "image_qa") {
-		const image = imageQaReview(record);
-		return image ? { kind: "image_qa", ...image } : null;
-	}
 	if (taskType === "field_extraction") {
 		const extraction = extractionReview(record, fieldSchema);
 		return extraction ? { kind: "extraction", ...extraction } : null;
 	}
-	return null;
+	// Images are an input, not a task: any other case that sends one shows it beside the question.
+	const image = imageQaReview(record);
+	return image ? { kind: "image", ...image } : null;
 }

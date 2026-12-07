@@ -485,7 +485,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     ragRequired: false,
     typicalUseCases: ["Chart reading", "Damage assessment", "Screenshot support"],
     discovery: { categoryId: "image-video", taskId: "analyze" },
-    datasetTaskTypes: ["image_qa"],
+    datasetTaskTypes: ["question_answering"],
   },
   {
     id: "IMAGE_GENERATION",

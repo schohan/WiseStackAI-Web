@@ -210,6 +210,8 @@
 		}),
 	);
 
+	// Cases that send images, or a dataset marked as having them, need models that read images.
+	const needsImageInput = $derived(datasetNeedsImages || Boolean(selectedDataset?.hasImages));
 	const selectedVersion = $derived(selectedDataset
 		? selectReadyDatasetVersion(selectedDataset, selectedDatasetVersion)
 		: undefined);
@@ -235,7 +237,7 @@
 	);
 
 	const modelsWithoutImages = $derived(
-		datasetNeedsImages ? shortlistWithoutImageInput(selectedModelIds, allModels, modelReadsImages) : [],
+		needsImageInput ? shortlistWithoutImageInput(selectedModelIds, allModels, modelReadsImages) : [],
 	);
 
 	function removeModelsWithoutImages() {
@@ -985,7 +987,7 @@
 			onClear={clearModelSelection}
 			onMergeSelection={mergeModelSelection}
 			onExtraRowsChange={handleCollectionRowsChange}
-			requireImageInput={datasetNeedsImages}
+			requireImageInput={needsImageInput}
 			initialDiscovery={scenario?.discovery ?? null}
 			{projectCompliance}
 		/>

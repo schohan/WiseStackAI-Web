@@ -29,8 +29,11 @@
 		versions: DatasetVersionRef[];
 		format: "json" | "csv";
 		status: "active" | "archived";
+		projectId?: string;
 		taskType?: DatasetTaskType;
 		fieldSchema?: DatasetField[];
+		criteria?: string[];
+		hasImages?: boolean;
 		createdBy: string;
 		createdAt: string;
 		updatedAt: string;

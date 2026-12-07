@@ -15,7 +15,7 @@ const trial = {
 
 describe("quickCompareCase", () => {
   it("keeps the prompt, the attached image and the answer for an image question", () => {
-    const sample = quickCompareCase(trial, " $12.50 ", "image_qa");
+    const sample = quickCompareCase(trial, " $12.50 ", "question_answering");
     expect(sample).toMatchObject({
       id: "qc-6b0c7f93b3baa4de8e21d4fc-1",
       kind: "text_generation",
@@ -34,28 +34,28 @@ describe("quickCompareCase", () => {
     expect(sample.expected).toEqual({ type: "equals", value: { total: "$12.50", merchant: "Blue Bottle" } });
     expect(GoldenDatasetService.parseSamples([sample], "json")).toEqual([sample]);
     expect(() => quickCompareCase(trial, "$12.50", "field_extraction")).toThrow(SaveAsCaseError);
-    expect(() => quickCompareCase(trial, "  ", "image_qa")).toThrow(/expected answer/);
+    expect(() => quickCompareCase(trial, "  ", "question_answering")).toThrow(/expected answer/);
   });
 
   it("gives each run its own case id", () => {
-    expect(quickCompareCase({ ...trial, runs: [{} as never, {} as never] }, "x", "image_qa").id).toBe("qc-6b0c7f93b3baa4de8e21d4fc-3");
+    expect(quickCompareCase({ ...trial, runs: [{} as never, {} as never] }, "x", "question_answering").id).toBe("qc-6b0c7f93b3baa4de8e21d4fc-3");
   });
 });
 
 describe("saveCaseTarget", () => {
   const extraction = { _id: "ds-extract", name: "Custom Dataset from Test Cases", taskType: "field_extraction" };
-  const image = { _id: "ds-image", name: "Receipt questions", taskType: "image_qa" };
+  const image = { _id: "ds-image", name: "Receipt questions", taskType: "question_answering" };
 
   it("selects the dataset that already holds this Quick Compare, including its kind", () => {
-    expect(saveCaseTarget([image, extraction], "image_qa", extraction._id)).toEqual({
+    expect(saveCaseTarget([image, extraction], "question_answering", extraction._id)).toEqual({
       taskType: "field_extraction",
       target: extraction._id,
     });
   });
 
   it("keeps the chosen kind when nothing from this Quick Compare is saved yet", () => {
-    expect(saveCaseTarget([extraction], "image_qa", null)).toEqual({ taskType: "image_qa", target: "new" });
-    expect(saveCaseTarget([image, extraction], "image_qa", null).target).toBe(image._id);
+    expect(saveCaseTarget([extraction], "question_answering", null)).toEqual({ taskType: "question_answering", target: "new" });
+    expect(saveCaseTarget([image, extraction], "question_answering", null).target).toBe(image._id);
   });
 });
 
@@ -136,7 +136,7 @@ describe("saveQuickCompareAsCase", () => {
       db,
       orgId,
       compare([{}, {}]),
-      { reference: "a receipt", taskType: "image_qa", newDatasetName: name },
+      { reference: "a receipt", taskType: "question_answering", newDatasetName: name },
       ctx,
     )).rejects.toThrow(`A dataset named "${name}" already exists`);
   });

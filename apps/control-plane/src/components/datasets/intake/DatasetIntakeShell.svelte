@@ -5,8 +5,11 @@
 	import DatasetMetadataForm from "./DatasetMetadataForm.svelte";
 	import TaskTypePicker from "../TaskTypePicker.svelte";
 	import FieldSchemaEditor from "../FieldSchemaEditor.svelte";
+	import CriteriaEditor from "../CriteriaEditor.svelte";
 	import {
+		normalizeCriteria,
 		normalizeFieldSchema,
+		taskTypeUsesCriteria,
 		suggestFieldSchema,
 		type DatasetField,
 		type DatasetTaskType,
@@ -77,6 +80,8 @@
 	// svelte-ignore state_referenced_locally
 	let taskType = $state<DatasetTaskType | null>(initialMode === "import" ? null : "document_qa");
 	let fieldSchema = $state<DatasetField[]>([]);
+	let criteria = $state<string[]>([]);
+	let hasImages = $state(false);
 	const suggestedFields = $derived(
 		taskType === "field_extraction" ? suggestFieldSchema(importSamples) : [],
 	);
@@ -236,6 +241,12 @@
 				payload.projectId = projectId;
 				if (description.trim()) payload.description = description.trim();
 				if (taskType) payload.taskType = taskType;
+				if (hasImages) payload.hasImages = true;
+				if (taskTypeUsesCriteria(taskType)) {
+					const parsed = normalizeCriteria(criteria);
+					if ("error" in parsed) throw new Error(parsed.error);
+					if (parsed.criteria.length > 0) payload.criteria = parsed.criteria;
+				}
 				if (taskType === "field_extraction") {
 					const fields = fieldSchema.length > 0 ? fieldSchema : suggestedFields;
 					const parsed = normalizeFieldSchema(fields.filter((field) => field.name.trim()));
@@ -408,6 +419,8 @@
 					<TaskTypePicker
 						value={taskType}
 						onchange={(value) => (taskType = value)}
+						{hasImages}
+						onimageschange={(value) => (hasImages = value)}
 						hint="Sets the default metrics for benchmarks that use this dataset."
 					/>
 				</div>
@@ -430,6 +443,17 @@
 					allowProductionLogs={isNewVersion || taskType === "document_qa"}
 					onproductionlogschange={(file) => (productionLogs = file)}
 				/>
+				{#if !isNewVersion && taskTypeUsesCriteria(taskType)}
+					<div class="card p-5">
+						<CriteriaEditor
+							{orgId}
+							{projectId}
+							{taskType}
+							{criteria}
+							onchange={(next) => (criteria = next)}
+						/>
+					</div>
+				{/if}
 				{#if !isNewVersion && taskType === "field_extraction"}
 					<div class="card p-5">
 						<FieldSchemaEditor

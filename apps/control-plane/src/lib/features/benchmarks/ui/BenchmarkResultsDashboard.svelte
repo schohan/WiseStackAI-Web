@@ -14,6 +14,7 @@
 	import ResponseUsage from "../../../../components/shared/ResponseUsage.svelte";
 	import { usageFromStoredMetrics } from "../../../provider-usage";
 	import { FIND_ROUTES } from "../../../find";
+	import { criteriaChecklist } from "./criteria-checklist";
 	import {
 		createBenchmarkRun,
 		fetchBenchmarkDefinition,
@@ -1543,6 +1544,26 @@
 															<summary class="text-sm font-medium">{kind === "rag" ? "Retrieved context and citations" : "Agent trajectory"}</summary>
 															<pre class="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-2 text-xs dark:bg-gray-800/50">{JSON.stringify(kind === "rag" ? { contexts: item.metadata.contexts, citations: item.metadata.citations } : item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
 														</details>
+													{/if}
+													{@const checklist = criteriaChecklist(evidence)}
+													{#if checklist?.scored}
+														<section aria-label="Criteria met" class="space-y-1">
+															<p class="text-sm font-medium">Meets {checklist.met} of {checklist.total} criteria</p>
+															<ul class="space-y-1">
+																{#each checklist.verdicts as verdict, index (index)}
+																	<li class="flex items-start gap-2 text-sm">
+																		<span aria-hidden="true" class={verdict.met ? "text-emerald-700 dark:text-emerald-300" : "text-danger"}>{verdict.met ? "✓" : "✗"}</span>
+																		<span>
+																			<span class="sr-only">{verdict.met ? "Met:" : "Not met:"}</span>
+																			{verdict.criterion}
+																			{#if verdict.reason}<span class="block text-xs text-slate-500 dark:text-slate-400">{verdict.reason}</span>{/if}
+																		</span>
+																	</li>
+																{/each}
+															</ul>
+														</section>
+													{:else if checklist}
+														<p class="text-sm text-slate-500 dark:text-slate-400">Criteria not checked: {checklist.reason}.</p>
 													{/if}
 													{#if evidence}
 														<details>

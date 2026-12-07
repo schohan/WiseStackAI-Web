@@ -186,6 +186,7 @@ export class GoldenDatasetService {
       sampleId: input.sampleId,
       taskType: entry.taskType ?? taskTypeForFamily(parsed.length > 0 ? profileSamples(parsed).family : undefined),
       ...(entry.fieldSchema ? { fieldSchema: entry.fieldSchema } : {}),
+      ...(entry.hasFiles ? { hasImages: true } : {}),
     };
 
     return this.createDataset(createInput, parsed, ctx);

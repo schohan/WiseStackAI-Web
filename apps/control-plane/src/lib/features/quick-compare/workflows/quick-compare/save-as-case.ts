@@ -11,7 +11,7 @@ import {
 import type { QuickCompareDocument } from "./quick-compare.schema";
 
 /** Datasets a Quick Compare can seed: questions about an image, or fields read from a document. */
-export const SAVE_AS_CASE_TASK_TYPES = ["image_qa", "field_extraction"] as const;
+export const SAVE_AS_CASE_TASK_TYPES = ["question_answering", "field_extraction"] as const;
 export type SaveAsCaseTaskType = (typeof SAVE_AS_CASE_TASK_TYPES)[number];
 
 export interface SaveAsCaseInput {
@@ -69,7 +69,7 @@ export function quickCompareCase(
     environment: {},
     metadata: { quickCompareId: trial._id.toString() },
     tags: ["quick-compare"],
-    ...(taskType === "image_qa" ? { reference: answer } : {}),
+    ...(taskType === "question_answering" ? { reference: answer } : {}),
     ...(trial.attachment ? { files: [trial.attachment] } : {}),
   };
 }
@@ -103,6 +103,7 @@ export async function saveQuickCompareAsCase(
         name,
         format: "json",
         taskType,
+        ...(sample.files?.length ? { hasImages: true } : {}),
         // Extraction datasets score field by field; start from the fields in the expected answer.
         ...(taskType === "field_extraction" ? { fieldSchema: suggestFieldSchema([sample]) } : {}),
       },

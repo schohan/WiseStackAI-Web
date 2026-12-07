@@ -10,6 +10,7 @@ import {
 import { requireProjectAccess } from "../../../../../../lib/modules/projects/project-access";
 import { SynthesisJobInvalidStateError, parseSynthesisOptions } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { GoldenSynthesisService } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
+import { isDatasetTaskType } from "../../../../../../lib/dataset-task-types";
 import { GoldenSynthesisJobRepository } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository";
 
 export const prerender = false;
@@ -75,11 +76,13 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   const mode =
-    body.mode === "from_documents" || body.mode === "from_images" ? body.mode : "from_contexts";
+    body.mode === "from_documents" || body.mode === "from_images" || body.mode === "draft_criteria"
+      ? body.mode
+      : "from_contexts";
 
-  // Pre-filled images join an existing dataset, so they take its name.
+  // Pre-filled images join an existing dataset, so they take its name. Criteria drafts make no dataset.
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  if (mode !== "from_images" && name.length === 0) {
+  if (mode !== "from_images" && mode !== "draft_criteria" && name.length === 0) {
     return jsonResponse({ error: "name is required", code: "VALIDATION_ERROR" }, 400);
   }
 
@@ -107,6 +110,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
           : undefined,
         fileIds: Array.isArray(body.fileIds) ? body.fileIds.map(String) : undefined,
         datasetId: typeof body.datasetId === "string" ? body.datasetId : undefined,
+        criteriaDescription: typeof body.criteriaDescription === "string" ? body.criteriaDescription : undefined,
+        taskType: isDatasetTaskType(body.taskType) ? body.taskType : undefined,
         options: parseSynthesisOptions(body.options),
       },
       {

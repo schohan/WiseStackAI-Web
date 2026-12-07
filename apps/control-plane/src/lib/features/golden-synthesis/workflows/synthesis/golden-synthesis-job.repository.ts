@@ -36,6 +36,8 @@ export class GoldenSynthesisJobRepository {
         createdBy,
         projectId,
         status: { $nin: ["committed", "cancelled"] },
+        // Criteria drafts belong to a dataset's settings, not to the list of datasets being generated.
+        mode: { $ne: "draft_criteria" },
       },
       { projection: { _id: 1, datasetName: 1, status: 1 } },
     ).sort({ _id: -1 }).toArray();

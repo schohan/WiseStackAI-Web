@@ -1,3 +1,48 @@
+# Dataset task types: rubric scoring, research, custom, images as input (plan, 2026-12-07)
+
+Status: implemented 2026-12-07, not committed. Criteria drafting is a `draft_criteria` synthesis-job mode (agreed 2026-12-07).
+
+## Why
+
+The "What are you testing?" picker has 7 fixed options. Research agents and most image work have no honest home, there is no fallback, and the per-case `rubric` field is stored but never scored. Braintrust/LangSmith use schemaless datasets plus LLM-judge scorers; deep-research benchmarks (DeepResearch Bench RACE, ResearchRubrics) score reports against pass/fail criteria. Keep metric names out of the user's way: they say what a good answer does, results read as decisions.
+
+## Steps
+
+### 1. `rubric_score` metric ("Criteria met")
+- [x] Execution plane `judge_metrics.py`: new judge metric. One judge call per case with question, answer and criteria; verdict per criterion `{met, reason}`; score = met / total. Not scored when there are no criteria or no answer.
+- [x] Criteria = dataset-level `criteria` + the case's own `rubric` (one criterion per line). Parse `rubric` onto `NormalizedRecord`.
+- [x] Runtime reads `payload.dataset.criteria` (same path as `field_schema`); control plane sends it from `build-submit-payload.ts`; `contracts/eval-run-request.schema.json` updated.
+- [x] Control plane `BENCHMARK_METRIC_DEFINITIONS` entry (llm_judge, counts toward rank). Run stops before charging when `rubric_score` is asked for and no case has criteria.
+- [x] Tests: judge metric (met/unmet/not scored, dataset + case criteria merge), payload, run guard.
+
+### 2. Research task type
+- [x] `research`: "Research or long report". Suggested metrics: `rubric_score`, plus `factual_correctness` when cases have reference answers.
+
+### 3. Custom task type + "describe what good looks like"
+- [x] `custom`: "Something else". Suggested metric: `rubric_score`.
+- [x] Dataset field `criteria: string[]` (max 25, each max 300 chars), editable in intake and dataset settings for research/custom.
+- [x] Draft criteria from a plain-words description: new `draft_criteria` synthesis-job mode (platform synthesis model, credits, polling), result is an editable list.
+
+### 4. Images become an input, not a task
+- [x] Rename `image_qa` to `question_answering` ("Answer questions": checked against a reference answer; the question can be about an image, a PDF page or text). Rename everywhere: Quick Compare save-as-case, scenario catalog, sample catalog, tests. No aliases (no users yet).
+- [x] "Cases include images or PDF pages" checkbox under the picker, stored as `hasImages`. Case review shows the image view for any type when a case has files. (Dropped: scenario fit by `hasImages`. The image scenario still matches `question_answering` datasets; matching every image dataset would list unrelated ones.)
+- [x] Vision-model filtering already reads case files (`casesNeedImages`), no change.
+
+### 5. Verify
+- [x] Control-plane and execution-plane tests, typecheck.
+- [ ] In the app: run a benchmark on a research dataset and see Criteria met scores (not done: the test org has 0 credits).
+
+## Review
+- Execution plane: `rubric_score` in `judge_metrics.py` (one judge call per case, verdict per criterion, score = met/total, not scored without criteria or answer). Criteria = dataset `criteria` (payload) + case `rubric` lines (`criteria_list`). Ranks first in `model_ranking.py` and `model-ranking.ts`. `BenchmarkEngine.JUDGE_METRICS` now reuses `JUDGE_METRIC_IDS`.
+- Drafting: `draft_criteria` synthesis mode on both planes and in the TS mock plane; description is PII-scanned like pasted contexts; costs no credits (credits are charged on commit, and drafts are never committed); hidden from the project's generation-job list.
+- Control plane: task types `question_answering` (was `image_qa`, renamed everywhere, no alias), `research`, `custom`; dataset `criteria` and `hasImages`; `datasetScoringForRun` replaces `fieldSchemaForRun` and blocks a `rubric_score` run before credits when a case has nothing to be judged against; case review shows the image view for any type whose case sends an image; benchmark wizard requires image-reading models when the dataset is flagged.
+- Checks: vitest 1336 passed, pytest 200 passed, astro check 0 errors, contracts checksum regenerated (it was already stale for quick-compare-run-request since 8f25ab1).
+- In the app (local test user, mock plane): picker shows the new types and the images checkbox; Draft criteria filled 5 editable criteria; the saved dataset kept type `research` and its criteria; suggested metrics were `rubric_score`, `factual_correctness`.
+- Follow-up done: results case details show a "Meets N of M criteria" checklist with each verdict and reason (`criteria-checklist.ts`), above the raw evidence. Unit-tested; not yet seen on a real run, since the mock plane emits no judge evidence.
+- Not done: no uploader that attaches images to cases of non-extraction datasets (images arrive via Quick Compare, templates or JSON file ids).
+
+---
+
 # Projects, scenarios per evaluation, and layered approvals (recommendation, 2026-12-02)
 
 Status: recommendation agreed, not started. Build in the phase order below.

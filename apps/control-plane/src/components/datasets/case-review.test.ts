@@ -67,9 +67,9 @@ describe("caseReview", () => {
 		const file = { fileId: "6b0c7f93b3baa4de8e21d4fa", name: "r.png", mimeType: "image/png" };
 		const image = caseReview(
 			{ input: "Which card paid?", reference: "Amex 3007", expected: { type: "equals", value: "Amex 3007" }, files: [file] },
-			"image_qa",
+			"question_answering",
 		);
-		if (image?.kind !== "image_qa") throw new Error("expected an image view");
+		if (image?.kind !== "image") throw new Error("expected an image view");
 		expect(image.review).toEqual({ files: [file], question: "Which card paid?", reference: "Amex 3007" });
 		expect(image.covered).toContain("expected");
 		const extraction = caseReview(
@@ -79,7 +79,14 @@ describe("caseReview", () => {
 		);
 		if (extraction?.kind !== "extraction") throw new Error("expected an extraction view");
 		expect(extraction.review.files).toEqual([file]);
-		expect(caseReview({ input: "No image" }, "image_qa")).toBeNull();
+		expect(caseReview({ input: "No image" }, "question_answering")).toBeNull();
+	});
+
+	it("shows the image view for any task type whose case sends an image", () => {
+		const file = { fileId: "6b0c7f93b3baa4de8e21d4fa", name: "dent.png", mimeType: "image/png" };
+		const view = caseReview({ input: "How bad is the damage?", files: [file], expectedLabels: { severity: "minor" } }, "classification");
+		if (view?.kind !== "image") throw new Error("expected an image view");
+		expect(view.review.question).toBe("How bad is the damage?");
 	});
 
 	it("falls back to the generic view for other task types or incomplete cases", () => {

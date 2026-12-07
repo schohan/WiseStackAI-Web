@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+	criteriaDatasetProblem,
+	criteriaList,
 	expectedObject,
 	extractionDatasetProblem,
+	normalizeCriteria,
 	normalizeFieldSchema,
+	readTaskFields,
 	suggestFieldSchema,
+	taskTypeUsesCriteria,
 } from "./dataset-task-types";
 
 const receipt = (value: unknown) => ({ expected: { type: "equals", value } });
@@ -57,5 +62,47 @@ describe("extractionDatasetProblem", () => {
 		expect(extractionDatasetProblem(undefined, [receipt({ total: 1 })])).toMatch(/no fields/);
 		expect(extractionDatasetProblem(fields, [receipt({ total: 1 }), receipt("1")])).toMatch(/1 of 2 cases/);
 		expect(extractionDatasetProblem(fields, [receipt({ total: 1 })])).toBeNull();
+	});
+});
+
+describe("criteria", () => {
+	it("reads one criterion per line or list item, dropping markers, blanks and repeats", () => {
+		expect(criteriaList("- Cites sources\n* Covers risks\n\n1. Under 500 words\n- cites sources")).toEqual([
+			"Cites sources",
+			"Covers risks",
+			"Under 500 words",
+		]);
+		expect(criteriaList([" Names the winner ", 3, ""])).toEqual(["Names the winner"]);
+		expect(criteriaList(undefined)).toEqual([]);
+	});
+
+	it("validates dataset criteria from a request", () => {
+		expect(normalizeCriteria(["Cites sources", " "])).toEqual({ criteria: ["Cites sources"] });
+		expect(normalizeCriteria("Cites sources")).toEqual({ error: "criteria must be a list of strings." });
+		expect(normalizeCriteria(Array.from({ length: 26 }, (_, i) => `Criterion ${i}`))).toHaveProperty("error");
+		expect(normalizeCriteria(["x".repeat(301)])).toHaveProperty("error");
+	});
+
+	it("blocks a criteria run only when some case would have nothing to be judged against", () => {
+		const cases = [{ rubric: "Cites sources" }, {}];
+		expect(criteriaDatasetProblem(["Answers the question"], cases)).toBeNull();
+		expect(criteriaDatasetProblem([], [{ rubric: "Cites sources" }])).toBeNull();
+		expect(criteriaDatasetProblem(undefined, cases)).toMatch(/1 of 2 cases have no criteria/);
+		expect(criteriaDatasetProblem(undefined, [{}, {}])).toMatch(/no criteria for a good answer/);
+	});
+
+	it("marks research and custom datasets as judged on criteria", () => {
+		expect(taskTypeUsesCriteria("research")).toBe(true);
+		expect(taskTypeUsesCriteria("custom")).toBe(true);
+		expect(taskTypeUsesCriteria("question_answering")).toBe(false);
+		expect(taskTypeUsesCriteria(null)).toBe(false);
+	});
+
+	it("reads criteria and the images flag from a request body", () => {
+		expect(readTaskFields({ taskType: "research", criteria: ["- Cites sources"], hasImages: true })).toEqual({
+			value: { taskType: "research", criteria: ["Cites sources"], hasImages: true },
+		});
+		expect(readTaskFields({ hasImages: "yes" })).toEqual({ error: "hasImages must be true or false." });
+		expect(readTaskFields({ taskType: "image_qa" })).toHaveProperty("error");
 	});
 });

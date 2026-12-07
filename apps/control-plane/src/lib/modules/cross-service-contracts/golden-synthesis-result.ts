@@ -25,6 +25,7 @@ export const GoldenSynthesisResultSchema = z
     job_id: z.string().min(1),
     status: z.enum(["ready_for_review", "failed"]),
     draft_samples: z.array(GoldenDraftSampleSchema),
+    draft_criteria: z.array(z.string().min(1).max(300)).max(25).optional(),
     error_message: z.string().optional(),
     credits_used: z.number().int().min(0).optional(),
   })

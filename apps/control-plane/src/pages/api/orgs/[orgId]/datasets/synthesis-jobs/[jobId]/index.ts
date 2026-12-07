@@ -30,6 +30,7 @@ function serializeJob(job: {
   provider: string;
   progress: number;
   draftSamples: unknown[];
+  draftCriteria?: string[];
   creditsEstimated: number;
   creditsCharged: number;
   errorMessage?: string;
@@ -45,6 +46,7 @@ function serializeJob(job: {
     modelLabel: job.model ? formatRunModel(job.model) : "Model was not recorded",
     progress: job.progress,
     draftSamples: job.draftSamples,
+    ...(job.draftCriteria ? { draftCriteria: job.draftCriteria } : {}),
     creditsEstimated: job.creditsEstimated,
     creditsCharged: job.creditsCharged,
     errorMessage: job.errorMessage,

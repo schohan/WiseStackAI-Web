@@ -115,3 +115,44 @@ async def test_synthesis_rejects_invalid_payload(client: AsyncClient) -> None:
         json={"job_id": "x"},
     )
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_draft_criteria_returns_criteria_and_no_samples(client: AsyncClient) -> None:
+    job_id = f"syn_crit_{int(time.time() * 1000)}"
+    submit = await client.post(
+        "/synthesis/run",
+        headers=AUTH_HEADERS,
+        json={
+            "job_id": job_id,
+            "organization_id": "org_fixture",
+            "mode": "draft_criteria",
+            "provider": "deepeval",
+            "options": {
+                "criteria_description": "Compares at least three vendors. Cites a source for every price.",
+                "task_label": "Research or long report",
+            },
+        },
+    )
+    assert submit.status_code == 202
+
+    await wait_for_synthesis_status(client, job_id, "ready_for_review")
+
+    body = (await client.get(f"/synthesis/{job_id}/results", headers=AUTH_HEADERS)).json()
+    assert body["draft_samples"] == []
+    assert body["draft_criteria"][:2] == [
+        "Meets this requirement: Compares at least three vendors",
+        "Meets this requirement: Cites a source for every price",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_draft_criteria_fails_without_a_description(client: AsyncClient) -> None:
+    job_id = f"syn_crit_empty_{int(time.time() * 1000)}"
+    submit = await client.post(
+        "/synthesis/run",
+        headers=AUTH_HEADERS,
+        json={"job_id": job_id, "organization_id": "org_fixture", "mode": "draft_criteria", "provider": "deepeval"},
+    )
+    assert submit.status_code == 202
+    await wait_for_synthesis_status(client, job_id, "failed")

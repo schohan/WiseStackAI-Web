@@ -29,6 +29,12 @@
               "type": { "enum": ["text", "number", "money", "date", "list"] }
             }
           }
+        },
+        "criteria": {
+          "type": "array",
+          "maxItems": 25,
+          "description": "Pass/fail criteria every case's answer must meet. Scored by rubric_score, together with each case's own rubric.",
+          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
         }
       }
     },

@@ -1,6 +1,6 @@
 /** Which dataset the save form should offer for this Quick Compare. */
 
-export const SAVE_CASE_TASK_TYPES = ["image_qa", "field_extraction"] as const;
+export const SAVE_CASE_TASK_TYPES = ["question_answering", "field_extraction"] as const;
 export type SaveCaseTaskType = (typeof SAVE_CASE_TASK_TYPES)[number];
 
 export interface SaveCaseDatasetOption {
@@ -10,7 +10,7 @@ export interface SaveCaseDatasetOption {
 }
 
 export function isSaveCaseTaskType(value: string | undefined): value is SaveCaseTaskType {
-	return value === "image_qa" || value === "field_extraction";
+	return value === "question_answering" || value === "field_extraction";
 }
 
 /**

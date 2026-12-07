@@ -18,8 +18,8 @@
     },
     "mode": {
       "type": "string",
-      "enum": ["from_contexts", "from_documents", "from_images"],
-      "description": "from_images: a vision model pre-fills the field values of each document image (field extraction cases)."
+      "enum": ["from_contexts", "from_documents", "from_images", "draft_criteria"],
+      "description": "from_images: a vision model pre-fills the field values of each document image (field extraction cases). draft_criteria: the model turns options.criteria_description into pass/fail criteria for a dataset; no cases are made."
     },
     "provider": {
       "type": "string",
@@ -119,6 +119,17 @@
         "extraction_prompt": {
           "type": "string",
           "description": "from_images: the instruction each case asks of the benchmarked models; also sent to the pre-fill model."
+        },
+        "criteria_description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "draft_criteria: what a good answer does, in the user's own words."
+        },
+        "task_label": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "draft_criteria: what the dataset tests, e.g. Research or long report."
         }
       }
     }

@@ -633,6 +633,17 @@ export const BENCHMARK_METRIC_DEFINITIONS = [
     scorer: "llm_judge",
   },
   {
+    id: "rubric_score",
+    label: "Criteria met",
+    description:
+      "Share of the dataset's pass/fail criteria, plus each case's own, that the answer meets. The judge sees the question, the answer and the criteria.",
+    applicableKinds: ["text_generation", "chat", "rag", "structured_output", "agent"],
+    family: "generation",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "llm_judge",
+  },
+  {
     id: "contextual_precision",
     label: "Contextual precision",
     description: "Whether relevant passages are ranked ahead of irrelevant ones. Skipped when every model sees the same passages.",

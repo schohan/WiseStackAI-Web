@@ -68,7 +68,7 @@ import { ProjectRepository } from "../../../../modules/projects/project.reposito
 import { assertModelsMeetProjectCompliance } from "../../../../modules/projects/project-model-filter";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { describeMissingSlots, missingTemplateSlots } from "../../../../prompt-template-render";
-import { extractionDatasetProblem, FIELD_METRIC_IDS, type DatasetField } from "../../../../dataset-task-types";
+import { criteriaDatasetProblem, extractionDatasetProblem, FIELD_METRIC_IDS, type DatasetField } from "../../../../dataset-task-types";
 import { ProjectNotFoundError, DatasetNotInProjectError } from "../../../../modules/projects/project.schema";
 import { getDriftAccess } from "../../../drift/workflows/watch/drift-access";
 import { DriftRepository } from "../../../drift/workflows/watch/drift.repository";
@@ -355,7 +355,7 @@ export class BenchmarkService {
       this.assertPromptFitsSamples(promptSnapshot, samples, benchmark.status);
       if (!benchmark.promptSnapshot) await this.repo.setPromptSnapshot(benchmark._id, promptSnapshot);
     }
-    const fieldSchema = await this.fieldSchemaForRun(
+    const { fieldSchema, criteria } = await this.datasetScoringForRun(
       benchmark.datasetId,
       benchmark.config.metrics,
       samples,
@@ -467,6 +467,7 @@ export class BenchmarkService {
         judgeModel,
         prompt: promptSnapshot,
         fieldSchema,
+        criteria,
         hostRouting: await hostRoutingFor(this.db, this.orgId, {
           by: "catalogModelId",
           ids: [...models.map((model) => model._id.toString()), ...(judgeModel ? [judgeModel._id.toString()] : [])],
@@ -1976,7 +1977,7 @@ export class BenchmarkService {
     if (promptSnapshot) {
       this.assertPromptFitsSamples(promptSnapshot, definitionSamples, definition.status);
     }
-    await this.fieldSchemaForRun(definition.datasetId, config.metrics, definitionSamples, definition.status);
+    await this.datasetScoringForRun(definition.datasetId, config.metrics, definitionSamples, definition.status);
     await this.samplesWithCaseFiles(definitionSamples, definition.modelIds, definition.status);
 
     const existingRuns = await this.repo.findRunsForDefinition(definitionId);
@@ -3351,21 +3352,26 @@ export class BenchmarkService {
   }
 
   /**
-   * Fields the run scores. Extraction datasets, or any run asking for field metrics, must define
-   * fields and expect JSON objects; otherwise the run stops before it starts.
+   * What the run scores against from the dataset itself: extraction fields and pass/fail criteria.
+   * A run asking for field or criteria scores the dataset can't supply stops before it starts.
    */
-  private async fieldSchemaForRun(
+  private async datasetScoringForRun(
     datasetId: ObjectId,
     metrics: string[],
     samples: GoldenDatasetSample[],
     status: string,
-  ): Promise<DatasetField[] | undefined> {
+  ): Promise<{ fieldSchema?: DatasetField[]; criteria?: string[] }> {
     const dataset = await this.datasetRepo.findById(datasetId);
     const wantsFields = metrics.some((metric) => (FIELD_METRIC_IDS as readonly string[]).includes(metric));
-    if (!wantsFields && dataset?.taskType !== "field_extraction") return dataset?.fieldSchema;
-    const problem = extractionDatasetProblem(dataset?.fieldSchema, samples);
-    if (problem) throw new BenchmarkInvalidStateError(status, "run", problem);
-    return dataset?.fieldSchema;
+    if (wantsFields || dataset?.taskType === "field_extraction") {
+      const problem = extractionDatasetProblem(dataset?.fieldSchema, samples);
+      if (problem) throw new BenchmarkInvalidStateError(status, "run", problem);
+    }
+    if (metrics.includes("rubric_score")) {
+      const problem = criteriaDatasetProblem(dataset?.criteria, samples);
+      if (problem) throw new BenchmarkInvalidStateError(status, "run", problem);
+    }
+    return { fieldSchema: dataset?.fieldSchema, criteria: dataset?.criteria };
   }
 
   /**

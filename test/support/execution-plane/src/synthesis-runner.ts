@@ -130,6 +130,17 @@ function mockImageDrafts(payload: GoldenSynthesisRequest): GoldenDraftSample[] {
   }));
 }
 
+/** One criterion per sentence of the description. Mirrors mock_criteria in criteria_draft.py. */
+function mockCriteria(description: string): string[] {
+  const sentences = description.split(/[.;\n]+/).map((part) => part.trim()).filter(Boolean);
+  const drafted = [
+    ...sentences.map((sentence) => `Meets this requirement: ${sentence}`),
+    "Answers the question that was asked",
+    "Contains no claims that contradict the sources it gives",
+  ];
+  return [...new Set(drafted)].slice(0, 10);
+}
+
 /**
  * Deterministic mock synthesis: generates draft goldens from provided contexts.
  */
@@ -143,6 +154,25 @@ export async function runMockSynthesis(input: {
   const jobId = payload.job_id;
   const maxPerContext = payload.options?.max_goldens_per_context ?? 2;
   const includeExpected = payload.options?.include_expected_output ?? true;
+
+  if (payload.mode === "draft_criteria") {
+    const description = payload.options?.criteria_description?.trim();
+    if (!description) {
+      registry.setStatus(jobId, "failed", {
+        progress: 1,
+        completedAt: Date.now(),
+        errorMessage: "draft_criteria needs a description of a good answer",
+      });
+      return;
+    }
+    registry.setStatus(jobId, "ready_for_review", {
+      progress: 1,
+      completedAt: Date.now(),
+      draftCriteria: mockCriteria(description),
+      message: "Criteria drafted",
+    });
+    return;
+  }
 
   if (payload.mode === "from_images") {
     if (!payload.documents?.length || !payload.options?.field_schema?.length) {

@@ -37,6 +37,8 @@ export interface EvalSubmitPayload {
     samples: GoldenDatasetSample[];
     /** Extraction datasets: fields scored one by one by the execution plane. */
     field_schema?: Array<{ name: string; type: string }>;
+    /** Pass/fail criteria every case is judged against by rubric_score. */
+    criteria?: string[];
   };
   agent_config: {
     organization_id: string;
@@ -106,6 +108,8 @@ export function buildEvalSubmitPayload(input: {
   hostRouting?: Map<string, HostRouting>;
   /** Dataset fields for field_accuracy and line_item_f1. */
   fieldSchema?: Array<{ name: string; type: string }>;
+  /** Dataset criteria for rubric_score. */
+  criteria?: string[];
 }): EvalSubmitPayload {
   const { benchmark, organizationId, samples, models } = input;
   const config = benchmark.config;
@@ -186,6 +190,7 @@ export function buildEvalSubmitPayload(input: {
     dataset: {
       samples,
       ...(input.fieldSchema?.length ? { field_schema: input.fieldSchema.map(({ name, type }) => ({ name, type })) } : {}),
+      ...(input.criteria?.length ? { criteria: input.criteria } : {}),
     },
     agent_config: {
       organization_id: organizationId.toString(),

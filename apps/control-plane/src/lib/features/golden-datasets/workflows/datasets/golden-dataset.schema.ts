@@ -124,7 +124,7 @@ export interface GoldenDatasetSample {
   expectedOutcome?: string;
   /** Classifier name to expected label. */
   expectedLabels?: Record<string, string>;
-  /** One rubric criterion. Not a stack of custom judge metrics. */
+  /** This case's own pass/fail criteria, one per line, scored by rubric_score after the dataset's. */
   rubric?: string;
   /** False marks a question the corpus should not answer. */
   answerable?: boolean;
@@ -215,6 +215,10 @@ export interface GoldenDatasetDocument {
   taskType?: DatasetTaskType;
   /** Extraction datasets: fields each case's expected JSON holds, scored one by one. */
   fieldSchema?: DatasetField[];
+  /** What a good answer does, as pass/fail criteria every case is judged against (rubric_score). */
+  criteria?: string[];
+  /** Cases send images or PDF pages to the model. */
+  hasImages?: boolean;
   currentVersion: number;
   versions: DatasetVersionRef[];
   format: DatasetFormat;
@@ -237,6 +241,8 @@ export interface CreateDatasetInput {
   sampleId?: string;
   taskType?: DatasetTaskType;
   fieldSchema?: DatasetField[];
+  criteria?: string[];
+  hasImages?: boolean;
 }
 
 export interface UpdateDatasetInput {
@@ -245,6 +251,8 @@ export interface UpdateDatasetInput {
   reviewStatus?: DatasetReviewStatus;
   taskType?: DatasetTaskType;
   fieldSchema?: DatasetField[];
+  criteria?: string[];
+  hasImages?: boolean;
 }
 
 // ── Tier limits (datasets per org) ──────────────────────────────────

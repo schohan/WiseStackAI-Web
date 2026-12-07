@@ -106,6 +106,8 @@ class GoldenSynthesisOptions(BaseModel):
     multi_hop_share: float = Field(default=0.2, ge=0, le=0.5)
     field_schema: list[ExtractionField] | None = Field(default=None, max_length=50)
     extraction_prompt: str | None = None
+    criteria_description: str | None = Field(default=None, min_length=1, max_length=2000)
+    task_label: str | None = Field(default=None, max_length=100)
 
 
 class SynthesisModel(BaseModel):
@@ -124,7 +126,7 @@ class GoldenSynthesisRequest(BaseModel):
 
     job_id: str = Field(min_length=1)
     organization_id: str = Field(min_length=1)
-    mode: Literal["from_contexts", "from_documents", "from_images"]
+    mode: Literal["from_contexts", "from_documents", "from_images", "draft_criteria"]
     provider: str = Field(min_length=1)
     contexts: list[list[str]] | None = None
     documents: list[GoldenSynthesisDocumentRef] | None = None

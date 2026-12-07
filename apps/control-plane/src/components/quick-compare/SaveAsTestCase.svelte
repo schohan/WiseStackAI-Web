@@ -23,7 +23,7 @@
 	type DatasetOption = SaveCaseDatasetOption;
 
 	let open = $state(false);
-	let taskType = $state<TaskType>("image_qa");
+	let taskType = $state<TaskType>("question_answering");
 	let answer = $state("");
 	let datasets = $state<DatasetOption[]>([]);
 	let linkedDataset = $state<DatasetOption | null>(null);
@@ -159,8 +159,8 @@
 			<legend class="form-label">What does this case test?</legend>
 			<div class="mt-1 flex flex-wrap gap-4 text-sm">
 				<label class="flex items-center gap-2">
-					<input type="radio" name="save-case-task" value="image_qa" checked={taskType === "image_qa"} onchange={() => chooseTask("image_qa")} />
-					Ask about an image
+					<input type="radio" name="save-case-task" value="question_answering" checked={taskType === "question_answering"} onchange={() => chooseTask("question_answering")} />
+					Answer a question
 				</label>
 				<label class="flex items-center gap-2">
 					<input type="radio" name="save-case-task" value="field_extraction" checked={taskType === "field_extraction"} onchange={() => chooseTask("field_extraction")} />

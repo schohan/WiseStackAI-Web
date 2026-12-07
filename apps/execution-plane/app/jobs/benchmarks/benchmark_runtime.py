@@ -21,6 +21,7 @@ from app.jobs.benchmarks.case_files import CaseFileCache, FileFetch, attach_part
 from app.jobs.benchmarks.citations import number_chunks
 from app.jobs.benchmarks.dataset_normalizer import (
     DatasetNormalizer,
+    criteria_list,
     NormalizedRecord,
     retrieved_context_texts,
     user_query_text,
@@ -276,6 +277,9 @@ class BenchmarkRuntime:
         self._case_files = CaseFileCache(file_fetch)
         self._field_schema = parse_field_schema(
             payload.dataset.get("field_schema") if isinstance(payload.dataset, dict) else None
+        )
+        self._criteria = criteria_list(
+            payload.dataset.get("criteria") if isinstance(payload.dataset, dict) else None
         )
         self._prompt_template = parse_prompt_template(
             getattr(payload.eval_config, "prompt", None) if payload.eval_config else None
@@ -706,6 +710,7 @@ class BenchmarkRuntime:
                 caller=caller,
                 shared_passages=shared_passages,
                 template_id=caller.template_id,
+                criteria=self._criteria,
             )
         except (ValueError, TypeError) as err:
             raise InferenceError(str(err), permanent=False) from err

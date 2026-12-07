@@ -27,6 +27,8 @@ export const GoldenSynthesisOptionsSchema = z
       .max(50)
       .optional(),
     extraction_prompt: z.string().optional(),
+    criteria_description: z.string().min(1).max(2000).optional(),
+    task_label: z.string().max(100).optional(),
   })
   .strict();
 
@@ -45,7 +47,7 @@ export const GoldenSynthesisRequestSchema = z
   .object({
     job_id: z.string().min(1),
     organization_id: z.string().min(1),
-    mode: z.enum(["from_contexts", "from_documents", "from_images"]),
+    mode: z.enum(["from_contexts", "from_documents", "from_images", "draft_criteria"]),
     provider: z.string().min(1),
     contexts: z.array(z.array(z.string())).optional(),
     documents: z.array(GoldenSynthesisDocumentRefSchema).optional(),

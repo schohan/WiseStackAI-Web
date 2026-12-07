@@ -17,6 +17,7 @@ from app.config import Settings
 from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
 from app.jobs.benchmarks.case_files import FileFetch
 from app.jobs.job_store import JobStore
+from app.jobs.synthesis.criteria_draft import criteria_prompt, criteria_request, parse_criteria
 from app.jobs.synthesis.field_prefill import prefill_images
 from app.jobs.synthesis.qa_cases import (
     UNANSWERABLE_REFERENCE,
@@ -121,6 +122,40 @@ async def run_live_synthesis(
         checkpoints = {row.unit_key: row for row in await store.list_checkpoints(job_id)}
 
     try:
+        if payload.mode == "draft_criteria":
+            description, task_label = criteria_request(payload)
+            registry.set_status(job_id, "generating", progress=0.3, message="Drafting criteria")
+            criteria: tuple[str, ...] = ()
+            for attempt in range(1, max_attempts + 1):
+                if abort_event.is_set():
+                    raise asyncio.CancelledError
+                result = await chat.complete(
+                    inference_id=payload.model.inference_id,
+                    adapter=payload.model.adapter,
+                    api_key=payload.model.api_key,
+                    api_base_url=payload.model.api_base_url,
+                    provider_slug=payload.model.provider_slug,
+                    prompt=criteria_prompt(description, task_label),
+                    context=None,
+                    display_name=payload.model.display_name,
+                    temperature=0,
+                )
+                try:
+                    criteria = parse_criteria(result.text)
+                    break
+                except (ValueError, TypeError):
+                    if attempt == max_attempts:
+                        raise
+            registry.set_status(
+                job_id,
+                "ready_for_review",
+                progress=1.0,
+                completed_at=datetime.now(UTC),
+                draft_criteria=list(criteria),
+                message="Criteria drafted",
+            )
+            return
+
         if payload.mode == "from_images":
             model = payload.model
 

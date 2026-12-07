@@ -33,7 +33,7 @@ export async function POST(context: APIContext): Promise<Response> {
 	}
 	const taskType = body.taskType;
 	if (!SAVE_AS_CASE_TASK_TYPES.includes(taskType as SaveAsCaseTaskType)) {
-		return jsonResponse({ error: "taskType must be image_qa or field_extraction", code: "VALIDATION_ERROR" }, 400);
+		return jsonResponse({ error: "taskType must be question_answering or field_extraction", code: "VALIDATION_ERROR" }, 400);
 	}
 
 	try {
