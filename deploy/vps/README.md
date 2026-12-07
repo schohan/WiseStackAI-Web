@@ -210,10 +210,19 @@ To load a production backup into staging, add `--nsFrom 'wisestack_production.*'
 
 Use this for a staging server on your own network that already runs Docker. The same scripts apply, with three differences: no firewall changes, a local MongoDB, and HTTPS from Caddy's own certificate authority.
 
-**1. Prepare the host.** Run the provisioning script with the firewall left alone, so other services on the server stay reachable:
+**1. Prepare the host.** Run the provisioning script with the firewall left alone, so other services on the server stay reachable. To keep everything in one folder in your home directory instead of `/etc`, `/opt` and `/var/backups`, also pass `WISESTACK_HOME`. You can deploy as your own account:
 
 ```bash
-sudo FIREWALL=0 bash provision.sh staging
+sudo FIREWALL=0 WISESTACK_HOME=/home/<user>/wisestack bash provision.sh staging <user>
+```
+
+That creates `~/wisestack/<env>/config` (the env files), `~/wisestack/<env>/` (repo, releases and `current`), and `~/wisestack/backups`. The scripts find that folder by themselves. **Snap Docker** (`snap list docker`) can only reach non-hidden paths under `/home`, so on a snap install `WISESTACK_HOME` is required. `provision.sh` and `check-env.sh` both enforce this.
+
+If the server can't read the GitHub repository, push to a bare repository on the server and point `REPO_URL` at it:
+
+```bash
+ssh <user>@server 'git init --bare ~/wisestack/staging/source.git'
+git push ssh://<user>@server/home/<user>/wisestack/staging/source.git main:main   # before each release
 ```
 
 An existing Docker is kept as is: no config change, no restart. The script still installs `git`, `curl` and unattended upgrades, adds swap if memory is low, and creates the `wisestack` user and directories. Docker Compose must be **2.30 or newer**. If `check-env.sh` reports an older one, upgrade the `docker-compose-plugin` package.
@@ -233,12 +242,12 @@ An existing Docker is kept as is: no config change, no restart. The script still
 
 A single MongoDB server (no replica set) is fine. The app uses no transactions.
 
-**3. Choose the name and HTTPS.** Set `SITE_DOMAIN` to a name your LAN resolves to this server (a DNS entry on your router, or `/etc/hosts` on each client), or to the server's IP address.
+**3. Choose the name and HTTPS.** Set `SITE_DOMAIN` to a name your LAN resolves to this server (a DNS entry on your router, or `/etc/hosts` on each client), or to the server's IP address. A bare IP works with `TLS_MODE=internal`. Caddy issues the certificate for the IP and uses it for clients that send no hostname (`default_sni`).
 
 - **`TLS_MODE=internal`.** Caddy issues the certificate from its own certificate authority. On each client, trust its root certificate once:
 
   ```bash
-  release.sh staging --compose cp gateway:/data/caddy/pki/authorities/local/root.crt ./wisestack-staging-root.crt
+  docker exec wisestack-staging-gateway-1 cat /data/caddy/pki/authorities/local/root.crt > wisestack-staging-root.crt
   ```
 
   Import the file into the client's system keychain or certificate store. It stays valid across releases while the `wisestack-staging_tls` volume exists.
