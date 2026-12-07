@@ -68,7 +68,7 @@ Schemas: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-sta
 ## Invariants
 
 - Jobs are scoped to `organizationId` (optional `teamId`). Tenant routes never read another org's jobs.
-- Modes: `from_contexts` (at least one context group) or `from_documents` (at least one document).
+- Modes: `from_contexts` (at least one context group), `from_documents` (at least one document), `from_images` (document images of a field extraction dataset), or `draft_criteria` (`criteriaDescription` of 10–2000 characters; costs nothing and cannot be committed).
 - Provider today: `deepeval` only.
 - Options: `maxGoldensPerContext` 1–20 (default 2), `includeExpectedOutput` default true, `singleTurn` always true.
 - Allowed uploads: `.pdf`, `.txt`, `.md`, `.docx` (and matching MIME types).
@@ -87,7 +87,7 @@ Schemas: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-sta
   draftSamples[], progress, errorMessage?,
   creditsEstimated, creditsCharged,
   datasetName?, datasetDescription?, datasetScope?,
-  presetId?, benchmarkId?, projectId?,
+  benchmarkId?, projectId?,
   resultDatasetId?, executionJobId?,
   createdAt, updatedAt, completedAt?
 }

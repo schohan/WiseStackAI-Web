@@ -4,8 +4,8 @@
 
 | Collection | Workflow | Purpose |
 | --- | --- | --- |
-| `goldenDatasets` | Datasets | Dataset metadata, current version pointer, sharing. |
-| `goldenDatasetVersions` | Datasets | Immutable version: samples and file reference. |
+| `goldenDatasets` | Datasets | Dataset metadata, `projectId`, current version pointer, sharing, and task settings: `taskType`, `fieldSchema`, `criteria: string[]` (≤25), `hasImages`. |
+| `goldenDatasetVersions` | Datasets | Immutable version: samples and file reference. A sample may carry its own `rubric` criteria and case files. |
 
 ## Reads
 

@@ -11,7 +11,7 @@
 
 - **Current application** — [feature inventory](application-features.md) and [production readiness](production-readiness.md).
 - **Onboarding** — [product workflow and runtime diagrams](02-architecture/arch-diagram.md).
-- **Maintenance** — [code navigation diagram](02-architecture/code-navigation.md), [runtime containers](02-architecture/02-containers.md), and [job lifecycle](02-architecture/05-eval-pipeline.md).
+- **Maintenance** — [code navigation diagram](02-architecture/code-navigation.md), [runtime containers](02-architecture/02-containers.md), [job lifecycle](02-architecture/05-eval-pipeline.md), [benchmark scoring](02-architecture/07-benchmark-scoring.md), and [datasets, task types and criteria](02-architecture/08-datasets-and-criteria.md).
 - **Operations** — [local setup, deployment boundaries, and stuck-job triage](02-architecture/04-infrastructure.md), plus [Platform Ops](00-product/platform-ops.md).
 
 Requirements, plans, research, and historical discussions provide design context. Use the architecture walkthrough and feature guides for the runtime behavior described here.
@@ -26,9 +26,9 @@ Requirements, plans, research, and historical discussions provide design context
 - **Web vs backend workflow split:** [00_-requirements/requirement-summary.md](00_-requirements/requirement-summary.md).
 - **Canonical product behavior:** [00-product/problem.md](00-product/problem.md), [00-product/personas.md](00-product/personas.md), [00-product/user-stories-by-module.md](00-product/user-stories-by-module.md), [00-product/system-use-cases.md](00-product/system-use-cases.md), [00-product/e2e-test-scenarios.md](00-product/e2e-test-scenarios.md).
 - **Feature specs:** [00-product/golden-synthesis.md](00-product/golden-synthesis.md) (UC-1.12), [00-product/platform-ops.md](00-product/platform-ops.md) (UC-0.6).
-- **Benchmark architecture:** [02-architecture/05-eval-pipeline.md](02-architecture/05-eval-pipeline.md); build sequence in [docs/plans/eval-implementation-plan.md](plans/eval-implementation-plan.md) and [docs/plans/eval-phased-implementation-plan.md](plans/eval-phased-implementation-plan.md).
+- **Benchmark architecture:** [02-architecture/05-eval-pipeline.md](02-architecture/05-eval-pipeline.md) (job transport), [02-architecture/07-benchmark-scoring.md](02-architecture/07-benchmark-scoring.md) (scoring, judge metrics, ranking) and [02-architecture/08-datasets-and-criteria.md](02-architecture/08-datasets-and-criteria.md) (task types, criteria, synthesis).
 - **External agent access (MCP, REST docs, DNS-AID, ANS):** [02-architecture/06-external-agent-access.md](02-architecture/06-external-agent-access.md); build sequence in [docs/plans/agent-access-implementation-plan.md](plans/agent-access-implementation-plan.md); ANS ops checklist in [02-architecture/ans-registration-checklist.md](02-architecture/ans-registration-checklist.md).
-- **After time away:** Add [00-llm-context/main-modules-summary.md](00-llm-context/main-modules-summary.md). For a product capability, open [features/README.md](features/README.md) and that feature's dossier. For a platform module, open `03-modules/<module>/module-context.md` and `implementation-status.md`. If the task touches workspaces or datasets, also read [00-llm-context/workspace-glossary.md](00-llm-context/workspace-glossary.md). Saved prompts (UC-1.14, per project at `/app/projects/:id/prompt`): [03-modules/prompts/module-context.md](03-modules/prompts/module-context.md).
+- **After time away:** Add [00-llm-context/main-modules-summary.md](00-llm-context/main-modules-summary.md). For a product capability, open [features/README.md](features/README.md) and that feature's dossier. For a platform module, open `03-modules/<module>/module-context.md` and `implementation-status.md`. For projects, datasets and benchmarks, start with [application-features.md](application-features.md). Saved prompts (UC-1.14, per project at `/app/projects/:id/prompt`): [03-modules/prompts/module-context.md](03-modules/prompts/module-context.md).
 
 ---
 
@@ -38,10 +38,10 @@ Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/`
 
 | Folder | What it is |
 | --- | --- |
-| [00-llm-context/](00-llm-context/) | Agent/engineer orientation: system summary, coding standards, module index, glossary |
+| [00-llm-context/](00-llm-context/) | Agent/engineer orientation: system summary, coding standards, module index |
 | [00-product/](00-product/) | Canonical product behavior: problem, personas, user stories, SYS use cases, e2e, golden synthesis, Platform Ops |
 | [00_-requirements/](00_-requirements/) | PRD and developer requirement summary (web vs backend split) |
-| [02-architecture/](02-architecture/) | C4 diagrams, the eval pipeline (Control Plane vs Execution Plane), and [external agent access](02-architecture/06-external-agent-access.md) |
+| [02-architecture/](02-architecture/) | C4 diagrams, the eval pipeline (Control Plane vs Execution Plane), benchmark scoring, datasets and criteria, and [external agent access](02-architecture/06-external-agent-access.md) |
 | [03-modules/](03-modules/) | Per-module context and implementation status, including **golden-synthesis**. Gaps: [unimplemented-modules.md](03-modules/unimplemented-modules.md) |
 | [features/](features/) | Product capabilities grouped by feature, then workflow. Template: [_template/](features/_template/). Queue: [features/README.md](features/README.md) |
 | [04-marketing-website/](04-marketing-website/) | Public marketing site |
@@ -54,7 +54,7 @@ Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/`
 
 - Check **implementation-status.md** in `03-modules/` for "Gaps" and "Partially supported" — pick one module or one use case to advance.
 - Scan [03-modules/unimplemented-modules.md](03-modules/unimplemented-modules.md) for designed-but-unbuilt modules.
-- Or use the current plan in [docs/plans/todo.md](plans/todo.md) (eval build sequence: [eval-implementation-plan.md](plans/eval-implementation-plan.md), [eval-phased-implementation-plan.md](plans/eval-phased-implementation-plan.md); external agent access: [agent-access-implementation-plan.md](plans/agent-access-implementation-plan.md)).
+- Or use the current plan in [docs/plans/todo.md](plans/todo.md) (external agent access: [agent-access-implementation-plan.md](plans/agent-access-implementation-plan.md)).
 
 ---
 

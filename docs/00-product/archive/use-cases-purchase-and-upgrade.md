@@ -2,7 +2,7 @@
 
 Use cases for **customer-facing purchase and upgrade flows**: upgrading to a paid account, benchmark credits, and optional drift-tracking subscription. These complement tier-based stories in [user-stories-by-module.md](../user-stories-by-module.md) §10.
 
-**Source documents:** [problem.md](./problem.md), [personas.md](./personas.md), [user-stories-by-module.md](../user-stories-by-module.md).
+**Source documents:** [problem.md](../problem.md), [personas.md](../personas.md), [user-stories-by-module.md](../user-stories-by-module.md).
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Golden Dataset module manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model benchmarks. Datasets are scoped to `organizationId`, optionally to `teamId` and `projectId`. All five core API operations (list, create, get, update, delete) plus version creation and version sample retrieval are implemented. Tier limits (datasets per org, storage size) are enforced. Audit logging covers create, update, and delete. Samples are stored inline in MongoDB (`goldenDatasetVersions` collection) rather than in external file storage (S3/local FS) as originally specified.
+The Golden Dataset module manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model benchmarks. Each dataset belongs to one project (`projectId` required) in one org. All five core API operations (list, create, get, update, delete) plus version creation and version sample retrieval are implemented. Tier limits (datasets per org, storage size) are enforced. Audit logging covers create, update, and delete. Samples are stored inline in MongoDB (`goldenDatasetVersions` collection) rather than in external file storage (S3/local FS) as originally specified.
 
 ## Implementation Status: Implemented (with design deviations)
 
@@ -15,7 +15,8 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 - **Delete dataset** — `DELETE` blocks if dataset is referenced by active benchmarks (`DatasetInUseError`); otherwise deletes dataset and all version documents, audits
 - **Create version** — `POST /api/orgs/:orgId/datasets/:datasetId/versions` with `format` and `samples`; increments version, enforces storage limit, audits
 - **Get version samples** — `GET /api/orgs/:orgId/datasets/:datasetId/versions?version=N` returns paginated samples for a specific version; supports `skip` and `limit` query params
-- **Sample format** — JSON and CSV supported; each sample has `input`, `expectedOutput`, optional `evaluationCriteria` (array of strings)
+- **Sample format** — JSON and CSV supported; typed samples (`kind`, `input`, `expected`), optional case files and an optional per-case `rubric` (criteria, one per line)
+- **Task settings** — `taskType` (9 types in `dataset-task-types.ts`), `fieldSchema` (field extraction), `criteria: string[]` (≤25, each ≤300 chars; required for `rubric_score` on research and custom datasets), `hasImages` (limits benchmarks to vision-capable models). Set through `PUT` and the intake/settings UI; criteria can be drafted by a `draft_criteria` synthesis job
 - **Format validation** — `parseJsonSamples` and `parseCsvSamples` validate structure; `DatasetFormatError` on invalid data
 - **Name uniqueness** — Enforced within team via `findByNameInTeam`
 - **Tier limits** — `TIER_DATASET_LIMITS`: Free 0, Team 5, Platform 25, Enterprise unlimited; `TIER_DATASET_STORAGE_LIMITS`: Free 0, Team 100MB, Platform 1GB, Enterprise 10GB

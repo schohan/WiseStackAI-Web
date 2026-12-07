@@ -65,7 +65,7 @@ Browser
        create job in Mongo
        POST /synthesis/run
          job_id, organization_id
-         mode: "from_contexts" | "from_documents"
+         mode: "from_contexts" | "from_documents" | "from_images" | "draft_criteria"
          provider: "deepeval" (stored on the draft; the live runner calls the chat client, not a DeepEval library)
          contexts and/or documents[]
          options.max_goldens_per_context (default 2, max 20)

@@ -6,13 +6,14 @@ WiseStackAI helps teams choose and monitor LLMs for a specific application. The 
 
 ```mermaid
 flowchart LR
-    Workspace["Define a scenario workspace"] --> Shortlist["Shortlist from registry, scores, or collections"]
-    Shortlist --> Quick Compare["Optional Quick Compare prompt comparison"]
-    Shortlist --> Evaluate["Run a dataset-backed benchmark"]
-    Quick Compare --> Evaluate
-    Dataset["Select, upload, or synthesize a golden dataset"] --> Evaluate
-    Evaluate --> Decide["Review results and select an approved model"]
-    Decide --> Watch["Configure a drift watch"]
+    Project["Create a project"] --> Shortlist["Shortlist models<br/>(org access → project compliance → scenario)"]
+    Shortlist --> QC["Optional Quick Compare<br/>on one prompt"]
+    Shortlist --> Evaluate["Run a benchmark<br/>(scenario, prompt version, metrics)"]
+    QC -- "save as test case" --> Dataset
+    QC --> Evaluate
+    Dataset["Pick, upload or synthesize a dataset<br/>(task type, criteria, images)"] --> Evaluate
+    Evaluate --> Decide["Review scores and criteria checklist,<br/>approve one model per scenario"]
+    Decide --> Watch["Optional drift watch"]
     Watch -.-> Evaluate
 ```
 
@@ -33,7 +34,7 @@ flowchart LR
     Web -->|Billing| Stripe["Stripe"]
 ```
 
-The two services live in this repository and run as separate processes. Astro owns authentication, authorization, tenant data, and billing. Python owns execution and its own job records. Local development can substitute the TypeScript mock at the HTTP boundary. Follow the [job lifecycle](05-eval-pipeline.md) or the [operations guide](04-infrastructure.md).
+The two services live in this repository and run as separate processes. Astro owns authentication, authorization, tenant data, and billing. Python owns execution and its own job records. Local development can substitute the TypeScript mock at the HTTP boundary. Follow the [job lifecycle](05-eval-pipeline.md), [benchmark scoring](07-benchmark-scoring.md), [datasets and criteria](08-datasets-and-criteria.md) or the [operations guide](04-infrastructure.md).
 
 ## Maintenance
 

@@ -48,7 +48,7 @@ Both synthesis paths feed the same execution-plane job. Use contexts when the te
 
 ### From documents
 
-1. Fill dataset metadata (name, optional description, scope: team / org / benchmark).
+1. Fill dataset metadata (name, optional description). The dataset belongs to the current project.
 2. Upload one or more files (`.pdf`, `.txt`, `.md`, `.docx`). Each file becomes one **context** after parse.
 3. Set synthesis options, then **Generate Goldens**.
 4. Wait until the job is `ready_for_review`.
@@ -108,7 +108,7 @@ queued → parsing (documents) → generating → ready_for_review → committed
 | `cancelled` | User or ops cancelled | No |
 | `committed` | Drafts saved as a golden dataset | No |
 
-Provider today: **`deepeval`**. Modes: **`from_contexts`** | **`from_documents`**.
+Provider today: **`deepeval`**. Modes: **`from_contexts`** | **`from_documents`** | **`from_images`** (vision model pre-fills field values for each document image of a field extraction dataset) | **`draft_criteria`** (turns a description of a good answer into 3–10 pass/fail criteria for a dataset; no cases, no credits, never committed). See [datasets, task types and criteria](../02-architecture/08-datasets-and-criteria.md).
 
 ---
 

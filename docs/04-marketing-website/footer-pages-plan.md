@@ -4,7 +4,7 @@ Build all pages linked from the marketing footer that do not yet exist. Each tas
 
 **Prerequisite:** Phase M1 complete (MarketingLayout, Navbar, Footer, marketing CSS, Section/Container/SectionHeading)
 
-**Reference:** `docs/05-project-plan/footer-pages-overview.md` for full link inventory and status.
+**Reference:** [footer-pages-overview.md](footer-pages-overview.md) for full link inventory and status.
 
 ---
 

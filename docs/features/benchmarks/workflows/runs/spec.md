@@ -6,14 +6,14 @@ A member with `benchmark.run` starts a run. Readers use `benchmark.read`.
 
 ## Steps
 
-1. Validate dataset version, models, and credit balance.
+1. Validate the prompt version, dataset version (field schema for extraction, criteria for `rubric_score`), case files, judge model access, models and credit balance.
 2. Create the benchmark, then start it through the separate run endpoint. The Control Plane submits to the Execution Plane over HTTP.
-3. Polling and optional benchmark callbacks reconcile progress and `benchmarkResults`.
+3. The Execution Plane scores each case (deterministic, then judge metrics) and ranks models. Polling and optional callbacks reconcile progress and `benchmarkResults`; the Control Plane then builds recommendations. See [Benchmark scoring](../../../../02-architecture/07-benchmark-scoring.md).
 4. Decision history reads the finished recommendation.
 
 ## Invariants
 
-- A run is org-scoped.
+- A run belongs to one project in one org.
 - The Control Plane stores the tenant record in MongoDB. The Python Execution Plane stores its job in a separate durable database.
 - Cancelling a finished run does not delete results.
 

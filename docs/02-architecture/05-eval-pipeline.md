@@ -4,6 +4,8 @@ The Astro Control Plane submits jobs over HTTP to the FastAPI service in [apps/e
 
 ## Benchmarks
 
+How each case is scored, how judge metrics (including `rubric_score`) work, and how models are ranked and recommended: [07-benchmark-scoring.md](07-benchmark-scoring.md). This section covers transport only.
+
 Creating a benchmark and starting it are separate requests. The start route is `POST /api/orgs/:orgId/benchmarks/:benchmarkId/run`. It returns `202` and the Control Plane `runId` when accepted. The Execution Plane uses that same run ID as its job ID.
 
 ```mermaid

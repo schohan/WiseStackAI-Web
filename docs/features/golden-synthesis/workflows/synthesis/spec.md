@@ -2,14 +2,24 @@
 
 ## Trigger and actor
 
-A member with `dataset.create` uploads documents and starts a job. `dataset.read` polls it.
+A member with `dataset.create` starts a job. `dataset.read` polls it.
+
+## Modes
+
+| Mode | Input | Result | Credits |
+| --- | --- | --- | --- |
+| `from_contexts` | Pasted text groups | Draft cases | Charged on commit |
+| `from_documents` | Uploaded documents | Draft cases | Charged on commit |
+| `from_images` | Document images of a field extraction dataset | One extraction case per image, field values pre-filled by a vision model, file attached | Charged on commit |
+| `draft_criteria` | `criteriaDescription` (10–2000 chars) and `taskType` | `draftCriteria` (3–10 criteria) | Free; never committed |
 
 ## Steps
 
-1. Store source documents.
+1. Store source documents (document and image modes). Scan pasted text, including a criteria description, for PII; block it if the org requires a clean scan.
 2. Create a `goldenSynthesisJobs` row and submit the Execution Plane request.
 3. Sync draft samples and progress onto the job. The Control Plane maps the Execution Plane's `expected_output` into the typed dataset sample's `expected` value, preserves available source and context fields, and records provenance in `metadata.synthesis`. Older saved drafts are normalized on read.
-4. Commit writes a golden dataset version. Cancel stops the backend job.
+4. Commit writes a golden dataset version and charges credits. Cancel stops the backend job.
+5. For `draft_criteria`, sync stores `draftCriteria` and the job ends at `ready_for_review`. The editor shows the list; the dataset saves it through the dataset `PUT`. Commit rejects these jobs, and they are left out of the drafts list.
 
 ## Invariants
 

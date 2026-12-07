@@ -4,7 +4,7 @@
 
 | Collection | Workflow | Purpose |
 | --- | --- | --- |
-| `goldenSynthesisJobs` | Synthesis | Job options, draft samples, credit estimate, status. |
+| `goldenSynthesisJobs` | Synthesis | Mode, options, draft samples, credit estimate, status. `draft_criteria` jobs also store `criteriaDescription`, `taskLabel` and `draftCriteria`. |
 | `datasetSourceDocuments` | Synthesis | Uploaded source file metadata. |
 
 Commit writes `goldenDatasets` and `goldenDatasetVersions` through the golden datasets feature.

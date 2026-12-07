@@ -46,14 +46,14 @@ Manages upload, versioning, and validation of domain-specific test data (golden 
 
 ## Invariants
 
-- Datasets are scoped to `organizationId`, optionally to `teamId` and `projectId`.
+- Each dataset belongs to one project (`projectId` required) in one org. Any benchmark in that project can use it.
 - Datasets are versioned. Each upload creates a new immutable version — old versions are preserved.
 - Dataset files are stored in file storage, referenced by `fileRef` in the document.
 - File storage paths are scoped: `{organizationId}/{teamId}/{projectId}/{datasetId}/{version}`.
 - Datasets referenced by completed benchmarks cannot be deleted (preserves reproducibility).
 - Dataset count and storage size are enforced by tier limits (Free: 0, Team: 5/100MB, Platform: 25/1GB, Enterprise: unlimited/10GB+).
 - Upload validates format and displays summary (row count, input/output statistics).
-- Each dataset row contains: input prompt, expected output (ground truth), and benchmark criteria.
+- Each dataset row contains an input, an expected output (ground truth) where the task has one, and optionally its own `rubric` criteria. Dataset-wide settings: `taskType`, `fieldSchema`, `criteria`, `hasImages` (see [datasets, task types and criteria](../../02-architecture/08-datasets-and-criteria.md)).
 
 ## Document Structure
 

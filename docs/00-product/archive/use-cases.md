@@ -2,7 +2,7 @@
 
 Use cases organized by release tier, from MVP to full enterprise. Each tier is designed to solve at least one enterprise problem well enough that users are willing to pay for it. Tiers build on each other — later tiers assume all earlier use cases are available.
 
-**Source documents:** [problem.md](./problem.md) (5 enterprise problems), [personas.md](./personas.md) (6 user personas), [personas-for-marketing.md](./personas-for-marketing.md) (buying triggers), [value-prop-chatgpt.md](../research/value-prop-chatgpt.md) (monetization ranking).
+**Source documents:** [problem.md](../problem.md) (5 enterprise problems), [personas.md](../personas.md) (6 user personas), [personas-for-marketing.md](../personas-for-marketing.md) (buying triggers), [value-prop-chatgpt.md](../../research/value-prop-chatgpt.md) (monetization ranking).
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Trigger
 
-A member starts a run from a workspace. Drift can also open a re-benchmark. Platform Ops lists cross-tenant runs at `/app/admin/ops`.
+A member starts a run from a project. Drift can also open a re-benchmark. Platform Ops lists cross-tenant runs at `/app/admin/ops`.
 
 ## Schedule
 

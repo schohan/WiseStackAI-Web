@@ -227,11 +227,11 @@ Router: `app/api/synthesis.py`. Prefix `/synthesis`. Contract names: `GoldenSynt
 |-------|----------|-------------|
 | `job_id` | yes | non-empty |
 | `organization_id` | yes | non-empty |
-| `mode` | yes | `from_contexts` or `from_documents` |
+| `mode` | yes | `from_contexts`, `from_documents`, `from_images` or `draft_criteria` |
 | `provider` | yes | non-empty string. Not used to select code |
 | `contexts` | no | list of list of strings. Used when `mode` is `from_contexts` |
 | `documents` | no | `{ document_id, original_name, mime_type?, download_url }` all required strings except `mime_type`. Not downloaded |
-| `options` | no | `max_goldens_per_context` default 2, integer 1–20. `include_expected_output` default true. `source_files` optional string list |
+| `options` | no | `max_goldens_per_context` default 2, integer 1–20. `include_expected_output` default true. `source_files` optional string list. `draft_criteria` mode: `criteria_description` (1–2000 chars) and optional `task_label`; the result's `draft_criteria` holds the criteria and no cases |
 
 The schema does not require `contexts` or `documents` to be non-empty. An empty run is accepted and then fails inside the runner.
 
@@ -261,6 +261,9 @@ The schema does not require `contexts` or `documents` to be non-empty. An empty 
   ]
 }
 ```
+
+A `draft_criteria` job returns `"draft_samples": []` and `"draft_criteria": ["Cites at least two sources", ...]` (3–10 items).
+
 
 `source_file` is `options.source_files[i]`, else `documents[i].original_name`, else `context-{i+1}`.
 

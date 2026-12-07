@@ -14,7 +14,7 @@ Golden synthesis generates draft benchmark rows (with `input` and a typed `expec
 - **Commit** — `POST .../commit` requires `ready_for_review` and ≥1 sample; deducts credits (`golden_synthesis`); creates dataset; status `committed`
 - **Cancel** — `DELETE .../:jobId` cancels backend + sets `cancelled`; audits
 - **Options** — `maxGoldensPerContext` (default 2), `includeExpectedOutput` (default true), `singleTurn` true
-- **Modes** — `from_contexts`, `from_documents`
+- **Modes** — `from_contexts`, `from_documents`, `from_images` (field extraction pre-fill from document images), `draft_criteria` (dataset criteria from a description; free, never committed, hidden from the drafts list)
 - **Provider** — `deepeval`
 - **Credits** — 2 per golden + 1 per source document; estimate at start; deduct on commit
 - **UI** — Dataset intake tabs (From documents, From contexts, review table, progress)

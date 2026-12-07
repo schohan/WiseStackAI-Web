@@ -55,7 +55,9 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [personas-for-marketing.md](00-product/personas-for-marketing.md)
 - [personas.md](00-product/personas.md)
 - [platform-ops.md](00-product/platform-ops.md)
+- [prd-v3-gap-review-and-rollout-plan.md](00-product/prd-v3-gap-review-and-rollout-plan.md)
 - [problem.md](00-product/problem.md)
+- [product-requirements-document-v3.md](00-product/product-requirements-document-v3.md)
 - [system-use-cases.md](00-product/system-use-cases.md)
 - [user-stories-by-module.md](00-product/user-stories-by-module.md)
 
@@ -67,6 +69,8 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [04-infrastructure.md](02-architecture/04-infrastructure.md)
 - [05-eval-pipeline.md](02-architecture/05-eval-pipeline.md)
 - [06-external-agent-access.md](02-architecture/06-external-agent-access.md)
+- [07-benchmark-scoring.md](02-architecture/07-benchmark-scoring.md)
+- [08-datasets-and-criteria.md](02-architecture/08-datasets-and-criteria.md)
 - [ans-registration-checklist.md](02-architecture/ans-registration-checklist.md)
 - [arch-diagram.md](02-architecture/arch-diagram.md)
 - [code-navigation.md](02-architecture/code-navigation.md)
@@ -203,14 +207,14 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [notification/module-context.md](03-modules/notification/module-context.md)
 - [organization/implementation-status.md](03-modules/organization/implementation-status.md)
 - [organization/module-context.md](03-modules/organization/module-context.md)
-- [preset/implementation-status.md](03-modules/preset/implementation-status.md)
-- [preset/module-context.md](03-modules/preset/module-context.md)
 - [project/implementation-status.md](03-modules/project/implementation-status.md)
 - [project/module-context.md](03-modules/project/module-context.md)
 - [prompts/implementation-status.md](03-modules/prompts/implementation-status.md)
 - [prompts/module-context.md](03-modules/prompts/module-context.md)
 - [rbac/implementation-status.md](03-modules/rbac/implementation-status.md)
 - [rbac/module-context.md](03-modules/rbac/module-context.md)
+- [provider-connections/security-design.md](03-modules/provider-connections/security-design.md)
+- [rbac/permission-and-flag-inventory.md](03-modules/rbac/permission-and-flag-inventory.md)
 - [recommendation-engine/implementation-status.md](03-modules/recommendation-engine/implementation-status.md)
 - [recommendation-engine/module-context.md](03-modules/recommendation-engine/module-context.md)
 - [report/module-context.md](03-modules/report/module-context.md)
@@ -231,7 +235,6 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [prompt-templates.md](00-llm-context/prompt-templates.md)
 - [regeneration-guide.md](00-llm-context/regeneration-guide.md)
 - [system-summary.md](00-llm-context/system-summary.md)
-- [workspace-glossary.md](00-llm-context/workspace-glossary.md)
 
 ## Prompt guides
 
@@ -294,20 +297,14 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 ## Testing
 
+- [release/staging-acceptance.md](release/staging-acceptance.md)
 - [e2e/README.md](../test/e2e/README.md)
 
 ## Implementation plans
 
 - [agent-access-implementation-plan.md](plans/agent-access-implementation-plan.md)
-- [eval-implementation-plan.md](plans/eval-implementation-plan.md)
-- [eval-phased-implementation-plan.md](plans/eval-phased-implementation-plan.md)
 - [lessons.md](plans/lessons.md)
-- [prompt-record/requirement-update.md](plans/prompt-record/requirement-update.md)
 - [todo.md](plans/todo.md)
-- [ui-seamless-model-selection-plan.md](plans/ui-seamless-model-selection-plan.md)
-- [workspace-master-detail-plan.md](plans/workspace-master-detail-plan.md)
-- [workspace-project-benchmarks-plan.md](plans/workspace-project-benchmarks-plan.md)
-- [workspace-ux-consolidation-plan.md](plans/workspace-ux-consolidation-plan.md)
 
 ## Research
 

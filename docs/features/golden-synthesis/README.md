@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Turns uploaded source documents into a draft golden dataset, then commits that draft as a dataset version.
+Turns pasted contexts, uploaded documents or images into draft test cases, then commits them as a dataset version. It also drafts a dataset's criteria from a plain description of a good answer. See [Datasets, task types and criteria](../../02-architecture/08-datasets-and-criteria.md) for diagrams.
 
 ## Non-goals
 
@@ -14,7 +14,7 @@ Turns uploaded source documents into a draft golden dataset, then commits that d
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Synthesis | A member uploads documents and starts a job | `goldenSynthesisJobs` holds drafts until commit creates a dataset | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/` | [spec](workflows/synthesis/spec.md) |
+| Synthesis | A member pastes contexts, uploads documents or images, or asks for criteria | `goldenSynthesisJobs` holds drafts until commit creates a dataset; criteria drafts go back to the editor | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/` | [spec](workflows/synthesis/spec.md) |
 
 ## Neighbors
 
