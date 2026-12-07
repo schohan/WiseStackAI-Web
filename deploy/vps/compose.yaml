@@ -10,6 +10,7 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS}
       CADDY_TLS: ${CADDY_TLS:-}
+      DEFAULT_SNI: ${SITE_DOMAIN:?set SITE_DOMAIN}
     ports:
       - "80:80"
       - "443:443"
