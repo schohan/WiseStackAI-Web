@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "control-plane",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "dev"
+      ],
+      "port": 4321
+    },
+    {
+      "name": "execution-plane-mock",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "mock:bg"
+      ],
+      "port": 8001
+    }
+  ]
+}
