@@ -31,7 +31,7 @@ url_db() { local r; r="$(url_rest "$1")"; case "$r" in */*) r="${r#*/}"; echo "$
 version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" = "$2" ]; }
 
 printf 'WiseStackAI preflight: %s on %s\n' "$ENVIRONMENT" "$(hostname)"
-printf 'Site %s (TLS_MODE=%s), DB_MODE=%s, config %s\n' "$PUBLIC_URL" "$TLS_MODE" "$DB_MODE" "$CONFIG_DIR"
+printf 'Site %s (TLS_MODE=%s), DB_MODE=%s\nConfig %s, releases %s, backups %s\n' "$PUBLIC_URL" "$TLS_MODE" "$DB_MODE" "$CONFIG_DIR" "$BASE_DIR" "$BACKUP_DIR"
 
 # ---------------------------------------------------------------------------
 section "Config files"
@@ -145,6 +145,16 @@ else
   elif version_ge "$compose_version" 2.30.0; then pass "Docker Compose $compose_version"
   else fail "Docker Compose $compose_version is too old; 2.30 or newer reads the raw env files (upgrade docker-compose-plugin)"; fi
   docker buildx version >/dev/null 2>&1 && pass "buildx available" || warn "buildx missing; builds use the legacy builder"
+  if have snap && snap list docker >/dev/null 2>&1; then
+    info "Docker is the snap package: it only reaches non-hidden paths under /home"
+    for dir in "$CONFIG_DIR" "$BASE_DIR" "$BACKUP_DIR"; do
+      case "$dir" in
+        /home/*/.*|/home/*/*/.*) fail "$dir is hidden; snap Docker can't read it (use WISESTACK_HOME=/home/<user>/wisestack)" ;;
+        /home/*) pass "$dir is reachable by snap Docker" ;;
+        *) fail "$dir is outside /home; snap Docker can't read it (use WISESTACK_HOME=/home/<user>/wisestack)" ;;
+      esac
+    done
+  fi
 fi
 
 # ---------------------------------------------------------------------------

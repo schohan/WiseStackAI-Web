@@ -10,23 +10,23 @@ ENVIRONMENT="${1:-}"
 case "$ENVIRONMENT" in staging|production) ;; *) echo "Usage: $0 staging|production" >&2; exit 1 ;; esac
 # shellcheck source=env.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/wisestack}"
 BACKUP_KEEP="${BACKUP_KEEP:-14}"
 MONGO_TOOLS_IMAGE="${MONGO_TOOLS_IMAGE:-mongo:7}"
 
 umask 077
 DEST="$BACKUP_DIR/$ENVIRONMENT/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$DEST"
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+# Dump configs live in DEST (mode 700), not /tmp: snap Docker can't see the host's /tmp.
+trap 'rm -f "$DEST"/mongodump-*.yaml' EXIT
 
 # Reach the database the way the app containers do.
 read -r -a NET_ARGS <<<"$(db_net_args)"
 
 dump() { # dump <name> <uri>: the URI goes in a 0600 config file, not on a command line.
-  printf 'uri: "%s"\n' "$2" > "$TMP/$1.yaml"
-  docker run --rm ${NET_ARGS[@]+"${NET_ARGS[@]}"} -v "$TMP/$1.yaml:/run/mongodump.yaml:ro" -v "$DEST:/backup" "$MONGO_TOOLS_IMAGE" \
-    mongodump --quiet --config=/run/mongodump.yaml --gzip --archive="/backup/$1.archive.gz"
+  printf 'uri: "%s"\n' "$2" > "$DEST/mongodump-$1.yaml"
+  docker run --rm ${NET_ARGS[@]+"${NET_ARGS[@]}"} -v "$DEST:/backup" "$MONGO_TOOLS_IMAGE" \
+    mongodump --quiet --config="/backup/mongodump-$1.yaml" --gzip --archive="/backup/$1.archive.gz"
+  rm -f "$DEST/mongodump-$1.yaml"
 }
 
 echo "[backup] control-plane database"
