@@ -1,20 +1,42 @@
 #!/bin/bash
-# Web app + benchmark backend.
-# Default: mock backend (pnpm dev:full).
-# -bg or -realbg: Python execution plane with live LLM calls (pnpm dev:full:bg).
+# Start the control plane, the execution plane, or both.
+# Default: both, mock execution plane (pnpm dev:full).
+# -bg or -realbg: Python execution plane with live LLM calls.
 
 script="$0"
+root="$(cd "$(dirname "$0")" && pwd)"
+
 usage() {
-	echo "Usage: $script [-b|-bg|-realbg]" >&2
-	echo "  (default)   mock benchmark backend" >&2
-	echo "  -bg, -realbg  Python execution plane, live LLM calls" >&2
+	echo "Usage: $script [-c|--control] [-e|--exec] [-b|-bg|-realbg]" >&2
+	echo "       $script {control|exec|both} [-b|-bg|-realbg]" >&2
+	echo "  (default)          control plane + mock execution plane" >&2
+	echo "  -c, --control      control plane only" >&2
+	echo "  -e, --exec         execution plane only" >&2
+	echo "  -b, -bg, -realbg   Python execution plane, live LLM calls" >&2
 }
 
-cmd="dev:full"
+control=0
+exec_plane=0
+live=0
+chose_plane=0
+
 for arg in "$@"; do
 	case "$arg" in
-		-b|-bg|-realbg)
-			cmd="dev:full:bg"
+		-c|--control|control|cp|web)
+			control=1
+			chose_plane=1
+			;;
+		-e|--exec|--execution|exec|execution|ep)
+			exec_plane=1
+			chose_plane=1
+			;;
+		both|all|--both)
+			control=1
+			exec_plane=1
+			chose_plane=1
+			;;
+		-b|-bg|-realbg|--bg|--realbg)
+			live=1
 			;;
 		-h|--help)
 			usage
@@ -28,4 +50,33 @@ for arg in "$@"; do
 	esac
 done
 
-exec pnpm "$cmd"
+# No plane flag: both, same as before.
+if [ "$chose_plane" -eq 0 ]; then
+	control=1
+	exec_plane=1
+fi
+
+if [ "$live" -eq 1 ] && [ "$exec_plane" -eq 0 ]; then
+	echo "-bg starts the Python execution plane, so include that plane." >&2
+	echo "Use $script -bg for both, or $script -e -bg for the execution plane only." >&2
+	exit 1
+fi
+
+cd "$root"
+
+if [ "$control" -eq 1 ] && [ "$exec_plane" -eq 1 ]; then
+	if [ "$live" -eq 1 ]; then
+		exec pnpm dev:full:bg
+	fi
+	exec pnpm dev:full
+fi
+
+if [ "$control" -eq 1 ]; then
+	exec pnpm dev
+fi
+
+if [ "$live" -eq 1 ]; then
+	exec "$root/scripts/dev-full-bg" exec
+fi
+
+exec pnpm mock:bg

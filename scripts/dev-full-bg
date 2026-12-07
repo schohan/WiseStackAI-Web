@@ -47,4 +47,18 @@ export FEATURE_OPENROUTER_QUICK_COMPARE=true
 export EXEC_FEATURE_OPENROUTER_QUICK_COMPARE=true
 export MOCK_DEFAULT_SCENARIO=
 
-exec pnpm exec concurrently -k -n web,bg -c blue,green "pnpm dev" "pnpm bg:py"
+# both: web + Python (default, used by `pnpm dev:full:bg`)
+# exec: Python execution plane only (used by `./run -e -bg`)
+target="${1:-both}"
+case "$target" in
+	both)
+		exec pnpm exec concurrently -k -n web,bg -c blue,green "pnpm dev" "pnpm bg:py"
+		;;
+	exec)
+		exec pnpm bg:py
+		;;
+	*)
+		echo "Usage: $0 [both|exec]" >&2
+		exit 1
+		;;
+esac
