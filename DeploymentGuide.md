@@ -1,5 +1,7 @@
 # Deploy WiseStackAI
 
+> **Setting up a new environment?** Follow the [deployment playbooks](deploy/README.md). The [VPS playbook](deploy/vps/README.md) builds both images, initializes Atlas and runs releases with `deploy/vps/release.sh`. This page is the settings reference behind them and the manual path for running the services without containers.
+
 The FastAPI Execution Plane runs benchmark, golden synthesis, and Quick Compare jobs. Deploy it from its own Docker image on port `8001`. It uses MongoDB for job state and can serve its API independently of Astro. The Astro control plane uses its own MongoDB database for user accounts and application data. Both services can use the same cluster.
 
 ## Table of contents
@@ -134,4 +136,6 @@ curl -fsS https://app.example.com/api/auth/get-session
 
 Open the public login page, sign in with the seeded superadmin, and submit and confirm completion of a benchmark job to verify the connection to Python. For live verification, configure credentials for the models used by that job.
 
-On later control-plane releases, run `pnpm initdb:prod` for pending migrations and seeds before starting the new Node build. For Python-only releases, reuse the execution-plane MongoDB database and the seal key.
+On later control-plane releases, run `pnpm initdb:prod` for pending migrations and seeds before starting the new Node build. For Python-only releases, reuse the execution-plane MongoDB database and the seal key. On the VPS, `release.sh` does both steps for you.
+
+Scheduled work (drift scans, webhook retries, registry refresh jobs, stale-job reconcile, file and audit retention) runs only when something calls `POST /api/internal/maintenance` with `Authorization: Bearer $MAINTENANCE_WORKER_SECRET` and a JSON content type. Run `node deploy/vps/maintenance.mjs --loop` next to the server; the container setups already include it. Block `/api/internal/*` at your public proxy.

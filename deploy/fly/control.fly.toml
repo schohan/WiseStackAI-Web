@@ -1,0 +1,52 @@
+# Control plane on Fly.io. Template: not yet deployed. See deploy/fly/README.md.
+# Copy to control.<env>.fly.toml, replace the app names and domain, then from the repo root:
+#   fly deploy . --config deploy/fly/control.<env>.fly.toml --dockerfile apps/control-plane/Dockerfile
+app = "wisestack-control-staging"
+primary_region = "iad"
+
+[build]
+  build-target = "runtime"
+  [build.args]
+    PUBLIC_BETTER_AUTH_URL = "https://staging.example.com"
+
+[env]
+  # Fly's private network (6PN) is IPv6, so listen on :: as well as IPv4.
+  HOST = "::"
+  PORT = "4321"
+  BETTER_AUTH_URL = "https://staging.example.com"
+  EXECUTION_PLANE_URL = "http://wisestack-exec-staging.internal:8001"
+  FILE_STORAGE_PUBLIC_URL = "http://wisestack-control-staging.internal:4321"
+  FILE_STORAGE_LOCAL_PATH = "/app/data/uploads"
+  MAINTENANCE_URL = "http://wisestack-control-staging.internal:4321/api/internal/maintenance"
+
+[processes]
+  app = "node apps/control-plane/dist/server/entry.mjs"
+  maintenance = "node deploy/vps/maintenance.mjs --loop"
+
+[http_service]
+  processes = ["app"]
+  internal_port = 4321
+  force_https = true
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/readyz"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
+
+# Local uploads need a volume and a single app machine. Prefer FILE_STORAGE_PROVIDER=s3.
+[[mounts]]
+  source = "uploads"
+  destination = "/app/data/uploads"
+  processes = ["app"]
+
+[[vm]]
+  memory = "1gb"
+  processes = ["app"]
+
+[[vm]]
+  memory = "256mb"
+  processes = ["maintenance"]

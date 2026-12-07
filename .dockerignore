@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/dist
+**/.astro
+**/.venv
+**/__pycache__
+**/.env*
+**/.claude
+**/.aws
+**/.codex
+**/.agents
+data
+logs
+test-results
+playwright-report

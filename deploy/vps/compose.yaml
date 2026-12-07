@@ -1,0 +1,85 @@
+# One WiseStackAI environment (staging or production) on one Docker host.
+# Driven by deploy/vps/release.sh, which sets ENVIRONMENT, RELEASE, SITE_DOMAIN and CONFIG_DIR.
+# MongoDB is external (Atlas). Only the gateway publishes ports.
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    depends_on:
+      control:
+        condition: service_healthy
+
+  control:
+    image: wisestack-control:${ENVIRONMENT:?set ENVIRONMENT}-${RELEASE:?set RELEASE}
+    restart: unless-stopped
+    env_file:
+      - path: ${CONFIG_DIR:?set CONFIG_DIR}/control.env
+        format: raw
+    environment:
+      BETTER_AUTH_URL: https://${SITE_DOMAIN}
+      EXECUTION_PLANE_URL: http://execution:8001
+      # The execution plane downloads local uploads over the private network.
+      FILE_STORAGE_PUBLIC_URL: http://control:4321
+      FILE_STORAGE_LOCAL_PATH: /app/data/uploads
+    volumes:
+      - uploads:/app/data/uploads
+    depends_on:
+      execution:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4321/api/readyz',{signal:AbortSignal.timeout(4000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  execution:
+    image: wisestack-execution:${ENVIRONMENT}-${RELEASE}
+    restart: unless-stopped
+    env_file:
+      - path: ${CONFIG_DIR}/execution.env
+        format: raw
+    environment:
+      EXEC_CONTROL_PLANE_URL: http://control:4321
+    # Health check comes from the image (GET /readyz).
+    stop_grace_period: 90s
+
+  # Calls POST /api/internal/maintenance on a timer: drift scans, webhook retries,
+  # registry refresh jobs, stale-job reconcile, file and audit retention.
+  maintenance:
+    image: wisestack-control:${ENVIRONMENT}-${RELEASE}
+    restart: unless-stopped
+    command: ["node", "deploy/vps/maintenance.mjs", "--loop"]
+    env_file:
+      - path: ${CONFIG_DIR}/control.env
+        format: raw
+    environment:
+      MAINTENANCE_URL: http://control:4321/api/internal/maintenance
+    depends_on:
+      control:
+        condition: service_healthy
+
+  # One-shot: validate the Atlas target, then run migrations and seeds.
+  # release.sh runs it before starting the new images.
+  bootstrap:
+    profiles: [bootstrap]
+    image: wisestack-bootstrap:${ENVIRONMENT}-${RELEASE}
+    env_file:
+      - path: ${CONFIG_DIR}/control.env
+        format: raw
+      - path: ${CONFIG_DIR}/bootstrap.env
+        format: raw
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT}
+
+volumes:
+  uploads:
+  tls:

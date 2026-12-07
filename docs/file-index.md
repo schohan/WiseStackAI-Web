@@ -229,6 +229,7 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 ## Engineering context
 
+- [AGENTS.md](../AGENTS.md): workflow rules for coding agents
 - [coding-standards.md](00-llm-context/coding-standards.md)
 - [main-modules-summary.md](00-llm-context/main-modules-summary.md)
 - [project-brief.md](00-llm-context/project-brief.md)
@@ -280,7 +281,7 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [Execution Plane README](../apps/execution-plane/README.md)
 - [Runbook](../apps/execution-plane/docs/runbook.md)
 - [Testing](../apps/execution-plane/docs/testing.md)
-- [Archived design and rollout notes](../apps/execution-plane/docs/archive/)
+- Archived design and rollout notes: [api-reference.md](../apps/execution-plane/docs/archive/api-reference.md), [architecture.md](../apps/execution-plane/docs/archive/architecture.md), [implementation-plan.md](../apps/execution-plane/docs/archive/implementation-plan.md), [phases.md](../apps/execution-plane/docs/archive/phases.md)
 
 ## Shared contracts
 
@@ -289,6 +290,10 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 ## Infrastructure
 
+- [Deployment overview](../deploy/README.md): environment shape, hosting options, database setup
+- [VPS playbook](../deploy/vps/README.md): provision, configure, release, back up, restore, roll back
+- [Fly.io playbook](../deploy/fly/README.md) (template)
+- [Deployment reference](../DeploymentGuide.md): settings for both services and manual deployment
 - [Local development and operations](02-architecture/04-infrastructure.md)
 
 ## Local mocks

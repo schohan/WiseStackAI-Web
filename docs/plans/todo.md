@@ -1,3 +1,25 @@
+# First cloud deployment (2026-12-07)
+
+Neither staging nor production exists. Build one deployment path that can bring up both from scratch.
+
+**Initial target:** a rented Linux VPS with a stable public IP, both services in containers, and MongoDB Atlas. Give staging and production separate Atlas databases, credentials, storage, and app secrets. Keep the execution plane reachable only by the control plane over the container network. Put HTTPS in front of the control plane. Keep both images portable so either service can move to Fly.io or a dedicated VM.
+
+- [x] Add a standalone Node container build for the Astro control plane and a Compose definition for both services, with health checks and persistent upload storage. Reuse the Python Dockerfile.
+- [x] Add a VPS playbook for DNS and TLS, container runtime setup, Atlas network access and scoped database users, secret injection, persistent storage, and backups. Document the staging and production inputs and how to keep them separate.
+- [x] Add a first-boot script that validates the target database and runs migrations and production seeds once per deployment before accepting traffic. Reuse `scripts/initdb` and its version tracking. Make a second run safe. Keep existing migration files unless a clean-database test identifies a concrete reason to consolidate them.
+- [x] Add a release script and playbook to deploy both services from an identified commit, invoke scheduled maintenance, check readiness, and roll back to the previous images. Document when a schema change requires a database restore.
+- [ ] Prove the workflow on a disposable Atlas-backed staging environment. Bootstrap twice, run staging acceptance, and rehearse backup and restore before creating production.
+
+Fly.io is the next container hosting option. Verify stable Atlas egress and private service connectivity before splitting hosts. Cloudflare DNS and proxying can front the VPS. Running the Astro app on Workers requires a separate compatibility check for the adapter, MongoDB connectivity, and file storage.
+
+**Review (2026-12-07):** The work lives in `deploy/` (overview, VPS playbook, Fly.io templates) and is linked from the root README.
+
+- **Fixed.** `BenchmarkResultsDashboard.svelte` had a misplaced `{@const}` that broke `pnpm build`, so neither the image nor CI could build. `maintenance.mjs` got HTTP 403 from Astro's origin check because it sent no content type. It now sends JSON, and it runs as a `--loop` compose service instead of an unscheduled one-shot.
+- **Added.** `provision.sh` sets up the host. `release.sh` builds a git ref with `git archive`, backs up, bootstraps, waits for health, and rolls back automatically. It also has `--rollback`, `--status` and `--compose`. `backup.sh` runs `mongodump` on both databases and archives the uploads volume. There are env templates, and the bootstrap check now reports the real reason a run is refused.
+- **Migrations.** All 41 migrations and the seeds were run on an empty database twice, and the second run was a no-op. No consolidation is needed.
+- **Rehearsal.** The full cycle ran locally with Docker Desktop, Caddy on `localhost`, and local MongoDB in place of Atlas (`ALLOW_NON_ATLAS_DATABASE=true`): first release, second release with backup, rollback and restore.
+- **Still open.** The last checkbox: a real Atlas-backed staging host, real DNS and TLS, and staging acceptance. The Fly.io templates are untested.
+
 # Docs refresh: task types, criteria, scoring diagrams, pruning (2026-12-07)
 
 Status: done, not committed.

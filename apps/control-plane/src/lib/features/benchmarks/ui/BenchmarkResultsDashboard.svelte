@@ -1527,6 +1527,7 @@
 												{@const item = executions[index]}
 												{@const kind = taskKindFor(item)}
 												{@const evidence = item.evaluatorEvidence ?? item.metadata.evaluatorEvidence}
+												{@const checklist = criteriaChecklist(evidence)}
 												<div class="mt-3 space-y-3 border-t border-(--card-border) pt-3">
 													<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
 														<span class="badge badge--neutral capitalize">{resultStatus(item)}</span>
@@ -1545,7 +1546,6 @@
 															<pre class="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-2 text-xs dark:bg-gray-800/50">{JSON.stringify(kind === "rag" ? { contexts: item.metadata.contexts, citations: item.metadata.citations } : item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
 														</details>
 													{/if}
-													{@const checklist = criteriaChecklist(evidence)}
 													{#if checklist?.scored}
 														<section aria-label="Criteria met" class="space-y-1">
 															<p class="text-sm font-medium">Meets {checklist.met} of {checklist.total} criteria</p>
