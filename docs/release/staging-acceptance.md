@@ -9,13 +9,13 @@ Run this in a production-like staging environment before each production cutover
 | 1 | Release gate | The web workflow (type check, build, unit, contracts, isolation, browser smoke) and the Python workflow pass on the release commit | | | CI run links |
 | 2 | Health | `/api/healthz` returns 200; `/api/readyz` returns 200, and 503 within 5 s when MongoDB is stopped, then recovers | | | |
 | 3 | Environment | Both services start with the production variable names; no renamed variable is set (startup refuses them) | | | |
-| 4 | Tenant isolation | A member of org A cannot read org B's workspaces, datasets, benchmarks, decisions, notifications or files, by UI or API (`edge-tenant-isolation.spec.ts` plus manual API probes) | | | |
+| 4 | Tenant isolation | A member of org A cannot read org B's projects, datasets, benchmarks, decisions, notifications or files, by UI or API (`edge-tenant-isolation.spec.ts` plus manual API probes) | | | |
 | 5 | Roles | A viewer can't create or run anything; a team member can't approve a decision; a proposer can't approve their own decision | | | |
 | 6 | Datasets | Generate a dataset from a document and commit it; batch-upload document images, label one case, and see the unreviewed count fall | | | |
 | 7 | Live runs | Run a Quick Compare and a benchmark with each launch provider on live models; results, costs and credits look right | | | |
 | 8 | Failure paths | A provider error and a cancelled run each report a clear reason and refund credits; a stuck job is reported in Platform Ops | | | |
 | 9 | Decisions | Propose with and without a benchmark; only approvers and the owner are notified; approve as another user; Monitor unlocks | | | |
-| 10 | Ownership | Transfer a workspace; deactivate its owner and confirm it moves to the admin who did it | | | |
+| 10 | Ownership | Transfer a project; deactivate its owner and confirm it moves to the admin who did it | | | |
 | 11 | Billing (if live billing ships) | Checkout, webhook delivery and retry, credit top-up and reconciliation against Stripe | | | |
 | 12 | Audit | The actions above appear in the org audit log with the right actor, without secrets or dataset content | | | |
 | 13 | Account deletion | Deleting an account removes access and personal data as documented | | | |

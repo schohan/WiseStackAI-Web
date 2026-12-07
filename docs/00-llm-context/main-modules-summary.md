@@ -16,8 +16,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 4 | Team | Tenant Lifecycle | `/api/orgs/:orgId/teams/*` | `teams` | Implemented |
 | 5 | Membership | Tenant Lifecycle | `/api/orgs/:orgId/members/*` | `memberships` | Implemented |
 | 6 | Invite | Tenant Lifecycle | `/api/invites/*` | `invites` | Partial |
-| 7 | Project | Core Domain | `/api/orgs/:orgId/teams/:teamId/projects/*` | `projects` | Implemented |
-| 8 | Preset | Core Domain | `/api/orgs/:orgId/presets/*` | `presets` | Partial |
+| 7 | Project | Core Domain | `/api/orgs/:orgId/projects/*` | `projects` | Implemented |
 | 8a | Benchmark Scenarios | Core Domain | `/api/orgs/:orgId/benchmark-scenarios/*` | `benchmarkScenarios` | Implemented |
 | 9 | Golden Dataset | Core Domain | `/api/orgs/:orgId/datasets/*` | `goldenDatasets`, `goldenDatasetVersions` | Implemented |
 | 9a | Golden Synthesis | Core Domain | `/api/orgs/:orgId/datasets/synthesis-jobs/*`, `/documents` | `goldenSynthesisJobs`, `datasetSourceDocuments` | Implemented |
@@ -28,7 +27,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 11e | Prompts | Core Domain | `/app/projects/:id/prompt`, `/api/orgs/:orgId/prompt-templates/*` | `promptTemplates` | Shipped |
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
-| 12 | Recommendation Engine | Core Domain | — (internal + preset/eval select APIs) | `recommendationSets` | Partial |
+| 12 | Recommendation Engine | Core Domain | — (internal + benchmark and project select APIs) | `recommendationSets` | Partial |
 | 13 | Compliance | Governance | `/api/orgs/:orgId/compliance/*` | `compliancePolicies` | Partial |
 | 14 | Drift | Governance | `/api/orgs/:orgId/drift/*` | `driftAlerts` | Partial |
 | 15 | Billing | Finance | `/api/orgs/:orgId/billing/*` | `billingAccounts` | Partial |
@@ -138,37 +137,27 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 ### 7. Project — Implemented
 
-**Responsibility:** Team-scoped folder for presets, datasets, and benchmarks. **Not** a scenario workspace (workspaces are `presets` with `scenarioId`).
+**Responsibility:** The unit of work for one use case. A project owns its datasets, prompts, Quick Compares, benchmarks and approved models. It has no scenario; each benchmark and Quick Compare picks one.
 
 - System use case: SYS-8
-- Scoped to `organizationId` + `teamId`
-- Validates name uniqueness within team
-- Enforces tier limits on projects per team
+- Scoped to `organizationId`; `teamId` is null for org-level projects
+- Validates name uniqueness within the team (or the org when no team)
+- Enforces tier limits on projects per org (`maxProjects`)
+- UI: `/app/projects/:id` (Overview, Prompt, Shortlist, Benchmark, Decide, Monitor, Datasets, Settings)
 
-**Key fields:** `_id`, `organizationId`, `teamId`, `name`, `slug`, `description`, `status`, `createdBy`
+**Key fields:** `_id`, `organizationId`, `teamId`, `name`, `description`, `requirements` (compliance), `visibility`, `status`, `ownerId`, `pinnedPrompt`, `createdBy`
 
----
-
-### 8. Preset — Partial
-
-**Responsibility:** Saved requirement profiles / **scenario workspaces** that define what the user needs (task type, performance thresholds, latency, budget, compliance, providers).
-
-- Application use case: UC-1.3
-- Documents with `scenarioId` are **workspaces** (`/app/workspaces`); see [`workspace-glossary.md`](./workspace-glossary.md)
-- Matched against model registry to produce ranked recommendations
-- Shareable across teams (subject to org policy; sharing incomplete)
-
-**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `name`, `scenarioId`, `requirements`, `shortlistedModelIds`, `validatedSelection`
+**See:** `apps/control-plane/src/lib/modules/projects/`
 
 ---
 
 ### 8a. Benchmark Scenarios — Implemented
 
-**Responsibility:** Global catalog of benchmark types (~60) used when creating a workspace.
+**Responsibility:** Global catalog of benchmark types (~60) chosen per benchmark and per Quick Compare.
 
 - `GET /api/orgs/:orgId/benchmark-scenarios` lists/filters; detail by `scenarioId`
 - Collection `benchmarkScenarios` is global (not tenant-scoped)
-- New workspace picks a catalog `id` as `scenarioId` on the preset; display name and Mongo `_id` are independent
+- Each benchmark and Quick Compare stores a catalog `id` as `scenarioId` (null on Quick Compare means General); display name and Mongo `_id` are independent
 
 **See:** `apps/control-plane/src/lib/modules/benchmark-scenarios/`
 
@@ -213,9 +202,9 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Application use case: UC-1.7
 - **Current runtime:** `POST .../benchmarks/:id/run` submits via **`benchmark-backend-client`** (HTTP) to `BENCHMARK_BACKEND_URL` / mock Execution Plane. No BullMQ/Redis.
 - Target design: **202** + `runId`, statuses `queued` → `running` → `completed` | `failed` | `cancelled`, push callbacks and trace batches
-- Per-sample rows in `benchmarkResults`; workspace-scoped UI under `/app/workspaces/[id]/benchmarks`
+- Per-sample rows in `benchmarkResults`; project-scoped UI under `/app/projects/[id]/benchmark`
 
-**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `presetId`, `datasetId`, `modelIds`, `status`, `progress`, `recommendations`, …
+**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `scenarioId`, `promptChoice`, `datasetId`, `modelIds`, `status`, `progress`, `recommendations`, …
 
 **See:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/03-modules/benchmark/module-context.md`](../03-modules/benchmark/module-context.md)
 
@@ -275,9 +264,9 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ### 11d. Quick Compare — Phase C
 
-**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Benchmarks inside a workspace. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY`; otherwise mock.
+**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Benchmarks inside a project. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY`; otherwise mock.
 
-- Tenant UI: `/app/workspaces/:id/quick-compare` (wizard + results; legacy `/trials` redirects), gated by `enableQuickCompare` + `quickCompare.read`
+- Tenant UI: `/app/projects/:id/shortlist` (wizard + results), gated by `enableQuickCompare` + `quickCompare.read`
 - APIs: `GET/POST /api/orgs/:orgId/quick-compare`, estimate, GET+sync, cancel, winner, access, preview
 - Credits: 1 per model (`quick_compare`); refund on fail/cancel/orphan; mixed per-model errors stay charged
 - Winner appends resolved catalog `modelId` to a draft benchmark shortlist (successful outputs only)
@@ -295,8 +284,8 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 - Tenant UI: `/app/collections` (`ModelCollectionsHubPage`), in the main nav next to Datasets. Legacy `/app/registry?tab=collections` redirects there.
 - APIs: `GET/POST /api/orgs/:orgId/model-collections`; per-collection get/update/delete, share, export, eval-models
 - Permissions: `collection.create|read|update|delete`
-- Deep links: `/app/collections?collection=<id>&benchmark=1` (opens the "Benchmark" workspace dialog; the old `/app/collections/[id]/evaluate` redirects here), `/app/collections/shared/[token]`
-- Benchmarking a collection: pick a workspace (or create one), then `/app/workspaces/:id/benchmark/new?collectionId=<id>` starts the shortlist from the collection.
+- Deep links: `/app/collections?collection=<id>&benchmark=1` (opens the "Benchmark" project dialog; the old `/app/collections/[id]/evaluate` redirects here), `/app/collections/shared/[token]`
+- Benchmarking a collection: pick a project (or create one), then `/app/projects/:id/benchmark/new?collectionId=<id>` starts the shortlist from the collection.
 
 **See:** [`docs/03-modules/model-collections/module-context.md`](../03-modules/model-collections/module-context.md)
 
@@ -307,7 +296,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 **Responsibility:** Multi-dimensional **catalog compare** of 2–10 models (performance, cost, compliance, latency) from published registry data. Distinct from Benchmarks and from Quick Compare.
 
 - Application use case: UC-1.4
-- `POST /api/orgs/:orgId/analysis/compare` (`model.browse`); optional `presetId` to augment selection
+- `POST /api/orgs/:orgId/analysis/compare` (`model.browse`); optional `projectId` to augment selection
 - UI: `/app/compare` (`CompareView` / `ComparisonTable`)
 - Does **not** produce three-tier recommendations or run inference
 
@@ -317,10 +306,10 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ### 12. Recommendation Engine — Partial
 
-**Responsibility:** Generates three-tier recommendations from benchmark / preset matching.
+**Responsibility:** Generates three-tier recommendations from benchmark results and project matching.
 
 - Produces: **Performance** (max capability), **Budget** (cost-optimized), **Balanced** (best value)
-- Writes `recommendationSets` and fields on benchmarks/presets; select APIs exist
+- Writes `recommendationSets` and fields on benchmarks; select APIs exist
 - Each recommendation includes: selected model, projected cost, performance scores, compliance status, rationale summary
 
 ---
@@ -332,7 +321,7 @@ These are Tier 2/3 features. Summary:
 | Module | Responsibility | Tier | Status |
 | --- | --- | --- | --- |
 | **Compliance** | Org-wide compliance policies (HIPAA, GDPR, SOC2). Auto-filters non-compliant models. | T3 | Partial |
-| **Drift** | Monitors registry changes against active presets. Schema, alerts list, watch endpoints exist; full scanner is not done. | T2 | Partial |
+| **Drift** | Monitors registry changes against approved project models. Schema, alerts list, watch endpoints exist; full scanner is not done. | T2 | Partial |
 | **Billing** | Stripe checkout/portal/webhooks, credits, plans, admin grants. FinOps dashboards incomplete. | T1+ | Partial |
 | **Report** | Generates audit, compliance, and financial reports (JSON/CSV today; PDF planned). | T2/T3 | Partial |
 | **API Key** | Hash-based org key storage, permission scoping, expiry, revocation; Bearer auth middleware. | T1+ | Partial |

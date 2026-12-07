@@ -59,7 +59,7 @@ Paginated **persisted** golden synthesis jobs (`goldenSynthesisJobs`). This is t
 
 ### 4. Trials
 
-Paginated **persisted** Quick Compare jobs (`quickCompares`). Engineers start them from a workspace Quick Compare tab. Filters: organization, status (`queued` \| `running` \| `completed` \| `failed` \| `cancelled`). Row: job id, tenant, status, category, progress, model count, credits, created. **View** opens control-plane + execution-plane detail. Superadmin can **cancel** an in-flight trial.
+Paginated **persisted** Quick Compare jobs (`quickCompares`). Engineers start them from a project's Shortlist stage. Filters: organization, status (`queued` \| `running` \| `completed` \| `failed` \| `cancelled`). Row: job id, tenant, status, category, progress, model count, credits, created. **View** opens control-plane + execution-plane detail. Superadmin can **cancel** an in-flight trial.
 
 ### 5. Execution plane
 

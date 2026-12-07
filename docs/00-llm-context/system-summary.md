@@ -6,11 +6,11 @@
 
 ## Product
 
-WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define application scenarios once (as scenario workspaces), browse a continuously refreshed model catalog, compare published scores, select candidates, run benchmarks, promote final model selections, and receive continuous, data-driven recommendations for LLM model/provider choices across performance, cost, latency, and scenario-fit dimensions.
+WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams create a project for each use case, browse a continuously refreshed model catalog, compare published scores, select candidates, run benchmarks, promote final model selections, and receive continuous, data-driven recommendations for LLM model/provider choices across performance, cost, latency, and scenario-fit dimensions.
 
-**Core workflow:** Define scenario workspace → Browse/compare the live catalog (and optional **collections**) → Get ranked matches from **model scoring** → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run benchmark → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
+**Core workflow:** Create a project → Browse/compare the live catalog (and optional **collections**) → Get ranked matches from **model scoring** → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run benchmark → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
-**Catalog vs benchmark vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Benchmarks** are dataset-backed, metric-scored workspace runs. **Quick Compare** are a prompt-and-context bake-off against the top N scored models in a category (workspace **Quick Compare** tab). Phase C ships OpenRouter chat on the Execution Plane (`POST /quick-compare/run`); mock remains the default and the test path. Gated by `enableQuickCompare` + `quickCompare.read` / `quickCompare.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY` on the EP process. **Prompts** (UC-1.14) belong to one project (`/app/projects/:id/prompt`) and are reused in Try this model, Quick Compare and pinned benchmark runs. Spec: `docs/03-modules/prompts/module-context.md`.
+**Catalog vs benchmark vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Benchmarks** are dataset-backed, metric-scored project runs. **Quick Compare** are a prompt-and-context bake-off against the top N scored models in a category (project **Shortlist** stage, `/app/projects/:id/shortlist`). Phase C ships OpenRouter chat on the Execution Plane (`POST /quick-compare/run`); mock remains the default and the test path. Gated by `enableQuickCompare` + `quickCompare.read` / `quickCompare.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY` on the EP process. **Prompts** (UC-1.14) belong to one project (`/app/projects/:id/prompt`) and are reused in Try this model, Quick Compare and pinned benchmark runs. Spec: `docs/03-modules/prompts/module-context.md`.
 
 ---
 
@@ -45,7 +45,7 @@ See the [runtime diagram](../02-architecture/arch-diagram.md#runtime), [job life
 1. **Middleware** — Auth, RBAC, Tenant Context, Rate Limiter, Audit
 2. **Platform Admin** — Admin, System Config, Registry Refresh
 3. **Tenant Lifecycle** — Organization, Team, Membership, Invite
-4. **Core Domain** — Project, Preset, Benchmark Scenarios, Dataset, Golden Synthesis, Benchmark, Quick Compare, Prompts, Model Registry, Model Scoring, Model Collections, Analysis, Recommendation Engine
+4. **Core Domain** — Project, Benchmark Scenarios, Dataset, Golden Synthesis, Benchmark, Quick Compare, Prompts, Model Registry, Model Scoring, Model Collections, Analysis, Recommendation Engine
 5. **Governance & Finance** — Compliance, Drift, Billing, Report
 6. **Integration** — API Key, Webhook, Notification
 
@@ -57,7 +57,7 @@ Lower layers cannot import from higher layers. No circular dependencies.
 
 **Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `stagedModels`, `inferenceModels` (includes persisted `scoring`), `benchmarkScenarios`, `registryRefreshJobs`
 
-**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `benchmarks`, `benchmarkResults`, `quickCompares`, `promptTemplates`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
+**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `benchmarks`, `benchmarkResults`, `quickCompares`, `promptTemplates`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
 
 ---
 
@@ -70,11 +70,11 @@ Users are global. Access is granted through `memberships` linking a user to an o
 | `superadmin` | System | Full platform access (registry, scoring weights/boosts, Platform Ops) |
 | `org_admin` | Organization | Manage org, users, teams, billing |
 | `org_member` | Organization | Browse registry, view teams |
-| `team_admin` | Team | Manage team projects, presets, datasets, collections, benchmarks |
+| `team_admin` | Team | Manage team projects, datasets, collections, benchmarks |
 | `team_member` | Team | Create/run benchmarks and trial previews within team |
 | `viewer` | Organization | Read-only dashboards, reports, audit |
 
-**Permissions of note:** `quickCompare.read` / `quickCompare.run` (Quick Compare preview + mock runs), `collection.create|read|update|delete` (model collections), `prompt.read|create|update|delete` (saved prompts), plus the existing org/team/preset/dataset/benchmark/model/billing/audit set. Full list: [`main-modules-summary.md`](./main-modules-summary.md) §2.
+**Permissions of note:** `quickCompare.read` / `quickCompare.run` (Quick Compare preview + mock runs), `collection.create|read|update|delete` (model collections), `prompt.read|create|update|delete` (saved prompts), plus the existing org/team/project/dataset/benchmark/model/billing/audit set. Full list: [`main-modules-summary.md`](./main-modules-summary.md) §2.
 
 **Every API route must:** authenticate → resolve org → check permission → scope all queries to orgId.
 
@@ -116,7 +116,7 @@ Marketing pages import only from `apps/control-plane/src/marketing/` and `apps/c
 | --- | --- |
 | Superadmin | Provisions tenants, manages global registry (staged/inference/refresh), **Scoring** tab (`/app/admin/registry?tab=scoring`), system config, **Platform Ops** (evals/synthesis/execution plane/registry refresh) |
 | Org Admin | Manages org users, teams, billing, SSO |
-| AI/ML Engineer | Creates workspaces, browses/compares catalog, manages collections, adds datasets (upload or synthesis), runs benchmarks |
+| AI/ML Engineer | Creates projects, browses/compares catalog, manages collections, adds datasets (upload or synthesis), runs benchmarks |
 | Engineering Leader | Reviews dashboards, approves recommendations, exports reports |
 | Platform Lead | Configures compliance policies, cost guardrails, drift monitoring |
 | Finance User | Views TCO dashboards, forecasts spend, exports cost reports |
@@ -128,7 +128,7 @@ Marketing pages import only from `apps/control-plane/src/marketing/` and `apps/c
 | Tier | Name | What it unlocks |
 | --- | --- | --- |
 | T0 | Platform Foundation | Schema, RBAC, tenant provisioning, registry seeding, registry refresh, Platform Ops |
-| T1 | Team Plan (MVP) | Scenario workspaces, catalog browse/compare, model collections, model scoring + Trials **preview**, golden datasets (upload or **synthesis**), benchmarks, recommendations, final model selection, decision history |
+| T1 | Team Plan (MVP) | Projects, catalog browse/compare, model collections, model scoring + Trials **preview**, golden datasets (upload or **synthesis**), benchmarks, recommendations, final model selection, decision history |
 | T2 | Platform / FinOps | TCO dashboards, cost guardrails, drift/new-model watch, financial reports |
 | T3 | Enterprise Governance | Compliance policies, audit reports, SSO/SAML, RBAC customization |
 
@@ -170,7 +170,7 @@ Attach only what you need so LLM context stays bounded.
 | Problem statement | `docs/00-product/problem.md` |
 | C4 architecture diagrams | `docs/02-architecture/01-*.md` … `04-*.md`, plus **`05-eval-pipeline.md`** |
 | Product requirements (summary) | `docs/00_-requirements/product-requirements-document.md` |
-| Eval implementation (web + mock plan) | `docs/plans/eval-implementation-plan.md`, `docs/plans/eval-phased-implementation-plan.md` |
+| Benchmark runtime and scoring | `docs/02-architecture/05-eval-pipeline.md`, `docs/02-architecture/07-benchmark-scoring.md`, `docs/02-architecture/08-datasets-and-criteria.md` |
 | Full system context (with code patterns) | `docs/02-architecture/system-context.md` |
 | Per-module context | `docs/03-modules/<module>/module-context.md` |
 | Coding standards | `docs/00-llm-context/coding-standards.md` |

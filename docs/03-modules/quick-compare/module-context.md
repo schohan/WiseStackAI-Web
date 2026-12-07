@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Run a **prompt-and-context bake-off** against the top N scored models in a category to find the optimal model for a prompt. Quick Compare is a sibling of Benchmarks inside a workspace — not a sidebar item and not a benchmark document. Catalog Compare stays a published-score spreadsheet.
+Run a **prompt-and-context bake-off** against the top N scored models in a category to find the optimal model for a prompt. Quick Compare is a sibling of Benchmarks inside a project (the Shortlist stage) — not a sidebar item and not a benchmark document. Catalog Compare stays a published-score spreadsheet.
 
 Phase C ships **OpenRouter chat** inference via the Execution Plane when `FEATURE_OPENROUTER_QUICK_COMPARE` is on (legacy alias: `FEATURE_OPENROUTER_TRIALS`) and `OPENROUTER_API_KEY` is set. Tests and default local stay on mock (`metadata.mock_scenario` always wins).
 
@@ -12,7 +12,7 @@ Phase C ships **OpenRouter chat** inference via the Execution Plane when `FEATUR
 | --- | --- | --- | --- |
 | GET | `/api/orgs/:orgId/quick-compare/access` | auth | `{ enabled, canRead, canRun }` for tab gating |
 | GET | `/api/orgs/:orgId/quick-compare/preview` | `quickCompare.read` | Top N snapshot (scoring; no job) |
-| GET | `/api/orgs/:orgId/quick-compare` | `quickCompare.read` | List (`presetId` required) |
+| GET | `/api/orgs/:orgId/quick-compare` | `quickCompare.read` | List (`projectId` required) |
 | POST | `/api/orgs/:orgId/quick-compare` | `quickCompare.run` | Create + submit → **202** |
 | GET | `/api/orgs/:orgId/quick-compare/:matchId/estimate` | `quickCompare.read` | Credits + `sufficient` |
 | GET | `/api/orgs/:orgId/quick-compare/:matchId` | `quickCompare.read` | Get + `syncFromBackend` if active |
@@ -20,8 +20,6 @@ Phase C ships **OpenRouter chat** inference via the Execution Plane when `FEATUR
 | POST | `/api/orgs/:orgId/quick-compare/:matchId/winner` | `quickCompare.run` | Pick winner, optional shortlist |
 | GET | `/api/admin/ops/quick-compare-jobs` | superadmin | Cross-tenant list |
 | GET/POST | `/api/admin/ops/quick-compare-jobs/:id` | superadmin | Detail; `?action=cancel` |
-
-Legacy `/api/orgs/:orgId/trials/*` and `/api/admin/ops/trial-jobs/*` re-export the same handlers.
 
 All tenant routes return 403 `FEATURE_DISABLED` when `enableQuickCompare` is off. Submit returns 402 `INSUFFICIENT_CREDITS` when the org cannot pay.
 
@@ -44,8 +42,8 @@ Credits: `CREDIT_COSTS.quickCompareRun` (1 per model), reason `quick_compare`. D
 
 | Path | Notes |
 | --- | --- |
-| `apps/control-plane/src/components/quick-compare/` | Workspace list, wizard, results (Svelte 5) |
-| `/app/workspaces/:id/quick-compare` | Tab (before Benchmarks); legacy `/trials` redirects |
+| `apps/control-plane/src/components/quick-compare/` | Project list, wizard, results (Svelte 5) |
+| `/app/projects/:id/shortlist` | Shortlist stage (before Benchmark) |
 
 The new-match Prompt field will offer **Use a saved prompt** and **Save prompt** when [prompts](../prompts/module-context.md) ships. Context stays typed per run. Until then the field is a plain textarea.
 

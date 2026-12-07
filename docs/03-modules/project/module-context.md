@@ -2,31 +2,39 @@
 
 ## Responsibility
 
-Manages project workspaces within teams for organizing presets, golden datasets, benchmarks, and decision history.
+Manages projects. A project is the unit of work for one use case and owns its datasets, prompts, Quick Compares, benchmarks, approved models, and decision history. A project has no scenario; each benchmark and Quick Compare picks one.
 
 ## Public API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/orgs/:orgId/teams/:teamId/projects` | List projects in a team |
-| POST | `/api/orgs/:orgId/teams/:teamId/projects` | Create a new project |
-| GET | `/api/orgs/:orgId/teams/:teamId/projects/:projectId` | Get project details |
-| PUT | `/api/orgs/:orgId/teams/:teamId/projects/:projectId` | Update project name/description |
-| DELETE | `/api/orgs/:orgId/teams/:teamId/projects/:projectId` | Archive a project (soft delete) |
+| GET | `/api/orgs/:orgId/projects` | List projects the caller can see |
+| POST | `/api/orgs/:orgId/projects` | Create a new project |
+| GET | `/api/orgs/:orgId/projects/:projectId` | Get project details |
+| PUT | `/api/orgs/:orgId/projects/:projectId` | Update name, description, requirements, visibility, team, or status (archive/unarchive) |
+| DELETE | `/api/orgs/:orgId/projects/:projectId` | Delete a project (blocked while benchmarks run, queue, or monitor) |
+| POST | `/api/orgs/:orgId/projects/:projectId/clone` | Clone a project |
+| GET / PUT | `/api/orgs/:orgId/projects/:projectId/owner` | Read or transfer the owner |
+| PUT / DELETE | `/api/orgs/:orgId/projects/:projectId/prompt-pin` | Set or clear the default prompt |
+| PUT | `/api/orgs/:orgId/projects/:projectId/drift-watch` | Drift watch settings |
+| GET | `/api/orgs/:orgId/projects/:projectId/match` | Match the project against the registry |
+| GET / POST | `/api/orgs/:orgId/projects/:projectId/recommendations` | Read or select recommendations |
+| POST | `/api/orgs/:orgId/projects/:projectId/accept-benchmark` | Approve a benchmark's model |
+| POST | `/api/orgs/:orgId/projects/:projectId/decision-without-benchmark` | Approve a model from a Quick Compare |
 
 ## Collections
 
 | Collection | Access | Purpose |
 | --- | --- | --- |
-| `projects` | Read/Write | Project records scoped to org + team |
+| `projects` | Read/Write | Project records scoped to org (team optional) |
 
 ## Dependencies
 
 | Dependency | Purpose |
 | --- | --- |
 | Organization module | Validates orgId exists and is active |
-| Team module | Validates teamId exists within the org |
-| Billing module | Checks tier limits on projects per team |
+| Team module | Validates teamId when the project is team-visible |
+| Billing module | Checks tier limits on projects per org (`maxProjects`) |
 | Audit module | Logs project lifecycle events |
 
 ## Permissions Required
@@ -36,24 +44,27 @@ Manages project workspaces within teams for organizing presets, golden datasets,
 | `project.create` | Create a project |
 | `project.read` | View project details and contents |
 | `project.update` | Update project settings |
-| `project.delete` | Archive a project |
+| `project.delete` | Delete a project |
 
 ## Invariants
 
-- Project name must be unique within a team.
-- Projects are scoped to `organizationId` + `teamId`. Every query must include both.
-- Projects support `status`: `active`, `archived`. Archived projects are read-only.
-- Deleting a project archives it (soft delete) — associated presets, datasets, and benchmarks are preserved but marked as belonging to an archived project.
-- Project count per team is enforced by tier limits (Free: 2, Team: 10, Platform: 25, Enterprise: unlimited).
+- Project name must be unique within its team, or within the org when `teamId` is null.
+- Projects are scoped to `organizationId`. `teamId` is null for org-level projects. Visibility is `private`, `team`, or `org`.
+- Projects support `status`: `active`, `archived` (set through PUT).
+- Datasets, synthesis jobs, and prompts require a `projectId` and follow that project's access. Benchmarks and runs reject a dataset or prompt from another project.
+- Project count per org is enforced by `maxProjects` from the plan's `TIER_LIMITS`.
 
 ## Document Structure
 
 ```
 {
-  _id, organizationId, teamId,
-  name, slug, description,
+  _id, organizationId, teamId,   // teamId null for org-level
+  name, description,
+  requirements,                  // compliance and limits
+  visibility: "private" | "team" | "org",
   status: "active" | "archived",
-  createdBy,
+  createdBy, ownerId,
+  pinnedPrompt,                  // default prompt { templateId, version, ... }
   createdAt, updatedAt
 }
 ```
@@ -62,15 +73,15 @@ Manages project workspaces within teams for organizing presets, golden datasets,
 
 | File | Purpose |
 | --- | --- |
-| `apps/control-plane/src/lib/modules/project/project.schema.ts` | Interfaces for Project document and input types |
-| `apps/control-plane/src/lib/modules/project/project.repository.ts` | Data access for projects collection (scoped to orgId + teamId) |
-| `apps/control-plane/src/lib/modules/project/project.service.ts` | Name uniqueness validation, tier limit enforcement |
-| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/projects/index.ts` | GET list, POST create |
-| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/projects/[projectId].ts` | GET detail, PUT update, DELETE archive |
+| `apps/control-plane/src/lib/modules/projects/project.schema.ts` | Interfaces for Project document and input types |
+| `apps/control-plane/src/lib/modules/projects/project.repository.ts` | Data access for projects collection (scoped to orgId) |
+| `apps/control-plane/src/lib/modules/projects/project.service.ts` | Name uniqueness, tier limits, delete rules, clone, match |
+| `apps/control-plane/src/lib/modules/projects/project-access.ts` | Visibility and access checks |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/projects/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/projects/[projectId].ts` | GET detail, PUT update, DELETE |
 
 ## System Use Cases
 
 - **SYS-8:** Create Project
-- **UC-1.3:** Create and Manage Presets (presets belong to projects)
 - **UC-1.6:** Upload and Manage Golden Datasets (datasets belong to projects)
 - **UC-1.7:** Run Custom Benchmark (benchmarks belong to projects)

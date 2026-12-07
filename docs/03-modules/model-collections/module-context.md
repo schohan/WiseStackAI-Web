@@ -16,12 +16,12 @@ Collections are managed in the app under **Model Collections** (`/app/collection
 
 ## Permissions
 
-`collection.create|read|update|delete` (see RBAC seeds); aliased from `preset.*` and `model.browse` for some roles.
+`collection.create|read|update|delete` (see RBAC seeds); also accepted via `project.*` and `model.browse` (`collection-permissions.ts`).
 
 ## Deep links
 
 | Route | Purpose |
 | --- | --- |
 | `/app/collections?collection=` | Open a collection in Model Collections |
-| `/app/collections/[id]/evaluate` | Redirects to `/app/collections?collection=<id>&benchmark=1`, which opens the workspace picker; benchmarks are created in `/app/workspaces/:id/benchmark/new?collectionId=` |
+| `/app/collections/[id]/evaluate` | Redirects to `/app/collections?collection=<id>&benchmark=1`, which opens the project picker; benchmarks are created in `/app/projects/:id/benchmark/new?collectionId=` |
 | `/app/collections/shared/[token]` | Shared read-only view |

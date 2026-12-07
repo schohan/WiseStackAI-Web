@@ -422,36 +422,35 @@
 
 ---
 
-### [F-10] E2E-F10-001 — Create and manage presets
+### [F-10] E2E-F10-001 — Create and manage projects
 
 | Field | Value |
 |-------|--------|
-| **Flow** | F-10: Create and manage presets |
+| **Flow** | F-10: Create and manage projects |
 | **Use case** | UC-1.3 |
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- Logged in as AI/ML Engineer; presets section available (e.g. "Presets" in nav or project context); org has model registry data.
+- Logged in as AI/ML Engineer with `project.create`; org has model registry data.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Navigate to presets | "Presets" link or URL `/app/org/<id>/presets` (or under project) | Preset list or empty state. |
-| 2 | Create new preset | "Create preset" / "New preset" | Preset editor/form opens. |
+| 1 | Navigate to projects | "Projects" in nav or URL `/app/projects` | Project list or empty state. |
+| 2 | Create new project | "New project" (URL `/app/projects/new`) | Create form opens. |
 | 3 | Enter name and description | e.g. "Customer Support Chatbot" | Name and description filled. |
-| 4 | Set scenario and optional refinements | Scenario/task, quality targets, latency target, provider preference, context window, benchmark criteria (as available) | Scenario preset is configured. |
-| 5 | Save preset | "Save" / "Create" | Preset saved; appears in list; ranked scenario matches shown. |
-| 6 | Model selection candidate models | "Add to model selection" / checkboxes on matching models | Models selected models are saved on the scenario preset. |
-| 7 | Share or set as template (if option exists) | "Share" / "Make template" | Success or visibility updated. |
+| 4 | Save project | "Create project" | Project saved; overview `/app/projects/<id>` opens. |
+| 5 | Set compliance (optional) | Project Settings → Compliance | Requirements saved on the project. |
+| 6 | Start a Quick Compare or benchmark | Shortlist or Benchmark stage | The run picks its own scenario (Quick Compare: none = General). |
 
 **Assertions**
-- New preset appears in list with given name.
-- After save, scenario matches and model selection controls may be visible (if implemented).
+- New project appears in list with given name.
+- The project has no scenario of its own; scenarios are chosen per benchmark and Quick Compare.
 
 ---
 
-### [F-10] E2E-F10-002 — Edit and delete preset
+### [F-10] E2E-F10-002 — Edit and delete project
 
 | Field | Value |
 |-------|--------|
@@ -460,11 +459,11 @@
 | **Persona** | AI/ML Engineer |
 
 **Steps**
-- Open existing preset → Edit name/requirements → Save → list shows updated name.
-- Delete preset (with confirmation) → preset removed from list.
+- Open existing project → Settings → edit name → Save → list shows updated name.
+- Delete project (with confirmation) → project removed from list. Delete is refused while a benchmark is running, queued, or monitoring.
 
 **Assertions**
-- Edit persists; delete removes preset and list updates.
+- Edit persists; delete removes project and list updates.
 
 ---
 
@@ -477,14 +476,14 @@
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- Presets exist or user can pick models manually; compare/analysis feature available.
+- A project exists or user can pick models manually; compare/analysis feature available.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open compare/analysis | "Compare models" / "Analysis" or URL for comparison | Comparison setup or scenario preset/model selector. |
-| 2 | Select scenario preset and model selection or pick 2–10 models | Preset dropdown, model selection, or model checkboxes | Selection confirmed. |
+| 1 | Open compare/analysis | "Compare models" / "Analysis" or URL for comparison | Comparison setup or project/model selector. |
+| 2 | Select a project or pick 2–10 models | Project dropdown or model checkboxes | Selection confirmed. |
 | 3 | Generate comparison | "Compare" / "Run analysis" | Comparison table/charts load (performance, cost, latency, scenario fit). |
 | 4 | Drill into dimension | Click dimension or "View details" | Detailed breakdown visible. |
 | 5 | Re-rank or filter by priority metric | Filter/sort control | View updates. |
@@ -504,20 +503,20 @@
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- Preset exists and has recommendations, or multi-dimensional analysis has been run.
+- Project exists and has recommendations, or multi-dimensional analysis has been run.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open scenario preset or analysis result | Preset detail or analysis result page | Recommendations section or "Get recommendations" action. |
+| 1 | Open project or analysis result | Project detail or analysis result page | Recommendations section or "Get recommendations" action. |
 | 2 | Trigger or view three-tier recommendations | "Get recommendations" or already shown | Performance, Budget, Balanced options with model, cost, performance, latency, scenario fit, rationale. |
-| 3 | Select one or more recommended models as final | "Select" / "Choose" / "Add to final models" on one option | Final model list for the scenario is saved; optional redirect or confirmation. |
+| 3 | Select one or more recommended models as final | "Select" / "Choose" / "Add to final models" on one option | Approved model for the project and scenario is saved; optional redirect or confirmation. |
 | 4 | Verify decision history | Open decision history | New entry for selected recommendation visible. |
 
 **Assertions**
 - Three options (Performance, Budget, Balanced) are present with expected fields.
-- Selected final model appears in decision history and on the scenario preset.
+- Selected model appears in decision history and as the project's approved model for that scenario.
 
 ---
 
@@ -646,26 +645,26 @@
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- At least one golden dataset and preset or model selection available; credits or benchmark quota available if required.
+- A project with at least one golden dataset; credits or benchmark quota available if required.
 - For **async** behavior: worker + Execution Plane (or mock) running; otherwise expect legacy synchronous completion.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Start new benchmark | "New benchmark" / "Run benchmark" | Benchmark setup page. |
-| 2 | Select models (from preset model selection or manual) | Preset dropdown, model selection, or model multi-select | Models selected; if no model selection exists, user can choose all models matching the scenario preset. |
+| 1 | Start new benchmark | Project Benchmark stage → "New benchmark" (`/app/projects/<id>/benchmark/new`) | Benchmark wizard; first step picks the scenario. |
+| 2 | Select models | Model shortlist in the wizard | Models selected for this benchmark. |
 | 3 | Select golden dataset | Dataset dropdown or list | Dataset (and version if shown) selected. |
 | 4 | Configure parameters (metrics, runs, inference) | Form fields | Parameters set. |
 | 5 | Start run | "Run" / "Start benchmark" | **Target:** UI shows **queued** then **running**; optional progress fraction. **Legacy:** may jump straight to running/completed. |
 | 6 | Wait for terminal state | Poll list/detail or SSE | Status **completed**, **failed**, or **cancelled**. |
 | 7 | Open report | "View report" / results link | Report: per-sample scores, aggregates, model comparison, failure analysis (and recommendations if implemented). |
-| 8 | Promote recommendation to scenario final list | "Accept" / "Add to final models" | Selected model is saved as a final model for the scenario/preset. |
+| 8 | Approve a recommended model | "Accept" / approve on the Decide stage | Selected model becomes the project's approved model for the benchmark's scenario, replacing any earlier one. |
 
 **Assertions**
 - Benchmark reaches a **terminal** state; report or explicit failure is shown.
 - Report shows at least: model comparison and aggregate metrics (or failure message if run failed).
-- Accepted benchmark can update the scenario/preset final model list.
+- Accepted benchmark sets the project's approved model for its scenario.
 - If testing API directly: **POST run** may return **202** with **`runId`** (target) vs **200** (legacy); both may exist during migration.
 
 ---
@@ -711,7 +710,7 @@
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open decision history | "Decision history" / "Decisions" in nav or link | Chronological list with model/provider, preset, dataset, who decided, rationale. |
+| 1 | Open decision history | "Decision history" / "Decisions" in nav or link | Chronological list with model/provider, project, scenario, dataset, who decided, rationale. |
 | 2 | Search by date | Date filter or range | Results filtered. |
 | 3 | Search by project or model or team member | Search input or filters | Results update. |
 | 4 | Open one decision | Row click or "View" | Full benchmark report or decision detail. |
@@ -741,7 +740,7 @@
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | Open shared benchmark reports / recommendations | Dashboard or "Reports" / "Recommendations" (read-only) | Reports and three-tier recommendations visible. |
-| 2 | Open decision history | "Decision history" / "Decisions" | List across teams: final model selected, scenario preset, dataset, rationale. |
+| 2 | Open decision history | "Decision history" / "Decisions" | List across teams: approved model, project, scenario, dataset, rationale. |
 | 3 | Open scenario watch configuration if available | "Watch" / "Drift monitoring" action on a final model or selected benchmark | Watch settings show schedule, thresholds, and new-model matching options. |
 | 4 | Search by date, project, or team | Filters/search | Results filtered for governance/review. |
 
@@ -946,8 +945,8 @@ These scenarios verify **tenant lifecycle** (deactivated tenants block access) a
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | (User A) Log in and confirm Tenant A context | Login → select org or land on org-scoped page | User sees only Tenant A (e.g. org switcher shows only Org A, or URL contains `orgA`). |
-| 2 | Manually navigate to Tenant B’s app URL | Direct URL: e.g. `/app/org/orgB/dashboard` or `/app/org/orgB/presets` (replace `orgB` with real Tenant B id) | Access **denied**. |
-| 3 | Verify denial | Page content or redirect | Either: (a) 403 Forbidden page, or (b) redirect to login/unauthorized, or (c) redirect to User A’s own org (e.g. `/app/org/orgA/...`). Page must **not** show Tenant B’s data (no dashboard, presets, or members of Org B). |
+| 2 | Manually navigate to Tenant B’s app URL | Direct URL: e.g. `/app/org/orgB/dashboard` or `/app/projects/<projectIdB>` (replace `orgB` with real Tenant B id) | Access **denied**. |
+| 3 | Verify denial | Page content or redirect | Either: (a) 403 Forbidden page, or (b) redirect to login/unauthorized, or (c) redirect to User A’s own org (e.g. `/app/org/orgA/...`). Page must **not** show Tenant B’s data (no dashboard, projects, or members of Org B). |
 | 4 | Repeat for other org-scoped routes | e.g. `/app/org/orgB/benchmarks`, `/app/org/orgB/datasets`, `/app/org/orgB/members`, `/app/org/orgB/billing` | Same behavior: no access to Tenant B; 403 or redirect. |
 
 **Assertions**
@@ -966,16 +965,16 @@ These scenarios verify **tenant lifecycle** (deactivated tenants block access) a
 | **Category** | Edge case — tenant isolation |
 
 **Preconditions**
-- User A belongs only to Tenant A; auth token/session for User A. Tenant B exists (`orgB`). Know valid resource IDs for Tenant B (e.g. preset id, dataset id, benchmark id) from seed or prior setup.
+- User A belongs only to Tenant A; auth token/session for User A. Tenant B exists (`orgB`). Know valid resource IDs for Tenant B (e.g. project id, dataset id, benchmark id) from seed or prior setup.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | (As User A) Call API for Tenant B’s org context | e.g. `GET /api/orgs/orgB/dashboard` or `GET /api/orgs/orgB/presets` with User A’s session cookie/header | Response **403 Forbidden** (or 404 if app hides existence). Body must not return Tenant B’s data. |
-| 2 | Attempt to read Tenant B resource by ID | e.g. `GET /api/orgs/orgB/presets/<presetIdB>`, `GET /api/orgs/orgB/datasets/<datasetIdB>`, `GET /api/orgs/orgB/benchmarks/<evalIdB>` with User A’s auth | 403 (or 404). No preset/dataset/benchmark payload for Tenant B. |
-| 3 | Attempt to modify Tenant B resource | e.g. `PATCH /api/orgs/orgB/presets/<presetIdB>`, `DELETE /api/orgs/orgB/datasets/<datasetIdB>` with User A’s auth | 403. No change to Tenant B’s data. |
-| 4 | Attempt to create resource in Tenant B | e.g. `POST /api/orgs/orgB/presets` with User A’s auth and body | 403. No new resource created in Tenant B. |
+| 1 | (As User A) Call API for Tenant B’s org context | e.g. `GET /api/orgs/orgB/dashboard` or `GET /api/orgs/orgB/projects` with User A’s session cookie/header | Response **403 Forbidden** (or 404 if app hides existence). Body must not return Tenant B’s data. |
+| 2 | Attempt to read Tenant B resource by ID | e.g. `GET /api/orgs/orgB/projects/<projectIdB>`, `GET /api/orgs/orgB/datasets/<datasetIdB>`, `GET /api/orgs/orgB/benchmarks/<evalIdB>` with User A’s auth | 403 (or 404). No project/dataset/benchmark payload for Tenant B. |
+| 3 | Attempt to modify Tenant B resource | e.g. `PUT /api/orgs/orgB/projects/<projectIdB>`, `DELETE /api/orgs/orgB/datasets/<datasetIdB>` with User A’s auth | 403. No change to Tenant B’s data. |
+| 4 | Attempt to create resource in Tenant B | e.g. `POST /api/orgs/orgB/projects` with User A’s auth and body | 403. No new resource created in Tenant B. |
 
 **Assertions**
 - Every request with User A’s credentials and `orgId = orgB` (or Tenant B resource IDs) returns **403** (or 404 where appropriate). Response body must not leak Tenant B’s data.
@@ -1002,7 +1001,7 @@ These scenarios verify **tenant lifecycle** (deactivated tenants block access) a
 | 1 | Log in and open org switcher / org selector | Nav: org dropdown or "Switch organization" | List shows **only** organizations the user is a member of. |
 | 2 | Verify Tenant B not listed | Inspect dropdown/list options | No option for Tenant B (or any org user is not a member of). |
 | 3 | Select another org user belongs to (if any) | Select Tenant C from switcher | Context switches to Tenant C; URL and data reflect Tenant C. |
-| 4 | Verify URL and data scope | URL and page content | URL contains Tenant C’s org id; data (dashboard, presets, etc.) is Tenant C’s only. |
+| 4 | Verify URL and data scope | URL and page content | URL contains Tenant C’s org id; data (dashboard, projects, etc.) is Tenant C’s only. |
 
 **Assertions**
 - Org switcher lists only orgs the user belongs to; never other tenants.

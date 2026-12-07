@@ -7,7 +7,7 @@ Computes a weighted score for each live catalog model and stores it on the infer
 ## Non-goals
 
 - Ingesting catalog rows is model ingestion. Scoring runs after a successful ingest and does not own the job.
-- Workspace bake-offs are Quick Compare. Scoring only ranks the catalog.
+- Project bake-offs are Quick Compare. Scoring only ranks the catalog.
 
 ## Workflows
 

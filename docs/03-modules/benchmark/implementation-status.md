@@ -7,7 +7,7 @@ Benchmarks compare selected models against a versioned golden dataset. The [work
 - Create a benchmark, estimate its credit cost, and submit it separately. Submission returns `202` with the run ID.
 - Execute via the FastAPI Execution Plane or the local HTTP mock. Reconcile status and results via polling and optional callbacks.
 - Read per-sample results, inspect traces, cancel an active run, and export CSV or JSON.
-- Read and select available recommendations. Workspace users can accept an approved model from a benchmark. The workflow also exposes benchmark lifecycle and drift watch routes.
+- Read and select available recommendations. Project members can accept an approved model from a benchmark (one current approved model per project and scenario). The workflow also exposes benchmark lifecycle and drift watch routes.
 - Inspect cross-tenant runs in Platform Ops.
 
 ## Source entry points

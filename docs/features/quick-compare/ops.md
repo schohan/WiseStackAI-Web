@@ -2,7 +2,7 @@
 
 ## Trigger
 
-A member opens `/app/workspaces/:workspaceId/quick-compare` and starts a run. Legacy `/trials` redirects here.
+A member opens `/app/projects/:projectId/shortlist` and starts a run.
 
 ## Schedule
 

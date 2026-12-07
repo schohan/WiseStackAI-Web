@@ -6,7 +6,7 @@ Billing writes a `creditUsageRecords` row when a run charges or refunds credits.
 
 ## Steps
 
-1. Benchmark, model match, prompt test, and golden synthesis pass team, project, workspace, and the request actor into `deductCredits`.
+1. Benchmark, model match, prompt test, and golden synthesis pass team, project, and the request actor into `deductCredits`.
 2. Benchmark, model match, and prompt test also store one model line per model. The line's credits sum to the ledger amount.
 3. A refund copies that scope, stores `reversesUsageId` and `spendReason`, and negates the model lines.
 4. `CreditSpendService.summarize` nets charges and refunds for a date range and the previous window of the same length, including a member bucket.
@@ -18,8 +18,7 @@ Grants, pack purchases, and plan allowances stay on the ledger without model lin
 
 - A spend row's model lines sum to its `amount`.
 - A full refund of a charge nets that activity to zero in the report.
-- `workspaceId` is the preset id.
-- Missing team, project, workspace, or member is reported as Unassigned.
+- Missing team, project, or member is reported as Unassigned.
 - A member cannot read another member's lines by passing `createdBy`.
 
 ## API
@@ -34,7 +33,7 @@ Grants, pack purchases, and plan allowances stay on the ledger without model lin
 | GET | `/api/admin/billing/:orgId/spend` | Legacy superadmin report. |
 | GET | `/api/admin/billing/spend` | Legacy ranking. |
 
-Query: `from`, `to` (default last 30 days), `teamId`, `projectId`, `workspaceId`, `reason`. Executions also accept `createdBy` (ignored without `billing.view`), `limit` (default 25, max 100), and `cursor`. Date-only values are UTC days, and `to` includes that whole day.
+Query: `from`, `to` (default last 30 days), `teamId`, `projectId`, `reason`. Executions also accept `createdBy` (ignored without `billing.view`), `limit` (default 25, max 100), and `cursor`. Date-only values are UTC days, and `to` includes that whole day.
 
 The customer-service agent calls the org report as `get_credit_spend`. Admin and execution routes are not in the agent catalog.
 

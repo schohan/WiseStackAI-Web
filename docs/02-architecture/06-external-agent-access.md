@@ -149,7 +149,7 @@ The org id in REST paths is the key's organization. Callers send `Authorization:
 
 `find_cheap_models` inputs match `previewTopN`: `categoryId` (required), optional `providerSlugs`, optional `topN`. The response includes rank, score, and cost. The caller can stop there or pass `inferenceIds` into `run_quick_compare`.
 
-`run_quick_compare` inputs match `CreateQuickCompareInput`: `presetId`, `categoryId`, `prompt`, optional `context`, `providerSlugs`, `topN`, `inferenceIds`, `teamId`, `projectId`. Poll until status is `completed`, `failed`, or `cancelled`.
+`run_quick_compare` inputs are a subset of `CreateQuickCompareInput`: `projectId`, `categoryId`, `prompt` (required), optional `context`, `providerSlugs`, `topN`, `inferenceIds`, `teamId`. The tool does not pass `scenarioId`, so agent-started matches are General. Poll until status is `completed`, `failed`, or `cancelled`.
 
 `create_benchmark` requires `name`, and unless `draft` is true, a dataset, version, and `modelIds`. `run_benchmark` spends credits. Insufficient credits are a tool error with code `INSUFFICIENT_CREDITS` (HTTP 402 on REST). Estimate tools are how a caller checks first.
 

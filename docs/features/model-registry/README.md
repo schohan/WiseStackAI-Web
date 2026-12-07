@@ -9,7 +9,7 @@ Holds the global provider and model catalog: the live inference list tenants bro
 - Pulling provider APIs into staging is model ingestion (source management and job management).
 - `scoring` on an inference model is written by model scoring.
 - Named team lists of models are model collections.
-- Compare-for-a-workspace analysis stays in the analysis module.
+- Compare-for-a-project analysis stays in the analysis module.
 
 ## Admin navigation
 

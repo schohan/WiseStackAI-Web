@@ -64,13 +64,13 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | --- | --- | --- | --- | --- |
 | Seats | 2 | 10 | 50 | Unlimited |
 | Teams | 1 | 3 | 10 | Unlimited |
-| Projects per team | 2 | 10 | 25 | Unlimited |
-| Workspaces | 3 | Unlimited | Unlimited | Unlimited |
 | Golden datasets | 0 | 5 | 25 | Unlimited |
 | Dataset storage | 0 | 100 MB | 1 GB | 10 GB+ |
 | Benchmarks / month | 0 | 50 | 200 | Unlimited |
 | Recommendations / month | 5 | Unlimited | Unlimited | Unlimited |
 | API access | No | Yes | Yes | Yes |
+
+Projects are limited per org by `maxProjects` (`PLAN_PROJECT_LIMITS` in `lib/features/billing/workflows/accounts/plan-config.ts`: free 1, starter 5, growth 50, enterprise unlimited).
 
 ## Document Structure
 

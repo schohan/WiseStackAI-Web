@@ -72,23 +72,9 @@ What they see, in order:
 
 Actions: `Duplicate` (`btn btn--primary`) and `Back` (returns to the list). Save and Delete are absent. Fields are not editable. There is no "Use in Quick Compare" button on this page. Using a prompt happens from Try this model and from the new-match form.
 
-`Duplicate` calls `POST .../duplicate`. The copy is private, owned by the caller, body and description copied, `presetId` set to the workspace they are in. Name is `{original} copy`, cut so the whole name stays within 80 characters. If that insert hits a duplicate key, retry `{original} copy 2`, then 3, through `copy 20`, then return the conflict sentence. Do not check the name first. The button reads `Duplicating…` and is disabled while the request runs. On success, open the editor for the new copy (they own it) and show one line above the form: `Duplicated from {original name}.` On failure, stay on the read-only view and show `Couldn't duplicate this prompt.`
+`Duplicate` calls `POST .../duplicate`. The copy is private, owned by the caller, body and description copied, in the same project. Name is `{original} copy`, cut so the whole name stays within 80 characters. If that insert hits a duplicate key, retry `{original} copy 2`, then 3, through `copy 20`, then return the conflict sentence. Do not check the name first. The button reads `Duplicating…` and is disabled while the request runs. On success, open the editor for the new copy (they own it) and show one line above the form: `Duplicated from {original name}.` On failure, stay on the read-only view and show `Couldn't duplicate this prompt.`
 
 Someone without `prompt.create` does not see `Duplicate`. The line ends at `You can read this prompt.`
-
-## Journey
-
-| Step | User does | User feels | What the screen does |
-| --- | --- | --- | --- |
-| 1 | Opens Prompts | Oriented. This is a library, not a run. | Title, New prompt, then In this workspace, then Shared with you. |
-| 2 | Workspace has none yet, team has some | Relieved the team copy is already there. | Quiet line in the first group. Shared rows immediately below. |
-| 3 | Opens a teammate's prompt | Clear they must not overwrite the original. | Read-only view. Duplicate is the primary action. |
-| 4 | Duplicates | Now it's theirs to change. | Editor of the private copy, in this workspace. |
-| 5 | Starts a match or tries one model | The text is one click away. They are not retyping. | Use a saved prompt. Confirm only if the box already has text. |
-| 6 | Runs it | The run is paid. The library is not. | Run prompt or Run match stays the primary button. From {name} sits under the label. |
-| 7 | Edits the template later | Past runs stay honest. | Match and quick-prompt records keep the snapshot. |
-
-First five seconds: the column says Prompts, the page says New prompt, the first group is this workspace. Five minutes: search, duplicate, insert, run. Five years: the original shared prompt is still the team's, because other people got a copy instead of a silent edit.
 
 ## Using a prompt
 
@@ -103,7 +89,7 @@ Opens a dialog (`role="dialog"`, `aria-modal="true"`, title `Use a saved prompt`
 Contents:
 
 - Search, autofocused.
-- Rows: name, sharing word, team name when it is a team prompt (`Team · Support`), first 80 characters of body. 44px minimum. Arrow keys move, Enter inserts, Escape closes. The picker is one list of every prompt the user can read, including every private prompt they own, ordered by `updatedAt` descending. It does not repeat the two workspace groups. Search is the way you find a prompt here.
+- Rows: name, sharing word, team name when it is a team prompt (`Team · Support`), first 80 characters of body. 44px minimum. Arrow keys move, Enter inserts, Escape closes. The picker is one list of every prompt the user can read, including every private prompt they own, ordered by `updatedAt` descending. Search is the way you find a prompt here.
 - Focus returns to `Use a saved prompt`.
 
 Insert copies `body` into the textarea and remembers `promptTemplateId`.
@@ -130,11 +116,11 @@ On the result page, resolve the name with the same read check for the viewer. If
 
 Results: if `promptTemplateId` is set and the stored text still equals the template body, show `From {name}` under the prompt. If the text differs, show `Edited from {name}`. If the template was deleted, show `From a deleted prompt`. If it still exists but the viewer can no longer read it, show `From a prompt you can't access`. The line is text, not a link. The match text remains.
 
-`Save prompt` (text button) appears when the textarea is non-empty. Dialog fields: name (prefilled from the first line, trimmed, cut at 60 characters), sharing (default private), description optional. `presetId` is this workspace. After save, the form shows `From {name}`.
+`Save prompt` (text button) appears when the textarea is non-empty. Dialog fields: name (prefilled from the first line, trimmed, cut at 60 characters), description optional. `projectId` is this project. After save, the form shows `From {name}`.
 
 ### Registry — Try this model
 
-`ModelQuickPrompt` on the model detail page gets the same picker and the same `Save prompt` button. There is no workspace, so `presetId` is null. The prompt still shows under **Mine** in every workspace for the creator, and in pickers everywhere they can read it.
+`ModelQuickPrompt` shows the picker only when it is given a `projectId` (opened from a project). Without a project there is no picker.
 
 `POST` quick prompt accepts optional `promptTemplateId`. The run record stores it. The result block uses the same provenance lines as match results, including deleted and unreadable templates. The run still sends the textarea text, not a live link.
 
@@ -201,12 +187,12 @@ List responses include `canEdit` so the UI can hide Delete and disable fields wi
 | --- | --- |
 | Schema, repository, service | `apps/control-plane/src/lib/modules/prompts/` |
 | Routes | `apps/control-plane/src/pages/api/orgs/[orgId]/prompt-templates/` |
-| Library pages | `apps/control-plane/src/pages/app/prompts/`, `apps/control-plane/src/components/prompts/PromptsLibraryPage.svelte` |
+| Project pages | `apps/control-plane/src/pages/app/projects/[projectId]/prompt.astro`, `.../prompts/new.astro`, `.../prompts/[promptId].astro`, `apps/control-plane/src/components/prompts/PromptEditorPage.svelte`, `PromptPinPanel.svelte` |
 | Picker | `apps/control-plane/src/components/prompts/PromptPicker.svelte` |
-| Nav | Sidebar item in `apps/control-plane/src/layouts/AppLayout.astro`. Workspace column does not include Prompts. |
+| Nav | No sidebar item. The project Prompt stage, `apps/control-plane/src/pages/app/projects/[projectId]/prompt.astro`. |
 | Insert | `ModelQuickPrompt.svelte`, `QuickCompareWizard.svelte`, quick-prompt create handler and schema, quick-compare create handler and schema |
 
-Svelte 5 runes only. Tailwind. Reuse `btn`, `btn--primary`, `form-input`, `form-label`, slate/brand colors already on the workspace column.
+Svelte 5 runes only. Tailwind. Reuse `btn`, `btn--primary`, `form-input`, `form-label`, slate/brand colors already on the project pages.
 
 ## Visual rules
 
@@ -217,13 +203,13 @@ This is app UI. Calm, dense, utility copy. It is not a marketing page.
 - No entrance animation. Loading is a sentence, not a shimmer skeleton.
 - The current column item uses the existing selected styles: `bg-brand-50 text-brand-700` (dark: `bg-brand-950/40 text-brand-300`).
 - The primary button is the existing `btn btn--primary`. One primary per screen: `New prompt` on the list, `Save` on the editor, `Duplicate` on the read-only view, `Run prompt` or `Run match` on the run screens.
-- Type matches the workspace, not a new scale. Page title `text-lg font-semibold` (same as the Quick Compare title). Names and the prompt textarea are `text-sm` (14px). Sharing, team name, time, character count, and the quiet empty lines are `text-xs text-slate-500` (12px). Dark mode uses the same `dark:` classes as the Quick Compare prompt box (`dark:border-gray-600 dark:bg-gray-900 dark:text-white` on fields, `dark:text-slate-400` on meta).
+- Type matches the project pages, not a new scale. Page title `text-lg font-semibold` (same as the Quick Compare title). Names and the prompt textarea are `text-sm` (14px). Sharing, team name, time, character count, and the quiet empty lines are `text-xs text-slate-500` (12px). Dark mode uses the same `dark:` classes as the Quick Compare prompt box (`dark:border-gray-600 dark:bg-gray-900 dark:text-white` on fields, `dark:text-slate-400` on meta).
 - After a successful save, focus moves to that row’s link in the list. After Duplicate, focus moves to the name field of the new copy.
 - Empty copy is the two sentences already specified. Do not add a third paragraph. There is no DESIGN.md. Do not invent tokens. Use the classes above.
 
 ## Viewport
 
-The workspace column already changes at `lg`. Prompts follows it.
+The project column already changes at `lg`. Prompts follows it.
 
 **`lg` and up (1024px):** Column is `w-56`, sticky, full height under the app bar. Settings stays at the bottom. The list uses the remaining width. A row is one line: name truncates, then sharing (and team name), then relative time, aligned to the end of the row.
 
@@ -260,7 +246,7 @@ Service tests only, in `apps/control-plane/src/test/modules/prompts/`, using vit
 | Two creates with the same private name | Second returns the conflict sentence (duplicate key) |
 | Two creates whose names differ only by case | Second returns the conflict sentence |
 | Duplicate when `{name} copy` already exists | Insert of `copy` hits 11000, retry inserts `copy 2` |
-| Duplicate | New row is private, owned by the caller, `presetId` is the current workspace |
+| Duplicate | New row is owned by the caller, `projectId` is the same project |
 | Submit with an id the caller cannot read | 404, run is not created |
 | Submit with the id omitted | Run is created with no provenance fields |
 | Submit with unchanged trimmed text | `promptTemplateEdited` is false. A later template edit does not flip the label |
@@ -275,14 +261,13 @@ Service tests only, in `apps/control-plane/src/test/modules/prompts/`, using vit
 - Inserting a prompt into a benchmark or a golden dataset row. Benchmarks run datasets.
 - Sharing outside the organization. No public link, no email invite.
 - Visual mockups for this spec. Skipped. The written layout, copy, and type sizes are the reference.
-- A new design system. Type matches the existing workspace (`text-sm` / `text-xs`).
+- A new design system. Type matches the existing project pages (`text-sm` / `text-xs`).
 
 ## What already exists
 
-No `DESIGN.md`. Calibrate to the live workspace:
+No `DESIGN.md`. Calibrate to the live project pages:
 
-- Sidebar: `AppLayout.astro`. Prompts sits with Datasets and Model Collections. The workspace column is Quick Compare (gated), Benchmarks, and Settings.
-- Sharing select labels: `SaveToCollectionModal.svelte` (`private` / `team` / `org`).
+- Project stages: Overview, Prompt, Shortlist (Quick Compare, gated), Benchmark, Decide, Monitor, plus Datasets and Settings.
 - Prompt textarea: `QuickCompareWizard.svelte` and `ModelQuickPrompt.svelte`. Both are plain strings today.
 - Run records stay in `quickPrompts` and `quickCompares`. They gain optional `promptTemplateId` and `promptTemplateEdited`. An omitted id leaves today's create path unchanged.
 - Buttons and fields: `btn`, `btn--primary`, `form-input`, `form-label`, slate text, brand selected state on the column.
@@ -300,36 +285,6 @@ No `DESIGN.md`. Calibrate to the live workspace:
 | Viewer who is also `team_member` on General | Write keys from the team seat are refused. | Viewer plus General | 403. No `New prompt`, `Save`, or `Duplicate`. Insert still works. |
 
 No path fails silently. Each one either keeps the current run behavior or returns a sentence the UI already specifies.
-
-## Implementation Tasks
-
-Synthesized from this review. Each task is a piece of the spec above. Checkbox as you ship.
-
-- [x] **T1 (P1, human: ~3h / CC: ~20min)** — Organization library — Prompts beside Datasets and Model Collections
-  - Surfaced by: Information architecture — a prompt is an org asset used by Quick Compare and the registry
-  - Files: `apps/control-plane/src/layouts/AppLayout.astro`, `apps/control-plane/src/pages/app/prompts/`, `apps/control-plane/src/lib/find/routes.ts`
-  - Verify: sidebar shows Prompts for `prompt.read`. Workspace column shows Quick Compare (when enabled), Benchmarks, and Settings. `/app/prompts` is the library. Old workspace prompt URLs redirect. Direct URL without `prompt.read` shows the access sentence.
-- [ ] **T2 (P1, human: ~4h / CC: ~25min)** — Prompt templates API — Store, share, and duplicate
-  - Surfaced by: Sharing and read-only — private / team / org, duplicate for non-owners
-  - Files: `apps/control-plane/src/lib/modules/prompts/`, `apps/control-plane/src/pages/api/orgs/[orgId]/prompt-templates/`, `apps/control-plane/src/lib/modules/rbac/rbac.schema.ts`, `apps/control-plane/src/lib/db/migrations/025-prompt-templates.ts`, `apps/control-plane/src/lib/db/run-migrations.ts`, `apps/control-plane/src/test/modules/rbac/rbac.schema.test.ts`
-  - Verify: hidden prompts return 404. Team prompts from every team the user belongs to are listed. Duplicate creates a private copy in the current workspace. A viewer who is also `team_member` on General gets 403 on create. `npx tsx apps/control-plane/src/lib/db/run-migrations.ts` creates the three partial unique indexes and the four permission keys on a database that already has migrations 001–024. The RBAC test expects 53 keys.
-- [ ] **T3 (P1, human: ~4h / CC: ~25min)** — Prompts page — Two groups, quiet empty line, Show more
-  - Surfaced by: Information architecture and states — first screen shows local then shared
-  - Files: `apps/control-plane/src/components/prompts/`
-  - Verify: empty local group keeps the heading and one line when shared rows exist. Show more loads the next 50 in that group only.
-- [ ] **T4 (P1, human: ~3h / CC: ~20min)** — Editor and read-only view — Owners edit, everyone else duplicates
-  - Surfaced by: Journey — opening a teammate's prompt
-  - Files: `apps/control-plane/src/components/prompts/`
-  - Verify: non-owner sees full text and Duplicate, no Save. Org admin gets the editor. Duplicate opens the new copy.
-- [ ] **T5 (P1, human: ~4h / CC: ~25min)** — Picker — Insert and save from Try this model and Quick Compare
-  - Surfaced by: Journey — reuse without retyping
-  - Files: `apps/control-plane/src/components/prompts/PromptPicker.svelte`, `apps/control-plane/src/components/registry/ModelQuickPrompt.svelte`, `apps/control-plane/src/components/quick-compare/QuickCompareWizard.svelte`, `apps/control-plane/src/lib/modules/quick-prompt/`, `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/`, `apps/control-plane/src/test/modules/quick-prompt/quick-prompt.service.test.ts`, `apps/control-plane/src/test/modules/quick-compare/`
-  - Verify: replace confirm when the box has text. Run stores the snapshot plus optional `promptTemplateId` and `promptTemplateEdited`. An omitted id does not 404. An unreadable id 404s and does not create the run. Context is not filled from a prompt. Provenance is text, not a link.
-
-_No new tasks from AI slop, beyond the visual rules already in this spec._
-_No new tasks from a design system. Type classes are named above._
-
-Sequential after the API exists. T1 (column and routes) can land beside T2 (schema, migration, service). T3, T4, and T5 wait on T2. T3 and T4 both edit `apps/control-plane/src/components/prompts/`, so they stay in one lane. T5 also edits quick-prompt and quick-compare, so it does not run beside unrelated work in those modules.
 
 ## GSTACK REVIEW REPORT
 

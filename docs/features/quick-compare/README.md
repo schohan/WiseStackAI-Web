@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Runs a workspace bake-off: rank catalog models for a prompt, collect judgments, and record a winner.
+Runs a project bake-off: rank catalog models for a prompt, collect judgments, and record a winner.
 
 ## Non-goals
 
@@ -14,7 +14,7 @@ Runs a workspace bake-off: rank catalog models for a prompt, collect judgments, 
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Quick Compare | A member starts a match from a workspace | A `quickCompares` job stores the shortlist, judgments, and optional winner | `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/` | [spec](workflows/quick-compare/spec.md) |
+| Quick Compare | A member starts a match from a project | A `quickCompares` job stores the shortlist, judgments, and optional winner | `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/` | [spec](workflows/quick-compare/spec.md) |
 
 ## Neighbors
 

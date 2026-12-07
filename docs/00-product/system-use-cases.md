@@ -60,7 +60,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | System (automated migration on deploy) |
 | **Goal** | Create all MongoDB collections, indexes, and constraints so the application has a consistent data layer |
 | **Preconditions** | MongoDB instance is running and accessible. |
-| **Main flow** | 1. Migration runner executes on application startup (or via CLI). 2. Creates collections if they do not exist: `users`, `organizations`, `teams`, `memberships`, `invites`, `permissions`, `roles`, `rolePermissions`, `projects`, `auditLogs`, `systemConfig`, `apiKeys`, `stagedModels`, `providers`, `presets`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `benchmarks`, `benchmarkResults`, `driftAlerts`, `compliancePolicies`, `billingAccounts`, `registryRefreshJobs`. 3. Creates unique indexes: `users.email`, `organizations.slug`, `invites.token`, `permissions.key`, `roles.name`, `apiKeys.hashedKey`. 4. Creates compound indexes for query performance: `memberships(userId, organizationId, teamId)`, `projects(organizationId, teamId)`, `auditLogs(organizationId, timestamp)`, `benchmarks(organizationId, teamId, createdAt)`. 5. Creates TTL indexes: `invites.expiresAt` (auto-delete expired invites). 6. Records migration version to prevent re-execution. |
+| **Main flow** | 1. Migration runner executes on application startup (or via CLI). 2. Creates collections if they do not exist: `users`, `organizations`, `teams`, `memberships`, `invites`, `permissions`, `roles`, `rolePermissions`, `projects`, `auditLogs`, `systemConfig`, `apiKeys`, `stagedModels`, `providers`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `benchmarks`, `benchmarkResults`, `driftAlerts`, `compliancePolicies`, `billingAccounts`, `registryRefreshJobs`. 3. Creates unique indexes: `users.email`, `organizations.slug`, `invites.token`, `permissions.key`, `roles.name`, `apiKeys.hashedKey`. 4. Creates compound indexes for query performance: `memberships(userId, organizationId, teamId)`, `projects(organizationId, teamId)`, `auditLogs(organizationId, timestamp)`, `benchmarks(organizationId, teamId, createdAt)`. 5. Creates TTL indexes: `invites.expiresAt` (auto-delete expired invites). 6. Records migration version to prevent re-execution. |
 | **Postconditions** | All collections and indexes exist. Schema is versioned. Application can read and write to all collections. |
 | **Alternatives** | Migration already applied → skip (idempotent via version tracking). Index creation fails on existing data → log error, alert Superadmin, continue with remaining indexes. |
 | **Key constraint** | Migrations must be forward-only and idempotent. No destructive migrations without explicit Superadmin approval. |
@@ -77,13 +77,12 @@ SYS-12: Initialize Audit Log Infrastructure
 | `permissions` | Global | No | Granular permission definitions |
 | `roles` | Global + Per-org | Partial | System roles (global) + custom roles (per-org) |
 | `rolePermissions` | Global + Per-org | Partial | Role-to-permission mappings |
-| `projects` | Per-org/team | Yes | Workspaces for benchmarks and presets |
+| `projects` | Per-org/team | Yes | One per use case; owns datasets, prompts, Quick Compares, and benchmarks |
 | `auditLogs` | Per-org | Yes | Immutable event log |
 | `systemConfig` | Global | No | Feature flags, rate limits, defaults |
 | `apiKeys` | Global + Per-org | Partial | System and org-level API keys |
 | `stagedModels` | Global | No | Staging area for models loaded from external sources |
 | `providers` | Global | No | AI provider metadata |
-| `presets` | Per-org/team | Yes | User-defined requirement profiles |
 | `goldenDatasets` | Per-org/team | Yes | Uploaded or synthesized benchmark datasets |
 | `goldenDatasetVersions` | Per-org/team | Yes | Immutable dataset versions with embedded samples |
 | `goldenSynthesisJobs` | Per-org/team | Yes | Golden synthesis job records (draft goldens, credits, status) |
@@ -111,7 +110,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | System (automated seed on deploy) |
 | **Goal** | Populate the default roles and permissions so authorization works from the first login |
 | **Preconditions** | Database schema is initialized (SYS-2). |
-| **Main flow** | 1. Seed runner checks whether system roles already exist. 2. Creates global permissions: `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `benchmark.run`, `benchmark.read`, `benchmark.export`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`. 3. Creates system roles and assigns permissions: |
+| **Main flow** | 1. Seed runner checks whether system roles already exist. 2. Creates global permissions: `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `benchmark.run`, `benchmark.read`, `benchmark.export`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`. 3. Creates system roles and assigns permissions: |
 
 ### System Roles
 
@@ -119,10 +118,10 @@ SYS-12: Initialize Audit Log Infrastructure
 | --- | --- | --- |
 | `superadmin` | System-wide | All permissions (system.configure, org.create, org.manage, model.manage, billing.manage — full access) |
 | `org_admin` | Organization | org.manage, team.create, team.manage, team.delete, member.invite, member.remove, member.manage, billing.manage, audit.read, apikey.create, apikey.revoke |
-| `org_member` | Organization | team.view, project.create, project.read, preset.read, model.browse, audit.read (own team) |
-| `team_admin` | Team | project.create, project.update, project.delete, member.invite, preset.create, preset.update, dataset.create, dataset.update, benchmark.run |
-| `team_member` | Team | project.create, project.read, project.update, preset.create, preset.read, dataset.create, dataset.read, benchmark.run, benchmark.read |
-| `viewer` | Organization | project.read, preset.read, dataset.read, benchmark.read, compliance.view, billing.view, audit.read, report.export |
+| `org_member` | Organization | team.view, project.create, project.read, model.browse, audit.read (own team) |
+| `team_admin` | Team | project.create, project.update, project.delete, member.invite, dataset.create, dataset.update, benchmark.run |
+| `team_member` | Team | project.create, project.read, project.update, dataset.create, dataset.read, benchmark.run, benchmark.read |
+| `viewer` | Organization | project.read, dataset.read, benchmark.read, compliance.view, billing.view, audit.read, report.export |
 
 | Field (continued) | Description |
 | --- | --- |
@@ -179,7 +178,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | Superadmin |
 | **Goal** | Create a new customer organization with isolated data, default configuration, and an initial Org Admin so the customer can begin using the platform |
 | **Preconditions** | Superadmin is authenticated. Customer has been approved for onboarding (sales process or self-service signup). RBAC roles are seeded (SYS-3). |
-| **Main flow** | 1. Superadmin (or self-service signup flow) provides: organization name, slug (URL-safe identifier), billing tier (free, team, platform, enterprise), Org Admin email, and optional settings (industry, size, region). 2. System validates slug uniqueness. 3. Creates `organizations` document with default configuration: default preset preferences, compliance requirements (none initially), budget thresholds (none initially), feature flags (tier-appropriate defaults). 4. Creates a `billingAccounts` document linked to the organization with tier limits (max seats, max benchmarks/month, max dataset storage). 5. If the Org Admin email matches an existing user → creates a `memberships` document with role `org_admin`. 6. If the Org Admin email is new → creates an `invites` document with role `org_admin` and sends an invitation email with a secure token. 7. Creates a default "General" team within the organization. 8. Logs the provisioning event to `auditLogs`. |
+| **Main flow** | 1. Superadmin (or self-service signup flow) provides: organization name, slug (URL-safe identifier), billing tier (free, team, platform, enterprise), Org Admin email, and optional settings (industry, size, region). 2. System validates slug uniqueness. 3. Creates `organizations` document with default configuration: compliance requirements (none initially), budget thresholds (none initially), feature flags (tier-appropriate defaults). 4. Creates a `billingAccounts` document linked to the organization with tier limits (max seats, max benchmarks/month, max dataset storage). 5. If the Org Admin email matches an existing user → creates a `memberships` document with role `org_admin`. 6. If the Org Admin email is new → creates an `invites` document with role `org_admin` and sends an invitation email with a secure token. 7. Creates a default "General" team within the organization. 8. Logs the provisioning event to `auditLogs`. |
 | **Postconditions** | Organization exists with a unique slug. Billing account is configured. Org Admin can log in (or has received an invite). Default team exists. Organization is ready for team and user setup. |
 | **Alternatives** | Slug already taken → return validation error. Org Admin email already belongs to another org → user gains multi-org membership (supported by architecture). Self-service signup → Superadmin step is replaced by automated provisioning with free tier defaults. |
 
@@ -191,7 +190,6 @@ SYS-12: Initialize Audit Log Infrastructure
   plan: "free" | "team" | "platform" | "enterprise",
   settings: {
     industry, size, region, timezone,
-    defaultPresetConfig: {},
     complianceRequirements: [],
     budgetThresholds: {}
   },
@@ -229,7 +227,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | Field | Description |
 | --- | --- |
 | **Actor** | Org Admin |
-| **Goal** | Create a team within the organization to scope projects, presets, datasets, and benchmarks |
+| **Goal** | Create a team within the organization to scope projects and their datasets and benchmarks |
 | **Preconditions** | Organization is provisioned (SYS-5). Actor has `team.create` permission. |
 | **Main flow** | 1. Org Admin provides team name and optional description. 2. System validates name uniqueness within the organization. 3. Creates `teams` document linked to the organization. 4. Creates a `memberships` document for the creating user with role `team_admin`. 5. Logs the event to `auditLogs`. |
 | **Postconditions** | Team exists within the organization. The creator is the team admin. Team members can be invited. Projects can be created within the team. |
@@ -279,20 +277,22 @@ SYS-12: Initialize Audit Log Infrastructure
 | Field | Description |
 | --- | --- |
 | **Actor** | AI/ML Engineer, Team Admin, or Org Admin |
-| **Goal** | Create a project workspace within a team to organize presets, golden datasets, benchmarks, and decisions for a specific AI initiative |
-| **Preconditions** | Organization and team exist (SYS-5, SYS-6). Actor has `project.create` permission within the team. |
-| **Main flow** | 1. Actor provides: project name, description, and the target team. 2. System validates name uniqueness within the team. 3. Creates a `projects` document linked to the organization and team. 4. Initializes empty containers for the project: presets list, datasets list, benchmarks list, decision history. 5. Logs the event to `auditLogs`. |
-| **Postconditions** | Project exists within the team. Team members with appropriate permissions can create presets, upload datasets, and run benchmarks within the project. |
-| **Alternatives** | Project name already exists in the team → return validation error. Team has reached project limit for its tier → return tier limit error. |
+| **Goal** | Create a project for one use case. It owns its golden datasets, prompts, Quick Compares, benchmarks, approved models, and decisions. It has no scenario; each benchmark and Quick Compare picks one. |
+| **Preconditions** | Organization and team exist (SYS-5, SYS-6). Actor has `project.create` permission. |
+| **Main flow** | 1. Actor provides: project name, description, visibility, and optionally a team (none = org-level). 2. System validates name uniqueness within the team (or the org). 3. Creates a `projects` document linked to the organization (and team, if any). 4. Datasets, prompts, Quick Compares, and benchmarks are created later with this `projectId`. 5. Logs the event to `auditLogs`. |
+| **Postconditions** | Project exists. Members who can see it, with appropriate permissions, can add prompts, upload datasets, and run Quick Compares and benchmarks within it. |
+| **Alternatives** | Project name already exists in the team (or org) → return validation error. Org has reached its project limit (`maxProjects`) → return tier limit error. |
 
 ### Project Document Structure
 
 ```
 {
-  _id, organizationId, teamId,
-  name, slug, description,
+  _id, organizationId, teamId,   // teamId null for org-level
+  name, description,
+  requirements,                  // compliance
+  visibility: "private" | "team" | "org",
   status: "active" | "archived",
-  createdBy,
+  createdBy, ownerId, pinnedPrompt,
   createdAt, updatedAt
 }
 ```
@@ -327,7 +327,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | Feature Flag | Free | Team | Platform | Enterprise |
 | --- | :---: | :---: | :---: | :---: |
 | `enableModelRegistry` | Yes | Yes | Yes | Yes |
-| `enablePresets` | Yes (limit 3) | Yes | Yes | Yes |
+| `enablePresets` (labelled Projects) | Yes | Yes | Yes | Yes |
 | `enableGoldenDatasets` | No | Yes | Yes | Yes |
 | `enableCustomBenchmark` | No | Yes | Yes | Yes |
 | `enableThreeTierRecommendations` | Yes (limit 5/mo) | Yes | Yes | Yes |
@@ -350,7 +350,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | Superadmin |
 | **Goal** | Define the subscription tiers with their limits, pricing, and feature entitlements so organizations can be correctly billed and gated |
 | **Preconditions** | System configuration is initialized (SYS-9). Payment provider integration (Stripe) is configured. |
-| **Main flow** | 1. Superadmin defines subscription tiers (or confirms seed data): **Free** — 1 org, 2 seats, 3 presets, no golden datasets, 5 recommendations/month. **Team** — 1 org, 10 seats, unlimited presets, 5 golden datasets (100MB), 50 benchmarks/month. **Platform** — 1 org, 50 seats, unlimited presets, 25 golden datasets (1GB), 200 benchmarks/month, TCO + drift + cost guardrails. **Enterprise** — unlimited seats, unlimited everything, compliance, SSO, audit export, custom roles, dedicated support. 2. Maps each tier to a Stripe product and price. 3. Configures usage tracking hooks (benchmark count, dataset storage, seat count). 4. Configures enforcement behavior: soft limits (warning at 80%, block at 100%) vs. hard limits. |
+| **Main flow** | 1. Superadmin defines subscription tiers (or confirms seed data): **Free** — 1 org, 2 seats, no golden datasets, 5 recommendations/month. **Team** — 1 org, 10 seats, 5 golden datasets (100MB), 50 benchmarks/month. **Platform** — 1 org, 50 seats, 25 golden datasets (1GB), 200 benchmarks/month, TCO + drift + cost guardrails. **Enterprise** — unlimited seats, unlimited everything, compliance, SSO, audit export, custom roles, dedicated support. 2. Maps each tier to a Stripe product and price. 3. Configures usage tracking hooks (benchmark count, dataset storage, seat count). 4. Configures enforcement behavior: soft limits (warning at 80%, block at 100%) vs. hard limits. |
 | **Postconditions** | Tiers are defined. New organizations are assigned a tier at provisioning. Usage is tracked and enforced. |
 | **Alternatives** | Custom enterprise pricing → Superadmin creates a custom tier for the org. Mid-cycle tier change → prorated billing handled by Stripe. |
 
@@ -360,14 +360,14 @@ SYS-12: Initialize Audit Log Infrastructure
 | --- | --- | --- | --- | --- |
 | Seats | 2 | 10 | 50 | Unlimited |
 | Teams | 1 | 3 | 10 | Unlimited |
-| Projects per team | 2 | 10 | 25 | Unlimited |
-| Presets | 3 | Unlimited | Unlimited | Unlimited |
 | Golden datasets | 0 | 5 | 25 | Unlimited |
 | Dataset storage | 0 | 100 MB | 1 GB | 10 GB+ |
 | Benchmarks / month | 0 | 50 | 200 | Unlimited |
 | Recommendations / month | 5 | Unlimited | Unlimited | Unlimited |
 | API access | No | Yes | Yes | Yes |
 | SSO/SAML | No | No | No | Yes |
+
+Projects are limited per org by `maxProjects` (`PLAN_PROJECT_LIMITS` in `lib/features/billing/workflows/accounts/plan-config.ts`).
 
 ---
 
@@ -407,7 +407,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | System (automated on deploy) |
 | **Goal** | Establish the immutable audit log so every significant action across the platform is recorded from day one |
 | **Preconditions** | Database schema is initialized (SYS-2). |
-| **Main flow** | 1. Audit log collection is created with write-only semantics (application code cannot update or delete entries). 2. System configures audit middleware that intercepts and logs: authentication events (login, logout, failed login), **user account deletion (soft delete, per UC-1.11)**, membership changes (invite, accept, role change, removal, **deactivate, reactivate, delete, restore** per UC-1.10), organization lifecycle (create, suspend, deactivate), team and project CRUD, preset and dataset CRUD, benchmark runs and results, compliance policy changes, billing and tier changes, API key lifecycle (create, revoke), system configuration changes, permission and role modifications. 3. Each audit entry captures: timestamp, actor (userId or "system"), action (verb), resource type and ID, organization context, before/after state (for mutations), IP address and user agent, request correlation ID. 4. Configures retention policy (e.g., 3 years for enterprise, 1 year for other tiers). |
+| **Main flow** | 1. Audit log collection is created with write-only semantics (application code cannot update or delete entries). 2. System configures audit middleware that intercepts and logs: authentication events (login, logout, failed login), **user account deletion (soft delete, per UC-1.11)**, membership changes (invite, accept, role change, removal, **deactivate, reactivate, delete, restore** per UC-1.10), organization lifecycle (create, suspend, deactivate), team and project CRUD, dataset and prompt CRUD, benchmark runs and results, compliance policy changes, billing and tier changes, API key lifecycle (create, revoke), system configuration changes, permission and role modifications. 3. Each audit entry captures: timestamp, actor (userId or "system"), action (verb), resource type and ID, organization context, before/after state (for mutations), IP address and user agent, request correlation ID. 4. Configures retention policy (e.g., 3 years for enterprise, 1 year for other tiers). |
 | **Postconditions** | Every significant platform action is recorded. Audit logs are immutable and queryable. Retention is enforced. |
 | **Alternatives** | Audit write fails → event is queued for retry (never silently dropped). Storage limits approached → alert Superadmin, archive older logs to cold storage. |
 
@@ -435,11 +435,11 @@ This table shows which system use cases are prerequisites for which application-
 | SYS-1: Bootstrap Superadmin | UC-0.1, UC-0.2, UC-0.3, UC-0.4 (all Superadmin operations) |
 | SYS-2: Initialize Schema | Everything — no feature works without the data layer |
 | SYS-3: Seed RBAC | All use cases — authorization is checked on every request |
-| SYS-4: Seed Model Registry | UC-1.2 (Browse Registry), UC-1.3 (Presets), UC-1.4 (Analysis), UC-1.5 (Recommendations) |
+| SYS-4: Seed Model Registry | UC-1.2 (Browse Registry), UC-1.3 (Projects), UC-1.4 (Analysis), UC-1.5 (Recommendations) |
 | SYS-5: Provision Organization | UC-1.1 (Onboard Org), UC-1.10 (Manage Users), all org-scoped features |
-| SYS-6: Create Team | UC-1.3 (Presets), UC-1.6 (Datasets), UC-1.7 (Benchmarks), all team-scoped features |
+| SYS-6: Create Team | UC-1.3 (Projects), UC-1.6 (Datasets), UC-1.7 (Benchmarks), all team-scoped features |
 | SYS-7: Invite & Onboard User | UC-1.1 (Onboard Org), UC-1.10 (Manage Users), UC-3.6 (SSO) |
-| SYS-8: Create Project | UC-1.3 (Presets), UC-1.6 (Datasets), UC-1.7 (Benchmarks), UC-1.9 (Decision History) |
+| SYS-8: Create Project | UC-1.3 (Projects), UC-1.6 (Datasets), UC-1.7 (Benchmarks), UC-1.9 (Decision History) |
 | SYS-9: System Settings | UC-0.3 (Platform Health), feature gating across all tiers |
 | SYS-10: Billing & Tiers | UC-0.4 (Billing), tier enforcement, usage limits |
 | SYS-11: API Keys | UC-3.8 (Integration Channels), CI/CD access, external integrations |
@@ -467,7 +467,7 @@ These system use cases should be implemented in roughly this order. Items at the
 | 5 | SYS-5: Provision Organization | Customers need tenants before they can do anything |
 | 6 | SYS-7: Invite & Onboard User | Org Admins need to bring their teams |
 | 7 | SYS-6: Create Team | Teams scope all Tier 1 features |
-| 8 | SYS-8: Create Project | Projects organize benchmarks and presets |
+| 8 | SYS-8: Create Project | Projects own datasets, prompts, Quick Compares, and benchmarks |
 
 ### Phase 3 — Platform Operations (must ship before Tier 1 MVP)
 
