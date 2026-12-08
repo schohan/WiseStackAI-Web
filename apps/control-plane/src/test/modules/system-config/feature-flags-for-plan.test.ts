@@ -8,7 +8,11 @@ import {
 } from "../../helpers/mongodb.js";
 import { SystemConfigService } from "../../../lib/modules/system-config/system-config.service.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
-import { SYSTEM_CONFIG_COLLECTION } from "../../../lib/modules/system-config/system-config.schema.js";
+import {
+  FEATURE_FLAG_KEYS,
+  SYSTEM_CONFIG_COLLECTION,
+} from "../../../lib/modules/system-config/system-config.schema.js";
+import { seed025FeaturesOnByDefault } from "../../../lib/db/seeds/025-features-on-by-default.js";
 import { updateFeatureRelease } from "../../../lib/modules/admin/feature-release.service.js";
 import {
   guardBenchmarksApi,
@@ -36,23 +40,47 @@ describe("feature flags follow release settings and current plan ids", () => {
     return { db, orgId };
   }
 
-  it("keeps a release feature off for a paid plan until a superadmin opens it", async () => {
+  it("turns every feature but drift monitoring on for every plan", async () => {
     await clearTestDb();
-    const { db, orgId } = await seedOrg("starter");
+    const { db, orgId } = await seedOrg("free");
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableQuickCompare")).toBe(false);
-    expect(await flags.isFeatureEnabled(orgId, "enableCustomBenchmark")).toBe(false);
+    const resolved = await flags.getFeatureFlagsForOrg(orgId);
+    for (const key of FEATURE_FLAG_KEYS) {
+      expect(resolved[key], key).toBe(key !== "enableDriftMonitoring");
+    }
+    expect(await guardBenchmarksApi(db, orgId)).toBeNull();
+  });
+
+  it("keeps drift monitoring off until a superadmin opens it", async () => {
+    await clearTestDb();
+    const { db, orgId } = await seedOrg("enterprise");
+    const flags = new SystemConfigService(db);
     expect(await flags.isFeatureEnabled(orgId, "enableDriftMonitoring")).toBe(false);
-    const blocked = await guardBenchmarksApi(db, orgId);
-    expect(blocked?.status).toBe(403);
+  });
+
+  it("rewrites seeded tier rows to the new defaults and keeps a superadmin's row", async () => {
+    await clearTestDb();
+    const { db, orgId } = await seedOrg("starter");
+    const system = new ObjectId("000000000000000000000000");
+    await db.collection(SYSTEM_CONFIG_COLLECTION).insertMany([
+      { key: "enableWebhooks", value: false, valueType: "boolean", scope: "tier", scopeId: "starter", updatedBy: system },
+      { key: "enableApiAccess", value: false, valueType: "boolean", scope: "tier", scopeId: "starter", updatedBy: new ObjectId() },
+      { key: "enableQuickCompare", value: { mode: "off", tenantIds: [] }, valueType: "json", scope: "global" },
+    ]);
+    await seed025FeaturesOnByDefault.run(db);
+
+    const flags = new SystemConfigService(db);
+    expect(await flags.isFeatureEnabled(orgId, "enableWebhooks")).toBe(true);
+    expect(await flags.isFeatureEnabled(orgId, "enableApiAccess")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableQuickCompare")).toBe(true);
   });
 
   it("ignores a tier row that would turn a release feature on", async () => {
     await clearTestDb();
     const { db, orgId } = await seedOrg("starter");
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
-      key: "enableQuickCompare",
+      key: "enableDriftMonitoring",
       value: true,
       valueType: "boolean",
       scope: "tier",
@@ -60,7 +88,7 @@ describe("feature flags follow release settings and current plan ids", () => {
     });
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableQuickCompare")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableDriftMonitoring")).toBe(false);
   });
 
   it("turns a release feature on for every tenant", async () => {
@@ -234,6 +262,6 @@ describe("feature flags follow release settings and current plan ids", () => {
     const { db, orgId } = await seedOrg("team");
     const flags = new SystemConfigService(db);
     expect(await flags.isFeatureEnabled(orgId, "enableApiAccess")).toBe(true);
-    expect(await flags.isFeatureEnabled(orgId, "enableQuickCompare")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableDriftMonitoring")).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import { runDuePlatformJobs } from "../../../lib/modules/platform-jobs/platform-
 import { runDueWebhookDeliveries } from "../../../lib/modules/webhook/webhook.service";
 import { purgeExpiredCaseFiles } from "../../../lib/features/golden-datasets/workflows/case-files/case-files";
 import { purgeExpiredAuditLogs } from "../../../lib/modules/audit/audit-retention";
+import { autoFillExamples } from "../../../lib/features/examples/example-showcase.service";
 
 export const prerender = false;
 
@@ -18,15 +19,19 @@ export const POST: APIRoute = async ({ request }) => {
 		return Response.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401 });
 	}
 	const db = getMongoDb();
-	const [drift, webhooks, jobs, staleJobs, files, audit] = await Promise.all([
+	const [drift, webhooks, jobs, staleJobs, files, audit, examples] = await Promise.all([
 		runDueDriftScans(db),
 		runDueWebhookDeliveries(db),
 		runDuePlatformJobs(db),
 		reconcileStaleExecutionJobs(db),
 		purgeExpiredCaseFiles(db),
 		purgeExpiredAuditLogs(db),
+		autoFillExamples(db).catch((err: unknown) => ({
+			started: [],
+			error: err instanceof Error ? err.message : String(err),
+		})),
 	]);
-	return Response.json({ drift, webhooks, jobs, staleJobs, files, audit });
+	return Response.json({ drift, webhooks, jobs, staleJobs, files, audit, examples });
 };
 
 function sameSecret(expected: string, supplied: string): boolean {

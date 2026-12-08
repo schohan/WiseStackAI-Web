@@ -5,6 +5,11 @@ import { INFERENCE_MODELS_COLLECTION } from "../../../model-registry/workflows/c
 import { InferenceModelRepository } from "../../../model-registry/workflows/catalog/inference-model.repository";
 import { SystemConfigService } from "../../../../modules/system-config/system-config.service";
 import { scoringSubjectFromInferenceDoc } from "./model-scoring.extract";
+import { loadScoringEvidence } from "./model-scoring.evidence";
+import {
+  STAGED_MODELS_COLLECTION,
+  type ModelDocument,
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 import {
   clampManualBoost,
   rankTopNForCategory,
@@ -21,6 +26,7 @@ import {
   type ModelScoringState,
   type ScoredModel,
   type ScoringListSortField,
+  type ScoringEvidence,
   type ScoringListSortOrder,
   type ScoringSubject,
 } from "./model-scoring.schema";
@@ -51,6 +57,10 @@ export interface ScoringListRow {
   computedScore: number;
   finalScore: number;
   manualBoost: number;
+  /** Share of quality factors backed by benchmark data (0–1), in the category when one is filtered. */
+  coverage: number;
+  /** Quick Compare adjustment in score points. */
+  evidence: number;
   categoryRank: number | null;
   scoredAt: string | null;
   profileVersion: number | null;
@@ -151,8 +161,8 @@ export class ModelScoringService {
   }> {
     const started = Date.now();
     const profile = await this.getProfile();
-    const subjects = await this.loadSubjects();
-    const scored = scoreAllCategories(subjects, profile);
+    const { subjects, evidence } = await this.loadInputs();
+    const scored = scoreAllCategories(subjects, profile, new Date(), evidence);
     const scoredAt = new Date();
 
     const ops = scored.map((row) => ({
@@ -200,10 +210,12 @@ export class ModelScoringService {
   async listModels(filters: ScoringListFilters = {}): Promise<{
     models: ScoringListRow[];
     total: number;
+    /** Matching models with any benchmark data. */
+    measured: number;
   }> {
     const profile = await this.getProfile();
-    const subjects = await this.loadSubjects();
-    let scored = scoreAllCategories(subjects, profile);
+    const { subjects, evidence } = await this.loadInputs();
+    let scored = scoreAllCategories(subjects, profile, new Date(), evidence);
 
     const q = filters.search?.trim().toLowerCase();
     if (q) {
@@ -227,22 +239,29 @@ export class ModelScoringService {
     const category = filters.category ? scoringCategoryById(filters.category) : undefined;
     if (category) scored = scored.filter((row) => row.categoryRanks[category.id] != null);
 
-    const models: ScoringListRow[] = scored.map((row) => ({
-      inferenceId: row.subject.inferenceId,
-      name: row.subject.name,
-      providerSlug: row.subject.providerSlug,
-      status: row.subject.status,
-      capabilities: row.subject.capabilities,
-      costPer1k: row.subject.costPer1k,
-      contextWindow: row.subject.contextWindow,
-      releasedAt: row.subject.releasedAt?.toISOString() ?? null,
-      computedScore: row.computedScore,
-      finalScore: row.finalScore,
-      manualBoost: row.subject.manualBoost,
-      categoryRank: category ? (row.categoryRanks[category.id]?.rank ?? null) : null,
-      scoredAt: null,
-      profileVersion: profile.version,
-    }));
+    const models: ScoringListRow[] = scored.map((row) => {
+      const breakdown =
+        (category && row.categoryRanks[category.id]?.breakdown) ||
+        row.breakdown;
+      return {
+        inferenceId: row.subject.inferenceId,
+        name: row.subject.name,
+        providerSlug: row.subject.providerSlug,
+        status: row.subject.status,
+        capabilities: row.subject.capabilities,
+        costPer1k: row.subject.costPer1k,
+        contextWindow: row.subject.contextWindow,
+        releasedAt: row.subject.releasedAt?.toISOString() ?? null,
+        computedScore: row.computedScore,
+        finalScore: row.finalScore,
+        manualBoost: row.subject.manualBoost,
+        coverage: breakdown.coverage ?? 0,
+        evidence: breakdown.evidence ?? 0,
+        categoryRank: category ? (row.categoryRanks[category.id]?.rank ?? null) : null,
+        scoredAt: null,
+        profileVersion: profile.version,
+      };
+    });
     const defaultSort = category ? "categoryRank" : "finalScore";
     const defaultDirection = category ? 1 : -1;
     const sort = filters.sort === "categoryRank" && !category ? undefined : filters.sort;
@@ -257,7 +276,11 @@ export class ModelScoringService {
 
     const offset = Math.max(0, filters.offset ?? 0);
     const limit = Math.min(100, Math.max(1, filters.limit ?? 25));
-    return { total: models.length, models: models.slice(offset, offset + limit) };
+    return {
+      total: models.length,
+      measured: models.filter((m) => m.coverage > 0).length,
+      models: models.slice(offset, offset + limit),
+    };
   }
 
   async setManualBoost(
@@ -318,7 +341,7 @@ export class ModelScoringService {
     }
 
     const profile = await this.getProfile();
-    const subjects = await this.loadSubjects();
+    const { subjects, evidence } = await this.loadInputs();
     const { models, totalMatching } = rankTopNForCategory(
       subjects,
       category.id,
@@ -326,6 +349,7 @@ export class ModelScoringService {
       {
         providerSlugs: options.providerSlugs,
         topN: options.topN ?? profile.topN,
+        evidence,
       },
     );
 
@@ -393,9 +417,9 @@ export class ModelScoringService {
     }
 
     const profile = await this.getProfile();
-    const subjects = await this.loadSubjects();
+    const { subjects, evidence } = await this.loadInputs();
     const bySubject = new Map(subjects.map((subject) => [subject.inferenceId, subject]));
-    const scored = scoreAllCategories(subjects, profile, new Date());
+    const scored = scoreAllCategories(subjects, profile, new Date(), evidence);
     const byScore = new Map(scored.map((row) => [row.subject.inferenceId, row]));
 
     const missing: string[] = [];
@@ -427,6 +451,8 @@ export class ModelScoringService {
             context: 0,
             perf: 0,
             recency: 0,
+            coverage: 0,
+            evidence: 0,
           },
       });
     });
@@ -439,11 +465,50 @@ export class ModelScoringService {
     return models;
   }
 
+  private async loadInputs(): Promise<{
+    subjects: ScoringSubject[];
+    evidence: ScoringEvidence;
+  }> {
+    const [subjects, evidence] = await Promise.all([
+      this.loadSubjects(),
+      loadScoringEvidence(this.db),
+    ]);
+    return { subjects, evidence };
+  }
+
   private async loadSubjects(): Promise<ScoringSubject[]> {
     const docs = await this.inferenceRepo.loadAllInferenceModels();
+    const stagedIds = docs
+      .map((doc) => (doc as Record<string, unknown>).stagedModelId)
+      .filter(
+        (id): id is string | ObjectId =>
+          typeof id === "string" || id instanceof ObjectId,
+      )
+      .map((id) => String(id))
+      .filter((id) => ObjectId.isValid(id))
+      .map((id) => new ObjectId(id));
+    const staged = stagedIds.length
+      ? await this.db
+          .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
+          .find(
+            { _id: { $in: stagedIds } },
+            {
+              projection: {
+                leaderboardScores: 1,
+                "artificialAnalysis.leaderboardScores": 1,
+              },
+            },
+          )
+          .toArray()
+      : [];
+    const stagedById = new Map(staged.map((m) => [m._id.toString(), m]));
+
     const subjects: ScoringSubject[] = [];
     for (const doc of docs) {
-      const subject = scoringSubjectFromInferenceDoc(doc);
+      const stagedId = (doc as Record<string, unknown>).stagedModelId;
+      const catalog =
+        stagedId != null ? stagedById.get(String(stagedId)) : undefined;
+      const subject = scoringSubjectFromInferenceDoc(doc, catalog);
       if (subject) subjects.push(subject);
     }
     return subjects;

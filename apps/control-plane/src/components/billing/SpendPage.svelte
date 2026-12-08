@@ -17,7 +17,7 @@
 			{#if canViewOrg}
 				Credits this organization spent, and the executions behind them.
 			{:else}
-				Credits you spent on benchmarks, model matches, prompts, and synthesis.
+				Credits you spent on benchmarks, Quick Compares, prompts, and synthesis.
 			{/if}
 		</p>
 	</div>

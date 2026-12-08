@@ -13,11 +13,16 @@ export async function POST({ request }: APIContext): Promise<Response> {
   const db = getMongoDb();
   const superadminCheck = await requireSuperadmin(db, session.user.id);
   if (superadminCheck instanceof Response) return superadminCheck;
+  // Body is optional: `{ keys: ["benchmark:…"] }` regenerates those examples.
+  const body = (await request.json().catch(() => ({}))) as { keys?: unknown };
+  const keys = Array.isArray(body.keys) && body.keys.every((key) => typeof key === "string")
+    ? (body.keys as string[])
+    : undefined;
   try {
-    const examples = await new ExampleShowcaseService(db).generate({
-      actorId: new ObjectId(session.user.id),
-      headers: request.headers,
-    });
+    const examples = await new ExampleShowcaseService(db).generate(
+      { actorId: new ObjectId(session.user.id), headers: request.headers },
+      keys ? { keys } : {},
+    );
     return exampleJson({ examples });
   } catch (err) {
     return exampleErrorResponse(err);

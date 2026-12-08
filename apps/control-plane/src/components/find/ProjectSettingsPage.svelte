@@ -64,7 +64,7 @@
 	);
 	const canManage = $derived(
 		canAdminister ||
-			(project !== null && currentUserId !== "" && project.createdBy === currentUserId),
+			(project !== null && currentUserId !== "" && project.ownerId === currentUserId),
 	);
 	const canDelete = $derived(
 		canManage && project !== null && deleteConfirm.trim() === project.name,

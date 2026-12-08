@@ -585,7 +585,12 @@ describe("Enterprise Access Controls › Governance routes", () => {
 
   it("checks the feature flag after role authorization and denies audit access to a team member", async () => {
     mockGetSession.mockResolvedValue(FAKE_SESSION);
+    // Every plan has the dashboard; a superadmin force-off for one org still blocks it.
     const freeOrg = await seedOrg("free", "org_member");
+    expect((await getCompliancePosture(apiContext(freeOrg, "compliance"))).status).toBe(200);
+    await db.collection("systemConfig").insertOne({
+      key: "enableComplianceDashboard", value: false, valueType: "boolean", scope: "org", scopeId: freeOrg,
+    });
     const dashboard = await getCompliancePosture(apiContext(freeOrg, "compliance"));
     expect(dashboard.status).toBe(403);
     await expect(dashboard.json()).resolves.toMatchObject({ code: "FEATURE_DISABLED" });

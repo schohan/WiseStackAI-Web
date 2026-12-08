@@ -1,10 +1,11 @@
 import { type Db, ObjectId } from "mongodb";
+import { projectOwnerId } from "./project-owner";
 import { getSuperadminUserIds } from "../../middleware/rbac";
 import { PROJECTS_COLLECTION, type ProjectDocument } from "./project.schema";
 
 /**
  * The project when this user may see it, else null.
- * Private projects are visible only to their creator. Projects created by a superadmin are
+ * Private projects are visible only to their owner. Projects owned by a superadmin are
  * hidden from everyone else. Datasets and prompts follow their project's access.
  */
 export async function findAccessibleProject(
@@ -17,13 +18,14 @@ export async function findAccessibleProject(
     .collection<ProjectDocument>(PROJECTS_COLLECTION)
     .findOne({ _id: projectId, organizationId: orgId });
   if (!project) return null;
-  const isCreator = project.createdBy.equals(userId);
-  if (!isCreator && project.visibility === "private") return null;
-  if (!isCreator) {
+  const ownerId = projectOwnerId(project);
+  const isOwner = ownerId.equals(userId);
+  if (!isOwner && project.visibility === "private") return null;
+  if (!isOwner) {
     const superadminIds = await getSuperadminUserIds(db);
     const viewerIsSuperadmin = superadminIds.some((id) => id.equals(userId));
-    const createdBySuperadmin = superadminIds.some((id) => id.equals(project.createdBy));
-    if (createdBySuperadmin && !viewerIsSuperadmin) return null;
+    const ownedBySuperadmin = superadminIds.some((id) => id.equals(ownerId));
+    if (ownedBySuperadmin && !viewerIsSuperadmin) return null;
   }
   return project;
 }

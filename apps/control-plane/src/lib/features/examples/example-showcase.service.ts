@@ -1,5 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../modules/audit/audit.repository";
+import { getSuperadminUserIds } from "../../middleware/rbac";
 import { createAuditEntry } from "../../modules/audit/audit.helper";
 import {
   DEFAULT_FEATURE_FLAGS,
@@ -97,6 +98,8 @@ export interface ExampleCard {
     runner?: "mock" | "live";
   };
   snapshot?: Record<string, unknown>;
+  updatedAt?: string;
+  completedAt?: string;
 }
 
 export type ExampleRunResult =
@@ -316,7 +319,42 @@ function cardOf(doc: ExampleShowcaseDocument, includeSnapshot: boolean): Example
         }
       : {}),
     ...(includeSnapshot && doc.snapshot ? { snapshot: doc.snapshot } : {}),
+    ...(doc.updatedAt ? { updatedAt: new Date(doc.updatedAt).toISOString() } : {}),
+    ...(doc.completedAt ? { completedAt: new Date(doc.completedAt).toISOString() } : {}),
   };
+}
+
+/** Failed examples are retried automatically no more often than this. */
+export const EXAMPLE_AUTO_RETRY_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Keeps the example catalog filled without a superadmin pressing Generate.
+ * Runs after each registry refresh and on the maintenance tick. Starts missing
+ * examples, and failed ones after EXAMPLE_AUTO_RETRY_MS, as the first superadmin.
+ * Does nothing while a run is in flight or before a superadmin exists.
+ */
+export async function autoFillExamples(
+  db: Db,
+  now = new Date(),
+): Promise<{ started: string[]; skipped?: string }> {
+  const service = new ExampleShowcaseService(db);
+  const cards = await service.list();
+  if (cards.some((card) => card.status === "queued" || card.status === "running")) {
+    return { started: [], skipped: "in_flight" };
+  }
+  const due = cards
+    .filter((card) => {
+      if (card.status === "missing") return true;
+      if (card.status !== "failed") return false;
+      const at = card.updatedAt ? Date.parse(card.updatedAt) : 0;
+      return now.getTime() - at >= EXAMPLE_AUTO_RETRY_MS;
+    })
+    .map((card) => card.key);
+  if (due.length === 0) return { started: [] };
+  const [actorId] = await getSuperadminUserIds(db);
+  if (!actorId) return { started: [], skipped: "no_superadmin" };
+  await service.generate({ actorId, headers: new Headers() }, { keys: due, auto: true });
+  return { started: due };
 }
 
 export class ExampleShowcaseService {
@@ -369,13 +407,47 @@ export class ExampleShowcaseService {
     return { ...cardOf(doc, true), title: spec.title, description: spec.description };
   }
 
-  async generate(actor: ExampleActor): Promise<ExampleCard[]> {
+  /** Full card for the admin review screen, whatever its status. */
+  async inspect(kind: string, scenarioId: string): Promise<ExampleCard> {
+    const spec = exampleJob(kind, scenarioId);
+    if (!spec) throw new ExampleNotReadyError();
+    const doc = await this.syncKey(spec.key);
+    if (!doc) {
+      return {
+        key: spec.key, kind: spec.kind, scenarioId, title: spec.title,
+        description: spec.description, status: "missing",
+      };
+    }
+    return { ...cardOf(doc, true), title: spec.title, description: spec.description };
+  }
+
+  /**
+   * Starts example runs. With no keys, fills examples that are missing or failed.
+   * With keys, regenerates exactly those, completed ones included; a key whose
+   * run is still in flight is refused.
+   */
+  async generate(
+    actor: ExampleActor,
+    options: { keys?: string[]; auto?: boolean } = {},
+  ): Promise<ExampleCard[]> {
+    const specs = options.keys
+      ? EXAMPLE_JOBS.filter((job) => options.keys?.includes(job.key))
+      : EXAMPLE_JOBS;
+    if (options.keys && specs.length !== options.keys.length) {
+      throw new ExampleNotReadyError();
+    }
     await this.repo.ensureIndexes();
+    const existing = await this.syncAll();
+    if (
+      options.keys &&
+      specs.some((spec) => ACTIVE.includes(existing.find((doc) => doc.key === spec.key)?.status ?? "failed"))
+    ) {
+      throw new ExampleInFlightError("This example is still running. Regenerate it after the run finishes.");
+    }
     const home = await this.ensurePlatform(actor);
-    const existing = await this.repo.list();
-    for (const spec of EXAMPLE_JOBS) {
+    for (const spec of specs) {
       const current = existing.find((doc) => doc.key === spec.key);
-      if (current && (ACTIVE.includes(current.status) || current.status === "completed")) {
+      if (!options.keys && current && (ACTIVE.includes(current.status) || current.status === "completed")) {
         continue;
       }
       if (current) await this.repo.deleteByKey(spec.key);
@@ -384,11 +456,11 @@ export class ExampleShowcaseService {
     await this.audit.log(
       createAuditEntry({
         organizationId: home.orgId,
-        actor: { userId: actor.actorId, type: "user" },
+        actor: { userId: actor.actorId, type: options.auto ? "system" : "user" },
         action: "example.generate",
         resourceType: "exampleShowcase",
         resourceId: home.orgId,
-        after: { jobs: EXAMPLE_JOBS.map((job) => job.key) },
+        after: { jobs: specs.map((job) => job.key), auto: options.auto === true },
         headers: actor.headers,
       }),
     );

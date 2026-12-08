@@ -11,7 +11,7 @@ The System Config module manages platform-wide feature flags, rate limits, defau
 - **Schema & document structure** — `SystemConfigDocument` with `_id`, `key`, `value`, `valueType`, `scope`, `scopeId`, `description`, `updatedBy`, `updatedAt`; matches design spec
 - **Value types** — `string`, `number`, `boolean`, `json` with validation in service
 - **Scope resolution** — `getConfig` and `getConfigForOrg` resolve org → tier → global; `getByKey` returns exact match for scope/scopeId
-- **Feature flags** — `FEATURE_FLAG_KEYS` (14 flags), `DEFAULT_FEATURE_FLAGS` per tier (free, team, platform, enterprise); matches design spec table
+- **Feature flags** — `FEATURE_FLAG_KEYS` (17 flags). `DEFAULT_FEATURE_FLAGS` turns every flag on for every plan except `enableDriftMonitoring`, the only release flag (off until a superadmin opens it). Seed 025 moves existing databases to these defaults.
 - **Platform defaults** — `PLATFORM_DEFAULTS` (benchmarkTimeoutMs, maxConcurrentBenchmarksPerOrg, maxGoldenDatasetSizeMb, apiRateLimitPerMinute, maintenanceWindowCron)
 - **Repository** — `findAll`, `findByKey`, `findAllByKey`, `upsert`, `getFeatureFlags`, `delete` (delete exists in repo but not exposed via API)
 - **Service** — `getConfig`, `getConfigForOrg`, `setConfig`, `getFeatureFlagsForOrg`, `isFeatureEnabled`, `listAll`, `getByKey`; value validation; audit logging on setConfig

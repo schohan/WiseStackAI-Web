@@ -51,8 +51,8 @@ export class ExampleMockModeError extends Error {
 }
 
 export class ExampleInFlightError extends Error {
-  constructor() {
-    super("Clear the example cache after the current runs finish.");
+  constructor(message = "Clear the example cache after the current runs finish.") {
+    super(message);
     this.name = "ExampleInFlightError";
   }
 }

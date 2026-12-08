@@ -42,7 +42,7 @@ The `GET /api/config/flags` endpoint is available to all authenticated users —
 - Configuration entries have a `scope` field: `global`, `tier`, or `org`. The most specific scope wins.
 - Changes take effect immediately (or on next request cycle after cache invalidation).
 - All configuration changes are recorded in the audit log.
-- Feature flags control tier-appropriate access. Default flags are seeded per tier (SYS-9).
+- Every feature is on for every plan except drift monitoring, which is a release flag (see below). Credits, not flags, gate paid actions.
 
 ## Document Structure
 
@@ -56,24 +56,18 @@ The `GET /api/config/flags` endpoint is available to all authenticated users —
 }
 ```
 
-## Default Feature Flags by Tier
+## Default Feature Flags
 
-| Feature Flag | Free | Team | Platform | Enterprise |
-| --- | :---: | :---: | :---: | :---: |
-| `enableModelRegistry` | Yes | Yes | Yes | Yes |
-| `enablePresets` | Yes (limit 3) | Yes | Yes | Yes |
-| `enableGoldenDatasets` | No | Yes | Yes | Yes |
-| `enableCustomBenchmark` | No | Yes | Yes | Yes |
-| `enableThreeTierRecommendations` | Yes (limit 5/mo) | Yes | Yes | Yes |
-| `enableTcoDashboard` | No | No | Yes | Yes |
-| `enableCostGuardrails` | No | No | Yes | Yes |
-| `enableDriftMonitoring` | No | No | Yes | Yes |
-| `enableCompliancePolicies` | No | No | No | Yes |
-| `enableComplianceDashboard` | No | No | No | Yes |
-| `enableAuditExport` | No | No | No | Yes |
-| `enableSsoSaml` | No | No | No | Yes |
-| `enableCustomRoles` | No | No | No | Yes |
-| `enableApiAccess` | No | Yes | Yes | Yes |
+Every plan gets every feature by default. Plans differ by limits (projects, seats, storage) and included credits. A run that costs credits is refused when the balance is short, and any billing manager can buy credits or upgrade, so features do not need plan gates.
+
+| Kind | Flags | Default |
+| --- | --- | --- |
+| Plan flag | Every flag except `enableDriftMonitoring` | On for Free, Starter, Growth, Business and Enterprise |
+| Release flag | `enableDriftMonitoring` | Off for every tenant until a superadmin opens it in **Admin → Features** (selected tenants or all) |
+
+Resolution order: org override → global release row → (release flags stop here: off) → tier row → plan default. Source: `DEFAULT_FEATURE_FLAGS` in `organization.schema.ts`, `RELEASE_FEATURE_FLAG_KEYS` in `system-config.schema.ts`. The generated [permission and flag inventory](../rbac/permission-and-flag-inventory.md) lists the effective defaults.
+
+Seed 025 (`025-features-on-by-default.ts`) moves existing databases to these defaults: it rewrites tier rows that earlier seeds wrote (actor `000…0`), keeps tier rows a superadmin changed, and removes the old global rollout rows for Quick Compare and Benchmarks. Per-tenant overrides are kept.
 
 ## Key Files
 

@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { projectOwnerId } from "../../../../../../lib/modules/projects/project-owner";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../lib/db-config";
 import {
@@ -89,8 +90,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
-    const isCreator = project.createdBy.equals(currentUserOid);
-    if (!isCreator && project.visibility === "private") {
+    const isOwner = projectOwnerId(project).equals(currentUserOid);
+    if (!isOwner && project.visibility === "private") {
       return jsonResponse(
         { error: "Project not found", code: "PROJECT_NOT_FOUND" },
         404,

@@ -498,6 +498,19 @@ Status: built 2026-12-06, committed in c82e36d. Decisions 1–4 approved as reco
 
 ---
 
+# Features on by default, examples review, project ownership (2026-12-08)
+
+- [x] Every feature except drift monitoring is on for every plan; seed 025 migrates tier and rollout rows; pricing and marketing copy say so.
+- [x] Examples fill themselves after registry refresh and on the maintenance tick; admin screen opens each example and regenerates one at a time.
+- [x] Project ownership: owner (not creator) governs private access, rename, archive and delete; Settings → Owner explains who can transfer and when no one can take it.
+- [x] Model scoring explained in `docs/03-modules/model-scoring/module-context.md` (#are-the-scores-real), with a production plan.
+- [ ] Model scoring production steps 1–6 (coverage, confidence, per-key normalization, robust scaling, first-party signal, validation).
+- [ ] Run `pnpm db:seed` on staging so seed 025 applies.
+
+**Review:** vitest for projects, system-config, examples and rbac inventory pass; `astro check` 0 errors. Owner section and pricing checked in the browser; admin Examples page not checked in the browser (needs a superadmin login).
+
+---
+
 # Open items carried forward (pruned 2026-12-07)
 
 Older plans that were fully done were removed from this file on 2026-12-07; `git log -p docs/plans/todo.md` has them. Their open items:
@@ -508,3 +521,17 @@ Older plans that were fully done were removed from this file on 2026-12-07; `git
 - [ ] Respect the maintenance window cron when pausing non-critical workers.
 - [ ] Orphan file and soft-delete prune jobs.
 - [ ] Rank parity: the control plane's `rankingQuality` (`model-ranking.ts`) skips `field_accuracy`, which Python's `_quality` uses. See `docs/02-architecture/07-benchmark-scoring.md` §5. (found 2026-12-07)
+
+# Model scoring fixes (2026-12-08)
+
+Status: done, not committed.
+
+- [x] Count the Intelligence Index once: it is only the general performance factor and is dropped from bench keys, including in saved profiles.
+- [x] Percentile-rank each benchmark key before averaging.
+- [x] Log scale and 5th–95th percentile clip for price and context; free models get the best cost.
+- [x] Missing quality data takes a lower-quartile prior; the present quality factor stands in for a missing one; `coverage` stored and shown on the Scoring tab.
+- [x] Quick Compare winners from live runs adjust the category score by up to ±10 points.
+- [x] Coverage: better Artificial Analysis slug matching; staged AA scores feed scoring without re-promotion; coding, math and agentic indexes added to category keys.
+- [ ] Validation harness (snapshot top N per profile version, compare with held-out winner picks).
+
+**Review (2026-12-08):** Full control-plane suite 1323/1323 before the final stand-in tweak; scoring, Quick Compare and ingestion tests 124/124 after it. On the local registry the text-generation top 10 now mixes frontier and strong cheap models, and no model without quality data reaches it. The live AA match rate is unmeasured: the local `ARTIFICIAL_ANALYSIS_API_KEY` is empty and no AA connection exists, which is the main cause of the sparse quality data.

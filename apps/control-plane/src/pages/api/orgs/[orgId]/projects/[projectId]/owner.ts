@@ -27,7 +27,9 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     return jsonResponse({ error: "Invalid project ID", code: "VALIDATION_ERROR" }, 400);
   }
   try {
-    return jsonResponse(await projectOwnership(db, orgId, new ObjectId(params.projectId)));
+    return jsonResponse(
+      await projectOwnership(db, orgId, new ObjectId(params.projectId), new ObjectId(session.user.id)),
+    );
   } catch (err) {
     if (err instanceof ProjectOwnerError) return jsonResponse({ error: err.message, code: err.code }, 404);
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);

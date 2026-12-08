@@ -110,7 +110,7 @@ describe("organization operational settings", () => {
     });
     expect(view.apiRateLimitPerMinute.effective).toBe(60);
     expect(view.maintenanceWindowCron.effective).toBe("");
-    const matcher = view.featureFlags.find((f) => f.key === "enableQuickCompare");
+    const matcher = view.featureFlags.find((f) => f.key === "enableDriftMonitoring");
     expect(matcher?.kind).toBe("release");
     expect(matcher?.platformMode).toBeNull();
     expect(matcher?.platformEnabled).toBe(false);
@@ -155,14 +155,14 @@ describe("organization operational settings", () => {
       db,
       org._id,
       {
-        featureFlags: { enableQuickCompare: true },
+        featureFlags: { enableDriftMonitoring: true },
         apiRateLimitPerMinute: 120,
         maintenanceWindowCron: "0 3 * * 1",
       },
       { headers, actorId },
     );
 
-    const matcher = after.featureFlags.find((f) => f.key === "enableQuickCompare");
+    const matcher = after.featureFlags.find((f) => f.key === "enableDriftMonitoring");
     expect(matcher?.planDefault).toBe(false);
     expect(matcher?.override).toBe(true);
     expect(matcher?.effective).toBe(true);
@@ -174,14 +174,14 @@ describe("organization operational settings", () => {
       db,
       org._id,
       {
-        featureFlags: { enableQuickCompare: null },
+        featureFlags: { enableDriftMonitoring: null },
         apiRateLimitPerMinute: null,
         maintenanceWindowCron: null,
       },
       { headers, actorId },
     );
     const quickCompareCleared = cleared.featureFlags.find(
-      (f) => f.key === "enableQuickCompare",
+      (f) => f.key === "enableDriftMonitoring",
     );
     expect(quickCompareCleared?.override).toBeNull();
     expect(quickCompareCleared?.effective).toBe(false);

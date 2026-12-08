@@ -92,20 +92,69 @@ function artificialAnalysisMetaFromAa(
   };
 }
 
+/**
+ * Exact keys for one slug: normalized, without the provider prefix, without a
+ * `:variant` suffix, and without a trailing date stamp (`-20250514`, `-2025-05-14`).
+ */
+export function aaExactKeys(raw: string | undefined): string[] {
+  const t = raw?.trim();
+  if (!t) return [];
+  const keys = new Set<string>();
+  const tail = t.includes("/") ? t.slice(t.lastIndexOf("/") + 1) : t;
+  for (const s of [t, tail, tail.replace(/:[^:]+$/, "")]) {
+    const n = normalizeRegistrySlug(s);
+    if (!n) continue;
+    keys.add(n);
+    keys.add(n.replace(/-(\d{8}|\d{4}-\d{2}-\d{2})$/, ""));
+  }
+  return [...keys];
+}
+
+/**
+ * Order-free key: the same tokens in any order. Artificial Analysis writes
+ * `claude-4-5-sonnet` and `llama-3-1-instruct-405b` where OpenRouter has
+ * `claude-sonnet-4.5` and `llama-3.1-405b-instruct`. Used only when no exact key
+ * matches, and only when one AA model has the key.
+ */
+export function aaTokenKey(exactKey: string): string {
+  return exactKey.split("-").filter(Boolean).sort().join("-");
+}
+
 function slugKeysForModel(doc: ModelDocument): string[] {
   const keys = new Set<string>();
-  const add = (s: string | undefined) => {
-    const t = s?.trim();
-    if (!t) return;
-    keys.add(normalizeRegistrySlug(t));
-    if (t.includes("/")) {
-      keys.add(normalizeRegistrySlug(t.slice(t.lastIndexOf("/") + 1)));
-    }
-  };
-  add(doc.modelSlug);
-  add(doc.identifier);
-  add(doc.artificialAnalysis?.modelSlug);
+  for (const s of [doc.modelSlug, doc.identifier, doc.artificialAnalysis?.modelSlug]) {
+    for (const k of aaExactKeys(s)) keys.add(k);
+  }
   return [...keys];
+}
+
+/** Index AA models by exact keys, plus order-free keys that point at exactly one model. */
+export function indexAaModels(models: ArtificialAnalysisModel[]): {
+  find: (keys: string[]) => ArtificialAnalysisModel | undefined;
+} {
+  const exact = new Map<string, ArtificialAnalysisModel>();
+  const byTokens = new Map<string, ArtificialAnalysisModel | null>();
+  for (const m of models) {
+    for (const key of aaExactKeys(m.slug)) {
+      if (!exact.has(key)) exact.set(key, m);
+      const tk = aaTokenKey(key);
+      const seen = byTokens.get(tk);
+      byTokens.set(tk, seen === undefined || seen === m ? m : null);
+    }
+  }
+  return {
+    find(keys) {
+      for (const k of keys) {
+        const hit = exact.get(k);
+        if (hit) return hit;
+      }
+      for (const k of keys) {
+        const hit = byTokens.get(aaTokenKey(k));
+        if (hit) return hit;
+      }
+      return undefined;
+    },
+  };
 }
 
 export async function syncArtificialAnalysisToStagedModels(
@@ -119,10 +168,7 @@ export async function syncArtificialAnalysisToStagedModels(
 
   const aaModels = await fetchArtificialAnalysisModels(signal, apiKey, modelsUrl);
 
-  const bySlug = new Map<string, ArtificialAnalysisModel>();
-  for (const m of aaModels) {
-    bySlug.set(normalizeRegistrySlug(m.slug), m);
-  }
+  const aaIndex = indexAaModels(aaModels);
 
   const providerSlugById = new Map<string, string>();
   if (audit) {
@@ -143,7 +189,7 @@ export async function syncArtificialAnalysisToStagedModels(
     if (doc.dataQuality === "complete") continue;
 
     const keys = slugKeysForModel(doc);
-    const match = keys.map((k) => bySlug.get(k)).find(Boolean);
+    const match = aaIndex.find(keys);
     if (!match) continue;
 
     stats.matched += 1;

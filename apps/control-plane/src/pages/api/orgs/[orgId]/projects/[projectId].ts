@@ -41,9 +41,9 @@ async function canGovernProject(
   db: Db,
   orgId: ObjectId,
   userId: ObjectId,
-  createdBy: ObjectId,
+  ownerId: ObjectId,
 ): Promise<boolean> {
-  if (createdBy.equals(userId)) return true;
+  if (ownerId.equals(userId)) return true;
   if (await userIsOrgAdmin(db, userId, orgId)) return true;
   const superadminIds = await getSuperadminUserIds(db);
   return superadminIds.some((id) => id.equals(userId));
@@ -245,8 +245,8 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
           404,
         );
       }
-      const isCreator = existing.createdBy.equals(currentUserOid);
-      if (!isCreator && existing.visibility === "private") {
+      const isOwner = projectOwnerId(existing).equals(currentUserOid);
+      if (!isOwner && existing.visibility === "private") {
         return jsonResponse(
           { error: "Project not found", code: "PROJECT_NOT_FOUND" },
           404,
@@ -259,7 +259,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         body.status !== undefined;
       if (
         changesLifecycle &&
-        !(await canGovernProject(db, orgId, currentUserOid, existing.createdBy))
+        !(await canGovernProject(db, orgId, currentUserOid, projectOwnerId(existing)))
       ) {
         return governanceDenied();
       }
@@ -335,8 +335,8 @@ export async function DELETE({
           404,
         );
       }
-      const isCreator = existing.createdBy.equals(currentUserOid);
-      if (!isCreator && existing.visibility === "private") {
+      const isOwner = projectOwnerId(existing).equals(currentUserOid);
+      if (!isOwner && existing.visibility === "private") {
         return jsonResponse(
           { error: "Project not found", code: "PROJECT_NOT_FOUND" },
           404,
@@ -346,7 +346,7 @@ export async function DELETE({
         db,
         orgId,
         currentUserOid,
-        existing.createdBy,
+        projectOwnerId(existing),
       );
       if (!allowed) return governanceDenied();
     } else {

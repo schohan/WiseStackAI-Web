@@ -32,6 +32,7 @@
 		{ field: "providerSlug", label: "Provider" },
 		{ field: "categoryRank", label: "Rank" },
 		{ field: "computedScore", label: "Computed" },
+		{ field: "coverage", label: "Data" },
 		{ field: "manualBoost", label: "Boost" },
 		{ field: "finalScore", label: "Final" },
 		{ field: "costPer1k", label: "Cost/1K" },
@@ -55,6 +56,7 @@
 	let search = $state("");
 	let models = $state<ScoringListRow[]>([]);
 	let total = $state(0);
+	let measured = $state(0);
 	let offset = $state(0);
 	let loading = $state(true);
 	let saving = $state(false);
@@ -122,16 +124,18 @@
 		try {
 			const res = await fetch(`/api/admin/scoring/models?${params.toString()}`, { credentials: "include" });
 			if (!res.ok) throw new Error("Failed to load scored models");
-			const data = (await res.json()) as { models: ScoringListRow[]; total: number };
+			const data = (await res.json()) as { models: ScoringListRow[]; total: number; measured: number };
 			if (request !== modelsRequest) return;
 			models = data.models;
 			total = data.total;
+			measured = data.measured ?? 0;
 			boostDraft = Object.fromEntries(data.models.map((m) => [m.inferenceId, String(m.manualBoost)]));
 		} catch (err) {
 			if (request !== modelsRequest) return;
 			error = err instanceof Error ? err.message : "Failed to load scored models";
 			models = [];
 			total = 0;
+			measured = 0;
 		} finally {
 			if (request === modelsRequest) loading = false;
 		}
@@ -294,8 +298,14 @@
 
 		<section id="registry-scoring-help" aria-labelledby="registry-scoring-help-title" hidden={!helpOpen} class="mb-4 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-slate-300">
 			<h3 id="registry-scoring-help-title" class="font-semibold text-slate-900 dark:text-white">How model scoring works</h3>
-			<p><strong>Computed score.</strong> WiseStack compares models within each capability category. It scales five inputs from 0 to 1, multiplies each by its profile weight, then multiplies the sum by 100. The inputs are the average of available category benchmark scores, token cost, context window, general performance, and release recency. Lower cost earns more points. The recency half-life controls how quickly the recency input falls as a model ages.</p>
-			<p>For missing benchmark, cost, context, or performance data, WiseStack uses the category median when available or a neutral value otherwise.</p>
+			<p><strong>Computed score.</strong> WiseStack compares models within each capability category. It scales five inputs from 0 to 1, multiplies each by its profile weight, then multiplies the sum by 100. Lower cost earns more points. The recency half-life controls how quickly the recency input falls as a model ages.</p>
+			<ul class="list-disc space-y-1 pl-5">
+				<li><strong>Leaderboard scores:</strong> each category benchmark is turned into a percentile within the category, then averaged, so benchmarks on different scales mix fairly.</li>
+				<li><strong>General performance:</strong> the Artificial Analysis Intelligence Index, as a percentile. It is never also counted as a category benchmark.</li>
+				<li><strong>Cost and context window:</strong> log scale, clipped at the 5th and 95th percentile so one extreme model does not squash the rest. Free models get the best cost.</li>
+			</ul>
+			<p><strong>Missing data.</strong> A missing benchmark or Intelligence Index counts as the 25th percentile, not average, so an unmeasured model cannot outrank measured ones on price alone. The Data column shows how much quality data a model has. A missing price or context window takes the category median.</p>
+			<p><strong>Quick Compare results.</strong> When customers pick a winner in a live Quick Compare, the winner gains points in that category and the other candidates lose some, up to 10 points either way. Few compares move the score only a little.</p>
 			<p><strong>Final score and rank.</strong> The final score adds the manual boost of 0–100 points to the computed score, so it can exceed 100. The Computed and Final columns show the model’s best category score. Rank shows its position in the selected category. Sorting changes the display order only.</p>
 			<p><strong>Where WiseStack uses it.</strong> Category rankings help shortlist candidates for Quick Compare, example shortlists, and the model-finder API. Quick Compare results and project benchmarks come from running the selected models on your inputs. Top N sets the default size of a ranked shortlist.</p>
 		</section>
@@ -372,7 +382,7 @@
 				{/each}
 			</select>
 			<p class="text-xs text-slate-500 dark:text-slate-400 ml-auto">
-				{total} model{total === 1 ? "" : "s"}
+				{total} model{total === 1 ? "" : "s"}{#if total > 0} · {measured} with benchmark data{/if}
 			</p>
 		</div>
 
@@ -410,7 +420,23 @@
 								{#if category}
 									<td class="px-4 py-2">{row.categoryRank ?? "—"}</td>
 								{/if}
-								<td class="px-4 py-2">{fmt(row.computedScore)}</td>
+								<td class="px-4 py-2">
+									{fmt(row.computedScore)}
+									{#if row.evidence}
+										<div class="text-xs {row.evidence > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}" title="Points from Quick Compare winners">
+											{row.evidence > 0 ? "+" : ""}{fmt(row.evidence, 1)} QC
+										</div>
+									{/if}
+								</td>
+								<td class="px-4 py-2 text-xs" title="Share of quality inputs (category benchmarks, Intelligence Index) with real data">
+									{#if row.coverage >= 1}
+										<span class="text-emerald-700 dark:text-emerald-400">Full</span>
+									{:else if row.coverage > 0}
+										<span class="text-slate-700 dark:text-slate-300">Partial</span>
+									{:else}
+										<span class="text-slate-400">None</span>
+									{/if}
+								</td>
 								<td class="px-4 py-2">
 									<div class="flex items-center gap-1">
 										<input

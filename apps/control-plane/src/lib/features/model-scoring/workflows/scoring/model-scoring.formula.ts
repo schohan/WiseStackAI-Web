@@ -1,17 +1,25 @@
 import { capabilityMatchesFilterLabel } from "../../../model-registry/workflows/catalog/registry-capabilities";
 import {
   DEFAULT_SCORING_PROFILE,
+  EVIDENCE_MAX_POINTS,
+  EVIDENCE_PRIOR,
   MANUAL_BOOST_MAX,
   MANUAL_BOOST_MIN,
+  MISSING_QUALITY_PRIOR,
+  PERF_LEADERBOARD_KEY,
+  ROBUST_CLIP_HIGH,
+  ROBUST_CLIP_LOW,
   SCORING_CATEGORIES,
   UNKNOWN_RELEASE_RECENCY,
   ScoringProfileValidationError,
   scoringCategoryById,
   type CategoryScore,
+  type ModelEvidence,
   type ModelScoringProfile,
   type ScoredModel,
   type ScoringBreakdown,
   type ScoringCategoryDef,
+  type ScoringEvidence,
   type ScoringSubject,
   type ScoringWeights,
 } from "./model-scoring.schema";
@@ -41,29 +49,6 @@ export function minMaxNorm(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return 0.5;
   if (max <= min) return 0.5;
   return (value - min) / (max - min);
-}
-
-export function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 0) {
-    return (sorted[mid - 1]! + sorted[mid]!) / 2;
-  }
-  return sorted[mid]!;
-}
-
-export function meanOfKeys(
-  leaderboardScores: Record<string, number>,
-  keys: readonly string[],
-): number | null {
-  const vals: number[] = [];
-  for (const key of keys) {
-    const v = leaderboardScores[key];
-    if (typeof v === "number" && Number.isFinite(v)) vals.push(v);
-  }
-  if (vals.length === 0) return null;
-  return vals.reduce((sum, v) => sum + v, 0) / vals.length;
 }
 
 export function subjectMatchesCategory(
@@ -139,7 +124,9 @@ export function validateScoringProfile(
 }
 
 interface RawFactors {
-  bench: number | null;
+  /** Category benchmark values by key (only keys the model has). */
+  bench: Record<string, number>;
+  /** Combined price per 1K tokens; 0 = free, null = unknown. */
   cost: number | null;
   context: number | null;
   perf: number | null;
@@ -151,96 +138,175 @@ function categoryBenchKeys(
   category: ScoringCategoryDef,
 ): readonly string[] {
   const override = profile.categoryLeaderboardScoreKeys[category.id];
-  if (override && override.length > 0) return override;
-  return category.leaderboardScoreKeys;
+  const keys = override && override.length > 0 ? override : category.leaderboardScoreKeys;
+  // Saved profiles may still list the composite index; it is already the perf factor.
+  return keys.filter((key) => key !== PERF_LEADERBOARD_KEY);
 }
 
 function rawFactorsFor(
   subject: ScoringSubject,
-  category: ScoringCategoryDef,
+  benchKeys: readonly string[],
   profile: ModelScoringProfile,
   now: Date,
 ): RawFactors {
+  const bench: Record<string, number> = {};
+  for (const key of benchKeys) {
+    const v = subject.leaderboardScores[key];
+    if (typeof v === "number" && Number.isFinite(v)) bench[key] = v;
+  }
   return {
-    bench: meanOfKeys(subject.leaderboardScores, categoryBenchKeys(profile, category)),
+    bench,
     cost: subject.costPer1k,
     context: subject.contextWindow,
     perf: subject.generalPerformance,
-    recency: recencyNorm(
-      subject.releasedAt,
-      now,
-      profile.recencyHalfLifeDays,
-    ),
+    recency: recencyNorm(subject.releasedAt, now, profile.recencyHalfLifeDays),
   };
 }
 
-function fillWithMedian(
-  values: Array<number | null>,
-): { filled: number[]; usedMedian: boolean } {
-  const present = values.filter(
-    (v): v is number => v != null && Number.isFinite(v),
-  );
-  const med = median(present);
-  const filled = values.map((v) => {
-    if (v != null && Number.isFinite(v)) return v;
-    return med ?? 0.5;
-  });
-  return { filled, usedMedian: med != null };
+/** Value at quantile `q` (0–1) of a sorted array, linear interpolation. */
+export function quantile(sorted: number[], q: number): number {
+  if (sorted.length === 0) return Number.NaN;
+  const pos = (sorted.length - 1) * Math.min(1, Math.max(0, q));
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (pos - lo);
 }
 
-function normalizeColumn(values: number[]): number[] {
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  return values.map((v) => minMaxNorm(v, min, max));
+/**
+ * Mid-rank percentile of each present value among the present values (0–1).
+ * Scale-free, so benchmarks on 0–1 and 0–100 scales average correctly. Ties
+ * share a percentile; a single value is 0.5. Missing values stay null.
+ */
+export function percentileRanks(values: Array<number | null>): Array<number | null> {
+  const present = values
+    .filter((v): v is number => v != null && Number.isFinite(v))
+    .sort((a, b) => a - b);
+  const n = present.length;
+  return values.map((v) => {
+    if (v == null || !Number.isFinite(v)) return null;
+    if (n === 1) return 0.5;
+    let less = 0;
+    let equal = 0;
+    for (const p of present) {
+      if (p < v) less += 1;
+      else if (p === v) equal += 1;
+    }
+    return (less + (equal - 1) / 2) / (n - 1);
+  });
+}
+
+/**
+ * Log-scale, clip to the 5th–95th percentile, then min-max to 0–1. Missing
+ * values take the cohort median (price and context say nothing about quality,
+ * so neutral is right). `zeroIsBest` maps 0 (a free model) to the low end.
+ */
+export function robustScale(
+  values: Array<number | null>,
+  options: { zeroIsBest?: boolean } = {},
+): number[] {
+  const logs = values.map((v) => {
+    if (v == null || !Number.isFinite(v) || v < 0) return null;
+    if (v === 0) return options.zeroIsBest ? Number.NEGATIVE_INFINITY : null;
+    return Math.log10(v);
+  });
+  const positive = logs
+    .filter((v): v is number => v != null && Number.isFinite(v))
+    .sort((a, b) => a - b);
+  if (positive.length === 0) {
+    return logs.map((v) => (v === Number.NEGATIVE_INFINITY ? 0 : 0.5));
+  }
+  const lo = quantile(positive, ROBUST_CLIP_LOW);
+  const hi = quantile(positive, ROBUST_CLIP_HIGH);
+  const med = quantile(positive, 0.5);
+  return logs.map((v) => {
+    if (v === Number.NEGATIVE_INFINITY) return 0;
+    const x = v == null ? med : Math.min(hi, Math.max(lo, v));
+    return minMaxNorm(x, lo, hi);
+  });
+}
+
+/**
+ * Score points from Quick Compare winners: win lift over chance, shrunk toward
+ * neutral by `EVIDENCE_PRIOR`, mapped to ±`EVIDENCE_MAX_POINTS`.
+ */
+export function evidencePoints(evidence: ModelEvidence | undefined): number {
+  if (!evidence || evidence.compares <= 0) return 0;
+  const lift = (evidence.wins + EVIDENCE_PRIOR) / (evidence.expected + EVIDENCE_PRIOR);
+  const signal = (lift - 1) / (lift + 1);
+  return Math.round(EVIDENCE_MAX_POINTS * signal * 100) / 100;
 }
 
 function weightedComputed(
   norms: ScoringBreakdown,
   weights: ScoringWeights,
 ): number {
-  const score =
+  const base =
     100 *
     (weights.leaderboardScores * norms.bench +
       weights.cost * (1 - norms.cost) +
       weights.contextWindow * norms.context +
       weights.generalPerformance * norms.perf +
       weights.recency * norms.recency);
+  const score = Math.min(100, Math.max(0, base + (norms.evidence ?? 0)));
   return Math.round(score * 100) / 100;
 }
 
 function emptyBreakdown(): ScoringBreakdown {
-  return { bench: 0.5, cost: 0.5, context: 0.5, perf: 0.5, recency: 0.5 };
+  return {
+    bench: MISSING_QUALITY_PRIOR,
+    cost: 0.5,
+    context: 0.5,
+    perf: MISSING_QUALITY_PRIOR,
+    recency: 0.5,
+    coverage: 0,
+    evidence: 0,
+  };
 }
+
+const round4 = (v: number) => Math.round(v * 10_000) / 10_000;
 
 export function scoreCategoryCohort(
   subjects: ScoringSubject[],
   category: ScoringCategoryDef,
   profile: ModelScoringProfile,
   now: Date = new Date(),
+  evidence: ScoringEvidence = {},
 ): ScoredModel[] {
   const members = subjects.filter((s) => subjectMatchesCategory(s, category));
   if (members.length === 0) return [];
 
-  const raw = members.map((s) => rawFactorsFor(s, category, profile, now));
-  const bench = fillWithMedian(raw.map((r) => r.bench));
-  const cost = fillWithMedian(raw.map((r) => r.cost));
-  const context = fillWithMedian(raw.map((r) => r.context));
-  const perf = fillWithMedian(raw.map((r) => r.perf));
-  const recency = raw.map((r) => r.recency);
+  const benchKeys = categoryBenchKeys(profile, category);
+  const raw = members.map((s) => rawFactorsFor(s, benchKeys, profile, now));
 
-  const benchN = normalizeColumn(bench.filled);
-  const costN = normalizeColumn(cost.filled);
-  const contextN = normalizeColumn(context.filled);
-  const perfN = normalizeColumn(perf.filled);
-  const recencyN = normalizeColumn(recency);
+  // Bench: percentile per key, then the mean of the keys each model has.
+  const perKey = benchKeys.map((key) =>
+    percentileRanks(raw.map((r) => r.bench[key] ?? null)),
+  );
+  const bench = members.map((_, i) => {
+    const ranks = perKey
+      .map((col) => col[i])
+      .filter((v): v is number => v != null);
+    return ranks.length > 0 ? ranks.reduce((a, b) => a + b, 0) / ranks.length : null;
+  });
+  const perf = percentileRanks(raw.map((r) => r.perf));
+  const cost = robustScale(raw.map((r) => r.cost), { zeroIsBest: true });
+  const context = robustScale(raw.map((r) => r.context));
+  const categoryEvidence = evidence[category.id] ?? {};
 
   const scored: ScoredModel[] = members.map((subject, i) => {
+    const qualityFactors = benchKeys.length > 0 ? [bench[i], perf[i]] : [perf[i]];
+    const present = qualityFactors.filter((v) => v != null).length;
+    // When one quality factor is missing, the other stands in for it, so the
+    // quality share of the weight is measured by whatever data the model has.
+    // With neither, both take the lower-quartile prior.
     const breakdown: ScoringBreakdown = {
-      bench: benchN[i]!,
-      cost: costN[i]!,
-      context: contextN[i]!,
-      perf: perfN[i]!,
-      recency: recencyN[i]!,
+      bench: round4(bench[i] ?? perf[i] ?? MISSING_QUALITY_PRIOR),
+      cost: round4(cost[i]!),
+      context: round4(context[i]!),
+      perf: round4(perf[i] ?? bench[i] ?? MISSING_QUALITY_PRIOR),
+      recency: round4(raw[i]!.recency),
+      coverage: round4(present / qualityFactors.length),
+      evidence: evidencePoints(categoryEvidence[subject.inferenceId]),
     };
     const computedScore = weightedComputed(breakdown, profile.weights);
     const boost = clampManualBoost(subject.manualBoost);
@@ -286,11 +352,12 @@ export function scoreAllCategories(
   subjects: ScoringSubject[],
   profile: ModelScoringProfile,
   now: Date = new Date(),
+  evidence: ScoringEvidence = {},
 ): ScoredModel[] {
   const byId = new Map<string, ScoredModel>();
 
   for (const category of SCORING_CATEGORIES) {
-    const cohort = scoreCategoryCohort(subjects, category, profile, now);
+    const cohort = scoreCategoryCohort(subjects, category, profile, now, evidence);
     for (const row of cohort) {
       const existing = byId.get(row.subject.inferenceId);
       if (!existing) {
@@ -311,7 +378,7 @@ export function scoreAllCategories(
     }
   }
 
-  // Subjects that matched no category still get a neutral overall score + boost.
+  // Subjects that matched no category get the no-data score + boost.
   for (const subject of subjects) {
     if (byId.has(subject.inferenceId)) continue;
     const boost = clampManualBoost(subject.manualBoost);
@@ -367,14 +434,19 @@ export function rankTopNForCategory(
   subjects: ScoringSubject[],
   categoryId: string,
   profile: ModelScoringProfile,
-  options?: { providerSlugs?: string[]; topN?: number; now?: Date },
+  options?: {
+    providerSlugs?: string[];
+    topN?: number;
+    now?: Date;
+    evidence?: ScoringEvidence;
+  },
 ): { models: ScoredModel[]; totalMatching: number } {
   const category = scoringCategoryById(categoryId);
   if (!category) {
     throw new ScoringProfileValidationError(`Unknown category "${categoryId}"`);
   }
   const now = options?.now ?? new Date();
-  const all = scoreAllCategories(subjects, profile, now);
+  const all = scoreAllCategories(subjects, profile, now, options?.evidence);
   const filtered = selectTopN(
     all,
     categoryId,

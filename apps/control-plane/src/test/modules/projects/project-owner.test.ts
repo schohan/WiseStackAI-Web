@@ -7,6 +7,8 @@ import {
   ProjectOwnerError,
   projectOwnership,
 } from "../../../lib/modules/projects/project-owner.js";
+import { findAccessibleProject } from "../../../lib/modules/projects/project-access.js";
+import { ProjectRepository } from "../../../lib/modules/projects/project.repository.js";
 import { MembershipService } from "../../../lib/modules/membership/membership.service.js";
 import { approversFor, uniqueIds, projectOwnerFor } from "../../../lib/modules/notification/notification-recipients.js";
 import { NotificationService } from "../../../lib/modules/notification/notification.service.js";
@@ -102,6 +104,29 @@ describe("project ownership", () => {
     // The new owner hears about it, unless they made the change themselves.
     const told = await db.collection("notifications").find({ eventType: "project.owner_changed" }).toArray();
     expect(told.map((n) => n.userId.toString()).sort()).toEqual([people.creator, people.teamMate].map(String).sort());
+  });
+
+  it("tells each viewer whether they may transfer", async () => {
+    const db = getTestDb();
+    expect((await projectOwnership(db, orgId, projectId, people.creator)).canTransfer).toBe(true);
+    expect((await projectOwnership(db, orgId, projectId, people.admin)).canTransfer).toBe(true);
+    expect((await projectOwnership(db, orgId, projectId, people.teamMate)).canTransfer).toBe(false);
+    expect((await projectOwnership(db, orgId, projectId)).canTransfer).toBe(false);
+  });
+
+  it("gives a private project to its new owner and takes it from the creator", async () => {
+    const db = getTestDb();
+    await db.collection("projects").updateOne({ _id: projectId }, { $set: { visibility: "private" } });
+    await transferProjectOwner(db, orgId, projectId, people.teamMate, { actorId: people.creator, headers });
+
+    expect(await findAccessibleProject(db, orgId, people.teamMate, projectId)).not.toBeNull();
+    expect(await findAccessibleProject(db, orgId, people.creator, projectId)).toBeNull();
+
+    const repo = new ProjectRepository(db, orgId);
+    const visible = async (userId: ObjectId) =>
+      (await repo.findAccessible(teamA, { userId })).map((project) => project._id.toString());
+    expect(await visible(people.teamMate)).toContain(projectId.toString());
+    expect(await visible(people.creator)).not.toContain(projectId.toString());
   });
 
   it("refuses an owner who can't see the project", async () => {

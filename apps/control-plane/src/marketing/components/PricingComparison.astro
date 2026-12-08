@@ -6,7 +6,6 @@ import {
   getPlanTierConfig,
 } from "../../lib/features/billing/workflows/accounts/plan-config";
 import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
-import { DEFAULT_FEATURE_FLAGS, type FeatureFlagKey } from "../../lib/modules/system-config/system-config.schema";
 import type { OrganizationPlan } from "../../lib/modules/organization/organization.schema";
 
 type CellValue = boolean | string;
@@ -32,21 +31,20 @@ const categories: { category: string; rows: FeatureRow[] }[] = [
     ],
   },
   {
-    category: "Default plan access",
+    category: "Included on every plan",
     rows: [
-      planFeature("Model registry", "enableModelRegistry"),
-      planFeature("Cost planning", "enableTcoDashboard"),
-      planFeature("Cost guardrails", "enableCostGuardrails"),
-      planFeature("Compliance policies and dashboard", "enableComplianceDashboard"),
-      planFeature("Governance reports", "enableEnterpriseReports"),
-      planFeature("REST API and MCP", "enableApiAccess"),
-      planFeature("Webhooks", "enableWebhooks"),
+      included("Projects, prompts and golden datasets"),
+      included("Quick Compare and benchmarks"),
+      included("Model registry, collections and catalog compare"),
+      included("Cost planning and cost guardrails"),
+      included("Compliance policies, dashboard and reports"),
+      included("REST API, MCP and webhooks"),
     ],
   },
 ];
 
-function planFeature(name: string, flag: FeatureFlagKey): FeatureRow {
-  return { name, value: (plan) => DEFAULT_FEATURE_FLAGS[plan][flag] };
+function included(name: string): FeatureRow {
+  return { name, value: () => true };
 }
 ---
 
@@ -117,6 +115,7 @@ function planFeature(name: string, flag: FeatureFlagKey): FeatureRow {
 </div>
 
 <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">
-  Quick Compare, evaluation runs, and drift monitoring are enabled per organization.
-  Usage charges depend on the operation and its settings.
+  Every plan includes every feature. Plans differ by project limits and included credits.
+  Quick Compares, benchmarks and dataset synthesis use credits; when credits run out, buy more
+  or upgrade. Drift monitoring is rolling out per organization.
 </p>

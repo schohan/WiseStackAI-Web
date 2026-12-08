@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { projectOwnerId } from "../../../../../../lib/modules/projects/project-owner";
 import { ObjectId } from "mongodb";
 import { requirePermission } from "../../../../../../lib/middleware";
 import { ProjectService } from "../../../../../../lib/modules/projects/project.service";
@@ -27,8 +28,8 @@ async function resolveProject(context: APIContext) {
   const projectOid = new ObjectId(projectId);
   const service = new ProjectService(auth.db, auth.orgId);
   const project = await service.getProject(projectOid);
-  const isCreator = project?.createdBy.equals(auth.actor.userId) ?? false;
-  if (!project || (project.visibility === "private" && !isCreator)) {
+  const isOwner = project ? projectOwnerId(project).equals(auth.actor.userId) : false;
+  if (!project || (project.visibility === "private" && !isOwner)) {
     return jsonResponse({ error: "Project not found", code: "PROJECT_NOT_FOUND" }, 404);
   }
   return { auth, projectOid, service };

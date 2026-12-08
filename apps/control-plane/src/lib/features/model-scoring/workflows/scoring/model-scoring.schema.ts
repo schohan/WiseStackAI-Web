@@ -25,7 +25,11 @@ export interface ScoringCategoryDef {
   label: string;
   /** Capability labels (OR). A model matches if it has any of these. */
   capabilities: readonly string[];
-  /** Preferred benchmark keys for this category. */
+  /**
+   * Benchmark keys for this category. Each key is percentile-ranked within the
+   * cohort before averaging. Never list `PERF_LEADERBOARD_KEY` here: it is the
+   * general performance factor, and the formula drops it from bench keys.
+   */
   leaderboardScoreKeys: readonly string[];
 }
 
@@ -34,22 +38,18 @@ export const SCORING_CATEGORIES: readonly ScoringCategoryDef[] = [
     id: "text-generation",
     label: "Text generation",
     capabilities: ["Text-to-text", "Chat"],
-    leaderboardScoreKeys: [
-      "artificialAnalysisIntelligenceIndex",
-      "mmluPro",
-      "gpqa",
-      "ifBench",
-    ],
+    leaderboardScoreKeys: ["mmluPro", "gpqa", "ifBench", "hle"],
   },
   {
     id: "reasoning",
     label: "Reasoning",
     capabilities: ["Reasoning"],
     leaderboardScoreKeys: [
-      "artificialAnalysisIntelligenceIndex",
       "gpqa",
       "hle",
       "mmluPro",
+      "aime25",
+      "artificialAnalysisMathIndex",
     ],
   },
   {
@@ -61,13 +61,14 @@ export const SCORING_CATEGORIES: readonly ScoringCategoryDef[] = [
       "humanEval",
       "sciCode",
       "terminalBenchHard",
+      "artificialAnalysisCodingIndex",
     ],
   },
   {
     id: "structured-outputs",
     label: "Structured outputs",
     capabilities: ["Structured outputs"],
-    leaderboardScoreKeys: ["ifBench", "artificialAnalysisIntelligenceIndex"],
+    leaderboardScoreKeys: ["ifBench"],
   },
   {
     id: "embedding",
@@ -85,7 +86,7 @@ export const SCORING_CATEGORIES: readonly ScoringCategoryDef[] = [
     id: "tools",
     label: "Function calling / Tools",
     capabilities: ["Function calling / Tools"],
-    leaderboardScoreKeys: ["tau2", "terminalBenchHard"],
+    leaderboardScoreKeys: ["tau2", "terminalBenchHard", "artificialAnalysisAgenticIndex"],
   },
   {
     id: "vision",
@@ -135,6 +136,25 @@ export type ScoringCategoryId = (typeof SCORING_CATEGORIES)[number]["id"];
 
 export const UNKNOWN_RELEASE_RECENCY = 0.3;
 
+/** Composite index used as the general performance factor (counted once). */
+export const PERF_LEADERBOARD_KEY = "artificialAnalysisIntelligenceIndex";
+
+/**
+ * Percentile given to a missing quality factor (bench or general performance).
+ * Unproven models count as lower quartile, not average, so a model with no
+ * benchmark data does not outrank measured models on price alone.
+ */
+export const MISSING_QUALITY_PRIOR = 0.25;
+
+/** Price and context are clipped to these cohort percentiles before scaling. */
+export const ROBUST_CLIP_LOW = 0.05;
+export const ROBUST_CLIP_HIGH = 0.95;
+
+/** Largest adjustment (score points, either way) from WiseStack Quick Compare winners. */
+export const EVIDENCE_MAX_POINTS = 10;
+/** Pseudo-count that shrinks win lift toward neutral when there are few compares. */
+export const EVIDENCE_PRIOR = 2;
+
 export interface ModelScoringProfile {
   version: number;
   topN: number;
@@ -160,7 +180,24 @@ export interface ScoringBreakdown {
   context: number;
   perf: number;
   recency: number;
+  /** Share of quality factors (bench, perf) backed by real data, 0–1. Missing on scores computed before v2. */
+  coverage?: number;
+  /** Points added (or removed) from Quick Compare winners. Missing on scores computed before v2. */
+  evidence?: number;
 }
+
+/** Quick Compare results for one model in one category. */
+export interface ModelEvidence {
+  /** Times the model was picked as the winner. */
+  wins: number;
+  /** Wins expected by chance: sum of 1 / candidates over decided compares it was in. */
+  expected: number;
+  /** Decided compares the model was in. */
+  compares: number;
+}
+
+/** Category id → inference id → evidence. */
+export type ScoringEvidence = Record<string, Record<string, ModelEvidence>>;
 
 export interface CategoryScore {
   computed: number;
@@ -189,7 +226,7 @@ export interface ScoringSubject {
   capabilities: string[];
   /** Null when missing or zero. */
   contextWindow: number | null;
-  /** Combined input+output per 1K tokens. Null when missing or zero. */
+  /** Combined input+output per 1K tokens. 0 means free; null means unknown. */
   costPer1k: number | null;
   leaderboardScores: Record<string, number>;
   generalPerformance: number | null;
@@ -224,6 +261,7 @@ export const SCORING_LIST_SORT_ORDERS = {
   providerSlug: "asc",
   categoryRank: "asc",
   computedScore: "desc",
+  coverage: "desc",
   manualBoost: "desc",
   finalScore: "desc",
   costPer1k: "asc",

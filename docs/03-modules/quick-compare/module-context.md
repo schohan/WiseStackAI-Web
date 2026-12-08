@@ -21,7 +21,7 @@ Phase C ships **OpenRouter chat** inference via the Execution Plane when `FEATUR
 | GET | `/api/admin/ops/quick-compare-jobs` | superadmin | Cross-tenant list |
 | GET/POST | `/api/admin/ops/quick-compare-jobs/:id` | superadmin | Detail; `?action=cancel` |
 
-All tenant routes return 403 `FEATURE_DISABLED` when `enableQuickCompare` is off. Submit returns 402 `INSUFFICIENT_CREDITS` when the org cannot pay.
+`enableQuickCompare` is on for every plan by default. All tenant routes return 403 `FEATURE_DISABLED` only when a superadmin turns it off. Submit returns 402 `INSUFFICIENT_CREDITS` when the org cannot pay.
 
 ## Collections
 

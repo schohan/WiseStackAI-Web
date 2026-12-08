@@ -44,7 +44,7 @@
 
 	const REASON_LABEL: Record<string, string> = {
 		benchmark_run: "Benchmark",
-		quick_compare: "Model match",
+		quick_compare: "Quick Compare",
 		quick_prompt: "Prompt test",
 		golden_synthesis: "Golden synthesis",
 	};
@@ -156,7 +156,7 @@
 		{/if}
 	{:else}
 		<p class="text-sm text-slate-500 dark:text-slate-400">
-			History is partial. Benchmark dollars already stored are included. Model match and prompt
+			History is partial. Benchmark dollars already stored are included. Quick Compare and prompt
 			charges start from new runs. A tenant credit refund does not change these amounts.
 		</p>
 		{#if providers.length === 0}

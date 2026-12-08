@@ -168,7 +168,7 @@
 		{#if project?.owner}
 			<p class="mb-3 text-sm text-slate-600 dark:text-slate-300">
 				Owner: <span class="font-medium text-slate-900 dark:text-white">{project.owner.name ?? project.owner.email}</span>
-				· <a class="link" href={FIND_ROUTES.projectSettings(projectId)}>Transfer</a>
+				· <a class="link" href={`${FIND_ROUTES.projectSettings(projectId)}#owner`}>Manage owner</a>
 			</p>
 		{/if}
 		{#if showChecklist}

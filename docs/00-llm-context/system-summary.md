@@ -10,7 +10,7 @@ WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 
 **Core workflow:** Create a project → Browse/compare the live catalog (and optional **collections**) → Get ranked matches from **model scoring** → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run benchmark → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
-**Catalog vs benchmark vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Benchmarks** are dataset-backed, metric-scored project runs. **Quick Compare** are a prompt-and-context bake-off against the top N scored models in a category (project **Shortlist** stage, `/app/projects/:id/shortlist`). Phase C ships OpenRouter chat on the Execution Plane (`POST /quick-compare/run`); mock remains the default and the test path. Gated by `enableQuickCompare` + `quickCompare.read` / `quickCompare.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY` on the EP process. **Prompts** (UC-1.14) belong to one project (`/app/projects/:id/prompt`) and are reused in Try this model, Quick Compare and pinned benchmark runs. Spec: `docs/03-modules/prompts/module-context.md`.
+**Catalog vs benchmark vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Benchmarks** are dataset-backed, metric-scored project runs. **Quick Compare** are a prompt-and-context bake-off against the top N scored models in a category (project **Shortlist** stage, `/app/projects/:id/shortlist`). Phase C ships OpenRouter chat on the Execution Plane (`POST /quick-compare/run`); mock remains the default and the test path. Gated by `enableQuickCompare` (on for every plan) + `quickCompare.read` / `quickCompare.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY` on the EP process. **Prompts** (UC-1.14) belong to one project (`/app/projects/:id/prompt`) and are reused in Try this model, Quick Compare and pinned benchmark runs. Spec: `docs/03-modules/prompts/module-context.md`.
 
 ---
 
@@ -124,6 +124,8 @@ Marketing pages import only from `apps/control-plane/src/marketing/` and `apps/c
 ---
 
 ## Release Tiers
+
+These are build milestones, not plan gates. Every customer plan includes every shipped feature; plans differ by limits and included credits, and credits gate paid runs. Drift monitoring is the one feature still rolled out per tenant.
 
 | Tier | Name | What it unlocks |
 | --- | --- | --- |

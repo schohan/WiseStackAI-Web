@@ -62,7 +62,7 @@ export const FEATURE_FLAG_KEYS = [
 
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
 
-/** Plan flags follow the subscription. Release flags stay off until a superadmin opens them. */
+/** Plan flags are on for every plan by default. Release flags stay off until a superadmin opens them. */
 export type FeatureFlagKind = "plan" | "release";
 
 export type FeatureReleaseMode = "off" | "selected" | "all";
@@ -78,10 +78,12 @@ export interface FeatureFlagDefinition {
   kind: FeatureFlagKind;
 }
 
-/** Canary features. New product features belong here unless they are a plan entitlement. */
+/**
+ * Canary features, off for every tenant until a superadmin opens them.
+ * Drift monitoring is the only one: its scanner is not finished.
+ * Everything else is on for every plan; credits gate paid actions.
+ */
 export const RELEASE_FEATURE_FLAG_KEYS = [
-  "enableQuickCompare",
-  "enableCustomBenchmark",
   "enableDriftMonitoring",
 ] as const satisfies readonly FeatureFlagKey[];
 

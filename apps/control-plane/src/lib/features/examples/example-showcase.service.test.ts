@@ -21,7 +21,7 @@ import { QUICK_COMPARES_COLLECTION } from "../quick-compare/workflows/quick-comp
 import { STAGED_MODELS_COLLECTION } from "../model-registry/workflows/catalog/model-registry.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../modules/organization/organization.schema";
 import { SYSTEM_CONFIG_COLLECTION } from "../../modules/system-config/system-config.schema";
-import { ExampleShowcaseService } from "./example-showcase.service";
+import { EXAMPLE_AUTO_RETRY_MS, ExampleShowcaseService, autoFillExamples } from "./example-showcase.service";
 import {
   EXAMPLE_SHOWCASES_COLLECTION,
   ExampleInFlightError,
@@ -106,6 +106,56 @@ describe("example showcase cache", () => {
     const cards = await service.generate(actor());
     expect(cards.length).toBeGreaterThan(0);
     expect(await db.collection(EXAMPLE_SHOWCASES_COLLECTION).countDocuments()).toBeGreaterThan(0);
+  });
+
+  it("fills examples automatically only once a superadmin exists, and retries failures after the back-off", async () => {
+    process.env.MOCK_DEFAULT_SCENARIO = "success";
+    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.FEATURE_OPENROUTER_QUICK_COMPARE;
+    expect(await autoFillExamples(db)).toMatchObject({ started: [], skipped: "no_superadmin" });
+
+    const roleId = new ObjectId();
+    await db.collection("roles").insertOne({ _id: roleId, name: "superadmin" });
+    await db.collection("memberships").insertOne({ userId: new ObjectId(), organizationId: null, teamId: null, roleId });
+    const first = await autoFillExamples(db);
+    expect(first.started.length).toBeGreaterThan(0);
+
+    // Whatever finished as failed stays put until the back-off passes.
+    const examples = db.collection(EXAMPLE_SHOWCASES_COLLECTION);
+    await examples.updateMany({}, { $set: { status: "failed", error: "boom", updatedAt: new Date() } });
+    await examples.updateMany({}, { $unset: { sourceRunId: "" } });
+    expect((await autoFillExamples(db)).started).toEqual([]);
+    const later = new Date(Date.now() + EXAMPLE_AUTO_RETRY_MS + 1000);
+    expect((await autoFillExamples(db, later)).started.length).toBe(first.started.length);
+  });
+
+  it("regenerates a completed example on request and refuses one that is running", async () => {
+    process.env.MOCK_DEFAULT_SCENARIO = "success";
+    const base = {
+      kind: "benchmark",
+      title: "Legal Summarization",
+      description: "Summarize.",
+      organizationId: new ObjectId(),
+      createdBy: new ObjectId(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await db.collection(EXAMPLE_SHOWCASES_COLLECTION).insertMany([
+      { ...base, key: "benchmark:LEGAL_SUMMARIZATION", scenarioId: "LEGAL_SUMMARIZATION", status: "completed", snapshot: { results: [] } },
+      { ...base, key: "benchmark:DOC_QA", scenarioId: "DOC_QA", status: "running" },
+    ]);
+    const service = new ExampleShowcaseService(db);
+
+    await expect(service.generate(actor(), { keys: ["benchmark:DOC_QA"] })).rejects.toBeInstanceOf(ExampleInFlightError);
+    await service.generate(actor(), { keys: ["benchmark:LEGAL_SUMMARIZATION"] });
+    const legal = await db.collection(EXAMPLE_SHOWCASES_COLLECTION).findOne({ key: "benchmark:LEGAL_SUMMARIZATION" });
+    expect(legal?.snapshot).toBeUndefined();
+    // Only the requested example was touched.
+    expect(await db.collection(EXAMPLE_SHOWCASES_COLLECTION).countDocuments()).toBe(2);
+
+    const reviewed = await service.inspect("benchmark", "LEGAL_SUMMARIZATION");
+    expect(reviewed.key).toBe("benchmark:LEGAL_SUMMARIZATION");
+    expect((await service.inspect("model-match", "IMAGE_GENERATION")).status).toBe("missing");
   });
 
   it("refuses to clear while a job is running", async () => {

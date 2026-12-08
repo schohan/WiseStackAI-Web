@@ -152,7 +152,8 @@
 
 <div class="space-y-4">
 	<p class="text-sm text-slate-600 dark:text-slate-400">
-		Release features start off for every tenant. Choose selected tenants for a canary, or all tenants
+		Every feature is on for every plan by default; credits gate paid actions. Release features
+		(today only drift monitoring) start off for every tenant. Choose selected tenants for a canary, or all tenants
 		when the feature is ready. Saving a selected list turns the feature on for those tenants and
 		clears an older force-off. A force set afterward on the tenant page still applies.
 	</p>
@@ -262,7 +263,7 @@
 					{:else if feature.mode === "all"}
 						<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">On for every tenant, on any plan.</p>
 					{:else if feature.mode === "inherit"}
-						<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">Follows each tenant’s plan.</p>
+						<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">Follows each tenant’s plan (on by default).</p>
 					{:else}
 						<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">Off for every tenant.</p>
 					{/if}

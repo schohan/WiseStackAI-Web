@@ -158,76 +158,40 @@ export interface UpdateOrganizationInput {
 }
 
 // ── Default feature flags per tier (from SYS-9) ─────────────────────
+// Every plan gets every product feature. Plans differ by limits and included
+// credits; an action that costs credits is refused when the balance is short,
+// and any user can buy credits or upgrade. Drift monitoring is the one
+// exception: it is a release flag that stays off until a superadmin opens it.
 
-const BASE_FLAGS: Record<string, boolean> = {
+const ALL_FEATURES_ON: Record<string, boolean> = {
   enableModelRegistry: true,
   enablePresets: true,
   enableThreeTierRecommendations: true,
-  enableGoldenDatasets: false,
-  enableCustomBenchmark: false,
-  enableQuickCompare: false,
-  enableTcoDashboard: false,
-  enableCostGuardrails: false,
+  enableGoldenDatasets: true,
+  enableCustomBenchmark: true,
+  enableQuickCompare: true,
+  enableTcoDashboard: true,
+  enableCostGuardrails: true,
   enableDriftMonitoring: false,
-  enableCompliancePolicies: false,
-  enableComplianceDashboard: false,
-  enableAuditExport: false,
-  enableEnterpriseReports: false,
-  enableWebhooks: false,
-  enableSsoSaml: false,
-  enableCustomRoles: false,
-  enableApiAccess: false,
+  enableCompliancePolicies: true,
+  enableComplianceDashboard: true,
+  enableAuditExport: true,
+  enableEnterpriseReports: true,
+  enableWebhooks: true,
+  enableSsoSaml: true,
+  enableCustomRoles: true,
+  enableApiAccess: true,
 };
 
 export const DEFAULT_FEATURE_FLAGS: Record<
   OrganizationPlan,
   Record<string, boolean>
 > = {
-  free: { ...BASE_FLAGS },
-  starter: {
-    ...BASE_FLAGS,
-    enableGoldenDatasets: true,
-    enableCustomBenchmark: true,
-    enableQuickCompare: true,
-    enableApiAccess: true,
-    enableDriftMonitoring: true,
-  },
-  growth: {
-    ...BASE_FLAGS,
-    enableGoldenDatasets: true,
-    enableCustomBenchmark: true,
-    enableQuickCompare: true,
-    enableApiAccess: true,
-    enableDriftMonitoring: true,
-  },
-  business: {
-    ...BASE_FLAGS,
-    enableGoldenDatasets: true,
-    enableCustomBenchmark: true,
-    enableQuickCompare: true,
-    enableApiAccess: true,
-    enableTcoDashboard: true,
-    enableCostGuardrails: true,
-    enableDriftMonitoring: true,
-    enableWebhooks: true,
-  },
-  enterprise: {
-    ...BASE_FLAGS,
-    enableGoldenDatasets: true,
-    enableCustomBenchmark: true,
-    enableQuickCompare: true,
-    enableApiAccess: true,
-    enableTcoDashboard: true,
-    enableCostGuardrails: true,
-    enableDriftMonitoring: true,
-    enableCompliancePolicies: true,
-    enableComplianceDashboard: true,
-    enableAuditExport: true,
-    enableEnterpriseReports: true,
-    enableWebhooks: true,
-    enableSsoSaml: true,
-    enableCustomRoles: true,
-  },
+  free: { ...ALL_FEATURES_ON },
+  starter: { ...ALL_FEATURES_ON },
+  growth: { ...ALL_FEATURES_ON },
+  business: { ...ALL_FEATURES_ON },
+  enterprise: { ...ALL_FEATURES_ON },
 };
 
 // ── Default billing tier limits ──────────────────────────────────────

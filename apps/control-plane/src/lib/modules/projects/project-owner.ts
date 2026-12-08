@@ -30,6 +30,11 @@ export function projectOwnerId(project: Pick<ProjectDocument, "ownerId" | "creat
   return project.ownerId ?? project.createdBy;
 }
 
+/** Mongo filter for projects this user owns, with the same creator fallback as projectOwnerId. */
+export function ownedByFilter(userId: ObjectId): Record<string, unknown> {
+  return { $or: [{ ownerId: userId }, { ownerId: null, createdBy: userId }] };
+}
+
 const ACTIVE = { $or: [{ status: MEMBERSHIP_STATUS.active }, { status: { $exists: false } }] };
 
 async function activeMemberships(db: Db, orgId: ObjectId, userId: ObjectId): Promise<MembershipDocument[]> {
@@ -167,8 +172,10 @@ export async function projectOwnership(
   db: Db,
   orgId: ObjectId,
   projectId: ObjectId,
-): Promise<{ owner: OwnerProfile; candidates: OwnerProfile[] }> {
+  actorId?: ObjectId,
+): Promise<{ owner: OwnerProfile; candidates: OwnerProfile[]; canTransfer: boolean }> {
   const project = await findProject(db, orgId, projectId);
+  const actorCanTransfer = actorId ? await canTransfer(db, orgId, project, actorId) : false;
   const ownerId = projectOwnerId(project);
   const memberships = await db
     .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
@@ -188,6 +195,7 @@ export async function projectOwnership(
   };
   return {
     owner: profile(ownerId.toString()),
+    canTransfer: actorCanTransfer,
     candidates: eligible
       .filter((id) => id !== ownerId.toString())
       .map(profile)

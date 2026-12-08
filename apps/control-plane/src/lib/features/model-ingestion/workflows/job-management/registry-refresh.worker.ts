@@ -29,6 +29,7 @@ import {
   type RegistryRefreshStats,
 } from "./registry-refresh.schema";
 import { ModelScoringService } from "../../../model-scoring/workflows/scoring/model-scoring.service";
+import { autoFillExamples } from "../../../examples/example-showcase.service";
 import { scanWatchedApprovedModels } from "../../../drift/workflows/watch/drift-scanner";
 import { ProviderConnectionRepository } from "../source-management/provider-connection.repository";
 import type { ProviderConnectionDocument } from "../source-management/provider-connection.schema";
@@ -777,6 +778,12 @@ export async function executeRegistryRefreshJob(
       await scanWatchedApprovedModels(db, { trigger: "registry_refresh" });
     } catch (err) {
       console.error("[registry-refresh] drift scan failed:", err);
+    }
+    // Examples need scored models, which exist from here on. Fill any that are missing.
+    try {
+      await autoFillExamples(db);
+    } catch (err) {
+      console.error("[registry-refresh] example fill failed:", err);
     }
   } catch (err) {
     if (err instanceof JobCancelledError || (err instanceof Error && err.name === "AbortError")) {

@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { ownedByFilter } from "./project-owner";
 import {
   PROJECTS_COLLECTION,
   type ProjectDocument,
@@ -33,7 +34,7 @@ export class ProjectRepository {
     teamId?: ObjectId,
     options?: {
       excludeCreatedByUserIds?: ObjectId[];
-      /** When provided, private projects created by this user are included; other users' private projects are excluded. */
+      /** When provided, private projects owned by this user are included; other users' private projects are excluded. */
       userId?: ObjectId;
     },
   ): Promise<ProjectDocument[]> {
@@ -49,7 +50,7 @@ export class ProjectRepository {
       if (userId) {
         filter.$or = [
           { visibility: { $ne: "private" as ProjectVisibility } },
-          { visibility: "private" as ProjectVisibility, createdBy: userId },
+          { visibility: "private" as ProjectVisibility, ...ownedByFilter(userId) },
         ];
       } else {
         filter.visibility = { $ne: "private" };
@@ -59,8 +60,7 @@ export class ProjectRepository {
       const orConditions: Record<string, unknown>[] = [{ visibility: "org" }];
       if (userId) {
         orConditions.push(
-          { visibility: "private" as ProjectVisibility, createdBy: userId },
-          { createdBy: userId },
+          ownedByFilter(userId),
         );
       }
       filter.$or = orConditions;

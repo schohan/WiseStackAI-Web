@@ -65,20 +65,20 @@ Release flags are canaries: off for every plan until a superadmin opens them to 
 
 | Flag | Label | Kind | free | starter | growth | enterprise |
 | --- | --- | --- | --- | --- | --- | --- |
-| `enableQuickCompare` | Quick Compare | release | off | on | on | on |
-| `enableCustomBenchmark` | Benchmarks | release | off | on | on | on |
-| `enableDriftMonitoring` | Benchmark Drift Monitoring | release | off | on | on | on |
+| `enableDriftMonitoring` | Benchmark Drift Monitoring | release | off | off | off | off |
 | `enableModelRegistry` | Model Registry | plan | on | on | on | on |
 | `enablePresets` | Projects | plan | on | on | on | on |
-| `enableGoldenDatasets` | Golden Datasets | plan | off | on | on | on |
+| `enableGoldenDatasets` | Golden Datasets | plan | on | on | on | on |
+| `enableCustomBenchmark` | Benchmarks | plan | on | on | on | on |
+| `enableQuickCompare` | Quick Compare | plan | on | on | on | on |
 | `enableThreeTierRecommendations` | Three-tier Recommendations | plan | on | on | on | on |
-| `enableTcoDashboard` | Planning | plan | off | off | off | on |
-| `enableCostGuardrails` | Cost Guardrails | plan | off | off | off | on |
-| `enableCompliancePolicies` | Compliance Policies | plan | off | off | off | on |
-| `enableComplianceDashboard` | Compliance Dashboard | plan | off | off | off | on |
-| `enableAuditExport` | Audit Export | plan | off | off | off | on |
-| `enableEnterpriseReports` | Enterprise Reports | plan | off | off | off | on |
-| `enableWebhooks` | Webhooks | plan | off | off | off | on |
-| `enableSsoSaml` | SSO / SAML | plan | off | off | off | on |
-| `enableCustomRoles` | Custom Roles | plan | off | off | off | on |
-| `enableApiAccess` | API Access | plan | off | on | on | on |
+| `enableTcoDashboard` | Planning | plan | on | on | on | on |
+| `enableCostGuardrails` | Cost Guardrails | plan | on | on | on | on |
+| `enableCompliancePolicies` | Compliance Policies | plan | on | on | on | on |
+| `enableComplianceDashboard` | Compliance Dashboard | plan | on | on | on | on |
+| `enableAuditExport` | Audit Export | plan | on | on | on | on |
+| `enableEnterpriseReports` | Enterprise Reports | plan | on | on | on | on |
+| `enableWebhooks` | Webhooks | plan | on | on | on | on |
+| `enableSsoSaml` | SSO / SAML | plan | on | on | on | on |
+| `enableCustomRoles` | Custom Roles | plan | on | on | on | on |
+| `enableApiAccess` | API Access | plan | on | on | on | on |

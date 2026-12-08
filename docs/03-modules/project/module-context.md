@@ -49,6 +49,7 @@ Manages projects. A project is the unit of work for one use case and owns its da
 ## Invariants
 
 - Project name must be unique within its team, or within the org when `teamId` is null.
+- **Ownership.** Every project has an owner (`ownerId`, falling back to `createdBy` for old projects; use `projectOwnerId()`). The owner, not the creator, can see a private project and can rename, archive or delete it (organization admins and superadmins can too). Transfer happens in **Settings → Owner** (`ProjectOwnerSection`; the overview's "Manage owner" link goes to `#owner`). The owner, an org admin, or an admin of the project's team can transfer to any active member who can see the project; `GET …/owner` returns `canTransfer` and the candidates, and the section explains when there is no one to transfer to. Each transfer writes `project.owner_transfer` to the audit log and notifies the new owner. When an owner leaves the org, their projects move to whoever removed them.
 - Projects are scoped to `organizationId`. `teamId` is null for org-level projects. Visibility is `private`, `team`, or `org`.
 - Projects support `status`: `active`, `archived` (set through PUT).
 - Datasets, synthesis jobs, and prompts require a `projectId` and follow that project's access. Benchmarks and runs reject a dataset or prompt from another project.

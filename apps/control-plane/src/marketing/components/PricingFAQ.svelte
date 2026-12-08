@@ -9,12 +9,12 @@
     {
       question: "Can I try WiseStackAI for free?",
       answer:
-        `Yes. Sign up without a credit card to browse the registry and create a project. Your organization starts with ${FREE_SEED_CREDITS.toLocaleString("en-US")} one-time credits.`,
+        `Yes. Sign up without a credit card to use every feature on one project. Your organization starts with ${FREE_SEED_CREDITS.toLocaleString("en-US")} one-time credits.`,
     },
     {
       question: "What are credits used for?",
       answer:
-        "Credit-metered operations include live prompt comparisons, evaluation runs, dataset synthesis, and functional drift checks. Check the estimate before starting a run.",
+        "Every plan includes every feature. Quick Compares, benchmarks, dataset synthesis and functional drift checks use credits. Check the estimate before starting a run.",
     },
     {
       question: "Do you charge per seat?",
@@ -24,7 +24,7 @@
     {
       question: "What happens when I run out of credits?",
       answer:
-        "You need a sufficient balance to start a credit-metered run. Check Billing for your balance and available credit packs.",
+        "A run that needs more credits than you have will not start. Any member who manages billing can buy a credit pack or upgrade the plan from Billing, then start the run again.",
     },
     {
       question: "How do I change my plan?",

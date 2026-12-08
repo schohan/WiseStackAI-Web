@@ -53,6 +53,10 @@ describe("migration 039", () => {
 				featureFlags: { enableCompliancePolicies: true },
 			},
 		]);
+		// Policies are on for every plan now; this org had them switched off, so its lists never applied.
+		await db.collection("systemConfig").insertOne({
+			key: "enableCompliancePolicies", value: false, valueType: "boolean", scope: "org", scopeId: free.toString(),
+		});
 		await db.collection("providers").insertOne({ _id: new ObjectId(), slug: "deep-seek", name: "DeepSeek", sourceKeys: { openrouter: "deepseek" } });
 		const policy = (organizationId: ObjectId, status: string, deniedProviders: string[]) => ({
 			_id: new ObjectId(),

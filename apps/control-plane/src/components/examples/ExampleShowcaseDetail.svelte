@@ -39,7 +39,10 @@
 		status: string;
 		error?: string;
 		setup?: {
+			categoryId?: string;
 			prompt?: string;
+			context?: string;
+			rowCount?: number;
 			metrics?: string[];
 			modelNames: string[];
 			modelIds?: string[];
@@ -60,9 +63,13 @@
 	interface Props {
 		kind: "benchmark" | "model-match";
 		scenarioId: string;
+		/** Where to load the example from. The admin review screen passes its own endpoint. */
+		endpoint?: string;
+		/** Admin review: show the setup and the run status, and use a smaller heading. */
+		review?: boolean;
 	}
 
-	let { kind, scenarioId }: Props = $props();
+	let { kind, scenarioId, endpoint, review = false }: Props = $props();
 
 	let example = $state<ExampleDetail | null>(null);
 	let error = $state<string | null>(null);
@@ -83,7 +90,7 @@
 	$effect(() => {
 		loading = true;
 		error = null;
-		void fetch(`/api/examples/${pathKind}/${scenarioId}`)
+		void fetch(endpoint ?? `/api/examples/${pathKind}/${scenarioId}`)
 			.then(async (res) => {
 				const body = (await res.json()) as { example?: ExampleDetail; error?: string };
 				if (!res.ok) {
@@ -116,8 +123,14 @@
 	<p class="text-sm text-red-600 dark:text-red-400">{error}</p>
 {:else if example}
 	<header class="mb-6">
-		<p class="text-xs font-medium uppercase tracking-wide text-slate-500">Example</p>
-		<h1 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{example.title}</h1>
+		<p class="text-xs font-medium uppercase tracking-wide text-slate-500">
+			{kind === "benchmark" ? "Example benchmark" : "Example Quick Compare"}
+		</p>
+		{#if review}
+			<h2 class="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{example.title}</h2>
+		{:else}
+			<h1 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{example.title}</h1>
+		{/if}
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{example.description}</p>
 		{#if example.setup?.runner === "mock"}
 			<p class="mt-2 text-sm text-slate-500">Sample output. No model was called.</p>
@@ -131,6 +144,31 @@
 			<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
 				Judge model: {example.snapshot?.judgeModelId ?? example.setup?.judgeModelId}
 			</p>
+		{/if}
+		{#if review}
+			<dl class="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+				<div><dt class="inline text-slate-500">Status:</dt> <dd class="inline text-slate-800 dark:text-slate-100">{example.status}</dd></div>
+				{#if example.setup?.categoryId}
+					<div><dt class="inline text-slate-500">Category:</dt> <dd class="inline text-slate-800 dark:text-slate-100">{example.setup.categoryId}</dd></div>
+				{/if}
+				{#if example.setup?.rowCount}
+					<div><dt class="inline text-slate-500">Rows:</dt> <dd class="inline text-slate-800 dark:text-slate-100">{example.setup.rowCount}</dd></div>
+				{/if}
+				{#if example.setup?.metrics?.length}
+					<div><dt class="inline text-slate-500">Metrics:</dt> <dd class="inline text-slate-800 dark:text-slate-100">{example.setup.metrics.join(", ")}</dd></div>
+				{/if}
+				{#if example.setup?.runner}
+					<div><dt class="inline text-slate-500">Runner:</dt> <dd class="inline text-slate-800 dark:text-slate-100">{example.setup.runner === "mock" ? "Mock (sample output)" : "Live models"}</dd></div>
+				{/if}
+			</dl>
+			{#if example.error}
+				<p class="mt-3 text-sm text-red-600 dark:text-red-400" role="alert">{example.error}</p>
+			{/if}
+			{#if example.status === "missing"}
+				<p class="mt-3 text-sm text-slate-500">Not generated yet. It is filled automatically after the next registry refresh, or press Regenerate.</p>
+			{:else if example.status === "queued" || example.status === "running"}
+				<p class="mt-3 text-sm text-slate-500">The run is in progress. Results appear here when it finishes.</p>
+			{/if}
 		{/if}
 	</header>
 
@@ -150,7 +188,14 @@
 		</section>
 	{/if}
 
-	{#if kind === "model-match" && example.setup?.prompt}
+	{#if kind === "model-match" && example.setup?.context}
+		<section class="mb-6">
+			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Context</h2>
+			<p class="mt-1 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{example.setup.context}</p>
+		</section>
+	{/if}
+
+	{#if (kind === "model-match" || review) && example.setup?.prompt}
 		<section class="mb-6">
 			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Prompt</h2>
 			<p class="mt-1 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{example.setup.prompt}</p>

@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   clampManualBoost,
   compareScoredModels,
-  median,
+  evidencePoints,
   minMaxNorm,
+  percentileRanks,
   rankTopNForCategory,
+  robustScale,
   recencyNorm,
   scoreCategoryCohort,
   validateScoringProfile,
 } from "./model-scoring.formula";
 import {
   DEFAULT_SCORING_PROFILE,
+  EVIDENCE_MAX_POINTS,
+  MISSING_QUALITY_PRIOR,
   SCORING_CATEGORIES,
   UNKNOWN_RELEASE_RECENCY,
   type ScoringSubject,
@@ -25,10 +29,10 @@ function subject(partial: Partial<ScoringSubject> & { inferenceId: string }): Sc
     providerLabel: partial.providerLabel ?? "acme",
     status: partial.status ?? "active",
     capabilities: partial.capabilities ?? ["Chat", "Text-to-text"],
-    contextWindow: partial.contextWindow ?? 128_000,
-    costPer1k: partial.costPer1k ?? 0.02,
+    contextWindow: "contextWindow" in partial ? (partial.contextWindow ?? null) : 128_000,
+    costPer1k: "costPer1k" in partial ? (partial.costPer1k ?? null) : 0.02,
     leaderboardScores: partial.leaderboardScores ?? { mmluPro: 70 },
-    generalPerformance: partial.generalPerformance ?? 70,
+    generalPerformance: "generalPerformance" in partial ? (partial.generalPerformance ?? null) : 70,
     releasedAt: partial.releasedAt ?? new Date("2024-01-01T00:00:00Z"),
     manualBoost: partial.manualBoost ?? 0,
   };
@@ -56,11 +60,20 @@ describe("scoring formula helpers", () => {
     expect(recencyNorm(halfLifeAgo, now, 180)).toBeCloseTo(0.5, 5);
   });
 
-  it("computes a median", () => {
-    expect(median([])).toBeNull();
-    expect(median([3])).toBe(3);
-    expect(median([1, 3, 2])).toBe(2);
-    expect(median([1, 2, 3, 4])).toBe(2.5);
+  it("ranks by mid-rank percentile and keeps missing values null", () => {
+    expect(percentileRanks([10, null, 30, 20])).toEqual([0, null, 1, 0.5]);
+    expect(percentileRanks([5, 5])).toEqual([0.5, 0.5]);
+    expect(percentileRanks([7])).toEqual([0.5]);
+  });
+
+  it("shrinks Quick Compare lift toward neutral with few compares", () => {
+    expect(evidencePoints(undefined)).toBe(0);
+    const one = evidencePoints({ wins: 1, expected: 1 / 3, compares: 1 });
+    const many = evidencePoints({ wins: 10, expected: 10 / 3, compares: 10 });
+    expect(one).toBeGreaterThan(0);
+    expect(many).toBeGreaterThan(one);
+    expect(many).toBeLessThan(EVIDENCE_MAX_POINTS);
+    expect(evidencePoints({ wins: 0, expected: 5, compares: 15 })).toBeLessThan(0);
   });
 
   it("clamps manual boost to 0–100", () => {
@@ -157,22 +170,122 @@ describe("category ranking", () => {
     expect(ttsRanked.map((r) => r.subject.inferenceId)).toEqual(["acme/tts"]);
   });
 
-  it("fills missing benchmarks with the cohort median instead of dumping the model", () => {
-    const complete = subject({
-      inferenceId: "acme/complete",
-      leaderboardScores: { mmluPro: 80, gpqa: 80, ifBench: 80, artificialAnalysisIntelligenceIndex: 80 },
-    });
+  it("scores a model without benchmarks as lower quartile, not average", () => {
+    const measured = [20, 40, 60, 80].map((v) =>
+      subject({
+        inferenceId: `acme/m${v}`,
+        leaderboardScores: { mmluPro: v, artificialAnalysisIntelligenceIndex: v },
+        generalPerformance: v,
+      }),
+    );
     const sparse = subject({
       inferenceId: "acme/sparse",
       leaderboardScores: {},
       generalPerformance: null,
     });
 
-    const ranked = scoreCategoryCohort([complete, sparse], textGen, profile, now);
-    expect(ranked).toHaveLength(2);
-    const sparseRow = ranked.find((r) => r.subject.inferenceId === "acme/sparse");
-    expect(sparseRow).toBeDefined();
-    expect(sparseRow!.computedScore).toBeGreaterThan(0);
+    const ranked = scoreCategoryCohort([...measured, sparse], textGen, profile, now);
+    expect(ranked).toHaveLength(5);
+    const ids = ranked.map((r) => r.subject.inferenceId);
+    const sparseRow = ranked.find((r) => r.subject.inferenceId === "acme/sparse")!;
+    expect(sparseRow.breakdown.coverage).toBe(0);
+    expect(sparseRow.breakdown.perf).toBe(MISSING_QUALITY_PRIOR);
+    expect(ranked.find((r) => r.subject.inferenceId === "acme/m20")!.breakdown.coverage).toBe(1);
+    // Below the measured median, above the weakest measured model.
+    expect(ids.indexOf("acme/sparse")).toBe(3);
+  });
+
+  it("counts the Intelligence Index once, even when a saved profile lists it as a bench key", () => {
+    const legacy = validateScoringProfile({
+      categoryLeaderboardScoreKeys: {
+        "text-generation": ["artificialAnalysisIntelligenceIndex", "mmluPro"],
+      },
+    });
+    const a = subject({
+      inferenceId: "acme/a",
+      leaderboardScores: { artificialAnalysisIntelligenceIndex: 90 },
+      generalPerformance: 90,
+    });
+    const b = subject({
+      inferenceId: "acme/b",
+      leaderboardScores: { artificialAnalysisIntelligenceIndex: 10 },
+      generalPerformance: 10,
+    });
+    const ranked = scoreCategoryCohort([a, b], textGen, legacy, now);
+    const top = ranked[0]!;
+    expect(top.subject.inferenceId).toBe("acme/a");
+    // No bench key present → the index stands in for bench; it is not averaged in twice.
+    expect(top.breakdown.perf).toBe(1);
+    expect(top.breakdown.bench).toBe(1);
+    expect(top.breakdown.coverage).toBe(0.5);
+    const withBench = scoreCategoryCohort(
+      [
+        { ...a, leaderboardScores: { ...a.leaderboardScores, mmluPro: 10 } },
+        { ...b, leaderboardScores: { ...b.leaderboardScores, mmluPro: 90 } },
+      ],
+      textGen,
+      legacy,
+      now,
+    );
+    // Once a real bench exists, bench reflects mmluPro alone.
+    expect(withBench.find((r) => r.subject.inferenceId === "acme/a")!.breakdown.bench).toBe(0);
+  });
+
+  it("averages benchmarks on different scales by percentile", () => {
+    // ifBench on 0–1, mmluPro on 0–100: x leads one, y leads the other → tie.
+    const x = subject({
+      inferenceId: "acme/x",
+      leaderboardScores: { mmluPro: 90, ifBench: 0.2 },
+      generalPerformance: null,
+    });
+    const y = subject({
+      inferenceId: "acme/y",
+      leaderboardScores: { mmluPro: 10, ifBench: 0.8 },
+      generalPerformance: null,
+    });
+    const ranked = scoreCategoryCohort([x, y], textGen, profile, now);
+    expect(ranked[0]!.breakdown.bench).toBe(0.5);
+    expect(ranked[1]!.breakdown.bench).toBe(0.5);
+  });
+
+  it("gives a free model the best cost and an unknown price the median", () => {
+    const free = subject({ inferenceId: "acme/free", costPer1k: 0 });
+    const cheap = subject({ inferenceId: "acme/cheap", costPer1k: 0.001 });
+    const pricey = subject({ inferenceId: "acme/pricey", costPer1k: 0.1 });
+    const unknown = subject({ inferenceId: "acme/unknown", costPer1k: null });
+    const ranked = scoreCategoryCohort([free, cheap, pricey, unknown], textGen, profile, now);
+    const cost = (id: string) => ranked.find((r) => r.subject.inferenceId === id)!.breakdown.cost;
+    expect(cost("acme/free")).toBe(0);
+    expect(cost("acme/unknown")).toBeCloseTo(0.5, 4);
+    expect(cost("acme/cheap")).toBeLessThan(cost("acme/pricey"));
+  });
+
+  it("does not let one huge context window flatten the rest", () => {
+    const contexts = [8_000, 32_000, 128_000, 200_000, 2_000_000];
+    const scaled = robustScale(contexts);
+    // Linear min-max would put 128K at ~0.06; log scale keeps it mid-range.
+    expect(scaled[2]).toBeGreaterThan(0.4);
+    expect(scaled[0]).toBe(0);
+    expect(scaled[4]).toBe(1);
+  });
+
+  it("adds Quick Compare evidence and keeps the score within 0–100", () => {
+    const winner = subject({ inferenceId: "acme/winner" });
+    const loser = subject({ inferenceId: "acme/loser" });
+    const evidence = {
+      "text-generation": {
+        "acme/winner": { wins: 10, expected: 5, compares: 10 },
+        "acme/loser": { wins: 0, expected: 5, compares: 10 },
+      },
+    };
+    const ranked = scoreCategoryCohort([loser, winner], textGen, profile, now, evidence);
+    expect(ranked[0]!.subject.inferenceId).toBe("acme/winner");
+    expect(ranked[0]!.breakdown.evidence).toBeGreaterThan(0);
+    expect(ranked[1]!.breakdown.evidence).toBeLessThan(0);
+    for (const row of ranked) {
+      expect(row.computedScore).toBeGreaterThanOrEqual(0);
+      expect(row.computedScore).toBeLessThanOrEqual(100);
+    }
   });
 
   it("prefers newer models when scores and cost tie", () => {

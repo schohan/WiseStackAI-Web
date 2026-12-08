@@ -68,12 +68,9 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
-    const createdByOid =
-      project.createdBy instanceof ObjectId
-        ? project.createdBy
-        : new ObjectId(String(project.createdBy));
-    const isCreator = createdByOid.equals(currentUserOid);
-    if (!isCreator && project.visibility === "private") {
+    const ownerOid = new ObjectId(String(project.ownerId ?? project.createdBy));
+    const isOwner = ownerOid.equals(currentUserOid);
+    if (!isOwner && project.visibility === "private") {
       return jsonResponse(
         { error: "Project not found", code: "PROJECT_NOT_FOUND" },
         404,

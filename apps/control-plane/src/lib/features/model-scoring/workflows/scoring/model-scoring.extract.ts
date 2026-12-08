@@ -10,7 +10,8 @@ import {
   resolveRegistryLeaderboardScores,
 } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import { clampManualBoost } from "./model-scoring.formula";
-import type { ScoringSubject } from "./model-scoring.schema";
+import type { ModelDocument } from "../../../model-registry/workflows/catalog/model-registry.schema";
+import { PERF_LEADERBOARD_KEY, type ScoringSubject } from "./model-scoring.schema";
 
 function str(v: unknown): string | undefined {
   return typeof v === "string" && v.trim() ? v.trim() : undefined;
@@ -84,23 +85,35 @@ function manualBoostOf(doc: InferenceModelDocument): number {
   return clampManualBoost(scoring?.manualBoost);
 }
 
-function generalPerformanceOf(
-  doc: InferenceModelDocument,
-  leaderboardScores: Record<string, number>,
-): number | null {
-  const intel = leaderboardScores.artificialAnalysisIntelligenceIndex;
-  if (typeof intel === "number" && Number.isFinite(intel)) return intel;
-  const d = doc as Record<string, unknown>;
-  const aa = d.artificialAnalysis as Record<string, unknown> | undefined;
-  const elo = num(aa?.elo);
-  if (elo != null) return elo;
-  const numeric = Object.values(leaderboardScores).filter((v) => Number.isFinite(v));
-  if (numeric.length === 0) return null;
-  return numeric.reduce((sum, v) => sum + v, 0) / numeric.length;
+/**
+ * General performance is the Artificial Analysis Intelligence Index only. It is
+ * not averaged with other benchmarks (that would count them twice) or mixed with
+ * Elo (a different scale in the same percentile column).
+ */
+function generalPerformanceOf(leaderboardScores: Record<string, number>): number | null {
+  const intel = leaderboardScores[PERF_LEADERBOARD_KEY];
+  return typeof intel === "number" && Number.isFinite(intel) ? intel : null;
 }
 
+/** True when the listing says the model costs nothing (not when price is just missing). */
+function isExplicitlyFree(doc: InferenceModelDocument, inferenceId: string): boolean {
+  if (/:free$/i.test(inferenceId)) return true;
+  const pricing = (doc as Record<string, unknown>).pricing as Record<string, unknown> | undefined;
+  if (!pricing) return false;
+  const pairs: Array<[unknown, unknown]> = [
+    [pricing.prompt, pricing.completion],
+    [pricing.input1kTokens, pricing.output1kTokens],
+  ];
+  return pairs.some(([a, b]) => num(a) === 0 && num(b) === 0);
+}
+
+/**
+ * `catalog` is the linked staged model. Its benchmarks (Artificial Analysis sync)
+ * are merged in so scores pick them up before the model is re-promoted.
+ */
 export function scoringSubjectFromInferenceDoc(
   doc: InferenceModelDocument,
+  catalog?: ModelDocument,
 ): ScoringSubject | null {
   const inferenceId = openRouterIdOf(doc);
   if (!inferenceId || isOpenRouterNonProviderId(inferenceId)) return null;
@@ -108,7 +121,7 @@ export function scoringSubjectFromInferenceDoc(
   const pricing = pricingPer1kFromInferenceDoc(doc);
   const costSum = pricing.input1kTokens + pricing.output1kTokens;
   const context = contextTokensFromInferenceDoc(doc);
-  const leaderboardScores = resolveRegistryLeaderboardScores(doc);
+  const leaderboardScores = resolveRegistryLeaderboardScores(doc, catalog);
   const numericBenches: Record<string, number> = {};
   for (const [key, value] of Object.entries(leaderboardScores)) {
     if (typeof value === "number" && Number.isFinite(value) && value > 0) {
@@ -127,9 +140,9 @@ export function scoringSubjectFromInferenceDoc(
     status: statusOf(doc),
     capabilities: capabilitiesFromInferenceDoc(doc),
     contextWindow: context > 0 ? context : null,
-    costPer1k: costSum > 0 ? costSum : null,
+    costPer1k: costSum > 0 ? costSum : isExplicitlyFree(doc, inferenceId) ? 0 : null,
     leaderboardScores: numericBenches,
-    generalPerformance: generalPerformanceOf(doc, numericBenches),
+    generalPerformance: generalPerformanceOf(numericBenches),
     releasedAt: releasedAtOf(doc),
     manualBoost: manualBoostOf(doc),
   };

@@ -24,6 +24,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*`, `/api/registry/*`, `/api/admin/*` | `stagedModels`, `providers`, `inferenceModels` | Partial |
 | 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/quick-compare/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
 | 11d | Quick Compare | Core Domain | `/api/orgs/:orgId/quick-compare/*`, `/api/admin/ops/quick-compare-jobs` | `quickCompares` | Phase C |
+| 11f | Examples | Core Domain | `/api/examples/*`, `/api/admin/examples/*`, `/app/admin/examples` | `exampleShowcases` | Implemented |
 | 11e | Prompts | Core Domain | `/app/projects/:id/prompt`, `/api/orgs/:orgId/prompt-templates/*` | `promptTemplates` | Shipped |
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
@@ -145,6 +146,8 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Enforces tier limits on projects per org (`maxProjects`)
 - UI: `/app/projects/:id` (Overview, Prompt, Shortlist, Benchmark, Decide, Monitor, Datasets, Settings)
 
+- **Owner:** `ownerId` (falls back to `createdBy`). The owner sees private projects and can rename, archive or delete; org admins can too. Transfer from Settings → Owner (`PUT …/projects/:id/owner`); audited and notified.
+
 **Key fields:** `_id`, `organizationId`, `teamId`, `name`, `description`, `requirements` (compliance), `visibility`, `status`, `ownerId`, `pinnedPrompt`, `createdBy`
 
 **See:** `apps/control-plane/src/lib/modules/projects/`
@@ -232,20 +235,17 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 **Responsibility:** Computes a WiseStack **model score** on live `inferenceModels` so Quick Compare can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100).
 
-Live trial **runs** are implemented as mock jobs in [Quick Compare](#11d-quick-compare--phase-b). Scoring itself remains ranking + admin UI + tenant preview.
+Scores are computed from real ingested metadata (Artificial Analysis leaderboard scores, OpenRouter price, context and release date) plus Quick Compare winners from live runs; nothing is mocked. "Mock" applies only to Quick Compare **runs**, which use the mock Execution Plane unless OpenRouter is configured. Benchmarks are percentile-ranked per key; the Intelligence Index is counted once (general performance); price and context use a clipped log scale with free = cheapest; models without quality data take a lower-quartile prior and show a **Data** coverage of None. Coverage depends on an Artificial Analysis connection with an API key. Details and remaining work (validation harness): [`model-scoring/module-context.md`](../03-modules/model-scoring/module-context.md#are-the-scores-real).
 
 ```
-computedScore = 100 * (
-  wBench * benchNorm +
-  wCost * (1 - costNorm) +
-  wCtx * contextNorm +
-  wPerf * generalPerfNorm +
-  wRecency * recencyNorm
+computedScore = clamp(0, 100,
+  100 * (wBench*bench + wCost*(1 - cost) + wCtx*context + wPerf*perf + wRecency*recency)
+  + evidence
 )
 finalScore = computedScore + manualBoost
 ```
 
-Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15, recency 0.10. Recency exponential decay (half-life 180 days); unknown release date = 0.3. Missing factors use the category-cohort median. Sort by `finalScore` desc, then cheaper, then newer. Top N = 10.
+Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15, recency 0.10. `bench` = mean of per-key percentile ranks of the category benchmarks; `perf` = percentile of the Intelligence Index (never also a bench key). Cost and context: log scale, clipped to the 5th–95th percentile; free = cheapest; unknown = median. Recency: exponential decay (half-life 180 days); unknown release date = 0.3. A missing quality factor is replaced by the other one; with neither, both are 0.25 (lower quartile), and `breakdown.coverage` records it. `evidence` = ±10 points max from live Quick Compare winners in the category. Sort by `finalScore` desc, then boost, cheaper, newer. Top N = 10.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
@@ -266,7 +266,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 **Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Benchmarks inside a project. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY`; otherwise mock.
 
-- Tenant UI: `/app/projects/:id/shortlist` (wizard + results), gated by `enableQuickCompare` + `quickCompare.read`
+- Tenant UI: `/app/projects/:id/shortlist` (wizard + results), gated by `enableQuickCompare` (on for every plan) + `quickCompare.read`
 - APIs: `GET/POST /api/orgs/:orgId/quick-compare`, estimate, GET+sync, cancel, winner, access, preview
 - Credits: 1 per model (`quick_compare`); refund on fail/cancel/orphan; mixed per-model errors stay charged
 - Winner appends resolved catalog `modelId` to a draft benchmark shortlist (successful outputs only)
@@ -274,6 +274,19 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 - Ops: `/app/admin/ops` Quick Compare tab
 
 **See:** [`docs/03-modules/quick-compare/module-context.md`](../03-modules/quick-compare/module-context.md)
+
+---
+
+### 11f. Examples — Implemented
+
+**Responsibility:** Shared, pre-run benchmark and Quick Compare examples (support ticket routing, legal summarization, document Q&A, image generation) that users open, copy or adapt into their own project.
+
+- Runs live in a platform org (`wisestack-examples`); results are cached in `exampleShowcases`
+- **Automatic:** after every registry refresh and on the maintenance tick, `autoFillExamples` starts missing examples and retries failed ones every 6 hours, as the first superadmin. No button press is needed on a new install once the registry has scored models.
+- Superadmin review at `/app/admin/examples`: open any example to see its setup, outputs and error; regenerate one (`POST /api/admin/examples/generate { keys }`), fill missing, or clear all. Detail: `GET /api/admin/examples/:kind/:scenarioId`.
+- Live models only when OpenRouter is configured; otherwise sample output from the mock Execution Plane.
+
+**See:** `apps/control-plane/src/lib/features/examples/`
 
 ---
 
@@ -346,8 +359,8 @@ These are Tier 2/3 features. Summary:
 
 | Module | Responsibility |
 | --- | --- |
-| **System Config** | Feature flags (including `enableQuickCompare`), rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. |
-| **Admin** | Superadmin dashboard: tenant listing, platform health, **Jobs** (`/app/admin/jobs`), **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, recent registry refresh runs), registry management (staged / inference / **scoring**), support tools. |
+| **System Config** | Feature flags, rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. Every feature is on for every plan; credits gate paid actions. `enableDriftMonitoring` is the only release flag, off until a superadmin opens it. |
+| **Admin** | Superadmin dashboard: tenant listing, platform health, **Jobs** (`/app/admin/jobs`), **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, recent registry refresh runs), **Examples** review (`/app/admin/examples`), registry management (staged / inference / **scoring**), support tools. |
 
 **Jobs (under Admin):** `/app/admin/jobs` and `/api/admin/jobs`. Registry refresh is the first job type. Every job requires an hourly, daily, or weekly UTC schedule and can also be run now. The maintenance route starts due jobs. Runs stay in `registryRefreshJobs`; list/detail/cancel remain on `/api/admin/ops/registry-refresh-jobs`. In-process worker; not a BullMQ queue.
 
