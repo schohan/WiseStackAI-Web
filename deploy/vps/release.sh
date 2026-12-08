@@ -7,7 +7,7 @@
 #   release.sh <staging|production> --compose <args>  docker compose against the current release (logs, ps, run, restart)
 #
 # Run as the deploy user (member of the docker group). Reads <config>/{deploy,control,execution,bootstrap}.env.
-# Folders (env.sh): ~/wisestack/<env>/{config,repo,releases,current} when that exists, else /etc/wisestack/<env> + /opt/wisestack/<env>.
+# Folders (env.sh): ~/wisestack/<env>/config, repo/, releases/, current; backups in ~/wisestack/backups.
 # releases/<sha>/ holds the exported source; current -> releases/<sha>; previous names the release before it.
 # See deploy/vps/README.md.
 set -euo pipefail

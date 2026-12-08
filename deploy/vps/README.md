@@ -69,7 +69,21 @@ The script:
 - allows only SSH, HTTP and HTTPS through the firewall;
 - adds 2 GB of swap on small hosts (the Astro build needs it);
 - turns on unattended security upgrades;
-- creates the `wisestack` deploy user (in the `docker` group, with root's SSH keys copied over), the config directory `/etc/wisestack/<env>` (mode 700), and `/opt/wisestack/<env>`.
+- creates the `wisestack` deploy user (in the `docker` group, with root's SSH keys copied over) and its deployment folder, `~/wisestack`.
+
+Everything for an environment lives in that one folder in the deploy user's home. The scripts find it by themselves.
+
+```
+~/wisestack/
+├── <env>/
+│   ├── config/      deploy.env, control.env, execution.env, bootstrap.env (mode 700)
+│   ├── repo/        git mirror the releases build from
+│   ├── releases/    one folder per deployed commit
+│   └── current      link to the live release
+└── backups/<env>/   backup.sh output
+```
+
+It sits under `/home` on purpose: snap Docker can only reach non-hidden paths there.
 
 Give the deploy user read access to the repository. For example, generate a key as `wisestack` with `ssh-keygen -t ed25519` and add the public key as a read-only GitHub deploy key.
 
@@ -81,12 +95,12 @@ Create an `A` record (and an `AAAA` record if the host has IPv6) from the domain
 
 ## 5. Write the environment config
 
-As the deploy user, copy the templates into `/etc/wisestack/<env>/` and fill them in. Each template explains its keys.
+As the deploy user, copy the templates into `~/wisestack/<env>/config/` and fill them in. Each template explains its keys.
 
 ```bash
 sudo -iu wisestack
 git clone git@github.com:OWNER/wisestackai-web.git ~/wisestackai-web
-cd /etc/wisestack/staging
+cd ~/wisestack/staging/config
 for f in deploy control execution bootstrap; do cp ~/wisestackai-web/deploy/vps/env/$f.env.example $f.env; done
 chmod 600 *.env
 ```
@@ -120,7 +134,7 @@ Run the [preflight](#preflight-checks-check-envsh) first and fix any `FAIL` line
 
 `release.sh` runs the same preflight and stops if anything fails (`SKIP_CHECK_ENV=1` bypasses it). Then it:
 
-1. mirrors the repository into `/opt/wisestack/<env>/repo` and exports the commit into `releases/<sha>`, so no stray local files reach the build;
+1. mirrors the repository into `~/wisestack/<env>/repo` and exports the commit into `~/wisestack/<env>/releases/<sha>`, so no stray local files reach the build;
 2. builds `wisestack-control`, `wisestack-bootstrap` and `wisestack-execution`, tagged `<env>-<sha>`, with the site URL (`https://SITE_DOMAIN`, or `http://` when `TLS_MODE=off`) baked into the browser bundle;
 3. backs up the databases and uploads (on every release after the first);
 4. runs the bootstrap container, which validates the database target and runs migrations and seeds;
@@ -137,8 +151,8 @@ Keep `bootstrap.env` in place: the bootstrap step checks for it on every release
 curl -fsS https://staging.example.com/api/healthz
 curl -fsS https://staging.example.com/api/readyz
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://staging.example.com/api/internal/maintenance   # expect 404
-/opt/wisestack/staging/current/deploy/vps/release.sh staging --status
-/opt/wisestack/staging/current/deploy/vps/release.sh staging --compose logs maintenance --tail 5   # expect "maintenance ok"
+~/wisestack/staging/current/deploy/vps/release.sh staging --status
+~/wisestack/staging/current/deploy/vps/release.sh staging --compose logs maintenance --tail 5   # expect "maintenance ok"
 ```
 
 Then sign in as the superadmin, connect a provider and ingest models from the admin registry, and run a benchmark end to end. Work through the [staging acceptance checklist](../../docs/release/staging-acceptance.md).
@@ -146,7 +160,7 @@ Then sign in as the superadmin, connect a provider and ingest models from the ad
 ## Later releases
 
 ```bash
-/opt/wisestack/staging/current/deploy/vps/release.sh staging <branch|tag|sha>
+~/wisestack/staging/current/deploy/vps/release.sh staging <branch|tag|sha>
 ```
 
 Deploy production from a tag or SHA that already passed on staging. Each release takes a backup, applies pending migrations and seeds, then replaces the containers. The execution plane gets 90 s to stop. Unfinished jobs resume from their last checkpoint because the job database and seal key are unchanged. For a release that must not interrupt running jobs, drain first (see the [runbook](../../apps/execution-plane/docs/runbook.md#drain)).
@@ -154,7 +168,7 @@ Deploy production from a tag or SHA that already passed on staging. Each release
 ## Roll back
 
 ```bash
-/opt/wisestack/staging/current/deploy/vps/release.sh staging --rollback
+~/wisestack/staging/current/deploy/vps/release.sh staging --rollback
 ```
 
 This starts the previous release's images. It **does not** revert the database.
@@ -167,24 +181,23 @@ This starts the previous release's images. It **does not** revert the database.
 `release.sh` backs up before every migration. Schedule a daily backup too (as the deploy user, `crontab -e`):
 
 ```cron
-15 3 * * * /opt/wisestack/staging/current/deploy/vps/backup.sh staging >> /var/backups/wisestack/backup.log 2>&1
+15 3 * * * $HOME/wisestack/staging/current/deploy/vps/backup.sh staging >> $HOME/wisestack/backups/backup.log 2>&1
 ```
 
-Each run writes `/var/backups/wisestack/<env>/<timestamp>/` with `control.archive.gz`, `execution.archive.gz` and `uploads.tar.gz`, and keeps the newest `BACKUP_KEEP` (default 14). These copies stay on the same host. Copy them off it as well, with `rclone`, `restic` or the VPS provider's snapshots. On production, rely on Atlas cloud backup as the primary database backup. With `FILE_STORAGE_PROVIDER=s3`, uploads live in the bucket, so turn on bucket versioning.
+Each run writes `~/wisestack/backups/<env>/<timestamp>/` with `control.archive.gz`, `execution.archive.gz` and `uploads.tar.gz`, and keeps the newest `BACKUP_KEEP` (default 14). These copies stay on the same host. Copy them off it as well, with `rclone`, `restic` or the VPS provider's snapshots. On production, rely on Atlas cloud backup as the primary database backup. With `FILE_STORAGE_PROVIDER=s3`, uploads live in the bucket, so turn on bucket versioning.
 
 ## Restore
 
 Rehearse this on staging before production (acceptance row 15). Stop writers first, restore, then start again:
 
 ```bash
-B=/var/backups/wisestack/staging/20261207T031500Z
+B=~/wisestack/backups/staging/20261207T031500Z
 docker compose -p wisestack-staging stop maintenance control execution   # leaves mongo running in container mode
-umask 077; printf 'uri: "%s"\n' "$(grep ^DATABASE_URL= /etc/wisestack/staging/control.env | cut -d= -f2-)" > $B/restore.yaml
+umask 077; printf 'uri: "%s"\n' "$(grep ^DATABASE_URL= ~/wisestack/staging/config/control.env | cut -d= -f2-)" > $B/restore.yaml
 docker run --rm --user "$(id -u):$(id -g)" -v $B:/b mongo:7 mongorestore --config=/b/restore.yaml --gzip --archive=/b/control.archive.gz --drop
 # Repeat with EXEC_JOB_DATABASE_URL from execution.env and execution.archive.gz.
 # DB_MODE=container: add --network wisestack-staging_default to both docker run lines (keep the mongo service running).
 # DB_MODE=host: add --add-host host.docker.internal:host-gateway.
-# With the ~/wisestack layout, read the URL from ~/wisestack/staging/config/control.env instead.
 docker run --rm -v wisestack-staging_uploads:/data -v $B:/b alpine tar -xzf /b/uploads.tar.gz -C /data
 rm $B/restore.yaml
 docker compose -p wisestack-staging start execution control maintenance
@@ -211,13 +224,13 @@ To load a production backup into staging, add `--nsFrom 'wisestack_production.*'
 
 Use this for a staging server on your own network that already runs Docker. The same scripts apply, with three differences: no firewall changes, a local MongoDB, and HTTPS from Caddy's own certificate authority.
 
-**1. Prepare the host.** Run the provisioning script with the firewall left alone, so other services on the server stay reachable. To keep everything in one folder in your home directory instead of `/etc`, `/opt` and `/var/backups`, also pass `WISESTACK_HOME`. You can deploy as your own account:
+**1. Prepare the host.** Run the provisioning script with the firewall left alone, so other services on the server stay reachable. You can deploy as your own account:
 
 ```bash
-sudo FIREWALL=0 WISESTACK_HOME=/home/<user>/wisestack bash provision.sh staging <user>
+sudo FIREWALL=0 bash provision.sh staging <user>
 ```
 
-That creates `~/wisestack/<env>/config` (the env files), `~/wisestack/<env>/` (repo, releases and `current`), and `~/wisestack/backups`. The scripts find that folder by themselves. **Snap Docker** (`snap list docker`) can only reach non-hidden paths under `/home`, so on a snap install `WISESTACK_HOME` is required. `provision.sh` and `check-env.sh` both enforce this.
+That creates the same `~/wisestack` folder in that user's home. **Snap Docker** (`snap list docker`) works with it, because it can only reach non-hidden paths under `/home`. `check-env.sh` fails if the folder ends up anywhere else.
 
 If the server can't read the GitHub repository, push to a bare repository on the server and point `REPO_URL` at it:
 

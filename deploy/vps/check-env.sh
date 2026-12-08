@@ -149,9 +149,9 @@ else
     info "Docker is the snap package: it only reaches non-hidden paths under /home"
     for dir in "$CONFIG_DIR" "$BASE_DIR" "$BACKUP_DIR"; do
       case "$dir" in
-        /home/*/.*|/home/*/*/.*) fail "$dir is hidden; snap Docker can't read it (use WISESTACK_HOME=/home/<user>/wisestack)" ;;
+        /home/*/.*|/home/*/*/.*) fail "$dir is hidden; snap Docker can't read it (keep WISESTACK_HOME under /home)" ;;
         /home/*) pass "$dir is reachable by snap Docker" ;;
-        *) fail "$dir is outside /home; snap Docker can't read it (use WISESTACK_HOME=/home/<user>/wisestack)" ;;
+        *) fail "$dir is outside /home; snap Docker can't read it (keep WISESTACK_HOME under /home)" ;;
       esac
     done
   fi

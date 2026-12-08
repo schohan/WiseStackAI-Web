@@ -100,7 +100,7 @@ The build context contains the Python service and its lockfile. Use a private co
 - `EXECUTION_PLANE_URL` is the private Python service URL reachable from Node. Use `http://127.0.0.1:8001` for Node on the Docker host with the loopback mapping above. Use the service's private address for a remote host. If `BENCHMARK_BACKEND_URL` is already set, update it too or remove it because it takes precedence.
 - `INTERNAL_SERVICE_TOKEN` must match the Python service's `EXEC_INTERNAL_SERVICE_TOKEN`. Leave `MOCK_DEFAULT_SCENARIO` unset for live jobs.
 
-Store those settings as `KEY=value` assignments in a restricted runtime file such as `/etc/wisestack/control-plane.env` or inject them from your deployment platform. The superadmin credentials belong in the bootstrap environment.
+Store those settings as `KEY=value` assignments in a restricted runtime file such as `~/wisestack/production/config/control.env` (mode 600) or inject them from your deployment platform. The superadmin credentials belong in the bootstrap environment.
 
 **Set these when enabling the corresponding feature**
 
@@ -122,7 +122,7 @@ Start the standalone Node server from the repo root. Keep `apps/control-plane/di
 
 ```bash
 NODE_ENV=production HOST=127.0.0.1 PORT=4321 \
-  node --env-file=/etc/wisestack/control-plane.env apps/control-plane/dist/server/entry.mjs
+  node --env-file=$HOME/wisestack/production/config/control.env apps/control-plane/dist/server/entry.mjs
 ```
 
 Use that command in your service manager to restart the process after failures and collect stdout logs. For this same-host setup, configure your HTTPS reverse proxy to serve the public origin and forward traffic to `127.0.0.1:4321`, preserving the public host and forwarding the HTTPS scheme. When the proxy or load balancer runs elsewhere, bind Node to a private interface reachable by the proxy.

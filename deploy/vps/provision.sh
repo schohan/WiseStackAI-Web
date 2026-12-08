@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
 # Prepare an Ubuntu 22.04/24.04 or Debian 12 host for one WiseStackAI environment.
-# Run once as root:  sudo [FIREWALL=0] [WISESTACK_HOME=/home/<user>/wisestack] bash provision.sh staging|production [deploy-user]
+# Run once as root:  sudo [FIREWALL=0] bash provision.sh staging|production [deploy-user]
 # Safe to rerun. Installs Docker Engine + Compose plugin from Docker's apt repo when Docker
 # is missing, adds swap for the image build, creates the deploy user and the restricted
-# config directory /etc/wisestack/<env>.
+# folder /home/<deploy-user>/wisestack (config, releases and backups; see env.sh).
 # FIREWALL=1 (default) enables ufw allowing only SSH/HTTP/HTTPS. Use FIREWALL=0 on a shared
 # or LAN server whose other services must stay reachable.
 # A Docker that was already installed is left as configured (no daemon.json, no restart).
-# WISESTACK_HOME=/home/<user>/wisestack keeps config, releases and backups in that one folder
-# instead of /etc/wisestack, /opt/wisestack and /var/backups/wisestack. Required with snap Docker,
-# which can only reach non-hidden paths under /home.
 set -euo pipefail
 
 ENVIRONMENT="${1:-}"
@@ -46,8 +43,7 @@ if [ "$FRESH_DOCKER" = 1 ]; then
   systemctl enable --now docker
 elif command -v snap >/dev/null && snap list docker >/dev/null 2>&1; then
   # Snap Docker runs as snap.docker.dockerd and can only bind-mount from non-hidden paths under /home.
-  echo "Docker is the snap package: it can only reach non-hidden paths under /home."
-  [ -n "${WISESTACK_HOME:-}" ] || { echo "Rerun with WISESTACK_HOME=/home/$DEPLOY_USER/wisestack." >&2; exit 1; }
+  echo "Docker is the snap package: it can only reach non-hidden paths under /home (the layout below stays there)."
 fi
 
 if [ "${FIREWALL:-1}" = 1 ]; then
@@ -77,17 +73,11 @@ if [ -f /root/.ssh/authorized_keys ] && [ ! -f "/home/$DEPLOY_USER/.ssh/authoriz
   install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh"
   install -m 600 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /root/.ssh/authorized_keys "/home/$DEPLOY_USER/.ssh/"
 fi
-if [ -n "${WISESTACK_HOME:-}" ]; then
-  case "$WISESTACK_HOME" in /home/*) ;; *) echo "WISESTACK_HOME must be under /home." >&2; exit 1 ;; esac
-  CONFIG_DIR="$WISESTACK_HOME/$ENVIRONMENT/config"
-  install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$WISESTACK_HOME" "$WISESTACK_HOME/$ENVIRONMENT" "$WISESTACK_HOME/backups"
-  install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$CONFIG_DIR"
-else
-  CONFIG_DIR="/etc/wisestack/$ENVIRONMENT"
-  install -d -m 750 -o root -g "$DEPLOY_USER" /etc/wisestack
-  install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$CONFIG_DIR"
-  install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/opt/wisestack/$ENVIRONMENT" /var/backups/wisestack
-fi
+WISESTACK_HOME="${WISESTACK_HOME:-$(getent passwd "$DEPLOY_USER" | cut -d: -f6)/wisestack}"
+case "$WISESTACK_HOME" in /home/*) ;; *) echo "WISESTACK_HOME must be under /home (snap Docker can't reach other paths)." >&2; exit 1 ;; esac
+CONFIG_DIR="$WISESTACK_HOME/$ENVIRONMENT/config"
+install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$WISESTACK_HOME" "$WISESTACK_HOME/$ENVIRONMENT" "$WISESTACK_HOME/backups"
+install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$CONFIG_DIR"
 
 echo
 echo "Done. Docker: $(docker --version)"

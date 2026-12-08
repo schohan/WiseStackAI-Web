@@ -56,14 +56,14 @@ The migration history therefore doesn't need to be merged into a single init ste
 | [vps/README.md](vps/README.md) | VPS playbook: provision, configure, first release, later releases, backups, restore, rollback |
 | [vps/provision.sh](vps/provision.sh) | One-time host setup (Docker, firewall unless `FIREWALL=0`, swap, deploy user, config directory) |
 | [vps/check-env.sh](vps/check-env.sh) | Read-only preflight: config, host resources, software, ports, outbound network, site name, both databases |
-| [vps/env.sh](vps/env.sh) | Shared loader for `deploy.env` (`DB_MODE`, `TLS_MODE`, derived URLs), sourced by the scripts |
+| [vps/env.sh](vps/env.sh) | Shared loader, sourced by the scripts: finds `~/wisestack/<env>`, reads `deploy.env` (`DB_MODE`, `TLS_MODE`) and derives the URLs |
 | [vps/release.sh](vps/release.sh) | Preflight, build a git ref, back up, migrate and seed, start, verify, auto-rollback; `--rollback`, `--status`, `--compose` |
 | [vps/backup.sh](vps/backup.sh) | `mongodump` of both databases plus the uploads volume |
 | [vps/compose.yaml](vps/compose.yaml) | Services: gateway (Caddy), control, execution, maintenance, bootstrap, and `mongo` (profile `localdb`) |
 | [vps/Caddyfile](vps/Caddyfile) | HTTPS per `TLS_MODE` (Let's Encrypt, internal CA, or plain HTTP), blocks `/api/internal/*` |
 | [vps/bootstrap.sh](vps/bootstrap.sh) | Database target check plus migrations and seeds (runs in the bootstrap image) |
 | [vps/maintenance.mjs](vps/maintenance.mjs) | Maintenance caller (one call or `--loop`) |
-| [vps/env/](vps/env/) | Templates for `/etc/wisestack/<env>/*.env` |
+| [vps/env/](vps/env/) | Templates for `~/wisestack/<env>/config/*.env` |
 | [fly/README.md](fly/README.md), [fly/control.fly.toml](fly/control.fly.toml), [fly/execution.fly.toml](fly/execution.fly.toml) | Fly.io playbook and app templates |
 
 ## Related docs

@@ -2,25 +2,18 @@
 # Finds the environment's folders, loads deploy.env and derives the settings compose.yaml needs.
 # shellcheck shell=bash
 
-# Where an environment lives. Explicit CONFIG_DIR/BASE_DIR win. Otherwise WISESTACK_HOME (or
-# ~/wisestack when ~/wisestack/<env>/config exists) keeps everything in one folder:
-#   <home>/<env>/config/*.env   <home>/<env>/repo, releases/, current   <home>/backups/
-# and the system layout is /etc/wisestack/<env>, /opt/wisestack/<env>, /var/backups/wisestack.
-if [ -z "${WISESTACK_HOME:-}" ] && [ -f "$HOME/wisestack/$ENVIRONMENT/config/deploy.env" ]; then
-  WISESTACK_HOME="$HOME/wisestack"
-fi
-if [ -n "${WISESTACK_HOME:-}" ]; then
-  CONFIG_DIR="${CONFIG_DIR:-$WISESTACK_HOME/$ENVIRONMENT/config}"
-  BASE_DIR="${BASE_DIR:-$WISESTACK_HOME/$ENVIRONMENT}"
-  DEFAULT_BACKUP_DIR="$WISESTACK_HOME/backups"
-else
-  CONFIG_DIR="${CONFIG_DIR:-/etc/wisestack/$ENVIRONMENT}"
-  BASE_DIR="${BASE_DIR:-/opt/wisestack/$ENVIRONMENT}"
-  DEFAULT_BACKUP_DIR=/var/backups/wisestack
-fi
+# Everything for an environment lives in one folder in the deploy user's home (WISESTACK_HOME,
+# default ~/wisestack). Snap Docker can only reach non-hidden paths under /home, so keep it there.
+#   ~/wisestack/<env>/config/*.env            deploy, control, execution, bootstrap (mode 700)
+#   ~/wisestack/<env>/{repo,releases,current}  git mirror, exported releases, live release
+#   ~/wisestack/backups/<env>/                 backup.sh output
+WISESTACK_HOME="${WISESTACK_HOME:-$HOME/wisestack}"
+CONFIG_DIR="${CONFIG_DIR:-$WISESTACK_HOME/$ENVIRONMENT/config}"
+BASE_DIR="${BASE_DIR:-$WISESTACK_HOME/$ENVIRONMENT}"
+DEFAULT_BACKUP_DIR="$WISESTACK_HOME/backups"
 
 if [ ! -f "$CONFIG_DIR/deploy.env" ]; then
-  echo "Missing $CONFIG_DIR/deploy.env (copy deploy/vps/env/deploy.env.example, or set WISESTACK_HOME)." >&2
+  echo "Missing $CONFIG_DIR/deploy.env (run provision.sh, then copy deploy/vps/env/deploy.env.example there)." >&2
   exit 1
 fi
 # shellcheck source=/dev/null
