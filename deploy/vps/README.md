@@ -179,13 +179,14 @@ Rehearse this on staging before production (acceptance row 15). Stop writers fir
 ```bash
 B=/var/backups/wisestack/staging/20261207T031500Z
 docker compose -p wisestack-staging stop maintenance control execution   # leaves mongo running in container mode
-umask 077; printf 'uri: "%s"\n' "$(grep ^DATABASE_URL= /etc/wisestack/staging/control.env | cut -d= -f2-)" > /tmp/cp.yaml
-docker run --rm -v /tmp/cp.yaml:/c.yaml:ro -v $B:/b mongo:7 mongorestore --config=/c.yaml --gzip --archive=/b/control.archive.gz --drop
+umask 077; printf 'uri: "%s"\n' "$(grep ^DATABASE_URL= /etc/wisestack/staging/control.env | cut -d= -f2-)" > $B/restore.yaml
+docker run --rm --user "$(id -u):$(id -g)" -v $B:/b mongo:7 mongorestore --config=/b/restore.yaml --gzip --archive=/b/control.archive.gz --drop
 # Repeat with EXEC_JOB_DATABASE_URL from execution.env and execution.archive.gz.
 # DB_MODE=container: add --network wisestack-staging_default to both docker run lines (keep the mongo service running).
 # DB_MODE=host: add --add-host host.docker.internal:host-gateway.
+# With the ~/wisestack layout, read the URL from ~/wisestack/staging/config/control.env instead.
 docker run --rm -v wisestack-staging_uploads:/data -v $B:/b alpine tar -xzf /b/uploads.tar.gz -C /data
-rm /tmp/cp.yaml
+rm $B/restore.yaml
 docker compose -p wisestack-staging start execution control maintenance
 ```
 

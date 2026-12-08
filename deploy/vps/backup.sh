@@ -21,10 +21,13 @@ trap 'rm -f "$DEST"/mongodump-*.yaml' EXIT
 
 # Reach the database the way the app containers do.
 read -r -a NET_ARGS <<<"$(db_net_args)"
+# Run the tool containers as this user: they read the 0600 dump config and write into DEST (0700).
+# Container root can't do either under snap Docker, and the backups stay owned by this user.
+AS_USER=(--user "$(id -u):$(id -g)")
 
 dump() { # dump <name> <uri>: the URI goes in a 0600 config file, not on a command line.
   printf 'uri: "%s"\n' "$2" > "$DEST/mongodump-$1.yaml"
-  docker run --rm ${NET_ARGS[@]+"${NET_ARGS[@]}"} -v "$DEST:/backup" "$MONGO_TOOLS_IMAGE" \
+  docker run --rm "${AS_USER[@]}" ${NET_ARGS[@]+"${NET_ARGS[@]}"} -v "$DEST:/backup" "$MONGO_TOOLS_IMAGE" \
     mongodump --quiet --config="/backup/mongodump-$1.yaml" --gzip --archive="/backup/$1.archive.gz"
   rm -f "$DEST/mongodump-$1.yaml"
 }
@@ -37,7 +40,7 @@ dump execution "$(env_value execution.env EXEC_JOB_DATABASE_URL)"
 VOLUME="${COMPOSE_PROJECT}_uploads"
 if docker volume inspect "$VOLUME" >/dev/null 2>&1; then
   echo "[backup] uploads volume"
-  docker run --rm -v "$VOLUME:/data:ro" -v "$DEST:/backup" alpine tar -czf /backup/uploads.tar.gz -C /data .
+  docker run --rm "${AS_USER[@]}" -v "$VOLUME:/data:ro" -v "$DEST:/backup" alpine tar -czf /backup/uploads.tar.gz -C /data .
 fi
 
 ls -1d "$BACKUP_DIR/$ENVIRONMENT"/*/ | sort -r | tail -n "+$((BACKUP_KEEP + 1))" | while read -r old; do rm -rf "$old"; done
