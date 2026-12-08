@@ -5,6 +5,7 @@ import AssumeOrgSwitcher from "../components/superadmin/AssumeOrgSwitcher.svelte
 import CreditBalance from "../components/app/CreditBalance.svelte";
 import TeamContextSwitcher from "../components/app/TeamContextSwitcher.svelte";
 import TeamRequiredGate from "../components/app/TeamRequiredGate.svelte";
+import UserMenu from "../components/app/UserMenu.astro";
 import { formatRoleName } from "../lib/format-role-name";
 import { getMongoDb } from "../lib/db-config";
 import { SystemConfigService } from "../lib/modules/system-config/system-config.service";
@@ -127,9 +128,6 @@ const orgNavCandidates: NavItem[] = [
 	},
 ];
 
-const orgIcon =
-	"M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21";
-
 const adminNavItems: NavItem[] = [
 	{
 		label: "Tenants",
@@ -142,6 +140,11 @@ const adminNavItems: NavItem[] = [
 		icon: "M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5",
 	},
 	{
+		label: "Model Registry",
+		href: "/app/admin/registry",
+		icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
+	},
+	{
 		label: "Jobs",
 		href: "/app/admin/jobs",
 		icon: "M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z",
@@ -150,11 +153,6 @@ const adminNavItems: NavItem[] = [
 		label: "Examples",
 		href: "/app/admin/examples",
 		icon: "M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z",
-	},
-	{
-		label: "Model Registry",
-		href: "/app/admin/registry",
-		icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
 	},
 	{
 		label: "Audit",
@@ -224,7 +222,6 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 	if (item.href === "/app/teams") return showTeamsLink;
 	return true;
 });
-const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 
 ---
 <Layout title={title}>
@@ -269,62 +266,16 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 							<AssumeOrgSwitcher client:load isSuperadmin={isSuperadmin} assumedOrg={assumedOrg} orgName={orgName} />
 						</>
 					)}
-					<div class="relative shrink-0" id="user-menu-container">
-						<details class="group">
-							<summary
-								class="list-none flex items-center gap-2 rounded-md px-1.5 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800 cursor-pointer lg:px-3"
-								aria-haspopup="true"
-								aria-label="Account menu"
-							>
-								<svg class="size-5 lg:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-									<path stroke-width="1.5" d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 7a6 6 0 0 1 12 0H6Z" />
-								</svg>
-								<span class="hidden max-w-[180px] truncate lg:inline" title={userEmail}>
-									{userEmail ?? "Account"}
-								</span>
-								<svg class="hidden w-4 h-4 shrink-0 opacity-70 group-open:rotate-180 transition-transform lg:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-								</svg>
-							</summary>
-							<div
-								class="absolute right-0 mt-1 w-56 py-1 rounded-md border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg z-50"
-								role="menu"
-							>
-								{(orgName ?? orgId ?? formattedRoleName) && (
-									<div class="px-4 py-2 border-b border-slate-200 dark:border-gray-700" role="none">
-										{(orgName ?? orgId) && (
-											<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Organization</p>
-										)}
-										{orgName && <p class="mt-0.5 text-sm font-medium text-slate-700 dark:text-slate-200 truncate" title={orgName}>{orgName}</p>}
-										{activeTeamName && (
-											<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-												Team: <span class="font-medium text-slate-700 dark:text-slate-300">{activeTeamName}</span>
-											</p>
-										)}
-										{formattedRoleName && (
-											<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-												Role: <span class="font-medium text-slate-700 dark:text-slate-300">{formattedRoleName}</span>
-											</p>
-										)}
-										{orgId && <p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400 truncate" title={orgId}>{orgId}</p>}
-									</div>
-								)}
-									<a
-									href="/app/settings?tab=profile"
-									class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800"
-									role="menuitem"
-								>
-									Settings
-								</a>
-								<div role="none" class="border-t border-slate-200 dark:border-gray-700 my-1" />
-								<form id="app-sign-out-form" action="/api/auth/sign-out" method="post" class="[&_button]:w-full [&_button]:text-left [&_button]:px-4 [&_button]:py-2">
-									<button type="submit" class="text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800 rounded-b-md" role="menuitem">
-										Sign out
-									</button>
-								</form>
-							</div>
-						</details>
-					</div>
+					{hideAppNav && (
+						<UserMenu
+							placement="header"
+							userEmail={userEmail}
+							orgName={orgName}
+							orgId={orgId}
+							activeTeamName={activeTeamName}
+							roleName={formattedRoleName}
+						/>
+					)}
 				</div>
 			</div>
 		</header>
@@ -420,6 +371,36 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 							})}
 						</div>
 					)}
+					{orgNavItems.length > 0 && (
+						<div class="pt-3" role="group" aria-labelledby="sidebar-org-heading">
+							<p id="sidebar-org-heading" class="sidebar-label px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+								Organization
+							</p>
+							<div class="sidebar-rail-divider mx-3 mb-1 border-t border-slate-200 dark:border-gray-800" aria-hidden="true" />
+							{orgNavItems.map((item) => {
+								const active = isActive(item.href);
+								return (
+									<a
+										href={item.href}
+										class:list={[
+											"sidebar-link relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+											active
+												? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+												: "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800",
+										]}
+										aria-current={active ? "page" : undefined}
+										aria-label={item.label}
+										title={item.label}
+									>
+										<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+											<path stroke-linecap="round" stroke-linejoin="round" d={item.icon} />
+										</svg>
+										<span class="sidebar-label truncate">{item.label}</span>
+									</a>
+								);
+							})}
+						</div>
+					)}
 					{isSuperadmin && (
 						<>
 							<div class="my-2 border-t border-slate-200 dark:border-gray-800" role="separator" />
@@ -448,46 +429,15 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 						</>
 					)}
 				</nav>
-				<div class="shrink-0 space-y-1 border-t border-slate-200 p-2 dark:border-gray-800">
-					<details id="org-nav" class="relative">
-						<summary
-							class:list={[
-								"sidebar-link relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden",
-								orgSectionActive
-									? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
-									: "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800",
-							]}
-							aria-label="Organization"
-						>
-							<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" d={orgIcon} />
-							</svg>
-							<span class="sidebar-label truncate">Organization</span>
-							<span class="rail-tooltip">Organization</span>
-						</summary>
-						<div class="mt-1 rounded-md border border-slate-200 bg-white py-1 dark:border-gray-700 dark:bg-gray-900 lg:absolute lg:bottom-0 lg:left-full lg:z-30 lg:ml-2 lg:mt-0 lg:w-52 lg:shadow-lg">
-							<p class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-								Organization
-							</p>
-							{orgNavItems.map((item) => {
-								const active = isActive(item.href);
-								return (
-									<a
-										href={item.href}
-										class:list={[
-											"block px-3 py-2 text-sm",
-											active
-												? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
-												: "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-gray-800",
-										]}
-										aria-current={active ? "page" : undefined}
-									>
-										{item.label}
-									</a>
-								);
-							})}
-						</div>
-					</details>
+				<div class="shrink-0 border-t border-slate-200 p-2 dark:border-gray-800">
+					<UserMenu
+						placement="sidebar"
+						userEmail={userEmail}
+						orgName={orgName}
+						orgId={orgId}
+						activeTeamName={activeTeamName}
+						roleName={formattedRoleName}
+					/>
 				</div>
 			</aside>
 				</>
@@ -509,7 +459,6 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 	const toggle = document.getElementById("sidebar-toggle");
 	const sidebar = document.getElementById("sidebar");
 	const backdrop = document.getElementById("sidebar-backdrop");
-	const orgNav = document.getElementById("org-nav");
 
 	function openSidebar() {
 		sidebar?.classList.remove("invisible", "-translate-x-full");
@@ -565,15 +514,24 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 		setRailLabelsHidden(!document.documentElement.classList.contains("rail-icons"));
 	});
 
+	// Close open popover menus (e.g. the account menu) on outside click or Escape.
+	const dismissables = document.querySelectorAll<HTMLDetailsElement>("details[data-dismissable]");
 	document.addEventListener("click", (event) => {
-		if (!(orgNav instanceof HTMLDetailsElement) || !orgNav.open) return;
-		if (event.target instanceof Node && orgNav.contains(event.target)) return;
-		orgNav.open = false;
+		dismissables.forEach((menu) => {
+			if (menu.open && !(event.target instanceof Node && menu.contains(event.target))) menu.open = false;
+		});
+	});
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape") return;
+		dismissables.forEach((menu) => {
+			if (!menu.open) return;
+			menu.open = false;
+			menu.querySelector("summary")?.focus();
+		});
 	});
 
 	// Sign-out: POST with application/json (Better Auth requires it), then redirect to home
-	const signOutForm = document.getElementById("app-sign-out-form");
-	signOutForm?.addEventListener("submit", async (e) => {
+	document.querySelector("form[data-sign-out-form]")?.addEventListener("submit", async (e) => {
 		e.preventDefault();
 		await fetch("/api/auth/sign-out", {
 			method: "POST",
