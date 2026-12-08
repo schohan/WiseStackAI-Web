@@ -8,7 +8,6 @@
 - [What to attach for that task](#4-what-to-attach-for-that-task)
 - [Where code lives](#5-where-code-lives)
 - [All documentation files](file-index.md)
-
 - **Current application** — [feature inventory](application-features.md) and [production readiness](production-readiness.md).
 - **Onboarding** — [product workflow and runtime diagrams](02-architecture/arch-diagram.md).
 - **Maintenance** — [code navigation diagram](02-architecture/code-navigation.md), [runtime containers](02-architecture/02-containers.md), [job lifecycle](02-architecture/05-eval-pipeline.md), [benchmark scoring](02-architecture/07-benchmark-scoring.md), and [datasets, task types and criteria](02-architecture/08-datasets-and-criteria.md).
@@ -78,3 +77,5 @@ See the **"Context by task"** section in [00-llm-context/system-summary.md](00-l
 - **Cross-service contracts:** canonical JSON Schemas in `contracts/`; TypeScript validators in `apps/control-plane/src/lib/modules/cross-service-contracts/`.
 - The [Execution Plane](../apps/execution-plane/README.md) owns Python jobs. The [local mock](../test/support/execution-plane/README.md) uses the same HTTP surface.
 - **Rule:** Change only the **target module** plus shared layers when the task explicitly requires it.
+
+
