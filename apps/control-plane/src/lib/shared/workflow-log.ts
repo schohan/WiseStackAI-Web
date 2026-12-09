@@ -12,8 +12,8 @@ export type WorkflowFields = {
 
 /** Child logger for one step of a user workflow. Ids are the support search keys. */
 export function workflowLog(workflow: WorkflowName, fields: WorkflowFields) {
+  // `service` comes from the base logger; adding it here writes the key twice.
   return logger.child({
-    service: "control-plane",
     workflow,
     ...fields,
   });
