@@ -546,3 +546,11 @@ Status: done, not committed.
 - [ ] Try it against a real Ollama/vLLM box on the LAN.
 
 **Review (2026-12-09):** Execution-plane suite 210/210 (10 new in `tests/test_llm_routing.py`), ruff clean on the changed files. Not yet run against a real local LLM server.
+
+### Local LLM timeouts (2026-12-09)
+
+- [x] Root cause of "Quick Compare never shows the result": on a ~18 tokens/s local GPU a long answer took over the 180s override timeout; the client cancelled it (Ollama logged `500 | 3m0s`), and the runner retried the same generation twice more, so each model spent ~9 minutes before failing.
+- [x] A timeout on an overridden route is now permanent (`LlmRoute.timeout_is_permanent`): not retried by Quick Compare or benchmark units, and the error names `EXEC_LLM_OVERRIDE_TIMEOUT_MS`. Cloud timeouts stay retryable.
+- [x] Default `EXEC_LLM_OVERRIDE_TIMEOUT_MS` raised to 600000.
+
+**Review (2026-12-09):** Execution-plane suite 217/217 (3 new timeout tests). Not yet re-run against the Ollama box.

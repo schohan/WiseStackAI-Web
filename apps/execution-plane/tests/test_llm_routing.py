@@ -14,8 +14,11 @@ from pydantic import ValidationError
 from app.config import Settings, should_run_live_quick_compare
 from app.contracts.schemas import ModelMeta, QuickCompareAttachment, QuickCompareRunModel
 from app.jobs.benchmarks.dataset_normalizer import NormalizedRecord
-from app.jobs.quick_compare.quick_compare_live_runner import create_openrouter_chat_fn
-from app.providers.inference_client import ProviderInferenceClient, RuntimeMessage
+from app.jobs.quick_compare.quick_compare_live_runner import (
+    _run_quick_compare_model,
+    create_openrouter_chat_fn,
+)
+from app.providers.inference_client import InferenceError, ProviderInferenceClient, RuntimeMessage
 from app.providers.llm_routing import (
     CatalogRouter,
     LlmTarget,
@@ -291,3 +294,53 @@ async def test_quick_compare_attachment_reaches_local_server_as_text(monkeypatch
         {"type": "text", "text": "How long do refunds take?"},
         {"type": "text", "text": "[Attached file: notes.txt]\nRefunds take 14 days."},
     ]
+
+
+def _timeout_transport(calls: list[str]):  # type: ignore[no-untyped-def]
+    async def transport(url, json_body, headers, timeout_s):  # type: ignore[no-untyped-def]
+        del json_body, headers, timeout_s
+        calls.append(url)
+        raise httpx.TimeoutException("took too long")
+
+    return transport
+
+
+async def test_quick_compare_does_not_retry_a_local_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A local server that ran out of time once runs out again: one attempt, then a clear error.
+    router = LocalOverrideRouter(LOCAL, 30.0, model="qwen2.5:14b")
+    monkeypatch.setattr("app.jobs.quick_compare.quick_compare_live_runner.llm_router", lambda _settings: router)
+    calls: list[str] = []
+    monkeypatch.setattr("app.providers.openrouter_chat._default_transport", _timeout_transport(calls))
+    abort = asyncio.Event()
+    chat = create_openrouter_chat_fn(
+        Settings(openrouter_api_key=None), abort, models=[QuickCompareRunModel(inference_id="openai/gpt-4o")]
+    )
+    output = await _run_quick_compare_model(
+        store=None,
+        job_id="j1",
+        inference_id="openai/gpt-4o",
+        prompt="hello",
+        context=None,
+        chat=chat,
+        max_attempts=3,
+        abort_event=abort,
+    )
+    assert len(calls) == 1
+    assert output.error and "within 30s" in output.error and "EXEC_LLM_OVERRIDE_TIMEOUT_MS" in output.error
+
+
+async def test_cloud_timeout_stays_retryable() -> None:
+    route = await CatalogRouter(Settings(openrouter_api_key="k")).route(LlmTarget(inference_id="openai/gpt-4o"))
+    assert not route.timeout_is_permanent and route.timeout_message() == "Request timed out"
+
+
+async def test_benchmark_local_timeout_is_permanent() -> None:
+    calls: list[str] = []
+    router = LocalOverrideRouter(LOCAL, 30.0, model="qwen2.5:14b")
+    client = ProviderInferenceClient(
+        Settings(inference_mode="live", openrouter_api_key=None), transport=_timeout_transport(calls), router=router
+    )
+    model = ModelMeta(model_id="m1", display_name="M", provider_id="openai", inference_id="openai/gpt-4o")
+    with pytest.raises(InferenceError) as exc:
+        await client.infer(record=NormalizedRecord(index=0, input="hi", expected_output=""), model=model, run_index=0)
+    assert exc.value.permanent and "within 30s" in str(exc.value)

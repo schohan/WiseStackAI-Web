@@ -17,9 +17,11 @@ from app.providers.llm_routing import LlmRoute, content_for_route
 
 
 class OpenRouterChatError(Exception):
-    def __init__(self, message: str, status: int | None = None) -> None:
+    def __init__(self, message: str, status: int | None = None, *, permanent: bool = False) -> None:
         super().__init__(message)
         self.status = status
+        # Retrying would fail the same way, whatever the status says.
+        self.permanent = permanent
 
 
 @dataclass(frozen=True)
@@ -342,6 +344,8 @@ async def chat_completion(
     except asyncio.CancelledError:
         raise
     except httpx.TimeoutException as err:
+        if route is not None:
+            raise OpenRouterChatError(route.timeout_message(), permanent=route.timeout_is_permanent) from err
         raise OpenRouterChatError("Request timed out") from err
     except httpx.HTTPError as err:
         raise OpenRouterChatError(str(err) or "OpenRouter request failed") from err

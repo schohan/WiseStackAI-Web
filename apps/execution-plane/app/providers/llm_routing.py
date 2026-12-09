@@ -65,6 +65,22 @@ class LlmRoute:
         return self.adapter == "anthropic"
 
     @property
+    def timeout_is_permanent(self) -> bool:
+        """A local server that ran out of time will run out again: retrying only repeats the wait.
+
+        A cloud provider may answer the retry from a faster host, so its timeouts stay retryable.
+        """
+        return self.overridden
+
+    def timeout_message(self) -> str:
+        if self.overridden:
+            return (
+                f"The local LLM server did not answer within {self.timeout_s:g}s. "
+                "Raise EXEC_LLM_OVERRIDE_TIMEOUT_MS for slow models."
+            )
+        return "Request timed out"
+
+    @property
     def plain_model_id(self) -> bool:
         return self.adapter == "openai-compatible"
 

@@ -196,7 +196,7 @@ async def _run_quick_compare_model(
         try:
             output = await chat(inference_id, prompt, context)
         except OpenRouterChatError as err:
-            permanent = _permanent_status(err.status)
+            permanent = err.permanent or _permanent_status(err.status)
             if permanent or attempt >= max_attempts:
                 output = QuickCompareRunOutput(inference_id=inference_id, error=str(err))
                 if store is not None:

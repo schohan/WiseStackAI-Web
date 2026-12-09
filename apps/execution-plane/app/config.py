@@ -76,7 +76,8 @@ class Settings(BaseSettings):
     # OpenAI-compatible server instead of OpenRouter or a direct provider. See
     # app/providers/llm_routing.py. Example: http://192.168.1.50:11434/v1
     llm_override_url: str | None = None
-    llm_override_timeout_ms: int = 180_000
+    # Generous: a local GPU decoding ~15-20 tokens/s needs minutes for a long answer.
+    llm_override_timeout_ms: int = 600_000
     # The one model every overridden call uses, whatever models the run selected.
     # Unset: picked from the server's GET /models.
     llm_override_model: str | None = None

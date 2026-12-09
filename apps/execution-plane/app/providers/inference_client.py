@@ -448,7 +448,7 @@ class ProviderInferenceClient:
                 async with httpx.AsyncClient(timeout=timeout_s) as client:
                     response = await client.post(url, json=body, headers=headers)
         except httpx.TimeoutException as err:
-            raise InferenceError("Request timed out", permanent=False) from err
+            raise InferenceError(route.timeout_message(), permanent=route.timeout_is_permanent) from err
         except httpx.HTTPError as err:
             raise InferenceError(str(err) or "Provider request failed", permanent=False) from err
         if response.status_code >= 400:
@@ -529,7 +529,7 @@ class ProviderInferenceClient:
                 async with httpx.AsyncClient(timeout=timeout_s) as client:
                     response = await client.post(url, json=body, headers=headers)
         except httpx.TimeoutException as err:
-            raise InferenceError("Request timed out", permanent=False) from err
+            raise InferenceError(route.timeout_message(), permanent=route.timeout_is_permanent) from err
         except httpx.HTTPError as err:
             raise InferenceError(str(err) or "Provider request failed", permanent=False) from err
         if response.status_code >= 400:
@@ -579,7 +579,7 @@ class ProviderInferenceClient:
                 async with httpx.AsyncClient(timeout=timeout_s) as client:
                     response = await client.post(url, json=body, headers=headers)
         except httpx.TimeoutException as err:
-            raise InferenceError("Request timed out", permanent=False) from err
+            raise InferenceError(route.timeout_message(), permanent=route.timeout_is_permanent) from err
         except httpx.HTTPError as err:
             raise InferenceError(str(err) or "Provider request failed", permanent=False) from err
         if response.status_code >= 400:
@@ -655,7 +655,9 @@ class ProviderInferenceClient:
                 attachments=attachments,
             )
         except OpenRouterChatError as err:
-            raise InferenceError(str(err), permanent=_permanent_http(err.status), status=err.status) from err
+            raise InferenceError(
+                str(err), permanent=err.permanent or _permanent_http(err.status), status=err.status
+            ) from err
 
         prompt_tokens = result.usage.prompt_tokens if result.usage else None
         completion_tokens = result.usage.completion_tokens if result.usage else None
