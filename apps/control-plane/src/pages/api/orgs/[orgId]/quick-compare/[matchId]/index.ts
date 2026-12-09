@@ -3,12 +3,13 @@ import { ObjectId } from "mongodb";
 import {
   jsonResponse,
   parseObjectId,
+  quickCompareView,
   trialErrorResponse,
   trialService,
   withQuickCompareAuth,
 } from "../../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-http";
 import { serializeQuickCompare } from "../../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.service";
-import { withPromptProvenance } from "../../../../../../lib/modules/prompts/prompt-http";
+import { jobStatus } from "../../../../../../lib/config";
 
 export const prerender = false;
 
@@ -26,13 +27,9 @@ export async function GET(context: APIContext): Promise<Response> {
       actorId: new ObjectId(auth.session.user.id),
     });
     return jsonResponse({
-      trial: await withPromptProvenance(
-        auth.db,
-        auth.orgId,
-        auth.session.user.id,
-        context.request.headers,
-        serializeQuickCompare(trial),
-      ),
+      trial: await quickCompareView(auth, context.request.headers, trial),
+      // How often the page re-checks a running match; updates are pushed sooner (see /events).
+      pollIntervalMs: jobStatus.pollIntervalMs,
     });
   } catch (err) {
     return trialErrorResponse(err);

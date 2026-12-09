@@ -17,5 +17,6 @@ The schemas specify JSON payloads on the HTTP boundary between the Astro Control
 
 - [Run request](quick-compare-run-request.schema.json) describes the model trial the Control Plane submits.
 - [Status](quick-compare-run-status.schema.json) and [result](quick-compare-run-result.schema.json) describe job progress and model outputs returned by the Execution Plane.
+- [Status callback](quick-compare-status-callback.schema.json) is what the Execution Plane pushes to the Control Plane on every state change: the status, plus the outputs once completed. Polling the status and result endpoints remains as a fallback.
 
 See the [Execution Plane API reference](../apps/execution-plane/docs/api-reference.md) for routes and runtime behavior, and the [contracts README](README.md) for the update workflow.

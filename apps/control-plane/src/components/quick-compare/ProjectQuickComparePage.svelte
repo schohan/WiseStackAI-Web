@@ -17,7 +17,7 @@
 		type QuickCompareRecord,
 	} from "../../lib/quick-compare-api";
 	import { recordedWinner } from "../../lib/quick-compare-runs";
-	import { startQuickComparePolling } from "../../lib/quick-compare-poll";
+	import { watchQuickCompare } from "../../lib/quick-compare-poll";
 	import { scenarioLabel } from "../../lib/find/scenario-label";
 	import type { Project } from "../../lib/find";
 
@@ -173,7 +173,7 @@
 		const archivedView = view === "archived";
 		const ids = runningIds.split("\n").filter(Boolean);
 		const stops = ids.map((id) =>
-			startQuickComparePolling(orgId, id, (next) => {
+			watchQuickCompare(orgId, id, (next) => {
 				const updated = next as QuickCompareRecord;
 				trials = trials.flatMap((item) => {
 					if (item._id !== id) return [item];

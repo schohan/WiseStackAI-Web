@@ -1,5 +1,10 @@
 import type { QuickCompareStatus } from "./features/quick-compare/workflows/quick-compare/quick-compare.schema";
 
+/** Used until the server says otherwise (JOB_STATUS_POLL_MS, sent as `pollIntervalMs`). */
+export const DEFAULT_QUICK_COMPARE_POLL_MS = 30_000;
+
+type TrialUpdate = Record<string, unknown> & { status: QuickCompareStatus };
+
 /**
  * A completed match is still in progress until the execution plane has
  * persisted outputs. Stopping on the status alone leaves the page on an
@@ -14,70 +19,62 @@ export function quickComparePollSettled(trial: {
   return Array.isArray(trial.outputs) && trial.outputs.length > 0;
 }
 
-export interface PollQuickCompareOptions {
-  intervalMs?: number;
-  maxAttempts?: number;
-  onTick?: (trial: Record<string, unknown> & { status: QuickCompareStatus }) => void;
-}
-
-export async function pollQuickCompareUntilDone(
+/**
+ * Follows a running match until it settles. Updates are pushed over server-sent events as the
+ * execution plane reports them; a slow poll of the match (every `pollIntervalMs` from the
+ * server, 30 s by default) is the fallback when a push is missed or events are blocked.
+ * Returns the stop function.
+ */
+export function watchQuickCompare(
   orgId: string,
   trialId: string,
-  options: PollQuickCompareOptions = {},
-): Promise<{ status: QuickCompareStatus; trial: Record<string, unknown> }> {
-  const intervalMs = options.intervalMs ?? 1200;
-  const maxAttempts = options.maxAttempts ?? 120;
-
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const res = await fetch(`/api/orgs/${orgId}/quick-compare/${trialId}`);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-      throw new Error(data.error ?? `Failed to load match (${res.status})`);
-    }
-    const data = (await res.json()) as { trial: Record<string, unknown> & { status: QuickCompareStatus } };
-    const trial = data.trial;
-    options.onTick?.(trial);
-    if (quickComparePollSettled(trial)) {
-      return { status: trial.status, trial };
-    }
-    if (attempt < maxAttempts - 1) {
-      await new Promise((r) => setTimeout(r, intervalMs));
-    }
-  }
-
-  throw new Error("Match timed out while waiting for completion");
-}
-
-export function startQuickComparePolling(
-  orgId: string,
-  trialId: string,
-  onUpdate: (trial: Record<string, unknown> & { status: QuickCompareStatus }) => void,
-  intervalMs = 1200,
+  onUpdate: (trial: TrialUpdate) => void,
 ): () => void {
+  const url = `/api/orgs/${orgId}/quick-compare/${trialId}`;
   let stopped = false;
+  let pollMs = DEFAULT_QUICK_COMPARE_POLL_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let source: EventSource | undefined;
 
-  async function tick() {
-    while (!stopped) {
-      try {
-        const res = await fetch(`/api/orgs/${orgId}/quick-compare/${trialId}`);
-        if (res.ok) {
-          const data = (await res.json()) as {
-            trial: Record<string, unknown> & { status: QuickCompareStatus };
-          };
-          if (stopped) return;
-          onUpdate(data.trial);
-          if (quickComparePollSettled(data.trial)) return;
-        }
-      } catch {
-        // keep polling
-      }
-      if (stopped) return;
-      await new Promise((r) => setTimeout(r, intervalMs));
-    }
+  function stop() {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    source?.close();
   }
 
-  void tick();
-  return () => {
-    stopped = true;
-  };
+  function apply(trial: TrialUpdate) {
+    if (stopped) return;
+    onUpdate(trial);
+    if (quickComparePollSettled(trial)) stop();
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = (await res.json()) as { trial: TrialUpdate; pollIntervalMs?: number };
+        if (stopped) return;
+        if (typeof data.pollIntervalMs === "number" && data.pollIntervalMs > 0) {
+          pollMs = data.pollIntervalMs;
+        }
+        apply(data.trial);
+      }
+    } catch {
+      // The next poll or a pushed update brings it.
+    }
+    if (!stopped) timer = setTimeout(() => void poll(), pollMs);
+  }
+
+  if (typeof EventSource !== "undefined") {
+    source = new EventSource(`${url}/events`);
+    source.addEventListener("trial", (event) => {
+      try {
+        apply(JSON.parse((event as MessageEvent<string>).data) as TrialUpdate);
+      } catch {
+        // A malformed event is skipped; the poll still runs.
+      }
+    });
+  }
+  void poll();
+  return stop;
 }

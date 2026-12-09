@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { publishJobUpdate } from "../../../../modules/live-updates/job-update-bus";
 import {
   QUICK_COMPARES_COLLECTION,
   type QuickCompareDocument,
@@ -90,7 +91,7 @@ export class QuickCompareRepository {
       winnerRunId?: string;
     },
   ): Promise<QuickCompareDocument | null> {
-    return this.col().findOneAndUpdate(
+    const updated = await this.col().findOneAndUpdate(
       {
         _id: id,
         organizationId: this.orgId,
@@ -126,6 +127,8 @@ export class QuickCompareRepository {
       },
       { returnDocument: "after" },
     );
+    if (updated) publishJobUpdate("quick_compare", id.toString());
+    return updated;
   }
 
   async update(
@@ -136,6 +139,7 @@ export class QuickCompareRepository {
       { _id: id, organizationId: this.orgId },
       { $set: { ...patch, updatedAt: new Date() } },
     );
+    publishJobUpdate("quick_compare", id.toString());
     return await this.findById(id);
   }
 
@@ -158,6 +162,7 @@ export class QuickCompareRepository {
         },
       },
     );
+    publishJobUpdate("quick_compare", id.toString());
     return await this.findById(id);
   }
 }

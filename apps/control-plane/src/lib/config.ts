@@ -167,6 +167,21 @@ export const benchmarkBackend = {
   },
 } as const;
 
+// ─── Job status updates ────────────────────────────────────────────────────
+
+export const jobStatus = {
+  /**
+   * The execution plane pushes job status to the control plane, which pushes it to open pages
+   * (server-sent events). This is the slow fallback: how often a page re-checks a running job,
+   * and how long a running job may go without a callback before a read asks the execution
+   * plane directly. Default 30000, minimum 5000.
+   */
+  get pollIntervalMs(): number {
+    const raw = Number(getEnv("JOB_STATUS_POLL_MS") ?? "30000");
+    return Number.isFinite(raw) ? Math.max(5_000, Math.round(raw)) : 30_000;
+  },
+} as const;
+
 // ─── File storage (dataset source documents) ───────────────────────────────
 
 export const fileStorage = {

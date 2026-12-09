@@ -108,3 +108,9 @@ export {
   type QuickCompareRunResult,
   type QuickCompareRunOutput,
 } from "./quick-compare-run-result";
+
+export {
+  QuickCompareStatusCallbackSchema,
+  parseQuickCompareStatusCallback,
+  type QuickCompareStatusCallback,
+} from "./quick-compare-status-callback";

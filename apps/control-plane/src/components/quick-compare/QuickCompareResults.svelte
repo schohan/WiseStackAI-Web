@@ -36,7 +36,7 @@
 		winnerChoiceKey,
 		winnerKeyFrom,
 	} from "../../lib/quick-compare-runs";
-	import { startQuickComparePolling } from "../../lib/quick-compare-poll";
+	import { watchQuickCompare } from "../../lib/quick-compare-poll";
 	import {
 		addModelsToCollection,
 		createModelCollection,
@@ -488,7 +488,7 @@
 
 	$effect(() => {
 		if (!active) return;
-		const stop = startQuickComparePolling(orgId, trialId, (next) => {
+		const stop = watchQuickCompare(orgId, trialId, (next) => {
 			const record = next as QuickCompareRecord;
 			trial = record;
 			syncPanes(record);

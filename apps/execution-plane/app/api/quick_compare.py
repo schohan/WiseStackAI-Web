@@ -14,8 +14,8 @@ from app.config import Settings, should_run_live_quick_compare
 from app.jobs.job_launch import load_quick_compare, schedule_quick_compare
 from app.jobs.job_store import TERMINAL_STATUSES
 from app.jobs.quick_compare.quick_compare_job_registry import (
-    QuickCompareJobEntry,
     QuickCompareJobRegistry,
+    quick_compare_status_body,
 )
 from app.jobs.quick_compare.quick_compare_submit_payload import (
     ContractValidationError,
@@ -106,23 +106,6 @@ async def post_quick_compare_run(
         model_count=len(payload.models),
     )
     return {"job_id": payload.job_id, "status": "queued", "scenario": scenario_name}
-
-
-def quick_compare_status_body(entry: QuickCompareJobEntry) -> dict[str, object]:
-    """Status fields are optional strings in the contract, so unset values are omitted."""
-    body: dict[str, object] = {
-        "job_id": entry.job_id,
-        "status": entry.status,
-        "progress": entry.progress,
-        "started_at": entry.started_at.isoformat(),
-    }
-    if entry.message is not None:
-        body["message"] = entry.message
-    if entry.completed_at is not None:
-        body["completed_at"] = entry.completed_at.isoformat()
-    if entry.error_message is not None:
-        body["error_message"] = entry.error_message
-    return body
 
 
 async def get_quick_compare_status(

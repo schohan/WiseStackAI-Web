@@ -1114,3 +1114,135 @@ describe("model trial async flow", () => {
     expect(billing?.creditBalance).toBe(20);
   });
 });
+
+describe("Quick Compare status callbacks", () => {
+  /** A backend that fails any read, so a test proves the execution plane was not asked. */
+  class NoReadBackend extends QuickCompareBackendClient {
+    reads = 0;
+    constructor() {
+      super(mock.url, "test-token");
+    }
+    override async getStatus(): Promise<never> {
+      this.reads += 1;
+      throw new Error("status must come from the callback");
+    }
+    override async getResults(): Promise<never> {
+      this.reads += 1;
+      throw new Error("results must come from the callback");
+    }
+  }
+
+  async function insertRunning(patch: Record<string, unknown> = {}): Promise<ObjectId> {
+    const trialId = new ObjectId();
+    await db.collection(QUICK_COMPARES_COLLECTION).insertOne({
+      _id: trialId,
+      organizationId: orgId,
+      teamId,
+      projectId,
+      createdBy: ctx.actorId,
+      categoryId: "text-generation",
+      prompt: "How long do refunds take?",
+      models: [
+        { inferenceId: "acme/alpha", displayName: "Alpha", providerSlug: "acme", rank: 1, finalScore: 90 },
+        { inferenceId: "acme/beta", displayName: "Beta", providerSlug: "acme", rank: 2, finalScore: 80 },
+      ],
+      outputs: [],
+      status: "running",
+      progress: { completed: 0, total: 2 },
+      creditsEstimated: 2,
+      creditsCharged: 2,
+      currentRunId: "run-2",
+      runs: [{ id: "run-1", prompt: "old", models: [], outputs: [], createdAt: new Date() }],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...patch,
+    });
+    return trialId;
+  }
+
+  it("stores a pushed completed status and its outputs without reading the execution plane", async () => {
+    await seedOrgAndBilling(10);
+    const trialId = await insertRunning();
+    const backend = new NoReadBackend();
+    const svc = new QuickCompareService(db, orgId, { backendClient: backend });
+
+    const outcome = await svc.applyStatusCallback(trialId, {
+      job_id: trialId.toString(),
+      run_id: "run-2",
+      status: "completed",
+      progress: 1,
+      outputs: [
+        { inference_id: "acme/alpha", text: "14 days", latency_ms: 900 },
+        { inference_id: "acme/beta", error: "Request timed out" },
+      ],
+    });
+
+    expect(outcome).toBe("ok");
+    const stored = await svc.getQuickCompare(trialId, ctx);
+    expect(stored.status).toBe("completed");
+    expect(stored.progress).toEqual({ completed: 2, total: 2 });
+    expect(stored.outputs.map((row) => [row.inferenceId, row.text ?? null, row.error ?? null])).toEqual([
+      ["acme/alpha", "14 days", null],
+      ["acme/beta", null, "Request timed out"],
+    ]);
+    expect(backend.reads).toBe(0);
+  });
+
+  it("drops a callback from an earlier run and asks again for one from a run not saved yet", async () => {
+    await seedOrgAndBilling(10);
+    const trialId = await insertRunning();
+    const svc = new QuickCompareService(db, orgId, { backendClient: new NoReadBackend() });
+    const late = { job_id: trialId.toString(), status: "completed" as const, outputs: [{ inference_id: "acme/alpha", text: "old" }] };
+
+    expect(await svc.applyStatusCallback(trialId, { ...late, run_id: "run-1" })).toBe("stale");
+    expect(await svc.applyStatusCallback(trialId, { ...late, run_id: "run-3" })).toBe("early");
+    const untouched = await db.collection(QUICK_COMPARES_COLLECTION).findOne({ _id: trialId });
+    expect(untouched?.status).toBe("running");
+    expect(untouched?.outputs).toEqual([]);
+
+    expect(
+      await svc.applyStatusCallback(trialId, { job_id: trialId.toString(), run_id: "run-2", status: "running", progress: 0.5 }),
+    ).toBe("ok");
+    const progressed = await db.collection(QUICK_COMPARES_COLLECTION).findOne({ _id: trialId });
+    expect(progressed?.progress).toEqual({ completed: 1, total: 2 });
+    expect(await svc.applyStatusCallback(new ObjectId(), late)).toBe("not_found");
+  });
+
+  it("serves a recently updated running match from the database and asks the execution plane once it is overdue", async () => {
+    await seedOrgAndBilling(10);
+    const fresh = await insertRunning();
+    const overdue = await insertRunning({ updatedAt: new Date(Date.now() - 31_000) });
+    const backend = new NoReadBackend();
+    const svc = new QuickCompareService(db, orgId, { backendClient: backend });
+
+    expect((await svc.getQuickCompare(fresh, ctx)).status).toBe("running");
+    expect(backend.reads).toBe(0);
+    await expect(svc.getQuickCompare(overdue, ctx)).rejects.toThrow("status must come from the callback");
+    expect(backend.reads).toBe(1);
+  });
+
+  it("sends the run id with every submit, a rerun's new one included", async () => {
+    await seedOrgAndBilling(10);
+    await seedChatModels();
+    const submitted: Array<Record<string, unknown> | undefined> = [];
+    class RecordingBackend extends QuickCompareBackendClient {
+      override async submitJob(payload: Parameters<QuickCompareBackendClient["submitJob"]>[0]) {
+        submitted.push(payload.metadata);
+        return super.submitJob(payload);
+      }
+    }
+    const svc = new QuickCompareService(db, orgId, {
+      backendClient: new RecordingBackend(mock.url, "test-token"),
+    });
+    const created = await svc.createAndRun(
+      { projectId: projectId.toString(), categoryId: "text-generation", prompt: "Explain gravity." },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+    const rerun = await svc.rerun(created._id, { prompt: "Explain gravity." }, ctx);
+
+    expect(submitted.map((metadata) => metadata?.run_id)).toEqual([created.currentRunId, rerun.currentRunId]);
+    expect(rerun.currentRunId).not.toBe(created.currentRunId);
+    expect(rerun.runs?.[0]?.id).toBe(created.currentRunId);
+  });
+});

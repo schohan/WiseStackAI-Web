@@ -73,7 +73,7 @@ async def lifespan(app: FastAPI):
     app.state.worker_id = owner
     app.state.job_registry = JobRegistry(store, callbacks=callbacks)
     app.state.synthesis_registry = SynthesisJobRegistry(store)
-    app.state.quick_compare_registry = QuickCompareJobRegistry(store)
+    app.state.quick_compare_registry = QuickCompareJobRegistry(store, callbacks=callbacks)
     stop = asyncio.Event()
     callback_worker = CallbackOutboxWorker(
         store=store,

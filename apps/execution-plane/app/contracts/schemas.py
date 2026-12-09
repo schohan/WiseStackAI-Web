@@ -255,6 +255,22 @@ class JobStatusResponse(BaseModel):
     error_message: str | None = None
 
 
+class QuickCompareStatusCallback(BaseModel):
+    """Push to the control plane. Mirrors contracts/quick-compare-status-callback.schema.json."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(min_length=1)
+    run_id: str | None = Field(default=None, min_length=1)
+    status: ExecutionStatus
+    progress: float | None = Field(default=None, ge=0, le=1)
+    message: str | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    error_message: str | None = None
+    outputs: list[QuickCompareRunOutput] | None = None
+
+
 class SynthesisStatusResponse(BaseModel):
     job_id: str
     status: SynthesisStatus

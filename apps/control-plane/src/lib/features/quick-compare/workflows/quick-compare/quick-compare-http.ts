@@ -20,7 +20,9 @@ import {
   QuickCompareLiveCategoryUnsupportedError,
   QuickCompareNotFoundError,
 } from "./quick-compare.schema";
-import { QuickCompareService } from "./quick-compare.service";
+import { QuickCompareService, serializeQuickCompare } from "./quick-compare.service";
+import type { QuickCompareDocument } from "./quick-compare.schema";
+import { withPromptProvenance } from "../../../../modules/prompts/prompt-http";
 import type { PermissionKey } from "../../../../modules/rbac/rbac.schema";
 
 export function jsonResponse(data: unknown, status = 200): Response {
@@ -118,4 +120,13 @@ export function trialService(
   _viewer?: { isSuperadmin?: boolean },
 ): QuickCompareService {
   return new QuickCompareService(db, orgId);
+}
+
+/** A match as its pages see it. The GET route and the events stream send the same payload. */
+export async function quickCompareView(
+  auth: { db: ReturnType<typeof getMongoDb>; orgId: ObjectId; session: { user: { id: string } } },
+  headers: Headers,
+  trial: QuickCompareDocument,
+): Promise<Record<string, unknown>> {
+  return withPromptProvenance(auth.db, auth.orgId, auth.session.user.id, headers, serializeQuickCompare(trial));
 }

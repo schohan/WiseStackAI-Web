@@ -554,3 +554,15 @@ Status: done, not committed.
 - [x] Default `EXEC_LLM_OVERRIDE_TIMEOUT_MS` raised to 600000.
 
 **Review (2026-12-09):** Execution-plane suite 217/217 (3 new timeout tests). Not yet re-run against the Ollama box.
+
+## Quick Compare: callbacks and push instead of fast polling (2026-12-09)
+
+- [x] Execution plane queues a `quick_compare_status` callback in the durable outbox on every state change; a completed one carries the outputs. New contract `contracts/quick-compare-status-callback.schema.json` (JSON schema, Zod, Pydantic).
+- [x] `run_id` (the match's `currentRunId`) goes out in request metadata and comes back on callbacks: a late callback from an earlier run is dropped, one from a rerun not saved yet gets 409 and is retried.
+- [x] Control plane `POST /api/internal/quick-compare/{jobId}/status` applies it through the same `applyRemoteStatus` path the poll uses.
+- [x] `GET /api/orgs/{org}/quick-compare/{id}/events` (server-sent events) pushes every stored change; `GET` reads the database and asks the execution plane only when no update came within `JOB_STATUS_POLL_MS`.
+- [x] Pages use `watchQuickCompare`: events plus a fallback poll every `pollIntervalMs` from the server (default 30 s). The unused 144 s `pollQuickCompareUntilDone` is gone.
+- [ ] Synthesis and dataset-draft jobs still poll every 1–2 s; same pattern applies.
+- [ ] The update bus is per process; a second control-plane instance would rely on the 30 s poll.
+
+**Review (2026-12-09):** Control plane 213/213 test files (one benchmark test flaked once under load, passed on rerun); execution plane 221/221; contracts check OK. Live: rerun of a real match on the local stack showed `queued`/`running` pushed within 1 s, fallback polls every 30 s, the final status pushed by callback, and no polling after it settled.

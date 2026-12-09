@@ -1,14 +1,22 @@
-"""In-memory Quick Compare job registry (per-process, lost on restart)."""
+"""Quick Compare job registry: in memory, persisted to JobStore, pushed to the control plane.
+
+Every state change is saved and, when callbacks are enabled, queued in the durable callback
+outbox as one `status` callback. A completed job's callback carries its outputs, so the control
+plane never has to poll for them.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from app.callbacks.control_plane_client import ControlPlaneClient
 from app.contracts.schemas import ExecutionStatus, QuickCompareRunOutput, QuickCompareRunRequest
-from app.jobs.job_store import JobSnapshot, JobStore, StoredJob
+from app.jobs.job_store import CallbackOutboxItem, JobSnapshot, JobStore, StoredJob
 
 
 @dataclass
@@ -27,14 +35,68 @@ class QuickCompareJobEntry:
     task: asyncio.Task[Any] | None = None
 
 
+def quick_compare_status_body(entry: QuickCompareJobEntry) -> dict[str, object]:
+    """Status fields are optional strings in the contract, so unset values are omitted."""
+    body: dict[str, object] = {
+        "job_id": entry.job_id,
+        "status": entry.status,
+        "progress": entry.progress,
+        "started_at": entry.started_at.isoformat(),
+    }
+    if entry.message is not None:
+        body["message"] = entry.message
+    if entry.completed_at is not None:
+        body["completed_at"] = entry.completed_at.isoformat()
+    if entry.error_message is not None:
+        body["error_message"] = entry.error_message
+    return body
+
+
+def quick_compare_callback_body(entry: QuickCompareJobEntry) -> dict[str, object]:
+    """The status body, the control plane's run id, and the outputs (as GET /results returns
+    them) once completed."""
+    body = quick_compare_status_body(entry)
+    metadata = entry.request.metadata if entry.request else None
+    run_id = metadata.get("run_id") if isinstance(metadata, dict) else None
+    if isinstance(run_id, str) and run_id:
+        body["run_id"] = run_id
+    if entry.status == "completed":
+        body["outputs"] = [row.model_dump(exclude_none=True) for row in (entry.outputs or [])]
+    return body
+
+
 class QuickCompareJobRegistry:
-    def __init__(self, store: JobStore | None = None) -> None:
+    def __init__(
+        self,
+        store: JobStore | None = None,
+        callbacks: ControlPlaneClient | None = None,
+    ) -> None:
         self.store = store
+        self.callbacks = callbacks
         self._jobs: dict[str, QuickCompareJobEntry] = {}
+
+    def _notify(self, entry: QuickCompareJobEntry) -> None:
+        client = self.callbacks
+        if client is None or not client.enabled or self.store is None:
+            return
+        body = quick_compare_callback_body(entry)
+        digest = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":"), default=str).encode()
+        ).hexdigest()[:20]
+        self.store.enqueue_callback(
+            CallbackOutboxItem(
+                job_id=entry.job_id,
+                event_type="quick_compare_status",
+                path=f"/api/internal/quick-compare/{entry.job_id}/status",
+                body=body,
+                dedupe_key=f"{entry.job_id}:quick_compare_status:{digest}",
+            )
+        )
 
     def _publish(self, entry: QuickCompareJobEntry) -> None:
         if self.store is None:
             return
+        self._notify(entry)
         outputs = None
         if entry.outputs is not None:
             outputs = {"outputs": [row.model_dump(mode="json") for row in entry.outputs]}
