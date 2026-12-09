@@ -17,10 +17,8 @@ if (!session) return Astro.redirect("/login");
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId) return Astro.redirect("/app/no-access");
-const canView = ctx.isSuperadmin ||
-  (ctx.permissionKeys?.includes("audit.read") ?? false) ||
-  (ctx.permissionKeys?.includes("compliance.view") ?? false);
-if (!canView) return Astro.redirect("/app");
+const isOrgAdmin = ctx.isSuperadmin || (ctx.permissionKeys?.includes("org.manage") ?? false);
+if (!isOrgAdmin) return Astro.redirect("/app/settings");
 const canConfigure = ctx.isSuperadmin ||
   (ctx.permissionKeys?.includes("compliance.configure") ?? false);
 const canViewCompliance = ctx.isSuperadmin ||

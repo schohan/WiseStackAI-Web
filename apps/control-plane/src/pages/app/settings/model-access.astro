@@ -13,6 +13,8 @@ if (!session) return Astro.redirect("/login");
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId) return Astro.redirect("/app/no-access");
+const isOrgAdmin = ctx.isSuperadmin || (ctx.permissionKeys?.includes("org.manage") ?? false);
+if (!isOrgAdmin) return Astro.redirect("/app/settings");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---
 

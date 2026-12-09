@@ -51,11 +51,10 @@ const showBilling =
 	permissionKeys.includes("billing.view") ||
 	permissionKeys.includes("billing.manage");
 
-const showGovernance =
-	isSuperadmin ||
-	permissionKeys.includes("audit.read") ||
-	(permissionKeys.includes("compliance.view") &&
-		Boolean(featureFlags?.enableCompliancePolicies || featureFlags?.enableComplianceDashboard));
+// Model access and Governance are org admin settings: superadmin or org.manage (org_admin).
+const isOrgAdmin = isSuperadmin || permissionKeys.includes("org.manage");
+const showModelAccess = isOrgAdmin;
+const showGovernance = isOrgAdmin;
 
 const apiAccess =
 	Boolean(featureFlags?.enableApiAccess) &&
@@ -72,7 +71,7 @@ const showReports =
 const tabs = [
 	{ id: "profile", label: "Profile", href: "/app/settings?tab=profile", visible: true },
 	{ id: "organization", label: "Organization", href: "/app/settings?tab=organization", visible: true },
-	{ id: "model-access", label: "Model access", href: "/app/settings/model-access", visible: true },
+	{ id: "model-access", label: "Model access", href: "/app/settings/model-access", visible: showModelAccess },
 	{ id: "billing", label: "Billing", href: "/app/settings/billing", visible: showBilling },
 	{ id: "governance", label: "Governance", href: "/app/settings/governance", visible: showGovernance },
 	{ id: "integrations", label: "Integrations", href: "/app/settings/integrations", visible: showIntegrations },
