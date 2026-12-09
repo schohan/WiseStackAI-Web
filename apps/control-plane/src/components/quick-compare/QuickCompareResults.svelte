@@ -7,6 +7,8 @@
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
 	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
+	import CaseFileInput, { type AttachedFile } from "../datasets/CaseFileInput.svelte";
+	import { modelReadsImages } from "../../lib/model-image-input";
 	import { FIND_ROUTES, type ProjectMatchResult } from "../../lib/find";
 	import { createDraftBenchmark } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { matchDisplayTitle } from "../../lib/find/project-home";
@@ -118,6 +120,9 @@
 	let namesRevealed = $state(true);
 	let promptDraft = $state("");
 	let promptSynced = $state("");
+	/** File for the next run. Seeded from the trial; null means no attachment. */
+	let attachmentDraft = $state<AttachedFile | null>(null);
+	let attachmentNote = $state<string | null>(null);
 	let focusPane = $state<FocusPane>("none");
 	let leftId = $state("");
 	let rightId = $state("");
@@ -174,6 +179,22 @@
 		if (current.length !== runModelIds.length) return true;
 		return current.some((id, index) => id !== runModelIds[index]);
 	});
+
+	const attachmentChanged = $derived((trial?.attachment?.fileId ?? null) !== (attachmentDraft?.fileId ?? null));
+
+	/** Attaching a file keeps only selected models that read images, and says what was dropped. */
+	function setAttachmentDraft(file: AttachedFile | null) {
+		attachmentDraft = file;
+		attachmentNote = null;
+		if (!file) return;
+		const dropped = allModels.filter((model) => selectedModelIds.has(model._id) && !modelReadsImages(model));
+		if (dropped.length === 0) return;
+		modelsDirty = true;
+		const next = new Set(selectedModelIds);
+		for (const model of dropped) next.delete(model._id);
+		selectedModelIds = next;
+		attachmentNote = `Removed ${dropped.map((model) => model.displayName ?? model.identifier).join(", ")}: ${dropped.length === 1 ? "it can't" : "they can't"} read images.`;
+	}
 
 	const runViews = $derived(trial ? listQuickCompareRuns(trial) : []);
 	const hasRepeatedComparisons = $derived(runViews.filter((run) => run.status === "completed").length > 1);
@@ -334,6 +355,7 @@
 			trial = t;
 			if (promptDraft === promptSynced) promptDraft = t.prompt;
 			promptSynced = t.prompt;
+			attachmentDraft = t.attachment ?? null;
 			syncPanes(t);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load Quick Compare";
@@ -527,9 +549,12 @@
 			const next = await rerunQuickCompare(orgId, trialId, {
 				prompt,
 				...(modelsChanged ? { inferenceIds: runModelIds } : {}),
+				...(attachmentChanged ? { attachmentFileId: attachmentDraft?.fileId ?? null } : {}),
 			});
 			promptDraft = next.prompt;
 			promptSynced = next.prompt;
+			attachmentDraft = next.attachment ?? null;
+			attachmentNote = null;
 			panesInitialized = false;
 			selectedScoreSource = null;
 			voteSaved = false;
@@ -1007,7 +1032,7 @@
 						loading={modelsLoading}
 						shortlistedIds={selectedModelIds}
 						showRangeFilters
-						requireImageInput={Boolean(trial.attachment)}
+						requireImageInput={attachmentDraft !== null}
 						layout="workflow"
 						showStepNav={false}
 						step={flowStep === "prompt" ? "prompt" : "models"}
@@ -1039,6 +1064,17 @@
 										rows="5"
 										class="form-input mt-1.5 resize-y"
 									></textarea>
+									<div class="mt-4">
+										<CaseFileInput
+											{orgId}
+											teamId={activeTeamId ?? null}
+											value={attachmentDraft}
+											onchange={setAttachmentDraft}
+											disabled={busy}
+											hint="Adding an attachment limits the catalog to models that read images."
+										/>
+										{#if attachmentNote}<p role="status" class="mt-2 text-xs text-slate-600 dark:text-slate-300">{attachmentNote}</p>{/if}
+									</div>
 									{#if trial.context}
 										<p class="form-label mt-4">Context</p>
 										<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">

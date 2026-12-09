@@ -33,6 +33,13 @@ export async function POST(context: APIContext): Promise<Response> {
   const inferenceIds = Array.isArray(body.inferenceIds)
     ? body.inferenceIds.map(String).map((id) => id.trim()).filter(Boolean)
     : undefined;
+  // A string replaces the file, null removes it, and an absent field keeps it.
+  const attachmentFileId =
+    body.attachmentFileId === null
+      ? null
+      : typeof body.attachmentFileId === "string" && body.attachmentFileId.trim()
+        ? body.attachmentFileId.trim()
+        : undefined;
 
   try {
     const actor = await loadPromptActor(
@@ -47,6 +54,7 @@ export async function POST(context: APIContext): Promise<Response> {
       {
         prompt,
         ...(inferenceIds ? { inferenceIds } : {}),
+        ...(attachmentFileId !== undefined ? { attachmentFileId } : {}),
         mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,
       },
       {

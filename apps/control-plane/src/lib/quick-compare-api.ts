@@ -181,7 +181,8 @@ export async function createQuickCompare(
 export async function rerunQuickCompare(
   orgId: string,
   trialId: string,
-  input: { prompt: string; inferenceIds?: string[] },
+  /** attachmentFileId: a file id replaces the attachment, null removes it, omitted keeps it. */
+  input: { prompt: string; inferenceIds?: string[]; attachmentFileId?: string | null },
 ): Promise<QuickCompareRecord> {
   const res = await fetch(`/api/orgs/${orgId}/quick-compare/${trialId}/rerun`, {
     method: "POST",

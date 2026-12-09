@@ -337,6 +337,29 @@ describe("model trial async flow", () => {
       expect(signedUrls).toHaveBeenCalledTimes(1);
       const billing = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
       expect(billing?.creditBalance).toBe(98);
+
+      // Removing the file lets a text-only model run; the finished run keeps the file it used.
+      const textOnly = await svc.rerun(created._id, {
+        prompt: "Describe a sunset.",
+        inferenceIds: ["acme/alpha"],
+        attachmentFileId: null,
+      }, ctx);
+      expect(textOnly.attachment).toBeUndefined();
+      expect(textOnly.runs?.at(-1)?.attachment?.fileId).toBe(fileId.toString());
+      await waitForStatus(svc, created._id, "completed");
+
+      // Attaching again on a later rerun restores the file for the next run.
+      signedUrls.mockResolvedValueOnce({
+        urls: new Map([[fileId.toString(), "https://example.test/sample.png"]]),
+        missing: [],
+      });
+      const reattached = await svc.rerun(created._id, {
+        prompt: "Describe this image.",
+        inferenceIds: ids,
+        attachmentFileId: fileId.toString(),
+      }, ctx);
+      expect(reattached.attachment?.fileId).toBe(fileId.toString());
+      expect(reattached.runs?.at(-1)?.attachment).toBeUndefined();
     } finally {
       signedUrls.mockRestore();
     }

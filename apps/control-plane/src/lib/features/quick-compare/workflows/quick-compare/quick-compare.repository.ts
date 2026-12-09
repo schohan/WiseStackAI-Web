@@ -83,6 +83,8 @@ export class QuickCompareRepository {
       creditsCharged: number;
       executionJobId: string;
       models: QuickCompareSnapshotModel[];
+      /** Attachment for the new run. Omitted removes the file. */
+      attachment?: QuickCompareDocument["attachment"];
       currentRunId: string;
       archivedRun: QuickCompareRun;
       winnerRunId?: string;
@@ -101,6 +103,7 @@ export class QuickCompareRepository {
             ? { promptTemplateEdited: patch.promptTemplateEdited }
             : {}),
           models: patch.models,
+          ...(patch.attachment ? { attachment: patch.attachment } : {}),
           currentRunId: patch.currentRunId,
           ...(patch.winnerRunId ? { winnerRunId: patch.winnerRunId } : {}),
           status: "queued",
@@ -118,6 +121,7 @@ export class QuickCompareRepository {
           completedAt: "",
           startedAt: "",
           archivedAt: "",
+          ...(patch.attachment ? {} : { attachment: "" }),
         },
       },
       { returnDocument: "after" },

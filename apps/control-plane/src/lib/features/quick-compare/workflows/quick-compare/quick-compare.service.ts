@@ -553,12 +553,17 @@ export class QuickCompareService {
       by: "inferenceId",
       ids: nextModels.map((model) => model.inferenceId),
     });
-    await this.resolveAttachment(trial.attachment?.fileId, nextModels);
+    const nextAttachment = await this.resolveAttachment(
+      input.attachmentFileId === undefined ? trial.attachment?.fileId : (input.attachmentFileId ?? undefined),
+      nextModels,
+    );
     const modelsChanged = nextModels !== trial.models;
     const previousModels = trial.models;
+    const previousAttachment = trial.attachment;
     const previousRoutes = trial.billingRoutes;
     const previousRunner = trial.runner;
     trial.models = nextModels;
+    trial.attachment = nextAttachment;
 
     const winnerPinnedToCurrent =
       Boolean(trial.winnerInferenceId) &&
@@ -576,6 +581,7 @@ export class QuickCompareService {
         );
       } catch (err) {
         trial.models = previousModels;
+        trial.attachment = previousAttachment;
         if (trial.status !== "completed") {
           await this.markTrialFailed(trial._id, {
             errorMessage: err instanceof Error ? err.message : "Insufficient credits",
@@ -593,6 +599,7 @@ export class QuickCompareService {
     } catch (err) {
       const message = quickCompareSubmitErrorMessage(err);
       trial.models = previousModels;
+      trial.attachment = previousAttachment;
       trial.billingRoutes = previousRoutes;
       trial.runner = previousRunner;
       if (modelsChanged) {
@@ -615,12 +622,14 @@ export class QuickCompareService {
       creditsCharged: creditsEstimated,
       executionJobId: trial._id.toString(),
       models: nextModels,
+      ...(nextAttachment ? { attachment: nextAttachment } : {}),
       currentRunId: new ObjectId().toString(),
       archivedRun,
       ...(winnerPinnedToCurrent ? { winnerRunId: archivedRun.id } : {}),
     });
     if (!queued) {
       trial.models = previousModels;
+      trial.attachment = previousAttachment;
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       throw new QuickCompareInvalidStateError("This match is already running");
     }
@@ -636,6 +645,7 @@ export class QuickCompareService {
           previousStatus: trial.status,
           promptChanged: prompt !== archivedRun.prompt.trim(),
           modelsChanged,
+          attachmentChanged: nextAttachment?.fileId !== previousAttachment?.fileId,
           modelCount: nextModels.length,
           creditsEstimated,
         },
@@ -746,6 +756,7 @@ export class QuickCompareService {
     return {
       id: trial.currentRunId ?? new ObjectId().toString(),
       prompt: trial.prompt,
+      ...(trial.attachment ? { attachment: { ...trial.attachment } } : {}),
       models: trial.models.map((model) => ({ ...model })),
       outputs: trial.outputs.map((output) => ({ ...output })),
       status: trial.status,

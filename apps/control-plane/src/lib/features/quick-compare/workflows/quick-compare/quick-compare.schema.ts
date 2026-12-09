@@ -84,6 +84,8 @@ export interface QuickCompareJudgment {
 export interface QuickCompareRun {
   id: string;
   prompt: string;
+  /** File sent with this run's prompt, when there was one. */
+  attachment?: { fileId: string; name: string; mimeType: string };
   models: QuickCompareSnapshotModel[];
   outputs: QuickCompareOutput[];
   status: "completed" | "failed" | "cancelled";
@@ -156,6 +158,8 @@ export interface RerunQuickCompareInput {
   prompt: string;
   /** When set, the next run uses these models. Omitted reruns keep the current models. */
   inferenceIds?: string[];
+  /** A case file to send with the next run. null removes the attachment; omitted keeps it. */
+  attachmentFileId?: string | null;
   /** Test-only execution-plane scenario. Omitted runs use the live or default path. */
   mockScenario?: string;
 }
