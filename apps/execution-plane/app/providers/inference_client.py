@@ -27,7 +27,7 @@ from app.providers.anthropic_messages import (
     anthropic_text,
     anthropic_usage,
 )
-from app.providers.llm_routing import LlmRoute, LlmRouter, LlmTarget, llm_router
+from app.providers.llm_routing import LlmRoute, LlmRouter, LlmTarget, content_for_route, llm_router
 from app.providers.openrouter_chat import (
     ChatTransport,
     OpenRouterChatError,
@@ -406,7 +406,7 @@ class ProviderInferenceClient:
             "messages": [
                 {
                     "role": message.role,
-                    "content": message.content,
+                    "content": content_for_route(message.content, route),
                     **({"tool_call_id": message.tool_call_id} if message.tool_call_id else {}),
                     **({"tool_calls": message.tool_calls} if message.tool_calls else {}),
                 }

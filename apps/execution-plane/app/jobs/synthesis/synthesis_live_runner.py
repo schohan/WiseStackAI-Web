@@ -8,7 +8,6 @@ import random
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from io import BytesIO
 
 import httpx
 import structlog
@@ -23,12 +22,12 @@ from app.jobs.synthesis.qa_cases import (
     UNANSWERABLE_REFERENCE,
     assemble_context,
     chunk_text,
-    extract_docx_text,
     plan_tasks,
     question_mix,
     task_prompt,
 )
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
+from app.providers.document_text import extract_text
 from app.providers.inference_client import InferenceError, ProviderInferenceClient
 
 logger = structlog.get_logger()
@@ -40,18 +39,6 @@ async def default_document_fetch(url: str) -> tuple[int, bytes, str | None]:
     async with httpx.AsyncClient(timeout=60) as client:
         response = await client.get(url)
         return response.status_code, response.content, response.headers.get("content-type")
-
-
-def extract_text(content: bytes, mime_type: str | None, name: str) -> str:
-    mime = (mime_type or "").lower()
-    if "pdf" in mime or name.lower().endswith(".pdf"):
-        from pypdf import PdfReader
-
-        reader = PdfReader(BytesIO(content))
-        return "\n".join(page.extract_text() or "" for page in reader.pages).strip()
-    if "wordprocessingml" in mime or name.lower().endswith(".docx"):
-        return extract_docx_text(content).strip()
-    return content.decode("utf-8", errors="replace").strip()
 
 
 def parse_goldens(text: str, limit: int) -> list[dict[str, str]]:

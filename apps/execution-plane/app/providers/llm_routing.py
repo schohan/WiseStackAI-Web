@@ -13,14 +13,16 @@ calls go means adding a router here, not touching the call sites.
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 import httpx
 import structlog
 
 from app.config import Settings, llm_override_active
+from app.providers.document_text import extract_text
 
 logger = structlog.get_logger()
 
@@ -54,6 +56,9 @@ class LlmRoute:
     timeout_s: float
     hosting_only: list[str] | None = None
     overridden: bool = False
+    # The server takes only text and image parts (Ollama, vLLM): attached documents are sent
+    # as their extracted text instead of as `file` parts.
+    files_as_text: bool = False
 
     @property
     def anthropic(self) -> bool:
@@ -189,6 +194,7 @@ class LocalOverrideRouter:
             adapter="openai-compatible",
             timeout_s=self._timeout_s,
             overridden=True,
+            files_as_text=True,
         )
 
     @staticmethod
@@ -204,6 +210,28 @@ class LocalOverrideRouter:
             return (embedders or served)[0]
         chat = [model for model in served if model not in embedders]
         return (chat or served)[0]
+
+
+def content_for_route(content: Any, route: LlmRoute) -> Any:
+    """Message content in a shape the route's server accepts. Only `file` parts ever change."""
+    if not route.files_as_text or not isinstance(content, list):
+        return content
+    return [_file_as_text(part) if isinstance(part, dict) and part.get("type") == "file" else part for part in content]
+
+
+def _file_as_text(part: dict[str, Any]) -> dict[str, Any]:
+    file = part.get("file") if isinstance(part.get("file"), dict) else {}
+    name = str(file.get("filename") or "attachment")
+    data_url = str(file.get("file_data") or "")
+    header, _, payload = data_url.partition(",")
+    mime = header.removeprefix("data:").removesuffix(";base64")
+    try:
+        text = extract_text(base64.b64decode(payload, validate=True), mime, name)
+    except Exception as err:  # noqa: BLE001  (bad base64 or any parser error: send a note instead)
+        logger.warning("llm_override_file_unreadable", file=name, error=str(err)[:200])
+        text = ""
+    body = text or "(no text could be extracted from this file)"
+    return {"type": "text", "text": f"[Attached file: {name}]\n{body}"}
 
 
 _local_routers: dict[tuple[str, float, str | None], LocalOverrideRouter] = {}

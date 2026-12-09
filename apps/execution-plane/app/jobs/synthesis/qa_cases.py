@@ -9,32 +9,17 @@ from __future__ import annotations
 
 import random
 import re
-import zipfile
 from dataclasses import dataclass
-from io import BytesIO
 from typing import Literal
-from xml.etree import ElementTree
+
+from app.providers.document_text import extract_docx_text  # noqa: F401  (moved; old import path)
 
 QuestionType = Literal["lookup", "multi_hop", "unanswerable"]
 
 CHUNK_TARGET_CHARS = 800
 UNANSWERABLE_REFERENCE = "The provided context does not contain the answer."
 
-_WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-
-
-def extract_docx_text(content: bytes) -> str:
-    """Paragraph text from a .docx file (the body XML), without extra dependencies."""
-    with zipfile.ZipFile(BytesIO(content)) as archive:
-        xml = archive.read("word/document.xml")
-    root = ElementTree.fromstring(xml)
-    paragraphs = []
-    for paragraph in root.iter(f"{_WORD_NS}p"):
-        text = "".join(node.text or "" for node in paragraph.iter(f"{_WORD_NS}t"))
-        if text.strip():
-            paragraphs.append(text.strip())
-    return "\n\n".join(paragraphs)
 
 
 def _split_long(paragraph: str, target: int) -> list[str]:

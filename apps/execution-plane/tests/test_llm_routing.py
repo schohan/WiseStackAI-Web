@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import zipfile
+from io import BytesIO
 
 import httpx
 import pytest
 from pydantic import ValidationError
 
 from app.config import Settings, should_run_live_quick_compare
-from app.contracts.schemas import ModelMeta, QuickCompareRunModel
+from app.contracts.schemas import ModelMeta, QuickCompareAttachment, QuickCompareRunModel
 from app.jobs.benchmarks.dataset_normalizer import NormalizedRecord
 from app.jobs.quick_compare.quick_compare_live_runner import create_openrouter_chat_fn
 from app.providers.inference_client import ProviderInferenceClient, RuntimeMessage
@@ -17,6 +20,7 @@ from app.providers.llm_routing import (
     CatalogRouter,
     LlmTarget,
     LocalOverrideRouter,
+    content_for_route,
     llm_router,
 )
 
@@ -214,3 +218,76 @@ async def test_quick_compare_hits_the_local_server(monkeypatch: pytest.MonkeyPat
     url, body, _, timeout = seen[0]
     assert (url, body["model"], timeout) == (f"{LOCAL}/chat/completions", "qwen2.5:14b", 30.0)
     assert "provider" not in body
+
+
+def _file_part(name: str, mime: str, body: bytes) -> dict:
+    data = base64.b64encode(body).decode("ascii")
+    return {"type": "file", "file": {"filename": name, "file_data": f"data:{mime};base64,{data}"}}
+
+
+def _docx(text: str) -> bytes:
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    xml = f'<?xml version="1.0"?><w:document xmlns:w="{ns}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>'
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("word/document.xml", xml)
+    return buffer.getvalue()
+
+
+def _blank_pdf() -> bytes:
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+async def test_local_route_sends_attached_documents_as_text() -> None:
+    local = await LocalOverrideRouter(LOCAL, 10.0, "qwen3.6:latest").route(LlmTarget(inference_id="openai/gpt-5.5"))
+    image = {"type": "image_url", "image_url": {"url": "data:image/png;base64,aaaa"}}
+    content = [
+        {"type": "text", "text": "Summarise"},
+        _file_part("notes.txt", "text/plain", b"Refunds take 14 days."),
+        _file_part("policy.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", _docx("Returns are free.")),
+        _file_part("scan.pdf", "application/pdf", _blank_pdf()),
+        {"type": "file", "file": {"filename": "broken.pdf", "file_data": "data:application/pdf;base64,@@@"}},
+        image,
+    ]
+    converted = content_for_route(content, local)
+    assert converted[0] == content[0] and converted[-1] == image
+    assert [part["type"] for part in converted] == ["text"] * 5 + ["image_url"]
+    assert converted[1]["text"] == "[Attached file: notes.txt]\nRefunds take 14 days."
+    assert converted[2]["text"] == "[Attached file: policy.docx]\nReturns are free."
+    assert "no text could be extracted" in converted[3]["text"]
+    assert "no text could be extracted" in converted[4]["text"]
+    assert content_for_route("plain", local) == "plain"
+
+    catalog = await CatalogRouter(Settings(openrouter_api_key="sk")).route(LlmTarget(inference_id="openai/gpt-5.5"))
+    assert content_for_route(content, catalog) is content
+
+
+async def test_quick_compare_attachment_reaches_local_server_as_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    router = LocalOverrideRouter(LOCAL, 30.0, "qwen3.6:latest")
+    monkeypatch.setattr("app.jobs.quick_compare.quick_compare_live_runner.llm_router", lambda _settings: router)
+    seen: list[tuple[str, dict, dict, float]] = []
+    monkeypatch.setattr("app.providers.openrouter_chat._default_transport", _ok_transport(seen))
+
+    async def fetch(url: str) -> tuple[int, bytes]:
+        del url
+        return 200, b"Refunds take 14 days."
+
+    chat = create_openrouter_chat_fn(
+        Settings(openrouter_api_key=None),
+        asyncio.Event(),
+        models=[QuickCompareRunModel(inference_id="openai/gpt-5.5")],
+        attachments=[QuickCompareAttachment(name="notes.txt", mime_type="text/plain", url="https://files.test/n")],
+        file_fetch=fetch,
+    )
+    await chat("openai/gpt-5.5", "How long do refunds take?", None)
+    user = seen[0][1]["messages"][-1]["content"]
+    assert user == [
+        {"type": "text", "text": "How long do refunds take?"},
+        {"type": "text", "text": "[Attached file: notes.txt]\nRefunds take 14 days."},
+    ]

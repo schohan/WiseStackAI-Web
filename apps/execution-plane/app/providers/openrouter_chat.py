@@ -13,7 +13,7 @@ import httpx
 from app.config import Settings
 from app.contracts.schemas import ProviderUsage
 from app.providers.anthropic_messages import anthropic_content
-from app.providers.llm_routing import LlmRoute
+from app.providers.llm_routing import LlmRoute, content_for_route
 
 
 class OpenRouterChatError(Exception):
@@ -263,6 +263,8 @@ async def chat_completion(
     user_content: str | list[dict[str, Any]] = (
         [{"type": "text", "text": prompt}, *attachments] if attachments else prompt
     )
+    if route is not None:
+        user_content = content_for_route(user_content, route)
     messages: list[dict[str, Any]] = []
     trimmed_context = (context or "").strip()
     if trimmed_context:
