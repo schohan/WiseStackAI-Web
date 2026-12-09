@@ -15,6 +15,10 @@ from pymongo import AsyncMongoClient
 from app.config import Settings
 from app.main import create_app
 
+# Tests build their own settings. A developer's apps/execution-plane/.env (live modes,
+# EXEC_LLM_OVERRIDE_URL pointing at a LAN server) must not leak into them.
+Settings.model_config["env_file"] = None
+
 
 @pytest.fixture(autouse=True)
 def reset_structlog():

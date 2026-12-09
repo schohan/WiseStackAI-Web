@@ -118,6 +118,28 @@ async def test_local_router_picks_served_model_and_lists_once() -> None:
     assert calls == [LOCAL]
 
 
+async def test_override_model_is_used_for_every_call_and_skips_listing() -> None:
+    calls: list[str] = []
+    router = LocalOverrideRouter(
+        LOCAL, 30.0, " qwen2.5:14b ", list_models=_lister(["gpt-4o", "nomic-embed-text"], calls)
+    )
+    targets = [
+        LlmTarget(inference_id="openai/gpt-4o"),
+        LlmTarget(inference_id="anthropic/claude-x", adapter="anthropic", provider_slug="anthropic"),
+    ]
+    chat = [await router.route(target) for target in targets]
+    embed = await router.route(LlmTarget(inference_id="openai/text-embedding-3-small"), kind="embeddings")
+    assert [route.model for route in [*chat, embed]] == ["qwen2.5:14b"] * 3
+    assert embed.url == f"{LOCAL}/embeddings"
+    assert calls == []
+
+
+def test_override_model_setting_reaches_the_router() -> None:
+    router = llm_router(Settings(environment="staging", llm_override_url=LOCAL, llm_override_model="llama3.1:8b"))
+    assert isinstance(router, LocalOverrideRouter)
+    assert router is not llm_router(Settings(environment="staging", llm_override_url=LOCAL))
+
+
 async def test_local_router_sends_catalog_id_when_server_lists_nothing() -> None:
     async def broken(root: str, timeout_s: float) -> list[str]:
         raise httpx.ConnectError("down")

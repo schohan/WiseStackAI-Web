@@ -16,6 +16,14 @@
         "mock:bg"
       ],
       "port": 8001
+    },
+    {
+      "name": "execution-plane-local-llm",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "dev:exec:local-llm"
+      ],
+      "port": 8001
     }
   ]
 }

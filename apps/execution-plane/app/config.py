@@ -77,6 +77,9 @@ class Settings(BaseSettings):
     # app/providers/llm_routing.py. Example: http://192.168.1.50:11434/v1
     llm_override_url: str | None = None
     llm_override_timeout_ms: int = 180_000
+    # The one model every overridden call uses, whatever models the run selected.
+    # Unset: picked from the server's GET /models.
+    llm_override_model: str | None = None
     # Runtime jobs must select an adapter explicitly.  Production defaults to
     # live; tests and local fixtures opt into the deterministic test adapter.
     inference_mode: Literal["mock", "live"] = "live"

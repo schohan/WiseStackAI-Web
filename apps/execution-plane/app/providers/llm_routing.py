@@ -141,15 +141,24 @@ async def _list_models(root: str, timeout_s: float) -> list[str]:
 class LocalOverrideRouter:
     """Every call goes to one OpenAI-compatible server, whatever the catalog model.
 
-    The model id is picked from what the server serves (`GET /models`): the catalog id when
+    With `model` (EXEC_LLM_OVERRIDE_MODEL) every call, embeddings included, uses that model
+    and the models the run selected are ignored. Without it, the model id is picked from what the server serves (`GET /models`): the catalog id when
     the server has a model by that name (so an alias proxy such as LiteLLM can give each
     catalog model its own local model), otherwise the first chat model it lists. Embeddings
     prefer a model whose id contains "embed".
     """
 
-    def __init__(self, base_url: str, timeout_s: float, *, list_models: ModelLister | None = None) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        timeout_s: float,
+        model: str | None = None,
+        *,
+        list_models: ModelLister | None = None,
+    ) -> None:
         self._root = _api_root(base_url)
         self._timeout_s = timeout_s
+        self._model = (model or "").strip() or None
         self._list_models = list_models or _list_models
         self._served: list[str] | None = None
         self._lock = asyncio.Lock()
@@ -175,7 +184,7 @@ class LocalOverrideRouter:
         native = native_model_id(target.inference_id, target.adapter, target.provider_slug)
         return LlmRoute(
             url=f"{self._root}/{'embeddings' if kind == 'embeddings' else 'chat/completions'}",
-            model=self._pick(await self.served_models(), target.inference_id, native, kind),
+            model=self._model or self._pick(await self.served_models(), target.inference_id, native, kind),
             api_key=LOCAL_OVERRIDE_API_KEY,
             adapter="openai-compatible",
             timeout_s=self._timeout_s,
@@ -197,14 +206,18 @@ class LocalOverrideRouter:
         return (chat or served)[0]
 
 
-_local_routers: dict[tuple[str, float], LocalOverrideRouter] = {}
+_local_routers: dict[tuple[str, float, str | None], LocalOverrideRouter] = {}
 
 
 def llm_router(settings: Settings) -> LlmRouter:
-    """The router for these settings. Local routers are shared so `/models` is read once."""
+    """The router for these settings. Local routers are shared so `/models` is read at most once."""
     if not llm_override_active(settings):
         return CatalogRouter(settings)
-    key = ((settings.llm_override_url or "").strip(), max(1.0, settings.llm_override_timeout_ms / 1000))
+    key = (
+        (settings.llm_override_url or "").strip(),
+        max(1.0, settings.llm_override_timeout_ms / 1000),
+        (settings.llm_override_model or "").strip() or None,
+    )
     router = _local_routers.get(key)
     if router is None:
         router = LocalOverrideRouter(*key)
