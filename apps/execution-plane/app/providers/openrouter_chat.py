@@ -13,6 +13,7 @@ import httpx
 from app.config import Settings
 from app.contracts.schemas import ProviderUsage
 from app.providers.anthropic_messages import anthropic_content
+from app.providers.llm_routing import LlmRoute
 
 
 class OpenRouterChatError(Exception):
@@ -222,7 +223,7 @@ async def _default_transport(
 async def chat_completion(
     *,
     settings: Settings,
-    model: str,
+    model: str | None = None,
     prompt: str,
     context: str | None = None,
     abort_event: asyncio.Event | None = None,
@@ -236,12 +237,23 @@ async def chat_completion(
     modalities: list[str] | None = None,
     attachments: list[dict[str, Any]] | None = None,
     hosting_only: list[str] | None = None,
+    route: LlmRoute | None = None,
 ) -> ChatCompletionResult:
     """`attachments` are OpenAI-style content parts (images, files) sent after the prompt.
 
     `hosting_only` pins an OpenRouter request to those hosts with fallbacks off. It is ignored for
     Anthropic and other direct adapters, which have one host.
+
+    `route` (from `llm_router`) supplies model, key, URL, wire format, hosting and timeout in
+    one value, and takes precedence over those individual arguments.
     """
+    timeout_s = max(1.0, settings.openrouter_timeout_ms / 1000)
+    if route is not None:
+        model, api_key, chat_url = route.model, route.api_key, route.url
+        allow_plain_model_id, anthropic = route.plain_model_id, route.anthropic
+        hosting_only, timeout_s = route.hosting_only, route.timeout_s
+    if not model:
+        raise OpenRouterChatError("Model id is required")
     if not allow_plain_model_id and not anthropic and not is_openrouter_model_id(model):
         raise OpenRouterChatError("Model id is not an OpenRouter id")
     key = api_key if api_key is not None else (settings.openrouter_api_key or "")
@@ -294,7 +306,6 @@ async def chat_completion(
         routing = openrouter_provider_routing(hosting_only)
         if routing and not allow_plain_model_id:
             body["provider"] = routing
-    timeout_s = max(1.0, settings.openrouter_timeout_ms / 1000)
     send = transport or _default_transport
     started = asyncio.get_running_loop().time()
     url = chat_url or settings.openrouter_chat_url

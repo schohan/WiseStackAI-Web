@@ -154,3 +154,9 @@
 - A test fails if any category has no scenario.
 - 15 scenarios were added.
 - The catalog re-syncs on every `pnpm db:seed`.
+
+## 2026-12-09: Keep new configuration to the minimum the user needs
+
+**Correction:** I proposed six `EXEC_LLM_OVERRIDE_*` variables for the local LLM test setting (model, model map, embed model, key and others). The user asked for just two: the URL and the timeout.
+
+**Pattern to watch for:** Before adding a setting, check whether the value can be derived. Here the model can be read from the server's `GET /models`, and an alias proxy can do per-model mapping. Add a knob only when there is no sensible default and no way to discover the value. Put a variation point behind one adapter, here the `LlmRouter` in `app/providers/llm_routing.py`, rather than in more flags spread across the call sites.

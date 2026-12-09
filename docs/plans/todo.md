@@ -535,3 +535,14 @@ Status: done, not committed.
 - [ ] Validation harness (snapshot top N per profile version, compare with held-out winner picks).
 
 **Review (2026-12-08):** Full control-plane suite 1323/1323 before the final stand-in tweak; scoring, Quick Compare and ingestion tests 124/124 after it. On the local registry the text-generation top 10 now mixes frontier and strong cheap models, and no model without quality data reaches it. The live AA match rate is unmeasured: the local `ARTIFICIAL_ANALYSIS_API_KEY` is empty and no AA connection exists, which is the main cause of the sparse quality data.
+
+## Local LLM test setting (2026-12-09)
+
+- [x] `LlmRouter` adapter (`app/providers/llm_routing.py`): `CatalogRouter` (default) and `LocalOverrideRouter`, picked by `llm_router(settings)`.
+- [x] Every live call site goes through it: Quick Compare, `complete()` (judges, synthesis), agent/tool turns, Anthropic turns, embeddings. The duplicate `_chat_url`/`_native_model_id` helpers are removed.
+- [x] Only two settings: `EXEC_LLM_OVERRIDE_URL` and `EXEC_LLM_OVERRIDE_TIMEOUT_MS` (default 180000). The model comes from the server's `/models`.
+- [x] Live Quick Compare gate passes without an OpenRouter key when the override is set; startup warning; `llm_override_url` in admin status.
+- [x] Production guard: `EXEC_ENVIRONMENT` (default production) and a Settings validator that refuses the override in production. VPS compose sets `EXEC_ENVIRONMENT=${ENVIRONMENT}` so an env file cannot get around it.
+- [ ] Try it against a real Ollama/vLLM box on the LAN.
+
+**Review (2026-12-09):** Execution-plane suite 210/210 (10 new in `tests/test_llm_routing.py`), ruff clean on the changed files. Not yet run against a real local LLM server.

@@ -11,10 +11,11 @@ import structlog
 
 from app.config import Settings
 from app.contracts.schemas import GeneratedAsset, QuickCompareRunOutput, QuickCompareRunRequest
+from app.jobs.benchmarks.case_files import CaseFileCache, CaseFileRef, FileFetch
 from app.jobs.job_store import JobStore
 from app.jobs.quick_compare.quick_compare_job_registry import QuickCompareJobRegistry
+from app.providers.llm_routing import LlmTarget, llm_router
 from app.providers.openrouter_chat import OpenRouterChatError, chat_completion, mime_from_image_url
-from app.jobs.benchmarks.case_files import CaseFileCache, CaseFileRef, FileFetch
 
 logger = structlog.get_logger()
 
@@ -90,29 +91,6 @@ def model_failure_details(outputs: list[QuickCompareRunOutput]) -> list[dict[str
     return details
 
 
-def _native_model_id(inference_id: str, adapter: str | None, provider_slug: str | None) -> str:
-    if not adapter or adapter == "openrouter":
-        return inference_id
-    prefix = f"{provider_slug}/" if provider_slug else ""
-    if prefix and inference_id.startswith(prefix):
-        return inference_id[len(prefix) :]
-    slash = inference_id.find("/")
-    if slash > 0:
-        return inference_id[slash + 1 :]
-    return inference_id
-
-
-def _chat_url(adapter: str | None, api_base_url: str | None, fallback: str) -> str:
-    if not api_base_url or not api_base_url.strip():
-        return fallback
-    base = api_base_url.strip().rstrip("/")
-    if base.endswith("/chat/completions") or base.endswith("/messages"):
-        return base
-    if adapter == "anthropic":
-        return f"{base}/messages"
-    return f"{base}/chat/completions"
-
-
 def create_openrouter_chat_fn(
     settings: Settings,
     abort_event: asyncio.Event,
@@ -125,31 +103,29 @@ def create_openrouter_chat_fn(
     # The attached file is fetched once and sent to every model.
     files = [CaseFileRef(name=item.name, mime_type=item.mime_type, url=item.url) for item in attachments or []]
     cache = CaseFileCache(file_fetch)
+    router = llm_router(settings)
 
     async def _chat(inference_id: str, prompt: str, context: str | None) -> QuickCompareRunOutput:
         model = by_id.get(inference_id)
-        adapter = getattr(model, "adapter", None) or "openrouter"
-        request_key = getattr(model, "api_key", None)
-        if request_key:
-            api_key = request_key
-        elif adapter == "openrouter":
-            api_key = settings.openrouter_api_key
-        else:
-            api_key = ""
+        route = await router.route(
+            LlmTarget(
+                inference_id=inference_id,
+                adapter=getattr(model, "adapter", None),
+                api_key=getattr(model, "api_key", None),
+                api_base_url=getattr(model, "api_base_url", None),
+                provider_slug=getattr(model, "provider_slug", None),
+                hosting_only=getattr(model, "hosting_only", None),
+            )
+        )
         wants_image = bool(model and model.output_modalities == ["image"])
         result = await chat_completion(
             settings=settings,
-            model=_native_model_id(inference_id, adapter, getattr(model, "provider_slug", None)),
+            route=route,
             prompt=prompt,
             context=context,
             abort_event=abort_event,
-            api_key=api_key,
-            chat_url=_chat_url(adapter, getattr(model, "api_base_url", None), settings.openrouter_chat_url),
-            allow_plain_model_id=adapter == "openai-compatible",
-            anthropic=adapter == "anthropic",
-            modalities=["image"] if wants_image else None,
+            modalities=["image"] if wants_image and not route.overridden else None,
             attachments=await cache.parts_for(files) if files else None,
-            hosting_only=getattr(model, "hosting_only", None) if adapter == "openrouter" else None,
         )
         assets = [
             GeneratedAsset(

@@ -3,7 +3,7 @@
 import re
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator
+from pydantic import BeforeValidator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _MB = 1024 * 1024
@@ -68,6 +68,15 @@ class Settings(BaseSettings):
     openrouter_http_referer: str = "https://wisestackai.com"
     openrouter_app_title: str = "WiseStackAI Quick Compare"
     openrouter_timeout_ms: int = 60_000
+    # Where this process runs. Unset counts as production, so the test-only settings below
+    # stay off unless a deployment says otherwise. The VPS compose file sets it from the
+    # release's environment, which an env file cannot override.
+    environment: Literal["development", "test", "staging", "production"] = "production"
+    # Test setting: when set, every LLM call (all models, judges, embeddings) goes to this
+    # OpenAI-compatible server instead of OpenRouter or a direct provider. See
+    # app/providers/llm_routing.py. Example: http://192.168.1.50:11434/v1
+    llm_override_url: str | None = None
+    llm_override_timeout_ms: int = 180_000
     # Runtime jobs must select an adapter explicitly.  Production defaults to
     # live; tests and local fixtures opt into the deterministic test adapter.
     inference_mode: Literal["mock", "live"] = "live"
@@ -81,6 +90,16 @@ class Settings(BaseSettings):
     control_plane_url: str = ""
     callback_max_attempts: int = 8
     callback_poll_seconds: float = 1.0
+
+    @model_validator(mode="after")
+    def _no_llm_override_in_production(self) -> "Settings":
+        if self.environment == "production" and (self.llm_override_url or "").strip():
+            raise ValueError(
+                "EXEC_LLM_OVERRIDE_URL is a test setting and is refused in production. "
+                "Unset it, or set EXEC_ENVIRONMENT to development, test or staging "
+                "(an unset EXEC_ENVIRONMENT counts as production)."
+            )
+        return self
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -193,14 +212,21 @@ def live_secrets_required(settings: Settings) -> bool:
     )
 
 
+def llm_override_active(settings: Settings) -> bool:
+    return bool((settings.llm_override_url or "").strip())
+
+
 def is_openrouter_quick_compare_enabled(settings: Settings) -> bool:
-    return bool(settings.feature_openrouter_quick_compare and settings.openrouter_api_key)
+    return bool(
+        settings.feature_openrouter_quick_compare
+        and (settings.openrouter_api_key or llm_override_active(settings))
+    )
 
 
 def should_run_live_quick_compare(settings: Settings, models: list[object]) -> bool:
     if not settings.feature_openrouter_quick_compare:
         return False
-    if settings.openrouter_api_key:
+    if settings.openrouter_api_key or llm_override_active(settings):
         return True
     return any(getattr(model, "api_key", None) for model in models)
 

@@ -16,7 +16,7 @@ from app import __version__
 from app.api import admin, evals, health, quick_compare, synthesis
 from app.callbacks.callback_outbox import CallbackOutboxWorker
 from app.callbacks.control_plane_client import ControlPlaneClient
-from app.config import Settings, get_settings, live_secrets_required
+from app.config import Settings, get_settings, live_secrets_required, llm_override_active
 from app.jobs.benchmarks.job_registry import JobRegistry
 from app.jobs.benchmarks.metrics import RunMetrics
 from app.jobs.job_launch import resume_persisted_jobs
@@ -51,6 +51,12 @@ async def lifespan(app: FastAPI):
         settings.job_seal_key and settings.job_seal_key.strip()
     ):
         raise RuntimeError("EXEC_JOB_SEAL_KEY is required when live model calls are enabled")
+    if llm_override_active(settings):
+        structlog.get_logger().warning(
+            "llm_override_active",
+            message="TEST SETTING: every LLM call goes to EXEC_LLM_OVERRIDE_URL, not the catalog providers",
+            url=settings.llm_override_url,
+        )
     owner = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex}"
     metrics = RunMetrics()
     store = JobStore(
@@ -88,6 +94,7 @@ async def lifespan(app: FastAPI):
             default_scenario=settings.default_scenario,
             inference_mode=settings.inference_mode,
             synthesis_mode=settings.synthesis_mode,
+            llm_override_url=settings.llm_override_url,
             callbacks_enabled=callbacks.enabled,
             **active_log_fields(settings),
         )

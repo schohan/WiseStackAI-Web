@@ -174,6 +174,8 @@ async def get_admin_overview(
         "scenarios": eval_registry.list_scenario_names(),
         "synthesis_mode": request.app.state.settings.synthesis_mode,
         "inference_mode": request.app.state.settings.inference_mode,
+        "environment": request.app.state.settings.environment,
+        "llm_override_url": request.app.state.settings.llm_override_url,
     }
 
 

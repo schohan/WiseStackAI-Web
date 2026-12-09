@@ -27,6 +27,7 @@ from app.providers.anthropic_messages import (
     anthropic_text,
     anthropic_usage,
 )
+from app.providers.llm_routing import LlmRoute, LlmRouter, LlmTarget, llm_router
 from app.providers.openrouter_chat import (
     ChatTransport,
     OpenRouterChatError,
@@ -306,37 +307,6 @@ def _permanent_http(status: int | None) -> bool:
     return status is not None and 400 <= status < 500 and status != 429
 
 
-def _native_model_id(inference_id: str, adapter: str | None, provider_slug: str | None) -> str:
-    if not adapter or adapter == "openrouter":
-        return inference_id
-    prefix = f"{provider_slug}/" if provider_slug else ""
-    if prefix and inference_id.startswith(prefix):
-        return inference_id[len(prefix) :]
-    slash = inference_id.find("/")
-    if slash > 0:
-        return inference_id[slash + 1 :]
-    return inference_id
-
-
-def _chat_url(adapter: str | None, api_base_url: str | None, fallback: str) -> str:
-    if not api_base_url or not api_base_url.strip():
-        return fallback
-    base = api_base_url.strip().rstrip("/")
-    if base.endswith(("/chat/completions", "/messages")):
-        return base
-    if adapter == "anthropic":
-        return f"{base}/messages"
-    return f"{base}/chat/completions"
-
-
-def _embeddings_url(adapter: str | None, api_base_url: str | None, chat_fallback: str) -> str:
-    base = (api_base_url or "").strip().rstrip("/") or chat_fallback.rstrip("/")
-    for suffix in ("/chat/completions", "/embeddings"):
-        base = base.removesuffix(suffix)
-    del adapter
-    return f"{base}/embeddings"
-
-
 def _optional_float(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
@@ -376,6 +346,18 @@ def inference_controls(settings_bag: dict[str, Any] | None) -> tuple[float | Non
     return temperature, max_tokens
 
 
+def _target(model: ModelMeta) -> LlmTarget:
+    provider_slug = getattr(model, "provider_slug", None)
+    return LlmTarget(
+        inference_id=model.inference_id or "",
+        adapter=model.adapter,
+        api_key=model.api_key,
+        api_base_url=model.api_base_url,
+        provider_slug=provider_slug if isinstance(provider_slug, str) else None,
+        hosting_only=model.hosting_only,
+    )
+
+
 class ProviderInferenceClient:
     """Live chat completion for one catalog model."""
 
@@ -385,10 +367,12 @@ class ProviderInferenceClient:
         *,
         inference_settings: dict[str, Any] | None = None,
         transport: ChatTransport | None = None,
+        router: LlmRouter | None = None,
     ) -> None:
         self._settings = settings
         self._temperature, self._max_tokens = inference_controls(inference_settings)
         self._transport = transport
+        self._router = router or llm_router(settings)
 
     async def infer_turn(
         self,
@@ -404,22 +388,21 @@ class ProviderInferenceClient:
         inference_id = model.inference_id
         if not inference_id or not inference_id.strip():
             raise InferenceError("Model is missing inference_id", permanent=True)
-        adapter = model.adapter or "openrouter"
-        if adapter == "anthropic" and tools:
+        route = await self._router.route(_target(model))
+        if route.anthropic and tools:
             raise InferenceError(
                 "agent tool execution requires an OpenAI-compatible live adapter",
                 permanent=True,
             )
-        key = model.api_key or (self._settings.openrouter_api_key if adapter == "openrouter" else None)
-        if not key or not key.strip():
+        if not route.api_key.strip():
             raise InferenceError(
-                missing_api_key_message(inference_id, adapter, model.display_name),
+                missing_api_key_message(inference_id, route.adapter, model.display_name),
                 permanent=True,
             )
-        if adapter == "anthropic":
-            return await self._anthropic_turn(model=model, key=key, inference_id=inference_id, messages=messages)
+        if route.anthropic:
+            return await self._anthropic_turn(route=route, messages=messages)
         body: dict[str, Any] = {
-            "model": _native_model_id(inference_id, adapter, model.provider_slug),
+            "model": route.model,
             "messages": [
                 {
                     "role": message.role,
@@ -447,17 +430,17 @@ class ProviderInferenceClient:
             body["temperature"] = self._temperature
         if self._max_tokens is not None:
             body["max_tokens"] = self._max_tokens
-        routing = openrouter_provider_routing(model.hosting_only) if adapter == "openrouter" else None
+        routing = openrouter_provider_routing(route.hosting_only)
         if routing:
             body["provider"] = routing
         headers = {
-            "authorization": f"Bearer {key}",
+            "authorization": f"Bearer {route.api_key}",
             "content-type": "application/json",
             "http-referer": self._settings.openrouter_http_referer,
             "x-title": self._settings.openrouter_app_title,
         }
-        url = _chat_url(adapter, model.api_base_url, self._settings.openrouter_chat_url)
-        timeout_s = max(1.0, self._settings.openrouter_timeout_ms / 1000)
+        url = route.url
+        timeout_s = route.timeout_s
         try:
             if self._transport is not None:
                 response = await self._transport(url, body, headers, timeout_s)
@@ -525,21 +508,20 @@ class ProviderInferenceClient:
         inference_id = model.inference_id
         if not inference_id or not inference_id.strip():
             raise InferenceError("Model is missing inference_id", permanent=True)
-        adapter = model.adapter or "openrouter"
-        if adapter == "anthropic":
+        route = await self._router.route(_target(model), kind="embeddings")
+        if route.anthropic:
             raise InferenceError(f"{model.display_name} has no embeddings API", permanent=True)
-        key = model.api_key or (self._settings.openrouter_api_key if adapter == "openrouter" else None)
-        if not key or not key.strip():
-            raise InferenceError(missing_api_key_message(inference_id, adapter, model.display_name), permanent=True)
-        body = {"model": _native_model_id(inference_id, adapter, model.provider_slug), "input": texts}
+        if not route.api_key.strip():
+            raise InferenceError(missing_api_key_message(inference_id, route.adapter, model.display_name), permanent=True)
+        body = {"model": route.model, "input": texts}
         headers = {
-            "authorization": f"Bearer {key}",
+            "authorization": f"Bearer {route.api_key}",
             "content-type": "application/json",
             "http-referer": self._settings.openrouter_http_referer,
             "x-title": self._settings.openrouter_app_title,
         }
-        url = _embeddings_url(adapter, model.api_base_url, self._settings.openrouter_chat_url)
-        timeout_s = max(1.0, self._settings.openrouter_timeout_ms / 1000)
+        url = route.url
+        timeout_s = route.timeout_s
         try:
             if self._transport is not None:
                 response = await self._transport(url, body, headers, timeout_s)
@@ -577,21 +559,19 @@ class ProviderInferenceClient:
     async def _anthropic_turn(
         self,
         *,
-        model: ModelMeta,
-        key: str,
-        inference_id: str,
+        route: LlmRoute,
         messages: list[RuntimeMessage],
     ) -> InferenceResponse:
         """Anthropic's Messages API: system prompt as a field, images and PDFs as base64 blocks."""
         body = anthropic_body(
-            model=_native_model_id(inference_id, "anthropic", model.provider_slug),
+            model=route.model,
             messages=messages,
             temperature=self._temperature,
             max_tokens=self._max_tokens,
         )
-        url = _chat_url("anthropic", model.api_base_url, "https://api.anthropic.com/v1/messages")
-        timeout_s = max(1.0, self._settings.openrouter_timeout_ms / 1000)
-        headers = anthropic_headers(key)
+        url = route.url
+        timeout_s = route.timeout_s
+        headers = anthropic_headers(route.api_key)
         try:
             if self._transport is not None:
                 response = await self._transport(url, body, headers, timeout_s)
@@ -648,30 +628,31 @@ class ProviderInferenceClient:
         del run_index
         if not inference_id or not inference_id.strip():
             raise InferenceError("Model is missing inference_id", permanent=True)
-        chosen = adapter or "openrouter"
-        key = api_key
-        if not key and chosen == "openrouter":
-            key = self._settings.openrouter_api_key
-        if not key or not key.strip():
+        route = await self._router.route(
+            LlmTarget(
+                inference_id=inference_id,
+                adapter=adapter,
+                api_key=api_key,
+                api_base_url=api_base_url,
+                provider_slug=provider_slug,
+                hosting_only=hosting_only,
+            )
+        )
+        if not route.api_key.strip():
             raise InferenceError(
-                missing_api_key_message(inference_id, chosen, display_name),
+                missing_api_key_message(inference_id, route.adapter, display_name),
                 permanent=True,
             )
         try:
             result = await chat_completion(
                 settings=self._settings,
-                model=_native_model_id(inference_id, chosen, provider_slug),
+                route=route,
                 prompt=prompt,
                 context=context,
                 transport=self._transport,
-                api_key=key,
-                chat_url=_chat_url(chosen, api_base_url, self._settings.openrouter_chat_url),
-                allow_plain_model_id=chosen == "openai-compatible",
-                anthropic=chosen == "anthropic",
                 temperature=self._temperature if temperature is None else temperature,
                 max_tokens=self._max_tokens,
                 attachments=attachments,
-                hosting_only=hosting_only if chosen == "openrouter" else None,
             )
         except OpenRouterChatError as err:
             raise InferenceError(str(err), permanent=_permanent_http(err.status), status=err.status) from err

@@ -1,0 +1,194 @@
+"""EXEC_LLM_OVERRIDE_URL sends every LLM call to one local OpenAI-compatible server."""
+
+from __future__ import annotations
+
+import asyncio
+
+import httpx
+import pytest
+from pydantic import ValidationError
+
+from app.config import Settings, should_run_live_quick_compare
+from app.contracts.schemas import ModelMeta, QuickCompareRunModel
+from app.jobs.benchmarks.dataset_normalizer import NormalizedRecord
+from app.jobs.quick_compare.quick_compare_live_runner import create_openrouter_chat_fn
+from app.providers.inference_client import ProviderInferenceClient, RuntimeMessage
+from app.providers.llm_routing import (
+    CatalogRouter,
+    LlmTarget,
+    LocalOverrideRouter,
+    llm_router,
+)
+
+LOCAL = "http://192.168.1.50:11434/v1"
+
+
+def _lister(models: list[str], calls: list[str] | None = None):  # type: ignore[no-untyped-def]
+    async def list_models(root: str, timeout_s: float) -> list[str]:
+        del timeout_s
+        if calls is not None:
+            calls.append(root)
+        return models
+
+    return list_models
+
+
+def _ok_transport(seen: list[tuple[str, dict, dict, float]]):  # type: ignore[no-untyped-def]
+    async def transport(url, json_body, headers, timeout_s):  # type: ignore[no-untyped-def]
+        seen.append((url, json_body, headers, timeout_s))
+        if url.endswith("/embeddings"):
+            return httpx.Response(200, json={"data": [{"embedding": [0.1, 0.2]}], "usage": {"total_tokens": 2}})
+        return httpx.Response(
+            200,
+            json={"model": json_body["model"], "choices": [{"message": {"content": "local answer"}}]},
+        )
+
+    return transport
+
+
+@pytest.mark.parametrize("environment", [None, "production"])
+def test_override_is_refused_in_production(monkeypatch: pytest.MonkeyPatch, environment: str | None) -> None:
+    monkeypatch.delenv("EXEC_ENVIRONMENT", raising=False)
+    kwargs = {} if environment is None else {"environment": environment}
+    with pytest.raises(ValidationError, match="refused in production"):
+        Settings(llm_override_url=LOCAL, **kwargs)
+    assert Settings(llm_override_url="  ", **kwargs).environment == "production"
+
+
+def test_override_is_refused_when_production_comes_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EXEC_ENVIRONMENT", "production")
+    monkeypatch.setenv("EXEC_LLM_OVERRIDE_URL", LOCAL)
+    with pytest.raises(ValidationError, match="refused in production"):
+        Settings.from_env()
+    monkeypatch.setenv("EXEC_ENVIRONMENT", "staging")
+    assert Settings.from_env().llm_override_url == LOCAL
+
+
+def test_router_is_catalog_without_override_and_shared_local_with_it() -> None:
+    assert isinstance(llm_router(Settings(llm_override_url=None)), CatalogRouter)
+    assert isinstance(llm_router(Settings(llm_override_url="  ")), CatalogRouter)
+    first = llm_router(Settings(environment="staging", llm_override_url=LOCAL))
+    assert isinstance(first, LocalOverrideRouter)
+    assert llm_router(Settings(environment="staging", llm_override_url=LOCAL)) is first
+
+
+async def test_catalog_router_keeps_provider_routing() -> None:
+    router = CatalogRouter(Settings(openrouter_api_key="sk-or", openrouter_timeout_ms=5_000))
+    openrouter = await router.route(LlmTarget(inference_id="openai/gpt-4o", hosting_only=["azure"]))
+    assert (openrouter.url, openrouter.model, openrouter.api_key) == (
+        "https://openrouter.ai/api/v1/chat/completions",
+        "openai/gpt-4o",
+        "sk-or",
+    )
+    assert openrouter.hosting_only == ["azure"] and openrouter.timeout_s == 5.0
+    anthropic = await router.route(
+        LlmTarget(inference_id="anthropic/claude-x", adapter="anthropic", api_key="sk-ant", provider_slug="anthropic")
+    )
+    assert (anthropic.url, anthropic.model, anthropic.anthropic) == (
+        "https://api.anthropic.com/v1/messages",
+        "claude-x",
+        True,
+    )
+    assert anthropic.hosting_only is None
+    embed = await router.route(
+        LlmTarget(inference_id="acme/e5", adapter="openai-compatible", api_key="k", api_base_url="https://acme.test/v1"),
+        kind="embeddings",
+    )
+    assert (embed.url, embed.model, embed.plain_model_id) == ("https://acme.test/v1/embeddings", "e5", True)
+
+
+async def test_local_router_picks_served_model_and_lists_once() -> None:
+    calls: list[str] = []
+    router = LocalOverrideRouter(
+        f"{LOCAL}/chat/completions",
+        90.0,
+        list_models=_lister(["nomic-embed-text", "qwen2.5:14b", "gpt-4o"], calls),
+    )
+    anthropic = await router.route(
+        LlmTarget(inference_id="anthropic/claude-x", adapter="anthropic", api_key="sk-ant", hosting_only=["x"])
+    )
+    assert anthropic.url == f"{LOCAL}/chat/completions"
+    assert (anthropic.model, anthropic.adapter, anthropic.hosting_only) == ("qwen2.5:14b", "openai-compatible", None)
+    assert anthropic.api_key and anthropic.overridden and anthropic.timeout_s == 90.0
+    # A catalog model the server serves by name keeps its own local model.
+    same_name = await router.route(LlmTarget(inference_id="openai/gpt-4o", adapter="openai-compatible"))
+    assert same_name.model == "gpt-4o"
+    embed = await router.route(LlmTarget(inference_id="openai/text-embedding-3-small"), kind="embeddings")
+    assert (embed.url, embed.model) == (f"{LOCAL}/embeddings", "nomic-embed-text")
+    assert calls == [LOCAL]
+
+
+async def test_local_router_sends_catalog_id_when_server_lists_nothing() -> None:
+    async def broken(root: str, timeout_s: float) -> list[str]:
+        raise httpx.ConnectError("down")
+
+    router = LocalOverrideRouter(LOCAL, 10.0, list_models=broken)
+    route = await router.route(LlmTarget(inference_id="openai/gpt-4o"))
+    assert route.model == "openai/gpt-4o"
+
+
+def test_override_turns_on_live_quick_compare_without_openrouter_key() -> None:
+    off = Settings(
+        environment="development",
+        feature_openrouter_quick_compare=True,
+        openrouter_api_key=None,
+        llm_override_url=None,
+    )
+    on = off.model_copy(update={"llm_override_url": LOCAL})
+    assert not should_run_live_quick_compare(off, [])
+    assert should_run_live_quick_compare(on, [])
+    assert not should_run_live_quick_compare(on.model_copy(update={"feature_openrouter_quick_compare": False}), [])
+
+
+async def test_every_inference_path_hits_the_local_server() -> None:
+    seen: list[tuple[str, dict, dict, float]] = []
+    router = LocalOverrideRouter(LOCAL, 30.0, list_models=_lister(["llama3.1:8b", "bge-embed"]))
+    client = ProviderInferenceClient(
+        Settings(inference_mode="live", openrouter_api_key=None), transport=_ok_transport(seen), router=router
+    )
+    claude = ModelMeta(
+        model_id="m1",
+        display_name="Claude",
+        provider_id="anthropic",
+        inference_id="anthropic/claude-x",
+        adapter="anthropic",
+    )
+    record = NormalizedRecord(index=0, input="hi", expected_output="")
+
+    infer = await client.infer(record=record, model=claude, run_index=0)
+    turn = await client.infer_turn(
+        record=record,
+        model=claude,
+        run_index=0,
+        messages=[RuntimeMessage(role="user", content="hi")],
+        tools=[],
+    )
+    await client.embed(model=claude.model_copy(update={"adapter": None}), texts=["a"])
+
+    assert infer.text == "local answer" and infer.served_model == "llama3.1:8b"
+    assert turn.text == "local answer"
+    assert [url for url, *_ in seen] == [
+        f"{LOCAL}/chat/completions",
+        f"{LOCAL}/chat/completions",
+        f"{LOCAL}/embeddings",
+    ]
+    assert [body["model"] for _, body, _, _ in seen] == ["llama3.1:8b", "llama3.1:8b", "bge-embed"]
+    assert all("provider" not in body for _, body, _, _ in seen)
+    assert all(timeout == 30.0 for *_, timeout in seen)
+
+
+async def test_quick_compare_hits_the_local_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    router = LocalOverrideRouter(LOCAL, 30.0, list_models=_lister(["qwen2.5:14b"]))
+    monkeypatch.setattr("app.jobs.quick_compare.quick_compare_live_runner.llm_router", lambda _settings: router)
+    seen: list[tuple[str, dict, dict, float]] = []
+    monkeypatch.setattr("app.providers.openrouter_chat._default_transport", _ok_transport(seen))
+    chat = create_openrouter_chat_fn(
+        Settings(openrouter_api_key=None),
+        asyncio.Event(),
+        models=[QuickCompareRunModel(inference_id="openai/gpt-4o", hosting_only=["azure"])],
+    )
+    output = await chat("openai/gpt-4o", "hello", None)
+    assert output.text == "local answer"
+    url, body, _, timeout = seen[0]
+    assert (url, body["model"], timeout) == (f"{LOCAL}/chat/completions", "qwen2.5:14b", 30.0)
+    assert "provider" not in body
