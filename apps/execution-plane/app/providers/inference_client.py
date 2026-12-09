@@ -27,7 +27,14 @@ from app.providers.anthropic_messages import (
     anthropic_text,
     anthropic_usage,
 )
-from app.providers.llm_routing import LlmRoute, LlmRouter, LlmTarget, content_for_route, llm_router
+from app.providers.llm_routing import (
+    LlmRoute,
+    LlmRouter,
+    LlmTarget,
+    content_for_route,
+    empty_reply_message,
+    llm_router,
+)
 from app.providers.openrouter_chat import (
     ChatTransport,
     OpenRouterChatError,
@@ -433,6 +440,7 @@ class ProviderInferenceClient:
         routing = openrouter_provider_routing(route.hosting_only)
         if routing:
             body["provider"] = routing
+        body.update(route.extra_body)
         headers = {
             "authorization": f"Bearer {route.api_key}",
             "content-type": "application/json",
@@ -485,7 +493,7 @@ class ProviderInferenceClient:
                 call_id = call.get("id") if isinstance(call, dict) else None
                 tool_call_ids.append(call_id if isinstance(call_id, str) and call_id else "")
         if not text and not tool_calls:
-            raise InferenceError("Empty response from model", permanent=True)
+            raise InferenceError(empty_reply_message(payload), permanent=True)
         usage = usage_from_payload(payload)
         return InferenceResponse(
             text=text,

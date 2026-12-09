@@ -84,6 +84,16 @@ class LlmRoute:
     def plain_model_id(self) -> bool:
         return self.adapter == "openai-compatible"
 
+    @property
+    def extra_body(self) -> dict[str, Any]:
+        """Fields added to every chat request on this route.
+
+        Local models answer without hidden reasoning. On a CPU-bound server a reasoning model
+        (qwen3, deepseek-r1) spends most of its time thinking, and the thinking can fill the
+        context window before any answer is written, which leaves the reply empty.
+        """
+        return {"reasoning_effort": "none"} if self.overridden else {}
+
 
 class LlmRouter(Protocol):
     async def route(self, target: LlmTarget, *, kind: RouteKind = "chat") -> LlmRoute: ...
@@ -226,6 +236,17 @@ class LocalOverrideRouter:
             return (embedders or served)[0]
         chat = [model for model in served if model not in embedders]
         return (chat or served)[0]
+
+
+def empty_reply_message(payload: Any) -> str:
+    """Why a reply had no answer: a reasoning model can use its whole budget thinking."""
+    try:
+        message = payload["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError):
+        return "Empty response from model"
+    if isinstance(message, dict) and (message.get("reasoning") or message.get("reasoning_content")):
+        return "The model used its whole reply on reasoning and returned no answer"
+    return "Empty response from model"
 
 
 def content_for_route(content: Any, route: LlmRoute) -> Any:

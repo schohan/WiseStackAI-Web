@@ -13,7 +13,7 @@ import httpx
 from app.config import Settings
 from app.contracts.schemas import ProviderUsage
 from app.providers.anthropic_messages import anthropic_content
-from app.providers.llm_routing import LlmRoute, content_for_route
+from app.providers.llm_routing import LlmRoute, content_for_route, empty_reply_message
 
 
 class OpenRouterChatError(Exception):
@@ -310,6 +310,8 @@ async def chat_completion(
         routing = openrouter_provider_routing(hosting_only)
         if routing and not allow_plain_model_id:
             body["provider"] = routing
+        if route is not None:
+            body.update(route.extra_body)
     send = transport or _default_transport
     started = asyncio.get_running_loop().time()
     url = chat_url or settings.openrouter_chat_url
@@ -372,7 +374,7 @@ async def chat_completion(
         text = (_content_from_payload(payload) or "").strip()
     images = tuple(images_from_payload(payload))
     if not text and not images:
-        raise OpenRouterChatError("Empty response from model")
+        raise OpenRouterChatError(empty_reply_message(payload))
 
     parsed_usage = usage_from_payload(payload)
     return ChatCompletionResult(

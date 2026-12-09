@@ -344,3 +344,29 @@ async def test_benchmark_local_timeout_is_permanent() -> None:
     with pytest.raises(InferenceError) as exc:
         await client.infer(record=NormalizedRecord(index=0, input="hi", expected_output=""), model=model, run_index=0)
     assert exc.value.permanent and "within 30s" in str(exc.value)
+
+
+async def test_local_route_turns_off_hidden_reasoning_and_names_an_all_reasoning_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    router = LocalOverrideRouter(LOCAL, 30.0, "qwen3.6:latest")
+    local = await router.route(LlmTarget(inference_id="openai/gpt-5.5"))
+    catalog = await CatalogRouter(Settings(openrouter_api_key="sk")).route(LlmTarget(inference_id="openai/gpt-5.5"))
+    assert local.extra_body == {"reasoning_effort": "none"}
+    assert catalog.extra_body == {}
+
+    seen: list[tuple[str, dict, dict, float]] = []
+    client = ProviderInferenceClient(Settings(inference_mode="live"), transport=_ok_transport(seen), router=router)
+    model = ModelMeta(model_id="m", display_name="M", provider_id="openai", inference_id="openai/gpt-5.5")
+    record = NormalizedRecord(index=0, input="hi", expected_output="")
+    await client.infer(record=record, model=model, run_index=0)
+    await client.infer_turn(record=record, model=model, run_index=0, messages=[RuntimeMessage(role="user", content="hi")], tools=[])
+    assert [body.get("reasoning_effort") for _, body, _, _ in seen] == ["none", "none"]
+
+    async def only_reasoning(url, json_body, headers, timeout_s):  # type: ignore[no-untyped-def]
+        del url, json_body, headers, timeout_s
+        return httpx.Response(200, json={"choices": [{"message": {"content": "", "reasoning": "Let me think..."}}]})
+
+    thinking = ProviderInferenceClient(Settings(inference_mode="live"), transport=only_reasoning, router=router)
+    with pytest.raises(InferenceError, match="whole reply on reasoning"):
+        await thinking.infer(record=record, model=model, run_index=0)
