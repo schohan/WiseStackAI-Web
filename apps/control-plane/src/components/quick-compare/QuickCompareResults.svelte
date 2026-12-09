@@ -198,7 +198,8 @@
 
 	const runViews = $derived(trial ? listQuickCompareRuns(trial) : []);
 	const hasRepeatedComparisons = $derived(runViews.filter((run) => run.status === "completed").length > 1);
-	const earlierRuns = $derived(runViews.filter((run) => !run.isCurrent));
+	// Newest first: runViews is chronological, so reverse it for the history list.
+	const earlierRuns = $derived(runViews.filter((run) => !run.isCurrent).reverse());
 	const savedWinner = $derived(trial ? recordedWinner(trial) : null);
 	const selectableRuns = $derived(
 		[...runViews].reverse()
