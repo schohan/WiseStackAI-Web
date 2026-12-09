@@ -1,5 +1,15 @@
 # Lessons Learned
 
+## 2026-12-09: A disabled Save button must say why, and every rule behind it must be visible
+
+**Bug:** In the benchmark wizard's "Build dataset from prompt" panel, every starred field was filled in but Save Dataset stayed disabled.
+
+**Root cause:** `canSubmitImport` also needed a non-empty expected value on every case when the panel opened from a prompt. That field was not starred, the starter case opened with it empty, and nothing on screen named the rule. The rule also applied to checklist-graded task types, where an expected answer is optional.
+
+**Pattern to watch for:** Each condition in a `canSubmit`/`disabled` expression needs a visible marker on its field (a star, or "(optional)") and a sentence next to the button when it blocks. Build the reason as a pure function that returns a message or null (see `authoredDatasetBlocker`), and derive the disabled state from it. Do not keep a boolean and a message as two separate checks that can drift apart.
+
+**Fix:** `lib/datasets/case-authoring.ts` holds the rules, and both the prompt panel and the upload panel show the blocker text. Expected answers are required only when the task type does not use criteria.
+
 ## 2026-11-06: Link-styled buttons need the shared link class
 
 **Bug:** The Logs message column opened the detail row, but the cursor stayed an arrow.

@@ -36,8 +36,8 @@ export class GoldenSynthesisJobRepository {
         createdBy,
         projectId,
         status: { $nin: ["committed", "cancelled"] },
-        // Criteria drafts belong to a dataset's settings, not to the list of datasets being generated.
-        mode: { $ne: "draft_criteria" },
+        // Criteria and case drafts are edited in place, not listed as datasets being generated.
+        mode: { $nin: ["draft_criteria", "draft_cases"] },
       },
       { projection: { _id: 1, datasetName: 1, status: 1 } },
     ).sort({ _id: -1 }).toArray();
@@ -52,6 +52,19 @@ export class GoldenSynthesisJobRepository {
       { $set: { ...patch, updatedAt: new Date() } },
     );
     return await this.findById(id);
+  }
+
+  /**
+   * Moves a job still in progress to ready_for_review, once. False when another sync already did,
+   * so a charge made on this transition is made only once.
+   */
+  async claimReadyForReview(id: ObjectId, extra: Partial<GoldenSynthesisJobDocument>): Promise<boolean> {
+    const now = new Date();
+    const result = await this.col().updateOne(
+      { _id: id, organizationId: this.orgId, status: { $nin: ["ready_for_review", "failed", "cancelled", "committed"] } },
+      { $set: { ...extra, status: "ready_for_review", updatedAt: now, completedAt: now } },
+    );
+    return result.modifiedCount === 1;
   }
 
   async setStatus(

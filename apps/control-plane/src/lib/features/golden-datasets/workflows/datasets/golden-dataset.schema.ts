@@ -255,16 +255,8 @@ export interface UpdateDatasetInput {
   hasImages?: boolean;
 }
 
-// ── Tier limits (datasets per org) ──────────────────────────────────
-// -1 means unlimited
-
-export const TIER_DATASET_LIMITS: Record<OrganizationPlan, number> = {
-  free: 1,
-  starter: -1,
-  growth: -1,
-  business: -1,
-  enterprise: -1,
-};
+// ── Tier limits ─────────────────────────────────────────────────────
+// Dataset counts are limited through the billing account (see org-limits.ts). -1 means unlimited.
 
 export const TIER_DATASET_STORAGE_LIMITS: Record<OrganizationPlan, number> = {
   free: 1024,
@@ -274,13 +266,6 @@ export const TIER_DATASET_STORAGE_LIMITS: Record<OrganizationPlan, number> = {
   enterprise: -1,
 };
 
-export const TIER_SAMPLE_DATASET_CARVEOUT: Record<OrganizationPlan, number> = {
-  free: 1,
-  starter: 0,
-  growth: 0,
-  business: 0,
-  enterprise: 0,
-};
 
 /** Three-row datasets created by "Run this example". They do not use the free sample slot. */
 export const EXAMPLE_SLICE_SAMPLE_IDS = [

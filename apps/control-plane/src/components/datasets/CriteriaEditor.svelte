@@ -4,6 +4,7 @@
 	 * The user can describe a good answer in plain words and have the platform model draft the list.
 	 */
 	import { onDestroy } from "svelte";
+	import { runDraftJob } from "../../lib/datasets/case-authoring";
 	import { DATASET_CRITERIA_MAX, DATASET_CRITERION_MAX_CHARS, type DatasetTaskType } from "../../lib/dataset-task-types";
 
 	interface Props {
@@ -43,48 +44,29 @@
 		onchange([...criteria, ""]);
 	}
 
-	async function json<T>(res: Response, fallback: string): Promise<T> {
-		const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-		if (!res.ok) throw new Error(data.error ?? fallback);
-		return data;
-	}
-
 	async function draft() {
 		if (!canDraft) return;
 		drafting = true;
 		draftError = null;
 		try {
-			const started = await json<{ jobId: string }>(
-				await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						mode: "draft_criteria",
-						projectId,
-						criteriaDescription: description.trim(),
-						...(taskType ? { taskType } : {}),
-					}),
-				}),
-				"Could not start drafting",
+			const job = await runDraftJob(
+				orgId,
+				{
+					mode: "draft_criteria",
+					projectId,
+					criteriaDescription: description.trim(),
+					...(taskType ? { taskType } : {}),
+				},
+				{
+					isStopped: () => stopped,
+					pollMs: DRAFT_POLL_MS,
+					timeoutMs: DRAFT_TIMEOUT_MS,
+					failure: "Drafting failed. Try again, or write the criteria yourself.",
+				},
 			);
-			const deadline = Date.now() + DRAFT_TIMEOUT_MS;
-			while (!stopped) {
-				const job = await json<{ status: string; draftCriteria?: string[]; errorMessage?: string }>(
-					await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${started.jobId}`),
-					"Could not check the draft",
-				);
-				if (job.status === "ready_for_review") {
-					onchange(job.draftCriteria ?? []);
-					return;
-				}
-				if (job.status === "failed" || job.status === "cancelled") {
-					throw new Error(job.errorMessage ?? "Drafting failed. Try again, or write the criteria yourself.");
-				}
-				if (Date.now() > deadline) throw new Error("Drafting is taking too long. Try again, or write the criteria yourself.");
-				await new Promise((resolve) => setTimeout(resolve, DRAFT_POLL_MS));
-			}
+			if (!stopped) onchange(job.draftCriteria ?? []);
 		} catch (err) {
-			draftError = err instanceof Error ? err.message : "Drafting failed";
+			if (!stopped) draftError = err instanceof Error ? err.message : "Drafting failed";
 		} finally {
 			drafting = false;
 		}

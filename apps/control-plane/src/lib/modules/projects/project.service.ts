@@ -1,3 +1,4 @@
+import { effectiveOrgLimits } from "../../features/billing/workflows/accounts/org-limits";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
@@ -17,7 +18,6 @@ import { evaluateModelCompliance } from "../compliance/policy-evaluator";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { ProjectRepository } from "./project.repository";
 import {
-  TIER_PROJECT_LIMITS,
   type CreateProjectInput,
   type UpdateProjectInput,
   type ProjectDocument,
@@ -496,18 +496,10 @@ export class ProjectService {
     return Math.round((score / totalWeight) * 100);
   }
 
+  /** The org's `maxProjects`: its plan default or a per-org override on its billing account. */
   private async checkProjectLimit(): Promise<void> {
-    const org = await this.db
-      .collection("organizations")
-      .findOne({ _id: this.orgId });
-
-    if (!org) return;
-
-    const plan = org.plan as OrganizationPlan;
-    const limit = TIER_PROJECT_LIMITS[plan];
-
+    const limit = (await effectiveOrgLimits(this.db, this.orgId)).maxProjects;
     if (limit === -1) return;
-
     const currentCount = await this.repo.countByOrg();
     if (currentCount >= limit) {
       throw new ProjectLimitError(limit);

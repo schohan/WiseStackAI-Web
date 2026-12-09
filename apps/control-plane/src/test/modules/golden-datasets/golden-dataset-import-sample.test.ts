@@ -106,15 +106,24 @@ describe("GoldenDatasetService.importSample", () => {
     });
   });
 
-  it("free tier: second sample import hits dataset limit", async () => {
+  it("free tier: datasets are unlimited unless the billing account sets a cap", async () => {
     const svc = new GoldenDatasetService(db, orgIdFree);
     await svc.importSample(
       { sampleId: "CONTENT_MODERATION", projectId: projectFree, teamId: teamId.toString() },
       ctx,
     );
+    await svc.importSample(
+      { sampleId: "PII_DETECTION", projectId: projectFree, teamId: teamId.toString() },
+      ctx,
+    );
+    await db.collection("billingAccounts").updateOne(
+      { organizationId: orgIdFree },
+      { $set: { organizationId: orgIdFree, "limits.maxGoldenDatasets": 2 } },
+      { upsert: true },
+    );
     await expect(
       svc.importSample(
-        { sampleId: "PII_DETECTION", projectId: projectFree, teamId: teamId.toString() },
+        { sampleId: "BIAS_DETECTION", projectId: projectFree, teamId: teamId.toString() },
         ctx,
       ),
     ).rejects.toThrow(DatasetLimitError);

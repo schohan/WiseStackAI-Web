@@ -108,6 +108,9 @@ class GoldenSynthesisOptions(BaseModel):
     extraction_prompt: str | None = None
     criteria_description: str | None = Field(default=None, min_length=1, max_length=2000)
     task_label: str | None = Field(default=None, max_length=100)
+    case_prompt: str | None = Field(default=None, min_length=1, max_length=20000)
+    case_context: str | None = Field(default=None, max_length=40000)
+    case_count: int | None = Field(default=None, ge=1, le=5)
 
 
 class SynthesisModel(BaseModel):
@@ -126,7 +129,7 @@ class GoldenSynthesisRequest(BaseModel):
 
     job_id: str = Field(min_length=1)
     organization_id: str = Field(min_length=1)
-    mode: Literal["from_contexts", "from_documents", "from_images", "draft_criteria"]
+    mode: Literal["from_contexts", "from_documents", "from_images", "draft_criteria", "draft_cases"]
     provider: str = Field(min_length=1)
     contexts: list[list[str]] | None = None
     documents: list[GoldenSynthesisDocumentRef] | None = None

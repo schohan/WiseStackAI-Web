@@ -18,8 +18,8 @@
     },
     "mode": {
       "type": "string",
-      "enum": ["from_contexts", "from_documents", "from_images", "draft_criteria"],
-      "description": "from_images: a vision model pre-fills the field values of each document image (field extraction cases). draft_criteria: the model turns options.criteria_description into pass/fail criteria for a dataset; no cases are made."
+      "enum": ["from_contexts", "from_documents", "from_images", "draft_criteria", "draft_cases"],
+      "description": "from_images: a vision model pre-fills the field values of each document image (field extraction cases). draft_criteria: the model turns options.criteria_description into pass/fail criteria for a dataset; no cases are made. draft_cases: the model writes options.case_count starter cases like options.case_prompt; they are returned as draft_samples and never committed."
     },
     "provider": {
       "type": "string",
@@ -129,7 +129,24 @@
         "task_label": {
           "type": "string",
           "maxLength": 100,
-          "description": "draft_criteria: what the dataset tests, e.g. Research or long report."
+          "description": "draft_criteria and draft_cases: what the dataset tests, e.g. Research or long report."
+        },
+        "case_prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000,
+          "description": "draft_cases: an example input the new cases follow."
+        },
+        "case_context": {
+          "type": "string",
+          "maxLength": 40000,
+          "description": "draft_cases: context every case shares."
+        },
+        "case_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "draft_cases: how many cases to write (default 3)."
         }
       }
     }

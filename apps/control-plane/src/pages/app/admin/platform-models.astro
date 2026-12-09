@@ -17,7 +17,7 @@ if (!ctx.isSuperadmin) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---
 <AppLayout
-	title="Platform models — WiseStackAI"
+	title="Default models — WiseStackAI"
 	userEmail={session.user?.email}
 	orgName={ctx.orgName}
 	orgId={ctx.orgId}
@@ -26,10 +26,11 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}
 >
-	<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Platform models</h1>
+	<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Default models</h1>
 	<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
-		Choose the model used for platform work such as golden dataset generation.
-		A saved model overrides the environment variable. Clearing it restores that default.
+		The models every organization uses to draft cases and generate datasets, one per kind of input.
+		Each starts with a default picked from models your provider connections can call. Choose another to
+		override it for every organization; org admins can still choose their own in Settings → AI defaults.
 	</p>
 	<PlatformModelsPage client:load />
 </AppLayout>

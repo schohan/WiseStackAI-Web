@@ -1,6 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { PROJECTS_COLLECTION, type ProjectDocument } from "../../../../modules/projects/project.schema";
 import { taskTypeForFamily } from "../../../../dataset-task-types";
+import { effectiveOrgLimits } from "../../../billing/workflows/accounts/org-limits";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
@@ -9,9 +10,7 @@ import { tryChargeStorageOverage } from "../../../billing/workflows/accounts/sto
 import { GoldenDatasetRepository } from "./golden-dataset.repository";
 import { ProjectRepository } from "../../../../modules/projects/project.repository";
 import {
-  TIER_DATASET_LIMITS,
   TIER_DATASET_STORAGE_LIMITS,
-  TIER_SAMPLE_DATASET_CARVEOUT,
   EXAMPLE_SLICE_SAMPLE_IDS,
   isExampleSliceSampleId,
   type GoldenDatasetDocument,
@@ -1053,13 +1052,12 @@ export class GoldenDatasetService {
   }
 
   /**
-   * Example slices have their own allowance and do not use the free sample slot
-   * or the plan dataset cap. Free tier: dataset limit 0 for uploads, plus
-   * TIER_SAMPLE_DATASET_CARVEOUT gallery imports. Paid tiers: other datasets
-   * are capped by plan.
+   * Example slices have their own allowance. Every other dataset counts against the org's
+   * `maxGoldenDatasets`: its plan default (unlimited on every plan; credits are the gate) or a
+   * per-org override on its billing account.
    */
   private async checkDatasetLimitForCreate(
-    isSample: boolean,
+    _isSample: boolean,
     sampleId?: string,
   ): Promise<void> {
     if (isExampleSliceSampleId(sampleId)) {
@@ -1069,31 +1067,10 @@ export class GoldenDatasetService {
       }
       return;
     }
-
-    const org = await this.db
-      .collection("organizations")
-      .findOne({ _id: this.orgId });
-
-    if (!org) return;
-
-    const plan = org.plan as OrganizationPlan;
-    const regularLimit = TIER_DATASET_LIMITS[plan];
-
-    if (regularLimit === -1) return;
-
-    const totalCount = await this.repo.countByOrg();
-    const sampleCount = await this.repo.countSampleDatasets();
-
-    if (plan === "free" && isSample) {
-      const bonus = TIER_SAMPLE_DATASET_CARVEOUT[plan];
-      if (sampleCount >= bonus) {
-        throw new DatasetLimitError(regularLimit);
-      }
-      return;
-    }
-
-    if (totalCount >= regularLimit) {
-      throw new DatasetLimitError(regularLimit);
+    const limit = (await effectiveOrgLimits(this.db, this.orgId)).maxGoldenDatasets;
+    if (limit === -1) return;
+    if ((await this.repo.countByOrg()) >= limit) {
+      throw new DatasetLimitError(limit);
     }
   }
 

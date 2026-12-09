@@ -3,11 +3,11 @@
 	import DatasetGenerationDrafts from "../../../../components/datasets/DatasetGenerationDrafts.svelte";
 	import DatasetListRow from "../../../../components/datasets/DatasetListRow.svelte";
 	import DatasetRecords from "../../../../components/datasets/DatasetRecords.svelte";
-	import type { Sample } from "../../../../components/datasets/intake/types";
+	import type { PromptCaseSource } from "../../../../components/datasets/intake/types";
 	import { readyDatasetVersions, type DatasetAddIntent, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
 	import DatasetImportSlideOver from "../../../../components/datasets/DatasetImportSlideOver.svelte";
 	import type { BenchmarkScenarioSummary } from "../../../find/types";
-	import { splitDatasetsByFit } from "../../../find/scenario-fit";
+	import { scenarioTaskType, splitDatasetsByFit } from "../../../find/scenario-fit";
 
 	interface Props {
 		orgId: string;
@@ -19,6 +19,8 @@
 		scenario?: BenchmarkScenarioSummary | null;
 		libraryHref?: string;
 		matchPrompt?: { prompt: string; context?: string };
+		/** The name a dataset built from `matchPrompt` starts with. */
+		promptDatasetName?: string;
 		datasets: DatasetDisplay[];
 		loading: boolean;
 		selectedDatasetId: string;
@@ -35,6 +37,7 @@
 		scenario = null,
 		libraryHref,
 		matchPrompt,
+		promptDatasetName,
 		datasets,
 		loading,
 		selectedDatasetId,
@@ -48,7 +51,7 @@
 	let resumeJobId = $state<string>();
 	let jobsRefresh = $state(0);
 	let previewOpen = $state(false);
-	let initialSample = $state<Sample>();
+	let promptSource = $state<PromptCaseSource>();
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -66,7 +69,7 @@
 	const selectedVersions = $derived(selectedDataset ? readyDatasetVersions(selectedDataset) : []);
 
 	function openCreate(intent: DatasetAddIntent, jobId?: string) {
-		initialSample = undefined;
+		promptSource = undefined;
 		resumeJobId = jobId;
 		createIntent = intent;
 	}
@@ -74,15 +77,11 @@
 	function startFromMatch() {
 		if (!matchPrompt) return;
 		openCreate("upload");
-		initialSample = {
-			id: crypto.randomUUID(),
-			kind: "text_generation",
-			input: matchPrompt.prompt,
-			context: matchPrompt.context,
-			expected: { type: "equals", value: "" },
-			environment: {},
-			metadata: {},
-			tags: [],
+		promptSource = {
+			prompt: matchPrompt.prompt,
+			...(matchPrompt.context ? { context: matchPrompt.context } : {}),
+			datasetName: promptDatasetName?.trim() ? `${promptDatasetName.trim()} cases` : "Cases from my prompt",
+			taskType: scenarioTaskType(scenario),
 		};
 	}
 
@@ -113,7 +112,7 @@
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Choose a dataset</h2>
 		<div class="flex flex-wrap items-center gap-2">
 			{#if libraryHref}<a class="btn btn--ghost text-sm" href={libraryHref}>Open library</a>{/if}
-			{#if canCreate && matchPrompt}<button type="button" class="btn btn--secondary" onclick={startFromMatch}>Build dataset from prompt</button>{/if}
+			{#if canCreate && matchPrompt}<button type="button" class="btn btn--secondary" onclick={startFromMatch}>Create cases from this prompt</button>{/if}
 			{#if canCreate}<DatasetAddButton onadd={openCreate} />{/if}
 		</div>
 	</div>
@@ -163,7 +162,10 @@
 							No datasets match your search.
 						{/if}
 					</p>
-					{#if datasets.length === 0 && canCreate}
+					{#if datasets.length === 0 && canCreate && matchPrompt}
+						<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Start from your Quick Compare prompt. A few more cases are drafted for you.</p>
+						<button type="button" class="btn btn--primary" onclick={startFromMatch}>Create cases from this prompt</button>
+					{:else if datasets.length === 0 && canCreate}
 						<p class="text-xs text-slate-500 dark:text-slate-400">Use Add dataset to get started.</p>
 					{/if}
 				</div>
@@ -219,7 +221,7 @@
 		{projectId}
 		{scenarioId}
 		intent={createIntent}
-		{initialSample}
+		{promptSource}
 		resumeSynthesisJobId={resumeJobId}
 		{onimported}
 		onclose={closeCreate}

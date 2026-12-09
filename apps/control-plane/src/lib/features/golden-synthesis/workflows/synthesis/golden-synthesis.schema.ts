@@ -15,8 +15,19 @@ export type SourceDocumentStatus = "uploaded" | "parsed" | "error" | "expired";
  * "from_images": a vision model pre-fills field extraction cases from document images.
  * "draft_criteria": the model turns a plain-words description of a good answer into pass/fail
  * criteria for a dataset. It makes no cases, is never committed, and costs no credits.
+ * "draft_cases": the model writes a few starter cases from one example prompt. The user edits them
+ * and saves them as a dataset, so the job is never committed and costs no credits.
  */
-export type SynthesisMode = "from_contexts" | "from_documents" | "from_images" | "draft_criteria";
+export type SynthesisMode = "from_contexts" | "from_documents" | "from_images" | "draft_criteria" | "draft_cases";
+
+/** Modes whose drafts are edited in place and never committed. */
+export const DRAFT_ONLY_SYNTHESIS_MODES: readonly SynthesisMode[] = ["draft_criteria", "draft_cases"];
+
+/** Longest example prompt, and context, a case draft accepts. */
+export const CASE_PROMPT_MAX = 20000;
+export const CASE_CONTEXT_MAX = 40000;
+/** Most cases one case draft writes. */
+export const CASE_DRAFT_MAX = 5;
 
 /** Longest description of a good answer a criteria draft accepts. */
 export const CRITERIA_DESCRIPTION_MAX = 2000;
@@ -91,6 +102,10 @@ export interface GoldenSynthesisJobDocument {
   taskLabel?: string;
   /** draft_criteria: the drafted criteria, for the user to edit before saving them on a dataset. */
   draftCriteria?: string[];
+  /** draft_cases: the example prompt, its shared context, and how many cases to write. */
+  casePrompt?: string;
+  caseContext?: string;
+  caseCount?: number;
   executionJobId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -109,8 +124,12 @@ export interface CreateSynthesisJobInput {
   datasetId?: string;
   /** draft_criteria: what a good answer does, in the user's words. */
   criteriaDescription?: string;
-  /** draft_criteria: what the dataset tests, for the drafting prompt. */
+  /** draft_criteria and draft_cases: what the dataset tests, for the drafting prompt. */
   taskType?: DatasetTaskType;
+  /** draft_cases: the example prompt the cases follow, its context, and how many to write. */
+  casePrompt?: string;
+  caseContext?: string;
+  caseCount?: number;
   name: string;
   description?: string;
   teamId?: string | null;

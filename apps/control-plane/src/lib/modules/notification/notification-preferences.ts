@@ -14,6 +14,7 @@ export const IN_APP_EVENT_TYPES = [
   { type: "drift.alert.created", label: "Drift detected on a project you own or watch" },
   { type: "benchmark.completed", label: "A benchmark you started finishes" },
   { type: "project.owner_changed", label: "A project is transferred to you" },
+  { type: "credits.generation_budget_warning", label: "Dataset generation nears or reaches the monthly budget (org admins)" },
 ] as const satisfies ReadonlyArray<{ type: WebhookEventType; label: string }>;
 
 /** Events that are also emailed to their recipients. Only decisions, so inboxes stay quiet. */

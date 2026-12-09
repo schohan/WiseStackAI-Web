@@ -9,6 +9,13 @@ import type { RunModelSnapshot } from "../../../../modules/platform-models/run-m
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
+import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
+import {
+  assertGenerationAffordable,
+  GENERATION_CREDIT_REASON,
+  GenerationCreditsError,
+  warnIfNearBudget,
+} from "../../../../modules/ai-defaults/ai-defaults";
 import {
   CREDIT_COSTS,
   estimateSynthesisCredits,
@@ -31,11 +38,16 @@ import { criteriaList, datasetTaskTypeLabel, DATASET_CRITERIA_MAX, type DatasetF
 import { IMAGE_PREFILL_MAX, extractionPromptFor, imageDraftSample } from "./image-prefill";
 import {
   isAllowedDocumentUpload,
+  CASE_CONTEXT_MAX,
+  CASE_DRAFT_MAX,
+  CASE_PROMPT_MAX,
   CRITERIA_DESCRIPTION_MAX,
+  DRAFT_ONLY_SYNTHESIS_MODES,
   DEFAULT_SYNTHESIS_OPTIONS,
   DocumentUploadError,
   type CreateSynthesisJobInput,
   type GoldenSynthesisJobDocument,
+  type SynthesisMode,
   SynthesisJobInvalidStateError,
   SynthesisJobNotFoundError,
   SourceDocumentNotFoundError,
@@ -136,17 +148,25 @@ export class GoldenSynthesisService {
       : (input.documentIds?.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) ?? []);
 
     const criteriaDescription = input.mode === "draft_criteria" ? criteriaDescriptionOf(input) : undefined;
+    const caseDraft = input.mode === "draft_cases" ? caseDraftOf(input) : undefined;
+    const draftOnly = DRAFT_ONLY_SYNTHESIS_MODES.includes(input.mode);
     if (input.mode === "from_contexts") {
       if (!input.contexts || input.contexts.length === 0) {
         throw new SynthesisJobInvalidStateError("At least one context group is required");
       }
-    } else if (input.mode !== "draft_criteria" && documentIds.length === 0) {
+    } else if (!draftOnly && documentIds.length === 0) {
       throw new SynthesisJobInvalidStateError("At least one document is required");
     }
 
     let contextPii: Partial<Record<PiiType, number>> | undefined;
     // Pasted text goes to a model, so it is scanned before anything is sent.
-    const pasted = input.mode === "from_contexts" ? (input.contexts ?? []).flat() : criteriaDescription ? [criteriaDescription] : [];
+    const pasted = input.mode === "from_contexts"
+      ? (input.contexts ?? []).flat()
+      : criteriaDescription
+        ? [criteriaDescription]
+        : caseDraft
+          ? [caseDraft.casePrompt, caseDraft.caseContext ?? ""].filter(Boolean)
+          : [];
     if (pasted.length > 0) {
       const totals = scanTexts(pasted);
       if (Object.keys(totals).length > 0) {
@@ -162,16 +182,24 @@ export class GoldenSynthesisService {
     const contextCount =
       input.mode === "from_contexts" ? (input.contexts?.length ?? 0) : documentIds.length;
 
-    // A criteria draft is never committed, and credits are charged on commit.
-    const creditsEstimated = criteriaDescription
-      ? 0
-      : estimateSynthesisCredits({
-          contextCount,
-          documentCount: documentIds.length,
-          maxGoldensPerContext: images ? 1 : options.maxGoldensPerContext,
-        });
+    // Generation is charged on commit; drafted cases when the draft is ready. Criteria drafts are free.
+    const creditsEstimated = caseDraft
+      ? caseDraft.caseCount * CREDIT_COSTS.goldenSynthesisPerGolden
+      : draftOnly
+        ? 0
+        : estimateSynthesisCredits({
+            contextCount,
+            documentCount: documentIds.length,
+            maxGoldensPerContext: images ? 1 : options.maxGoldensPerContext,
+          });
+    try {
+      await assertGenerationAffordable(this.db, this.orgId, creditsEstimated);
+    } catch (err) {
+      if (err instanceof GenerationCreditsError) throw new SynthesisJobInvalidStateError(err.message);
+      throw err;
+    }
 
-    const resolved = await resolvePlatformModel(this.db, "goldenSynthesis");
+    const resolved = await resolvePlatformModel(this.db, synthesisUseCase(input.mode), this.orgId);
     const modelSnapshot: RunModelSnapshot = {
       requestedInferenceId: resolved.inferenceId,
       displayName: resolved.displayName,
@@ -206,8 +234,10 @@ export class GoldenSynthesisService {
         ? { targetDatasetId: images.datasetId, fieldSchema: images.fieldSchema, extractionPrompt: images.prompt }
         : {}),
       ...(criteriaDescription
-        ? { criteriaDescription, ...(input.taskType ? { taskLabel: datasetTaskTypeLabel(input.taskType) ?? undefined } : {}) }
+        ? { criteriaDescription }
         : {}),
+      ...(caseDraft ?? {}),
+      ...(draftOnly && input.taskType ? { taskLabel: datasetTaskTypeLabel(input.taskType) ?? undefined } : {}),
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -299,6 +329,38 @@ export class GoldenSynthesisService {
         return (await this.jobRepo.findById(jobId))!;
       }
       const metadata = synthesisMetadataFor(jobId.toString(), job.provider, job.model);
+      if (job.mode === "draft_cases") {
+        const draftSamples = results.draft_samples
+          .slice(0, CASE_DRAFT_MAX)
+          .map((draft, index) => mapSynthesisDraft(draft, `${jobId}:${index + 1}`, metadata));
+        if (draftSamples.length === 0) {
+          await this.markJobFailed(jobId, "The model did not draft any cases. Try again, or write them yourself.");
+          return (await this.jobRepo.findById(jobId))!;
+        }
+        const creditsCharged = draftSamples.length * CREDIT_COSTS.goldenSynthesisPerGolden;
+        if (await this.jobRepo.claimReadyForReview(jobId, { draftSamples, progress: 1, creditsCharged })) {
+          try {
+            await new BillingService(this.db, this.orgId).deductCredits(
+              creditsCharged,
+              GENERATION_CREDIT_REASON,
+              {
+                referenceId: jobId.toString(),
+                attribution: { activityId: jobId.toString(), teamId: job.teamId, projectId: job.projectId ?? null, createdBy: job.createdBy },
+              },
+              { actorId: job.createdBy, headers: new Headers() },
+            );
+            await warnIfNearBudget(this.db, this.orgId);
+          } catch (err) {
+            if (!(err instanceof InsufficientCreditsError)) throw err;
+            await this.jobRepo.setStatus(jobId, "failed", {
+              draftSamples: [],
+              creditsCharged: 0,
+              errorMessage: "Your organization ran out of credits while drafting. Top up in Settings → Billing, or write the cases yourself.",
+            });
+          }
+        }
+        return (await this.jobRepo.findById(jobId))!;
+      }
       const files = job.mode === "from_images" ? await this.imageFiles(job.documentIds ?? []) : null;
       const draftSamples = results.draft_samples.map((draft, index) => {
         const id = `${jobId}:${index + 1}`;
@@ -349,6 +411,9 @@ export class GoldenSynthesisService {
     if (job.mode === "draft_criteria") {
       throw new SynthesisJobInvalidStateError("A criteria draft is saved on its dataset, not committed");
     }
+    if (job.mode === "draft_cases") {
+      throw new SynthesisJobInvalidStateError("Drafted cases are saved with the dataset form, not committed");
+    }
     if (job.status !== "ready_for_review") {
       throw new SynthesisJobInvalidStateError(
         `Job must be ready_for_review to commit (current: ${job.status})`,
@@ -375,6 +440,7 @@ export class GoldenSynthesisService {
         },
         ctx,
       );
+      await warnIfNearBudget(this.db, this.orgId);
     }
 
     const metadata = synthesisMetadataFor(
@@ -483,7 +549,7 @@ export class GoldenSynthesisService {
     const inferenceId = (
       job.model
         ? job.model.requestedInferenceId
-        : (await resolvePlatformModel(this.db, "goldenSynthesis")).inferenceId
+        : (await resolvePlatformModel(this.db, synthesisUseCase(job.mode), this.orgId)).inferenceId
     )?.trim();
     let model: {
       inference_id: string;
@@ -527,6 +593,14 @@ export class GoldenSynthesisService {
           : {}),
         ...(job.mode === "draft_criteria"
           ? { criteria_description: job.criteriaDescription, ...(job.taskLabel ? { task_label: job.taskLabel } : {}) }
+          : {}),
+        ...(job.mode === "draft_cases"
+          ? {
+              case_prompt: job.casePrompt,
+              ...(job.caseContext ? { case_context: job.caseContext } : {}),
+              ...(job.caseCount ? { case_count: job.caseCount } : {}),
+              ...(job.taskLabel ? { task_label: job.taskLabel } : {}),
+            }
           : {}),
       },
     };
@@ -592,6 +666,7 @@ export class GoldenSynthesisService {
     progress?: number,
   ): Promise<void> {
     const current = await this.jobRepo.findById(jobId);
+    errorMessage = errorMessage === "model_required" ? MODEL_REQUIRED_MESSAGE : errorMessage;
     await this.jobRepo.setStatus(jobId, "failed", {
       ...(errorMessage ? { errorMessage } : {}),
       ...(progress != null ? { progress } : {}),
@@ -611,6 +686,15 @@ export class GoldenSynthesisService {
   }
 }
 
+/** Image pre-fill runs on the image model; every other mode on the text model. */
+function synthesisUseCase(mode: SynthesisMode): "imageSynthesis" | "goldenSynthesis" {
+  return mode === "from_images" ? "imageSynthesis" : "goldenSynthesis";
+}
+
+/** Shown in place of the execution plane's `model_required` code when no synthesis model is set. */
+export const MODEL_REQUIRED_MESSAGE =
+  "No model is available for drafting and generating datasets. An org admin can choose one in Settings → AI defaults; if none can be chosen, a platform admin needs to add a provider connection.";
+
 /** The description a criteria draft starts from, or why it can't be drafted. */
 function criteriaDescriptionOf(input: CreateSynthesisJobInput): string {
   const description = input.criteriaDescription?.trim() ?? "";
@@ -621,4 +705,19 @@ function criteriaDescriptionOf(input: CreateSynthesisJobInput): string {
     throw new SynthesisJobInvalidStateError(`Keep the description under ${CRITERIA_DESCRIPTION_MAX} characters`);
   }
   return description;
+}
+
+/** The example prompt, context and count a case draft starts from, or why it can't be drafted. */
+function caseDraftOf(input: CreateSynthesisJobInput): { casePrompt: string; caseContext?: string; caseCount: number } {
+  const casePrompt = input.casePrompt?.trim() ?? "";
+  if (!casePrompt) throw new SynthesisJobInvalidStateError("A prompt is needed to draft cases");
+  if (casePrompt.length > CASE_PROMPT_MAX) {
+    throw new SynthesisJobInvalidStateError(`Keep the prompt under ${CASE_PROMPT_MAX} characters`);
+  }
+  const caseContext = input.caseContext?.trim() || undefined;
+  if (caseContext && caseContext.length > CASE_CONTEXT_MAX) {
+    throw new SynthesisJobInvalidStateError(`Keep the context under ${CASE_CONTEXT_MAX} characters`);
+  }
+  const requested = Number.isInteger(input.caseCount) ? (input.caseCount as number) : 3;
+  return { casePrompt, ...(caseContext ? { caseContext } : {}), caseCount: Math.min(Math.max(requested, 1), CASE_DRAFT_MAX) };
 }

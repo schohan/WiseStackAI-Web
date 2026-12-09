@@ -76,13 +76,13 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   const mode =
-    body.mode === "from_documents" || body.mode === "from_images" || body.mode === "draft_criteria"
+    body.mode === "from_documents" || body.mode === "from_images" || body.mode === "draft_criteria" || body.mode === "draft_cases"
       ? body.mode
       : "from_contexts";
 
-  // Pre-filled images join an existing dataset, so they take its name. Criteria drafts make no dataset.
+  // Pre-filled images join an existing dataset, so they take its name. Criteria and case drafts make no dataset.
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  if (mode !== "from_images" && mode !== "draft_criteria" && name.length === 0) {
+  if (mode !== "from_images" && mode !== "draft_criteria" && mode !== "draft_cases" && name.length === 0) {
     return jsonResponse({ error: "name is required", code: "VALIDATION_ERROR" }, 400);
   }
 
@@ -111,6 +111,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         fileIds: Array.isArray(body.fileIds) ? body.fileIds.map(String) : undefined,
         datasetId: typeof body.datasetId === "string" ? body.datasetId : undefined,
         criteriaDescription: typeof body.criteriaDescription === "string" ? body.criteriaDescription : undefined,
+        casePrompt: typeof body.casePrompt === "string" ? body.casePrompt : undefined,
+        caseContext: typeof body.caseContext === "string" ? body.caseContext : undefined,
+        caseCount: typeof body.caseCount === "number" ? body.caseCount : undefined,
         taskType: isDatasetTaskType(body.taskType) ? body.taskType : undefined,
         options: parseSynthesisOptions(body.options),
       },

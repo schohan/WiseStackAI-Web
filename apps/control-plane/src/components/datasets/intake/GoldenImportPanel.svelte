@@ -18,9 +18,30 @@
 		/** Offered on Document Q&A datasets. */
 		allowProductionLogs?: boolean;
 		onproductionlogschange?: (file: ProductionLogFile | null) => void;
+		/** True while the cases are typed here rather than read from a file. */
+		onauthoredchange?: (authored: boolean) => void;
+		/** Whether a typed case needs an expected answer (not for checklist-graded task types). */
+		expectedRequired?: boolean;
 	}
 
-	let { samples, onsampleschange, onformatchange, allowProductionLogs = false, onproductionlogschange }: Props = $props();
+	let {
+		samples,
+		onsampleschange,
+		onformatchange,
+		allowProductionLogs = false,
+		onproductionlogschange,
+		onauthoredchange,
+		expectedRequired = true,
+	}: Props = $props();
+
+	const kindLabels: Record<string, string> = {
+		text_generation: "Text answer",
+		chat: "Chat conversation",
+		rag: "Answer from documents",
+		structured_output: "Structured output (JSON)",
+		agent: "Agent with tools",
+		retrieval: "Retrieval",
+	};
 
 	let contents = $state<"cases" | "production_logs">("cases");
 	let logRows = $state(0);
@@ -128,6 +149,7 @@
 	}
 
 	function clearFile() {
+		onauthoredchange?.(false);
 		file = null;
 		format = null;
 		parseError = null;
@@ -193,6 +215,16 @@
 		const next = [...samples, createSample("", "")];
 		onsampleschange(next);
 		onformatchange("json");
+		onauthoredchange?.(true);
+	}
+
+	function removeManualSample(index: number) {
+		const next = samples.filter((_, i) => i !== index);
+		onsampleschange(next);
+		if (next.length === 0) {
+			onformatchange(null);
+			onauthoredchange?.(false);
+		}
 	}
 </script>
 
@@ -267,11 +299,11 @@
 			</label>
 			<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Accepts .json, .csv, and .jsonl</p>
 		</div>
-		{#if contents === "cases"}
+		{#if contents === "cases" && samples.length === 0}
 		<div class="mt-3 flex items-center gap-3">
-			<span class="text-xs text-slate-500 dark:text-slate-400">Or author samples directly:</span>
+			<span class="text-xs text-slate-500 dark:text-slate-400">Or write cases here:</span>
 			<button type="button" class="btn btn--secondary text-xs" onclick={addManualSample}>
-				Add typed sample
+				Add a case
 			</button>
 		</div>
 		{/if}
@@ -288,57 +320,84 @@
 	{/if}
 
 	{#if !file && samples.length > 0}
-		<div class="mt-4 space-y-3">
+		<ol class="mt-4 space-y-3">
 			{#each samples as sample, index (sample.id)}
-				<div class="grid gap-2 rounded-lg border border-slate-200 p-3 dark:border-gray-700 sm:grid-cols-2">
-					<select
-						class="form-input text-sm"
-						value={sample.kind}
-						onchange={(e) => {
-							const next = [...samples];
-							next[index] = { ...sample, kind: (e.currentTarget as HTMLSelectElement).value as GoldenDatasetCaseKind };
-							onsampleschange(next);
-						}}
-					>
-						{#each kinds as kind}<option value={kind}>{kind}</option>{/each}
-					</select>
-					<input
-						class="form-input text-sm"
-						placeholder="Tags, comma separated"
-						value={sample.tags.join(", ")}
-						oninput={(e) => {
-							const next = [...samples];
-							next[index] = { ...sample, tags: (e.currentTarget as HTMLInputElement).value.split(",").map((tag) => tag.trim()).filter(Boolean) };
-							onsampleschange(next);
-						}}
-					/>
-					<textarea
-						class="form-input text-sm"
-						rows="2"
-						aria-label={`Case ${index + 1} input`}
-						placeholder="Input"
-						value={typeof sample.input === "string" ? sample.input : JSON.stringify(sample.input)}
-						oninput={(e) => {
-							const next = [...samples];
-							next[index] = { ...sample, input: (e.currentTarget as HTMLTextAreaElement).value };
-							onsampleschange(next);
-						}}
-					></textarea>
-					<textarea
-						class="form-input text-sm"
-						rows="2"
-						aria-label={`Case ${index + 1} expected output`}
-						placeholder="Expected value"
-						value={expectedText(sample)}
-						oninput={(e) => {
-							const next = [...samples];
-							next[index] = { ...sample, expected: { ...sample.expected, value: (e.currentTarget as HTMLTextAreaElement).value } };
-							onsampleschange(next);
-						}}
-					></textarea>
-				</div>
+				<li class="rounded-lg border border-slate-200 p-3 dark:border-gray-700">
+					<div class="mb-2 flex items-center justify-between gap-2">
+						<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Case {index + 1}</p>
+						<button type="button" class="btn btn--ghost px-2 text-xs" aria-label={`Remove case ${index + 1}`}
+							onclick={() => removeManualSample(index)}>Remove</button>
+					</div>
+					<div class="grid gap-3 sm:grid-cols-2">
+						<div>
+							<label class="form-label text-xs" for={`manual-${sample.id}-input`}>Input <span class="text-danger">*</span></label>
+							<textarea
+								id={`manual-${sample.id}-input`}
+								class="form-input w-full text-sm"
+								rows="3"
+								value={typeof sample.input === "string" ? sample.input : JSON.stringify(sample.input)}
+								oninput={(e) => {
+									const next = [...samples];
+									next[index] = { ...sample, input: (e.currentTarget as HTMLTextAreaElement).value };
+									onsampleschange(next);
+								}}
+							></textarea>
+						</div>
+						<div>
+							<label class="form-label text-xs" for={`manual-${sample.id}-expected`}>
+								Expected answer {#if expectedRequired}<span class="text-danger">*</span>{:else}<span class="font-normal text-slate-500">(optional)</span>{/if}
+							</label>
+							<textarea
+								id={`manual-${sample.id}-expected`}
+								class="form-input w-full text-sm"
+								rows="3"
+								value={expectedText(sample)}
+								oninput={(e) => {
+									const next = [...samples];
+									next[index] = { ...sample, expected: { ...sample.expected, value: (e.currentTarget as HTMLTextAreaElement).value } };
+									onsampleschange(next);
+								}}
+							></textarea>
+						</div>
+					</div>
+					<details class="mt-2">
+						<summary class="cursor-pointer text-xs text-slate-500 dark:text-slate-400">More</summary>
+						<div class="mt-2 grid gap-3 sm:grid-cols-2">
+							<div>
+								<label class="form-label text-xs" for={`manual-${sample.id}-kind`}>Answer type</label>
+								<select
+									id={`manual-${sample.id}-kind`}
+									class="form-input w-full text-sm"
+									value={sample.kind}
+									onchange={(e) => {
+										const next = [...samples];
+										next[index] = { ...sample, kind: (e.currentTarget as HTMLSelectElement).value as GoldenDatasetCaseKind };
+										onsampleschange(next);
+									}}
+								>
+									{#each kinds as kind}<option value={kind}>{kindLabels[kind] ?? kind}</option>{/each}
+								</select>
+							</div>
+							<div>
+								<label class="form-label text-xs" for={`manual-${sample.id}-tags`}>Tags</label>
+								<input
+									id={`manual-${sample.id}-tags`}
+									class="form-input w-full text-sm"
+									placeholder="Comma separated"
+									value={sample.tags.join(", ")}
+									oninput={(e) => {
+										const next = [...samples];
+										next[index] = { ...sample, tags: (e.currentTarget as HTMLInputElement).value.split(",").map((tag) => tag.trim()).filter(Boolean) };
+										onsampleschange(next);
+									}}
+								/>
+							</div>
+						</div>
+					</details>
+				</li>
 			{/each}
-		</div>
+		</ol>
+		<button type="button" class="btn btn--ghost mt-2 text-xs" onclick={addManualSample}>Add another case</button>
 	{/if}
 
 	{#if parseError}
@@ -347,7 +406,7 @@
 		</div>
 	{/if}
 
-	{#if previewSamples.length > 0}
+	{#if file && previewSamples.length > 0}
 		<div class="mt-4 overflow-x-auto">
 			<table class="w-full text-sm">
 				<thead>

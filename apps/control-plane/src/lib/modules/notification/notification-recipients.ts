@@ -40,6 +40,26 @@ export async function approversFor(
   return uniqueIds(memberships.map((m) => m.userId));
 }
 
+/** Active org-level members whose role grants `permissionKey`, e.g. org admins for `org.manage`. */
+export async function orgMembersWithPermission(db: Db, orgId: ObjectId, permissionKey: string): Promise<ObjectId[]> {
+  const permission = await db.collection<{ _id: ObjectId; key: string }>("permissions").findOne({ key: permissionKey });
+  if (!permission) return [];
+  const grants = await db
+    .collection<{ roleId: ObjectId; permissionId: ObjectId }>("rolePermissions")
+    .find({ permissionId: permission._id })
+    .toArray();
+  if (grants.length === 0) return [];
+  const memberships = await db
+    .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+    .find({
+      organizationId: orgId,
+      roleId: { $in: grants.map((grant) => grant.roleId) },
+      $and: [ACTIVE, { $or: [{ teamId: null }, { teamId: { $exists: false } }] }],
+    })
+    .toArray();
+  return uniqueIds(memberships.map((m) => m.userId));
+}
+
 /** The project's owner (its creator for projects made before owners existed). */
 export async function projectOwnerFor(db: Db, orgId: ObjectId, projectId: ObjectId | null | undefined): Promise<ObjectId[]> {
   if (!projectId) return [];

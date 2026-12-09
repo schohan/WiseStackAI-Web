@@ -16,6 +16,7 @@ from app.config import Settings
 from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
 from app.jobs.benchmarks.case_files import FileFetch
 from app.jobs.job_store import JobStore
+from app.jobs.synthesis.case_draft import case_prompt, case_request, parse_cases
 from app.jobs.synthesis.criteria_draft import criteria_prompt, criteria_request, parse_criteria
 from app.jobs.synthesis.field_prefill import prefill_images
 from app.jobs.synthesis.qa_cases import (
@@ -140,6 +141,40 @@ async def run_live_synthesis(
                 completed_at=datetime.now(UTC),
                 draft_criteria=list(criteria),
                 message="Criteria drafted",
+            )
+            return
+
+        if payload.mode == "draft_cases":
+            prompt, context, task_label, count = case_request(payload)
+            registry.set_status(job_id, "generating", progress=0.3, message="Drafting cases")
+            cases: list[GoldenDraftSample] = []
+            for attempt in range(1, max_attempts + 1):
+                if abort_event.is_set():
+                    raise asyncio.CancelledError
+                result = await chat.complete(
+                    inference_id=payload.model.inference_id,
+                    adapter=payload.model.adapter,
+                    api_key=payload.model.api_key,
+                    api_base_url=payload.model.api_base_url,
+                    provider_slug=payload.model.provider_slug,
+                    prompt=case_prompt(prompt, context, task_label, count),
+                    context=None,
+                    display_name=payload.model.display_name,
+                    temperature=0.7,
+                )
+                try:
+                    cases = parse_cases(result.text, count)
+                    break
+                except (ValueError, TypeError):
+                    if attempt == max_attempts:
+                        raise
+            registry.set_status(
+                job_id,
+                "ready_for_review",
+                progress=1.0,
+                completed_at=datetime.now(UTC),
+                draft_samples=cases,
+                message="Cases drafted",
             )
             return
 

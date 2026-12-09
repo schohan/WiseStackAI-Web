@@ -1,4 +1,4 @@
-import { taskTypeForFamily } from "../dataset-task-types";
+import { isDatasetTaskType, taskTypeForFamily, type DatasetTaskType } from "../dataset-task-types";
 import { datasetFamilyForScenarioCategory } from "../modules/benchmark-scenarios/scenario-capability-match";
 import type { BenchmarkScenarioSummary } from "./types";
 
@@ -23,6 +23,13 @@ export function datasetFitsScenario(
 	if (dataset.taskType && scenario.datasetTaskTypes?.includes(dataset.taskType)) return true;
 	const taskType = taskTypeForFamily(datasetFamilyForScenarioCategory(scenario.category));
 	return !!taskType && dataset.taskType === taskType;
+}
+
+/** The task type a new dataset for this scenario most likely has: the first it names, else its category's. */
+export function scenarioTaskType(scenario: FitScenario | null | undefined): DatasetTaskType | undefined {
+	if (!scenario) return undefined;
+	const named = scenario.datasetTaskTypes?.find(isDatasetTaskType);
+	return named ?? taskTypeForFamily(datasetFamilyForScenarioCategory(scenario.category));
 }
 
 /** Datasets split into those that fit the scenario and the rest, each keeping its order. */

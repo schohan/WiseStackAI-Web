@@ -1,12 +1,14 @@
 <script lang="ts">
 	import DatasetUploader from "./DatasetUploader.svelte";
+	import PromptCaseBuilder from "./intake/PromptCaseBuilder.svelte";
 	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
 	import type { DatasetAddIntent, DatasetDisplay } from "./dataset-display";
-	import type { IntakeMode, Sample } from "./intake/types";
+	import type { IntakeMode, PromptCaseSource } from "./intake/types";
 
 	interface Props {
 		orgId: string;
-		initialSample?: Sample;
+		/** Opens the build-from-prompt panel instead of the upload or generate forms. */
+		promptSource?: PromptCaseSource;
 		/** New datasets land in this project. */
 		projectId: string;
 		scenarioId?: string;
@@ -18,7 +20,7 @@
 
 	let {
 		orgId,
-		initialSample,
+		promptSource,
 		projectId,
 		scenarioId,
 		resumeSynthesisJobId,
@@ -32,8 +34,10 @@
 		generate: { title: "Generate a dataset", subtitle: "Generate records from documents or pasted context, then review them." },
 		templates: { title: "Start from a template", subtitle: "Import a ready-made dataset." },
 	};
-	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : initialSample ? "Build a dataset from the Quick Compare" : panelCopy[intent].title);
-	const panelSubtitle = $derived(initialSample ? "Add the expected output and any other cases you want to test." : panelCopy[intent].subtitle);
+	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : promptSource ? "Create cases from your prompt" : panelCopy[intent].title);
+	const panelSubtitle = $derived(promptSource
+		? "Your prompt is case 1, and a few more are drafted for you. Check the expected answers, then save."
+		: panelCopy[intent].subtitle);
 
 	const uploaderMode = $derived<IntakeMode>(
 		intent === "generate" ? "documents" : "import",
@@ -114,6 +118,17 @@
 						<button type="button" class="text-primary underline" onclick={() => handleUploaded(savedDatasetId)}>Retry</button>
 					{/if}
 				</p>
+			{:else if promptSource}
+				<PromptCaseBuilder
+					{orgId}
+					{projectId}
+					prompt={promptSource.prompt}
+					context={promptSource.context}
+					defaultName={promptSource.datasetName}
+					defaultTaskType={promptSource.taskType}
+					onsave={handleUploaded}
+					oncancel={onclose}
+				/>
 			{:else if intent === "templates"}
 				<SampleDatasetGallery
 					{orgId}
@@ -126,7 +141,6 @@
 			{:else}
 				<DatasetUploader
 					{orgId}
-					{initialSample}
 					{projectId}
 					{resumeSynthesisJobId}
 					initialMode={uploaderMode}

@@ -12,6 +12,7 @@ import {
   clearPlatformModel,
   resolvePlatformModel,
   searchEligibleModels,
+  setOrgPlatformModel,
   setPlatformModel,
 } from "../../../lib/modules/platform-models/platform-models";
 
@@ -67,8 +68,17 @@ describe("platform model resolver", () => {
     expect(audits.length).toBeGreaterThan(0);
   });
 
-  it("falls back to the environment variable, then unset", async () => {
+  it("falls back to the environment variable, then an automatic default, then unset", async () => {
+    const picked = await resolvePlatformModel(db, "goldenSynthesis");
+    expect(picked.source).toBe("default");
+    expect(picked.inferenceId).toBe("openai/gpt-4o-mini");
+    await db.collection(PROVIDER_CONNECTIONS_COLLECTION).deleteMany({});
+    await db.collection(SYSTEM_CONFIG_COLLECTION).deleteMany({});
     expect((await resolvePlatformModel(db, "goldenSynthesis")).source).toBe("unset");
+    await db.collection(PROVIDER_CONNECTIONS_COLLECTION).insertOne({
+      name: "OpenRouter", slug: "openrouter", description: "", adapter: "openrouter", status: "active",
+      credentials: {}, createdAt: new Date(), updatedAt: new Date(),
+    });
     process.env.SYNTHESIS_INFERENCE_ID = "openai/gpt-4o-mini";
     const fromEnv = await resolvePlatformModel(db, "goldenSynthesis");
     expect(fromEnv.source).toBe("environment");
@@ -105,5 +115,59 @@ describe("platform model resolver", () => {
     const matches = await searchEligibleModels(db, "gpt-4o");
     expect(matches.map((row) => row.inferenceId)).toEqual(["openai/gpt-4o-mini"]);
     expect(await searchEligibleModels(db, "g")).toEqual([]);
+  });
+
+  it("stores the automatic default once and reuses it", async () => {
+    await resolvePlatformModel(db, "goldenSynthesis");
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertOne({ id: "openai/gpt-4.1-mini", name: "GPT-4.1 mini" });
+    await db.collection(INFERENCE_MODELS_COLLECTION).deleteOne({ id: "openai/gpt-4o-mini" });
+    const again = await resolvePlatformModel(db, "goldenSynthesis");
+    expect(again.defaultInferenceId).toBe("openai/gpt-4o-mini");
+  });
+
+  it("lets an org choose its own model ahead of the platform's", async () => {
+    const orgId = new ObjectId();
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertOne({ id: "openai/gpt-4.1-mini", name: "GPT-4.1 mini" });
+    await setOrgPlatformModel(db, orgId, "goldenSynthesis", "openai/gpt-4.1-mini", ctx);
+    const forOrg = await resolvePlatformModel(db, "goldenSynthesis", orgId);
+    expect(forOrg).toMatchObject({ source: "org", inferenceId: "openai/gpt-4.1-mini" });
+    expect((await resolvePlatformModel(db, "goldenSynthesis", new ObjectId())).source).toBe("default");
+    await setOrgPlatformModel(db, orgId, "goldenSynthesis", null, ctx);
+    expect((await resolvePlatformModel(db, "goldenSynthesis", orgId)).source).toBe("default");
+  });
+
+  it("only accepts a model that reads images for image generation", async () => {
+    await db.collection(INFERENCE_MODELS_COLLECTION).updateOne(
+      { id: "openai/gpt-4o-mini" },
+      { $set: { capabilities: ["Text-to-text"] } },
+    );
+    await expect(setPlatformModel(db, "imageSynthesis", "openai/gpt-4o-mini", ctx)).rejects.toBeInstanceOf(
+      ConfigValidationError,
+    );
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertOne({
+      id: "google/gemini-2.0-flash-001", name: "Gemini 2.0 Flash", capabilities: ["Text-to-text", "Vision"],
+    });
+    expect(await searchEligibleModels(db, "flash", "image")).toEqual([
+      expect.objectContaining({ inferenceId: "google/gemini-2.0-flash-001" }),
+    ]);
+    expect((await resolvePlatformModel(db, "imageSynthesis")).inferenceId).toBe("google/gemini-2.0-flash-001");
+  });
+
+  it("takes only chat models that accept audio or video for audio and video, and never picks one by itself", async () => {
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertMany([
+      { id: "amazon/nova-2-lite-v1", name: "Nova 2 Lite", status: "active", capabilities: ["Text-to-text", "Chat", "Video understanding"] },
+      { id: "deepgram/nova-3", name: "Nova 3", status: "active", capabilities: ["Speech-to-text"] },
+    ]);
+    const unused = await resolvePlatformModel(db, "audioVideoSynthesis");
+    expect(unused).toMatchObject({ source: "unset", inferenceId: null, defaultInferenceId: null });
+
+    expect((await searchEligibleModels(db, "nova", "audio_video")).map((row) => row.inferenceId)).toEqual(["amazon/nova-2-lite-v1"]);
+    expect(await searchEligibleModels(db, "gpt-4o", "audio_video")).toEqual([]);
+    await expect(setPlatformModel(db, "audioVideoSynthesis", "deepgram/nova-3", ctx)).rejects.toThrow(/does not write text/);
+    await expect(setPlatformModel(db, "audioVideoSynthesis", "openai/gpt-4o-mini", ctx)).rejects.toThrow(/audio or video/);
+
+    await setPlatformModel(db, "audioVideoSynthesis", "amazon/nova-2-lite-v1", ctx);
+    expect(await resolvePlatformModel(db, "audioVideoSynthesis")).toMatchObject({ source: "settings", inferenceId: "amazon/nova-2-lite-v1" });
+    expect((await clearPlatformModel(db, "audioVideoSynthesis", ctx)).source).toBe("unset");
   });
 });

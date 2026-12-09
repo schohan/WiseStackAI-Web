@@ -195,16 +195,6 @@ export interface ProjectMatchResult {
   contextWindow: number;
 }
 
-// ── Tier limits (projects per org) — sourced from billing TIER_LIMITS ─
-// -1 means unlimited
-
-export const TIER_PROJECT_LIMITS: Record<OrganizationPlan, number> = {
-  free: TIER_LIMITS.free.maxProjects,
-  starter: TIER_LIMITS.starter.maxProjects,
-  growth: TIER_LIMITS.growth.maxProjects,
-  business: TIER_LIMITS.business.maxProjects,
-  enterprise: TIER_LIMITS.enterprise.maxProjects,
-};
 
 // ── Task type constants ──────────────────────────────────────────────
 

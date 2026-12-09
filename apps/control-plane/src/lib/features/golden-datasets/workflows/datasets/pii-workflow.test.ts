@@ -168,6 +168,7 @@ describe("PII scanning of datasets", () => {
   });
 
   it("warns about personal data in pasted synthesis contexts, or refuses it under the policy", async () => {
+    await db.collection("billingAccounts").insertOne({ organizationId: orgId, creditBalance: 100 });
     const service = new GoldenSynthesisService(db, orgId);
     const input = {
       mode: "from_contexts" as const,

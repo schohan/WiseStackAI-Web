@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import structlog
 
 from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
+from app.jobs.synthesis.case_draft import case_request, mock_cases
 from app.jobs.synthesis.criteria_draft import criteria_request, mock_criteria
 from app.jobs.synthesis.field_prefill import image_draft, mock_fields
 from app.jobs.synthesis.qa_cases import UNANSWERABLE_REFERENCE, assemble_context, plan_tasks, question_mix
@@ -51,6 +52,22 @@ async def run_mock_synthesis(
             completed_at=datetime.now(UTC),
             draft_criteria=list(mock_criteria(description)),
             message="Criteria drafted",
+        )
+        return
+
+    if payload.mode == "draft_cases":
+        try:
+            prompt, _, _, count = case_request(payload)
+        except ValueError as err:
+            registry.set_status(job_id, "failed", progress=1.0, completed_at=datetime.now(UTC), error_message=str(err))
+            return
+        registry.set_status(
+            job_id,
+            "ready_for_review",
+            progress=1.0,
+            completed_at=datetime.now(UTC),
+            draft_samples=mock_cases(prompt, count),
+            message="Cases drafted",
         )
         return
 

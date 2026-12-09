@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AiDefaultsForm from "../settings/AiDefaultsForm.svelte";
 	interface Props {
 		userName: string;
 	}
@@ -14,7 +15,7 @@
 		slug: string;
 	}
 
-	const STEPS = ["Organization", "Invite", "Get started"] as const;
+	const STEPS = ["Organization", "AI defaults", "Invite", "Get started"] as const;
 
 	const INDUSTRIES = [
 		"Technology",
@@ -94,7 +95,7 @@
 			}
 
 			createdOrg = { _id: data._id, name: data.name, slug: data.slug };
-			currentStep = 1; // Go to Invite step
+			currentStep = 1; // Go to AI defaults step
 		} catch {
 			error = "Network error. Please try again.";
 		} finally {
@@ -151,7 +152,7 @@
 			error = `Some invites failed: ${errors.join("; ")}`;
 		}
 
-		currentStep = 2; // Done
+		currentStep = 3; // Done
 		loading = false;
 	}
 
@@ -289,8 +290,20 @@
 				</div>
 			</div>
 
-		<!-- Step 2: Invite Members -->
-		{:else if currentStep === 1}
+		<!-- Step 3: Invite Members -->
+		{:else if currentStep === 1 && createdOrg}
+			<!-- Step 2: AI defaults -->
+			<div class="space-y-4">
+				<div>
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">AI defaults</h2>
+					<p class="text-sm text-slate-600 dark:text-slate-400">
+						The models that draft test cases and generate datasets for you, and how much they may spend.
+						The defaults work as they are.
+					</p>
+				</div>
+				<AiDefaultsForm orgId={createdOrg._id} mode="onboarding" oncontinue={() => (currentStep = 2)} />
+			</div>
+		{:else if currentStep === 2}
 			<div class="card-header">
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Invite Members</h2>
 				<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
@@ -356,7 +369,7 @@
 			</div>
 
 		<!-- Step 3: Confirmation -->
-		{:else if currentStep === 2}
+		{:else if currentStep === 3}
 			<div class="card-body py-8 text-center">
 				<div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40">
 					<svg class="h-7 w-7 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

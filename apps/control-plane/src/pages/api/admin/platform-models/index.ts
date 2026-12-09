@@ -5,6 +5,8 @@ import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import {
   clearPlatformModel,
   listPlatformModelUseCases,
+  PLATFORM_MODEL_USE_CASES,
+  repickDefaultModel,
   searchEligibleModels,
   setPlatformModel,
 } from "../../../../lib/modules/platform-models/platform-models";
@@ -31,11 +33,15 @@ async function authorize(request: Request) {
 export async function GET({ request }: APIContext): Promise<Response> {
   const auth = await authorize(request);
   if (auth instanceof Response) return auth;
-  const search = new URL(request.url).searchParams.get("search") ?? "";
+  const params = new URL(request.url).searchParams;
+  const search = params.get("search") ?? "";
+  const modality = PLATFORM_MODEL_USE_CASES.find((useCase) => useCase.id === params.get("useCase"))?.modality ?? "text";
   try {
+    if (search.trim().length >= 2) {
+      return jsonResponse({ models: await searchEligibleModels(auth.db, search, modality) });
+    }
     const listing = await listPlatformModelUseCases(auth.db);
-    const models = search.trim().length >= 2 ? await searchEligibleModels(auth.db, search) : [];
-    return jsonResponse({ ...listing, models });
+    return jsonResponse({ ...listing, models: [] });
   } catch {
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
@@ -57,7 +63,9 @@ export async function PUT({ request }: APIContext): Promise<Response> {
   const ctx = { headers: request.headers, actorId: new ObjectId(auth.session.user.id) };
   try {
     const resolved =
-      body.inferenceId === null
+      body.action === "repickDefault"
+        ? await repickDefaultModel(auth.db, useCase, ctx)
+        : body.inferenceId === null
         ? await clearPlatformModel(auth.db, useCase, ctx)
         : await setPlatformModel(
             auth.db,

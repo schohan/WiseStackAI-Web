@@ -1006,9 +1006,9 @@
 			</p>
 		{/if}
 		{#if sourceMatch}
-			<details class="card mb-4 p-4" open>
+			<details class="card mb-4 p-4" open={!hasReadyDataset}>
 				<summary class="font-semibold">Prompt from the Quick Compare</summary>
-				<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Choose an existing labeled dataset or use this prompt to write cases with expected outputs.</p>
+				<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Choose a dataset below, or use <strong>Create cases from this prompt</strong> to turn it into test cases.</p>
 				<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{sourceMatch.prompt}</pre>
 				{#if sourceMatch.context}
 					<p class="mt-2 text-sm font-medium">Context</p>
@@ -1026,6 +1026,7 @@
 			{orgId}
 			canCreate={canCreateDataset}
 			matchPrompt={sourceMatch}
+			promptDatasetName={benchmarkName}
 			projectId={projectId}
 			scenarioId={scenario?.id}
 			{scenario}

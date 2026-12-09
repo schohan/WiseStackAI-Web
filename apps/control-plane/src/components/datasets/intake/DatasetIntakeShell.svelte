@@ -23,10 +23,10 @@
 	import DatasetGuideButton from "../DatasetGuideButton.svelte";
 	import type { DatasetGuideId } from "../../../lib/datasets/dataset-guides";
 	import type { IntakeMode, Sample } from "./types";
+	import { authoredDatasetBlocker, expectedAnswerRequired } from "../../../lib/datasets/case-authoring";
 
 	interface Props {
 		orgId: string;
-		initialSample?: Sample;
 		datasetId?: string;
 		/** The project the new dataset (or generation job) belongs to. */
 		projectId: string;
@@ -41,7 +41,6 @@
 
 	let {
 		orgId,
-		initialSample,
 		datasetId,
 		projectId,
 		resumeSynthesisJobId,
@@ -90,11 +89,11 @@
 	let description = $state("");
 
 	// Import mode
-	// svelte-ignore state_referenced_locally (The drawer mounts with a fresh starter case.)
-	let importSamples = $state<Sample[]>(initialSample ? [initialSample] : []);
-	// svelte-ignore state_referenced_locally (The starter case uses the typed JSON format.)
-	let importFormat = $state<"json" | "csv" | "jsonl" | null>(initialSample ? "json" : null);
+	let importSamples = $state<Sample[]>([]);
+	let importFormat = $state<"json" | "csv" | "jsonl" | null>(null);
 	let productionLogs = $state<ProductionLogFile | null>(null);
+	/** Cases typed in the panel, not read from a file. Only these are checked case by case here. */
+	let authoredByHand = $state(false);
 
 	// Synthesis mode
 	let documents = $state<Array<{ documentId: string; originalName: string; sizeBytes: number }>>([]);
@@ -128,15 +127,17 @@
 		return contextCount * maxGoldensPerContext * 2 + docCount * 1;
 	});
 
-	const canSubmitImport = $derived(
-		((importSamples.length > 0 && importFormat !== null) || productionLogs !== null) &&
-			(!initialSample || importSamples.every(({ expected }) => !("value" in expected) ||
-				(expected.value != null && (typeof expected.value !== "string" || expected.value.trim().length > 0)))) &&
-			!uploading &&
-			(isNewVersion ||
-				(taskType !== null &&
-				name.trim().length > 0)),
-	);
+	/** Why Save Dataset is off, in words for the person, or null when it can save. */
+	const importBlocker = $derived.by((): string | null => {
+		if (!isNewVersion && !name.trim()) return "Name the dataset.";
+		if (!isNewVersion && !taskType) return "Choose what you are testing.";
+		if (productionLogs) return null;
+		if (importSamples.length === 0 || importFormat === null) return "Upload a file or add a case.";
+		return authoredByHand
+			? authoredDatasetBlocker({ name, taskType, samples: importSamples, isNewVersion })
+			: null;
+	});
+	const canSubmitImport = $derived(!importBlocker && !uploading);
 
 	const canStartSynthesis = $derived(
 		!uploading &&
@@ -440,6 +441,8 @@
 					samples={importSamples}
 					onsampleschange={(s) => (importSamples = s)}
 					onformatchange={(f) => (importFormat = f)}
+					onauthoredchange={(value) => (authoredByHand = value)}
+					expectedRequired={isNewVersion || expectedAnswerRequired(taskType)}
 					allowProductionLogs={isNewVersion || taskType === "document_qa"}
 					onproductionlogschange={(file) => (productionLogs = file)}
 				/>
@@ -533,7 +536,10 @@
 			</div>
 		{/if}
 
-		<div class="flex justify-end gap-3">
+		<div class="flex flex-wrap items-center justify-end gap-3">
+			{#if mode === "import" && !synthesisJobId && importBlocker}
+				<p class="mr-auto text-sm text-slate-600 dark:text-slate-300" role="status">{importBlocker}</p>
+			{/if}
 			<button class="btn btn--secondary" onclick={oncancel} disabled={uploading}>
 				{synthesisJobId ? "Close" : "Cancel"}
 			</button>

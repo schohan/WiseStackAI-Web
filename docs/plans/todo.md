@@ -1,3 +1,129 @@
+# New org and new user readiness: drafting, dataset limits, credits (2026-12-09)
+
+Status: A–C implemented and checked in the browser, not committed. See the review at the end of this section.
+
+## What a new org hits today
+
+1. **No drafting model, so drafting fails for everyone.** `resolvePlatformModel("goldenSynthesis")` checks the global system config, then `SYNTHESIS_INFERENCE_ID`, and has no default after that. A fresh install with provider keys still has no model, so case drafting, criteria drafting and dataset generation all fail with "No model is set up…". Only a superadmin can fix it (Admin → Platform models). Org admins cannot.
+2. **A hidden 1-dataset cap on the free plan contradicts billing.** `plan-config.ts` says the project cap is the only plan restriction, and billing's `limitsForPlan` sets `maxGoldenDatasets` to unlimited. But `GoldenDatasetService.checkDatasetLimitForCreate` reads a separate table, `TIER_DATASET_LIMITS` (`free: 1`). It also ignores the per-org overrides stored on the billing account. A new free org with 1,000 seed credits can make one dataset, then gets "reached the dataset limit (1)", while Settings → Billing shows datasets as unlimited. The same split exists for projects: `TIER_PROJECT_LIMITS` ignores stored overrides.
+3. **Credits are checked only at the end.** Generation charges 2 credits per case and 1 per document, at commit. The job starts without checking the balance. A user can wait through a whole generation, review the cases, and then fail at Save with "insufficient credits".
+4. **Members can't see the balance.** `GET /billing/credits` needs `billing.view`, so an org member gets a 403 (seen in the browser check). The cost shown before generating means nothing if they can't see what they have.
+5. **Onboarding sets nothing up for AI work.** `OnboardingWizard` has three steps: Organization, Invite, Get started. `createOrganization` creates the billing account, default team and owner membership, but no defaults for models or spend.
+
+## Proposed changes (revised 2026-12-09: defaults come from superadmin settings and onboarding, not hard-coded fallbacks)
+
+The model fix moves into settings. Superadmin defaults per modality are the source a new org starts from, and onboarding shows them to the org admin, already filled in. The limit and credit fixes are bugs and are needed either way.
+
+### A. Superadmin default models per modality (replaces the hard-coded fallback)
+- [x] Admin → Platform models becomes **Default models**, one row per modality:
+  - **Text**: drafting cases and criteria, and generating from contexts or documents.
+  - **Image**: pre-filling field extraction cases from images (`from_images`). Only models whose registry `inputModalities` include `image` can be picked.
+  - **Audio / video**: shown as "Not used by any feature yet". The picker lists only models with audio or video input, so the default is ready when a feature arrives. No runtime change now.
+- [x] Each row shows the model in effect and where it comes from (*Set here*, *Environment*, *Seeded default*). It also has a model picker filtered to eligible models of that modality, and **Reset to seeded default**.
+- [x] A first-boot **seed** writes sensible defaults (a small, cheap text model and a vision model reachable through the configured provider), so a fresh install works with no admin action. A seed is better than a code constant: it is visible and editable in the same screen. The existing `platformModels.goldenSynthesis` key becomes the Text row (renamed in the UI only), and `SYNTHESIS_INFERENCE_ID` still works as the env source.
+- [x] Synthesis jobs pick the model by modality: `from_images` uses Image, everything else uses Text.
+
+### B. Org AI defaults, set at org creation (your P1, giving the P0 experience)
+- [x] An onboarding step **AI defaults** between Organization and Invite. It is filled in from section A ("Text: GPT-x mini (platform default)", "Image: …"), along with a per-generation credit cap (200) and the starting balance ("1,000 credits"). One click on **Use these defaults** keeps the platform defaults, so the org follows later superadmin changes. Picking a model stores an org override.
+- [x] The same controls live under Settings → AI defaults (org admin). They are stored at org scope in `SystemConfigService`.
+- [x] Resolution: org override → superadmin default for that modality → env. When nothing resolves, the message names who can fix it: an org admin (Settings → AI defaults) if they can choose models, otherwise a platform admin.
+- [x] Existing orgs have no override, so they follow the platform defaults. No migration is needed.
+
+### C. Bugs to fix regardless
+- [x] **One source of truth for plan limits**: delete `TIER_DATASET_LIMITS` and `TIER_PROJECT_LIMITS`, and check through `BillingService.checkLimit`. Datasets become unlimited, as billing already says, still bounded by storage and credits.
+- [x] **Credits checked up front**: refuse a generation job whose estimate is above the balance or the org's per-generation cap, before any work. Drafting costs 2 credits a case.
+- [x] **Balance visible** to anyone who can create datasets (`{ balance, enough }`). The dataset picker warns about limits and balance before anyone writes cases.
+
+## Verification
+- Unit: model resolution order (org → platform → env → default → none), limit checks through billing (with overrides), credit pre-check and draft charging.
+- Browser, with a new free org: sign up → onboarding keeps defaults → Quick Compare → Create cases from this prompt drafts 3 cases → save a second dataset → run the benchmark.
+
+## Open questions
+- Which models to seed for Text and Image (proposed: the cheapest capable model from the configured provider).
+- Should drafting cost credits (proposed: 2 credits a case), or stay free with a per-org daily cap?
+- Default per-generation cap (proposed 200 credits) and whether the monthly budget starts off (proposed).
+
+## Review (2026-12-09)
+
+What changed from the proposal:
+- **No seed for defaults.** Provider connections don't exist when seeds run, so a seed can't know which model is reachable. Instead the default is picked automatically the first time it's needed (a preferred cheap model the provider connections can call, else the cheapest paid one that suits the input) and stored as `platformModels.defaults.<useCase>`. It's visible and editable on Admin → Default models, with "Pick the default again" and "Reset to default".
+- **Resolution order:** org choice → superadmin choice → `SYNTHESIS_INFERENCE_ID` (text only) → stored default → unset.
+- **Drafting costs credits:** 2 a case, charged once when the draft is ready (an atomic status transition guards against double charges). Criteria drafts stay free.
+- **Limits:** per-generation cap (default 200) and an optional monthly budget, under `aiDefaults.*` at org scope. Org admins get an in-app notification once a month at 80% (event `credits.generation_budget_warning`).
+- **Dataset and project caps** now read `effectiveOrgLimits` (plan defaults plus billing-account overrides). `TIER_DATASET_LIMITS`, `TIER_SAMPLE_DATASET_CARVEOUT` and `TIER_PROJECT_LIMITS` are gone; the example-slice allowance is kept.
+- **Balance for dataset creators:** `GET /datasets/generation-credits` returns `{ balance, available }`. The prompt panel shows "6 credits · N left", won't start a draft it can't pay for, and explains why. Not done: a separate warning in the dataset picker. It seemed redundant once the panel shows the cost.
+
+Verified:
+- Tests: vitest 1383 passed, including new `ai-defaults`, platform-models (default pick, org override, image modality) and case-draft (charge once, balance and cap refusals). pytest 233 passed. Contracts OK. svelte-check is clean for the touched files.
+- Browser (Organization 1, team member): drafting picked `openai/gpt-4o-mini` automatically, drafted 3 cases and charged 6 credits once. The AI defaults tab is hidden from members and the page redirects them.
+- Browser (superadmin): Default models lists Text and Image with the automatic default. Image search lists only image-reading models. Choosing one shows "Chosen here", and "Reset to default" restores the default (left reset). Settings → AI defaults shows the balance and the models, rejects a non-numeric limit, saves 300 / 5,000, and was put back to 200 with no budget.
+- Browser (superadmin), Audio / video: the search lists only chat models that take audio or video (Nova 2 Lite yes; deepgram/nova-3 and gpt-4o-mini no). The server rejects both of those with matching reasons. Choosing a model shows "Not used yet" plus "Chosen here", and "Clear" removes it. Unit test added.
+- Browser, a throwaway new user ("Onboarding Check", org "Test org onboarding check", free plan) went through every step: sign-up, then onboarding (4 steps; AI defaults showed 1,000 credits and the default models; the org chose Gemini 3.1 Flash Lite for Text; "Use these defaults" stored the 200 cap), then a project, a 1-credit Quick Compare and a benchmark. "Create cases from this prompt" drafted 3 cases with the org's own model (charged 6 credits). Two datasets saved, with no limit error. Ledger: 1000 − 1 − 6 − 6 = 987.
+- Seen but not changed: Gemini Flash Lite drafts drift off-topic and can be wrong (one expected answer was incorrect). The "Drafted, check it" badge covers this. The header credit badge doesn't refresh until the page reloads (predates this work).
+- Fixed during the checks: unused rows read "None chosen yet" and show their source; a clear message for models that don't write text; onboarding text after an org changes a model. Also not checked: actually saving a second dataset. The free org's effective dataset limit is unlimited, which a test covers.
+
+# Benchmark wizard: "Build dataset from prompt" redesign (2026-12-09)
+
+Status: implemented and checked in the browser, not committed.
+
+## What is wrong today
+
+**Why Save stays disabled with every starred field filled.** The panel stars only *Dataset Name* and *What are you testing?*. `canSubmitImport` in `DatasetIntakeShell.svelte:131` has a third, hidden rule: when the panel opened from a prompt, every case needs a non-empty *Expected value*. The starter case opens with an empty one, and so does every case added with *Add typed sample*. Nothing is starred and nothing says why the button is off. The rule also applies to rubric task types (Research, Something else), where an expected answer is optional.
+
+**Why the flow is hard to use.**
+- The button opens the generic *Upload a file* panel. It shows the golden-dataset help, a 9-option task picker, name and description, a file drop zone and *Browse Files*, "JSON and JSONL must contain typed samples…", and an *Add typed sample* button. The prompt case sits at the bottom.
+- Cases show developer terms: a raw `text_generation` kind select, *Tags, comma separated*, *Expected value*. A preview table below repeats the same cases.
+- The prompt appears twice: in the wizard's *Prompt from the Quick Compare* box and as the case input.
+- The user must type every case and expected answer by hand. Nothing uses the prompt to get them started.
+- The header has two creation buttons (*Build dataset from prompt*, *Add dataset* menu).
+
+## Target flow
+
+The user clicks **Create cases from this prompt**. A focused panel opens:
+
+1. **Cases first.** The panel immediately drafts 3 cases with an LLM, using the Quick Compare prompt and context (and scenario, when there is one). The Quick Compare prompt is case 1, so the user's real input is always included. Each case is a card: *Input*, *Expected answer*, remove. Buttons: *Draft 3 more*, *Add a case*.
+2. **Smart defaults.** Name prefilled (`<benchmark name> cases`). Task type prefilled from the scenario family (`taskTypeForFamily`), else *Answer questions*. Both editable in a small *Dataset settings* row. Description is under *More options*.
+3. **Clear rules.** A required expected answer is starred, and an empty one shows "Add the expected answer" on its card. Rubric task types mark it optional. Under the Save button, one line says what is missing ("2 cases need an expected answer").
+4. **One action.** *Save 3 cases and use them* saves the dataset, selects it in the wizard, and enables *Continue to run*.
+
+If drafting fails or times out, the panel keeps case 1 and says "Could not draft cases. Write them yourself or try again." Saving never depends on the LLM.
+
+## Plan
+
+**Execution plane (Python)**
+- [x] Add `draft_cases` mode next to `draft_criteria`: `schemas.py` mode literal plus options (`case_prompt`, `case_context`, `task_label`, `case_count` ≤ 5).
+- [x] New `jobs/synthesis/case_draft.py`: prompt builder, JSON parser (`{"cases":[{"input","expected"}]}`), mock drafts for the mock runner. Follow `criteria_draft.py`.
+- [x] Wire it into `synthesis_live_runner.py` and `synthesis_runner.py` (same retry loop as criteria). Return results as `draft_samples` so the existing job read path carries them.
+- [x] Tests: parser (fenced JSON, too few cases, bad shape), mock runner, live runner with a fake client.
+
+**Control plane: API and service**
+- [x] `golden-synthesis.schema.ts` / `.service.ts`: accept `draft_cases`, need a prompt, create no dataset, keep it out of the drafts list (like `draft_criteria`), map results to typed `text_generation` samples.
+- [x] `synthesis-jobs/index.ts`: read `casePrompt`, `caseContext`, `caseCount`; no name needed for this mode.
+- [x] Service tests for the new mode.
+
+**Control plane: UI**
+- [x] New `components/datasets/intake/PromptCaseBuilder.svelte`: the panel above (draft on open, case cards, settings row, Save with reason). Reuse the job start/poll helper pulled out of `CriteriaEditor.svelte` into one shared function.
+- [x] `DatasetImportSlideOver.svelte`: a `prompt` intent renders `PromptCaseBuilder` instead of the generic uploader. Title "Create cases from your prompt".
+- [x] `BenchmarkDatasetPicker.svelte`: rename the button; when there are no datasets yet, make it the primary action in the empty state.
+- [x] `BenchmarkCreationWizard.svelte`: collapse the *Prompt from the Quick Compare* box by default once a dataset is selected.
+- [x] Generic upload panel (all entry points): under *Save Dataset*, say why it is disabled. Expected-answer rule: required unless the task type uses criteria.
+- [x] Hand-authored cases in `GoldenImportPanel.svelte`: label *Expected answer*, hide the raw kind select and tags behind *More*, drop the duplicate preview table when cases are authored in place.
+- [x] Tests: `canSubmit` rules as a pure function with unit tests; component test for the builder (draft success, draft failure, save).
+
+**Verification**
+- [x] `pnpm` typecheck, unit tests, execution-plane `pytest`.
+- [ ] In the browser, from the given benchmark draft: open the builder, get 3 drafted cases, edit one, save, confirm the dataset is selected and *Submit benchmark* is reachable. Repeat with the mock runner and with drafting failing.
+
+## Review (2026-12-09)
+
+- **Drafting.** `draft_cases` is a draft-only job mode like `draft_criteria`: prompt, optional context, task label, 1–5 cases. It is never committed, so it costs no credits. Python: `jobs/synthesis/case_draft.py`, wired into the mock and live runners. Control plane: schema, service (`caseDraftOf`, sync maps drafts to typed `text_generation` samples), request contract (zod and JSON, checksums regenerated), and API route. The prompt and context get the same PII scan as pasted contexts.
+- **Panel.** `PromptCaseBuilder.svelte` opens from *Create cases from this prompt*, and also from the empty dataset list when there is a Quick Compare prompt. Case 1 is the prompt. 3 cases are drafted on open. The name is prefilled from the benchmark, and the task type comes from the scenario (`scenarioTaskType`). Criteria task types show the criteria editor and make expected answers optional. Save posts the dataset, and the wizard selects it.
+- **Upload panel.** The old `initialSample` path is gone. Save shows why it is off (`authoredDatasetBlocker`). Typed cases have labelled Input / Expected answer fields, a Remove button, and *More* holding answer type and tags. The preview table shows only for files. The expected-answer rule applies only to typed cases, so file uploads behave as before.
+- **Shared.** `lib/datasets/case-authoring.ts` holds the save rules and `runDraftJob`, which `CriteriaEditor` now uses as well.
+- **Tests.** New: `test_case_draft.py` (8), `case-draft.test.ts` (3), `case-authoring.test.ts` (8). Full suites: pytest 233 passed, vitest 1373 passed, contracts OK. svelte-check has no new errors in the touched files. The one left in `DatasetIntakeShell` (line 85) was already there.
+- **Browser check (local, Organization 1).** The panel opens with case 1 badged "Your prompt". The name is prefilled ("Receipt Image Data Extractor cases"). Save names what is missing, and inline errors appear on empty cases. The upload panel shows "Name the dataset." and labelled case fields, with no preview table for typed cases. Two fixes came out of the check. Drafting showed the raw code `model_required`, because no Golden synthesis platform model is set here; it now gets a plain message (`MODEL_REQUIRED_MESSAGE`, with a test). The badge key did not match, and the button said "Save 1 case and use them". Not checked: successful drafting (no synthesis model set), and Save through to Run. Saving was refused with "Organization has reached the dataset limit (1) for its current plan". That limit, shown at the bottom of the old panel, is probably what blocked the original run. Nothing was saved.
+- **Decisions.** Cases are drafted on open (free). *Generate dataset* (documents / contexts) is unchanged.
+
 # First cloud deployment (2026-12-07)
 
 Neither staging nor production exists. Build one deployment path that can bring up both from scratch.
