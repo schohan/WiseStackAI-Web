@@ -15,14 +15,14 @@ One page per workflow, for engineers who operate and debug the app. Each page ha
 | [09](09-billing-and-credits.md) | Billing and credits | Org admin, Stripe | `/app/settings/billing` |
 | [10](10-reporting-and-maintenance.md) | Reports, spend, scheduled maintenance | Org admin, cron | `/app/settings/reports`, `/api/internal/maintenance` |
 | [11](11-user-offboarding.md) | Deactivate, remove or delete a user | Org admin or user | `/app/members` |
-| [12](12-org-suspension-and-deletion.md) | Suspend or delete an org (gaps) | Superadmin | `/app/admin/tenants` |
+| [12](12-org-suspension-and-deletion.md) | Suspend an org (deletion is a gap) | Superadmin | `/app/admin/tenants` |
 | [13](13-drift-watch.md) | Drift watch | Member, cron | Benchmark → Drift watch |
 
 ## Known gaps
 
 Recorded where they bite, collected here:
 
-- Org suspension is not enforced, and orgs can't be deleted ([12](12-org-suspension-and-deletion.md)).
+- Orgs can't be deleted; suspend them instead ([12](12-org-suspension-and-deletion.md)).
 - The admin org routes exist twice, under `api/admin/orgs/` and `api/admin/organizations/` ([12](12-org-suspension-and-deletion.md)).
 - No UI or API sets per-org limit overrides ([09](09-billing-and-credits.md)).
 - Account deletion has no restore, and a sole org admin can delete their account ([11](11-user-offboarding.md)).

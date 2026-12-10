@@ -3,10 +3,13 @@ import { randomUUID } from "node:crypto";
 import { scanWatchedApprovedModels, type DriftScanResult } from "./drift-scanner";
 import { runFunctionalDriftChecks, type FunctionalExecuteInput, type FunctionalRunOutcome } from "./drift-functional-runner";
 import { DRIFT_CONFIGS_COLLECTION, type DriftConfigDocument } from "./drift.schema";
+import { isOrgSuspended } from "../../../../modules/organization/org-suspension";
 
 /**
  * Scheduler entry point. A deployment cron may call this at any cadence; each
  * organization is scanned only when its configured daily/weekly interval is due.
+ * A suspended organization's turn is skipped (no scan, no charge) but still recorded,
+ * so it isn't picked again on every run.
  */
 export async function runDueDriftScans(
 	db: Db,
@@ -38,16 +41,18 @@ export async function runDueDriftScans(
 				{ sort: { lastScheduledScanAt: 1 }, returnDocument: "after" },
 			);
 		if (!config) break;
-		const result = await scanWatchedApprovedModels(db, {
-			organizationId: config.organizationId,
-			trigger: "scheduled",
-		});
-		const functional = await runFunctionalDriftChecks(db, {
-			organizationId: config.organizationId,
-			execute: deps?.execute,
-		});
-		result.alertsCreated += functional.alertsCreated;
-		results.push(result);
+		if (!(await isOrgSuspended(db, config.organizationId))) {
+			const result = await scanWatchedApprovedModels(db, {
+				organizationId: config.organizationId,
+				trigger: "scheduled",
+			});
+			const functional = await runFunctionalDriftChecks(db, {
+				organizationId: config.organizationId,
+				execute: deps?.execute,
+			});
+			result.alertsCreated += functional.alertsCreated;
+			results.push(result);
+		}
 		await db.collection(DRIFT_CONFIGS_COLLECTION).updateOne(
 			{ _id: config._id, schedulerLeaseId: leaseId },
 			{

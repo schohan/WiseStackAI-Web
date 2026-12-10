@@ -134,6 +134,13 @@ beforeEach(async () => {
 });
 
 describe("A2A tasks", () => {
+  it("refuses the API key of a suspended organization", async () => {
+    await db.collection(ORGANIZATIONS_COLLECTION).updateOne({ _id: orgId }, { $set: { status: "suspended" } });
+    const res = await send(rawKey(), { jsonrpc: "2.0", id: 1, method: "tasks/get", params: { id: "x" } });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { code: string }).code).toBe("ORG_SUSPENDED");
+  });
+
   it("reaches a completed matcher task from the service status", async () => {
     const created = await send(rawKey(), {
       jsonrpc: "2.0",

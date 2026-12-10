@@ -4,6 +4,7 @@ import { MEMBERSHIP_STATUS } from "./modules/membership/membership.schema";
 import { getPermissionsForUserInOrg } from "./middleware/rbac";
 import type { AccessibleTeam } from "./team-context";
 import { resolveTeamContext } from "./team-context";
+import { chooseOrgMembership } from "./modules/organization/org-suspension";
 
 /** Only active memberships grant access. Missing status is treated as active. */
 const ACTIVE_MEMBERSHIP_FILTER = {
@@ -56,6 +57,8 @@ export interface AppUserContext {
 	needsTeamSelection?: boolean;
 	/** Role slug in the current org/team context (e.g. org_admin, team_member). */
 	currentRoleName?: string;
+	/** The current org is suspended (every org the user belongs to is). */
+	orgSuspended?: boolean;
 }
 
 function getAssumedOrgIdFromRequest(request: Request | undefined): string | undefined {
@@ -182,22 +185,8 @@ export async function getAppUserContext(
 		}
 	}
 
-	// Org membership: any active membership with an organizationId
-	let orgMembership = await membershipsCollection.findOne({
-		userId,
-		organizationId: { $exists: true, $ne: null },
-		...ACTIVE_MEMBERSHIP_FILTER,
-	});
-	// Fallback: some memberships may have been created with the field omitted; find by userId and use if it has org
-	if (!orgMembership) {
-		const anyMembership = await membershipsCollection.findOne({
-			userId,
-			...ACTIVE_MEMBERSHIP_FILTER,
-		});
-		if (anyMembership?.organizationId != null) {
-			orgMembership = anyMembership;
-		}
-	}
+	const chosen = await chooseOrgMembership(db, userId);
+	const orgMembership = chosen?.membership ?? null;
 
 	if (isSuperadmin && !orgMembership) {
 		return withCurrentRoleName(db, userId, {
@@ -248,6 +237,7 @@ export async function getAppUserContext(
 		activeTeamId: teamCtx.activeTeamId,
 		activeTeamName: teamCtx.activeTeamName,
 		needsTeamSelection: teamCtx.needsTeamSelection,
+		orgSuspended: chosen?.suspended ?? false,
 	});
 }
 

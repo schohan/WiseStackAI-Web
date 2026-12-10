@@ -3,6 +3,7 @@ import { getAuth } from "../auth";
 import { getMongoDb } from "../db-config";
 import { bindApiKeySession } from "../request-context";
 import { ApiKeyAuthRepository } from "../modules/api-key/api-key.repository";
+import { isOrgSuspended, orgSuspendedResponse } from "../modules/organization/org-suspension";
 import {
   API_KEY_PREFIX,
   type ApiKeyDocument,
@@ -54,9 +55,10 @@ function extractBearerToken(request: Request): string | null {
   return header.slice(7);
 }
 
+/** A key of a suspended organization is refused with ORG_SUSPENDED rather than treated as unknown. */
 async function authenticateWithApiKey(
   token: string,
-): Promise<ApiKeyAuthSession | null> {
+): Promise<ApiKeyAuthSession | Response | null> {
   if (!token.startsWith(API_KEY_PREFIX)) return null;
 
   const hashed = createHash("sha256").update(token).digest("hex");
@@ -67,6 +69,7 @@ async function authenticateWithApiKey(
   if (!keyDoc) return null;
   if (keyDoc.status !== "active") return null;
   if (keyDoc.expiresAt && keyDoc.expiresAt <= new Date()) return null;
+  if (await isOrgSuspended(db, keyDoc.organizationId)) return orgSuspendedResponse();
 
   await repo.updateLastUsed(keyDoc._id);
 
@@ -123,6 +126,7 @@ export async function requireAuth(
   const token = extractBearerToken(request);
   if (token) {
     const apiKeySession = await authenticateWithApiKey(token);
+    if (apiKeySession instanceof Response) return apiKeySession;
     if (apiKeySession) {
       bindApiKeySession(apiKeySession);
       return apiKeySession;
@@ -146,7 +150,9 @@ export async function optionalAuth(
 
   const token = extractBearerToken(request);
   if (token) {
-    return authenticateWithApiKey(token);
+    const apiKeySession = await authenticateWithApiKey(token);
+    // A suspended organization's key counts as no sign-in here.
+    return apiKeySession instanceof Response ? null : apiKeySession;
   }
 
   return null;

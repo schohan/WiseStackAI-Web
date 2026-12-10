@@ -13,6 +13,8 @@ import { requireAuth, resolveTenantContext } from './lib/middleware';
 import { guardBenchmarksApi } from './lib/features/benchmarks/workflows/runs/benchmark-access';
 import { assertNoLegacyEnv } from './lib/legacy-env';
 import { PUBLIC_HEALTH_PATHS } from './lib/health/health';
+import { getAuth } from './lib/auth';
+import { guardSuspendedOrgs } from './lib/modules/organization/org-suspension';
 
 let initialized = false;
 
@@ -47,6 +49,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
         );
       }
     }
+
+    const suspensionGuard = await guardSuspendedOrgs(getMongoDb(), context.url.pathname, context.request, {
+      requireAuth,
+      getSession: (request) => getAuth().api.getSession({ headers: request.headers }).catch(() => null),
+    });
+    if (suspensionGuard) return suspensionGuard;
 
     const benchmarksGuard = await guardTenantBenchmarks(context.url.pathname, context.request);
     if (benchmarksGuard) return benchmarksGuard;
