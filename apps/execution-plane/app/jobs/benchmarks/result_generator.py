@@ -92,9 +92,9 @@ def _mock_latency(meta: ModelMeta) -> int:
 def _mock_cost(meta: ModelMeta, input_text: str, expected: str) -> float:
     tokens = round((len(input_text) + len(expected)) / 4)
     pricing = meta.pricing or {"input1kTokens": 0.001, "output1kTokens": 0.002}
-    cost = (tokens / 1000) * pricing.get("input1kTokens", 0.001) + (
-        tokens / 1000
-    ) * pricing.get("output1kTokens", 0.002)
+    cost = (tokens / 1000) * pricing.get("input1kTokens", 0.001) + (tokens / 1000) * pricing.get(
+        "output1kTokens", 0.002
+    )
     return round(cost, 6)
 
 
@@ -134,7 +134,10 @@ def generate_job_results(payload: EvalSubmitPayload) -> StoredJobResults:
                 expected = sample["expected_output"]
                 output = expected if routing else _mock_output(expected, meta.display_name)
                 checked = routing_scores(output, expected) if routing else {}
-                scores = {metric: checked[metric] if metric in checked else _mock_score(metric) for metric in metrics}
+                scores = {
+                    metric: checked[metric] if metric in checked else _mock_score(metric)
+                    for metric in metrics
+                }
                 results.append(
                     BackendResultRow(
                         model_id=model_id,
@@ -173,6 +176,7 @@ def generate_job_results(payload: EvalSubmitPayload) -> StoredJobResults:
     judge = payload.eval_config.judge if payload.eval_config else None
     if isinstance(judge, dict) and isinstance(judge.get("model_id"), str):
         judge_model_id = judge["model_id"]
+
     def _average(values: list[float]) -> float:
         return sum(values) / len(values) if values else 0.0
 

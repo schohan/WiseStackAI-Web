@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from typing import Mapping
+from collections.abc import Mapping
+from datetime import datetime
 
 TERMINAL = frozenset({"completed", "failed", "cancelled", "ready_for_review"})
 BUCKETS = (0.5, 1, 5, 30, 60, 300, 900)
@@ -25,9 +25,7 @@ class RunMetrics:
         key = (name, self._labels(labels))
         self._counters[key] = self._counters.get(key, 0) + 1
 
-    def observe(
-        self, name: str, value: float, *, labels: Mapping[str, str] | None = None
-    ) -> None:
+    def observe(self, name: str, value: float, *, labels: Mapping[str, str] | None = None) -> None:
         key = (name, self._labels(labels))
         self._observations.setdefault(key, []).append(max(0.0, float(value)))
 
@@ -60,13 +58,17 @@ class RunMetrics:
         ]
         for kind, count in sorted(self._started.items()):
             lines.append(f'execution_plane_runs_started_total{{kind="{kind}"}} {count}')
-        lines.append("# HELP execution_plane_runs_finished_total Jobs that reached a terminal status")
+        lines.append(
+            "# HELP execution_plane_runs_finished_total Jobs that reached a terminal status"
+        )
         lines.append("# TYPE execution_plane_runs_finished_total counter")
         for (kind, status), count in sorted(self._finished.items()):
             lines.append(
                 f'execution_plane_runs_finished_total{{kind="{kind}",status="{status}"}} {count}'
             )
-        lines.append("# HELP execution_plane_run_duration_seconds Time from start to terminal status")
+        lines.append(
+            "# HELP execution_plane_run_duration_seconds Time from start to terminal status"
+        )
         lines.append("# TYPE execution_plane_run_duration_seconds histogram")
         for kind, samples in sorted(self._durations.items()):
             for bucket in BUCKETS:

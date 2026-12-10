@@ -9,10 +9,10 @@ import structlog
 
 from app.contracts.schemas import (
     GeneratedAsset,
+    ProviderUsage,
     QuickCompareRunModel,
     QuickCompareRunOutput,
     QuickCompareRunRequest,
-    ProviderUsage,
 )
 from app.jobs.job_store import JobStore
 from app.jobs.quick_compare.mock_media import media_kinds, mock_assets
@@ -89,7 +89,7 @@ async def _sleep_ms(ms: int, abort_event: asyncio.Event) -> None:
     try:
         await asyncio.wait_for(abort_event.wait(), timeout=ms / 1000)
         raise asyncio.CancelledError("Quick Compare aborted")
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return
 
 

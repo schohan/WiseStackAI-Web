@@ -177,9 +177,9 @@ def _seed_from_key(key: str) -> int:
 def _estimate_cost(meta: ModelMeta, input_text: str, output_text: str) -> float:
     tokens = round((len(input_text) + len(output_text)) / 4)
     pricing = meta.pricing or {"input1kTokens": 0.001, "output1kTokens": 0.002}
-    cost = (tokens / 1000) * pricing.get("input1kTokens", 0.001) + (
-        tokens / 1000
-    ) * pricing.get("output1kTokens", 0.002)
+    cost = (tokens / 1000) * pricing.get("input1kTokens", 0.001) + (tokens / 1000) * pricing.get(
+        "output1kTokens", 0.002
+    )
     return round(cost, 6)
 
 
@@ -225,7 +225,9 @@ class MockInferenceClient:
             kept = words[: max(1, int(len(words) * keep_ratio))]
             text = f"[Mock response from {model.display_name}] {' '.join(kept)}"
         elif record.expected_tools:
-            text = f"[Mock agent from {model.display_name}] completed {len(actual_tools)} tool calls"
+            text = (
+                f"[Mock agent from {model.display_name}] completed {len(actual_tools)} tool calls"
+            )
         else:
             text = f"[Mock response from {model.display_name}]"
 
@@ -285,7 +287,6 @@ class MockInferenceClient:
             cost=0.0,
             is_final=True,
         )
-
 
     async def embed(self, *, model: ModelMeta, texts: list[str]) -> EmbeddingResponse:
         await _async_sleep_ms(2)
@@ -456,7 +457,9 @@ class ProviderInferenceClient:
                 async with httpx.AsyncClient(timeout=timeout_s) as client:
                     response = await client.post(url, json=body, headers=headers)
         except httpx.TimeoutException as err:
-            raise InferenceError(route.timeout_message(), permanent=route.timeout_is_permanent) from err
+            raise InferenceError(
+                route.timeout_message(), permanent=route.timeout_is_permanent
+            ) from err
         except httpx.HTTPError as err:
             raise InferenceError(str(err) or "Provider request failed", permanent=False) from err
         if response.status_code >= 400:
@@ -470,7 +473,9 @@ class ProviderInferenceClient:
             choice = payload["choices"][0]
             message = choice["message"]
         except (KeyError, IndexError, TypeError, ValueError) as err:
-            raise InferenceError("Provider returned an invalid agent response", permanent=True) from err
+            raise InferenceError(
+                "Provider returned an invalid agent response", permanent=True
+            ) from err
         content = message.get("content")
         text = content.strip() if isinstance(content, str) else ""
         tool_calls: list[ExpectedToolCall] = []
@@ -486,9 +491,13 @@ class ProviderInferenceClient:
                 try:
                     parsed_arguments = json.loads(arguments)
                 except json.JSONDecodeError as err:
-                    raise InferenceError("Provider returned invalid tool arguments", permanent=True) from err
+                    raise InferenceError(
+                        "Provider returned invalid tool arguments", permanent=True
+                    ) from err
                 if not isinstance(parsed_arguments, dict):
-                    raise InferenceError("Provider tool arguments must be an object", permanent=True)
+                    raise InferenceError(
+                        "Provider tool arguments must be an object", permanent=True
+                    )
                 tool_calls.append(ExpectedToolCall(name, parsed_arguments))
                 call_id = call.get("id") if isinstance(call, dict) else None
                 tool_call_ids.append(call_id if isinstance(call_id, str) and call_id else "")
@@ -520,7 +529,10 @@ class ProviderInferenceClient:
         if route.anthropic:
             raise InferenceError(f"{model.display_name} has no embeddings API", permanent=True)
         if not route.api_key.strip():
-            raise InferenceError(missing_api_key_message(inference_id, route.adapter, model.display_name), permanent=True)
+            raise InferenceError(
+                missing_api_key_message(inference_id, route.adapter, model.display_name),
+                permanent=True,
+            )
         body = {"model": route.model, "input": texts}
         headers = {
             "authorization": f"Bearer {route.api_key}",
@@ -537,7 +549,9 @@ class ProviderInferenceClient:
                 async with httpx.AsyncClient(timeout=timeout_s) as client:
                     response = await client.post(url, json=body, headers=headers)
         except httpx.TimeoutException as err:
-            raise InferenceError(route.timeout_message(), permanent=route.timeout_is_permanent) from err
+            raise InferenceError(
+                route.timeout_message(), permanent=route.timeout_is_permanent
+            ) from err
         except httpx.HTTPError as err:
             raise InferenceError(str(err) or "Provider request failed", permanent=False) from err
         if response.status_code >= 400:
@@ -552,7 +566,8 @@ class ProviderInferenceClient:
             vectors = [[float(value) for value in row["embedding"]] for row in rows]
         except (KeyError, TypeError, ValueError, AttributeError) as err:
             raise InferenceError(
-                f"{model.display_name} returned no embeddings. Is it an embedding model?", permanent=True
+                f"{model.display_name} returned no embeddings. Is it an embedding model?",
+                permanent=True,
             ) from err
         if len(vectors) != len(texts) or any(not vector for vector in vectors):
             raise InferenceError("Provider returned the wrong number of embeddings", permanent=True)
@@ -587,7 +602,9 @@ class ProviderInferenceClient:
                 async with httpx.AsyncClient(timeout=timeout_s) as client:
                     response = await client.post(url, json=body, headers=headers)
         except httpx.TimeoutException as err:
-            raise InferenceError(route.timeout_message(), permanent=route.timeout_is_permanent) from err
+            raise InferenceError(
+                route.timeout_message(), permanent=route.timeout_is_permanent
+            ) from err
         except httpx.HTTPError as err:
             raise InferenceError(str(err) or "Provider request failed", permanent=False) from err
         if response.status_code >= 400:

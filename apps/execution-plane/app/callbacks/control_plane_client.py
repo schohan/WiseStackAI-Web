@@ -39,7 +39,11 @@ class ControlPlaneClient:
             if trace and entry.trace_events:
                 await self.post(
                     f"/api/internal/benchmarks/{entry.run_id}/trace",
-                    {"events": [event.model_dump(exclude_none=True) for event in entry.trace_events]},
+                    {
+                        "events": [
+                            event.model_dump(exclude_none=True) for event in entry.trace_events
+                        ]
+                    },
                 )
             if result and entry.status == "completed" and entry.results is not None:
                 body = entry.results.model_dump(exclude_none=True)

@@ -28,7 +28,11 @@ def _request(**options: object) -> GoldenSynthesisRequest:
             "mode": "draft_cases",
             "provider": "deepeval",
             "options": options,
-            "model": {"inference_id": "openai/gpt-4o-mini", "api_key": "sk-test", "adapter": "openrouter"},
+            "model": {
+                "inference_id": "openai/gpt-4o-mini",
+                "api_key": "sk-test",
+                "adapter": "openrouter",
+            },
         }
     )
 
@@ -48,20 +52,41 @@ def test_case_request_defaults_and_caps_the_count() -> None:
 
 
 def test_case_request_needs_a_prompt() -> None:
-    request = GoldenSynthesisRequest(job_id="j", organization_id="o", mode="draft_cases", provider="deepeval")
+    request = GoldenSynthesisRequest(
+        job_id="j", organization_id="o", mode="draft_cases", provider="deepeval"
+    )
     with pytest.raises(ValueError, match="prompt"):
         case_request(request)
 
 
 def test_parse_cases_reads_fenced_json_skips_blanks_and_caps() -> None:
-    text = "```json\n" + json.dumps(
-        {"cases": [{"input": "A", "expected": "1"}, {"input": " ", "expected": "x"}, {"input": "B", "expected": "2"}, {"input": "C", "expected": "3"}]}
-    ) + "\n```"
+    text = (
+        "```json\n"
+        + json.dumps(
+            {
+                "cases": [
+                    {"input": "A", "expected": "1"},
+                    {"input": " ", "expected": "x"},
+                    {"input": "B", "expected": "2"},
+                    {"input": "C", "expected": "3"},
+                ]
+            }
+        )
+        + "\n```"
+    )
     cases = parse_cases(text, 2)
     assert [(c.input, c.expected_output) for c in cases] == [("A", "1"), ("B", "2")]
 
 
-@pytest.mark.parametrize("text", ["not json", json.dumps({"cases": []}), json.dumps({"other": 1}), json.dumps({"cases": [{"input": "A"}]})])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "not json",
+        json.dumps({"cases": []}),
+        json.dumps({"other": 1}),
+        json.dumps({"cases": [{"input": "A"}]}),
+    ],
+)
 def test_parse_cases_rejects_bad_responses(text: str) -> None:
     with pytest.raises(ValueError):
         parse_cases(text, 3)
@@ -75,16 +100,31 @@ def test_mock_cases_are_deterministic() -> None:
 @pytest.mark.asyncio
 async def test_live_draft_retries_a_bad_reply_then_returns_cases() -> None:
     calls: list[dict] = []
-    replies = iter(["garbled", json.dumps({"cases": [{"input": "Q1", "expected": "A1"}, {"input": "Q2", "expected": "A2"}]})])
+    replies = iter(
+        [
+            "garbled",
+            json.dumps(
+                {"cases": [{"input": "Q1", "expected": "A1"}, {"input": "Q2", "expected": "A2"}]}
+            ),
+        ]
+    )
 
     class _Chat:
         async def complete(self, **kwargs):  # type: ignore[no-untyped-def]
             calls.append(kwargs)
-            return InferenceResponse(text=next(replies), tool_calls=[], latency_ms=1, token_count=4, cost=0.0)
+            return InferenceResponse(
+                text=next(replies), tool_calls=[], latency_ms=1, token_count=4, cost=0.0
+            )
 
     payload = _request(case_prompt="What is 2+2?", case_count=2)
     registry = SynthesisJobRegistry(None)
-    registry.register(job_id="syn_cases", status="queued", started_at=datetime.now(UTC), request=payload, scenario_name="live")
+    registry.register(
+        job_id="syn_cases",
+        status="queued",
+        started_at=datetime.now(UTC),
+        request=payload,
+        scenario_name="live",
+    )
     await run_live_synthesis(
         payload=payload,
         registry=registry,
@@ -95,7 +135,10 @@ async def test_live_draft_retries_a_bad_reply_then_returns_cases() -> None:
     )
     entry = registry.get("syn_cases")
     assert entry is not None and entry.status == "ready_for_review"
-    assert [(d.input, d.expected_output) for d in entry.draft_samples or []] == [("Q1", "A1"), ("Q2", "A2")]
+    assert [(d.input, d.expected_output) for d in entry.draft_samples or []] == [
+        ("Q1", "A1"),
+        ("Q2", "A2"),
+    ]
     assert len(calls) == 2
     assert "What is 2+2?" in calls[0]["prompt"]
 

@@ -49,14 +49,22 @@ def parse_cases(text: str, limit: int) -> list[GoldenDraftSample]:
     parsed = json.loads(cleaned[start : end + 1])
     rows = parsed.get("cases") if isinstance(parsed, dict) else None
     if not isinstance(rows, list):
-        raise ValueError("model response held no cases")
+        # Bad model output, not a caller bug: callers catch ValueError.
+        raise ValueError("model response held no cases")  # noqa: TRY004
     cases: list[GoldenDraftSample] = []
     for row in rows:
         if not isinstance(row, dict):
             continue
         case_input, expected = row.get("input"), row.get("expected")
-        if isinstance(case_input, str) and case_input.strip() and isinstance(expected, str) and expected.strip():
-            cases.append(GoldenDraftSample(input=case_input.strip(), expected_output=expected.strip()))
+        if (
+            isinstance(case_input, str)
+            and case_input.strip()
+            and isinstance(expected, str)
+            and expected.strip()
+        ):
+            cases.append(
+                GoldenDraftSample(input=case_input.strip(), expected_output=expected.strip())
+            )
         if len(cases) >= limit:
             break
     if not cases:

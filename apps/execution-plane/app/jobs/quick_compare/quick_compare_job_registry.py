@@ -173,12 +173,12 @@ class QuickCompareJobRegistry:
         existing = self._jobs.get(stored.job_id)
         if existing:
             return existing
-        request = (
-            QuickCompareRunRequest.model_validate(stored.payload) if stored.payload else None
-        )
+        request = QuickCompareRunRequest.model_validate(stored.payload) if stored.payload else None
         outputs = None
         if isinstance(stored.result, dict) and isinstance(stored.result.get("outputs"), list):
-            outputs = [QuickCompareRunOutput.model_validate(row) for row in stored.result["outputs"]]
+            outputs = [
+                QuickCompareRunOutput.model_validate(row) for row in stored.result["outputs"]
+            ]
         entry = QuickCompareJobEntry(
             job_id=stored.job_id,
             status=stored.status,  # type: ignore[arg-type]

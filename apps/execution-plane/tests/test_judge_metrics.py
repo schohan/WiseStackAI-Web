@@ -7,8 +7,8 @@ import json
 import pytest
 
 from app.contracts.schemas import BackendModelSummary
-from app.jobs.benchmarks.dataset_normalizer import DatasetNormalizer, NormalizedRecord
 from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine
+from app.jobs.benchmarks.dataset_normalizer import DatasetNormalizer, NormalizedRecord
 from app.jobs.benchmarks.judge_metrics import JudgeCompletion, score_judge_metrics
 from app.jobs.benchmarks.model_ranking import assign_model_ranks
 

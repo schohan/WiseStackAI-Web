@@ -92,7 +92,11 @@ def _lookup(obj: dict[str, Any], name: str) -> tuple[bool, Any]:
 
 
 def normalize_text(value: Any) -> str:
-    text = value if isinstance(value, str) else json.dumps(value, sort_keys=True) if value is not None else ""
+    text = (
+        value
+        if isinstance(value, str)
+        else json.dumps(value, sort_keys=True) if value is not None else ""
+    )
     text = re.sub(r"\s+", " ", text.casefold()).strip()
     return text.rstrip(".,;:")
 
@@ -175,7 +179,9 @@ def _canonical_item_value(value: Any) -> str:
 
 def _canonical_item(item: Any) -> str:
     if isinstance(item, dict):
-        parts = sorted((str(key).casefold(), _canonical_item_value(value)) for key, value in item.items())
+        parts = sorted(
+            (str(key).casefold(), _canonical_item_value(value)) for key, value in item.items()
+        )
         return json.dumps(parts)
     return _canonical_item_value(item)
 

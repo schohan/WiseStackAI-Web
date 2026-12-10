@@ -8,7 +8,11 @@ import pytest
 
 from app.contracts.schemas import BackendModelSummary
 from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine
-from app.jobs.benchmarks.dataset_normalizer import DatasetNormalizer, NormalizedRecord, criteria_list
+from app.jobs.benchmarks.dataset_normalizer import (
+    DatasetNormalizer,
+    NormalizedRecord,
+    criteria_list,
+)
 from app.jobs.benchmarks.judge_metrics import JudgeCompletion, score_judge_metrics
 from app.jobs.benchmarks.model_ranking import assign_model_ranks
 
@@ -32,7 +36,11 @@ class CriteriaJudge:
 
 
 def _record(**overrides: object) -> NormalizedRecord:
-    values: dict[str, object] = {"index": 0, "input": "Compare the two vendors", "expected_output": ""}
+    values: dict[str, object] = {
+        "index": 0,
+        "input": "Compare the two vendors",
+        "expected_output": "",
+    }
     values.update(overrides)
     return NormalizedRecord(**values)  # type: ignore[arg-type]
 
@@ -50,7 +58,12 @@ async def test_scores_share_of_dataset_and_case_criteria_met() -> None:
     )
     assert scores == {"rubric_score": 0.5}
     assert tokens == 7
-    assert judge.calls[0]["criteria"] == ["Covers uptime", "Covers support", "Covers security", "Mentions pricing"]
+    assert judge.calls[0]["criteria"] == [
+        "Covers uptime",
+        "Covers support",
+        "Covers security",
+        "Mentions pricing",
+    ]
     assert judge.calls[0]["question"] == "Compare the two vendors"
     rubric = evidence["metrics"]["rubric_score"]
     assert (rubric["met"], rubric["criteria"]) == (2, 4)
@@ -77,7 +90,9 @@ async def test_repeated_criteria_are_judged_once() -> None:
     ("output", "criteria", "reason"),
     [("An answer", (), "no criteria"), ("   ", ("Covers uptime",), "missing answer")],
 )
-async def test_not_scored_without_criteria_or_answer(output: str, criteria: tuple[str, ...], reason: str) -> None:
+async def test_not_scored_without_criteria_or_answer(
+    output: str, criteria: tuple[str, ...], reason: str
+) -> None:
     judge = CriteriaJudge()
     scores, evidence, tokens = await score_judge_metrics(
         record=_record(),
@@ -111,7 +126,9 @@ async def test_rejects_verdicts_that_do_not_match_the_criteria() -> None:
 
 
 def test_criteria_list_reads_lines_and_lists() -> None:
-    assert criteria_list("- Cites sources\n* Covers risks\n\n1. Under 500 words\n- cites sources") == (
+    assert criteria_list(
+        "- Cites sources\n* Covers risks\n\n1. Under 500 words\n- cites sources"
+    ) == (
         "Cites sources",
         "Covers risks",
         "Under 500 words",
@@ -147,8 +164,12 @@ def test_engine_accepts_rubric_score() -> None:
 
 def test_criteria_met_outranks_other_scores() -> None:
     rows = [
-        BackendModelSummary(model_id="a", scores={"rubric_score": 0.6, "factual_correctness": 1.0}, rank=0),
-        BackendModelSummary(model_id="b", scores={"rubric_score": 0.9, "factual_correctness": 0.2}, rank=0),
+        BackendModelSummary(
+            model_id="a", scores={"rubric_score": 0.6, "factual_correctness": 1.0}, rank=0
+        ),
+        BackendModelSummary(
+            model_id="b", scores={"rubric_score": 0.9, "factual_correctness": 0.2}, rank=0
+        ),
     ]
     assign_model_ranks(rows, costs={}, latencies={})
     assert [(row.model_id, row.rank) for row in rows] == [("b", 1), ("a", 2)]

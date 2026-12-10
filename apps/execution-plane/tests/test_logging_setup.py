@@ -158,7 +158,9 @@ def test_log_max_bytes_rejects_unknown_units() -> None:
         parse_log_max_bytes("0MB")
 
 
-def test_relative_log_dir_resolves_from_the_service_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_relative_log_dir_resolves_from_the_service_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     service = tmp_path / "apps" / "execution-plane"
     service.mkdir(parents=True)
     shared = tmp_path / "logs"

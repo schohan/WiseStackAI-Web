@@ -21,8 +21,8 @@ from app.jobs.benchmarks.case_files import CaseFileCache, FileFetch, attach_part
 from app.jobs.benchmarks.citations import number_chunks
 from app.jobs.benchmarks.dataset_normalizer import (
     DatasetNormalizer,
-    criteria_list,
     NormalizedRecord,
+    criteria_list,
     retrieved_context_texts,
     user_query_text,
 )
@@ -119,7 +119,9 @@ def eval_unit_key(sample_index: int, model_id: str, run_index: int) -> str:
     return f"{sample_index}:{model_id}:{run_index}"
 
 
-def _result_from_checkpoint(payload: dict[str, Any]) -> tuple[RecordBenchmarkResult, RecordScore, list[TraceEvent]]:
+def _result_from_checkpoint(
+    payload: dict[str, Any],
+) -> tuple[RecordBenchmarkResult, RecordScore, list[TraceEvent]]:
     raw = payload.get("result")
     if not isinstance(raw, dict):
         raise TypeError("checkpoint result missing")
@@ -132,20 +134,30 @@ def _result_from_checkpoint(payload: dict[str, Any]) -> tuple[RecordBenchmarkRes
         input=str(raw.get("input") or ""),
         expected_output=str(raw.get("expected_output") or ""),
         actual_output=str(raw.get("actual_output") or ""),
-        scores=RecordScore(scores={str(k): float(v) for k, v in score_map.items()}, matched_tools=0, expected_tools=0),
+        scores=RecordScore(
+            scores={str(k): float(v) for k, v in score_map.items()},
+            matched_tools=0,
+            expected_tools=0,
+        ),
         latency_ms=int(raw.get("latency_ms") or 0),
         token_count=int(raw.get("token_count") or 0),
         cost=float(raw.get("cost") or 0),
         prompt_tokens=raw.get("prompt_tokens"),
         completion_tokens=raw.get("completion_tokens"),
         provider_cost_usd=(
-            float(raw["provider_cost_usd"]) if isinstance(raw.get("provider_cost_usd"), (int, float)) else None
+            float(raw["provider_cost_usd"])
+            if isinstance(raw.get("provider_cost_usd"), (int, float))
+            else None
         ),
-        generation_id=raw.get("generation_id") if isinstance(raw.get("generation_id"), str) else None,
+        generation_id=(
+            raw.get("generation_id") if isinstance(raw.get("generation_id"), str) else None
+        ),
         served_model=raw.get("served_model") if isinstance(raw.get("served_model"), str) else None,
         provider=raw.get("provider") if isinstance(raw.get("provider"), str) else None,
         evaluator_evidence=(
-            raw.get("evaluator_evidence") if isinstance(raw.get("evaluator_evidence"), dict) else None
+            raw.get("evaluator_evidence")
+            if isinstance(raw.get("evaluator_evidence"), dict)
+            else None
         ),
         judge_tokens=(
             int(raw["judge_tokens"]) if isinstance(raw.get("judge_tokens"), (int, float)) else None
@@ -215,7 +227,9 @@ def _case_messages(record: NormalizedRecord) -> list[RuntimeMessage]:
     messages: list[RuntimeMessage] = []
     if record.context:
         # Q&A chunks are numbered so answers can cite them; other context stays as written.
-        content = number_chunks(record.context) if record.kind == "rag" else "\n".join(record.context)
+        content = (
+            number_chunks(record.context) if record.kind == "rag" else "\n".join(record.context)
+        )
         messages.append(RuntimeMessage(role="system", content=content))
     raw = record.raw_input
     if isinstance(raw, list) and all(isinstance(item, dict) for item in raw):
@@ -240,7 +254,9 @@ def _runtime_tools(record: NormalizedRecord) -> list[RuntimeTool]:
             tools.append(
                 RuntimeTool(
                     name=item["name"],
-                    description=item.get("description") if isinstance(item.get("description"), str) else "",
+                    description=(
+                        item.get("description") if isinstance(item.get("description"), str) else ""
+                    ),
                     parameters=parameters if isinstance(parameters, dict) else {"type": "object"},
                 )
             )
@@ -252,7 +268,9 @@ def _runtime_tools(record: NormalizedRecord) -> list[RuntimeTool]:
     return tools
 
 
-def _fixture_tool_result(record: NormalizedRecord, tool_name: str, arguments: dict[str, Any]) -> Any:
+def _fixture_tool_result(
+    record: NormalizedRecord, tool_name: str, arguments: dict[str, Any]
+) -> Any:
     fixtures = record.environment.get("tool_fixtures")
     if isinstance(fixtures, dict) and tool_name in fixtures:
         return fixtures[tool_name]
@@ -408,7 +426,9 @@ class BenchmarkRuntime:
             matching_mode=matching_mode,
         )
         if normalized.warnings:
-            logger.warning("dataset normalization warnings", run_id=run_id, warnings=normalized.warnings)
+            logger.warning(
+                "dataset normalization warnings", run_id=run_id, warnings=normalized.warnings
+            )
         if issues:
             logger.warning("dataset validation issues", run_id=run_id, count=len(issues))
 
@@ -499,7 +519,9 @@ class BenchmarkRuntime:
 
             run_metrics = BenchmarkEngine.aggregate(per_record_scores, metrics)
             judge_model_id = None
-            raw_judge_id = self._judge_config.get("model_id") if isinstance(self._judge_config, dict) else None
+            raw_judge_id = (
+                self._judge_config.get("model_id") if isinstance(self._judge_config, dict) else None
+            )
             if isinstance(raw_judge_id, str):
                 judge_model_id = raw_judge_id
             stored = ResultAggregator.build_job_results(
@@ -618,7 +640,11 @@ class BenchmarkRuntime:
                     await self._recorder.record(
                         event_type="retry",
                         step_id=f"{unit_key}:retry:{attempt}",
-                        payload={"attempt": attempt, "permanent": err.permanent, "error": str(err)[:300]},
+                        payload={
+                            "attempt": attempt,
+                            "permanent": err.permanent,
+                            "error": str(err)[:300],
+                        },
                     )
                     if err.permanent or attempt >= self._max_attempts:
                         if self._store is not None:
@@ -694,11 +720,15 @@ class BenchmarkRuntime:
         )
         if record.kind == "retrieval":
             ranked = ranked_ids_from_output(actual_output)
-            return score, {
-                "ranked_ids": ranked,
-                "relevant_ids": list(record.relevant_ids),
-                "first_relevant_rank": first_hit_rank(record.relevant_ids, ranked),
-            }, None
+            return (
+                score,
+                {
+                    "ranked_ids": ranked,
+                    "relevant_ids": list(record.relevant_ids),
+                    "first_relevant_rank": first_hit_rank(record.relevant_ids, ranked),
+                },
+                None,
+            )
         if not self._judge_config or not any(metric in JUDGE_METRIC_IDS for metric in metrics):
             return score, None, None
         caller = InferenceJudge(self._inference, self._judge_config)
@@ -745,7 +775,9 @@ class BenchmarkRuntime:
         config = self._payload.eval_config
         raw_budget = config.budget if config else None
         raw_budget = raw_budget if isinstance(raw_budget, dict) else {}
-        max_steps = config.max_agent_steps if config and config.max_agent_steps else self._max_agent_steps
+        max_steps = (
+            config.max_agent_steps if config and config.max_agent_steps else self._max_agent_steps
+        )
         max_tokens = (
             config.max_tokens
             if config and config.max_tokens
@@ -799,9 +831,11 @@ class BenchmarkRuntime:
             if response.tool_calls:
                 provider_calls = [
                     {
-                        "id": response.tool_call_ids[index]
-                        if index < len(response.tool_call_ids) and response.tool_call_ids[index]
-                        else f"{step_base}:tool:{step}:{index}",
+                        "id": (
+                            response.tool_call_ids[index]
+                            if index < len(response.tool_call_ids) and response.tool_call_ids[index]
+                            else f"{step_base}:tool:{step}:{index}"
+                        ),
                         "type": "function",
                         "function": {
                             "name": tool_call.tool_name,
@@ -813,12 +847,15 @@ class BenchmarkRuntime:
                     for index, tool_call in enumerate(response.tool_calls)
                 ]
                 messages.append(
-                    RuntimeMessage(role="assistant", content=response.text, tool_calls=provider_calls)
+                    RuntimeMessage(
+                        role="assistant", content=response.text, tool_calls=provider_calls
+                    )
                 )
                 for tool_index, tool_call in enumerate(response.tool_calls):
                     if tool_call.tool_name not in allowed_tools:
                         raise InferenceError(
-                            f"model requested unavailable tool: {tool_call.tool_name}", permanent=True
+                            f"model requested unavailable tool: {tool_call.tool_name}",
+                            permanent=True,
                         )
                     call_id = str(provider_calls[tool_index]["id"])
                     actual_tools.append(tool_call)
@@ -826,7 +863,10 @@ class BenchmarkRuntime:
                         event_type="tool_call",
                         step_id=call_id,
                         parent_step_id=f"{step_base}:request:{step}",
-                        payload={"tool_name": tool_call.tool_name, "arguments": tool_call.arguments},
+                        payload={
+                            "tool_name": tool_call.tool_name,
+                            "arguments": tool_call.arguments,
+                        },
                     )
                     result = _fixture_tool_result(record, tool_call.tool_name, tool_call.arguments)
                     messages.append(
@@ -876,15 +916,25 @@ class BenchmarkRuntime:
         lock = self._corpus_locks.setdefault(model.model_id, asyncio.Lock())
         async with lock:
             missing = list(
-                dict.fromkeys(text for _, text in record.corpus if (model.model_id, text) not in self._corpus_vectors)
+                dict.fromkeys(
+                    text
+                    for _, text in record.corpus
+                    if (model.model_id, text) not in self._corpus_vectors
+                )
             )
             if missing:
                 corpus = await embed(model=model, texts=missing)
                 for text, vector in zip(missing, corpus.vectors):
                     self._corpus_vectors[(model.model_id, text)] = vector
-                tokens, cost, from_provider = corpus.token_count, corpus.cost, corpus.cost_from_provider
+                tokens, cost, from_provider = (
+                    corpus.token_count,
+                    corpus.cost,
+                    corpus.cost_from_provider,
+                )
         response = await embed(model=model, texts=[query])
-        documents = [(doc_id, self._corpus_vectors[(model.model_id, text)]) for doc_id, text in record.corpus]
+        documents = [
+            (doc_id, self._corpus_vectors[(model.model_id, text)]) for doc_id, text in record.corpus
+        ]
         ranked = rank_corpus(response.vectors[0], documents)
         tokens += response.token_count
         return InferenceResponse(

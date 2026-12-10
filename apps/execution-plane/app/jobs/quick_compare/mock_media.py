@@ -11,7 +11,9 @@ from urllib.parse import quote
 from app.contracts.schemas import GeneratedAsset
 
 _CLIP_PATH = Path(__file__).with_name("fixtures") / "mock-clip.mp4"
-_VIDEO_DATA_URI = "data:video/mp4;base64," + base64.b64encode(_CLIP_PATH.read_bytes()).decode("ascii")
+_VIDEO_DATA_URI = "data:video/mp4;base64," + base64.b64encode(_CLIP_PATH.read_bytes()).decode(
+    "ascii"
+)
 
 _MEDIA_KINDS = ("image", "audio", "video")
 
@@ -65,10 +67,7 @@ def _excerpt(prompt: str) -> str:
 
 def _xml(text: str) -> str:
     return (
-        text.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
+        text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
     )
 
 
@@ -101,7 +100,7 @@ def _svg_data_uri(prompt: str, label: str, title: str) -> str:
     )
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'
-        "<defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">"
+        '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
         '<stop offset="0" stop-color="#1e293b"/>'
         '<stop offset="1" stop-color="#0f766e"/>'
         "</linearGradient></defs>"

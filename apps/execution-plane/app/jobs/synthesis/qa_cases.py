@@ -64,7 +64,9 @@ def chunk_text(text: str, target: int = CHUNK_TARGET_CHARS) -> list[str]:
     return chunks
 
 
-def question_mix(total: int, unanswerable_share: float, multi_hop_share: float, chunk_count: int) -> list[QuestionType]:
+def question_mix(
+    total: int, unanswerable_share: float, multi_hop_share: float, chunk_count: int
+) -> list[QuestionType]:
     """Question types for `total` cases, spread through the list rather than bunched at the end."""
     if total <= 0:
         return []
@@ -136,7 +138,11 @@ def assemble_context(
     An unanswerable case drops its source chunk, so no chunk holds the answer.
     """
     source = set(task.source_chunks)
-    answers = [] if task.question_type == "unanswerable" else [documents[document][i] for i in task.source_chunks]
+    answers = (
+        []
+        if task.question_type == "unanswerable"
+        else [documents[document][i] for i in task.source_chunks]
+    )
     same_doc = [chunk for i, chunk in enumerate(documents[document]) if i not in source]
     other_docs = [chunk for d, chunks in enumerate(documents) if d != document for chunk in chunks]
     rng.shuffle(same_doc)
@@ -144,7 +150,9 @@ def assemble_context(
     distractors = (same_doc + other_docs)[: max(0, size - len(answers))]
     tagged = [(True, chunk) for chunk in answers] + [(False, chunk) for chunk in distractors]
     rng.shuffle(tagged)
-    return [chunk for _, chunk in tagged], [i for i, (is_answer, _) in enumerate(tagged) if is_answer]
+    return [chunk for _, chunk in tagged], [
+        i for i, (is_answer, _) in enumerate(tagged) if is_answer
+    ]
 
 
 def task_prompt(tasks: list[QaTask], chunks: list[str], source_name: str | None) -> str:
@@ -154,17 +162,23 @@ def task_prompt(tasks: list[QaTask], chunks: list[str], source_name: str | None)
         "You write test questions for a document question-answering benchmark.",
         f"The passages come from {source_name or 'a document'}.",
         f"Write exactly {len(tasks)} questions, one per task, in the order given.",
-        'Return a JSON array of objects with string keys "input" (the question) and '
-        '"expected_output" (a short, complete answer). Use only the passages.',
+        (
+            'Return a JSON array of objects with string keys "input" (the question) and '
+            '"expected_output" (a short, complete answer). Use only the passages.'
+        ),
         "",
         "Tasks:",
     ]
     for number, task in enumerate(tasks, start=1):
         labels = [f"P{i + 1}" for i in task.source_chunks]
         if task.question_type == "multi_hop":
-            lines.append(f"{number}. A question that needs both {labels[0]} and {labels[1]} to answer; neither passage alone is enough.")
+            lines.append(
+                f"{number}. A question that needs both {labels[0]} and {labels[1]} to answer; neither passage alone is enough."
+            )
         elif task.question_type == "unanswerable":
-            lines.append(f"{number}. A specific question about a detail stated only in {labels[0]}. Do not mention the passage.")
+            lines.append(
+                f"{number}. A specific question about a detail stated only in {labels[0]}. Do not mention the passage."
+            )
         else:
             lines.append(f"{number}. A question answered fully by {labels[0]}.")
     lines.extend(["", "Passages:"])

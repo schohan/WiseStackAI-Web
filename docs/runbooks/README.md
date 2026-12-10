@@ -30,7 +30,7 @@ Recorded where they bite, collected here:
 ## Keeping them true
 
 - A change to a workflow updates its runbook in the same commit (see `AGENTS.md`).
-- `pnpm test:run` includes `apps/control-plane/src/test/docs/runbook-paths.test.ts`, which fails if any repository path a runbook cites in backticks (starting `apps/`, `docs/`, `deploy/`, `scripts/` or `test/`) no longer exists.
+- `pnpm test:run` includes `apps/control-plane/src/test/docs/runbook-paths.test.ts`, which fails if any repository path a runbook cites in backticks (starting `apps/`, `docs/`, `deploy/`, `scripts/` or `test/`) no longer exists. Git-ignored paths, such as local `.env` files, are skipped because they never exist in CI or a fresh checkout.
 - New runbook: copy [_template.md](_template.md) and add a row above.
 
 ## Other docs

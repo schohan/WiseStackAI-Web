@@ -39,7 +39,9 @@ class SynthesisJobRegistry:
             return
         drafts: dict[str, Any] | None = None
         if entry.draft_samples is not None:
-            drafts = {"draft_samples": [sample.model_dump(mode="json") for sample in entry.draft_samples]}
+            drafts = {
+                "draft_samples": [sample.model_dump(mode="json") for sample in entry.draft_samples]
+            }
         if entry.draft_criteria is not None:
             drafts = {**(drafts or {}), "draft_criteria": list(entry.draft_criteria)}
         self.store.enqueue(
@@ -121,9 +123,13 @@ class SynthesisJobRegistry:
         request = GoldenSynthesisRequest.model_validate(stored.payload) if stored.payload else None
         drafts = None
         if isinstance(stored.result, dict) and isinstance(stored.result.get("draft_samples"), list):
-            drafts = [GoldenDraftSample.model_validate(row) for row in stored.result["draft_samples"]]
+            drafts = [
+                GoldenDraftSample.model_validate(row) for row in stored.result["draft_samples"]
+            ]
         criteria = None
-        if isinstance(stored.result, dict) and isinstance(stored.result.get("draft_criteria"), list):
+        if isinstance(stored.result, dict) and isinstance(
+            stored.result.get("draft_criteria"), list
+        ):
             criteria = [item for item in stored.result["draft_criteria"] if isinstance(item, str)]
         entry = SynthesisJobEntry(
             job_id=stored.job_id,

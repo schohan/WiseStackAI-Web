@@ -44,7 +44,9 @@ def parse_criteria(text: str) -> tuple[str, ...]:
     if start < 0 or end <= start:
         raise ValueError("model response was not JSON")
     parsed = json.loads(cleaned[start : end + 1])
-    criteria = criteria_list(parsed.get("criteria") if isinstance(parsed, dict) else None)[:MAX_DRAFTED]
+    criteria = criteria_list(parsed.get("criteria") if isinstance(parsed, dict) else None)[
+        :MAX_DRAFTED
+    ]
     if len(criteria) < MIN_CRITERIA:
         raise ValueError("model response held too few criteria")
     return criteria
@@ -54,5 +56,8 @@ def mock_criteria(description: str) -> tuple[str, ...]:
     """Deterministic criteria for the mock runner: one per sentence of the description."""
     sentences = [part.strip() for part in re.split(r"[.;\n]+", description) if part.strip()]
     drafted = [f"Meets this requirement: {sentence}" for sentence in sentences]
-    drafted += ["Answers the question that was asked", "Contains no claims that contradict the sources it gives"]
+    drafted += [
+        "Answers the question that was asked",
+        "Contains no claims that contradict the sources it gives",
+    ]
     return criteria_list(drafted)[:MAX_DRAFTED]

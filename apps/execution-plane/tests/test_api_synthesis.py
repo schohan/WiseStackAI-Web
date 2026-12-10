@@ -152,7 +152,12 @@ async def test_draft_criteria_fails_without_a_description(client: AsyncClient) -
     submit = await client.post(
         "/synthesis/run",
         headers=AUTH_HEADERS,
-        json={"job_id": job_id, "organization_id": "org_fixture", "mode": "draft_criteria", "provider": "deepeval"},
+        json={
+            "job_id": job_id,
+            "organization_id": "org_fixture",
+            "mode": "draft_criteria",
+            "provider": "deepeval",
+        },
     )
     assert submit.status_code == 202
     await wait_for_synthesis_status(client, job_id, "failed")
