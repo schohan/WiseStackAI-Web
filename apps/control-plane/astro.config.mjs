@@ -22,7 +22,14 @@ export default defineConfig({
 
   vite: {
     envDir: appDir,
-    plugins: [tailwindcss()]
+    plugins: [tailwindcss()],
+    // Islands import these, but Vite's startup scan misses them. Found later,
+    // Vite re-bundles mid-session and serves the old imports as 504
+    // "Outdated Optimize Dep", so islands fail to hydrate (e.g. the login
+    // button stays disabled). Bundling them at startup avoids that.
+    optimizeDeps: {
+      include: ['better-auth/client', 'zod'],
+    },
   },
 
   integrations: [svelte()],
