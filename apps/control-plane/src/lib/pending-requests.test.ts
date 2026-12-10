@@ -3,6 +3,11 @@ import { createBusyCounter, isSameOrigin, isWrite } from "./pending-requests";
 
 const ORIGIN = "http://localhost:4321";
 
+/** jsdom is a dev dependency without bundled types; declare the one class these tests use. */
+type JsdomModule = { JSDOM: new (html: string, options: { url: string }) => { window: unknown } };
+const JSDOM_MODULE: string = "jsdom";
+const loadJsdom = () => import(/* @vite-ignore */ JSDOM_MODULE) as Promise<JsdomModule>;
+
 describe("request classification", () => {
   it("treats POST, PUT, PATCH and DELETE as writes", () => {
     expect(isWrite("/api/x", { method: "POST" })).toBe(true);
@@ -74,7 +79,7 @@ describe("createBusyCounter", () => {
 
 describe("installPendingRequestIndicator (in a browser page)", () => {
   it("marks the page and the clicked button busy while a slow request runs", async () => {
-    const { JSDOM } = await import("jsdom");
+    const { JSDOM } = await loadJsdom();
     const dom = new JSDOM(`<button id="go">Go</button><button id="other">Other</button>`, { url: ORIGIN });
     const win = dom.window as unknown as Window & typeof globalThis;
     let finish!: (r: Response) => void;
@@ -101,7 +106,7 @@ describe("installPendingRequestIndicator (in a browser page)", () => {
   });
 
   it("leaves background reads alone", async () => {
-    const { JSDOM } = await import("jsdom");
+    const { JSDOM } = await loadJsdom();
     const dom = new JSDOM(`<p>page</p>`, { url: ORIGIN });
     const win = dom.window as unknown as Window & typeof globalThis;
     win.fetch = vi.fn(() => new Promise<Response>(() => {}));
