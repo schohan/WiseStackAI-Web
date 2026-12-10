@@ -23,7 +23,6 @@ One page per workflow, for engineers who operate and debug the app. Each page ha
 Recorded where they bite, collected here:
 
 - Orgs can't be deleted; suspend them instead ([12](12-org-suspension-and-deletion.md)).
-- The admin org routes exist twice, under `api/admin/orgs/` and `api/admin/organizations/` ([12](12-org-suspension-and-deletion.md)).
 - No UI or API sets per-org limit overrides ([09](09-billing-and-credits.md)).
 - Account deletion has no restore, and a sole org admin can delete their account ([11](11-user-offboarding.md)).
 - Cancelling a benchmark doesn't always refund ([08](08-benchmark-runs.md)).

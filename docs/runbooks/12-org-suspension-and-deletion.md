@@ -20,7 +20,7 @@ Status `deactivated` is treated the same as `suspended`.
 ## Code path
 
 1. UI: `apps/control-plane/src/pages/app/admin/tenants.astro`.
-2. Suspend: `apps/control-plane/src/pages/api/admin/orgs/[orgId]/suspend.ts` → `OrganizationService.suspendOrganization` in `apps/control-plane/src/lib/modules/organization/organization.service.ts`. It sets `status: "suspended"` and writes the `org.suspend` audit entry. Activate: `apps/control-plane/src/pages/api/admin/orgs/[orgId]/activate.ts` → `activateOrganization`.
+2. Suspend: `apps/control-plane/src/pages/api/admin/organizations/[orgId]/suspend.ts` → `OrganizationService.suspendOrganization` in `apps/control-plane/src/lib/modules/organization/organization.service.ts`. It sets `status: "suspended"` and writes the `org.suspend` audit entry. Activate: `apps/control-plane/src/pages/api/admin/organizations/[orgId]/activate.ts` → `activateOrganization`.
 3. Enforcement lives in `apps/control-plane/src/lib/modules/organization/org-suspension.ts`:
    - `guardSuspendedOrgs` runs before every route from `apps/control-plane/src/middleware.ts`. For active orgs it costs one indexed lookup.
    - `chooseOrgMembership` picks the org the app opens, preferring one that isn't suspended. `getAppUserContext` in `apps/control-plane/src/lib/app-user-context.ts` uses it too.
@@ -57,12 +57,10 @@ None.
 | A member still gets in | They belong to another, active org, and see that one | Expected |
 | Members see "suspended" after reactivation | Their org's `status` isn't `active` | Check the org document; activate again |
 | An integration starts failing with `ORG_SUSPENDED` | Its API key belongs to the suspended org | Expected; activate the org to restore it |
-| A change to one admin route has no effect | The UI calls the other copy (gap 2) | Change both |
 
 ## Gaps
 
-1. **No org deletion.** No route, service method or script deletes an org or its data. To retire an org, suspend it.
-2. **Two copies of the admin org routes.** `apps/control-plane/src/pages/api/admin/orgs/` and `apps/control-plane/src/pages/api/admin/organizations/` are identical. Change both, or remove one.
+- **No org deletion.** No route, service method or script deletes an org or its data. To retire an org, suspend it.
 
 ## Undo
 

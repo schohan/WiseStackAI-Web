@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Admin module provides superadmin operations for tenant management, platform health monitoring, migrations/seeds, global model registry management, system configuration, and billing oversight. Organization provisioning follows the SYS-5 flow (org, billing account, default team, admin invite/membership). Paths use `/api/admin/organizations` (not `/api/admin/orgs` as in the design spec).
+The Admin module provides superadmin operations for tenant management, platform health monitoring, migrations/seeds, global model registry management, system configuration, and billing oversight. Organization provisioning follows the SYS-5 flow (org, billing account, default team, admin invite/membership). Paths use `/api/admin/organizations` (the design spec's `/api/admin/orgs` aliases were removed).
 
 ## Implementation Status: Partially Implemented
 
@@ -31,12 +31,6 @@ The Admin module provides superadmin operations for tenant management, platform 
 | PUT | `/api/admin/organizations/[orgId]` | Yes | superadmin | Update org (name, settings, featureFlags) |
 | PUT | `/api/admin/organizations/[orgId]/suspend` | Yes | superadmin | Suspend organization |
 | PUT | `/api/admin/organizations/[orgId]/activate` | Yes | superadmin | Activate organization |
-| GET | `/api/admin/orgs` | Yes | superadmin | Alias: list orgs (same as organizations) |
-| POST | `/api/admin/orgs` | Yes | superadmin | Alias: provision org |
-| GET | `/api/admin/orgs/[orgId]` | Yes | superadmin | Alias: org detail |
-| PUT | `/api/admin/orgs/[orgId]` | Yes | superadmin | Alias: update org |
-| PUT | `/api/admin/orgs/[orgId]/suspend` | Yes | superadmin | Alias: suspend |
-| PUT | `/api/admin/orgs/[orgId]/activate` | Yes | superadmin | Alias: activate |
 | GET | `/api/admin/users` | Yes | superadmin | List all users (limit, offset, search) |
 | POST | `/api/admin/models` | Yes | superadmin | Create model in global registry |
 | PUT | `/api/admin/models/[modelId]` | Yes | superadmin | Update model |
@@ -85,10 +79,6 @@ The Admin module provides superadmin operations for tenant management, platform 
 | `apps/control-plane/src/pages/api/admin/organizations/[orgId]/index.ts` | GET detail, PUT update |
 | `apps/control-plane/src/pages/api/admin/organizations/[orgId]/suspend.ts` | PUT suspend |
 | `apps/control-plane/src/pages/api/admin/organizations/[orgId]/activate.ts` | PUT activate |
-| `apps/control-plane/src/pages/api/admin/orgs/index.ts` | Alias: GET list, POST create |
-| `apps/control-plane/src/pages/api/admin/orgs/[orgId]/index.ts` | Alias: GET detail, PUT update |
-| `apps/control-plane/src/pages/api/admin/orgs/[orgId]/suspend.ts` | Alias: PUT suspend |
-| `apps/control-plane/src/pages/api/admin/orgs/[orgId]/activate.ts` | Alias: PUT activate |
 | `apps/control-plane/src/pages/api/admin/users/index.ts` | GET list users (paginated, search) |
 | `apps/control-plane/src/pages/api/admin/models/index.ts` | POST create model |
 | `apps/control-plane/src/pages/api/admin/models/[modelId].ts` | PUT update, DELETE deprecate |
@@ -116,9 +106,9 @@ The Admin module provides superadmin operations for tenant management, platform 
 
 | User Flow | Status | Notes |
 |-----------|--------|-------|
-| **1.1 Provision a New Customer Organization** | Supported | POST `/api/admin/organizations` or `/api/admin/orgs` with name, slug, plan, ownerEmail; SYS-5 flow (org, billing, default team, invite/membership) |
+| **1.1 Provision a New Customer Organization** | Supported | POST `/api/admin/organizations` with name, slug, plan, ownerEmail; SYS-5 flow (org, billing, default team, invite/membership) |
 | **1.2 Manage tenant from detail page** | Supported | TenantDetail UI: Edit (name, plan), Activate, Suspend, Add credits; POST `/api/admin/billing/[orgId]/credits` for admin_grant credits |
-| **1.3 Suspend or Deactivate a Tenant** | Supported | PUT `/api/admin/organizations/[orgId]/suspend`, PUT `/api/admin/organizations/[orgId]/activate` (and `/api/admin/orgs/...` aliases); OrganizationService.suspendOrganization and activateOrganization |
+| **1.3 Suspend or Deactivate a Tenant** | Supported | PUT `/api/admin/organizations/[orgId]/suspend`, PUT `/api/admin/organizations/[orgId]/activate`; OrganizationService.suspendOrganization and activateOrganization |
 | **2.1 Add or Update Provider/Model in Global Registry** | Partially supported | Create/update/deprecate models via admin APIs; no provider CRUD; no UI |
 | **3.1 Monitor Platform Health** | Supported | GET `/api/admin/health` returns orgs, users, sessions, recent errors |
 | **3.2 Platform Ops (UC-0.6)** | Supported | `/app/admin/ops`: eval runs, synthesis jobs, execution-plane queue, registry refresh; detail + cancel |
@@ -134,10 +124,10 @@ From `module-context.md`:
 
 | Design Spec | Implementation | Status |
 |-------------|----------------|--------|
-| `GET /api/admin/orgs` | `GET /api/admin/organizations` and `GET /api/admin/orgs` | Both paths supported (alias) |
-| `PUT /api/admin/orgs/:orgId` | PUT `/api/admin/organizations/[orgId]` and `/api/admin/orgs/[orgId]` | Implemented |
-| `PUT /api/admin/orgs/:orgId/suspend` | PUT `/api/admin/organizations/[orgId]/suspend` and orgs alias | Implemented |
-| `PUT /api/admin/orgs/:orgId/activate` | PUT `/api/admin/organizations/[orgId]/activate` and orgs alias | Implemented |
+| `GET /api/admin/orgs` | `GET /api/admin/organizations` | Renamed |
+| `PUT /api/admin/orgs/:orgId` | PUT `/api/admin/organizations/[orgId]` | Implemented |
+| `PUT /api/admin/orgs/:orgId/suspend` | PUT `/api/admin/organizations/[orgId]/suspend` | Implemented |
+| `PUT /api/admin/orgs/:orgId/activate` | PUT `/api/admin/organizations/[orgId]/activate` | Implemented |
 | `GET /api/admin/users` | GET `/api/admin/users` | Implemented (paginated, search) |
 | `POST /api/admin/impersonate/:userId` | — | Not implemented (Future Enhancement; assume-org is org-level only) |
 | Key files: `orgs/index.ts`, `orgs/[orgId].ts` | `organizations/` and `orgs/` | Both exist; orgs mirrors organizations |
@@ -162,7 +152,7 @@ Remaining gaps:
 
 ## Enhancement Context
 
-- **Path naming**: Design uses `/api/admin/orgs`; implementation provides both `/api/admin/organizations` and `/api/admin/orgs` (alias routes). Both paths supported.
+- **Path naming**: Design uses `/api/admin/orgs`; the implementation uses `/api/admin/organizations` only. The `/api/admin/orgs` aliases were removed because nothing called them.
 - **Tier vs plan**: admin.service now reads `org.plan` and exposes `plan` in list/detail responses (organization documents use `plan`).
 - **Superadmin check**: All admin routes use `requireSuperadmin(db, session.user.id)` which checks for a membership with `superadmin` role (no org scope).
 - **Setup bootstrap**: When no users exist, setup runs without auth; otherwise requires superadmin.

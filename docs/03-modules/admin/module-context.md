@@ -8,12 +8,12 @@ Provides superadmin operations for tenant management, platform health monitoring
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/admin/orgs` | List all organizations with status, plan, and usage summary |
-| GET | `/api/admin/orgs/:orgId` | Get detailed organization info (billing, usage, members) |
-| POST | `/api/admin/orgs` | Provision a new organization (triggers SYS-5 flow) |
-| PUT | `/api/admin/orgs/:orgId` | Update organization settings, plan, or status |
-| PUT | `/api/admin/orgs/:orgId/suspend` | Suspend an organization |
-| PUT | `/api/admin/orgs/:orgId/activate` | Reactivate a suspended organization |
+| GET | `/api/admin/organizations` | List all organizations with status, plan, and usage summary |
+| GET | `/api/admin/organizations/:orgId` | Get detailed organization info (billing, usage, members) |
+| POST | `/api/admin/organizations` | Provision a new organization (triggers SYS-5 flow) |
+| PUT | `/api/admin/organizations/:orgId` | Update organization settings, plan, or status |
+| PUT | `/api/admin/organizations/:orgId/suspend` | Suspend an organization |
+| PUT | `/api/admin/organizations/:orgId/activate` | Reactivate a suspended organization |
 | GET | `/api/admin/health` | Platform health dashboard data (uptime, error rates, active tenants) |
 | GET | `/api/admin/users` | List all users across the platform |
 | GET | `/api/admin/ops/overview` | Platform Ops overview (eval/synthesis/registry counts + EP health) |
@@ -77,8 +77,8 @@ Provides superadmin operations for tenant management, platform health monitoring
 | --- | --- |
 | `apps/control-plane/src/lib/modules/admin/admin.service.ts` | Platform admin business logic |
 | `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Platform Ops: cross-tenant jobs + execution-plane proxy |
-| `apps/control-plane/src/pages/api/admin/orgs/index.ts` | GET list, POST create |
-| `apps/control-plane/src/pages/api/admin/orgs/[orgId].ts` | GET detail, PUT update |
+| `apps/control-plane/src/pages/api/admin/organizations/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/admin/organizations/[orgId]/index.ts` | GET detail, PUT update |
 | `apps/control-plane/src/pages/api/admin/health.ts` | Platform health endpoint |
 | `apps/control-plane/src/pages/api/admin/ops/*` | Platform Ops APIs |
 | `apps/control-plane/src/pages/app/admin/ops.astro` | Platform Ops page |
