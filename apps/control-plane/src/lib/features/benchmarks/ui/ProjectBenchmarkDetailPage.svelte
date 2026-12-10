@@ -86,6 +86,17 @@
 	const datasetExampleCount = $derived(exampleCount(definition?.datasetId, definition?.datasetVersion));
 	const metricLabels = new Map<string, string>(BENCHMARK_METRIC_DEFINITIONS.map(({ id, label }) => [id, label]));
 
+	const isDraft = $derived(definition?.status === "draft");
+	/** Setup a run needs that this benchmark lacks, in setup order. */
+	const missingSetup = $derived.by(() => {
+		if (!definition) return [];
+		const missing: string[] = [];
+		if (!modelIds.length) missing.push("models");
+		if (!definition.datasetId || !definition.datasetVersion) missing.push("a dataset");
+		if (!metrics.length) missing.push("metrics");
+		return missing;
+	});
+
 	const activeRuns = $derived(
 		runs.filter((run) => isActiveRunStatus(run.status)),
 	);
@@ -150,14 +161,8 @@
 				),
 			};
 		}
-		if (definition.status === "draft" && canRun) {
-			return {
-				label: "Continue setup",
-				href: FIND_ROUTES.projectBenchmarkNew(projectId, {
-					benchmarkId: definitionId,
-				}),
-			};
-		}
+		// A draft's "Continue setup" is the page's primary action, in the header.
+		if (definition.status === "draft") return undefined;
 		if (
 			canRun &&
 			!rerunBlocked &&
@@ -498,15 +503,26 @@
 		{@const description = benchmarkDescription(definition.description)}
 		<header class="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
 			<div class="min-w-0 flex-1 basis-60">
-				<h1 class="wrap-anywhere text-2xl font-semibold">{definition.name}</h1>
+				<h1 class="wrap-anywhere text-2xl font-semibold">
+					{definition.name}
+					{#if isDraft}<span class="badge badge--warning ml-1 align-middle text-xs">Draft</span>{/if}
+				</h1>
 				{#if description}
 					<p class="mt-1 max-w-2xl wrap-anywhere text-sm text-slate-600 dark:text-slate-400">{description}</p>
 				{/if}
 			</div>
 			{#if latestCompleted || canRun}
-				<div class="flex items-start gap-2">
+				<div class="flex flex-wrap items-start gap-2">
+					{#if isDraft && canRun}
+						<a href={draftHref} class="btn btn--primary">Continue setup</a>
+					{/if}
 					{#if latestCompleted}
-						<a href={latestCompleted.primaryActionHref} class="btn btn--primary">View latest results</a>
+						<a href={latestCompleted.primaryActionHref} class="btn {isDraft ? 'btn--secondary' : 'btn--primary'}">View latest results</a>
+					{/if}
+					{#if canStartRun}
+						<button aria-busy={actionLoading} type="button" class="btn {isDraft || latestCompleted ? 'btn--secondary' : 'btn--primary'}" disabled={actionLoading || copying} onclick={handleRerun}>
+							{actionLoading ? "Starting…" : runs.length ? "Run again" : "Run benchmark"}
+						</button>
 					{/if}
 					{#if canRun}
 						<details class="relative">
@@ -548,83 +564,6 @@
 				{/if}
 			</div>
 		{/if}
-
-		<section class="card mb-6" aria-labelledby="benchmark-setup-title">
-			<div class="card-header flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-				<h2 id="benchmark-setup-title" class="text-base font-semibold">Benchmark setup</h2>
-				{#if canStartRun}
-					<button aria-busy={actionLoading} type="button" class="btn btn--secondary" disabled={actionLoading || copying} onclick={handleRerun}>
-						{actionLoading ? "Starting…" : runs.length ? "Run again" : "Run benchmark"}
-					</button>
-				{/if}
-			</div>
-			<dl class="card-body grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
-				<div class="min-w-0">
-					<dt class="font-medium text-slate-600 dark:text-slate-400">Dataset</dt>
-					<dd class="mt-1 wrap-anywhere">
-						{dataset?.name ?? (definition.datasetId ? "Dataset details unavailable" : "No dataset selected")}
-						{#if definition.datasetVersion}<span class="text-slate-600 dark:text-slate-400"> · v{definition.datasetVersion}</span>{/if}
-					</dd>
-					{#if datasetExampleCount != null}
-						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{examplesLabel(datasetExampleCount)}</dd>
-					{/if}
-				</div>
-				<div class="min-w-0">
-					<dt class="font-medium text-slate-600 dark:text-slate-400">Models{modelIds.length ? ` (${modelIds.length})` : ""}</dt>
-					<dd class="mt-1">
-						{#if modelIds.length}
-							<ul class="space-y-0.5">
-								{#each modelIds as id (id)}
-									<li class="wrap-anywhere">{lookupModelName(id) ?? "Model name unavailable"}</li>
-								{/each}
-							</ul>
-						{:else}
-							No models selected
-						{/if}
-					</dd>
-				</div>
-				<div class="min-w-0">
-					<dt class="font-medium text-slate-600 dark:text-slate-400">Metrics</dt>
-					<dd class="mt-1 wrap-anywhere">
-						{metrics.length ? metrics.map(metricLabel).join(", ") : "No metrics selected"}
-					</dd>
-					{#if (definition.defaultConfig?.runsPerSample ?? 1) > 1}
-						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{definition.defaultConfig?.runsPerSample} attempts per example and model</dd>
-					{/if}
-				</div>
-				<div class="min-w-0">
-					<dt class="font-medium text-slate-600 dark:text-slate-400">Prompt</dt>
-					{#if definition.promptChoice}
-						<dd class="mt-1 wrap-anywhere">
-							{promptInfo?.name ?? (promptInfoError ? "Prompt unavailable" : "Prompt")}
-							<span class="text-slate-600 dark:text-slate-400"> · v{definition.promptChoice.version}</span>
-						</dd>
-						{#if promptInfo && promptInfo.latest > definition.promptChoice.version}
-							<dd class="mt-0.5 text-slate-600 dark:text-slate-400">
-								v{promptInfo.latest} is available{#if canRun && definition.status !== "archived"} ·
-									<button aria-busy={promptUpdating} type="button" class="font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300" disabled={promptUpdating} onclick={useLatestPrompt}>
-										{promptUpdating ? "Switching…" : `Use v${promptInfo.latest}`}
-									</button>{/if}
-							</dd>
-						{/if}
-					{:else}
-						<dd class="mt-1 text-slate-600 dark:text-slate-400">No prompt. Dataset inputs are sent as they are.</dd>
-					{/if}
-				</div>
-			</dl>
-			{#if canRun}
-				<div class="flex flex-wrap items-center gap-x-3 border-t border-(--card-border) px-4 py-2 sm:px-5">
-					{#if definition.status === "draft"}
-						<a href={draftHref} class="btn btn--ghost -ml-2 px-2">Edit setup</a>
-					{:else}
-						<button aria-busy={copying} type="button" class="btn btn--ghost -ml-2 px-2" disabled={actionLoading || copying} onclick={handleCopy}>
-							{copying ? "Creating draft…" : "Copy and edit"}
-						</button>
-						<p class="text-sm text-slate-600 dark:text-slate-400">Create a draft with these settings.</p>
-					{/if}
-				</div>
-			{/if}
-		</section>
 
 		{#if liveRunViews.length > 0}
 			<section class="mb-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/20 sm:p-5" aria-labelledby="benchmark-progress-title">
@@ -684,75 +623,156 @@
 			</section>
 		{/if}
 
-		<section class="mb-6" aria-labelledby="benchmark-history-title">
-			<h2 id="benchmark-history-title" class="scroll-mt-20 mb-3 text-base font-semibold">Run history</h2>
-			{#if history.length === 0}
-				<p class="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
-					{liveRunViews.length ? "Runs appear here once they finish." : "No runs yet."}
-				</p>
-			{:else}
-				<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
-					{#each history as runView (runView.run._id)}
-						{@const isLatestCompleted = runView.run._id === latestCompleted?.run._id}
-						{@const runExampleCount = exampleCount(runView.run.datasetId, runView.run.datasetVersion)}
-						<li class="px-4 py-3 sm:px-5">
-							<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-								<div class="min-w-0">
-									<div class="flex flex-wrap items-center gap-2">
-										<h3 class="text-sm font-semibold">Run #{runView.runNumber}</h3>
-										<span class="badge {runView.statusClass} text-xs">{isLatestCompleted ? "Latest completed" : runView.statusLabel}</span>
-									</div>
-									<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
-										{runView.triggerLabel} · {runView.dateLabel}
-										{#if runView.run.status === "completed" && runView.run.summary?.modelResults.length}
-											· {runView.resultsLabel}
-										{/if}
-										{#if runExampleCount != null} · {examplesLabel(runExampleCount)}{/if}
-										{#if runView.run.promptSnapshot}
-											· Prompt v{runView.run.promptSnapshot.version}
-											{#if definition.promptChoice && definition.promptChoice.templateId === runView.run.promptSnapshot.templateId && definition.promptChoice.version !== runView.run.promptSnapshot.version}
-												<span class="text-amber-700 dark:text-amber-300">(the benchmark now uses v{definition.promptChoice.version})</span>
-											{/if}
-										{/if}
-									</p>
-								</div>
-								{#if runView.run.status === "completed" && !isLatestCompleted}
-									<a
-										href={runView.primaryActionHref}
-										class="btn btn--secondary btn--sm"
-										aria-label={`View results for run #${runView.runNumber}`}
-									>View results</a>
-								{/if}
-							</div>
-							{#if runView.failureMessage}
-								<details open={runView.run._id === runViews[0]?.run._id} class="mt-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
-									<summary class="cursor-pointer font-medium">Failure details</summary>
-									<p class="mt-1 break-words">{runView.failureMessage}</p>
-									<p class="mt-1 break-words text-xs">Run ID <code class="select-all">{runView.run._id}</code></p>
-									{#if runView.failureNeedsCredits}
-										<a href="/app/settings/billing" class="mt-1 inline-block font-medium text-primary hover:underline">Add credits</a>
-									{/if}
-								</details>
-							{/if}
-						</li>
-					{/each}
-				</ul>
+		<section class="card mb-6" aria-labelledby="benchmark-setup-title">
+			<div class="card-header flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<h2 id="benchmark-setup-title" class="text-base font-semibold">Benchmark setup</h2>
+				{#if missingSetup.length && definition.status !== "archived"}
+					<p class="text-sm text-amber-700 dark:text-amber-300">Add {new Intl.ListFormat("en", { type: "conjunction" }).format(missingSetup)} to run this benchmark.</p>
+				{/if}
+			</div>
+			<dl class="card-body grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+				<div class="min-w-0">
+					<dt class="font-medium text-slate-600 dark:text-slate-400">Prompt</dt>
+					{#if definition.promptChoice}
+						<dd class="mt-1 wrap-anywhere">
+							{promptInfo?.name ?? (promptInfoError ? "Prompt unavailable" : "Prompt")}
+							<span class="text-slate-600 dark:text-slate-400"> · v{definition.promptChoice.version}</span>
+						</dd>
+						{#if promptInfo && promptInfo.latest > definition.promptChoice.version}
+							<dd class="mt-0.5 text-slate-600 dark:text-slate-400">
+								v{promptInfo.latest} is available{#if canRun && definition.status !== "archived"} ·
+									<button aria-busy={promptUpdating} type="button" class="font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300" disabled={promptUpdating} onclick={useLatestPrompt}>
+										{promptUpdating ? "Switching…" : `Use v${promptInfo.latest}`}
+									</button>{/if}
+							</dd>
+						{/if}
+					{:else}
+						<dd class="mt-1 text-slate-600 dark:text-slate-400">No prompt. Dataset inputs are sent as they are.</dd>
+					{/if}
+				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-slate-600 dark:text-slate-400">Models{modelIds.length ? ` (${modelIds.length})` : ""}</dt>
+					<dd class="mt-1">
+						{#if modelIds.length}
+							<ul class="space-y-0.5">
+								{#each modelIds as id (id)}
+									<li class="wrap-anywhere">{lookupModelName(id) ?? "Model name unavailable"}</li>
+								{/each}
+							</ul>
+						{:else}
+							<span class="text-amber-700 dark:text-amber-300">No models selected</span>
+						{/if}
+					</dd>
+				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-slate-600 dark:text-slate-400">Dataset</dt>
+					<dd class="mt-1 wrap-anywhere">
+						{#if definition.datasetId}
+							{dataset?.name ?? "Dataset details unavailable"}
+						{:else}
+							<span class="text-amber-700 dark:text-amber-300">No dataset selected</span>
+						{/if}
+						{#if definition.datasetVersion}<span class="text-slate-600 dark:text-slate-400"> · v{definition.datasetVersion}</span>{/if}
+					</dd>
+					{#if datasetExampleCount != null}
+						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{examplesLabel(datasetExampleCount)}</dd>
+					{/if}
+				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-slate-600 dark:text-slate-400">Metrics</dt>
+					<dd class="mt-1 wrap-anywhere">
+						{#if metrics.length}
+							{metrics.map(metricLabel).join(", ")}
+						{:else}
+							<span class="text-amber-700 dark:text-amber-300">No metrics selected</span>
+						{/if}
+					</dd>
+					{#if (definition.defaultConfig?.runsPerSample ?? 1) > 1}
+						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{definition.defaultConfig?.runsPerSample} attempts per example and model</dd>
+					{/if}
+				</div>
+			</dl>
+			{#if canRun && !isDraft}
+				<div class="flex flex-wrap items-center gap-x-3 border-t border-(--card-border) px-4 py-2 sm:px-5">
+					<button aria-busy={copying} type="button" class="btn btn--ghost -ml-2 px-2" disabled={actionLoading || copying} onclick={handleCopy}>
+						{copying ? "Creating draft…" : "Copy and edit"}
+					</button>
+					<p class="text-sm text-slate-600 dark:text-slate-400">Create a draft with these settings.</p>
+				</div>
 			{/if}
 		</section>
 
-		<section class="mb-6">
-			<DriftWatchPanel
-				{orgId}
-				benchmarkId={definitionId}
-				{projectId}
-				hasSavedModel={Boolean(definition.approvedModel)}
-				driftWatch={definition.driftWatch}
-				emptyMessage={driftEmptyMessage}
-				nextAction={driftNextAction}
-				showSetupSteps={Boolean(completedRun)}
-				savedModel={driftSavedModel}
-				onupdated={handleDriftWatchUpdated}
-			/>
-		</section>
+		{#if !isDraft || runs.length}
+			<section class="mb-6" aria-labelledby="benchmark-history-title">
+				<h2 id="benchmark-history-title" class="scroll-mt-20 mb-3 text-base font-semibold">Run history</h2>
+				{#if history.length === 0}
+					<p class="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
+						{liveRunViews.length ? "Runs appear here once they finish." : "No runs yet."}
+					</p>
+				{:else}
+					<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
+						{#each history as runView (runView.run._id)}
+							{@const isLatestCompleted = runView.run._id === latestCompleted?.run._id}
+							{@const runExampleCount = exampleCount(runView.run.datasetId, runView.run.datasetVersion)}
+							<li class="px-4 py-3 sm:px-5">
+								<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+									<div class="min-w-0">
+										<div class="flex flex-wrap items-center gap-2">
+											<h3 class="text-sm font-semibold">Run #{runView.runNumber}</h3>
+											<span class="badge {runView.statusClass} text-xs">{isLatestCompleted ? "Latest completed" : runView.statusLabel}</span>
+										</div>
+										<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
+											{runView.triggerLabel} · {runView.dateLabel}
+											{#if runView.run.status === "completed" && runView.run.summary?.modelResults.length}
+												· {runView.resultsLabel}
+											{/if}
+											{#if runExampleCount != null} · {examplesLabel(runExampleCount)}{/if}
+											{#if runView.run.promptSnapshot}
+												· Prompt v{runView.run.promptSnapshot.version}
+												{#if definition.promptChoice && definition.promptChoice.templateId === runView.run.promptSnapshot.templateId && definition.promptChoice.version !== runView.run.promptSnapshot.version}
+													<span class="text-amber-700 dark:text-amber-300">(the benchmark now uses v{definition.promptChoice.version})</span>
+												{/if}
+											{/if}
+										</p>
+									</div>
+									{#if runView.run.status === "completed" && !isLatestCompleted}
+										<a
+											href={runView.primaryActionHref}
+											class="btn btn--secondary btn--sm"
+											aria-label={`View results for run #${runView.runNumber}`}
+										>View results</a>
+									{/if}
+								</div>
+								{#if runView.failureMessage}
+									<details open={runView.run._id === runViews[0]?.run._id} class="mt-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+										<summary class="cursor-pointer font-medium">Failure details</summary>
+										<p class="mt-1 break-words">{runView.failureMessage}</p>
+										<p class="mt-1 break-words text-xs">Run ID <code class="select-all">{runView.run._id}</code></p>
+										{#if runView.failureNeedsCredits}
+											<a href="/app/settings/billing" class="mt-1 inline-block font-medium text-primary hover:underline">Add credits</a>
+										{/if}
+									</details>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+
+			<section class="mb-6">
+				<DriftWatchPanel
+					{orgId}
+					benchmarkId={definitionId}
+					{projectId}
+					hasSavedModel={Boolean(definition.approvedModel)}
+					driftWatch={definition.driftWatch}
+					emptyMessage={driftEmptyMessage}
+					nextAction={driftNextAction}
+					showSetupSteps={Boolean(completedRun)}
+					savedModel={driftSavedModel}
+					onupdated={handleDriftWatchUpdated}
+				/>
+			</section>
+		{/if}
 	{/if}
 </FindModelsProjectLayout>
