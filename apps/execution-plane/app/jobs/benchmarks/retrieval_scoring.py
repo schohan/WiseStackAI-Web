@@ -19,9 +19,14 @@ def cosine(a: Sequence[float], b: Sequence[float]) -> float:
     return dot / norm if norm else 0.0
 
 
-def rank_corpus(query: Sequence[float], documents: Sequence[tuple[str, Sequence[float]]]) -> list[str]:
+def rank_corpus(
+    query: Sequence[float], documents: Sequence[tuple[str, Sequence[float]]]
+) -> list[str]:
     """Document ids, most similar to the query first. Ties keep corpus order."""
-    scored = [(cosine(query, vector), position, doc_id) for position, (doc_id, vector) in enumerate(documents)]
+    scored = [
+        (cosine(query, vector), position, doc_id)
+        for position, (doc_id, vector) in enumerate(documents)
+    ]
     scored.sort(key=lambda item: (-item[0], item[1]))
     return [doc_id for _, _, doc_id in scored]
 
@@ -37,10 +42,14 @@ def ranked_ids_from_output(actual_output: str) -> list[str]:
 
 def first_hit_rank(relevant_ids: Sequence[str], ranked_ids: Sequence[str]) -> int | None:
     relevant = set(relevant_ids)
-    return next((position for position, doc_id in enumerate(ranked_ids, 1) if doc_id in relevant), None)
+    return next(
+        (position for position, doc_id in enumerate(ranked_ids, 1) if doc_id in relevant), None
+    )
 
 
-def score_retrieval(relevant_ids: Sequence[str], ranked_ids: Sequence[str], k: int = RETRIEVAL_K) -> dict[str, float]:
+def score_retrieval(
+    relevant_ids: Sequence[str], ranked_ids: Sequence[str], k: int = RETRIEVAL_K
+) -> dict[str, float]:
     relevant = set(relevant_ids)
     if not relevant:
         return {metric: 0.0 for metric in RETRIEVAL_METRICS}

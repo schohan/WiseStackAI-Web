@@ -101,7 +101,10 @@ def create_openrouter_chat_fn(
 ) -> Callable[[str, str, str | None], Awaitable[QuickCompareRunOutput]]:
     by_id = {model.inference_id: model for model in models or []}
     # The attached file is fetched once and sent to every model.
-    files = [CaseFileRef(name=item.name, mime_type=item.mime_type, url=item.url) for item in attachments or []]
+    files = [
+        CaseFileRef(name=item.name, mime_type=item.mime_type, url=item.url)
+        for item in attachments or []
+    ]
     cache = CaseFileCache(file_fetch)
     router = llm_router(settings)
 
@@ -287,7 +290,9 @@ async def run_live_quick_compare(
                     abort_event=abort_event,
                 )
             except asyncio.CancelledError:
-                outputs[index] = QuickCompareRunOutput(inference_id=model.inference_id, error="Cancelled")
+                outputs[index] = QuickCompareRunOutput(
+                    inference_id=model.inference_id, error="Cancelled"
+                )
                 raise
             async with lock:
                 finished += 1
@@ -312,9 +317,13 @@ async def run_live_quick_compare(
         return
 
     resolved: list[QuickCompareRunOutput] = [
-        row
-        if row is not None
-        else QuickCompareRunOutput(inference_id=model.inference_id, error="Model request failed")
+        (
+            row
+            if row is not None
+            else QuickCompareRunOutput(
+                inference_id=model.inference_id, error="Model request failed"
+            )
+        )
         for row, model in zip(outputs, models, strict=True)
     ]
     failed = sum(1 for row in resolved if row.error or not row.text)

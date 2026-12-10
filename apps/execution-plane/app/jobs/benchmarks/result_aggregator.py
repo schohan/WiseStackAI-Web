@@ -111,7 +111,9 @@ class ResultAggregator:
             for metric in summary_score_keys(metrics, row.scores):
                 if metric not in row.scores:
                     continue
-                totals[row.model_id][metric] = totals[row.model_id].get(metric, 0.0) + row.scores[metric]
+                totals[row.model_id][metric] = (
+                    totals[row.model_id].get(metric, 0.0) + row.scores[metric]
+                )
                 counts[row.model_id][metric] = counts[row.model_id].get(metric, 0) + 1
             costs[row.model_id].append(float(row.metadata.get("cost", 0.0)))
             latencies[row.model_id].append(float(row.metadata.get("latency_ms", 0.0)))
@@ -121,11 +123,16 @@ class ResultAggregator:
             if not counts[model_id] and not costs[model_id]:
                 continue
             scores = {
-                metric: round(totals[model_id][metric] / (
-                    max(planned_per_model, counts[model_id][metric])
-                    if metric in {"routing_ticket_pass", "routing_queue_match", "routing_topic_match"}
-                    else counts[model_id][metric]
-                ), 4)
+                metric: round(
+                    totals[model_id][metric]
+                    / (
+                        max(planned_per_model, counts[model_id][metric])
+                        if metric
+                        in {"routing_ticket_pass", "routing_queue_match", "routing_topic_match"}
+                        else counts[model_id][metric]
+                    ),
+                    4,
+                )
                 for metric in counts[model_id]
                 if counts[model_id].get(metric, 0) > 0
             }

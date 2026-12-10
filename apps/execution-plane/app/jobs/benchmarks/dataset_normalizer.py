@@ -61,7 +61,9 @@ class ValidationIssue:
 _CASE_KINDS = {"text_generation", "chat", "rag", "structured_output", "agent", "retrieval"}
 
 
-def _retrieval_case(row: dict[str, Any]) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | str:
+def _retrieval_case(
+    row: dict[str, Any],
+) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | str:
     """Corpus and relevant ids of a retrieval case, or why the case is invalid."""
     query = row["input"].get("query") if isinstance(row["input"], dict) else None
     if not isinstance(query, str) or not query.strip():
@@ -74,7 +76,12 @@ def _retrieval_case(row: dict[str, Any]) -> tuple[tuple[tuple[str, str], ...], t
     for document in documents:
         doc_id = document.get("id") if isinstance(document, dict) else None
         text = document.get("text") if isinstance(document, dict) else None
-        if not isinstance(doc_id, str) or not doc_id or not isinstance(text, str) or not text.strip():
+        if (
+            not isinstance(doc_id, str)
+            or not doc_id
+            or not isinstance(text, str)
+            or not text.strip()
+        ):
             return "retrieval corpus documents need an id and text"
         corpus.append((doc_id, text))
     if len({doc_id for doc_id, _ in corpus}) != len(corpus):
@@ -83,7 +90,11 @@ def _retrieval_case(row: dict[str, Any]) -> tuple[tuple[tuple[str, str], ...], t
     value = expected.get("value") if expected.get("type") == "equals" else None
     relevant = value.get("relevant_ids") if isinstance(value, dict) else None
     known = {doc_id for doc_id, _ in corpus}
-    if not isinstance(relevant, list) or not relevant or not all(isinstance(i, str) and i in known for i in relevant):
+    if (
+        not isinstance(relevant, list)
+        or not relevant
+        or not all(isinstance(i, str) and i in known for i in relevant)
+    ):
         return "retrieval expected must be an equals assertion with relevant_ids from the corpus"
     return tuple(corpus), tuple(relevant)
 
@@ -101,7 +112,11 @@ def _is_json_value(value: Any) -> bool:
 
 
 def _json_text(value: Any) -> str:
-    return value if isinstance(value, str) else json.dumps(value, separators=(",", ":"), sort_keys=True)
+    return (
+        value
+        if isinstance(value, str)
+        else json.dumps(value, separators=(",", ":"), sort_keys=True)
+    )
 
 
 def user_query_text(record: NormalizedRecord) -> str:
@@ -229,7 +244,9 @@ def _case_files(raw: Any) -> tuple[tuple[str, str, str], ...]:
         if not isinstance(item, dict):
             continue
         url, mime = item.get("url"), item.get("mimeType", item.get("mime_type"))
-        name = item.get("name") if isinstance(item.get("name"), str) and item.get("name") else "file"
+        name = (
+            item.get("name") if isinstance(item.get("name"), str) and item.get("name") else "file"
+        )
         if isinstance(url, str) and url and isinstance(mime, str) and mime:
             files.append((name, mime, url))
     return tuple(files)
@@ -284,13 +301,20 @@ def _expected_tools(expected: dict[str, Any]) -> list[ExpectedToolCall] | None:
             return None
         name = row.get("tool_name")
         arguments = row.get("arguments")
-        if not isinstance(name, str) or not name or not isinstance(arguments, dict) or not _is_json_value(arguments):
+        if (
+            not isinstance(name, str)
+            or not name
+            or not isinstance(arguments, dict)
+            or not _is_json_value(arguments)
+        ):
             return None
         tools.append(ExpectedToolCall(tool_name=name, arguments=arguments))
     return tools
 
 
-def _record_from_case(index: int, row: dict[str, Any]) -> tuple[NormalizedRecord | None, str | None]:
+def _record_from_case(
+    index: int, row: dict[str, Any]
+) -> tuple[NormalizedRecord | None, str | None]:
     required = ("id", "kind", "input", "expected", "environment", "metadata", "tags")
     missing = [key for key in required if key not in row]
     if missing:
@@ -310,7 +334,9 @@ def _record_from_case(index: int, row: dict[str, Any]) -> tuple[NormalizedRecord
         return None, "environment must be a JSON object"
     if not isinstance(row["metadata"], dict) or not _is_json_value(row["metadata"]):
         return None, "metadata must be a JSON object"
-    if not isinstance(row["tags"], list) or not all(isinstance(tag, str) and tag.strip() for tag in row["tags"]):
+    if not isinstance(row["tags"], list) or not all(
+        isinstance(tag, str) and tag.strip() for tag in row["tags"]
+    ):
         return None, "tags must be non-empty strings"
     if "context" in row and not _is_json_value(row["context"]):
         return None, "context must be JSON-safe"

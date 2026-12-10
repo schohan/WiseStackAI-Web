@@ -24,7 +24,10 @@ from app.providers.inference_client import (
 CORPUS = [
     {"id": "refunds", "text": "Refunds are issued to the original card within five business days."},
     {"id": "shipping", "text": "Standard shipping takes three to seven days across the country."},
-    {"id": "passwords", "text": "Reset your password from the sign-in page using the emailed link."},
+    {
+        "id": "passwords",
+        "text": "Reset your password from the sign-in page using the emailed link.",
+    },
     {"id": "invoices", "text": "Download invoices from Billing, then choose the month you need."},
 ]
 
@@ -45,17 +48,29 @@ def _case(case_id: str, query: str, relevant: list[str], **changes: object) -> d
 
 
 def test_scores_recall_mrr_and_ndcg_with_binary_relevance() -> None:
-    assert score_retrieval(["a"], ["a", "b", "c"]) == {"recall_at_5": 1.0, "mrr": 1.0, "ndcg_at_5": 1.0}
+    assert score_retrieval(["a"], ["a", "b", "c"]) == {
+        "recall_at_5": 1.0,
+        "mrr": 1.0,
+        "ndcg_at_5": 1.0,
+    }
     second = score_retrieval(["b"], ["a", "b", "c"])
     assert second["mrr"] == 0.5
     assert second["ndcg_at_5"] == pytest.approx(0.6309, abs=1e-4)
     assert score_retrieval(["a", "z"], ["a", "b"])["recall_at_5"] == 0.5
-    assert score_retrieval(["z"], ["a", "b", "c", "d", "e", "z"]) == {"recall_at_5": 0.0, "mrr": 0.1667, "ndcg_at_5": 0.0}
+    assert score_retrieval(["z"], ["a", "b", "c", "d", "e", "z"]) == {
+        "recall_at_5": 0.0,
+        "mrr": 0.1667,
+        "ndcg_at_5": 0.0,
+    }
     assert score_retrieval(["a"], []) == {"recall_at_5": 0.0, "mrr": 0.0, "ndcg_at_5": 0.0}
 
 
 def test_ranks_by_cosine_and_keeps_corpus_order_on_ties() -> None:
-    assert rank_corpus([1.0, 0.0], [("x", [0.0, 1.0]), ("y", [1.0, 0.1]), ("z", [0.0, 1.0])]) == ["y", "x", "z"]
+    assert rank_corpus([1.0, 0.0], [("x", [0.0, 1.0]), ("y", [1.0, 0.1]), ("z", [0.0, 1.0])]) == [
+        "y",
+        "x",
+        "z",
+    ]
 
 
 def test_normalizer_reads_retrieval_cases_and_rejects_broken_ones() -> None:
@@ -72,12 +87,19 @@ def test_normalizer_reads_retrieval_cases_and_rejects_broken_ones() -> None:
     assert [record.id for record in dataset.records] == ["ok"]
     record = dataset.records[0]
     assert record.relevant_ids == ("refunds",)
-    assert [doc_id for doc_id, _ in record.corpus] == ["refunds", "shipping", "passwords", "invoices"]
+    assert [doc_id for doc_id, _ in record.corpus] == [
+        "refunds",
+        "shipping",
+        "passwords",
+        "invoices",
+    ]
     assert len(dataset.warnings) == 3
 
 
 def test_retrieval_metrics_apply_only_to_retrieval_cases() -> None:
-    retrieval = DatasetNormalizer.normalize({"samples": [_case("r", "refunds?", ["refunds"])]}).records
+    retrieval = DatasetNormalizer.normalize(
+        {"samples": [_case("r", "refunds?", ["refunds"])]}
+    ).records
     BenchmarkEngine.validate_metrics(["recall_at_5", "mrr", "ndcg_at_5"], retrieval)
     with pytest.raises(MetricValidationError, match="retrieval cases are scored"):
         BenchmarkEngine.validate_metrics(["accuracy"], retrieval)
@@ -110,13 +132,23 @@ async def test_provider_embed_posts_to_embeddings_and_orders_vectors_by_index() 
         return httpx.Response(
             200,
             json={
-                "data": [{"index": 1, "embedding": [0.0, 1.0]}, {"index": 0, "embedding": [1.0, 0.0]}],
+                "data": [
+                    {"index": 1, "embedding": [0.0, 1.0]},
+                    {"index": 0, "embedding": [1.0, 0.0]},
+                ],
                 "usage": {"prompt_tokens": 7, "total_tokens": 7, "cost": 0.00001},
             },
         )
 
-    client = ProviderInferenceClient(Settings(inference_mode="live", openrouter_api_key="sk-test"), transport=transport)
-    model = ModelMeta(model_id="m", display_name="Embed", provider_id="p", inference_id="openai/text-embedding-3-small")
+    client = ProviderInferenceClient(
+        Settings(inference_mode="live", openrouter_api_key="sk-test"), transport=transport
+    )
+    model = ModelMeta(
+        model_id="m",
+        display_name="Embed",
+        provider_id="p",
+        inference_id="openai/text-embedding-3-small",
+    )
     response = await client.embed(model=model, texts=["first", "second"])
     assert seen["url"] == "https://openrouter.ai/api/v1/embeddings"
     assert seen["body"] == {"model": "openai/text-embedding-3-small", "input": ["first", "second"]}
@@ -131,8 +163,12 @@ async def test_provider_embed_explains_a_chat_model_that_returns_no_vectors() ->
         del url, json_body, headers, timeout_s
         return httpx.Response(200, json={"choices": []})
 
-    client = ProviderInferenceClient(Settings(inference_mode="live", openrouter_api_key="sk-test"), transport=transport)
-    model = ModelMeta(model_id="m", display_name="Chatty", provider_id="p", inference_id="openai/gpt-4o")
+    client = ProviderInferenceClient(
+        Settings(inference_mode="live", openrouter_api_key="sk-test"), transport=transport
+    )
+    model = ModelMeta(
+        model_id="m", display_name="Chatty", provider_id="p", inference_id="openai/gpt-4o"
+    )
     with pytest.raises(InferenceError, match="Is it an embedding model") as err:
         await client.embed(model=model, texts=["q"])
     assert err.value.permanent
@@ -156,11 +192,23 @@ async def test_runtime_ranks_each_case_and_embeds_the_shared_corpus_once_per_mod
             "dataset": {
                 "samples": [
                     _case("refund", "How many days until refunds reach my card?", ["refunds"]),
-                    _case("password", "I forgot my password, how do I reset it from sign-in?", ["passwords"]),
-                    _case("invoice", "Where do I download last month's invoices in Billing?", ["invoices"]),
+                    _case(
+                        "password",
+                        "I forgot my password, how do I reset it from sign-in?",
+                        ["passwords"],
+                    ),
+                    _case(
+                        "invoice",
+                        "Where do I download last month's invoices in Billing?",
+                        ["invoices"],
+                    ),
                 ]
             },
-            "agent_config": {"organization_id": "org", "model_id": "embed_a", "provider_id": "openai"},
+            "agent_config": {
+                "organization_id": "org",
+                "model_id": "embed_a",
+                "provider_id": "openai",
+            },
             "model_ids": ["embed_a", "embed_b"],
             "runs_per_sample": 1,
             "eval_config": {"metrics": ["recall_at_5", "mrr", "ndcg_at_5"]},
@@ -171,7 +219,12 @@ async def test_runtime_ranks_each_case_and_embeds_the_shared_corpus_once_per_mod
         }
     )
     registry = JobRegistry()
-    entry = registry.register(run_id=payload.run_id, status="queued", started_at=datetime.now(UTC), scenario_name="runtime")
+    entry = registry.register(
+        run_id=payload.run_id,
+        status="queued",
+        started_at=datetime.now(UTC),
+        scenario_name="runtime",
+    )
     inference = _CountingEmbedder()
     await BenchmarkRuntime(
         payload=payload,

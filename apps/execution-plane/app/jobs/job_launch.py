@@ -131,9 +131,7 @@ def schedule_eval(app: FastAPI, entry: JobEntry) -> None:
                             f"unsupported inference adapter: {settings.inference_mode}"
                         )
                     retries = (
-                        payload.eval_config.max_retries
-                        if payload.eval_config is not None
-                        else None
+                        payload.eval_config.max_retries if payload.eval_config is not None else None
                     )
                     max_attempts = (
                         max(1, retries + 1)
@@ -237,7 +235,10 @@ def schedule_quick_compare(app: FastAPI, entry: QuickCompareJobEntry) -> None:
                         registry=registry,
                         abort_event=entry.abort_event,
                         chat=create_openrouter_chat_fn(
-                            settings, entry.abort_event, models=payload.models, attachments=payload.attachments
+                            settings,
+                            entry.abort_event,
+                            models=payload.models,
+                            attachments=payload.attachments,
                         ),
                         max_attempts=settings.unit_max_attempts,
                     )

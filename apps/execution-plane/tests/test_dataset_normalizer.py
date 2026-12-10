@@ -55,7 +55,10 @@ def test_normalize_all_supported_text_case_kinds() -> None:
                 _case("text_generation"),
                 _case("chat", expected={"type": "contains", "value": ["Hello", "World"]}),
                 _case("rag", expected={"type": "matches", "pattern": "World"}),
-                _case("structured_output", expected={"type": "json_schema", "schema": {"type": "object"}}),
+                _case(
+                    "structured_output",
+                    expected={"type": "json_schema", "schema": {"type": "object"}},
+                ),
             ]
         }
     )
@@ -128,9 +131,7 @@ def test_normalize_agent_tools_from_typed_expected_assertion() -> None:
                     expected={
                         "type": "equals",
                         "value": {
-                            "expected_tools": [
-                                {"tool_name": "search", "arguments": {"q": "cats"}}
-                            ]
+                            "expected_tools": [{"tool_name": "search", "arguments": {"q": "cats"}}]
                         },
                     },
                 )

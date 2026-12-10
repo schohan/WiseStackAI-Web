@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from app.jobs.benchmarks.dataset_normalizer import ExpectedToolCall, NormalizedRecord
 from app.jobs.benchmarks.benchmark_engine import (
     ROUTING_METRICS,
     BenchmarkEngine,
     MetricValidationError,
 )
+from app.jobs.benchmarks.dataset_normalizer import ExpectedToolCall, NormalizedRecord
 
 
 def _record_with_tools(tools: list[ExpectedToolCall]) -> NormalizedRecord:
@@ -83,21 +83,37 @@ def test_format_compliance_requires_valid_json_of_expected_type() -> None:
         ("billing / subscriptions", (0, 0, 0, 0)),
     ],
 )
-def test_ticket_routing_checks_fields_and_whole_ticket(output: str, scores: tuple[int, ...]) -> None:
+def test_ticket_routing_checks_fields_and_whole_ticket(
+    output: str, scores: tuple[int, ...]
+) -> None:
     record = NormalizedRecord(
-        0, "route a ticket", '{"topic":"billing","queue":"subscriptions"}', [],
+        0,
+        "route a ticket",
+        '{"topic":"billing","queue":"subscriptions"}',
+        [],
         kind="structured_output",
     )
-    score = BenchmarkEngine.score(record=record, actual_output=output, actual_tools=[], metrics=list(ROUTING_METRICS))
-    assert score.scores == dict(zip(
-        ("routing_topic_match", "routing_queue_match", "routing_ticket_pass", "routing_valid_output"),
-        scores,
-        strict=True,
-    ))
+    score = BenchmarkEngine.score(
+        record=record, actual_output=output, actual_tools=[], metrics=list(ROUTING_METRICS)
+    )
+    assert score.scores == dict(
+        zip(
+            (
+                "routing_topic_match",
+                "routing_queue_match",
+                "routing_ticket_pass",
+                "routing_valid_output",
+            ),
+            scores,
+            strict=True,
+        )
+    )
 
 
 def test_ticket_routing_requires_reference_topic_and_queue() -> None:
-    record = NormalizedRecord(0, "route a ticket", '{"topic":"billing"}', [], kind="structured_output")
+    record = NormalizedRecord(
+        0, "route a ticket", '{"topic":"billing"}', [], kind="structured_output"
+    )
     with pytest.raises(MetricValidationError, match="topic.*queue"):
         BenchmarkEngine.validate_metrics(list(ROUTING_METRICS), [record])
 

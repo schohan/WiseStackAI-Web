@@ -25,7 +25,7 @@ FIELD_HINTS = {
     "number": "a number",
     "money": "an amount as printed, e.g. $12.50",
     "date": "a date as YYYY-MM-DD",
-    "list": "a list; use objects for line items, e.g. {\"name\": ..., \"price\": ...}",
+    "list": 'a list; use objects for line items, e.g. {"name": ..., "price": ...}',
 }
 
 Complete = Callable[[str, list[dict[str, Any]]], Awaitable[str]]
@@ -52,8 +52,11 @@ def parse_fields(text: str, fields: list[ExtractionField]) -> dict[str, Any]:
         raise ValueError("model reply held no JSON object")
     parsed = json.loads(cleaned[start : end + 1])
     if not isinstance(parsed, dict):
-        raise ValueError("model reply was not a JSON object")
-    return {field.name: parsed[field.name] for field in fields if parsed.get(field.name) is not None}
+        # Bad model output, not a caller bug: callers catch ValueError.
+        raise ValueError("model reply was not a JSON object")  # noqa: TRY004
+    return {
+        field.name: parsed[field.name] for field in fields if parsed.get(field.name) is not None
+    }
 
 
 def mock_fields(fields: list[ExtractionField], seed: str) -> dict[str, Any]:
@@ -68,7 +71,9 @@ def mock_fields(fields: list[ExtractionField], seed: str) -> dict[str, Any]:
         elif field.type == "date":
             values[field.name] = f"2026-{n % 12 + 1:02d}-{n % 28 + 1:02d}"
         elif field.type == "list":
-            values[field.name] = [{"name": f"Item {i + 1}", "price": f"{(n >> i) % 20 + 1}.00"} for i in range(2)]
+            values[field.name] = [
+                {"name": f"Item {i + 1}", "price": f"{(n >> i) % 20 + 1}.00"} for i in range(2)
+            ]
         else:
             values[field.name] = f"Mock {field.name}"
     return values
@@ -79,7 +84,11 @@ def image_draft(
 ) -> GoldenDraftSample:
     options = payload.options
     return GoldenDraftSample(
-        input=(options.extraction_prompt if options and options.extraction_prompt else DEFAULT_EXTRACTION_PROMPT),
+        input=(
+            options.extraction_prompt
+            if options and options.extraction_prompt
+            else DEFAULT_EXTRACTION_PROMPT
+        ),
         expected_output="",
         source_file=name,
         document_id=document_id,
@@ -108,7 +117,9 @@ async def prefill_images(
     for index, doc in enumerate(documents):
         if abort_event.is_set():
             raise asyncio.CancelledError
-        ref = CaseFileRef(name=doc.original_name, mime_type=doc.mime_type or "image/png", url=doc.download_url)
+        ref = CaseFileRef(
+            name=doc.original_name, mime_type=doc.mime_type or "image/png", url=doc.download_url
+        )
         parts = await cache.parts_for([ref])
         values: dict[str, Any] = {}
         for attempt in range(1, max_attempts + 1):

@@ -12,7 +12,12 @@ from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
 from app.jobs.synthesis.case_draft import case_request, mock_cases
 from app.jobs.synthesis.criteria_draft import criteria_request, mock_criteria
 from app.jobs.synthesis.field_prefill import image_draft, mock_fields
-from app.jobs.synthesis.qa_cases import UNANSWERABLE_REFERENCE, assemble_context, plan_tasks, question_mix
+from app.jobs.synthesis.qa_cases import (
+    UNANSWERABLE_REFERENCE,
+    assemble_context,
+    plan_tasks,
+    question_mix,
+)
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
 
 MOCK_CHUNKS_PER_DOCUMENT = 8
@@ -24,7 +29,7 @@ async def _sleep_ms(ms: int, abort_event: asyncio.Event) -> None:
     try:
         await asyncio.wait_for(abort_event.wait(), timeout=ms / 1000)
         raise asyncio.CancelledError("synthesis aborted")
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return
 
 
@@ -43,7 +48,13 @@ async def run_mock_synthesis(
         try:
             description, _ = criteria_request(payload)
         except ValueError as err:
-            registry.set_status(job_id, "failed", progress=1.0, completed_at=datetime.now(UTC), error_message=str(err))
+            registry.set_status(
+                job_id,
+                "failed",
+                progress=1.0,
+                completed_at=datetime.now(UTC),
+                error_message=str(err),
+            )
             return
         registry.set_status(
             job_id,
@@ -59,7 +70,13 @@ async def run_mock_synthesis(
         try:
             prompt, _, _, count = case_request(payload)
         except ValueError as err:
-            registry.set_status(job_id, "failed", progress=1.0, completed_at=datetime.now(UTC), error_message=str(err))
+            registry.set_status(
+                job_id,
+                "failed",
+                progress=1.0,
+                completed_at=datetime.now(UTC),
+                error_message=str(err),
+            )
             return
         registry.set_status(
             job_id,
@@ -84,13 +101,17 @@ async def run_mock_synthesis(
             )
             return
         try:
-            registry.set_status(job_id, "generating", progress=0.4, message="Reading document images")
+            registry.set_status(
+                job_id, "generating", progress=0.4, message="Reading document images"
+            )
             await _sleep_ms(120, abort_event)
         except asyncio.CancelledError:
             registry.set_status(job_id, "cancelled", completed_at=datetime.now(UTC))
             return
         drafts = [
-            image_draft(payload, doc.document_id, doc.original_name, mock_fields(fields, doc.document_id))
+            image_draft(
+                payload, doc.document_id, doc.original_name, mock_fields(fields, doc.document_id)
+            )
             for doc in documents
         ]
         registry.set_status(
@@ -125,14 +146,10 @@ async def run_mock_synthesis(
         return
 
     try:
-        registry.set_status(
-            job_id, "parsing", progress=0.1, message="Parsing sources"
-        )
+        registry.set_status(job_id, "parsing", progress=0.1, message="Parsing sources")
         await _sleep_ms(80, abort_event)
 
-        registry.set_status(
-            job_id, "generating", progress=0.4, message="Generating goldens"
-        )
+        registry.set_status(job_id, "generating", progress=0.4, message="Generating goldens")
         await _sleep_ms(120, abort_event)
 
         source_files = options.source_files if options else None
@@ -148,7 +165,7 @@ async def run_mock_synthesis(
                 )
                 or f"context-{index + 1}"
             )
-            excerpt = (ctx[0][:80] if ctx else "general knowledge")
+            excerpt = ctx[0][:80] if ctx else "general knowledge"
 
             if payload.mode == "from_documents":
                 draft_samples.extend(

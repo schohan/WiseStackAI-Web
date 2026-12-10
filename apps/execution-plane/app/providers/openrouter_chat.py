@@ -178,7 +178,9 @@ def usage_from_payload(payload: Any) -> ProviderUsage | None:
         total_tokens=_optional_int(usage.get("total_tokens")),
         cached_tokens=_optional_int(prompt_details.get("cached_tokens")),
         reasoning_tokens=_optional_int(completion_details.get("reasoning_tokens")),
-        cost_usd=_optional_float(usage.get("cost") if usage.get("cost") is not None else usage.get("cost_usd")),
+        cost_usd=_optional_float(
+            usage.get("cost") if usage.get("cost") is not None else usage.get("cost_usd")
+        ),
         finish_reason=_optional_text(choice.get("finish_reason")) if choice else None,
         native_finish_reason=_optional_text(choice.get("native_finish_reason")) if choice else None,
         generation_id=_optional_text(payload.get("id")),
@@ -347,7 +349,9 @@ async def chat_completion(
         raise
     except httpx.TimeoutException as err:
         if route is not None:
-            raise OpenRouterChatError(route.timeout_message(), permanent=route.timeout_is_permanent) from err
+            raise OpenRouterChatError(
+                route.timeout_message(), permanent=route.timeout_is_permanent
+            ) from err
         raise OpenRouterChatError("Request timed out") from err
     except httpx.HTTPError as err:
         raise OpenRouterChatError(str(err) or "OpenRouter request failed") from err
@@ -355,7 +359,9 @@ async def chat_completion(
     latency_ms = round((asyncio.get_running_loop().time() - started) * 1000)
     raw = response.text or ""
     if response.status_code >= 400:
-        raise OpenRouterChatError(_error_message_from_body(raw, response.status_code), response.status_code)
+        raise OpenRouterChatError(
+            _error_message_from_body(raw, response.status_code), response.status_code
+        )
 
     try:
         payload = response.json() if raw else {}

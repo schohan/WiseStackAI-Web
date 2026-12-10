@@ -143,7 +143,12 @@ async def get_synthesis_results(
             detail={"job_id": job_id, "status": entry.status, "error": "results_not_ready"},
         )
     if entry.draft_criteria:
-        return {"job_id": job_id, "status": "ready_for_review", "draft_samples": [], "draft_criteria": entry.draft_criteria}
+        return {
+            "job_id": job_id,
+            "status": "ready_for_review",
+            "draft_samples": [],
+            "draft_criteria": entry.draft_criteria,
+        }
     if not entry.draft_samples:
         raise HTTPException(status_code=500, detail={"job_id": job_id, "error": "results_missing"})
     return {

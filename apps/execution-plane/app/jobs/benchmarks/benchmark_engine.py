@@ -8,13 +8,13 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.jobs.benchmarks.dataset_normalizer import ExpectedToolCall, NormalizedRecord
-from app.jobs.benchmarks.judge_metrics import JUDGE_METRIC_IDS
 from app.jobs.benchmarks.field_scoring import (
     FIELD_METRICS,
     FieldSpec,
     score_fields,
     summary_score_keys,
 )
+from app.jobs.benchmarks.judge_metrics import JUDGE_METRIC_IDS
 from app.jobs.benchmarks.retrieval_scoring import (
     RETRIEVAL_METRICS,
     ranked_ids_from_output,
@@ -22,7 +22,9 @@ from app.jobs.benchmarks.retrieval_scoring import (
 )
 
 MatchingMode = Literal["ordered", "flexible", "dag"]
-ROUTING_METRICS = frozenset({"routing_queue_match", "routing_topic_match", "routing_ticket_pass", "routing_valid_output"})
+ROUTING_METRICS = frozenset(
+    {"routing_queue_match", "routing_topic_match", "routing_ticket_pass", "routing_valid_output"}
+)
 
 
 class MetricValidationError(ValueError):
@@ -162,7 +164,11 @@ class BenchmarkEngine:
 
         for record in records:
             for metric in metrics:
-                if metric in cls.JUDGE_METRICS or metric in cls.OPTIONAL_METRICS or metric in FIELD_METRICS:
+                if (
+                    metric in cls.JUDGE_METRICS
+                    or metric in cls.OPTIONAL_METRICS
+                    or metric in FIELD_METRICS
+                ):
                     continue
                 if not cls._metric_is_applicable(metric, record):
                     raise MetricValidationError(
@@ -183,7 +189,10 @@ class BenchmarkEngine:
         if metric in cls._FORMAT_METRICS:
             return not record.expected_tools and _is_json_output(record.expected_output)
         if metric in ROUTING_METRICS:
-            return record.kind == "structured_output" and _routing_fields(record.expected_output) is not None
+            return (
+                record.kind == "structured_output"
+                and _routing_fields(record.expected_output) is not None
+            )
         return False
 
     @staticmethod
@@ -257,7 +266,9 @@ class BenchmarkEngine:
                 scores[metric] = value
 
         if field_schema and FIELD_METRICS.intersection(metrics):
-            raw_value = record.raw_expected.get("value") if isinstance(record.raw_expected, dict) else None
+            raw_value = (
+                record.raw_expected.get("value") if isinstance(record.raw_expected, dict) else None
+            )
             expected = raw_value if isinstance(raw_value, dict) else record.expected_output
             field_scores = score_fields(field_schema, expected, actual_output)
             for key, value in field_scores.items():
@@ -337,7 +348,9 @@ class BenchmarkEngine:
             tool_accuracy = round(sum(arg_scores) / len(expected), 4)
             completion_rate = round(matched_count / len(expected), 4)
 
-        task_success_rate = 1.0 if matched_count == len(expected) and completion_rate >= 1.0 else 0.0
+        task_success_rate = (
+            1.0 if matched_count == len(expected) and completion_rate >= 1.0 else 0.0
+        )
         if matched_count == len(expected) and tool_accuracy < 1.0:
             task_success_rate = round(tool_accuracy, 4)
 
@@ -350,7 +363,9 @@ class BenchmarkEngine:
 
     @staticmethod
     def aggregate(per_record: list[RecordScore], metrics: list[str]) -> RunMetrics:
-        unsupported = sorted({metric for metric in metrics if metric not in BenchmarkEngine.KNOWN_METRICS})
+        unsupported = sorted(
+            {metric for metric in metrics if metric not in BenchmarkEngine.KNOWN_METRICS}
+        )
         if unsupported:
             raise MetricValidationError(
                 f"unsupported benchmark metric(s): {', '.join(unsupported)}; "
@@ -369,7 +384,11 @@ class BenchmarkEngine:
                 counts[metric] = counts.get(metric, 0) + 1
 
         return RunMetrics(
-            scores={metric: round(totals[metric] / counts[metric], 4) for metric in counts if counts[metric] > 0},
+            scores={
+                metric: round(totals[metric] / counts[metric], 4)
+                for metric in counts
+                if counts[metric] > 0
+            },
         )
 
     @staticmethod

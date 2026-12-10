@@ -7,12 +7,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.jobs.benchmarks.dataset_normalizer import DatasetNormalizer, ExpectedToolCall
 from app.jobs.benchmarks.benchmark_runtime import (
     BenchmarkRuntime,
     _runtime_messages,
     status_error_message,
 )
+from app.jobs.benchmarks.dataset_normalizer import DatasetNormalizer, ExpectedToolCall
 from app.jobs.benchmarks.job_registry import JobRegistry
 from app.jobs.benchmarks.submit_payload import parse_eval_submit_payload
 from app.providers.inference_client import InferenceError, InferenceResponse, MockInferenceClient
@@ -92,8 +92,13 @@ async def test_routing_summary_keeps_failed_calls_in_the_denominator() -> None:
         async def infer(self, *, record, model, run_index):
             if record.id == "failed-call":
                 raise InferenceError("provider rejected the request", permanent=True)
-            return InferenceResponse(text='{"topic":"billing","queue":"subscriptions"}', tool_calls=[],
-                                     latency_ms=10, token_count=10, cost=0.01)
+            return InferenceResponse(
+                text='{"topic":"billing","queue":"subscriptions"}',
+                tool_calls=[],
+                latency_ms=10,
+                token_count=10,
+                cost=0.01,
+            )
 
     expected = '{"topic":"billing","queue":"subscriptions"}'
     cases = [
@@ -101,45 +106,95 @@ async def test_routing_summary_keeps_failed_calls_in_the_denominator() -> None:
         for case_id in ("routed", "failed-call")
     ]
     payload = _runtime_payload(
-        dataset={"samples": cases}, model_ids=["model_a"],
-        eval_config={"metrics": ["routing_ticket_pass", "routing_queue_match", "routing_valid_output"]},
+        dataset={"samples": cases},
+        model_ids=["model_a"],
+        eval_config={
+            "metrics": ["routing_ticket_pass", "routing_queue_match", "routing_valid_output"]
+        },
     )
     registry = JobRegistry()
-    entry = registry.register(run_id=payload.run_id, status="queued", started_at=datetime.now(UTC), scenario_name="runtime")
-    stored = await BenchmarkRuntime(payload=payload, registry=registry, abort_event=entry.abort_event,
-                                     max_concurrent_records=2, inference=RoutingInference()).run()
+    entry = registry.register(
+        run_id=payload.run_id,
+        status="queued",
+        started_at=datetime.now(UTC),
+        scenario_name="runtime",
+    )
+    stored = await BenchmarkRuntime(
+        payload=payload,
+        registry=registry,
+        abort_event=entry.abort_event,
+        max_concurrent_records=2,
+        inference=RoutingInference(),
+    ).run()
     assert stored is not None
     assert len(stored.results) == 1
     assert stored.summary["model_results"][0].scores == {
-        "routing_ticket_pass": 0.5, "routing_queue_match": 0.5, "routing_valid_output": 1.0,
+        "routing_ticket_pass": 0.5,
+        "routing_queue_match": 0.5,
+        "routing_valid_output": 1.0,
     }
 
 
 @pytest.mark.asyncio
-async def test_results_keep_the_served_host_and_real_cost_and_models_carry_the_hosting_list() -> None:
+async def test_results_keep_the_served_host_and_real_cost_and_models_carry_the_hosting_list() -> (
+    None
+):
     seen_hosts: list[list[str] | None] = []
 
     class HostedInference:
         async def infer(self, *, record, model, run_index):
             del record, run_index
             seen_hosts.append(model.hosting_only)
-            return InferenceResponse(text="answer one", tool_calls=[], latency_ms=5, token_count=4, cost=0.0003,
-                                     cost_from_provider=True, provider="Amazon Bedrock", generation_id="gen-1",
-                                     served_model="acme/alpha")
+            return InferenceResponse(
+                text="answer one",
+                tool_calls=[],
+                latency_ms=5,
+                token_count=4,
+                cost=0.0003,
+                cost_from_provider=True,
+                provider="Amazon Bedrock",
+                generation_id="gen-1",
+                served_model="acme/alpha",
+            )
 
     payload = _runtime_payload(
         model_ids=["model_a"],
-        models=[{"model_id": "model_a", "display_name": "Model A", "provider_id": "openai", "hosting_only": ["amazon-bedrock"]}],
+        models=[
+            {
+                "model_id": "model_a",
+                "display_name": "Model A",
+                "provider_id": "openai",
+                "hosting_only": ["amazon-bedrock"],
+            }
+        ],
     )
     registry = JobRegistry()
-    entry = registry.register(run_id=payload.run_id, status="queued", started_at=datetime.now(UTC), scenario_name="runtime")
-    stored = await BenchmarkRuntime(payload=payload, registry=registry, abort_event=entry.abort_event,
-                                     max_concurrent_records=2, inference=HostedInference()).run()
+    entry = registry.register(
+        run_id=payload.run_id,
+        status="queued",
+        started_at=datetime.now(UTC),
+        scenario_name="runtime",
+    )
+    stored = await BenchmarkRuntime(
+        payload=payload,
+        registry=registry,
+        abort_event=entry.abort_event,
+        max_concurrent_records=2,
+        inference=HostedInference(),
+    ).run()
     assert stored is not None
     assert seen_hosts == [["amazon-bedrock"], ["amazon-bedrock"]]
     meta = stored.results[0].metadata
-    assert (meta["provider"], meta["provider_cost_usd"], meta["generation_id"], meta["served_model"]) == (
-        "Amazon Bedrock", 0.0003, "gen-1", "acme/alpha",
+    assert (
+        meta["provider"],
+        meta["provider_cost_usd"],
+        meta["generation_id"],
+        meta["served_model"],
+    ) == (
+        "Amazon Bedrock",
+        0.0003,
+        "gen-1",
+        "acme/alpha",
     )
 
 
@@ -221,9 +276,7 @@ async def test_runtime_cancel_stops_before_completion() -> None:
     registry = JobRegistry()
     payload = _runtime_payload(
         run_id="run_runtime_cancel",
-        dataset={
-            "samples": [_case(f"case-{i}", f"Q{i}", f"A{i}") for i in range(20)]
-        },
+        dataset={"samples": [_case(f"case-{i}", f"Q{i}", f"A{i}") for i in range(20)]},
     )
     entry = registry.register(
         run_id=payload.run_id,
@@ -397,9 +450,13 @@ async def test_agent_tool_loop_accepts_flexible_trajectory_and_emits_trace_event
     assert stored is not None
     assert stored.results[0].scores["task_success_rate"] == 1.0
     event_types = [event.event_type for event in registry.get(payload.run_id).trace_events]
-    assert {"inference_request", "inference_response", "tool_call", "tool_result", "state_update"} <= set(
-        event_types
-    )
+    assert {
+        "inference_request",
+        "inference_response",
+        "tool_call",
+        "tool_result",
+        "state_update",
+    } <= set(event_types)
 
 
 def test_runtime_messages_pass_retrieved_chunks_not_reference_context() -> None:
@@ -474,9 +531,16 @@ class _CapturingInference:
 async def test_runtime_sends_case_images_once_per_file() -> None:
     registry = JobRegistry()
     case = _case("receipt-1", "What is the total?", "$12.50")
-    case["files"] = [{"fileId": "f1", "name": "r.png", "mimeType": "image/png", "url": "http://cp/api/files/t"}]
+    case["files"] = [
+        {"fileId": "f1", "name": "r.png", "mimeType": "image/png", "url": "http://cp/api/files/t"}
+    ]
     payload = _runtime_payload(run_id="run_case_files", dataset={"samples": [case]})
-    entry = registry.register(run_id=payload.run_id, status="queued", started_at=datetime.now(UTC), scenario_name="runtime")
+    entry = registry.register(
+        run_id=payload.run_id,
+        status="queued",
+        started_at=datetime.now(UTC),
+        scenario_name="runtime",
+    )
     fetched: list[str] = []
 
     async def fetch(url: str) -> tuple[int, bytes]:
@@ -485,7 +549,11 @@ async def test_runtime_sends_case_images_once_per_file() -> None:
 
     inference = _CapturingInference()
     runtime = BenchmarkRuntime(
-        payload=payload, registry=registry, abort_event=entry.abort_event, inference=inference, file_fetch=fetch
+        payload=payload,
+        registry=registry,
+        abort_event=entry.abort_event,
+        inference=inference,
+        file_fetch=fetch,
     )
     stored = await runtime.run()
     assert stored is not None

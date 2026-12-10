@@ -110,7 +110,9 @@ def _synthesis_detail(entry: SynthesisJobEntry) -> dict[str, Any]:
         redact_secrets(entry.request.model_dump(mode="json")) if entry.request else None
     )
     if entry.draft_samples:
-        detail["draft_samples_preview"] = [sample.model_dump() for sample in entry.draft_samples[:5]]
+        detail["draft_samples_preview"] = [
+            sample.model_dump() for sample in entry.draft_samples[:5]
+        ]
         detail["draft_samples_total"] = len(entry.draft_samples)
     return detail
 

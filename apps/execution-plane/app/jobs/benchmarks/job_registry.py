@@ -9,8 +9,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-import structlog
-
 from app.callbacks.control_plane_client import ControlPlaneClient
 from app.contracts.schemas import EvalSubmitPayload, ExecutionStatus, StoredJobResults
 from app.jobs.benchmarks.trace_recorder import TraceEvent

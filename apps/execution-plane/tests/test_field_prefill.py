@@ -17,7 +17,10 @@ from app.jobs.synthesis.synthesis_live_runner import run_live_synthesis
 from app.providers.inference_client import InferenceResponse
 from tests.conftest import AUTH_HEADERS
 
-FIELDS = [ExtractionField(name="total", type="money"), ExtractionField(name="line_items", type="list")]
+FIELDS = [
+    ExtractionField(name="total", type="money"),
+    ExtractionField(name="line_items", type="list"),
+]
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
 
 
@@ -28,14 +31,23 @@ def _payload(job_id: str, documents: int = 2) -> dict:
         "mode": "from_images",
         "provider": "deepeval",
         "documents": [
-            {"document_id": f"f{i}", "original_name": f"r{i}.png", "mime_type": "image/png", "download_url": f"https://files.example/{i}"}
+            {
+                "document_id": f"f{i}",
+                "original_name": f"r{i}.png",
+                "mime_type": "image/png",
+                "download_url": f"https://files.example/{i}",
+            }
             for i in range(documents)
         ],
         "options": {
             "field_schema": [field.model_dump() for field in FIELDS],
             "extraction_prompt": "Extract the total and line items from this receipt.",
         },
-        "model": {"inference_id": "openai/gpt-4o-mini", "api_key": "sk-test", "adapter": "openrouter"},
+        "model": {
+            "inference_id": "openai/gpt-4o-mini",
+            "api_key": "sk-test",
+            "adapter": "openrouter",
+        },
     }
 
 
@@ -64,12 +76,21 @@ def test_mock_fields_are_stable_and_typed() -> None:
 @pytest.mark.asyncio
 async def test_live_prefill_sends_each_image_and_keeps_unreadable_cases() -> None:
     calls: list[dict] = []
-    replies = iter(['{"total": "$12.50", "line_items": [{"name": "Latte", "price": "5.50"}]}', "garbled", "garbled", "garbled"])
+    replies = iter(
+        [
+            '{"total": "$12.50", "line_items": [{"name": "Latte", "price": "5.50"}]}',
+            "garbled",
+            "garbled",
+            "garbled",
+        ]
+    )
 
     class _Chat:
         async def complete(self, **kwargs):  # type: ignore[no-untyped-def]
             calls.append(kwargs)
-            return InferenceResponse(text=next(replies), tool_calls=[], latency_ms=1, token_count=4, cost=0.0)
+            return InferenceResponse(
+                text=next(replies), tool_calls=[], latency_ms=1, token_count=4, cost=0.0
+            )
 
     fetched: list[str] = []
 
@@ -79,7 +100,13 @@ async def test_live_prefill_sends_each_image_and_keeps_unreadable_cases() -> Non
 
     payload = GoldenSynthesisRequest.model_validate(_payload("syn_img"))
     registry = SynthesisJobRegistry(None)
-    registry.register(job_id="syn_img", status="queued", started_at=datetime.now(UTC), request=payload, scenario_name="live")
+    registry.register(
+        job_id="syn_img",
+        status="queued",
+        started_at=datetime.now(UTC),
+        request=payload,
+        scenario_name="live",
+    )
     await run_live_synthesis(
         payload=payload,
         registry=registry,
@@ -93,7 +120,10 @@ async def test_live_prefill_sends_each_image_and_keeps_unreadable_cases() -> Non
     assert entry is not None and entry.status == "ready_for_review"
     drafts = entry.draft_samples or []
     assert [d.document_id for d in drafts] == ["f0", "f1"]
-    assert drafts[0].extracted_fields == {"total": "$12.50", "line_items": [{"name": "Latte", "price": "5.50"}]}
+    assert drafts[0].extracted_fields == {
+        "total": "$12.50",
+        "line_items": [{"name": "Latte", "price": "5.50"}],
+    }
     # Three unreadable replies: the case is kept with empty fields for the person labelling it.
     assert drafts[1].extracted_fields == {}
     assert drafts[0].input == "Extract the total and line items from this receipt."

@@ -41,7 +41,9 @@ def file_part(file: CaseFileRef, data_url: str) -> dict[str, Any]:
     return {"type": "file", "file": {"filename": file.name, "file_data": data_url}}
 
 
-def attach_parts(messages: list[RuntimeMessage], parts: list[dict[str, Any]]) -> list[RuntimeMessage]:
+def attach_parts(
+    messages: list[RuntimeMessage], parts: list[dict[str, Any]]
+) -> list[RuntimeMessage]:
     """Add the files to the case's user message (the last one), after its text."""
     if not parts:
         return messages
@@ -49,7 +51,9 @@ def attach_parts(messages: list[RuntimeMessage], parts: list[dict[str, Any]]) ->
         message = messages[index]
         if message.role == "user":
             text = message.content if isinstance(message.content, str) else ""
-            content: list[dict[str, Any]] = ([{"type": "text", "text": text}] if text else []) + parts
+            content: list[dict[str, Any]] = (
+                [{"type": "text", "text": text}] if text else []
+            ) + parts
             return [*messages[:index], replace(message, content=content), *messages[index + 1 :]]
     return [*messages, RuntimeMessage(role="user", content=parts)]
 
@@ -73,9 +77,15 @@ class CaseFileCache:
         except httpx.HTTPError as err:
             raise InferenceError(f"could not download {file.name}: {err}", permanent=False) from err
         if status >= 400:
-            raise InferenceError(f"could not download {file.name} ({status})", permanent=400 <= status < 500, status=status)
+            raise InferenceError(
+                f"could not download {file.name} ({status})",
+                permanent=400 <= status < 500,
+                status=status,
+            )
         if len(body) > MAX_FILE_BYTES:
-            raise InferenceError(f"{file.name} is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB", permanent=True)
+            raise InferenceError(
+                f"{file.name} is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB", permanent=True
+            )
         return f"data:{file.mime_type};base64,{base64.b64encode(body).decode('ascii')}"
 
     async def parts_for(self, files: list[CaseFileRef]) -> list[dict[str, Any]]:

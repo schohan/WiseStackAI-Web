@@ -144,7 +144,9 @@ class GoldenDraftSample(BaseModel):
     expected_output: str
     context: list[str] | None = None
     source_file: str | None = None
-    question_type: Literal["lookup", "multi_hop", "numeric", "conflict", "unanswerable"] | None = None
+    question_type: Literal["lookup", "multi_hop", "numeric", "conflict", "unanswerable"] | None = (
+        None
+    )
     answerable: bool | None = None
     answer_chunks: list[int] | None = None
     document_id: str | None = None

@@ -14,7 +14,7 @@ import {
 } from "../source-management/provider-connection.schema";
 import { ProviderConnectionService } from "../source-management/provider-connection.service";
 import { resolveInferenceCredentials } from "../source-management/resolve-credentials";
-import { connectTestConfigDatabase } from "../../../../../test/helpers/test-config";
+import { setupTestDb, teardownTestDb } from "../../../../../test/helpers/mongodb";
 import { RegistryRefreshJobRepository } from "./registry-refresh-job.repository";
 import { REGISTRY_REFRESH_OUTCOMES_COLLECTION } from "./registry-refresh-outcome.schema";
 import {
@@ -29,7 +29,6 @@ const ENV_OPENROUTER_MODELS = "https://env-catalog.example.test/api/v1/models";
 const ENV_AA_MODELS = "https://env-aa.example.test/models";
 
 let db: Db;
-let closeDb: () => Promise<void>;
 const actorId = new ObjectId();
 const ctx = { headers: new Headers(), actorId };
 
@@ -55,19 +54,13 @@ function isOpenRouterModelsList(url: string): boolean {
 }
 
 beforeAll(async () => {
-  const connected = await connectTestConfigDatabase();
-  db = connected.db;
-  closeDb = connected.close;
-  expect(connected.name).toBe("wisestackai-test");
-  expect(connected.configPath.endsWith(".env.test") || connected.configPath.endsWith(".env.e2e")).toBe(
-    true,
-  );
+  db = await setupTestDb();
   process.env.PROVIDER_CREDENTIALS_KEY = randomBytes(32).toString("base64");
 });
 
 afterAll(async () => {
   restoreEnv("PROVIDER_CREDENTIALS_KEY", originalEnv.key);
-  await closeDb?.();
+  await teardownTestDb();
 });
 
 beforeEach(() => {

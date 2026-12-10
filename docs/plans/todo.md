@@ -1,3 +1,14 @@
+# Green CI on main (2026-12-10)
+
+All three CI jobs failed on main (f43c3c2 and the two commits before it).
+
+- [x] **python**: `pip install` takes the newest Ruff and Black. Ruff 0.17's default rules flagged 21 errors (import sorting, an unused import, `asyncio.TimeoutError`). Fixed with `ruff --fix`. Of the 4 left by hand: one implicit string concatenation in a list is now parenthesized, and three `TRY004` (raise `TypeError` for a wrong type) are kept as `ValueError` with `# noqa`, because they report bad model output and their callers catch `ValueError`. Black, hidden behind Ruff until now, wanted 53 files reformatted; applied.
+- [x] **Browser smoke**: `ubuntu-latest` moved to 26.04, where Playwright 1.58 cannot install Chromium. The smoke job is pinned to `ubuntu-24.04`.
+- [x] **Unit tests**: `registry-refresh-credentials.test.ts` connected to a real MongoDB through `.env.e2e`. It now uses the in-memory helper like the other DB tests, and the helper it used (`test/helpers/test-config.ts`, no other callers) is deleted.
+- [x] **Unit tests**: `runbook-paths.test.ts` failed on `apps/control-plane/.env` and `apps/execution-plane/.env`, which are git-ignored. The test now skips paths `git check-ignore` reports; the runbook README says so.
+
+Review: locally, Ruff and Black pass, pytest 233 passed; `astro check`, build, 1420 unit tests, contract checksums and mock isolation pass. The smoke job's runner change can only be proven in GitHub Actions.
+
 # New org and new user readiness: drafting, dataset limits, credits (2026-12-09)
 
 Status: A–C implemented and checked in the browser, not committed. See the review at the end of this section.
