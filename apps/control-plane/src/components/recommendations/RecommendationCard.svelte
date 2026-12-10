@@ -217,7 +217,7 @@
 				Selected
 			</button>
 		{:else}
-			<button
+			<button aria-busy={selecting}
 				class="btn btn--primary w-full"
 				disabled={selecting}
 				onclick={() => onSelect(recommendation.tier)}

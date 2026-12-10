@@ -824,7 +824,7 @@
 
 {#snippet benchmarkAction()}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-		<button type="button" class="btn btn--secondary btn--sm" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
+		<button aria-busy={creatingBenchmark} type="button" class="btn btn--secondary btn--sm" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
 			{creatingBenchmark ? "Creating draft…" : "Create benchmark"}
 		</button>
 		<p class="text-sm text-slate-600 dark:text-slate-400">Test this prompt and these models with a labeled dataset.</p>
@@ -1102,7 +1102,7 @@
 									{/if}
 								</p>
 							{/if}
-							<button
+							<button aria-busy={busy}
 								type="button"
 								class="btn btn--primary text-sm w-full"
 								onclick={onRerun}
@@ -1154,7 +1154,7 @@
 						{#if error}<p role="alert" class="text-sm text-red-600">{error}</p>{/if}
 						<div class="flex justify-end gap-2">
 							<button type="button" class="btn" onclick={() => bestMatchDialog?.close()}>Cancel</button>
-						<button type="submit" class="btn btn--primary" disabled={!bestMatchChoice || winnerBusy}>{winnerBusy ? "Saving…" : "Save preference"}</button>
+						<button aria-busy={winnerBusy} type="submit" class="btn btn--primary" disabled={!bestMatchChoice || winnerBusy}>{winnerBusy ? "Saving…" : "Save preference"}</button>
 						</div>
 					</form>
 				</dialog>
@@ -1174,7 +1174,7 @@
 						{#if error}<p role="alert" class="text-sm text-red-600">{error}</p>{/if}
 						<div class="flex justify-end gap-2">
 							<button type="button" class="btn" onclick={() => collectionDialog?.close()}>Close</button>
-							<button type="submit" class="btn btn--primary" disabled={collectionBusy || (!collectionId && !newCollectionName.trim())}>
+							<button aria-busy={collectionBusy} type="submit" class="btn btn--primary" disabled={collectionBusy || (!collectionId && !newCollectionName.trim())}>
 								{collectionBusy ? "Adding…" : "Add to collection"}
 							</button>
 						</div>

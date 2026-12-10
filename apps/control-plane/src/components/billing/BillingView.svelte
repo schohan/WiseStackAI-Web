@@ -196,7 +196,7 @@
 			{#if setupError}
 				<p class="mt-2 text-sm text-amber-800 dark:text-amber-200">{setupError}</p>
 			{/if}
-			<button
+			<button aria-busy={settingUp}
 				type="button"
 				class="btn--secondary mt-3"
 				disabled={settingUp}
@@ -302,7 +302,7 @@
 						<p class="text-sm text-slate-600 dark:text-slate-400">{autoTopOffMessage}</p>
 					{/if}
 
-					<button
+					<button aria-busy={savingAutoTopOff}
 						type="button"
 						class="btn--secondary"
 						disabled={savingAutoTopOff}

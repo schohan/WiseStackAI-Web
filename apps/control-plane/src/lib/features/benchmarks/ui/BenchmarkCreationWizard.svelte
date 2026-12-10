@@ -1283,7 +1283,7 @@
 				Back
 			</button>
 			{#if canDiscardDraft}
-				<button type="button" class="link text-sm text-slate-500 dark:text-slate-400" disabled={wizardBusy} onclick={discardDraft}>
+				<button aria-busy={discarding} type="button" class="link text-sm text-slate-500 dark:text-slate-400" disabled={wizardBusy} onclick={discardDraft}>
 					{discarding ? "Discarding…" : "Discard draft"}
 				</button>
 			{/if}
@@ -1336,7 +1336,7 @@
 					{/if}
 				</div>
 			{:else if currentStep === "run"}
-				<button
+				<button aria-busy={submitting}
 					type="button"
 					class="btn btn--primary"
 					disabled={wizardBusy || !modelsLoaded || !hasReadyDataset || selectedMetrics.length === 0 || modelsWithoutImages.length > 0}

@@ -190,7 +190,7 @@
 						<p class="text-sm text-danger">{editError}</p>
 					{/if}
 					<div class="flex gap-2">
-						<button class="btn btn--primary text-sm" onclick={saveEdit} disabled={editSaving || !editName.trim()}>
+						<button aria-busy={editSaving} class="btn btn--primary text-sm" onclick={saveEdit} disabled={editSaving || !editName.trim()}>
 							{editSaving ? "Saving..." : "Save"}
 						</button>
 						<button class="btn btn--secondary text-sm" onclick={cancelEdit} disabled={editSaving}>

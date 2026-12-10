@@ -968,7 +968,7 @@
 				{/if}
 				{#if canRerun}
 					<div class="mt-4">
-						<button
+						<button aria-busy={rerunBusy}
 							type="button"
 							class="btn btn--primary text-sm"
 							disabled={rerunBusy}
@@ -1008,7 +1008,7 @@
 					This run used dataset version {benchmark.datasetVersion}. Link that version as the
 					canonical dataset so drift re-benchmark can use it automatically.
 				</p>
-				<button
+				<button aria-busy={canonicalLinkBusy}
 					type="button"
 					class="btn btn--secondary text-sm"
 					disabled={canonicalLinkBusy}
@@ -1392,7 +1392,7 @@
 									collectionError = null;
 								}}
 							/>
-							<button
+							<button aria-busy={collectionBusy}
 								type="submit"
 								class="btn text-sm"
 								disabled={collectionBusy || (!collectionId && !newCollectionName.trim())}

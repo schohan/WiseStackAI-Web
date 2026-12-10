@@ -111,7 +111,7 @@
 						{/each}
 					</select>
 				</div>
-				<button type="button" class="btn btn--secondary text-sm" disabled={busy || !choice} onclick={transfer}>
+				<button aria-busy={busy} type="button" class="btn btn--secondary text-sm" disabled={busy || !choice} onclick={transfer}>
 					{busy ? "Transferring…" : "Transfer ownership"}
 				</button>
 			</div>

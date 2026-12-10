@@ -366,7 +366,7 @@
 				{/if}
 				{#if benchmark.definitionId}
 					<div class="mt-4">
-						<button
+						<button aria-busy={rerunBusy}
 							type="button"
 							class="btn btn--primary text-sm"
 							disabled={rerunBusy}

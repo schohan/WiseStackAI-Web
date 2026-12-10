@@ -151,7 +151,7 @@
 					placeholder="US, EU, ..."
 				/>
 			</label>
-			<button
+			<button aria-busy={saving}
 				type="button"
 				class="btn btn--secondary text-xs"
 				disabled={saving}
@@ -182,7 +182,7 @@
 				<span class="text-slate-500">Data processing locations</span>
 				<input type="text" class="input mt-1 w-full text-sm" bind:value={locationsText} />
 			</label>
-			<button
+			<button aria-busy={saving}
 				type="button"
 				class="btn btn--secondary text-xs"
 				disabled={saving}

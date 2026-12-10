@@ -293,7 +293,7 @@
 							</label>
 						</div>
 						<p class="text-xs text-slate-500">Selections that exceed a limit show a warning and require an audited override reason.</p>
-						<button class="btn btn--primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save guardrail"}</button>
+						<button aria-busy={saving} class="btn btn--primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save guardrail"}</button>
 					</form>
 				{/if}
 			</div>

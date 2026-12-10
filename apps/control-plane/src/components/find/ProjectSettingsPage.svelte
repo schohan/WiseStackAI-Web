@@ -218,7 +218,7 @@
 					{/if}
 					{#if canManage}
 						<div class="flex justify-end">
-							<button
+							<button aria-busy={savingDetails}
 								type="submit"
 								class="btn btn--primary text-sm"
 								disabled={savingDetails || !detailsDirty || !name.trim()}
@@ -267,7 +267,7 @@
 				{#if statusError}
 					<p class="text-sm text-danger mb-3" role="alert">{statusError}</p>
 				{/if}
-				<button
+				<button aria-busy={savingStatus}
 					type="button"
 					class="btn btn--secondary text-sm"
 					disabled={savingStatus}
@@ -304,7 +304,7 @@
 				{#if deleteError}
 					<p class="text-sm text-danger mb-3" role="alert">{deleteError}</p>
 				{/if}
-				<button
+				<button aria-busy={deleting}
 					type="button"
 					class="btn btn--danger text-sm"
 					disabled={!canDelete || deleting}

@@ -163,7 +163,7 @@
 						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.description}</p>
 						<div class="mt-3 flex flex-wrap items-center gap-3">
 							{#if canRun && (item.status === "completed" || item.scenarioId === TICKET_ROUTING_SCENARIO_ID)}
-								<button
+								<button aria-busy={busy === item.key}
 									type="button"
 									class="btn text-xs"
 									disabled={busy === item.key}

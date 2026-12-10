@@ -1696,7 +1696,7 @@
 					Cancel
 				</button>
 				{#if promotePreviews.length > 0 && (promotePreviews.length === 1 ? promotePreviews[0].mode !== "unchanged" : promoteActionableCount > 0)}
-					<button
+					<button aria-busy={promoteSubmitting}
 						type="button"
 						disabled={promoteSubmitting}
 						onclick={confirmPromote}
@@ -1748,7 +1748,7 @@
 				>
 					Cancel
 				</button>
-				<button
+				<button aria-busy={demoteSubmitting}
 					type="button"
 					disabled={demoteSubmitting}
 					onclick={confirmDemote}
@@ -1868,7 +1868,7 @@
 					Cancel
 				</button>
 				{#if bulkPromotePreview && bulkPromoteActionableCount > 0}
-					<button
+					<button aria-busy={bulkPromoteSubmitting}
 						type="button"
 						disabled={bulkPromoteSubmitting}
 						onclick={confirmBulkPromote}

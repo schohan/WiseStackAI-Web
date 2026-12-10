@@ -262,7 +262,7 @@
 		</ol>
 
 		<div class="flex flex-wrap items-center gap-2" aria-live="polite">
-			<button type="button" class="btn btn--secondary text-sm" disabled={drafting || saving || cannotAfford || samples.length >= MAX_CASES} onclick={draftCases}>
+			<button aria-busy={drafting} type="button" class="btn btn--secondary text-sm" disabled={drafting || saving || cannotAfford || samples.length >= MAX_CASES} onclick={draftCases}>
 				{drafting ? "Drafting cases…" : draftedCount > 0 || draftError ? `Draft ${DRAFT_COUNT} more` : `Draft ${DRAFT_COUNT} cases`}
 			</button>
 			<button type="button" class="btn btn--ghost text-sm" disabled={saving || samples.length >= MAX_CASES} onclick={addCase}>Add a case</button>
@@ -311,7 +311,7 @@
 	<div class="flex flex-wrap items-center justify-end gap-3">
 		{#if blocker}<p class="mr-auto text-sm text-slate-600 dark:text-slate-300" role="status">{blocker}</p>{/if}
 		<button type="button" class="btn btn--secondary" disabled={saving} onclick={oncancel}>Cancel</button>
-		<button type="button" class="btn btn--primary" disabled={saving || drafting} onclick={save}>
+		<button aria-busy={saving} type="button" class="btn btn--primary" disabled={saving || drafting} onclick={save}>
 			{saving ? "Saving…" : samples.length === 1 ? "Save 1 case and use it" : `Save ${samples.length} cases and use them`}
 		</button>
 	</div>

@@ -27,7 +27,7 @@
 </script>
 
 <div class="min-w-0">
-	<button type="button" class="btn {runId ? 'btn--ghost -ml-2 px-2 sm:ml-0 sm:px-4' : 'btn--secondary'} text-sm" disabled={copying} onclick={copy}>
+	<button aria-busy={copying} type="button" class="btn {runId ? 'btn--ghost -ml-2 px-2 sm:ml-0 sm:px-4' : 'btn--secondary'} text-sm" disabled={copying} onclick={copy}>
 		{copying ? "Creating draft…" : "Copy to new benchmark"}
 	</button>
 	{#if error}<p role="alert" class="mt-1 max-w-xs break-words text-sm text-danger">{error}</p>{/if}

@@ -160,7 +160,7 @@
 			</div>
 		{/if}
 		{#if nextCursor}
-			<button
+			<button aria-busy={loading}
 				type="button"
 				class="btn btn--secondary mt-4"
 				disabled={loading}

@@ -178,7 +178,7 @@
 				</div>
 			</details>
 			<div class="sm:col-span-2 lg:col-span-3 flex items-center gap-3">
-				<button class="btn btn--primary text-sm" type="submit" disabled={saving}>
+				<button aria-busy={saving} class="btn btn--primary text-sm" type="submit" disabled={saving}>
 					{saving ? "Saving…" : "Save planning scenario"}
 				</button>
 				{#if message}<p class="text-sm text-emerald-600">{message}</p>{/if}

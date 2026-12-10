@@ -255,7 +255,7 @@
 			</table>
 		</div>
 		{#if events.length < total}
-			<button
+			<button aria-busy={loadingMore}
 				type="button"
 				class="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline disabled:opacity-50"
 				disabled={loadingMore}

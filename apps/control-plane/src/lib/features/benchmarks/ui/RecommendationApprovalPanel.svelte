@@ -143,7 +143,7 @@
 
 {#snippet withdrawButton()}
 	{#if access.canWithdraw}
-		<button type="button" class="btn btn--ghost text-sm" disabled={busy !== null} onclick={withdraw}>
+		<button aria-busy={busy === "withdraw"} type="button" class="btn btn--ghost text-sm" disabled={busy !== null} onclick={withdraw}>
 			{busy === "withdraw" ? "Withdrawing…" : "Withdraw"}
 		</button>
 	{/if}
@@ -181,13 +181,13 @@
 				<textarea class="form-input mt-1 w-full" rows="2" bind:value={note} disabled={busy !== null}></textarea>
 			</label>
 			<div class="mt-3 flex flex-wrap gap-2">
-				<button type="button" class="btn btn--primary" disabled={busy !== null} onclick={() => review("approve")}>
+				<button aria-busy={busy === "approve"} type="button" class="btn btn--primary" disabled={busy !== null} onclick={() => review("approve")}>
 					{busy === "approve" ? "Approving…" : "Approve"}
 				</button>
-				<button type="button" class="btn btn--secondary" disabled={busy !== null} onclick={() => review("request_changes")}>
+				<button aria-busy={busy === "request_changes"} type="button" class="btn btn--secondary" disabled={busy !== null} onclick={() => review("request_changes")}>
 					{busy === "request_changes" ? "Sending…" : "Request changes"}
 				</button>
-				<button type="button" class="btn btn--secondary" disabled={busy !== null} onclick={() => review("reject")}>
+				<button aria-busy={busy === "reject"} type="button" class="btn btn--secondary" disabled={busy !== null} onclick={() => review("reject")}>
 					{busy === "reject" ? "Rejecting…" : "Reject"}
 				</button>
 				{@render withdrawButton()}
@@ -222,7 +222,7 @@
 				<textarea class="form-input mt-1 w-full" rows="3" bind:value={revised} disabled={busy !== null}></textarea>
 			</label>
 			<div class="mt-3 flex flex-wrap gap-2">
-				<button type="button" class="btn btn--primary" disabled={busy !== null} onclick={resubmit}>
+				<button aria-busy={busy === "resubmit"} type="button" class="btn btn--primary" disabled={busy !== null} onclick={resubmit}>
 					{busy === "resubmit" ? "Resubmitting…" : "Resubmit for approval"}
 				</button>
 				{@render withdrawButton()}

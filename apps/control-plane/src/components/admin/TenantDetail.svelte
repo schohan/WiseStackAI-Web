@@ -622,7 +622,7 @@
 				</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
-				<button
+				<button aria-busy={assumeLoading}
 					type="button"
 					disabled={assumeLoading}
 					onclick={assumeOrg}
@@ -822,7 +822,7 @@
 								<p class="text-amber-800 dark:text-amber-200">
 									No billing account yet. Plan changes and credits stay blocked until one exists for the {labelize(org.plan)} plan.
 								</p>
-								<button
+								<button aria-busy={actionLoading}
 									type="button"
 									class="btn btn--primary"
 									disabled={actionLoading}
@@ -933,7 +933,7 @@
 						<p class="mt-1 text-sm text-amber-800 dark:text-amber-200">
 							Create one from the current {labelize(org.plan)} plan so credits, limits, and purchase history can be managed.
 						</p>
-						<button
+						<button aria-busy={actionLoading}
 							type="button"
 							disabled={actionLoading}
 							onclick={createBillingAccount}
@@ -1204,7 +1204,7 @@
 										{/each}
 									</div>
 									<div class="flex gap-2">
-										<button type="button" disabled={opsSaving} onclick={saveOperational} class="btn btn--primary">
+										<button aria-busy={opsSaving} type="button" disabled={opsSaving} onclick={saveOperational} class="btn btn--primary">
 											{opsSaving ? "Saving…" : "Save changes"}
 										</button>
 										<button
@@ -1297,7 +1297,7 @@
 					</div>
 					<div class="modal-footer">
 						<button type="button" disabled={actionLoading} onclick={closeEdit} class="btn btn--secondary">Cancel</button>
-						<button type="button" disabled={actionLoading} onclick={saveEdit} class="btn btn--primary">
+						<button aria-busy={actionLoading} type="button" disabled={actionLoading} onclick={saveEdit} class="btn btn--primary">
 							{actionLoading ? "Saving…" : "Save"}
 						</button>
 					</div>
@@ -1374,7 +1374,7 @@
 						<button type="button" disabled={creditsSubmitting} onclick={() => (addCreditsOpen = false)} class="btn btn--secondary">
 							Cancel
 						</button>
-						<button type="button" disabled={creditsSubmitting} onclick={submitAddCredits} class="btn btn--primary">
+						<button aria-busy={creditsSubmitting} type="button" disabled={creditsSubmitting} onclick={submitAddCredits} class="btn btn--primary">
 							{creditsSubmitting ? "Adding…" : "Add credits"}
 						</button>
 					</div>

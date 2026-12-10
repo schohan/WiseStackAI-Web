@@ -513,7 +513,7 @@
 			{#if formError}
 				<p role="alert" class="text-sm text-red-700 dark:text-red-300">{formError}</p>
 			{/if}
-			<button type="submit" class="btn btn--primary btn--sm" disabled={saving}>
+			<button aria-busy={saving} type="submit" class="btn btn--primary btn--sm" disabled={saving}>
 				{saving ? "Saving…" : editing ? "Save changes" : "Save inactive"}
 			</button>
 		</form>
@@ -594,7 +594,7 @@
 											{#if result}
 												<button type="button" class="link font-medium" disabled={busySource !== null} onclick={() => (activateId = row.id)}>Activate</button>
 											{:else}
-												<button type="button" class="link font-medium" disabled={busySource !== null} onclick={() => testConnection(row)}>{testingSource === row.id ? "Testing…" : "Test connection"}</button>
+												<button aria-busy={testingSource === row.id} type="button" class="link font-medium" disabled={busySource !== null} onclick={() => testConnection(row)}>{testingSource === row.id ? "Testing…" : "Test connection"}</button>
 											{/if}
 										{:else if syncInProgress(row)}
 											<a class="link font-medium" href={`/app/admin/jobs?runId=${encodeURIComponent(attempt?.jobId ?? "")}`}>View sync</a>
@@ -609,7 +609,7 @@
 											<div class="mt-2 grid justify-items-start gap-2">
 												<button type="button" class="link" onclick={() => populateForm(row)}>Edit</button>
 												{#if hasRefreshKey(row) && (row.status === "active" || result)}
-															<button type="button" class="link" disabled={busySource !== null} onclick={() => testConnection(row)}>{testingSource === row.id ? "Testing…" : "Test connection"}</button>
+															<button aria-busy={testingSource === row.id} type="button" class="link" disabled={busySource !== null} onclick={() => testConnection(row)}>{testingSource === row.id ? "Testing…" : "Test connection"}</button>
 												{/if}
 												{#if row.status === "active" && hasRefreshKey(row) && !syncInProgress(row) && pending > 0 && attempt?.status !== "failed" && attempt?.status !== "cancelled"}
 													<button type="button" class="link" disabled={busySource !== null} onclick={() => syncNow(row)}>Sync catalog</button>

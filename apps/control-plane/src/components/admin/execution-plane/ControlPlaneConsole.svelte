@@ -197,7 +197,7 @@
             <label>File<input class="block" type="file" bind:files={file} /></label>
           {/if}
         {/if}
-        <button type="submit" class="btn btn--primary justify-self-start" disabled={sending}>
+        <button aria-busy={sending} type="submit" class="btn btn--primary justify-self-start" disabled={sending}>
           {sending ? "Sending…" : "Send request"}
         </button>
       </form>

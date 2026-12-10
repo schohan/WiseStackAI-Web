@@ -239,7 +239,7 @@
 										};
 									}}
 								/>
-								<button type="submit" class="btn btn--secondary" disabled={searchingKey === feature.key}>
+								<button aria-busy={searchingKey === feature.key} type="submit" class="btn btn--secondary" disabled={searchingKey === feature.key}>
 									{searchingKey === feature.key ? "Searching…" : "Search"}
 								</button>
 							</form>
@@ -269,7 +269,7 @@
 					{/if}
 
 					<div class="mt-4">
-						<button
+						<button aria-busy={savingKey === feature.key}
 							type="button"
 							class="btn btn--primary"
 							disabled={savingKey === feature.key}

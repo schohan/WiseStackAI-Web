@@ -131,7 +131,7 @@
 			</select>
 		</div>
 		<div class="flex flex-wrap gap-2 shrink-0">
-			<button
+			<button aria-busy={loadingModels}
 				type="button"
 				class="btn btn--secondary text-sm"
 				disabled={!pickerCollectionId || loadingModels}

@@ -236,7 +236,7 @@
 					Cancel
 				</button>
 				{#if activeTeamId && mode === "pick" && collections.length > 0}
-					<button
+					<button aria-busy={saving}
 						type="button"
 						class="btn btn--primary"
 						disabled={!selectedCollectionId || saving}
@@ -245,7 +245,7 @@
 						{saving ? "Saving…" : "Add to collection"}
 					</button>
 				{:else if activeTeamId && mode === "create"}
-					<button
+					<button aria-busy={saving}
 						type="button"
 						class="btn btn--primary"
 						disabled={!newName.trim() || saving}

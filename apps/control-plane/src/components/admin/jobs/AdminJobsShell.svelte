@@ -540,7 +540,7 @@
 			</label>
 
 			<div class="flex gap-2">
-				<button
+				<button aria-busy={saving}
 					type="submit"
 					disabled={saving || selectedIds.length === 0}
 					class="btn btn--primary btn--sm"

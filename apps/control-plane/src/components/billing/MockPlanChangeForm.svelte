@@ -134,7 +134,7 @@
 					{#if tier.contactSales}
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-3">Contact sales to upgrade.</p>
 					{:else if tier.plan !== currentPlan}
-						<button
+						<button aria-busy={submitting && selectedPlan === tier.plan}
 							type="button"
 							class="btn--secondary text-sm mt-3"
 							disabled={submitting}

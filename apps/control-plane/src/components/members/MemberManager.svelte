@@ -645,7 +645,7 @@
 									{formatDate(invite.expiresAt)}
 								</td>
 								<td class="table-cell text-right whitespace-nowrap">
-									<button
+									<button aria-busy={resendingId === invite._id}
 										class="btn btn--ghost text-sm px-2 py-1"
 										onclick={() => resendInvite(invite)}
 										disabled={actionLoading || resendingId === invite._id}
@@ -734,7 +734,7 @@
 					<button type="button" class="btn btn--secondary" onclick={() => (addToTeamMember = null)} disabled={addToTeamSubmitting}>
 						Cancel
 					</button>
-					<button type="submit" class="btn btn--primary" disabled={addToTeamSubmitting || addToTeamAvailableTeams.length === 0}>
+					<button aria-busy={addToTeamSubmitting} type="submit" class="btn btn--primary" disabled={addToTeamSubmitting || addToTeamAvailableTeams.length === 0}>
 						{#if addToTeamSubmitting}
 							Adding...
 						{:else}
@@ -781,7 +781,7 @@
 				<button class="btn btn--secondary" onclick={() => (confirmRemove = null)} disabled={actionLoading}>
 					Cancel
 				</button>
-				<button class="btn btn--danger" onclick={handleRemoveMember} disabled={actionLoading}>
+				<button aria-busy={actionLoading} class="btn btn--danger" onclick={handleRemoveMember} disabled={actionLoading}>
 					{#if actionLoading}
 						Removing...
 					{:else}
@@ -809,7 +809,7 @@
 				<button class="btn btn--secondary" onclick={() => (confirmRevoke = null)} disabled={actionLoading}>
 					Cancel
 				</button>
-				<button class="btn btn--danger" onclick={handleRevokeInvite} disabled={actionLoading}>
+				<button aria-busy={actionLoading} class="btn btn--danger" onclick={handleRevokeInvite} disabled={actionLoading}>
 					{#if actionLoading}
 						Revoking...
 					{:else}

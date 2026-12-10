@@ -205,7 +205,7 @@
 		{#if notice}<p role="status" class="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>{/if}
 
 		<div class="flex justify-end">
-			<button type="button" class="btn btn--primary" disabled={busy} onclick={saveLimits}>
+			<button aria-busy={busy} type="button" class="btn btn--primary" disabled={busy} onclick={saveLimits}>
 				{busy ? "Saving…" : mode === "onboarding" ? "Use these defaults" : "Save limits"}
 			</button>
 		</div>

@@ -67,7 +67,7 @@
 		<button class="btn btn--secondary" type="button" onclick={() => dialog.close()} disabled={submitting}>
 			Cancel
 		</button>
-		<button
+		<button aria-busy={submitting}
 			class="btn btn--primary"
 			type="button"
 			onclick={handleConfirm}

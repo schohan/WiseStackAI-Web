@@ -168,7 +168,7 @@
 				<input type="file" accept="application/json,.json" class="sr-only" onchange={chooseFile} disabled={pending !== null} />
 			</label>
 			{#if file}<span class="break-all text-sm text-slate-600 dark:text-slate-300">{file.name}</span>{/if}
-			<button class="btn btn--secondary btn--sm" type="button" onclick={previewFile} disabled={!file || pending !== null}>
+			<button aria-busy={pending === "preview"} class="btn btn--secondary btn--sm" type="button" onclick={previewFile} disabled={!file || pending !== null}>
 				{pending === "preview" ? "Checking file…" : "Preview import"}
 			</button>
 		</div>
@@ -204,7 +204,7 @@
 				<p role="status" class="text-sm text-slate-600 dark:text-slate-300">The file has no provider sources.</p>
 			{/if}
 			{#if preview.rows.some((row) => row.action !== "unchanged")}
-				<button class="btn btn--primary btn--sm" type="button" onclick={applySelected} disabled={!selected.length || pending !== null}>
+				<button aria-busy={pending === "apply"} class="btn btn--primary btn--sm" type="button" onclick={applySelected} disabled={!selected.length || pending !== null}>
 					{pending === "apply" ? "Importing…" : `Import selected (${selected.length})`}
 				</button>
 			{/if}

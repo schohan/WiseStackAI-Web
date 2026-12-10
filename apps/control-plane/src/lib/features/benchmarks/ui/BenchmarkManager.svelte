@@ -520,7 +520,7 @@
 				<button class="btn btn--secondary" onclick={() => (confirmCancel = null)} disabled={actionLoading}>
 					Keep Running
 				</button>
-				<button class="btn btn--danger" onclick={handleCancelBenchmark} disabled={actionLoading}>
+				<button aria-busy={actionLoading} class="btn btn--danger" onclick={handleCancelBenchmark} disabled={actionLoading}>
 					{#if actionLoading}
 						Cancelling...
 					{:else}

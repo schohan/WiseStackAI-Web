@@ -265,7 +265,7 @@
 			</p>
 		</div>
 		{#if canShowToggle}
-			<button
+			<button aria-busy={saving}
 				type="button"
 				class="btn text-sm shrink-0 {enabled ? 'btn--secondary' : 'btn--primary'}"
 				aria-pressed={enabled}

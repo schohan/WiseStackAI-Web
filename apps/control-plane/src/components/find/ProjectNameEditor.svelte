@@ -139,7 +139,7 @@
 					></textarea>
 				{/if}
 			</div>
-			<button
+			<button aria-busy={saving}
 				type="button"
 				class="btn btn--primary btn--sm shrink-0"
 				disabled={saving || !draft.trim()}

@@ -111,7 +111,7 @@
 			<p class="text-sm text-green-700 dark:text-green-400" role="status">{success}</p>
 		{/if}
 
-		<button
+		<button aria-busy={loading}
 			type="submit"
 			disabled={loading}
 			class="btn btn--primary"

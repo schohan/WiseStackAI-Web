@@ -154,7 +154,7 @@
 			/>
 		{/if}
 		<div class="flex flex-wrap items-center gap-3">
-			<button type="button" class="btn btn--primary text-sm" disabled={!taskType || !dirty || saving} onclick={save}>
+			<button aria-busy={saving} type="button" class="btn btn--primary text-sm" disabled={!taskType || !dirty || saving} onclick={save}>
 				{saving ? "Saving…" : "Save"}
 			</button>
 			{#if saved}<span role="status" class="text-sm text-emerald-700 dark:text-emerald-300">Saved</span>{/if}

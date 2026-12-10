@@ -300,7 +300,7 @@
 						<button class="btn btn--secondary" onclick={cancelSelection}>
 							Cancel
 						</button>
-						<button
+						<button aria-busy={selecting}
 							class="btn btn--primary"
 							disabled={selecting}
 							onclick={confirmSelection}

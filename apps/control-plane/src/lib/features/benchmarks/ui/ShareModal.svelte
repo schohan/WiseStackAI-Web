@@ -248,7 +248,7 @@
 			>
 				Cancel
 			</button>
-			<button
+			<button aria-busy={submitting}
 				type="button"
 				class="btn btn--primary"
 				onclick={handleShare}

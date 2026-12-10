@@ -95,7 +95,7 @@
 				bind:value={description}
 			></textarea>
 			<div class="flex flex-wrap items-center gap-3">
-				<button type="button" class="btn btn--secondary text-sm" disabled={!canDraft} onclick={draft}>
+				<button aria-busy={drafting} type="button" class="btn btn--secondary text-sm" disabled={!canDraft} onclick={draft}>
 					{drafting ? "Drafting…" : criteria.length > 0 ? "Draft again (replaces the list)" : "Draft criteria"}
 				</button>
 				{#if draftError}<span role="alert" class="text-sm text-danger">{draftError}</span>{/if}

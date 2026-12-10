@@ -648,7 +648,7 @@
 									Continue to models
 								</button>
 							{:else}
-								<button type="submit" class="btn btn--primary text-sm"
+								<button aria-busy={submitting} type="submit" class="btn btn--primary text-sm"
 									disabled={!draftReady || !canRunQuickCompare || !liveAllowed || modelsLoading ||
 										(estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) ||
 										submitting || selectedModelIds.size === 0}>

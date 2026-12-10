@@ -181,7 +181,7 @@
 				Your account has been deleted. You can restore it now to continue using the app with the same account, or sign up again later with a new account.
 			</p>
 			<div class="mt-4 flex flex-wrap items-center gap-3">
-				<button
+				<button aria-busy={restoreLoading}
 					type="button"
 					onclick={handleRestoreAccount}
 					disabled={restoreLoading}

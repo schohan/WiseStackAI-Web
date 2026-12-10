@@ -378,7 +378,7 @@
 																{/each}
 															</select>
 														</div>
-														<button
+														<button aria-busy={addSubmitting}
 															type="submit"
 															class="btn btn--primary text-sm"
 															disabled={addSubmitting || !addUserId || !addRoleId || candidatesLoading}
@@ -471,7 +471,7 @@
 					<button type="button" class="btn btn--secondary" onclick={() => (showCreateModal = false)} disabled={createSubmitting}>
 						Cancel
 					</button>
-					<button type="submit" class="btn btn--primary" disabled={createSubmitting}>
+					<button aria-busy={createSubmitting} type="submit" class="btn btn--primary" disabled={createSubmitting}>
 						{#if createSubmitting}
 							Creating...
 						{:else}

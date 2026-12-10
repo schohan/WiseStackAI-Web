@@ -287,10 +287,10 @@
 				</p>
 			</div>
 			<div class="flex gap-2">
-				<button type="button" class="btn btn--ghost text-sm" disabled={saving || !weightsValid} onclick={() => void saveProfile()}>
+				<button aria-busy={saving} type="button" class="btn btn--ghost text-sm" disabled={saving || !weightsValid} onclick={() => void saveProfile()}>
 					{saving ? "Saving…" : "Save weights"}
 				</button>
-				<button type="button" class="btn btn--primary text-sm" disabled={recomputing} onclick={() => void recompute()}>
+				<button aria-busy={recomputing} type="button" class="btn btn--primary text-sm" disabled={recomputing} onclick={() => void recompute()}>
 					{recomputing ? "Recalculating…" : "Recalculate scores"}
 				</button>
 			</div>

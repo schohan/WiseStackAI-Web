@@ -115,7 +115,7 @@
 		{/if}
 		{#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
 		<div class="flex gap-2">
-			<button
+			<button aria-busy={busy}
 				type="button"
 				class="btn btn--primary text-sm"
 				disabled={busy || (guardrailWarnings !== null && !overrideReason.trim())}

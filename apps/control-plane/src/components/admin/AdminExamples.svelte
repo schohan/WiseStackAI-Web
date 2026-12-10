@@ -105,10 +105,10 @@
 			{#if inFlight}<span class="text-sky-700 dark:text-sky-300"> Runs in progress.</span>{/if}
 		</p>
 		<div class="flex flex-wrap gap-2">
-			<button type="button" class="btn btn--primary text-sm" disabled={busy !== null || inFlight} onclick={() => post("generate", {}, "fill", "Started the missing and failed examples.")}>
+			<button aria-busy={busy === "fill"} type="button" class="btn btn--primary text-sm" disabled={busy !== null || inFlight} onclick={() => post("generate", {}, "fill", "Started the missing and failed examples.")}>
 				{busy === "fill" ? "Starting…" : "Fill missing"}
 			</button>
-			<button type="button" class="btn text-sm" disabled={busy !== null || inFlight} onclick={clearAll}>
+			<button aria-busy={busy === "clear"} type="button" class="btn text-sm" disabled={busy !== null || inFlight} onclick={clearAll}>
 				{busy === "clear" ? "Clearing…" : "Clear all"}
 			</button>
 		</div>
@@ -146,7 +146,7 @@
 						</button>
 						<div class="flex shrink-0 flex-col items-end gap-1.5">
 							<span class="rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide {statusTone[item.status]}">{item.status}</span>
-							<button
+							<button aria-busy={busy === item.key}
 								type="button"
 								class="text-xs font-medium text-brand-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-300"
 								disabled={busy !== null || item.status === "queued" || item.status === "running"}

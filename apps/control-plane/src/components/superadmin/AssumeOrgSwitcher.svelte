@@ -68,7 +68,7 @@
 				<span class="max-w-28 truncate text-amber-800 dark:text-amber-200 sm:max-w-44" title={`Viewing as ${orgName || "—"}`}>
 					<span class="hidden lg:inline">Viewing as: </span>{orgName || "—"}
 				</span>
-				<button
+				<button aria-busy={clearing}
 					type="button"
 					class="rounded px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-200 dark:text-amber-300 dark:hover:bg-amber-900"
 					disabled={clearing}

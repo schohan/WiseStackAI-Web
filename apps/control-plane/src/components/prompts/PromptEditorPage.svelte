@@ -308,7 +308,7 @@
 					{/if}
 					<div class="mt-6 flex flex-wrap gap-2">
 						{#if canCreate}
-							<button
+							<button aria-busy={duplicating}
 								type="button"
 								class="btn btn--primary min-h-11"
 								disabled={duplicating}
@@ -373,7 +373,7 @@
 						</div>
 						<p class="mt-4 text-xs text-slate-500">Everyone who can open this project can use it.</p>
 						<div class="mt-6 flex flex-wrap gap-2">
-							<button type="submit" class="btn btn--primary min-h-11" disabled={!canSave}>
+							<button aria-busy={saving} type="submit" class="btn btn--primary min-h-11" disabled={!canSave}>
 								{saving ? "Saving…" : "Save"}
 							</button>
 							<button type="button" class="btn btn--ghost min-h-11" onclick={() => requestLeave(leaveHref)}>
@@ -389,7 +389,7 @@
 					{/if}
 					{#if mode === "edit"}
 						<div class="mt-8">
-							<button
+							<button aria-busy={deleting}
 								type="button"
 								class="btn btn--ghost min-h-11 px-0 text-danger"
 								disabled={deleting || saving}

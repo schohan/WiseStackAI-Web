@@ -133,7 +133,7 @@
 		</fieldset>
 
 		{#if canManage}
-			<button type="button" class="btn btn--primary mt-4 text-sm" disabled={saving} onclick={save}>
+			<button aria-busy={saving} type="button" class="btn btn--primary mt-4 text-sm" disabled={saving} onclick={save}>
 				{saving ? "Saving…" : "Save approval settings"}
 			</button>
 		{:else}

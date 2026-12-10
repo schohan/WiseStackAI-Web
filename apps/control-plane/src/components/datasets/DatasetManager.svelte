@@ -350,7 +350,7 @@
 				<button class="btn btn--secondary" onclick={() => (confirmDelete = null)} disabled={actionLoading}>
 					Cancel
 				</button>
-				<button class="btn btn--danger" onclick={handleDeleteDataset} disabled={actionLoading}>
+				<button aria-busy={actionLoading} class="btn btn--danger" onclick={handleDeleteDataset} disabled={actionLoading}>
 					{#if actionLoading}
 						Deleting...
 					{:else}

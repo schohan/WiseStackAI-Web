@@ -670,7 +670,7 @@
 			{/if}
 
 			<div class="flex flex-wrap items-center gap-2">
-				<button
+				<button aria-busy={sending && !polling}
 					type="button"
 					class="btn btn--primary btn--sm"
 					disabled={sending || polling}

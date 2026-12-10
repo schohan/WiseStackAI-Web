@@ -276,7 +276,7 @@
 				</div>
 
 				<div class="flex justify-end pt-2">
-					<button
+					<button aria-busy={loading}
 						class="btn btn--primary"
 						disabled={!step1Valid || loading}
 						onclick={submitStep1}
@@ -354,7 +354,7 @@
 					<button class="btn btn--ghost" onclick={() => skipStep()}>
 						Skip
 					</button>
-					<button
+					<button aria-busy={loading}
 						class="btn btn--primary"
 						disabled={!step2Valid || loading}
 						onclick={submitStep2}

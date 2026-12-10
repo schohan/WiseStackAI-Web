@@ -173,7 +173,7 @@
 						{balance.toLocaleString()} credits remaining · {creditCost} per run
 					{/if}
 				</p>
-				<button type="button" class="btn btn--primary text-sm" disabled={!canSubmit} onclick={runPrompt}>
+				<button aria-busy={running} type="button" class="btn btn--primary text-sm" disabled={!canSubmit} onclick={runPrompt}>
 					{running ? "Running…" : "Run prompt"}
 				</button>
 			</div>

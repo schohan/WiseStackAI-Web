@@ -165,10 +165,10 @@
 
 			{#if canAct && isCurrent && scan.status === "findings"}
 				<div class="mt-3 flex flex-wrap gap-2">
-					<button type="button" class="btn btn--primary text-sm" disabled={busy !== null} onclick={() => act("mask")}>
+					<button aria-busy={busy === "mask"} type="button" class="btn btn--primary text-sm" disabled={busy !== null} onclick={() => act("mask")}>
 						{busy === "mask" ? "Masking…" : "Mask personal data"}
 					</button>
-					<button type="button" class="btn btn--secondary text-sm" disabled={busy !== null} onclick={() => act("exclude")}>
+					<button aria-busy={busy === "exclude"} type="button" class="btn btn--secondary text-sm" disabled={busy !== null} onclick={() => act("exclude")}>
 						{busy === "exclude" ? "Removing…" : "Remove affected cases"}
 					</button>
 					<button type="button" class="btn btn--ghost text-sm" disabled={busy !== null} onclick={() => (acknowledging = !acknowledging)}>
@@ -180,7 +180,7 @@
 						Why can this personal data stay? <span class="font-normal text-slate-500">(at least 20 characters, recorded in the audit log)</span>
 						<textarea class="form-input mt-1 w-full" rows="2" bind:value={justification} disabled={busy !== null}></textarea>
 					</label>
-					<button type="button" class="btn btn--secondary mt-2 text-sm" disabled={busy !== null || justification.trim().length < 20} onclick={() => act("acknowledge")}>
+					<button aria-busy={busy === "acknowledge"} type="button" class="btn btn--secondary mt-2 text-sm" disabled={busy !== null || justification.trim().length < 20} onclick={() => act("acknowledge")}>
 						{busy === "acknowledge" ? "Saving…" : "Keep and acknowledge"}
 					</button>
 				{/if}

@@ -239,7 +239,7 @@
 				class="collection-actions fixed m-0 w-52 max-w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-gray-700 dark:bg-gray-900"
 				aria-label="Collection actions"
 			>
-				<button type="button" class="btn btn--ghost w-full justify-start text-sm" popovertarget="collection-actions" popovertargetaction="hide" disabled={sharing} onclick={copyShareLink}>
+				<button aria-busy={sharing} type="button" class="btn btn--ghost w-full justify-start text-sm" popovertarget="collection-actions" popovertargetaction="hide" disabled={sharing} onclick={copyShareLink}>
 					{sharing ? "Copying…" : "Copy share link"}
 				</button>
 				<a class="btn btn--ghost w-full justify-start text-sm" href={collectionExportUrl(orgId, collection._id)}>Export JSON</a>
@@ -292,7 +292,7 @@
 							</p>
 						</div>
 						{#if canUpdate}
-							<button
+							<button aria-busy={removingId === entry.inferenceId}
 								type="button"
 								class="btn btn--ghost shrink-0 text-xs"
 								disabled={removingId !== null}
@@ -375,7 +375,7 @@
 		{/if}
 		{#if canUpdate}
 			<div class="flex justify-end">
-				<button
+				<button aria-busy={savingDetails}
 					type="submit"
 					class="btn btn--primary text-sm"
 					disabled={savingDetails || !detailsDirty || !name.trim()}
@@ -406,7 +406,7 @@
 			{#if deleteError}
 				<p class="mb-3 text-sm text-danger" role="alert">{deleteError}</p>
 			{/if}
-			<button
+			<button aria-busy={deleting}
 				type="button"
 				class="btn btn--danger text-sm"
 				disabled={!canConfirmDelete || deleting}

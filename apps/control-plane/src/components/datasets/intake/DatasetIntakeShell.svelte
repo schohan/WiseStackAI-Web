@@ -544,11 +544,11 @@
 				{synthesisJobId ? "Close" : "Cancel"}
 			</button>
 			{#if mode === "import" && !synthesisJobId}
-				<button class="btn btn--primary" disabled={!canSubmitImport || uploading} onclick={handleImportSubmit}>
+				<button aria-busy={uploading} class="btn btn--primary" disabled={!canSubmitImport || uploading} onclick={handleImportSubmit}>
 					{uploading ? "Saving…" : isNewVersion ? "Upload Version" : "Save Dataset"}
 				</button>
 			{:else if jobStatus === "ready_for_review"}
-				<button class="btn btn--primary" disabled={!canCommitSynthesis || uploading} onclick={handleCommitSynthesis}>
+				<button aria-busy={uploading} class="btn btn--primary" disabled={!canCommitSynthesis || uploading} onclick={handleCommitSynthesis}>
 					{uploading ? "Saving…" : "Save Dataset"}
 				</button>
 			{:else if !showingResumedJob && (jobStatus === "failed" || jobStatus === "cancelled")}
@@ -559,7 +559,7 @@
 					if (mode === "documents") documents = [];
 				}}>New generation</button>
 			{:else if !synthesisJobId}
-				<button
+				<button aria-busy={uploading}
 					class="btn btn--primary"
 					disabled={!canStartSynthesis || uploading}
 					onclick={handleStartSynthesis}

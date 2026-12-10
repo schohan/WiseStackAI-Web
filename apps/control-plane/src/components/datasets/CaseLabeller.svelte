@@ -175,7 +175,7 @@
 				{/each}
 				<p class="text-xs text-slate-500 dark:text-slate-400">Leave a field blank if the document doesn't show it.</p>
 				{#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
-				<button type="submit" class="btn btn--primary" disabled={saving}>
+				<button aria-busy={saving} type="submit" class="btn btn--primary" disabled={saving}>
 					{saving ? "Saving…" : current.reviewed === false ? "Mark reviewed" : "Save changes"}
 				</button>
 				<span class="ml-2 text-xs text-slate-500 dark:text-slate-400">⌘/Ctrl + Enter</span>

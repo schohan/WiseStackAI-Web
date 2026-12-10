@@ -125,7 +125,7 @@
 				{#if dirty}
 					<button type="button" class="btn btn--ghost text-sm" disabled={saving} onclick={() => reset(compliance)}>Cancel</button>
 				{/if}
-				<button type="submit" class="btn btn--primary text-sm" disabled={saving || !dirty}>
+				<button aria-busy={saving} type="submit" class="btn btn--primary text-sm" disabled={saving || !dirty}>
 					{saving ? "Saving…" : "Save requirements"}
 				</button>
 			</div>

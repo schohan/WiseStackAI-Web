@@ -127,7 +127,7 @@
 				<button type="button" class="btn btn--secondary" onclick={onClose} disabled={loading}>
 					Cancel
 				</button>
-				<button type="submit" class="btn btn--primary" disabled={loading}>
+				<button aria-busy={loading} type="submit" class="btn btn--primary" disabled={loading}>
 					{loading ? "Working..." : mode === "set" ? "Set password" : "Send reset link"}
 				</button>
 			</div>

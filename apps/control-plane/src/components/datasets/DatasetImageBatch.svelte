@@ -123,7 +123,7 @@
 		{#if status}<p role="status" class="text-sm text-slate-700 dark:text-slate-200">{status}</p>{/if}
 		{#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
 		<div class="flex gap-2">
-			<button type="button" class="btn btn--primary text-sm" disabled={busy || files.length === 0} onclick={start}>
+			<button aria-busy={busy} type="button" class="btn btn--primary text-sm" disabled={busy || files.length === 0} onclick={start}>
 				{busy ? "Working…" : "Pre-fill and add"}
 			</button>
 			<button type="button" class="btn btn--ghost text-sm" disabled={busy} onclick={() => ((open = false), (files = []), (error = null))}>Cancel</button>

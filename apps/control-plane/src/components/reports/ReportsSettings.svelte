@@ -71,7 +71,7 @@
     {#if canGenerate}
       <div class="mt-4 flex flex-wrap gap-2">
         {#each Object.entries(labels) as [type, label]}
-          <button class="btn btn--secondary text-sm" type="button" disabled={generating !== null} onclick={() => generate(type as ReportRow["type"])}>
+          <button aria-busy={generating === type} class="btn btn--secondary text-sm" type="button" disabled={generating !== null} onclick={() => generate(type as ReportRow["type"])}>
             {generating === type ? "Generating…" : `Generate ${label}`}
           </button>
         {/each}

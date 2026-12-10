@@ -516,7 +516,7 @@
 								</svg>
 							</summary>
 							<div class="absolute right-0 z-20 mt-1 grid w-52 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900">
-								<button type="button" class="btn btn--ghost justify-start px-2 text-left whitespace-nowrap" disabled={actionLoading || copying} onclick={handleCopy}>
+								<button aria-busy={copying} type="button" class="btn btn--ghost justify-start px-2 text-left whitespace-nowrap" disabled={actionLoading || copying} onclick={handleCopy}>
 									{copying ? "Creating draft…" : "Copy to new benchmark"}
 								</button>
 								<button type="button" class="btn btn--ghost justify-start px-2 text-left" disabled={actionLoading || copying} onclick={handleArchive}>
@@ -553,7 +553,7 @@
 			<div class="card-header flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 				<h2 id="benchmark-setup-title" class="text-base font-semibold">Benchmark setup</h2>
 				{#if canStartRun}
-					<button type="button" class="btn btn--secondary" disabled={actionLoading || copying} onclick={handleRerun}>
+					<button aria-busy={actionLoading} type="button" class="btn btn--secondary" disabled={actionLoading || copying} onclick={handleRerun}>
 						{actionLoading ? "Starting…" : runs.length ? "Run again" : "Run benchmark"}
 					</button>
 				{/if}
@@ -602,7 +602,7 @@
 						{#if promptInfo && promptInfo.latest > definition.promptChoice.version}
 							<dd class="mt-0.5 text-slate-600 dark:text-slate-400">
 								v{promptInfo.latest} is available{#if canRun && definition.status !== "archived"} ·
-									<button type="button" class="font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300" disabled={promptUpdating} onclick={useLatestPrompt}>
+									<button aria-busy={promptUpdating} type="button" class="font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300" disabled={promptUpdating} onclick={useLatestPrompt}>
 										{promptUpdating ? "Switching…" : `Use v${promptInfo.latest}`}
 									</button>{/if}
 							</dd>
@@ -617,7 +617,7 @@
 					{#if definition.status === "draft"}
 						<a href={draftHref} class="btn btn--ghost -ml-2 px-2">Edit setup</a>
 					{:else}
-						<button type="button" class="btn btn--ghost -ml-2 px-2" disabled={actionLoading || copying} onclick={handleCopy}>
+						<button aria-busy={copying} type="button" class="btn btn--ghost -ml-2 px-2" disabled={actionLoading || copying} onclick={handleCopy}>
 							{copying ? "Creating draft…" : "Copy and edit"}
 						</button>
 						<p class="text-sm text-slate-600 dark:text-slate-400">Create a draft with these settings.</p>

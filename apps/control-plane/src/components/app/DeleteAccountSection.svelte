@@ -52,7 +52,7 @@
 	{/if}
 	<div class="mt-4 flex flex-wrap items-center gap-3">
 		{#if confirming}
-			<button
+			<button aria-busy={loading}
 				type="button"
 				onclick={handleDelete}
 				disabled={loading}

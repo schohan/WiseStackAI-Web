@@ -66,7 +66,7 @@
 				>
 					Skip benchmark
 				</button>
-				<button
+				<button aria-busy={saving}
 					type="button"
 					class="btn btn--secondary text-sm"
 					disabled={saving || !hasSelection}

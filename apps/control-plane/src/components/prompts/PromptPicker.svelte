@@ -365,7 +365,7 @@
 							>
 								Cancel
 							</button>
-							<button type="submit" class="btn btn--primary min-h-11" disabled={saving || !name.trim() || !body.trim()}>
+							<button aria-busy={saving} type="submit" class="btn btn--primary min-h-11" disabled={saving || !name.trim() || !body.trim()}>
 								{saving ? "Saving…" : "Save"}
 							</button>
 						</div>

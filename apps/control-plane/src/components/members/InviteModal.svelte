@@ -201,7 +201,7 @@
 				>
 					Cancel
 				</button>
-				<button
+				<button aria-busy={submitting}
 					type="submit"
 					class="btn btn--primary"
 					disabled={submitting || success || !email.trim() || !selectedRole || (isTeamRole && !selectedTeamId)}

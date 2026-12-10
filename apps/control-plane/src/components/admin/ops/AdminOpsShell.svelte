@@ -1252,7 +1252,7 @@
 								{summaryCopied ? "Copied" : "Copy summary"}
 							</button>
 							{#if detailKind === "eval"}
-								<button type="button" disabled={rerunBusy} onclick={rerunDetail} class="btn btn--primary btn--sm">
+								<button aria-busy={rerunBusy} type="button" disabled={rerunBusy} onclick={rerunDetail} class="btn btn--primary btn--sm">
 									{rerunBusy ? "Starting…" : "Start new run"}
 								</button>
 							{/if}

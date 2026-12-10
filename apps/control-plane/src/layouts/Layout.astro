@@ -40,3 +40,8 @@ const themeDocument = themeDocumentState(theme);
 		<slot />
 	</body>
 </html>
+
+<script>
+	import { installPendingRequestIndicator } from "../lib/pending-requests";
+	installPendingRequestIndicator();
+</script>

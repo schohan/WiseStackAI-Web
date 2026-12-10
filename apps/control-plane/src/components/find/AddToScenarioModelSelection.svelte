@@ -136,7 +136,7 @@
 			<p class="text-xs text-emerald-600 dark:text-emerald-400 mb-2">{success}</p>
 		{/if}
 
-		<button
+		<button aria-busy={saving}
 			type="button"
 			class="text-sm font-medium text-primary hover:underline disabled:opacity-50"
 			disabled={!selectedProjectId || saving}

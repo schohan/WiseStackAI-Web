@@ -194,7 +194,7 @@
 		</div>
 		{#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
 		<div class="flex gap-2">
-			<button type="button" class="btn btn--primary" disabled={saving || !answer.trim() || (target === "new" && !newName.trim())} onclick={save}>
+			<button aria-busy={saving} type="button" class="btn btn--primary" disabled={saving || !answer.trim() || (target === "new" && !newName.trim())} onclick={save}>
 				{saving ? "Saving…" : "Save case"}
 			</button>
 			<button type="button" class="btn btn--ghost" onclick={() => (open = false)}>Cancel</button>

@@ -88,7 +88,7 @@
 			{/each}
 		</div>
 
-		<button type="button" class="btn--primary" disabled={submitting} onclick={purchase}>
+		<button aria-busy={submitting} type="button" class="btn--primary" disabled={submitting} onclick={purchase}>
 			{submitting ? "Processing…" : `Purchase ${selectedPack?.label ?? "pack"}`}
 		</button>
 	</div>
