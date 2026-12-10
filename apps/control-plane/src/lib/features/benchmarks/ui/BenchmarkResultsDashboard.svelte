@@ -999,28 +999,6 @@
 		{#if exampleRun}
 			<p class="card mb-6 p-4 text-sm">Saved example results. Cost and latency are unavailable for this copy.</p>
 		{/if}
-		{#if linkedProjectId && benchmark.approvedModel && benchmark.datasetId && benchmark.datasetVersion && !benchmark.canonicalDataset}
-			<div class="card p-4 mb-6">
-				<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
-					Reuse this run’s dataset for drift re-benchmark
-				</p>
-				<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
-					This run used dataset version {benchmark.datasetVersion}. Link that version as the
-					canonical dataset so drift re-benchmark can use it automatically.
-				</p>
-				<button aria-busy={canonicalLinkBusy}
-					type="button"
-					class="btn btn--secondary text-sm"
-					disabled={canonicalLinkBusy}
-					onclick={linkRunDataset}
-				>
-					{canonicalLinkBusy ? "Linking…" : "Link run dataset"}
-				</button>
-				{#if canonicalLinkError}
-					<p role="alert" class="mt-2 text-sm text-red-600 dark:text-red-400">{canonicalLinkError}</p>
-				{/if}
-			</div>
-		{/if}
 		<div class="mb-4 flex border-b border-slate-200 dark:border-gray-700">
 			{#each [{ id: "overview", label: "Overview" }, { id: "errors", label: "Errors" }, { id: "records", label: "Records" }] as tab (tab.id)}
 				<button
@@ -1034,6 +1012,89 @@
 
 		{#if activeTab === "overview"}
 			<div class="space-y-6">
+				{#if visibleProposal}
+					<RecommendationApprovalPanel
+						{orgId}
+						{benchmarkId}
+						proposal={visibleProposal.proposal}
+						modelName={visibleProposal.modelName}
+						tierLabel={approvedModelTierLabel(visibleProposal.proposal.tier)}
+						onreviewed={(result) => {
+							if (result.benchmark) {
+								benchmark = result.benchmark as Benchmark;
+								projectHasSavedModel = Boolean(benchmark.approvedModel);
+								projectDriftWatch = benchmark.driftWatch;
+							}
+						}}
+					/>
+				{/if}
+
+				{#if recommendationsByModel.size > 0}
+					<section class="space-y-3" aria-labelledby="benchmark-recommendations-heading">
+						<div>
+							<h2 id="benchmark-recommendations-heading" class="text-base font-semibold">Model recommendations</h2>
+							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+								{linkedProjectId ? "Select a model to submit it for approval. Once approved it becomes your monitoring baseline." : "Select a model to record your decision."}
+							</p>
+						</div>
+						<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+							{#each recommendationsByModel as [modelId, tiers] (modelId)}
+								{@const savedTier = benchmark.approvedModel?.tier ?? benchmark.recommendations?.selectedTier}
+								{@const rec = tiers.find((item) => modelId === selectedModelId && item.tier === savedTier)
+									?? tiers.find((item) => item.tier === "balanced") ?? tiers[0]}
+								{@const monthly = rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost}
+								<div class="card flex min-w-0 flex-col p-4">
+									<div class="flex flex-wrap gap-1.5">
+										{#each tiers as { tier } (tier)}
+											<span class="badge {tier === 'performance' ? 'badge--info' : tier === 'budget' ? 'badge--success' : 'badge--neutral'}">{tierLabels[tier]}</span>
+										{/each}
+										{#if linkedProjectId && pendingProposal?.modelId === modelId}
+											<span class="badge badge--warning">Awaiting approval</span>
+										{:else if modelId === selectedModelId && (!linkedProjectId || benchmark.approvedModel?.modelId === modelId)}
+											<span class="badge badge--info">{linkedProjectId ? "Monitoring baseline" : "Selected"}</span>
+										{/if}
+									</div>
+									<h3 class="mt-2 wrap-anywhere text-base font-semibold">{rec.modelName}</h3>
+									<dl class="my-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm tabular-nums">
+										{#if !exampleRun && rec.observedTestRunCostUsd != null}
+											<dt class="text-slate-600 dark:text-slate-400">Run cost</dt><dd class="text-right">${rec.observedTestRunCostUsd.toFixed(6)}</dd>
+										{/if}
+										{#if !exampleRun && modelRollups[modelId]}
+											<dt class="text-slate-600 dark:text-slate-400">Mean latency</dt><dd class="text-right">{modelRollups[modelId].avgLatency} ms</dd>
+										{/if}
+										{#if monthly != null}
+											<dt class="text-slate-600 dark:text-slate-400">Projected monthly</dt><dd class="text-right">${monthly.toFixed(2)}</dd>
+										{/if}
+										{#if rec.projectedCostPerRequestUsd != null}
+											<dt class="text-slate-600 dark:text-slate-400">Projected per request</dt><dd class="text-right">${rec.projectedCostPerRequestUsd.toFixed(6)}</dd>
+										{/if}
+										{#if rec.projectedAnnualCostUsd != null}
+											<dt class="text-slate-600 dark:text-slate-400">Projected annual</dt><dd class="text-right">${rec.projectedAnnualCostUsd.toFixed(2)}</dd>
+										{/if}
+									</dl>
+									<button
+										type="button"
+										class="btn btn--secondary mt-auto self-start"
+										aria-label={`${modelId === selectedModelId ? "Update reason for" : "Select this model:"} ${rec.modelName}`}
+										onclick={() => (selectingTier = rec.tier)}
+									>
+										{modelId === selectedModelId ? "Update reason" : "Select this model"}
+									</button>
+								</div>
+							{/each}
+						</div>
+						{#if missingProjections && !exampleRun}
+							{#if projectId && planningEnabled}
+								<a class="inline-block text-sm font-medium text-brand-700 underline dark:text-brand-300" href={`${FIND_ROUTES.projectSettings(projectId)}#workload-planning`}>
+									Set up workload to estimate production costs
+								</a>
+							{:else}
+								<p class="text-sm text-slate-600 dark:text-slate-400">Production cost estimates require workload planning.</p>
+							{/if}
+						{/if}
+					</section>
+				{/if}
+
 				<div class="card overflow-hidden">
 					<div class="card-header">
 						<div class="flex flex-wrap items-center justify-between gap-3">
@@ -1253,89 +1314,6 @@
 					</div>
 				{/if}
 
-				{#if visibleProposal}
-					<RecommendationApprovalPanel
-						{orgId}
-						{benchmarkId}
-						proposal={visibleProposal.proposal}
-						modelName={visibleProposal.modelName}
-						tierLabel={approvedModelTierLabel(visibleProposal.proposal.tier)}
-						onreviewed={(result) => {
-							if (result.benchmark) {
-								benchmark = result.benchmark as Benchmark;
-								projectHasSavedModel = Boolean(benchmark.approvedModel);
-								projectDriftWatch = benchmark.driftWatch;
-							}
-						}}
-					/>
-				{/if}
-
-				{#if recommendationsByModel.size > 0}
-					<section class="space-y-3" aria-labelledby="benchmark-recommendations-heading">
-						<div>
-							<h2 id="benchmark-recommendations-heading" class="text-base font-semibold">Model recommendations</h2>
-							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-								{linkedProjectId ? "Select a model to submit it for approval. Once approved it becomes your monitoring baseline." : "Select a model to record your decision."}
-							</p>
-						</div>
-						<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-							{#each recommendationsByModel as [modelId, tiers] (modelId)}
-								{@const savedTier = benchmark.approvedModel?.tier ?? benchmark.recommendations?.selectedTier}
-								{@const rec = tiers.find((item) => modelId === selectedModelId && item.tier === savedTier)
-									?? tiers.find((item) => item.tier === "balanced") ?? tiers[0]}
-								{@const monthly = rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost}
-								<div class="card flex min-w-0 flex-col p-4">
-									<div class="flex flex-wrap gap-1.5">
-										{#each tiers as { tier } (tier)}
-											<span class="badge {tier === 'performance' ? 'badge--info' : tier === 'budget' ? 'badge--success' : 'badge--neutral'}">{tierLabels[tier]}</span>
-										{/each}
-										{#if linkedProjectId && pendingProposal?.modelId === modelId}
-											<span class="badge badge--warning">Awaiting approval</span>
-										{:else if modelId === selectedModelId && (!linkedProjectId || benchmark.approvedModel?.modelId === modelId)}
-											<span class="badge badge--info">{linkedProjectId ? "Monitoring baseline" : "Selected"}</span>
-										{/if}
-									</div>
-									<h3 class="mt-2 wrap-anywhere text-base font-semibold">{rec.modelName}</h3>
-									<dl class="my-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm tabular-nums">
-										{#if !exampleRun && rec.observedTestRunCostUsd != null}
-											<dt class="text-slate-600 dark:text-slate-400">Run cost</dt><dd class="text-right">${rec.observedTestRunCostUsd.toFixed(6)}</dd>
-										{/if}
-										{#if !exampleRun && modelRollups[modelId]}
-											<dt class="text-slate-600 dark:text-slate-400">Mean latency</dt><dd class="text-right">{modelRollups[modelId].avgLatency} ms</dd>
-										{/if}
-										{#if monthly != null}
-											<dt class="text-slate-600 dark:text-slate-400">Projected monthly</dt><dd class="text-right">${monthly.toFixed(2)}</dd>
-										{/if}
-										{#if rec.projectedCostPerRequestUsd != null}
-											<dt class="text-slate-600 dark:text-slate-400">Projected per request</dt><dd class="text-right">${rec.projectedCostPerRequestUsd.toFixed(6)}</dd>
-										{/if}
-										{#if rec.projectedAnnualCostUsd != null}
-											<dt class="text-slate-600 dark:text-slate-400">Projected annual</dt><dd class="text-right">${rec.projectedAnnualCostUsd.toFixed(2)}</dd>
-										{/if}
-									</dl>
-									<button
-										type="button"
-										class="btn btn--secondary mt-auto self-start"
-										aria-label={`${modelId === selectedModelId ? "Update reason for" : "Select this model:"} ${rec.modelName}`}
-										onclick={() => (selectingTier = rec.tier)}
-									>
-										{modelId === selectedModelId ? "Update reason" : "Select this model"}
-									</button>
-								</div>
-							{/each}
-						</div>
-						{#if missingProjections && !exampleRun}
-							{#if projectId && planningEnabled}
-								<a class="inline-block text-sm font-medium text-brand-700 underline dark:text-brand-300" href={`${FIND_ROUTES.projectSettings(projectId)}#workload-planning`}>
-									Set up workload to estimate production costs
-								</a>
-							{:else}
-								<p class="text-sm text-slate-600 dark:text-slate-400">Production cost estimates require workload planning.</p>
-							{/if}
-						{/if}
-					</section>
-				{/if}
-
 				{#if collectionModelIds.length > 0}
 					{@const chosenModelId = collectionModelIds.includes(collectionModelId)
 						? collectionModelId
@@ -1413,6 +1391,28 @@
 					</form>
 				{/if}
 
+				{#if linkedProjectId && benchmark.approvedModel && benchmark.datasetId && benchmark.datasetVersion && !benchmark.canonicalDataset}
+					<div class="card p-4">
+						<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
+							Reuse this run’s dataset for drift re-benchmark
+						</p>
+						<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
+							This run used dataset version {benchmark.datasetVersion}. Link that version as the
+							canonical dataset so drift re-benchmark can use it automatically.
+						</p>
+						<button aria-busy={canonicalLinkBusy}
+							type="button"
+							class="btn btn--secondary text-sm"
+							disabled={canonicalLinkBusy}
+							onclick={linkRunDataset}
+						>
+							{canonicalLinkBusy ? "Linking…" : "Link run dataset"}
+						</button>
+						{#if canonicalLinkError}
+							<p role="alert" class="mt-2 text-sm text-red-600 dark:text-red-400">{canonicalLinkError}</p>
+						{/if}
+					</div>
+				{/if}
 				<DriftWatchPanel
 					{orgId}
 					{benchmarkId}
