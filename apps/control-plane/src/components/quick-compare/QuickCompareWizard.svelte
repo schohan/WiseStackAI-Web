@@ -498,6 +498,39 @@
 								/>
 							</div>
 						</section>
+						<details class="card p-4" open={Boolean(templateId)}>
+							<summary class="font-medium">Use saved prompt</summary>
+							<div class="mt-3">
+								<QuickComparePromptSelect
+									{orgId}
+									{projectId}
+									disabled={submitting}
+									text={prompt}
+									{templateId}
+									{templateName}
+									{baseline}
+									onapply={(item) => {
+										prompt = item.body;
+										hasEditedPrompt = true;
+										templateId = item.id;
+										templateName = item.name;
+										templateVersion = item.version ?? null;
+										baseline = item.body;
+									}}
+									onclear={() => {
+										templateId = null;
+										templateName = null;
+										templateVersion = null;
+										baseline = null;
+										hasEditedPrompt = true;
+									}}
+									ondraft={(body) => {
+										prompt = body;
+										hasEditedPrompt = true;
+									}}
+								/>
+							</div>
+						</details>
 						<section class="card" aria-label="Prompt text">
 							<div class="card-body">
 								<label class="form-label" for="trial-prompt">Prompt</label>
@@ -546,39 +579,6 @@
 								</div>
 							</section>
 						{/if}
-						<details class="card p-4" open={Boolean(templateId)}>
-							<summary class="font-medium">Use saved prompt</summary>
-							<div class="mt-3">
-								<QuickComparePromptSelect
-									{orgId}
-									{projectId}
-									disabled={submitting}
-									text={prompt}
-									{templateId}
-									{templateName}
-									{baseline}
-									onapply={(item) => {
-										prompt = item.body;
-										hasEditedPrompt = true;
-										templateId = item.id;
-										templateName = item.name;
-										templateVersion = item.version ?? null;
-										baseline = item.body;
-									}}
-									onclear={() => {
-										templateId = null;
-										templateName = null;
-										templateVersion = null;
-										baseline = null;
-										hasEditedPrompt = true;
-									}}
-									ondraft={(body) => {
-										prompt = body;
-										hasEditedPrompt = true;
-									}}
-								/>
-							</div>
-						</details>
 						<details class="card p-4" open={Boolean(attachment || context || matchName)}>
 							<summary class="font-medium">Optional settings</summary>
 							<div class="mt-3 space-y-4">

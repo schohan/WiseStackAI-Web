@@ -10,7 +10,7 @@
 	import CaseFileInput, { type AttachedFile } from "../datasets/CaseFileInput.svelte";
 	import { modelReadsImages } from "../../lib/model-image-input";
 	import { FIND_ROUTES, type ProjectMatchResult } from "../../lib/find";
-	import { createDraftBenchmark } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { createDraftBenchmark, listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { matchDisplayTitle } from "../../lib/find/project-home";
 	import { fetchProject } from "../../lib/find/project-api";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
@@ -74,7 +74,6 @@
 	}: Props = $props();
 
 	type ViewMode = "compare" | "gallery";
-	type ResultsView = "review" | "next";
 	type FocusPane = "none" | "left" | "right";
 	type StarValue = 1 | 2 | 3 | 4 | 5;
 
@@ -113,7 +112,6 @@
 	let winnerBusy = $state(false);
 	let busy = $state(false);
 
-	let resultsView = $state<ResultsView>("review");
 	let viewMode = $state<ViewMode>("compare");
 	let syncScroll = $state(true);
 	let blindMode = $state(false);
@@ -559,7 +557,6 @@
 			panesInitialized = false;
 			selectedScoreSource = null;
 			voteSaved = false;
-			resultsView = "review";
 			viewMode = "compare";
 			leftId = "";
 			rightId = "";
@@ -730,7 +727,6 @@
 	}
 
 	async function openNextSteps() {
-		resultsView = "next";
 		await tick();
 		nextStepsHeading?.focus();
 	}
@@ -799,7 +795,25 @@
 		canCreateBenchmark && !!activeTeamId && trial?.status === "completed" && flowStep === "results",
 	);
 	const hasNextSteps = $derived(Boolean(savedWinner || (canRunQuickCompare && selectableRuns.length > 0) || canSaveCase));
-	const showNextSteps = $derived(hasNextSteps && showModelNames && resultsView === "next");
+	/** A benchmark draft already started from this Quick Compare, to continue instead of starting another. */
+	let existingDraftId = $state<string | null>(null);
+
+	$effect(() => {
+		const matchId = trial?._id;
+		existingDraftId = null;
+		if (!canCreateBenchmarkDraft || !matchId) return;
+		let cancelled = false;
+		void listProjectBenchmarks(orgId, projectId)
+			.then((benchmarks) => {
+				if (cancelled) return;
+				existingDraftId = benchmarks.find((benchmark) =>
+					benchmark.status === "draft" && benchmark.sourceMatch?.matchId === matchId)?._id ?? null;
+			})
+			.catch(() => {
+				// Creating a new draft still works.
+			});
+		return () => { cancelled = true; };
+	});
 
 	async function createBenchmarkFromMatch() {
 		if (!trial || !activeTeamId || !canCreateBenchmarkDraft || creatingBenchmark) return;
@@ -824,10 +838,15 @@
 
 {#snippet benchmarkAction()}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-		<button aria-busy={creatingBenchmark} type="button" class="btn btn--secondary btn--sm" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
-			{creatingBenchmark ? "Creating draft…" : "Create benchmark"}
-		</button>
-		<p class="text-sm text-slate-600 dark:text-slate-400">Test this prompt and these models with a labeled dataset.</p>
+		{#if existingDraftId}
+			<a class="btn btn--secondary btn--sm" href={FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: existingDraftId })}>Continue benchmark setup</a>
+			<p class="text-sm text-slate-600 dark:text-slate-400">You started a benchmark from this Quick Compare.</p>
+		{:else}
+			<button aria-busy={creatingBenchmark} type="button" class="btn btn--secondary btn--sm" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
+				{creatingBenchmark ? "Creating draft…" : "Create benchmark"}
+			</button>
+			<p class="text-sm text-slate-600 dark:text-slate-400">Test this prompt and these models with a labeled dataset.</p>
+		{/if}
 	</div>
 	{#if benchmarkError}
 		<p class="text-sm text-red-600 dark:text-red-400" role="alert">{benchmarkError}</p>
@@ -1182,27 +1201,7 @@
 				</dialog>
 			{/if}
 
-			{#if hasNextSteps}
-				<div class="mb-5 flex flex-wrap gap-x-5 border-b border-slate-200 dark:border-gray-800" role="group" aria-label="Quick Compare results">
-					<button
-						type="button"
-						class="min-h-11 border-b-2 border-transparent px-1 text-sm font-medium text-slate-600 aria-pressed:border-brand-600 aria-pressed:text-slate-900 dark:text-slate-400 dark:aria-pressed:border-brand-400 dark:aria-pressed:text-white"
-						aria-pressed={!showNextSteps}
-						aria-controls="quick-compare-review"
-						onclick={() => (resultsView = "review")}
-					>Review responses</button>
-					<button
-						type="button"
-						class="min-h-11 border-b-2 border-transparent px-1 text-sm font-medium text-slate-600 aria-pressed:border-brand-600 aria-pressed:text-slate-900 disabled:opacity-50 dark:text-slate-400 dark:aria-pressed:border-brand-400 dark:aria-pressed:text-white"
-						aria-pressed={showNextSteps}
-						aria-controls="quick-compare-next-steps"
-						disabled={!showModelNames}
-						onclick={() => (resultsView = "next")}
-					>Preference &amp; next steps</button>
-				</div>
-			{/if}
-
-			<div id="quick-compare-review" hidden={showNextSteps}>
+			<div id="quick-compare-review">
 			{#if trial.status !== "completed" || successfulModels.length === 0}
 				<div class="grid gap-3 md:grid-cols-2">
 					{#each trial.models as model}
@@ -1564,6 +1563,54 @@
 				{/if}
 			{/if}
 
+			{#if hasNextSteps}
+				<div id="quick-compare-next-steps" class="mt-6">
+					{#if showModelNames}
+						<div class="max-w-3xl space-y-5">
+							<section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="best-match-title">
+								<h2 id="best-match-title" class="mb-3 text-base font-semibold" tabindex="-1" bind:this={nextStepsHeading}>Preferred response</h2>
+								<div class="flex flex-wrap items-center justify-between gap-3">
+									<div>
+										{#if savedWinner}
+											<p class="wrap-anywhere text-lg font-semibold">{savedWinner.model.displayName}</p>
+											<p class="text-sm text-slate-600 dark:text-slate-400">Run {savedWinner.run.number}</p>
+										{:else}
+											<p class="text-sm text-slate-600 dark:text-slate-400">No preferred response selected.</p>
+										{/if}
+									</div>
+									{#if canRunQuickCompare && selectableRuns.length > 0}
+										<button type="button" class="btn {savedWinner ? 'btn--secondary' : 'btn--primary'}" disabled={winnerBusy || collectionBusy || busy} onclick={openBestMatchPicker}>
+											{savedWinner ? "Change preference" : "Choose preferred response"}
+										</button>
+									{/if}
+								</div>
+							</section>
+
+							{#if canSaveCase || (canRunQuickCompare && savedWinner)}
+								<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="next-steps-title">
+									<h2 id="next-steps-title" class="text-base font-semibold">Use these results</h2>
+									{#if canCreateBenchmarkDraft}
+										{@render benchmarkAction()}
+									{/if}
+									{#if canSaveCase}
+										<SaveAsTestCase
+											{orgId}
+											{projectId}
+											matchId={trial._id}
+											suggestedAnswer={suggestedCaseAnswer}
+											hasAttachment={Boolean(trial.attachment)}
+										/>
+									{/if}
+									{#if canRunQuickCompare && savedWinner}
+										<button type="button" class="btn btn--secondary btn--sm" disabled={winnerBusy} onclick={() => { error = null; collectionNote = null; collectionDialog?.showModal(); }}>Add model to collection</button>
+									{/if}
+								</section>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			{/if}
+
 			{#if showModelNames && earlierRuns.length > 0}
 				<details class="mt-4 space-y-3 rounded-xl border border-slate-200 p-4 dark:border-gray-700">
 					<summary class="cursor-pointer text-sm font-semibold">Run history ({earlierRuns.length})</summary>
@@ -1624,53 +1671,6 @@
 
 			</div>
 
-			{#if hasNextSteps}
-				<div id="quick-compare-next-steps" hidden={!showNextSteps}>
-					{#if showModelNames}
-						<div class="max-w-3xl space-y-5">
-							<section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="best-match-title">
-								<h2 id="best-match-title" class="mb-3 text-base font-semibold" tabindex="-1" bind:this={nextStepsHeading}>Preferred response</h2>
-								<div class="flex flex-wrap items-center justify-between gap-3">
-									<div>
-										{#if savedWinner}
-											<p class="wrap-anywhere text-lg font-semibold">{savedWinner.model.displayName}</p>
-											<p class="text-sm text-slate-600 dark:text-slate-400">Run {savedWinner.run.number}</p>
-										{:else}
-											<p class="text-sm text-slate-600 dark:text-slate-400">No preferred response selected.</p>
-										{/if}
-									</div>
-									{#if canRunQuickCompare && selectableRuns.length > 0}
-										<button type="button" class="btn {savedWinner ? 'btn--secondary' : 'btn--primary'}" disabled={winnerBusy || collectionBusy || busy} onclick={openBestMatchPicker}>
-											{savedWinner ? "Change preference" : "Choose preferred response"}
-										</button>
-									{/if}
-								</div>
-							</section>
-
-							{#if canSaveCase || (canRunQuickCompare && savedWinner)}
-								<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="next-steps-title">
-									<h2 id="next-steps-title" class="text-base font-semibold">Use these results</h2>
-									{#if canCreateBenchmarkDraft}
-										{@render benchmarkAction()}
-									{/if}
-									{#if canSaveCase}
-										<SaveAsTestCase
-											{orgId}
-											{projectId}
-											matchId={trial._id}
-											suggestedAnswer={suggestedCaseAnswer}
-											hasAttachment={Boolean(trial.attachment)}
-										/>
-									{/if}
-									{#if canRunQuickCompare && savedWinner}
-										<button type="button" class="btn btn--secondary btn--sm" disabled={winnerBusy} onclick={() => { error = null; collectionNote = null; collectionDialog?.showModal(); }}>Add model to collection</button>
-									{/if}
-								</section>
-							{/if}
-						</div>
-					{/if}
-				</div>
-			{/if}
 
 			</div>
 		{/if}
