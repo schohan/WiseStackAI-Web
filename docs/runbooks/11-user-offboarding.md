@@ -1,0 +1,59 @@
+# Runbook: User offboarding (deactivate, remove, delete account)
+
+## What and when
+
+There are three levels, from lightest to strongest:
+
+| Action | Who | Effect | Reversible |
+| --- | --- | --- | --- |
+| Deactivate a member | Org admin (`member.manage`) | Loses access to this org; membership kept | Yes, reactivate |
+| Remove a member | Org admin (`member.remove`) | Membership soft-deleted; sessions revoked | Yes, restore |
+| Delete own account | The user | Account marked deleted everywhere; sessions revoked | Not in the app |
+
+## Code path
+
+1. UI: `apps/control-plane/src/pages/app/members.astro`.
+2. Deactivate: `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId]/deactivate.ts` → `MembershipService.deactivateMember` in `apps/control-plane/src/lib/modules/membership/membership.service.ts`. Reactivate: `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId]/reactivate.ts`.
+3. Remove: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId].ts` → `removeUserFromOrg` (every membership the user has in the org), then all of the user's sessions are deleted. Restore: `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId]/restore.ts` (needs `member.manage`).
+4. Each of these refuses to remove the last org admin (`LastOrgAdminError`).
+5. Projects: when someone has no active membership left in the org, `reassignProjectsOfDepartedMember` in `apps/control-plane/src/lib/modules/projects/project-owner.ts` moves their projects to another owner.
+6. Delete account: `apps/control-plane/src/pages/api/account/delete.ts` sets `users.deletedAt` and deletes all sessions. `requireAuth` in `apps/control-plane/src/lib/middleware/auth.ts` then refuses that user. Nothing is hard-deleted; data stays for audit.
+
+## Data
+
+| Collection | Change |
+| --- | --- |
+| `memberships` | `status`: `active` → `deactivated` or `deleted`; `deletedAt` |
+| `sessions` | Deleted on remove and on account deletion |
+| `projects` | Owner reassigned when the person has no active membership left |
+| `users` | `deletedAt` (account deletion only) |
+| `auditLogs` | `member.deactivate`, `member.reactivate`, `member.remove_user`, `member.restore`, `user.delete` |
+
+## Settings
+
+None.
+
+## Test it
+
+- Unit: `npx vitest run apps/control-plane/src/test/modules/projects/project-owner.test.ts apps/control-plane/src/test/modules/auth`.
+- E2E: `pnpm test:e2e org-admin.spec.ts`.
+- Manual: invite a test user (see 04), deactivate them, and check that their next request gets a 403; reactivate. Then remove and restore.
+
+## Debug it
+
+- `db.memberships.find({userId: U})` shows the status per org and team.
+- `db.users.findOne({_id: U}, {email:1, deletedAt:1})`.
+- `db.projects.find({ownerId: U, organizationId: O})` should be empty after a full removal.
+
+## Failure modes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| "Cannot remove the last org_admin from the organization" | Safety check | Promote someone else first |
+| Removed user can still sign in | Removal is per org; their account still exists | Expected; they see no org. Delete the account if required |
+| Deleted user wants back in | No restore for `deletedAt` | Clear `users.deletedAt` in the database (gap: no admin action) |
+| A sole owner deletes their account | Their org keeps running with no active admin | A superadmin assigns a new org admin (gap: not prevented) |
+
+## Undo
+
+Reactivate or restore in Members. Account deletion has no in-app undo.

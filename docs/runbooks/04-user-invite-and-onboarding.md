@@ -1,0 +1,54 @@
+# Runbook: User invite and onboarding
+
+## What and when
+
+An org admin invites people by email with a role. The invitee opens the link, signs up or signs in, and joins the org. Needs `member.invite`.
+
+## Code path
+
+1. UI: the onboarding Invite step, or `apps/control-plane/src/pages/app/members.astro`.
+2. `apps/control-plane/src/pages/api/orgs/[orgId]/invites/index.ts` (POST) → `InviteService.createInvite` in `apps/control-plane/src/lib/modules/invites/invite.service.ts`.
+   - The seat limit is checked first. A seat is a person: active members plus pending, unexpired invites.
+   - The invite gets a random token and expires in 7 days (`INVITE_EXPIRY_MS` in `apps/control-plane/src/lib/modules/invites/invite.repository.ts`).
+   - The email goes out through `apps/control-plane/src/lib/shared/email/invitation-email.ts`; the outcome is stored as `delivery` on the invite.
+3. The invitee opens `apps/control-plane/src/pages/invites/[token].astro`.
+4. New account: sign-up is allowed only with the invite token (`enforcePendingInviteOnSignup` in `apps/control-plane/src/lib/modules/invites/signup-guard.ts`). Anyone else signing up with that email is blocked while the invite is pending.
+5. `InviteService.acceptInvite` checks expiry, then creates the membership with the invited role.
+6. Resend: `apps/control-plane/src/pages/api/orgs/[orgId]/invites/[inviteId]/resend.ts` → `resendInvite` issues a new token and a new 7-day expiry. Revoke: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/invites/[inviteId].ts`.
+
+## Data
+
+| Collection | Notes |
+| --- | --- |
+| `invites` | `token`, `expiresAt`, `acceptedAt`, `delivery.status` (`sent`, `not_sent` or `failed`) |
+| `users`, `sessions`, `accounts` | Better Auth, created on sign-up |
+| `memberships` | Created on accept; `status: active` |
+| `auditLogs` | Invite created, resent, accepted |
+
+## Settings
+
+Email transport settings (see `apps/control-plane/src/lib/shared/email/`). Email verification on sign-up is off (`apps/control-plane/src/lib/auth.ts`).
+
+## Test it
+
+- Unit: `npx vitest run apps/control-plane/src/test/modules/invites`.
+- E2E: `pnpm test:e2e org-admin.spec.ts`.
+- Manual: invite `you+test@example.test` from Members, copy the link from `db.invites.findOne({email: "you+test@example.test"}).token` as `/invites/<token>`, sign up in a private window, and check that Members lists the new person.
+
+## Debug it
+
+- `db.invites.find({email: "<email>"}).sort({createdAt:-1})`: check `acceptedAt`, `expiresAt` and `delivery`.
+- No email arrived: `delivery` records the send result. Resend, or share the link by hand.
+
+## Failure modes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| "Invite expired" | Older than 7 days | Resend (new token) |
+| Sign-up is blocked for this email | A pending invite exists, and they didn't come through its link | They open the invite link |
+| Invite fails with a seat-limit error | The plan's seat limit is reached | Raise the plan or a per-org override (see 09) |
+| The new member sees "no access" | They joined, but their role lacks the permission | See [roles and access](05-roles-and-access.md) |
+
+## Undo
+
+Revoke a pending invite on Members. To undo an accepted invite, offboard the person (see 11).

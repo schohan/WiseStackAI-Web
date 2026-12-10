@@ -1,5 +1,7 @@
 # WiseStackAI — Documentation
 
+> **Operating or debugging the app?** Start at [runbooks/](runbooks/README.md): one page per workflow, with the code path, how to test it and how to debug it.
+
 ## Contents
 
 - [What to read first](#1-what-to-read-first)

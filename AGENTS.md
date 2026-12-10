@@ -43,6 +43,10 @@
 5. **Document Results**: Add review to 'docs/plans/todo.md'
 6. **Capture Lessons**: Update 'docs/plans/lessons.md' after corrections
 
+## Runbooks
+- `docs/runbooks/` has one page per operational workflow. A change to a workflow's code path, data, settings or failure modes updates its runbook in the same commit.
+- `apps/control-plane/src/test/docs/runbook-paths.test.ts` fails if a runbook cites a file that no longer exists.
+
 ## Core Principles
 - **Simplicity First**: Make every change as simple as possible. Impact minimal code.
 - **No Laziness**: Find root causes. No temporary fixes. Senior developer standards.
