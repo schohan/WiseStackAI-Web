@@ -12,7 +12,7 @@ Use this when someone gets "Forbidden" or sees too much. Access is a membership 
 4. Roles and permissions are seeded and re-synced on every seed run: `apps/control-plane/src/lib/db/seeds/001-rbac.ts` and `apps/control-plane/src/lib/db/seeds/016-rbac-sync.ts`.
 5. Role change: `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId].ts` (PUT) → `MembershipService.changeRole` in `apps/control-plane/src/lib/modules/membership/membership.service.ts`. It refuses to remove the last org admin.
 6. Model access lists, which limit the models an org may use: `apps/control-plane/src/lib/modules/model-access/model-access.ts`.
-7. Assume an organization (superadmin acts as an org without a membership). There are two buttons: the header switcher (`apps/control-plane/src/components/superadmin/AssumeOrgSwitcher.svelte`) and **Assume organization** on the tenant page (`apps/control-plane/src/components/admin/TenantDetail.svelte`). Both call `apps/control-plane/src/lib/assume-org-api.ts`, which posts `{ orgId }` (or `{ clear: true }`) to `apps/control-plane/src/pages/api/superadmin/assume-org.ts`. The route sets the `wisestack_assumed_org_id` cookie (7 days) and clears the active team. `getAppUserContext` in `apps/control-plane/src/lib/app-user-context.ts` reads that cookie and opens the org as `assumedOrg`. No database change. Send new callers through the helper too: the route takes its body type from it.
+7. Assume an organization (superadmin acts as an org without a membership). There are three entry points: the header switcher (`apps/control-plane/src/components/superadmin/AssumeOrgSwitcher.svelte`), **Assume organization** on the tenant page (`apps/control-plane/src/components/admin/TenantDetail.svelte`), and **Assume** on each row of the tenants list (`apps/control-plane/src/components/admin/TenantList.svelte`). The list shows that button only when `apps/control-plane/src/pages/app/admin/tenants.astro` passes `canAssume` (the viewer is a superadmin); others are sent to `/app` before the list loads. The tenant page and the list rows share `assumeOrgAndOpenApp`. All three call `apps/control-plane/src/lib/assume-org-api.ts`, which posts `{ orgId }` (or `{ clear: true }`) to `apps/control-plane/src/pages/api/superadmin/assume-org.ts`. The route sets the `wisestack_assumed_org_id` cookie (7 days) and clears the active team. `getAppUserContext` in `apps/control-plane/src/lib/app-user-context.ts` reads that cookie and opens the org as `assumedOrg`. No database change. Send new callers through the helper too: the route takes its body type from it.
 
 ## Data
 
@@ -30,7 +30,7 @@ None. A change to permissions means a seed change plus a seed run.
 
 - Unit: `npx vitest run apps/control-plane/src/test/modules/rbac apps/control-plane/src/lib/modules/rbac`.
 - E2E: `pnpm test:e2e edge-tenant-isolation.spec.ts org-admin.spec.ts`.
-- Assume org: `npx vitest run apps/control-plane/src/test/modules/superadmin/assume-org.test.ts` and `pnpm test:e2e superadmin.spec.ts -g F2-003`.
+- Assume org: `npx vitest run apps/control-plane/src/test/modules/superadmin/assume-org.test.ts` and `pnpm test:e2e superadmin.spec.ts -g "F2-00[345]"` (tenant page, list rows, org admin gets no Assume).
 - Inventory of which route needs which permission: `npx tsx scripts/permission-inventory.ts`.
 
 ## Debug it
@@ -55,7 +55,7 @@ db.rolePermissions.aggregate([
 | 403 on everything in an org | Membership is `deactivated` or `deleted` | Reactivate or restore (see 11) |
 | Member sees some teams' projects but not others | Team-level membership | Add an org-level role, or add them to the team |
 | "Cannot remove the last org_admin from the organization" | Safety check | Promote someone else first |
-| Tenant page: "Could not assume this organization" | `POST /api/superadmin/assume-org` answered 400 `VALIDATION_ERROR` (body without `orgId`), 404 (org gone) or 403 (not a superadmin) | Post through `apps/control-plane/src/lib/assume-org-api.ts`. Check the response in the browser's network tab |
+| Tenant page or list: "Could not assume …" | `POST /api/superadmin/assume-org` answered 400 `VALIDATION_ERROR` (body without `orgId`), 404 (org gone) or 403 (not a superadmin) | Post through `apps/control-plane/src/lib/assume-org-api.ts`. Check the response in the browser's network tab |
 | Header says "Viewing as: All organizations" after assuming | A page passes "All organizations" for every superadmin. Pass `ctx.orgName` when `ctx.assumedOrg` is set (see `apps/control-plane/src/pages/app/index.astro`) | Fix that page's `orgName` prop |
 | Superadmin still sees their own org after assuming | Cookie not set or not sent | Check `wisestack_assumed_org_id` in the browser. **Clear** in the header removes it |
 

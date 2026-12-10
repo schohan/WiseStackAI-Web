@@ -4,7 +4,9 @@ import { clearTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.
 import { ASSUMED_ORG_COOKIE_NAME } from "../../../lib/app-user-context";
 import {
   ASSUME_ORG_PATH,
+  ASSUMED_ORG_HOME,
   assumeOrg,
+  assumeOrgAndOpenApp,
   clearAssumedOrg,
 } from "../../../lib/assume-org-api";
 
@@ -117,4 +119,33 @@ describe("assume an organization (tenant page and header switcher)", () => {
     expect(setCookies(res)).toEqual([]);
   });
 
+});
+
+describe("assumeOrgAndOpenApp (tenants list rows and tenant page)", () => {
+  it("assumes the organization, then opens the app", async () => {
+    const open = vi.fn();
+
+    expect(await assumeOrgAndOpenApp(orgId.toString(), open)).toBe(true);
+
+    expect(open).toHaveBeenCalledWith(ASSUMED_ORG_HOME);
+    const [, init] = vi.mocked(fetch).mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toEqual({ orgId: orgId.toString() });
+  });
+
+  it("opens nothing when the route refuses", async () => {
+    const open = vi.fn();
+    superadminAllowed.value = false;
+
+    expect(await assumeOrgAndOpenApp(orgId.toString(), open)).toBe(false);
+    expect(await assumeOrgAndOpenApp(new ObjectId().toString(), open)).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing when the request fails", async () => {
+    const open = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+
+    expect(await assumeOrgAndOpenApp(orgId.toString(), open)).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+  });
 });

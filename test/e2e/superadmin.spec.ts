@@ -137,6 +137,40 @@ test.describe("Superadmin — F-2: Manage tenant from detail page", () => {
   });
 });
 
+test.describe("Superadmin — F-2: Assume an organization from the tenants list", () => {
+  test("E2E-F2-004 — Each row has Assume, and it opens the app as that organization", async ({ page }) => {
+    await loginAs(page, auth.superadmin.email, auth.superadmin.password);
+    await page.goto("/app/admin/tenants");
+    await expect(page.getByRole("button", { name: /create new tenant/i })).toBeVisible({ timeout: 15_000 });
+    if (await page.getByText("No tenants found.").isVisible()) {
+      test.skip();
+      return;
+    }
+    const firstRow = page.locator("tbody tr").first();
+    const orgName = (await firstRow.locator("td").first().innerText()).trim();
+    // One per row; the header's own "Assume organization" switcher is outside the table.
+    await expect(page.locator("tbody").getByRole("button", { name: /^Assume / })).toHaveCount(
+      await page.locator("tbody tr").count(),
+    );
+
+    await firstRow.getByRole("button", { name: `Assume ${orgName}` }).click();
+
+    await expect(page).toHaveURL(/\/app\/?$/, { timeout: 15_000 });
+    await expect(page.getByTitle(`Viewing as ${orgName}`)).toBeVisible({ timeout: 10_000 });
+
+    await clearAssumedOrg(page, orgName);
+  });
+
+  test("E2E-F2-005 — An org admin gets no tenants list and no Assume action", async ({ page }) => {
+    await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
+    await page.goto("/app/admin/tenants");
+
+    await expect(page).toHaveURL(/\/app\/?$/, { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: /^Assume / })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Assume organization" })).toHaveCount(0);
+  });
+});
+
 test.describe("Superadmin — F-3: Manage global model registry", () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, auth.superadmin.email, auth.superadmin.password);

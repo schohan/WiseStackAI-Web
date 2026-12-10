@@ -23,6 +23,18 @@ Status: done. Committed on `fix/assume-org`, branched from `main`.
 - Found by F2-003: after assuming, the dashboard header said "Viewing as: All organizations". `apps/control-plane/src/pages/app/index.astro` passed that label for every superadmin, since 2e17b0a. It now passes the org's name while one is assumed.
 - Test flake: the header's Clear button is server-rendered, so a click before hydration did nothing under parallel load. The spec's `clearAssumedOrg` helper retries the click until the banner is gone.
 
+## Follow-up: "Assume" on each row of the tenants list (2026-12-10)
+
+Requested: superadmins can assume an org straight from `/app/admin/tenants`, without opening it first. This is its own commit on `fix/assume-org`, after the bug fix.
+
+- [x] `assumeOrgAndOpenApp` in `apps/control-plane/src/lib/assume-org-api.ts` assumes the org, then opens `/app`. The tenant page and the list rows both use it, so there is one path.
+- [x] `TenantList.svelte` has an **Assume** button per row (`aria-label="Assume <org>"`), shown only when `canAssume` is set. `tenants.astro` passes `ctx.isSuperadmin`. Other users are already redirected off the page.
+- [x] Vitest: 3 more cases in `assume-org.test.ts` (opens the app on success; opens nothing on 403, 404 or a network error). 8/8 pass.
+- [x] E2E: F2-003, F2-004 (superadmin assumes from a row) and F2-005 (org admin gets no list and no Assume) pass, 3/3 on three parallel runs in a row.
+- [x] Checked by hand in the browser pane, signed in as an org member: `/app/admin/tenants` redirects to `/app` with no Assume buttons. The dev server compiles `TenantList.svelte` with the helper import.
+- [x] Runbook 05 lists the third entry point.
+
+
 # New org and new user readiness: drafting, dataset limits, credits (2026-12-09)
 
 Status: A–C implemented and checked in the browser, not committed. See the review at the end of this section.
