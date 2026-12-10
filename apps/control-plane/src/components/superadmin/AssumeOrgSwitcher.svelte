@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { assumeOrg as assumeOrgRequest, clearAssumedOrg } from "../../lib/assume-org-api";
+
 	interface Org {
 		id: string;
 		name: string;
@@ -33,22 +35,14 @@
 	}
 
 	async function assumeOrg(orgId: string) {
-		const res = await fetch("/api/superadmin/assume-org", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ orgId }),
-		});
+		const res = await assumeOrgRequest(orgId);
 		if (res.ok) window.location.reload();
 	}
 
 	async function clearAssume() {
 		clearing = true;
 		try {
-			const res = await fetch("/api/superadmin/assume-org", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ clear: true }),
-			});
+			const res = await clearAssumedOrg();
 			if (res.ok) window.location.reload();
 		} finally {
 			clearing = false;

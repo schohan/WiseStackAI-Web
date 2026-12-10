@@ -1,5 +1,9 @@
 <script lang="ts">
 	import CreditSpendRanking from "./CreditSpendRanking.svelte";
+	import { assumeOrgAndOpenApp } from "../../lib/assume-org-api";
+
+	/** Shows an "Assume" action on each row. The tenants page passes the viewer's superadmin flag. */
+	let { canAssume = false }: { canAssume?: boolean } = $props();
 
 	interface OrgSummary {
 		_id: string;
@@ -19,6 +23,17 @@
 	let total = $state(0);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	/** Row being assumed; the other rows' Assume buttons wait. */
+	let assumingId = $state<string | null>(null);
+
+	async function assumeFromList(org: OrgSummary) {
+		assumingId = org._id;
+		error = null;
+		if (!(await assumeOrgAndOpenApp(org._id))) {
+			error = `Could not assume ${org.name}. Try again.`;
+			assumingId = null;
+		}
+	}
 	let search = $state("");
 	let searchInput = $state("");
 	let offset = $state(0);
@@ -218,12 +233,26 @@
 							<td class="px-4 py-3 text-sm text-slate-600 dark:text-slate-300 text-right">{org.memberCount}</td>
 							<td class="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{org.billingStatus ?? "—"}</td>
 							<td class="px-4 py-3">
-								<a
-									href="/app/admin/tenants/{org._id}"
-									class="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400"
-								>
-									View
-								</a>
+								<div class="flex items-center gap-3">
+									<a
+										href="/app/admin/tenants/{org._id}"
+										class="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400"
+									>
+										View
+									</a>
+									{#if canAssume}
+										<button
+											type="button"
+											class="text-sm text-brand-600 hover:text-brand-700 disabled:opacity-50 dark:text-brand-400"
+											aria-label={`Assume ${org.name}`}
+											aria-busy={assumingId === org._id}
+											disabled={assumingId !== null}
+											onclick={() => assumeFromList(org)}
+										>
+											{assumingId === org._id ? "Switching…" : "Assume"}
+										</button>
+									{/if}
+								</div>
 							</td>
 						</tr>
 					{/each}
