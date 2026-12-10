@@ -1,9 +1,9 @@
 import { config } from "dotenv";
 import { defineConfig, devices } from "@playwright/test";
 
-config({ path: ".env.e2e" });
+config({ path: "apps/control-plane/.env.e2e" });
 /**
- * Base URL for the app. Set PLAYWRIGHT_BASE_URL in .env or environment (e.g. http://localhost:4321).
+ * Base URL for the app. Set PLAYWRIGHT_BASE_URL in apps/control-plane/.env.e2e or the environment (e.g. http://localhost:4321).
  * Run with: pnpm run dev in one terminal, then pnpm test:e2e in another.
  */
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4321";

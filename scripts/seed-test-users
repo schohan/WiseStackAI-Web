@@ -12,9 +12,9 @@
 #
 # [env]  One of: dev (default), test, e2e, all. Chooses which env file to load.
 #
-#   dev   → .env           (local dev database)
-#   test  → .env.e2e       (test database, e.g. wisestackai-test)
-#   e2e   → .env.e2e       (same as test)
+#   dev   → apps/control-plane/.env      (local dev database)
+#   test  → apps/control-plane/.env.e2e  (test database, e.g. wisestackai-test)
+#   e2e   → apps/control-plane/.env.e2e  (same as test)
 #   all   → runs dev then test
 #
 set -e
@@ -29,10 +29,10 @@ run_for_env() (
 
   case "$env_name" in
     dev)
-      env_file=".env"
+      env_file="apps/control-plane/.env"
       ;;
     test|e2e)
-      env_file=".env.e2e"
+      env_file="apps/control-plane/.env.e2e"
       ;;
     *)
       echo "[seed-test-users] Unknown environment: $env_name" >&2

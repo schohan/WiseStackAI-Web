@@ -12,7 +12,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 ```
 
-From the repository root, run `pnpm bg:py`. Set the repo-root `EXECUTION_PLANE_URL` to `http://localhost:8001` and give both apps the same internal service token. Use [the local operations guide](../../docs/02-architecture/04-infrastructure.md) for tips on switching from the TypeScript mock.
+From the repository root, run `pnpm bg:py`. Set `EXECUTION_PLANE_URL` in `apps/control-plane/.env` to `http://localhost:8001` and give both apps the same internal service token. Use [the local operations guide](../../docs/02-architecture/04-infrastructure.md) for tips on switching from the TypeScript mock.
 
 ## Test and deploy
 

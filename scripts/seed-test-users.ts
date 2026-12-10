@@ -10,7 +10,7 @@
  * Requires RBAC seeds (pnpm db:seed) to have run first.
  */
 
-import "dotenv/config";
+import "../apps/control-plane/src/lib/load-env.js";
 import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
 import testUserData from "./seed-data/test-users.json";

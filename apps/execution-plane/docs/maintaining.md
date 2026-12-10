@@ -30,7 +30,7 @@ cd apps/execution-plane
 .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
-Point the web app at it (repo-root `.env`):
+Point the web app at it (`apps/control-plane/.env`):
 
 ```env
 EXECUTION_PLANE_URL=http://localhost:8001

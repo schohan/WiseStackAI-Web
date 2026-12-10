@@ -60,7 +60,7 @@ Yes, every input comes from ingested registry data; nothing is randomly generate
 
 | Step | Status |
 | --- | --- |
-| 1. Coverage | **Done in code.** Better AA slug matching; staged AA scores feed scoring without re-promotion; coding/math/agentic indexes added to category keys; coverage shown on the Scoring tab. **Ops:** an Artificial Analysis connection with an API key must exist (Admin → Registry sources). The local dev `.env` has an empty `ARTIFICIAL_ANALYSIS_API_KEY`, which is why 484 of 564 dev models have no quality data. |
+| 1. Coverage | **Done in code.** Better AA slug matching; staged AA scores feed scoring without re-promotion; coding/math/agentic indexes added to category keys; coverage shown on the Scoring tab. **Ops:** an Artificial Analysis connection with an API key must exist (Admin → Registry sources). The local dev `apps/control-plane/.env` has an empty `ARTIFICIAL_ANALYSIS_API_KEY`, which is why 484 of 564 dev models have no quality data. |
 | 2. Confidence | **Done.** Missing quality = lower-quartile prior, not median; `coverage` stored per category. |
 | 3. Normalize per key / count once | **Done.** Percentile per benchmark key; Intelligence Index is only the perf factor. |
 | 4. Robust scaling | **Done.** Log price and context, 5th–95th percentile clip, free = cheapest. |

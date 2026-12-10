@@ -6,7 +6,7 @@ An engineer brings up the control plane (Astro, port 4321), the execution plane 
 
 ## Code path
 
-1. `scripts/initdb` loads the env file for the target (`dev` → `.env`, `e2e` → `.env.e2e`, `staging`, `prod`), then runs migrations and seeds. Both are idempotent and record what already ran.
+1. `scripts/initdb` loads the control plane's env file for the target from `apps/control-plane/` (`dev` → `.env`, `e2e` → `.env.e2e`, `staging` → `.env.staging`, `prod` → `.env.production`), then runs migrations and seeds. Both are idempotent and record what already ran.
 2. `apps/control-plane/src/lib/db/run-migrations.ts` applies `apps/control-plane/src/lib/db/migrations/` (schema and indexes).
 3. `apps/control-plane/src/lib/db/run-seeds.ts` applies `apps/control-plane/src/lib/db/seeds/` in order: roles and permissions (`001-rbac.ts`), the superadmin (`002-superadmin.ts`), system config, billing tiers, scenarios, provider presets and feature flags.
 4. Start the processes (see Settings for which one).
@@ -23,8 +23,8 @@ An engineer brings up the control plane (Astro, port 4321), the execution plane 
 
 ## Settings
 
-- Control plane: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXECUTION_PLANE_URL` (or `BENCHMARK_BACKEND_URL`), `INTERNAL_SERVICE_TOKEN`.
-- Execution plane: `INTERNAL_SERVICE_TOKEN` (must match), `EXEC_INFERENCE_MODE` (`mock` or `live`), provider keys for live mode. See `apps/execution-plane/docs/runbook.md`.
+- Control plane (`apps/control-plane/.env`, loaded by the Astro config and `apps/control-plane/src/lib/load-env.ts`): `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXECUTION_PLANE_URL` (or `BENCHMARK_BACKEND_URL`), `INTERNAL_SERVICE_TOKEN`.
+- Execution plane (`apps/execution-plane/.env`): `EXEC_INTERNAL_SERVICE_TOKEN` (must match the control plane's `INTERNAL_SERVICE_TOKEN`), `EXEC_INFERENCE_MODE` (`mock` or `live`), provider keys for live mode. See `apps/execution-plane/docs/runbook.md`.
 - Which execution plane to run:
 
 | Command | Execution plane | Use for |

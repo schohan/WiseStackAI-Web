@@ -19,7 +19,7 @@
  * benchmark or run. Organizations, teams, members, billing balances and the model catalog stay.
  */
 
-import "dotenv/config";
+import "../load-env.js";
 import { MongoClient } from "mongodb";
 import { getDatabaseConfig } from "../db-config.js";
 import { CREDIT_USAGE_RECORDS_COLLECTION } from "../features/billing/workflows/accounts/billing.schema.js";

@@ -6,7 +6,7 @@ Tests are derived from [docs/00-product/e2e-test-scenarios.md](../../docs/00-pro
 
 1. Install browsers (once): `pnpm exec playwright install chromium`
 2. Start the app: `pnpm dev` (default http://localhost:4321)
-3. Optional: set `PLAYWRIGHT_BASE_URL` and auth in `.env`:
+3. Optional: set `PLAYWRIGHT_BASE_URL` and auth in `apps/control-plane/.env.e2e` (Playwright loads it):
    - `PLAYWRIGHT_BASE_URL=http://localhost:4321`
    - `E2E_SUPERADMIN_EMAIL`, `E2E_SUPERADMIN_PASSWORD`
    - `E2E_ORG_ADMIN_EMAIL`, `E2E_ORG_ADMIN_PASSWORD`

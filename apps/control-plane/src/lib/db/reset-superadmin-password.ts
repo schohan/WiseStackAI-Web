@@ -5,7 +5,7 @@
  *   SUPERADMIN_EMAIL=admin@example.com SUPERADMIN_PASSWORD=newpassword pnpm db:reset-password
  */
 
-import "dotenv/config";
+import "../load-env.js";
 import { MongoClient } from "mongodb";
 import { superadmin as superadminConfig } from "../config.js";
 import { getDatabaseConfig } from "../db-config.js";

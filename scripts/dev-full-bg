@@ -6,7 +6,7 @@
 # and live Quick Compare. Process env wins over the service .env file.
 #
 # The web app must not send metadata.mock_scenario. An empty
-# MOCK_DEFAULT_SCENARIO blocks repo-root .env from filling that in, so
+# MOCK_DEFAULT_SCENARIO blocks apps/control-plane/.env from filling that in, so
 # benchmark clicks reach the runtime instead of a named mock scenario.
 set -euo pipefail
 
@@ -20,18 +20,16 @@ env_value() {
 
 # Bearer token has to match the web app. The service .env can drift
 # (for example dev-token-1) and every submit then returns 401.
-if [ -z "${INTERNAL_SERVICE_TOKEN:-}" ] && [ -f "$root/.env" ]; then
-  token="$(env_value "$root/.env" INTERNAL_SERVICE_TOKEN)"
+if [ -z "${INTERNAL_SERVICE_TOKEN:-}" ] && [ -f "$root/apps/control-plane/.env" ]; then
+  token="$(env_value "$root/apps/control-plane/.env" INTERNAL_SERVICE_TOKEN)"
   if [ -n "$token" ]; then
     export INTERNAL_SERVICE_TOKEN="$token"
   fi
 fi
 
+# Where the execution plane sends results: the shell, else its own .env, else the local web app.
 if [ -z "${EXEC_CONTROL_PLANE_URL:-}${CONTROL_PLANE_URL:-}" ]; then
-  callback="${CONTROL_PLANE_CALLBACK_URL:-}"
-  if [ -z "$callback" ] && [ -f "$root/.env" ]; then
-    callback="$(env_value "$root/.env" CONTROL_PLANE_CALLBACK_URL)"
-  fi
+  callback="$(env_value "$root/apps/execution-plane/.env" EXEC_CONTROL_PLANE_URL)"
   export EXEC_CONTROL_PLANE_URL="${callback:-http://localhost:4321}"
 fi
 

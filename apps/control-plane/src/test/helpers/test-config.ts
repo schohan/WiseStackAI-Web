@@ -1,12 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { MongoClient, type Db } from "mongodb";
 
+/** apps/control-plane, where the control plane's env files live. */
+const CONTROL_PLANE_DIR = fileURLToPath(new URL("../../../", import.meta.url));
+
 /**
- * Same files as scripts/dev-test: .env.test when present, otherwise .env.e2e.
+ * Same files as scripts/dev-test: apps/control-plane/.env.test when present, otherwise
+ * apps/control-plane/.env.e2e.
  */
 export function testConfigPath(): string {
-  const root = process.cwd();
+  const root = CONTROL_PLANE_DIR;
   const preferred = resolve(root, ".env.test");
   if (existsSync(preferred)) return preferred;
   const fallback = resolve(root, ".env.e2e");

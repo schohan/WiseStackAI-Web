@@ -35,10 +35,12 @@ To trace a benchmark, start with the [benchmark API route](apps/control-plane/sr
 2. Configure the environment file for your target using the development example below. Use a database URL with the intended database name in its path, or set `DATABASE_NAME` separately if the URL has no database name. Set a unique bootstrap password for each environment and keep real credentials out of version control.
 3. Run the matching command from the repository root.
 
-- Development uses `.env` with `pnpm initdb`.
-- Staging uses `.env.staging` with `pnpm initdb:staging`.
-- Production uses `.env.production` with `pnpm initdb:prod`.
-- End-to-end tests use `.env.e2e` with `pnpm initdb:e2e`.
+The control plane's env files live in `apps/control-plane/`; the execution plane's live in `apps/execution-plane/`.
+
+- Development uses `apps/control-plane/.env` with `pnpm initdb`.
+- Staging uses `apps/control-plane/.env.staging` with `pnpm initdb:staging`.
+- Production uses `apps/control-plane/.env.production` with `pnpm initdb:prod`.
+- End-to-end tests use `apps/control-plane/.env.e2e` with `pnpm initdb:e2e`.
 
 ```bash
 DATABASE_URL='mongodb://localhost:27017/wisestackai'

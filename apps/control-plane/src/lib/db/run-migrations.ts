@@ -4,7 +4,7 @@
  * Uses database config from db-config (which reads env via config.ts).
  */
 
-import "dotenv/config";
+import "../load-env.js";
 import { MongoClient } from "mongodb";
 import { getDatabaseConfig } from "../db-config.js";
 import { runMigrations } from "./migration-runner.js";
