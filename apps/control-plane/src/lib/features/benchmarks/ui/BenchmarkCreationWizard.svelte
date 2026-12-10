@@ -3,7 +3,6 @@
 	import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
 	import { fetchModelAccess } from "../../../find/model-access-api";
 	import { onMount } from "svelte";
-	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
 	import BenchmarkCreationStepper from "./BenchmarkCreationStepper.svelte";
 	import BenchmarkModelShortlistEditor from "../../../../components/find/BenchmarkModelShortlistEditor.svelte";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
@@ -140,7 +139,6 @@
 	let draftBenchmarkId = $state<string | null>(null);
 	let draftStatus = $state<string | null>(null);
 	let sourceMatch = $state<ProjectBenchmark["sourceMatch"]>();
-	let sourceCopied = $state(false);
 	let finishedResume = $state(false);
 	let draftStarted = $state(false);
 	let draftSaved = $state<boolean | null>(null);
@@ -290,12 +288,6 @@
 			? "Choose a ready dataset version to continue."
 			: null,
 	);
-
-	function metricDisplayName(id: string) {
-		if (id === "accuracy") return "Accuracy";
-		if (id === "formatCompliance") return "Format compliance";
-		return BENCHMARK_METRIC_DEFINITIONS.find((metric) => metric.id === id)?.label ?? id;
-	}
 
 	function syncUrl() {
 		if (typeof window === "undefined" || !draftBenchmarkId) return;
@@ -908,9 +900,9 @@
 
 	<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h1 class="text-xl font-semibold text-slate-900 dark:text-white">
+			<h2 class="text-xl font-semibold text-slate-900 dark:text-white">
 				Step {stepIndex(currentStep) + 1} · {currentStepMeta.label}
-			</h1>
+			</h2>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
 				{currentStepMeta.description}
 			</p>
@@ -1005,23 +997,6 @@
 				The saved dataset{selectedDataset ? ` “${selectedDataset.name}”` : ""} version {selectedDatasetVersion} is unavailable or still processing. Choose a ready version or another dataset.
 			</p>
 		{/if}
-		{#if sourceMatch}
-			<details class="card mb-4 p-4" open={!hasReadyDataset}>
-				<summary class="font-semibold">Prompt from the Quick Compare</summary>
-				<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Choose a dataset below, or use <strong>Create cases from this prompt</strong> to turn it into test cases.</p>
-				<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{sourceMatch.prompt}</pre>
-				{#if sourceMatch.context}
-					<p class="mt-2 text-sm font-medium">Context</p>
-					<pre class="wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{sourceMatch.context}</pre>
-				{/if}
-				<button type="button" class="btn btn--secondary btn--sm mt-2" onclick={async () => {
-					try {
-						await navigator.clipboard.writeText([sourceMatch?.prompt, sourceMatch?.context].filter(Boolean).join("\n\n"));
-						sourceCopied = true;
-					} catch { error = "Could not copy the prompt. You can select and copy the text above."; }
-				}}>{sourceCopied ? "Copied" : "Copy prompt and context"}</button>
-			</details>
-		{/if}
 		<BenchmarkDatasetPicker
 			{orgId}
 			canCreate={canCreateDataset}
@@ -1047,7 +1022,7 @@
 				<label class="form-label" for="eval-title">Benchmark name</label>
 				<input id="eval-title" type="text" class="form-input" bind:value={benchmarkName} oninput={markDraftEdited} maxlength={120} disabled={wizardBusy} />
 			</div>
-			<div class="form-group mt-3 mb-5">
+			<div class="form-group mt-3">
 				<label class="form-label" for="eval-description">Description <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span></label>
 				<textarea
 					id="eval-description"
@@ -1059,33 +1034,6 @@
 					placeholder="What decision should this run support?"
 				></textarea>
 			</div>
-			<dl class="space-y-3 text-sm">
-				<div class="flex justify-between gap-4">
-					<dt class="text-slate-500 dark:text-slate-400">Models</dt>
-					<dd class="font-medium text-slate-900 dark:text-white text-right">
-						{[...selectedModelIds].map((id) => allModels.find((model) => model._id === id)?.displayName ?? "Unavailable model").join(", ")}
-					</dd>
-				</div>
-				<div class="flex justify-between gap-4">
-					<dt class="text-slate-500 dark:text-slate-400">Dataset</dt>
-					<dd class="font-medium text-slate-900 dark:text-white text-right">
-						{selectedDataset?.name ?? "—"} (v{selectedDatasetVersion}, {isQuickCheck ? `first ${runCases} of ${sampleCount}` : sampleCount} cases)
-					</dd>
-				</div>
-				<div class="flex justify-between gap-4">
-					<dt class="text-slate-500 dark:text-slate-400">Metrics</dt>
-					<dd class="min-w-0 wrap-anywhere text-right">
-						{selectedMetrics.map(metricDisplayName).join(", ") || "Choose metrics below"}
-					</dd>
-				</div>
-				<div class="flex justify-between gap-4">
-					<dt class="text-slate-500 dark:text-slate-400">Est. credits</dt>
-					<dd class="font-medium text-slate-900 dark:text-white text-right">
-						~{(estimate ?? 0).toLocaleString()}
-					</dd>
-				</div>
-			</dl>
-
 			<div class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-6">
 				{#if metricsLoading}
 					<p class="text-sm text-slate-500 dark:text-slate-400">Loading suggested metrics…</p>
@@ -1131,44 +1079,6 @@
 						}}
 						onproblem={(problem) => (promptProblem = problem)}
 					/>
-					<fieldset class="mb-5">
-						<legend class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Run size</legend>
-						<div class="grid gap-2 sm:grid-cols-2">
-							<label class="card p-3 flex gap-2 cursor-pointer {isQuickCheck ? 'ring-2 ring-primary bg-primary/5' : ''}">
-								<input type="radio" name="run-size" checked={isQuickCheck} disabled={wizardBusy || sampleCount <= QUICK_CHECK_CASES} onchange={() => setRunSize(true)} />
-								<span>
-									<span class="block text-sm font-medium text-slate-900 dark:text-white">Quick check</span>
-									<span class="block text-xs text-slate-500 dark:text-slate-400">
-										{sampleCount <= QUICK_CHECK_CASES ? `This dataset has ${sampleCount} cases, so a full run is already quick.` : `The first ${QUICK_CHECK_CASES} cases. Cheaper, for a first look.`}
-									</span>
-								</span>
-							</label>
-							<label class="card p-3 flex gap-2 cursor-pointer {!isQuickCheck ? 'ring-2 ring-primary bg-primary/5' : ''}">
-								<input type="radio" name="run-size" checked={!isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(false)} />
-								<span>
-									<span class="block text-sm font-medium text-slate-900 dark:text-white">Full run</span>
-									<span class="block text-xs text-slate-500 dark:text-slate-400">All {sampleCount} cases. Use this for a decision.</span>
-								</span>
-							</label>
-						</div>
-					</fieldset>
-					<fieldset class="mb-6">
-						<legend class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Profile</legend>
-						<div class="grid gap-2 sm:grid-cols-2">
-							{#each RUN_PROFILES as profile (profile.id)}
-								<label class="card p-3 flex gap-2 cursor-pointer {runProfile === profile.id ? 'ring-2 ring-primary bg-primary/5' : ''}">
-									<input type="radio" name="run-profile" checked={runProfile === profile.id} disabled={wizardBusy} onchange={() => setRunProfile(profile.id)} />
-									<span>
-										<span class="block text-sm font-medium text-slate-900 dark:text-white">{profile.label}</span>
-										<span class="block text-xs text-slate-500 dark:text-slate-400">{profile.detail}</span>
-									</span>
-								</label>
-							{/each}
-						</div>
-						{#if runProfile === "custom"}
-							<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Custom: you changed repetitions or temperature under Advanced.</p>
-						{/if}
-					</fieldset>
 					<BenchmarkMetricsChecklist
 						{suggestedMetrics}
 						{taskKinds}
@@ -1202,6 +1112,44 @@
 							{/each}
 						</select>
 					{/if}
+					<fieldset class="mt-6 mb-5">
+						<legend class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Run size</legend>
+						<div class="grid gap-2 sm:grid-cols-2">
+							<label class="card p-3 flex gap-2 cursor-pointer {isQuickCheck ? 'ring-2 ring-primary bg-primary/5' : ''}">
+								<input type="radio" name="run-size" checked={isQuickCheck} disabled={wizardBusy || sampleCount <= QUICK_CHECK_CASES} onchange={() => setRunSize(true)} />
+								<span>
+									<span class="block text-sm font-medium text-slate-900 dark:text-white">Quick check</span>
+									<span class="block text-xs text-slate-500 dark:text-slate-400">
+										{sampleCount <= QUICK_CHECK_CASES ? `This dataset has ${sampleCount} cases, so a full run is already quick.` : `The first ${QUICK_CHECK_CASES} cases. Cheaper, for a first look.`}
+									</span>
+								</span>
+							</label>
+							<label class="card p-3 flex gap-2 cursor-pointer {!isQuickCheck ? 'ring-2 ring-primary bg-primary/5' : ''}">
+								<input type="radio" name="run-size" checked={!isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(false)} />
+								<span>
+									<span class="block text-sm font-medium text-slate-900 dark:text-white">Full run</span>
+									<span class="block text-xs text-slate-500 dark:text-slate-400">All {sampleCount} cases. Use this for a decision.</span>
+								</span>
+							</label>
+						</div>
+					</fieldset>
+					<fieldset>
+						<legend class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Profile</legend>
+						<div class="grid gap-2 sm:grid-cols-2">
+							{#each RUN_PROFILES as profile (profile.id)}
+								<label class="card p-3 flex gap-2 cursor-pointer {runProfile === profile.id ? 'ring-2 ring-primary bg-primary/5' : ''}">
+									<input type="radio" name="run-profile" checked={runProfile === profile.id} disabled={wizardBusy} onchange={() => setRunProfile(profile.id)} />
+									<span>
+										<span class="block text-sm font-medium text-slate-900 dark:text-white">{profile.label}</span>
+										<span class="block text-xs text-slate-500 dark:text-slate-400">{profile.detail}</span>
+									</span>
+								</label>
+							{/each}
+						</div>
+						{#if runProfile === "custom"}
+							<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Custom: you changed repetitions or temperature under Advanced.</p>
+						{/if}
+					</fieldset>
 					<fieldset class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-4">
 						<legend class="text-sm font-semibold text-slate-900 dark:text-white">
 							Limits <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span>

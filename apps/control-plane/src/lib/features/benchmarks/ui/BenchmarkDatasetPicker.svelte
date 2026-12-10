@@ -74,6 +74,17 @@
 		createIntent = intent;
 	}
 
+	let copyState = $state<"idle" | "copied" | "failed">("idle");
+
+	async function copyMatchPrompt() {
+		try {
+			await navigator.clipboard.writeText([matchPrompt?.prompt, matchPrompt?.context].filter(Boolean).join("\n\n"));
+			copyState = "copied";
+		} catch {
+			copyState = "failed";
+		}
+	}
+
 	function startFromMatch() {
 		if (!matchPrompt) return;
 		openCreate("upload");
@@ -108,11 +119,26 @@
 {/snippet}
 
 <div class="min-w-0 space-y-4">
+	{#if matchPrompt}
+		<details class="card p-4" open={!selectedDatasetId}>
+			<summary class="cursor-pointer font-semibold">Prompt from the Quick Compare</summary>
+			<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Choose a dataset below{canCreate ? ", or turn this prompt into test cases" : ""}.</p>
+			<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{matchPrompt.prompt}</pre>
+			{#if matchPrompt.context}
+				<p class="mt-2 text-sm font-medium">Context</p>
+				<pre class="wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{matchPrompt.context}</pre>
+			{/if}
+			<div class="mt-3 flex flex-wrap items-center gap-2">
+				{#if canCreate}<button type="button" class="btn btn--secondary btn--sm" onclick={startFromMatch}>Create cases from this prompt</button>{/if}
+				<button type="button" class="btn btn--ghost btn--sm" onclick={copyMatchPrompt}>{copyState === "copied" ? "Copied" : "Copy prompt and context"}</button>
+				{#if copyState === "failed"}<p role="alert" class="text-sm text-danger">Could not copy. Select the text above instead.</p>{/if}
+			</div>
+		</details>
+	{/if}
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Choose a dataset</h2>
 		<div class="flex flex-wrap items-center gap-2">
 			{#if libraryHref}<a class="btn btn--ghost text-sm" href={libraryHref}>Open library</a>{/if}
-			{#if canCreate && matchPrompt}<button type="button" class="btn btn--secondary" onclick={startFromMatch}>Create cases from this prompt</button>{/if}
 			{#if canCreate}<DatasetAddButton onadd={openCreate} />{/if}
 		</div>
 	</div>
