@@ -157,6 +157,7 @@
 		{@const detailHref = FIND_ROUTES.projectBenchmarkDetail(projectId, view.benchmark._id)}
 		{@const baselineId = view.benchmark.approvedModel?.modelId}
 		{@const baselineName = baselineId ? approvedModelModelLabel(view.benchmark) ?? modelNames[baselineId] : undefined}
+		{@const attention = view.benchmark.status === "draft" ? null : view.attentionLabel}
 		<li>
 			<ProjectWorkCard
 				title={view.benchmark.name}
@@ -169,7 +170,7 @@
 				metadata={[view.modelsLabel, view.datasetLabel]}
 				{menuOpen}
 				menu={benchmarkMenu}
-				children={view.activeRunCount || view.attentionLabel || hasResult ? benchmarkOutcome : undefined}
+				children={view.activeRunCount || attention || hasResult ? benchmarkOutcome : undefined}
 				runs={runCount ? runList : undefined}
 			/>
 			{#snippet benchmarkMenu()}
@@ -240,8 +241,8 @@
 			{#snippet benchmarkOutcome()}
 				{#if view.activeRunCount}
 					<ProjectWorkOutcome label="Run progress" text={`${view.activeRunCount} active ${view.activeRunCount === 1 ? "run" : "runs"}`} />
-				{:else if view.attentionLabel}
-					<ProjectWorkOutcome label="Needs attention" text={view.attentionLabel} />
+				{:else if attention}
+					<ProjectWorkOutcome label="Needs attention" text={attention} />
 				{:else if hasResult}
 					<ProjectWorkOutcome
 						label="Results"

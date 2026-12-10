@@ -42,11 +42,14 @@
 	let view = $state<View>(requestedView === "archived" || requestedView === "attention" ? requestedView : "active");
 	let loadSeq = 0;
 	const archivedView = $derived(view === "archived");
-	const visibleBenchmarks = $derived(view === "attention" ? benchmarks.filter((benchmark) => {
+	function needsAttention(benchmark: ProjectBenchmark) {
 		const latestStatus = benchmark.runs?.[0]?.status;
 		return benchmark.status === "draft" || latestStatus === "failed" ||
 			(!benchmark.approvedModel && latestStatus === "completed");
-	}) : benchmarks);
+	}
+	const visibleBenchmarks = $derived(view === "attention" ? benchmarks.filter(needsAttention) : benchmarks);
+	/** The open and attention views load the same benchmarks; the archived view does not. */
+	const attentionCount = $derived(archivedView || loading ? null : benchmarks.filter(needsAttention).length);
 	const canCreate = $derived(
 		!loading && !error && project && !isArchivedProject(project) &&
 		canRunBenchmarks && !archivedView,
@@ -123,7 +126,7 @@
 				<div class="flex flex-wrap gap-2" role="group" aria-label="Benchmarks list">
 					{#each views as option (option.id)}
 						<button type="button" class="rounded-full px-3 py-1.5 text-xs font-medium {view === option.id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-slate-200'}"
-							aria-pressed={view === option.id} onclick={() => setView(option.id)}>{option.label}</button>
+							aria-pressed={view === option.id} onclick={() => setView(option.id)}>{option.label}{#if option.id === "attention" && attentionCount}<span class="ml-1 tabular-nums">({attentionCount})</span>{/if}</button>
 					{/each}
 				</div>
 			{/snippet}

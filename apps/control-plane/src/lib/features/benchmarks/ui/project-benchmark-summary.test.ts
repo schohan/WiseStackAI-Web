@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	sortProjectBenchmarkViewModels,
 	toRunViewModel,
 	toProjectBenchmarkViewModel,
 } from "./project-benchmark-summary";
@@ -147,5 +148,23 @@ describe("toProjectBenchmarkViewModel", () => {
 	it("labels copied example runs separately from manual runs", () => {
 		const view = toRunViewModel("ws-1", "def-1", { ...definition.runs![0]!, runTrigger: "example_copy" }, 1);
 		expect(view.triggerLabel).toBe("Saved example");
+	});
+});
+
+describe("sortProjectBenchmarkViewModels", () => {
+	const at = (id: string, updatedAt: string, patch: Partial<ProjectBenchmark>) =>
+		toProjectBenchmarkViewModel("ws-1", { ...definition, _id: id, updatedAt, ...patch });
+	const run = (status: string) => ({ _id: `run-${status}`, status, createdAt: "2024-03-01T00:00:00.000Z", updatedAt: "2024-03-01T00:00:00.000Z" });
+
+	it("puts benchmarks that need the user ahead of settled ones, newest first within each group", () => {
+		const settled = at("settled", "2024-03-09T00:00:00.000Z", { approvedModel: { modelId: "m1", tier: "balanced", acceptedAt: "2024-03-01T00:00:00.000Z" } as ProjectBenchmark["approvedModel"] });
+		const review = at("review", "2024-03-08T00:00:00.000Z", {});
+		const draft = at("draft", "2024-03-07T00:00:00.000Z", { status: "draft", runs: [] });
+		const running = at("running", "2024-03-06T00:00:00.000Z", { runs: [run("running")] });
+		const failed = at("failed", "2024-03-05T00:00:00.000Z", { runs: [run("failed")] });
+
+		const order = sortProjectBenchmarkViewModels([settled, review, draft, running, failed]).map((view) => view.benchmark._id);
+
+		expect(order).toEqual(["failed", "running", "draft", "review", "settled"]);
 	});
 });

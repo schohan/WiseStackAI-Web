@@ -400,25 +400,18 @@ export function summarizeProjectBenchmarks(
 export function sortProjectBenchmarkViewModels(
 	viewModels: ProjectBenchmarkViewModel[],
 ): ProjectBenchmarkViewModel[] {
-	const statusWeight: Record<string, number> = {
-		failed: 0,
-		running: 1,
-		queued: 1,
-		draft: 2,
-		active: 3,
-		completed: 3,
-		cancelled: 4,
-		archived: 5,
+	// Benchmarks that need the user come first: a failed latest run, a run in
+	// progress, unfinished setup, then results waiting for a model decision.
+	const weight = (view: ProjectBenchmarkViewModel) => {
+		if (view.benchmark.status === "archived") return 5;
+		if (view.benchmark.runs?.[0]?.status === "failed") return 0;
+		if (view.activeRunCount > 0) return 1;
+		if (view.benchmark.status === "draft") return 2;
+		return view.needsAttention ? 3 : 4;
 	};
 	return [...viewModels].sort((a, b) => {
-		const aWeight =
-			a.activeRunCount > 0
-				? 1
-				: (statusWeight[a.benchmark.status] ?? 5);
-		const bWeight =
-			b.activeRunCount > 0
-				? 1
-				: (statusWeight[b.benchmark.status] ?? 5);
+		const aWeight = weight(a);
+		const bWeight = weight(b);
 		if (aWeight !== bWeight) return aWeight - bWeight;
 		return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
 	});
