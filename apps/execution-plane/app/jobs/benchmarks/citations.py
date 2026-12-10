@@ -38,5 +38,7 @@ def cited_sentences(answer: str) -> list[CitedSentence]:
         numbers = [int(n) for group in _CITATION.findall(sentence) for n in group.split(",")]
         if numbers:
             text = _CITATION.sub("", sentence).strip()
-            cited.append(CitedSentence(re.sub(r"\s+([.!?,;])", r"\1", text), tuple(dict.fromkeys(numbers))))
+            cited.append(
+                CitedSentence(re.sub(r"\s+([.!?,;])", r"\1", text), tuple(dict.fromkeys(numbers)))
+            )
     return cited

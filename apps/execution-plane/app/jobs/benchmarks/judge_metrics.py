@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from app.contracts.schemas import ModelMeta
@@ -117,18 +117,19 @@ class InferenceJudge:
             model_id=model_id,
             display_name=str(judge.get("display_name") or model_id),
             provider_id=str(judge.get("provider_id") or "judge"),
-            api_base_url=judge.get("api_base_url")
-            if isinstance(judge.get("api_base_url"), str)
-            else None,
+            api_base_url=(
+                judge.get("api_base_url") if isinstance(judge.get("api_base_url"), str) else None
+            ),
             api_key=judge.get("api_key") if isinstance(judge.get("api_key"), str) else None,
             adapter=judge.get("adapter") if isinstance(judge.get("adapter"), str) else None,
-            inference_id=judge.get("inference_id")
-            if isinstance(judge.get("inference_id"), str)
-            else None,
-            provider_slug=judge.get("provider_slug")
-            if isinstance(judge.get("provider_slug"), str)
-            else None,
-            hosting_only=[host for host in judge.get("hosting_only") or [] if isinstance(host, str)] or None,
+            inference_id=(
+                judge.get("inference_id") if isinstance(judge.get("inference_id"), str) else None
+            ),
+            provider_slug=(
+                judge.get("provider_slug") if isinstance(judge.get("provider_slug"), str) else None
+            ),
+            hosting_only=[host for host in judge.get("hosting_only") or [] if isinstance(host, str)]
+            or None,
         )
         raw_temperature = judge.get("temperature")
         self._temperature = (
@@ -340,7 +341,9 @@ async def score_judge_metrics(
                     'Return JSON {"verdicts": [{"sentence": "...", "supported": true, "reason": "..."}]} '
                     "with one item per sentence, in the same order."
                 )
-                response = await caller.complete_text(system=system, user=json.dumps({"sentences": to_judge}))
+                response = await caller.complete_text(
+                    system=system, user=json.dumps({"sentences": to_judge})
+                )
                 tokens += response.token_count
                 verdicts = _verdicts_from(_parse_object(response.text), len(to_judge))
             supported = sum(1 for row in verdicts if row["supported"])

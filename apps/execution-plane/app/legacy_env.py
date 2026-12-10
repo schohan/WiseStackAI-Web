@@ -38,5 +38,7 @@ def assert_no_legacy_env(env: Mapping[str, str]) -> None:
     problems = legacy_env_problems(env)
     if problems:
         raise LegacyEnvError(
-            "Rename these environment variables; the old names are no longer read: " + "; ".join(problems) + "."
+            "Rename these environment variables; the old names are no longer read: "
+            + "; ".join(problems)
+            + "."
         )

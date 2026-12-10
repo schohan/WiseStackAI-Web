@@ -34,12 +34,23 @@ def parse_eval_submit_payload(body: object) -> EvalSubmitPayload:
         raise ContractValidationError("EvalRunRequest", err, body) from err
 
     model_ids = body.get("model_ids")
-    if not isinstance(model_ids, list) or not model_ids or not all(isinstance(m, str) and m for m in model_ids):
+    if (
+        not isinstance(model_ids, list)
+        or not model_ids
+        or not all(isinstance(m, str) and m for m in model_ids)
+    ):
         raise ContractValidationError(
             "EvalSubmitPayload",
             ValidationError.from_exception_data(
                 "EvalSubmitPayload",
-                [{"type": "missing", "loc": ("model_ids",), "msg": "Field required", "input": body}],
+                [
+                    {
+                        "type": "missing",
+                        "loc": ("model_ids",),
+                        "msg": "Field required",
+                        "input": body,
+                    }
+                ],
             ),
             body,
         )

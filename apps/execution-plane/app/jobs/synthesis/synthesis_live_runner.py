@@ -50,7 +50,8 @@ def parse_goldens(text: str, limit: int) -> list[dict[str, str]]:
     parsed = json.loads(cleaned)
     rows = parsed.get("goldens") if isinstance(parsed, dict) else parsed
     if not isinstance(rows, list):
-        raise ValueError("model response was not a JSON list")
+        # Bad model output, not a caller bug: callers catch ValueError.
+        raise ValueError("model response was not a JSON list")  # noqa: TRY004
     goldens: list[dict[str, str]] = []
     for row in rows:
         if not isinstance(row, dict):
@@ -196,7 +197,9 @@ async def run_live_synthesis(
                 )
                 return result.text
 
-            registry.set_status(job_id, "generating", progress=0.1, message="Reading document images")
+            registry.set_status(
+                job_id, "generating", progress=0.1, message="Reading document images"
+            )
             drafts = await prefill_images(
                 payload=payload,
                 complete=_read,
@@ -204,7 +207,10 @@ async def run_live_synthesis(
                 file_fetch=file_fetch,
                 max_attempts=max_attempts,
                 on_progress=lambda done, total: registry.set_status(
-                    job_id, "generating", progress=0.1 + 0.85 * done / total, message=f"Read {done}/{total} images"
+                    job_id,
+                    "generating",
+                    progress=0.1 + 0.85 * done / total,
+                    message=f"Read {done}/{total} images",
                 ),
             )
             registry.set_status(
@@ -251,7 +257,9 @@ async def run_live_synthesis(
                             )
                     text = extract_text(body, doc.mime_type or content_type, doc.original_name)
                     if not text:
-                        raise InferenceError(f"no text extracted from {doc.original_name}", permanent=True)
+                        raise InferenceError(
+                            f"no text extracted from {doc.original_name}", permanent=True
+                        )
                     if store is not None:
                         await store.commit_checkpoint(job_id, key, "succeeded", {"text": text})
                 contexts.append((chunk_text(text), doc.original_name))
@@ -284,7 +292,9 @@ async def run_live_synthesis(
             rng = random.Random(f"{job_id}:{index}")
             tasks = []
             if from_documents:
-                mix = question_mix(max_per_context, unanswerable_share, multi_hop_share, len(context_rows))
+                mix = question_mix(
+                    max_per_context, unanswerable_share, multi_hop_share, len(context_rows)
+                )
                 tasks = plan_tasks(mix, len(context_rows), rng)
                 prompt = task_prompt(tasks, context_rows, source_name)
             else:
@@ -292,8 +302,7 @@ async def run_live_synthesis(
                     "Create benchmark goldens from the context. "
                     f"Return a JSON array of at most {max_per_context} objects "
                     'with string keys "input" and "expected_output". '
-                    "Use only the context.\n\nContext:\n"
-                    + "\n".join(context_rows)
+                    "Use only the context.\n\nContext:\n" + "\n".join(context_rows)
                 )
             rows: list[dict[str, str]] | None = None
             last_error: InferenceError | None = None
@@ -320,11 +329,15 @@ async def run_live_synthesis(
                     if attempt >= max_attempts:
                         raise last_error from err
             if rows is None:
-                raise last_error or InferenceError("synthesis model returned nothing", permanent=True)
+                raise last_error or InferenceError(
+                    "synthesis model returned nothing", permanent=True
+                )
             if from_documents:
                 samples = []
                 for task, row in zip(tasks, rows, strict=False):
-                    context, answer_chunks = assemble_context(task, index, document_chunks, context_chunks, rng)
+                    context, answer_chunks = assemble_context(
+                        task, index, document_chunks, context_chunks, rng
+                    )
                     answerable = task.question_type != "unanswerable"
                     expected = row["expected_output"] if answerable else UNANSWERABLE_REFERENCE
                     samples.append(

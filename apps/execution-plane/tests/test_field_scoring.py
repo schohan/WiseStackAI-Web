@@ -30,7 +30,12 @@ EXPECTED = {
 
 def test_parse_field_schema_skips_bad_entries_and_defaults_type() -> None:
     fields = parse_field_schema(
-        [{"name": "total", "type": "money"}, {"name": "note", "type": "weird"}, {"type": "date"}, "x"]
+        [
+            {"name": "total", "type": "money"},
+            {"name": "note", "type": "weird"},
+            {"type": "date"},
+            "x",
+        ]
     )
     assert fields == [FieldSpec("total", "money"), FieldSpec("note", "text")]
     assert parse_field_schema(None) == []
@@ -91,7 +96,10 @@ def test_engine_adds_field_scores_and_summaries_carry_them() -> None:
         input="Receipt text",
         expected_output='{"merchant": "Blue Bottle Coffee", "total": "12.50"}',
         kind="structured_output",
-        raw_expected={"type": "equals", "value": {"merchant": "Blue Bottle Coffee", "total": "12.50"}},
+        raw_expected={
+            "type": "equals",
+            "value": {"merchant": "Blue Bottle Coffee", "total": "12.50"},
+        },
     )
     fields = [FieldSpec("merchant", "text"), FieldSpec("total", "money")]
     good = BenchmarkEngine.score(
@@ -115,7 +123,9 @@ def test_engine_adds_field_scores_and_summaries_carry_them() -> None:
 
 def test_field_metrics_without_a_schema_score_nothing() -> None:
     record = NormalizedRecord(index=0, input="x", expected_output='{"total": 1}')
-    score = BenchmarkEngine.score(record=record, actual_output='{"total": 1}', actual_tools=[], metrics=["field_accuracy"])
+    score = BenchmarkEngine.score(
+        record=record, actual_output='{"total": 1}', actual_tools=[], metrics=["field_accuracy"]
+    )
     assert score == RecordScore(scores={}, matched_tools=0, expected_tools=0)
 
 

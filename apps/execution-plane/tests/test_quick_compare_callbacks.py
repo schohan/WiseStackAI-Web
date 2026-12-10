@@ -44,13 +44,22 @@ def test_every_state_change_queues_one_status_callback() -> None:
         message="Quick Compare complete",
     )
 
-    assert [item.path for item in store.callbacks] == ["/api/internal/quick-compare/job1/status"] * 4
+    assert [item.path for item in store.callbacks] == [
+        "/api/internal/quick-compare/job1/status"
+    ] * 4
     assert {item.event_type for item in store.callbacks} == {"quick_compare_status"}
-    assert [item.body["status"] for item in store.callbacks] == ["queued", "running", "running", "completed"]
+    assert [item.body["status"] for item in store.callbacks] == [
+        "queued",
+        "running",
+        "running",
+        "completed",
+    ]
     assert all("outputs" not in item.body for item in store.callbacks[:3])
     final = store.callbacks[-1].body
     assert final["progress"] == 1.0
-    assert final["outputs"] == [{"inference_id": "openai/gpt-5.5", "text": "14 days", "latency_ms": 12}]
+    assert final["outputs"] == [
+        {"inference_id": "openai/gpt-5.5", "text": "14 days", "latency_ms": 12}
+    ]
     assert len({item.dedupe_key for item in store.callbacks}) == 4
     for item in store.callbacks:
         QuickCompareStatusCallback.model_validate(item.body)

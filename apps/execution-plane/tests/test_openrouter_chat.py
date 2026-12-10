@@ -36,28 +36,28 @@ async def test_success_parses_text_and_tokens() -> None:
         assert json_body["model"] == "acme/alpha"
         assert json_body["messages"][0]["role"] == "system"
         return httpx.Response(
-                200,
-                json={
-                    "id": "gen-1",
-                    "model": "acme/alpha",
-                    "provider": "Acme",
-                    "choices": [
-                        {
-                            "finish_reason": "stop",
-                            "native_finish_reason": "STOP",
-                            "message": {"content": " Gravity is a force. "},
-                        }
-                    ],
-                    "usage": {
-                        "prompt_tokens": 6,
-                        "completion_tokens": 8,
-                        "total_tokens": 14,
-                        "cost": 0.000021,
-                        "prompt_tokens_details": {"cached_tokens": 2},
-                        "completion_tokens_details": {"reasoning_tokens": 3},
-                    },
+            200,
+            json={
+                "id": "gen-1",
+                "model": "acme/alpha",
+                "provider": "Acme",
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "native_finish_reason": "STOP",
+                        "message": {"content": " Gravity is a force. "},
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 6,
+                    "completion_tokens": 8,
+                    "total_tokens": 14,
+                    "cost": 0.000021,
+                    "prompt_tokens_details": {"cached_tokens": 2},
+                    "completion_tokens_details": {"reasoning_tokens": 3},
                 },
-            )
+            },
+        )
 
     result = await chat_completion(
         settings=_settings(),
@@ -88,7 +88,9 @@ async def test_maps_http_error() -> None:
         return httpx.Response(429, json={"error": {"message": "Rate limited"}})
 
     with pytest.raises(OpenRouterChatError, match="Rate limited") as exc:
-        await chat_completion(settings=_settings(), model="acme/alpha", prompt="hi", transport=transport)
+        await chat_completion(
+            settings=_settings(), model="acme/alpha", prompt="hi", transport=transport
+        )
     assert exc.value.status == 429
 
 
@@ -99,7 +101,9 @@ async def test_timeout_maps_to_short_error() -> None:
         raise httpx.TimeoutException("took too long")
 
     with pytest.raises(OpenRouterChatError, match="Request timed out"):
-        await chat_completion(settings=_settings(), model="acme/alpha", prompt="hi", transport=transport)
+        await chat_completion(
+            settings=_settings(), model="acme/alpha", prompt="hi", transport=transport
+        )
 
 
 @pytest.mark.asyncio
@@ -109,7 +113,9 @@ async def test_empty_content() -> None:
         return httpx.Response(200, json={"choices": [{"message": {"content": "  "}}]})
 
     with pytest.raises(OpenRouterChatError, match="Empty response"):
-        await chat_completion(settings=_settings(), model="acme/alpha", prompt="hi", transport=transport)
+        await chat_completion(
+            settings=_settings(), model="acme/alpha", prompt="hi", transport=transport
+        )
 
 
 @pytest.mark.asyncio

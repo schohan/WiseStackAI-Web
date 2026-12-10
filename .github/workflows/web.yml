@@ -39,7 +39,9 @@ jobs:
 
   smoke:
     name: Browser smoke (Playwright)
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.58 cannot install Chromium on.
+    # Move to ubuntu-latest once @playwright/test supports the newer image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
       mongo:

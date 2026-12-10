@@ -154,7 +154,9 @@ async def test_hosting_list_pins_openrouter_requests_and_the_served_host_is_retu
             },
         )
 
-    client = ProviderInferenceClient(Settings(inference_mode="live", openrouter_api_key="sk-test"), transport=transport)
+    client = ProviderInferenceClient(
+        Settings(inference_mode="live", openrouter_api_key="sk-test"), transport=transport
+    )
     record = NormalizedRecord(index=0, input="hi", expected_output="")
     pinned = ModelMeta(
         model_id="m1",
@@ -172,14 +174,20 @@ async def test_hosting_list_pins_openrouter_requests_and_the_served_host_is_retu
     )
     assert response.cost == 0.0002 and response.cost_from_provider
 
-    await client.infer(record=record, model=pinned.model_copy(update={"hosting_only": None}), run_index=0)
+    await client.infer(
+        record=record, model=pinned.model_copy(update={"hosting_only": None}), run_index=0
+    )
     assert "provider" not in bodies[-1]
 
     # A direct (non-OpenRouter) adapter has one host: no routing is sent.
     await client.infer(
         record=record,
         model=pinned.model_copy(
-            update={"adapter": "openai-compatible", "api_key": "k", "api_base_url": "https://llm.example/v1"}
+            update={
+                "adapter": "openai-compatible",
+                "api_key": "k",
+                "api_base_url": "https://llm.example/v1",
+            }
         ),
         run_index=0,
     )

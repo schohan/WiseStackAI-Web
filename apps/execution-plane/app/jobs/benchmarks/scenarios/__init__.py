@@ -31,7 +31,7 @@ async def _sleep_ms(ms: int, abort_event: asyncio.Event) -> None:
     try:
         await asyncio.wait_for(abort_event.wait(), timeout=ms / 1000)
         raise asyncio.CancelledError("scenario aborted")
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return
 
 
@@ -68,7 +68,9 @@ async def run_success_scenario(
             completed_at=datetime.now(UTC),
             results=stored,
         )
-        logger.info("scenario complete", run_id=run_id, duration_ms=duration_ms, label=scenario_label)
+        logger.info(
+            "scenario complete", run_id=run_id, duration_ms=duration_ms, label=scenario_label
+        )
     except asyncio.CancelledError:
         registry.set_status(
             run_id,

@@ -9,7 +9,12 @@ import pytest
 
 from app.contracts.schemas import GoldenSynthesisRequest
 from app.jobs.job_store import StoredJob
-from app.jobs.synthesis.criteria_draft import criteria_prompt, criteria_request, mock_criteria, parse_criteria
+from app.jobs.synthesis.criteria_draft import (
+    criteria_prompt,
+    criteria_request,
+    mock_criteria,
+    parse_criteria,
+)
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
 
 
@@ -21,18 +26,35 @@ def test_prompt_keeps_the_users_words_and_task() -> None:
 
 
 def test_parse_criteria_reads_fenced_json_and_drops_repeats() -> None:
-    text = "```json\n" + json.dumps({"criteria": ["- Names three vendors", "Cites sources", "cites sources", "Under 800 words"]}) + "\n```"
+    text = (
+        "```json\n"
+        + json.dumps(
+            {
+                "criteria": [
+                    "- Names three vendors",
+                    "Cites sources",
+                    "cites sources",
+                    "Under 800 words",
+                ]
+            }
+        )
+        + "\n```"
+    )
     assert parse_criteria(text) == ("Names three vendors", "Cites sources", "Under 800 words")
 
 
-@pytest.mark.parametrize("text", ["not json", json.dumps({"criteria": ["Only one"]}), json.dumps({"other": []})])
+@pytest.mark.parametrize(
+    "text", ["not json", json.dumps({"criteria": ["Only one"]}), json.dumps({"other": []})]
+)
 def test_parse_criteria_rejects_thin_or_bad_responses(text: str) -> None:
     with pytest.raises(ValueError):
         parse_criteria(text)
 
 
 def test_criteria_request_needs_a_description() -> None:
-    request = GoldenSynthesisRequest(job_id="j", organization_id="o", mode="draft_criteria", provider="deepeval")
+    request = GoldenSynthesisRequest(
+        job_id="j", organization_id="o", mode="draft_criteria", provider="deepeval"
+    )
     with pytest.raises(ValueError, match="description"):
         criteria_request(request)
 

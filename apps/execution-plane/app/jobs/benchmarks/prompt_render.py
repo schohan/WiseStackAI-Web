@@ -135,5 +135,7 @@ def render_for_record(template: PromptTemplate, record: NormalizedRecord) -> str
     missing = [slot for slot in template.slots if slot not in values]
     if missing:
         listed = ", ".join(f"{{{{{slot}}}}}" for slot in missing)
-        raise PromptRenderError(f"The pinned prompt uses {listed}, which this case does not provide.")
+        raise PromptRenderError(
+            f"The pinned prompt uses {listed}, which this case does not provide."
+        )
     return SLOT_PATTERN.sub(lambda match: values[match.group(1)], template.body)

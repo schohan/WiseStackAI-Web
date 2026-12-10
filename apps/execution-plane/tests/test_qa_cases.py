@@ -15,7 +15,7 @@ from app.jobs.synthesis.qa_cases import (
 
 def _docx(paragraphs: list[str]) -> bytes:
     ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-    body = "".join(f'<w:p><w:r><w:t>{p}</w:t></w:r></w:p>' for p in paragraphs)
+    body = "".join(f"<w:p><w:r><w:t>{p}</w:t></w:r></w:p>" for p in paragraphs)
     xml = f'<?xml version="1.0"?><w:document xmlns:w="{ns}"><w:body>{body}</w:body></w:document>'
     buffer = BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
@@ -24,7 +24,10 @@ def _docx(paragraphs: list[str]) -> bytes:
 
 
 def test_extract_docx_text_reads_paragraphs():
-    assert extract_docx_text(_docx(["Refund policy", "Refunds take 14 days."])) == "Refund policy\n\nRefunds take 14 days."
+    assert (
+        extract_docx_text(_docx(["Refund policy", "Refunds take 14 days."]))
+        == "Refund policy\n\nRefunds take 14 days."
+    )
 
 
 def test_chunk_text_merges_short_paragraphs_and_splits_long_ones():
@@ -65,15 +68,23 @@ def test_assemble_context_hides_answer_among_distractors():
 
 def test_assemble_context_multi_hop_and_unanswerable():
     documents = [[f"a{i}" for i in range(4)], [f"b{i}" for i in range(4)]]
-    context, positions = assemble_context(QaTask("multi_hop", (0, 3)), 0, documents, 5, random.Random(2))
+    context, positions = assemble_context(
+        QaTask("multi_hop", (0, 3)), 0, documents, 5, random.Random(2)
+    )
     assert sorted(context[p] for p in positions) == ["a0", "a3"]
-    context, positions = assemble_context(QaTask("unanswerable", (1,)), 0, documents, 5, random.Random(2))
+    context, positions = assemble_context(
+        QaTask("unanswerable", (1,)), 0, documents, 5, random.Random(2)
+    )
     assert positions == []
     assert "a1" not in context and len(context) == 5
 
 
 def test_task_prompt_lists_only_the_passages_it_needs():
-    prompt = task_prompt([QaTask("multi_hop", (0, 2)), QaTask("unanswerable", (4,))], ["c0", "c1", "c2", "c3", "c4"], "faq.md")
+    prompt = task_prompt(
+        [QaTask("multi_hop", (0, 2)), QaTask("unanswerable", (4,))],
+        ["c0", "c1", "c2", "c3", "c4"],
+        "faq.md",
+    )
     assert "needs both P1 and P3" in prompt
     assert "stated only in P5" in prompt
     assert "P1: c0" in prompt and "P5: c4" in prompt
@@ -101,7 +112,9 @@ async def test_live_synthesis_builds_rag_drafts_from_documents():
         async def complete(self, **kwargs):  # type: ignore[no-untyped-def]
             prompts.append(kwargs["prompt"])
             rows = ",".join(f'{{"input":"Q{i}?","expected_output":"A{i}."}}' for i in range(5))
-            return InferenceResponse(text=f"[{rows}]", tool_calls=[], latency_ms=1, token_count=4, cost=0.0)
+            return InferenceResponse(
+                text=f"[{rows}]", tool_calls=[], latency_ms=1, token_count=4, cost=0.0
+            )
 
     payload = GoldenSynthesisRequest.model_validate(
         {
@@ -109,13 +122,34 @@ async def test_live_synthesis_builds_rag_drafts_from_documents():
             "organization_id": "org_fixture",
             "mode": "from_documents",
             "provider": "deepeval",
-            "documents": [{"document_id": "d1", "original_name": "guide.txt", "download_url": "https://files.example/g"}],
-            "options": {"max_goldens_per_context": 5, "unanswerable_share": 0.2, "multi_hop_share": 0.2, "context_chunks": 5},
-            "model": {"inference_id": "openai/gpt-4o-mini", "api_key": "sk-test", "adapter": "openrouter"},
+            "documents": [
+                {
+                    "document_id": "d1",
+                    "original_name": "guide.txt",
+                    "download_url": "https://files.example/g",
+                }
+            ],
+            "options": {
+                "max_goldens_per_context": 5,
+                "unanswerable_share": 0.2,
+                "multi_hop_share": 0.2,
+                "context_chunks": 5,
+            },
+            "model": {
+                "inference_id": "openai/gpt-4o-mini",
+                "api_key": "sk-test",
+                "adapter": "openrouter",
+            },
         }
     )
     registry = SynthesisJobRegistry(None)
-    registry.register(job_id="syn_rag", status="queued", started_at=datetime.now(UTC), request=payload, scenario_name="live")
+    registry.register(
+        job_id="syn_rag",
+        status="queued",
+        started_at=datetime.now(UTC),
+        request=payload,
+        scenario_name="live",
+    )
     await run_live_synthesis(
         payload=payload,
         registry=registry,
@@ -132,7 +166,9 @@ async def test_live_synthesis_builds_rag_drafts_from_documents():
     assert [d.question_type for d in drafts].count("multi_hop") == 1
     for draft in drafts:
         assert len(draft.context or []) == 5
-        expected_answers = {"lookup": 1, "multi_hop": 2, "unanswerable": 0}[draft.question_type or ""]
+        expected_answers = {"lookup": 1, "multi_hop": 2, "unanswerable": 0}[
+            draft.question_type or ""
+        ]
         assert len(draft.answer_chunks or []) == expected_answers
         assert draft.answerable is (draft.question_type != "unanswerable")
     unanswerable = next(d for d in drafts if d.question_type == "unanswerable")

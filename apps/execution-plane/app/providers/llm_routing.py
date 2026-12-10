@@ -143,7 +143,9 @@ class CatalogRouter:
 
     async def route(self, target: LlmTarget, *, kind: RouteKind = "chat") -> LlmRoute:
         adapter = target.adapter or "openrouter"
-        key = target.api_key or (self._settings.openrouter_api_key if adapter == "openrouter" else None)
+        key = target.api_key or (
+            self._settings.openrouter_api_key if adapter == "openrouter" else None
+        )
         fallback = self._settings.openrouter_chat_url
         if kind == "embeddings":
             url = embeddings_url(target.api_base_url, fallback)
@@ -215,7 +217,8 @@ class LocalOverrideRouter:
         native = native_model_id(target.inference_id, target.adapter, target.provider_slug)
         return LlmRoute(
             url=f"{self._root}/{'embeddings' if kind == 'embeddings' else 'chat/completions'}",
-            model=self._model or self._pick(await self.served_models(), target.inference_id, native, kind),
+            model=self._model
+            or self._pick(await self.served_models(), target.inference_id, native, kind),
             api_key=LOCAL_OVERRIDE_API_KEY,
             adapter="openai-compatible",
             timeout_s=self._timeout_s,
@@ -253,7 +256,10 @@ def content_for_route(content: Any, route: LlmRoute) -> Any:
     """Message content in a shape the route's server accepts. Only `file` parts ever change."""
     if not route.files_as_text or not isinstance(content, list):
         return content
-    return [_file_as_text(part) if isinstance(part, dict) and part.get("type") == "file" else part for part in content]
+    return [
+        _file_as_text(part) if isinstance(part, dict) and part.get("type") == "file" else part
+        for part in content
+    ]
 
 
 def _file_as_text(part: dict[str, Any]) -> dict[str, Any]:
