@@ -1,3 +1,28 @@
+# Superadmin can't assume an org from the tenant page (2026-12-10)
+
+Status: done. Committed on `fix/assume-org`, branched from `main`.
+
+**Symptom:** On `/app/admin/tenants/<orgId>`, **Assume organization** shows "Could not assume this organization. Try again."
+
+**Root cause:** `TenantDetail.svelte` posts `{ organizationId }` to `POST /api/superadmin/assume-org`. The route reads only `orgId`, so it answers 400 `VALIDATION_ERROR`. `git log` shows the button sent `organizationId` from the day it was added (f4c9768, 2026-02-27). The route read `orgId` from the day it was created (0ddd001, 2026-02-23). No later commit changed either side, so the tenant-page button never worked. The header switcher (`AssumeOrgSwitcher.svelte`) sends `orgId` and still works. That is probably why this looked like a recent regression.
+
+- [x] Reproduce: read both callers and the route; tested the route with each body shape (vitest).
+- [x] Find the change: f4c9768 added the button with the wrong key.
+- [x] Fix: one client helper (`apps/control-plane/src/lib/assume-org-api.ts`) builds the request for both callers. The route takes its body type from that helper, so the two sides can't drift apart again.
+- [x] Vitest: `apps/control-plane/src/test/modules/superadmin/assume-org.test.ts` sends the helper's request through the real route and expects 200 with the cookie set. It also shows the old `organizationId` body gets 400.
+- [x] E2E: `test/e2e/superadmin.spec.ts` clicks **Assume organization** on a tenant page and expects "Viewing as: <org>".
+- [x] Runbook 05 gets an "Assume an organization" section.
+- [x] Run the tests. Show the new test fails with the old body and passes with the fix.
+
+## Review
+
+- Vitest `assume-org.test.ts`: 5/5 pass. With the helper sending the old `{ organizationId }` body, 2 fail with "expected 400 to be 200", the same 400 the tenant page got.
+- Related suites (runbook paths, app-user-context, superadmin, organization): 60/60 pass.
+- The dev server compiles both components with the helper import. svelte-check reports no new errors in the touched files. The `org.operational` errors in `TenantDetail.svelte` were already there.
+- E2E F2-003 passes with installed Chrome once `.env.e2e` had working logins. With the old `{ organizationId }` request put back in `TenantDetail.svelte`, it fails: the page stays on the tenant URL.
+- Found by F2-003: after assuming, the dashboard header said "Viewing as: All organizations". `apps/control-plane/src/pages/app/index.astro` passed that label for every superadmin, since 2e17b0a. It now passes the org's name while one is assumed.
+- Test flake: the header's Clear button is server-rendered, so a click before hydration did nothing under parallel load. The spec's `clearAssumedOrg` helper retries the click until the banner is gone.
+
 # New org and new user readiness: drafting, dataset limits, credits (2026-12-09)
 
 Status: A–C implemented and checked in the browser, not committed. See the review at the end of this section.

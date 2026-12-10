@@ -21,7 +21,7 @@ const orgId = ctx.orgId ?? "";
 const showMembersCard = ctx.isSuperadmin || (ctx.permissionKeys?.includes("member.manage") ?? false) || (ctx.permissionKeys?.includes("org.view") ?? false);
 const showPlanUsage = ctx.isSuperadmin || (ctx.permissionKeys?.includes("billing.view") ?? false);
 ---
-<AppLayout title="Dashboard — WiseStackAI" userEmail={session.user?.email} orgName={ctx.isSuperadmin ? "All organizations" : ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Dashboard — WiseStackAI" userEmail={session.user?.email} orgName={ctx.isSuperadmin && !ctx.assumedOrg ? "All organizations" : ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<DashboardView client:load orgId={orgId} userName={userName} showMembersCard={showMembersCard} showPlanUsage={showPlanUsage} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} />
 </AppLayout>

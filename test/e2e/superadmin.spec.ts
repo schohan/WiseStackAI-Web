@@ -2,8 +2,20 @@
  * Superadmin E2E tests — Flows F-1 to F-5.
  * Source: docs/00-product/e2e-test-scenarios.md
  */
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { loginAs, auth } from "./fixtures/auth";
+
+/**
+ * Leaves the assumed org so the other tests see the superadmin's own view. The header's Clear
+ * button is server-rendered, so a click before the switcher hydrates does nothing: retry it.
+ */
+async function clearAssumedOrg(page: Page, orgName: string): Promise<void> {
+  const banner = page.getByTitle(`Viewing as ${orgName}`);
+  await expect(async () => {
+    if ((await banner.count()) > 0) await page.getByRole("button", { name: "Clear" }).click({ timeout: 2_000 });
+    await expect(banner).toHaveCount(0, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+}
 
 test.describe("Superadmin — F-1: Provision new customer organization", () => {
   test.beforeEach(async ({ page }) => {
@@ -99,6 +111,29 @@ test.describe("Superadmin — F-2: Manage tenant from detail page", () => {
       await page.getByRole("button", { name: "Add credits" }).last().click();
       await expect(page.getByRole("dialog")).not.toBeVisible();
     }
+  });
+
+  // The tenant page once posted { organizationId } to /api/superadmin/assume-org, which reads
+  // orgId, so this button always answered "Could not assume this organization".
+  test("E2E-F2-003 — Assume the organization from its tenant page", async ({ page }) => {
+    await page.goto("/app/admin/tenants");
+    await expect(page.getByRole("button", { name: /create new tenant/i })).toBeVisible({ timeout: 15_000 });
+    if (await page.getByText("No tenants found.").isVisible()) {
+      test.skip();
+      return;
+    }
+    await page.getByRole("link", { name: "View" }).first().click();
+    await expect(page).toHaveURL(/\/app\/admin\/tenants\/[a-f0-9]+/);
+    const orgName = (await page.getByRole("main").getByRole("heading", { level: 1 }).innerText()).trim();
+
+    // The header has its own "Assume organization" switcher; use the tenant page's button.
+    await page.getByRole("main").getByRole("button", { name: "Assume organization" }).click();
+
+    await expect(page).toHaveURL(/\/app\/?$/, { timeout: 15_000 });
+    await expect(page.getByTitle(`Viewing as ${orgName}`)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Could not assume this organization")).toHaveCount(0);
+
+    await clearAssumedOrg(page, orgName);
   });
 });
 
