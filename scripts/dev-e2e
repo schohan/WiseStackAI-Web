@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#
+# Start the control plane (Astro dev server) using apps/control-plane/.env.e2e
+# instead of apps/control-plane/.env.
+#
+# Usage: from repo root:
+#   ./scripts/dev-e2e
+#   or: pnpm run dev:e2e
+#
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
+
+ENV_FILE="apps/control-plane/.env.e2e"
+if [ ! -f "$ENV_FILE" ]; then
+  echo "[dev-e2e] No $ENV_FILE found." >&2
+  exit 1
+fi
+
+echo "[dev-e2e] Using $ENV_FILE"
+set -a
+# shellcheck source=/dev/null
+. "./$ENV_FILE"
+set +a
+export DOTENV_CONFIG_PATH="$REPO_ROOT/$ENV_FILE"
+
+exec pnpm dev "$@"

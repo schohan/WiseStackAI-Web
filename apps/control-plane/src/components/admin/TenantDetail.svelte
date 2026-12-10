@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PurchaseHistoryPanel from "./PurchaseHistoryPanel.svelte";
+	import { assumeOrgAndOpenApp } from "../../lib/assume-org-api";
 	import CreditSpendReport from "../billing/CreditSpendReport.svelte";
 
 	interface Props {
@@ -210,16 +211,7 @@
 
 	async function assumeOrg() {
 		assumeLoading = true;
-		try {
-			const res = await fetch("/api/superadmin/assume-org", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ organizationId: orgId }),
-				credentials: "include",
-			});
-			if (!res.ok) throw new Error("Failed to assume org");
-			window.location.href = "/app";
-		} catch {
+		if (!(await assumeOrgAndOpenApp(orgId))) {
 			error = "Could not assume this organization. Try again.";
 			assumeLoading = false;
 		}
