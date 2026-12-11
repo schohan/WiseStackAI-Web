@@ -22,7 +22,7 @@ test("health probes answer without a session", async ({ request }) => {
 
 test("a seeded member signs in and reaches the dashboard", async ({ page }) => {
   await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill(member.email);
+  await page.getByLabel("Email address", { exact: true }).fill(member.email);
   await page.getByLabel("Password", { exact: true }).fill(fixtures.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/app(\/|$|\?)/, { timeout: 30_000 });
