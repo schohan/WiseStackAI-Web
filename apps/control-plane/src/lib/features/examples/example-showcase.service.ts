@@ -33,7 +33,6 @@ import {
   type GoldenDatasetDocument,
   type GoldenDatasetSample,
 } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
-import { QuickCompareBackendClient } from "../../modules/quick-compare-backend-client/quick-compare-backend.client";
 import { QuickCompareService } from "../quick-compare/workflows/quick-compare/quick-compare.service";
 import {
   QUICK_COMPARES_COLLECTION,
@@ -365,7 +364,6 @@ export class ExampleShowcaseService {
     private db: Db,
     private deps?: {
       benchmarkBackend?: BenchmarkBackendClient;
-      quickCompareBackend?: QuickCompareBackendClient;
     },
   ) {
     this.repo = new ExampleShowcaseRepository(db);
@@ -586,9 +584,7 @@ export class ExampleShowcaseService {
     }
 
     await this.assertInferenceModels(spec.categoryId, doc.setup.inferenceIds);
-    const matcher = new QuickCompareService(this.db, input.orgId, {
-      backendClient: this.deps?.quickCompareBackend,
-    });
+    const matcher = new QuickCompareService(this.db, input.orgId);
     const created = await matcher.createAndRun(
       {
         projectId: input.projectId.toString(),
@@ -625,9 +621,7 @@ export class ExampleShowcaseService {
           (model) => model.inferenceId,
         ),
       );
-      const matcher = new QuickCompareService(this.db, input.orgId, {
-        backendClient: this.deps?.quickCompareBackend,
-      });
+      const matcher = new QuickCompareService(this.db, input.orgId);
       const created = await matcher.recordExampleCopy(
         {
           projectId: input.projectId.toString(),
@@ -858,10 +852,9 @@ export class ExampleShowcaseService {
         );
       }
       const matcher = new QuickCompareService(this.db, doc.organizationId, {
-        backendClient: this.deps?.quickCompareBackend,
         viewerIsSuperadmin: true,
       });
-      const trial = await matcher.syncFromBackend(new ObjectId(doc.sourceRunId));
+      const trial = await matcher.reconcileWithJob(new ObjectId(doc.sourceRunId));
       return this.applyRunStatus(doc, trial.status, trial.errorMessage, async () => ({
         prompt: trial.prompt,
         ...(trial.context ? { context: trial.context } : {}),
@@ -1041,7 +1034,6 @@ export class ExampleShowcaseService {
     const rows = await rowsForJob(spec);
     const prompt = matchPromptForJob(spec, rows[0]);
     const matcher = new QuickCompareService(this.db, home.orgId, {
-      backendClient: this.deps?.quickCompareBackend,
       viewerIsSuperadmin: true,
     });
     const created = await matcher.createAndRun(

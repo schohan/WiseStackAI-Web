@@ -38,5 +38,5 @@ Project UI: `/app/projects/:projectId/shortlist`.
 | `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/quick-compare.schema.ts` | `quickCompares` document |
 | `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/quick-compare-http.ts` | Auth and permission wrapper for routes |
 | `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking.ts` | Elo and win-loss |
-| `apps/control-plane/src/lib/modules/quick-compare-backend-client/` | Execution Plane client. Stays a platform module |
+| `apps/control-plane/src/lib/modules/model-run/` | Runs the models for a job, mock or live. A platform module shared with Quick Prompt |
 | `apps/control-plane/src/components/quick-compare/` | Wizard and results. Stay under `apps/control-plane/src/components/` |

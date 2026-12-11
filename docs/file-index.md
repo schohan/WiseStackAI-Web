@@ -292,7 +292,6 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 - [Deployment overview](../deploy/README.md): environment shape, hosting options, database setup
 - [VPS playbook](../deploy/vps/README.md): provision, configure, release, back up, restore, roll back
-- [Fly.io playbook](../deploy/fly/README.md) (template)
 - [Deployment reference](../DeploymentGuide.md): settings for both services and manual deployment
 - [Local development and operations](02-architecture/04-infrastructure.md)
 

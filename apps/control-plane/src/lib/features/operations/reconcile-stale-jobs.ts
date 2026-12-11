@@ -78,7 +78,7 @@ export async function reconcileStaleExecutionJobs(
 			} else {
 				await new QuickCompareService(db, doc.organizationId, {
 					viewerIsSuperadmin: true,
-				}).syncFromBackend(doc._id);
+				}).reconcileWithJob(doc._id);
 			}
 			result.trials += 1;
 		} catch {

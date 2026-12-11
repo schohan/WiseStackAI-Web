@@ -2,7 +2,6 @@ import { modelRefusal } from "../model-access/model-refusal";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { InsufficientCreditsError } from "../../features/billing/workflows/accounts/billing.schema";
-import { QuickCompareBackendError } from "../quick-compare-backend-client";
 import { PromptNotFoundError } from "../prompts/prompt.schema";
 import {
   jsonResponse,
@@ -35,12 +34,6 @@ export function quickPromptErrorResponse(err: unknown): Response {
         required: err.required,
       },
       402,
-    );
-  }
-  if (err instanceof QuickCompareBackendError) {
-    return jsonResponse(
-      { error: err.message, code: err.code ?? "PROMPT_BACKEND_ERROR" },
-      err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 503,
     );
   }
   console.error("[quick-prompt]", err);

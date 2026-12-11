@@ -1,6 +1,6 @@
 /**
- * Integration: Control Plane submits a Quick Compare job to the mock execution plane,
- * syncs status, persists outputs, refunds, and records a winner.
+ * Integration: a Quick Compare is queued, run by the in-process worker with mock models,
+ * and its outputs, refunds and winner are recorded.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ObjectId, type Db } from "mongodb";
@@ -9,9 +9,10 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { startMockForTest } from "../../../../../../test/support/execution-plane/src/test-harness.js";
-import type { MockHandle } from "../../../../../../test/support/execution-plane/src/server.js";
-import { QuickCompareBackendClient } from "../../../lib/modules/quick-compare-backend-client/quick-compare-backend.client.js";
+import { runQueuedJobs } from "../../helpers/job-queue.js";
+import { migration042JobQueue } from "../../../lib/db/migrations/042-job-queue.js";
+import { JOB_QUEUE_COLLECTION, type JobDocument } from "../../../lib/modules/job-queue/job-queue.schema.js";
+import type { QuickCompareJobPayload } from "../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-job.schema.js";
 import {
   InsufficientCreditsError,
   QuickCompareService,
@@ -19,6 +20,7 @@ import {
 import {
   QUICK_COMPARES_COLLECTION,
   QuickCompareInvalidStateError,
+  type QuickCompareDocument,
   QuickCompareLiveCategoryUnsupportedError,
 } from "../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.schema.js";
 import { PromptTemplateService } from "../../../lib/modules/prompts/prompt.service.js";
@@ -37,7 +39,6 @@ import { DATASET_SOURCE_DOCUMENTS_COLLECTION } from "../../../lib/features/golde
 import { BenchmarkScenarioNotFoundError } from "../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
 
 let db: Db;
-let mock: MockHandle;
 let orgId: ObjectId;
 let teamId: ObjectId;
 let projectId: ObjectId;
@@ -45,11 +46,10 @@ const ctx = { headers: new Headers(), actorId: new ObjectId() };
 
 beforeAll(async () => {
   db = await setupTestDb();
-  mock = await startMockForTest({ internalServiceToken: "test-token" });
+  await migration042JobQueue.up(db);
 });
 
 afterAll(async () => {
-  await mock.stop();
   await teardownTestDb();
 });
 
@@ -133,23 +133,21 @@ async function seedChatModels() {
 }
 
 function service() {
-  return new QuickCompareService(db, orgId, {
-    backendClient: new QuickCompareBackendClient(mock.url, "test-token"),
-  });
+  return new QuickCompareService(db, orgId);
 }
 
+/** Runs the queued jobs, then reads the match. */
 async function waitForStatus(
-  svc: QuickCompareService,
+  _svc: QuickCompareService,
   trialId: ObjectId,
-  target: string,
+  _target: string,
 ) {
-  let trial = null;
-  for (let i = 0; i < 40; i++) {
-    trial = await svc.syncFromBackend(trialId, ctx);
-    if (trial.status === target) return trial;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return trial;
+  await runQueuedJobs(db);
+  return db.collection<QuickCompareDocument>(QUICK_COMPARES_COLLECTION).findOne({ _id: trialId });
+}
+
+function queuedJobs() {
+  return db.collection<JobDocument<QuickCompareJobPayload>>(JOB_QUEUE_COLLECTION).find().sort({ createdAt: 1 }).toArray();
 }
 
 
@@ -315,9 +313,11 @@ describe("model trial async flow", () => {
       originalName: "sample.png",
       mimeType: "image/png",
     });
-    const signedUrls = vi.spyOn(CaseFileService.prototype, "downloadUrls").mockResolvedValueOnce({
-      urls: new Map([[fileId.toString(), "https://example.test/sample.png"]]),
-      missing: [],
+    // The worker reads the file from storage and sends it to each model as an image.
+    const fileReads = vi.spyOn(CaseFileService.prototype, "read").mockResolvedValue({
+      data: Buffer.from("png-bytes"),
+      mimeType: "image/png",
+      name: "sample.png",
     });
     const svc = service();
     try {
@@ -334,7 +334,7 @@ describe("model trial async flow", () => {
         prompt: "Describe this image again.",
         inferenceIds: ["acme/alpha"],
       }, ctx)).rejects.toThrow("Alpha can't read images");
-      expect(signedUrls).toHaveBeenCalledTimes(1);
+      expect(fileReads).toHaveBeenCalledTimes(1);
       const billing = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
       expect(billing?.creditBalance).toBe(98);
 
@@ -349,10 +349,6 @@ describe("model trial async flow", () => {
       await waitForStatus(svc, created._id, "completed");
 
       // Attaching again on a later rerun restores the file for the next run.
-      signedUrls.mockResolvedValueOnce({
-        urls: new Map([[fileId.toString(), "https://example.test/sample.png"]]),
-        missing: [],
-      });
       const reattached = await svc.rerun(created._id, {
         prompt: "Describe this image.",
         inferenceIds: ids,
@@ -361,7 +357,7 @@ describe("model trial async flow", () => {
       expect(reattached.attachment?.fileId).toBe(fileId.toString());
       expect(reattached.runs?.at(-1)?.attachment).toBeUndefined();
     } finally {
-      signedUrls.mockRestore();
+      fileReads.mockRestore();
     }
   });
 
@@ -454,7 +450,7 @@ describe("model trial async flow", () => {
     expect(billing?.creditBalance).toBe(50);
   });
 
-  it("marks a missing backend job failed and refunds", async () => {
+  it("fails a match whose job is gone, and refunds", async () => {
     await seedOrgAndBilling(40);
     const trialId = new ObjectId();
     await db.collection(QUICK_COMPARES_COLLECTION).insertOne({
@@ -496,7 +492,7 @@ describe("model trial async flow", () => {
     );
 
     const svc = service();
-    const synced = await svc.syncFromBackend(trialId, ctx);
+    const synced = await svc.reconcileWithJob(trialId);
     expect(synced.status).toBe("failed");
 
     const billing = await db
@@ -514,12 +510,12 @@ describe("model trial async flow", () => {
         projectId: projectId.toString(),
         categoryId: "text-generation",
         prompt: "slow cancel",
-        mockScenario: "cancel-while-running",
       },
       ctx,
     );
     const cancelled = await svc.cancelQuickCompare(created._id, ctx);
     expect(cancelled.status).toBe("cancelled");
+    expect((await queuedJobs()).map((job) => job.status)).toEqual(["cancelled"]);
 
     const billing = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
@@ -1115,23 +1111,7 @@ describe("model trial async flow", () => {
   });
 });
 
-describe("Quick Compare status callbacks", () => {
-  /** A backend that fails any read, so a test proves the execution plane was not asked. */
-  class NoReadBackend extends QuickCompareBackendClient {
-    reads = 0;
-    constructor() {
-      super(mock.url, "test-token");
-    }
-    override async getStatus(): Promise<never> {
-      this.reads += 1;
-      throw new Error("status must come from the callback");
-    }
-    override async getResults(): Promise<never> {
-      this.reads += 1;
-      throw new Error("results must come from the callback");
-    }
-  }
-
+describe("Quick Compare run updates", () => {
   async function insertRunning(patch: Record<string, unknown> = {}): Promise<ObjectId> {
     const trialId = new ObjectId();
     await db.collection(QUICK_COMPARES_COLLECTION).insertOne({
@@ -1160,20 +1140,17 @@ describe("Quick Compare status callbacks", () => {
     return trialId;
   }
 
-  it("stores a pushed completed status and its outputs without reading the execution plane", async () => {
+  it("stores a completed run's outputs", async () => {
     await seedOrgAndBilling(10);
     const trialId = await insertRunning();
-    const backend = new NoReadBackend();
-    const svc = new QuickCompareService(db, orgId, { backendClient: backend });
+    const svc = service();
 
-    const outcome = await svc.applyStatusCallback(trialId, {
-      job_id: trialId.toString(),
-      run_id: "run-2",
+    const outcome = await svc.recordRunUpdate(trialId, "run-2", {
       status: "completed",
       progress: 1,
       outputs: [
-        { inference_id: "acme/alpha", text: "14 days", latency_ms: 900 },
-        { inference_id: "acme/beta", error: "Request timed out" },
+        { inferenceId: "acme/alpha", text: "14 days", latencyMs: 900 },
+        { inferenceId: "acme/beta", error: "Request timed out" },
       ],
     });
 
@@ -1185,55 +1162,39 @@ describe("Quick Compare status callbacks", () => {
       ["acme/alpha", "14 days", null],
       ["acme/beta", null, "Request timed out"],
     ]);
-    expect(backend.reads).toBe(0);
   });
 
-  it("drops a callback from an earlier run and asks again for one from a run not saved yet", async () => {
+  it("drops an update from an earlier run and records progress for the current one", async () => {
     await seedOrgAndBilling(10);
     const trialId = await insertRunning();
-    const svc = new QuickCompareService(db, orgId, { backendClient: new NoReadBackend() });
-    const late = { job_id: trialId.toString(), status: "completed" as const, outputs: [{ inference_id: "acme/alpha", text: "old" }] };
+    const svc = service();
+    const late = { status: "completed" as const, outputs: [{ inferenceId: "acme/alpha", text: "old" }] };
 
-    expect(await svc.applyStatusCallback(trialId, { ...late, run_id: "run-1" })).toBe("stale");
-    expect(await svc.applyStatusCallback(trialId, { ...late, run_id: "run-3" })).toBe("early");
+    expect(await svc.recordRunUpdate(trialId, "run-1", late)).toBe("stale");
     const untouched = await db.collection(QUICK_COMPARES_COLLECTION).findOne({ _id: trialId });
     expect(untouched?.status).toBe("running");
     expect(untouched?.outputs).toEqual([]);
 
-    expect(
-      await svc.applyStatusCallback(trialId, { job_id: trialId.toString(), run_id: "run-2", status: "running", progress: 0.5 }),
-    ).toBe("ok");
+    expect(await svc.recordRunUpdate(trialId, "run-2", { status: "running", progress: 0.5 })).toBe("ok");
     const progressed = await db.collection(QUICK_COMPARES_COLLECTION).findOne({ _id: trialId });
     expect(progressed?.progress).toEqual({ completed: 1, total: 2 });
-    expect(await svc.applyStatusCallback(new ObjectId(), late)).toBe("not_found");
+    expect(await svc.recordRunUpdate(new ObjectId(), "run-2", late)).toBe("not_found");
   });
 
-  it("serves a recently updated running match from the database and asks the execution plane once it is overdue", async () => {
+  it("serves a recently updated match as is and fails an overdue one whose job is gone", async () => {
     await seedOrgAndBilling(10);
     const fresh = await insertRunning();
     const overdue = await insertRunning({ updatedAt: new Date(Date.now() - 31_000) });
-    const backend = new NoReadBackend();
-    const svc = new QuickCompareService(db, orgId, { backendClient: backend });
+    const svc = service();
 
     expect((await svc.getQuickCompare(fresh, ctx)).status).toBe("running");
-    expect(backend.reads).toBe(0);
-    await expect(svc.getQuickCompare(overdue, ctx)).rejects.toThrow("status must come from the callback");
-    expect(backend.reads).toBe(1);
+    expect((await svc.getQuickCompare(overdue, ctx)).status).toBe("failed");
   });
 
-  it("sends the run id with every submit, a rerun's new one included", async () => {
+  it("queues each run with its run id, a rerun's new one included", async () => {
     await seedOrgAndBilling(10);
     await seedChatModels();
-    const submitted: Array<Record<string, unknown> | undefined> = [];
-    class RecordingBackend extends QuickCompareBackendClient {
-      override async submitJob(payload: Parameters<QuickCompareBackendClient["submitJob"]>[0]) {
-        submitted.push(payload.metadata);
-        return super.submitJob(payload);
-      }
-    }
-    const svc = new QuickCompareService(db, orgId, {
-      backendClient: new RecordingBackend(mock.url, "test-token"),
-    });
+    const svc = service();
     const created = await svc.createAndRun(
       { projectId: projectId.toString(), categoryId: "text-generation", prompt: "Explain gravity." },
       ctx,
@@ -1241,7 +1202,10 @@ describe("Quick Compare status callbacks", () => {
     await waitForStatus(svc, created._id, "completed");
     const rerun = await svc.rerun(created._id, { prompt: "Explain gravity." }, ctx);
 
-    expect(submitted.map((metadata) => metadata?.run_id)).toEqual([created.currentRunId, rerun.currentRunId]);
+    const jobs = await queuedJobs();
+    expect(jobs.map((job) => job.payload.runId)).toEqual([created.currentRunId, rerun.currentRunId]);
+    expect(jobs.map((job) => job.status)).toEqual(["completed", "queued"]);
+    expect(rerun.executionJobId).toBe(jobs[1]!._id.toHexString());
     expect(rerun.currentRunId).not.toBe(created.currentRunId);
     expect(rerun.runs?.[0]?.id).toBe(created.currentRunId);
   });

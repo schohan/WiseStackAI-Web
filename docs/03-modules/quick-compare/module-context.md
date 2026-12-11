@@ -15,7 +15,7 @@ Phase C ships **OpenRouter chat** inference via the Execution Plane when `FEATUR
 | GET | `/api/orgs/:orgId/quick-compare` | `quickCompare.read` | List (`projectId` required) |
 | POST | `/api/orgs/:orgId/quick-compare` | `quickCompare.run` | Create + submit → **202** |
 | GET | `/api/orgs/:orgId/quick-compare/:matchId/estimate` | `quickCompare.read` | Credits + `sufficient` |
-| GET | `/api/orgs/:orgId/quick-compare/:matchId` | `quickCompare.read` | Get + `syncFromBackend` if active |
+| GET | `/api/orgs/:orgId/quick-compare/:matchId` | `quickCompare.read` | Get; a match gone quiet runs `reconcileWithJob` |
 | DELETE | `/api/orgs/:orgId/quick-compare/:matchId` | `quickCompare.run` | Cancel + refund |
 | POST | `/api/orgs/:orgId/quick-compare/:matchId/winner` | `quickCompare.run` | Pick winner, optional shortlist |
 | GET | `/api/admin/ops/quick-compare-jobs` | superadmin | Cross-tenant list |

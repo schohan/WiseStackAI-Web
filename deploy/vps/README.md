@@ -218,7 +218,7 @@ To load a production backup into staging, add `--nsFrom 'wisestack_production.*'
 | Stuck job | [Triage flow](../../docs/02-architecture/04-infrastructure.md#triage-a-stuck-job) and the [runbook](../../apps/execution-plane/docs/runbook.md) |
 | Apply an env file change | `release.sh <env> --compose up -d --wait` |
 
-**Moving later.** To move to a dedicated VM, run the same playbook on the new host and add its IP to Atlas. Copy the uploads volume over (or switch to S3), switch DNS, then remove the old IP. To move one service to Fly.io, see the [Fly playbook](../fly/README.md).
+**Moving later.** To move to a dedicated VM, run the same playbook on the new host and add its IP to Atlas. Copy the uploads volume over (or switch to S3), switch DNS, then remove the old IP.
 
 ## Existing LAN server
 

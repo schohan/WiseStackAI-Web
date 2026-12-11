@@ -40,7 +40,6 @@ Fill in the three required values below. In production, supply secrets through y
 **Set these when enabling the corresponding feature**
 
 - Callbacks to Astro use `EXEC_CONTROL_PLANE_URL`, the Astro server's base URL as seen from the container. Leave it unset for polling or standalone API use.
-- Live Quick Compare uses `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE=true` and needs a credential for each submitted model.
 - Live golden synthesis uses `EXEC_SYNTHESIS_MODE=live`. Supply a model and make source download URLs reachable from the container.
 - Splunk logging uses `EXEC_LOG_SINK=splunk` and requires `EXEC_SPLUNK_HEC_URL` and `EXEC_SPLUNK_HEC_TOKEN`. File logging uses `EXEC_LOG_SINK=file` and needs a writable log directory for container UID `10001`. Mount a directory if logs must persist across replacements.
 
@@ -107,6 +106,13 @@ Store those settings as `KEY=value` assignments in a restricted runtime file suc
 - Saved provider connections require a stable `PROVIDER_CREDENTIALS_KEY` generated with `openssl rand -base64 32`. Configure the provider API credentials in the control plane so it can pass them with live jobs.
 - Golden synthesis in production uses `FEATURE_GOLDEN_SYNTHESIS=true`. Select the platform model in the control plane or set `SYNTHESIS_INFERENCE_ID` as the model fallback. Set `EXEC_SYNTHESIS_MODE=live` on the Python service for live generation.
 
+**Process role and background jobs**
+
+- `ROLE` picks what a process runs: `web` (pages and API, the default), `worker` (background jobs) or `all` (both in one process). Run one or more `web` processes and one or more `worker` processes from the same build and settings; any number of each can share one database.
+- `WORKER_CONCURRENCY` is how many jobs one worker process runs at once. Default 4.
+- Quick Compare and Quick Prompt run in the worker. `INFERENCE_MODE` is `live` (call providers; the default in production) or `mock` (sample output, no calls; the default elsewhere). Live calls use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. `OPENROUTER_TIMEOUT_MS` (default 60000) bounds one call and `OPENROUTER_CHAT_URL` overrides the endpoint.
+- `LLM_OVERRIDE_URL` (development only, refused in production) sends every model call to one local OpenAI-compatible server, for example Ollama, and turns live mode on. `LLM_OVERRIDE_TIMEOUT_MS` defaults to 600000.
+
 Local file storage and stdout logging can use their defaults. For persistent dataset uploads, point `FILE_STORAGE_LOCAL_PATH` at a durable directory writable by the Node service user. Its default is `./data/uploads` relative to the working directory.
 
 ### Build and run the Node server
@@ -118,11 +124,13 @@ pnpm install --frozen-lockfile
 PUBLIC_BETTER_AUTH_URL=https://app.example.com pnpm build
 ```
 
-Start the standalone Node server from the repo root. Keep `apps/control-plane/dist/server`, `apps/control-plane/dist/client`, and the installed workspace production dependencies together with the release.
+Start the process from the repo root. Keep `apps/control-plane/dist` (it holds `server`, `client` and `runtime`) and the installed workspace dependencies together with the release. `dist/runtime/main.mjs` starts the Astro server, the job worker or both, depending on `ROLE`.
 
 ```bash
-NODE_ENV=production HOST=127.0.0.1 PORT=4321 \
-  node --env-file=$HOME/wisestack/production/config/control.env apps/control-plane/dist/server/entry.mjs
+NODE_ENV=production ROLE=web HOST=127.0.0.1 PORT=4321 \
+  node --env-file=$HOME/wisestack/production/config/control.env apps/control-plane/dist/runtime/main.mjs
+NODE_ENV=production ROLE=worker \
+  node --env-file=$HOME/wisestack/production/config/control.env apps/control-plane/dist/runtime/main.mjs
 ```
 
 Use that command in your service manager to restart the process after failures and collect stdout logs. For this same-host setup, configure your HTTPS reverse proxy to serve the public origin and forward traffic to `127.0.0.1:4321`, preserving the public host and forwarding the HTTPS scheme. When the proxy or load balancer runs elsewhere, bind Node to a private interface reachable by the proxy.

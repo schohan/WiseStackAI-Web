@@ -92,7 +92,7 @@ jobs:
       - name: Start mock execution plane and app
         run: |
           nohup pnpm exec tsx test/support/execution-plane/src/server.ts > mock.log 2>&1 &
-          nohup node apps/control-plane/dist/server/entry.mjs > app.log 2>&1 &
+          ROLE=all nohup node apps/control-plane/dist/runtime/main.mjs > app.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://localhost:4321/api/readyz && exit 0
             sleep 2

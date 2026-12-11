@@ -10,7 +10,6 @@ import {
 import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
 import { ScoringProfileValidationError } from "../../../model-scoring/workflows/scoring/model-scoring.schema";
 import { WorkloadProfileValidationError } from "../../../finops/workflows/portfolio/cost-projection.schema";
-import { QuickCompareBackendError } from "../../../../modules/quick-compare-backend-client";
 import { PromptNotFoundError } from "../../../../modules/prompts/prompt.schema";
 import { BenchmarkScenarioNotFoundError } from "../../../../modules/benchmark-scenarios/benchmark-scenario.schema";
 import { modelRefusal } from "../../../../modules/model-access/model-refusal";
@@ -64,12 +63,6 @@ export function trialErrorResponse(err: unknown): Response {
         required: err.required,
       },
       402,
-    );
-  }
-  if (err instanceof QuickCompareBackendError) {
-    return jsonResponse(
-      { error: err.message, code: err.code ?? "TRIAL_BACKEND_ERROR" },
-      err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 503,
     );
   }
   console.error("[quick-compare]", err);

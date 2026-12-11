@@ -14,7 +14,7 @@ Scripts and playbooks for bringing up a new environment (staging or production) 
 
 ```mermaid
 flowchart LR
-    User["Browser / API client"] -->|HTTPS| Edge["Caddy (VPS) or Fly proxy<br/>optional Cloudflare in front"]
+    User["Browser / API client"] -->|HTTPS| Edge["Caddy or the platform's load balancer<br/>optional Cloudflare in front"]
     Edge --> CP["Control plane<br/>Astro Node server :4321"]
     CP -->|"private network, bearer token"| EP["Execution plane<br/>FastAPI :8001"]
     EP -->|"callbacks /api/internal/*"| CP
@@ -27,7 +27,7 @@ flowchart LR
 - **MongoDB** holds two databases per environment: `wisestack_<env>` for the control plane and `wisestack_<env>_exec` for the execution plane's job store. Atlas is the default and the choice for production, with a scoped user per database. A LAN staging server can use a MongoDB container in the stack, or a `mongod` on the host (`DB_MODE`).
 - **Only the control plane is public.** The execution plane, `/metrics`, and `/api/internal/*` stay on the private network. The gateway answers 404 for `/api/internal/*`.
 - **Maintenance** (drift scans, webhook retries, registry refresh jobs, stale-job reconcile, file and audit retention) runs as a small loop process calling the control plane every 5 minutes.
-- **Staging and production are fully separate**: separate hosts (or Fly apps), Atlas databases, users, secrets, upload storage and domains. Never copy a secret between them.
+- **Staging and production are fully separate**: separate hosts (or container services), Atlas databases, users, secrets, upload storage and domains. Never copy a secret between them.
 
 ## Where to run it
 
@@ -35,7 +35,7 @@ flowchart LR
 | --- | --- | --- |
 | [Rented VPS with Docker Compose](vps/README.md) | **Ready.** Rehearsed end to end locally | Now. One environment per VPS (2 vCPU / 4 GB is comfortable; 2 GB works with the swap that `provision.sh` adds). Later, the same playbook works on a dedicated VM. |
 | [Existing LAN server](vps/README.md#existing-lan-server) | **Ready.** Rehearsed locally with a MongoDB container, Caddy's internal certificates, and plain HTTP | Staging on a server on your network that already runs Docker. `DB_MODE=container` (or `host`), `TLS_MODE=internal` (or `off`), `FIREWALL=0`. |
-| [Fly.io](fly/README.md) | Template, not yet deployed | You want managed machines, rolling deploys and no host to patch. Needs static egress IPs for the Atlas access list. |
+| Managed containers (for example AWS Fargate or Google Cloud Run) | Not set up. No provider chosen | You want rolling deploys and no host to patch. The same images run there. Needs uploads in S3 (no local volume), maintenance as a scheduled job, and static egress IPs for the Atlas access list. |
 | Cloudflare in front | DNS and proxy only | Put Cloudflare DNS, proxy and WAF in front of either option (see the VPS playbook's DNS step). |
 | Cloudflare Workers / Pages | Not supported | The control plane is an Astro **Node** server using the MongoDB driver over TCP and local file storage, and the execution plane is a long-running Python service. Moving would need a Workers adapter and compatibility work. Cloudflare Containers could run the existing images later; that has not been evaluated. |
 
@@ -64,7 +64,6 @@ The migration history therefore doesn't need to be merged into a single init ste
 | [vps/bootstrap.sh](vps/bootstrap.sh) | Database target check plus migrations and seeds (runs in the bootstrap image) |
 | [vps/maintenance.mjs](vps/maintenance.mjs) | Maintenance caller (one call or `--loop`) |
 | [vps/env/](vps/env/) | Templates for `~/wisestack/<env>/config/*.env` |
-| [fly/README.md](fly/README.md), [fly/control.fly.toml](fly/control.fly.toml), [fly/execution.fly.toml](fly/execution.fly.toml) | Fly.io playbook and app templates |
 
 ## Related docs
 

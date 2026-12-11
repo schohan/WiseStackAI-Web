@@ -49,6 +49,7 @@ import { migration038DecisionComments } from "./migrations/038-decision-comments
 import { migration039ModelAccessFromPolicies } from "./migrations/039-model-access-from-policies.js";
 import { migration040ApprovalPerScenario } from "./migrations/040-approval-per-scenario.js";
 import { migration041BenchmarkPromptChoice } from "./migrations/041-benchmark-prompt-choice.js";
+import { migration042JobQueue } from "./migrations/042-job-queue.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -92,6 +93,7 @@ const ALL_MIGRATIONS = [
   migration039ModelAccessFromPolicies,
   migration040ApprovalPerScenario,
   migration041BenchmarkPromptChoice,
+  migration042JobQueue,
 ];
 
 async function main(): Promise<void> {

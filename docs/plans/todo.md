@@ -1,3 +1,194 @@
+# Fold the execution plane into one TypeScript app (2026-12-11)
+
+Status: plan, waiting for sign-off. Nothing is implemented yet.
+
+**Goal:** One codebase, one Docker image, one deploy. The image runs as two process roles: `web` and `worker`. It runs on any container host (a VPS with Docker Compose, AWS Fargate, Google Cloud Run) and scales there. One person runs it as both developer and sysadmin, through one ops script.
+
+**Why it's safe:** Nothing in `apps/execution-plane` needs Python. It uses FastAPI, pydantic, httpx, structlog, pymongo, Fernet, pypdf and the standard library. Its work is I/O-bound: provider HTTP calls, then string and JSON scoring. The app is not in production, so there is no data, deployment or API client to keep compatible. That allows the following:
+
+- **Cut over in one go on one branch.** No strangler pattern, no running Python and TypeScript side by side, no feature flags.
+- **Change data shapes freely.** Drop the separate `execution_plane` job database. Don't port the legacy env var fallbacks (`FEATURE_OPENROUTER_TRIALS`, the unprefixed names) or the mock scenarios nobody uses.
+- **Skip the secret migration.** Sealed keys can't move from Fernet to the new format, and none need to: there is nothing to drain.
+- **Prove correctness with tests only.** Port the Python tests to vitest along with the code. No output-parity harness between the two versions.
+
+## Target shape
+
+```
+one image ──► web     (Astro SSR + API routes)        autoscale on concurrent requests
+          └─► worker  (claims jobs, calls providers)  autoscale on queue depth; starts at 1
+          (ROLE=all runs both in one process for local dev and e2e)
+MongoDB: product DB + a `jobs` collection (lease-based claim)
+S3-compatible storage: uploads (no local volume)
+```
+
+- Services enqueue a job. They no longer POST over HTTP to another service.
+- The worker writes status, traces and results straight into the existing run, synthesis and Quick Compare documents. This removes callbacks, polling and the copy of state held in a second database.
+- Cancel sets `cancelRequested` on the job document. Runners check it between work units and abort the in-flight `fetch` with an `AbortController`. No process holds state, so any worker can run any job.
+
+## Phase 1: Job runner foundation (done 2026-12-11, not committed)
+
+- [x] `apps/control-plane/src/lib/modules/job-queue/` (named to sit beside `platform-jobs`, which are recurring schedules):
+  - `jobQueue` collection: `type`, `payload`, `status`, `activeKey`, `attempts`/`maxAttempts`, `runAfter`, `leaseOwner`/`leaseExpiresAt`, `cancelRequested`, `sealedSecrets`, timestamps. Migration 042 adds the claim, expired-lease, unique `activeKey` and TTL indexes. Finished jobs delete themselves after 7 days.
+  - Atomic claim with `findOneAndUpdate` on queued-and-due or expired-lease jobs. Every write to a running job is fenced on `leaseOwner`.
+  - Lease renewal every `lease/3`, and a cancel check every 2 s that aborts the handler's `AbortSignal`.
+  - Graceful shutdown: stop claiming, give running jobs 8 s (under Cloud Run's 10 s), then hand the rest back to the queue without spending an attempt.
+  - Jobs whose worker died on their last attempt, or that were flagged for cancel, are closed by whichever worker polls next. The handler's `onEnd` hook hears about every non-success ending in one place.
+  - Errors are not retried unless the handler throws `RetryableJobError`, so a failed paid run is never repeated by accident. Crash recovery is what `attempts` counts.
+- [x] `src/runtime/main.ts` with `ROLE=web|worker|all`. `pnpm build` now runs `astro build`, then esbuild bundles the entry to `dist/runtime/main.mjs` (`esbuild` added as a dev dependency). The Dockerfile's `CMD` and CI's app start use it. `pnpm dev:worker` runs the worker next to `pnpm dev`.
+- [x] Provider keys sealed with AES-256-GCM (`JOB_SEAL_KEY`), handed to the handler unsealed, and removed when the job ends.
+- [x] Moved to Phase 2: the inference client interface. Nothing calls it until Quick Compare moves, and defining it next to its first caller keeps the interface honest.
+- [x] Settings: `ROLE`, `JOB_SEAL_KEY`, `WORKER_CONCURRENCY` (default 4) in `lib/config.ts` and `DeploymentGuide.md`. Lease, poll and drain times are constants.
+- [x] `shared/logger.ts` no longer crashes outside Vite: `import.meta.env?.PROD ?? isProduction`.
+
+### Review
+
+- `src/test/modules/job-queue/job-queue.test.ts`: 15/15 pass. It covers:
+  - a 10-way claim race
+  - two workers running 8 jobs exactly once each
+  - expired lease reclaim with fencing of the old owner
+  - abandoned-job close
+  - cancel while queued and while running
+  - handler failure, retryable error and backoff
+  - secrets sealed at rest
+  - drain on stop, and hand-back on stop with pickup by a second worker
+- Mutation check: removing the `leaseOwner` fence fails the reclaim test, and dropping the cancel abort fails the cancel test. Both pass again once restored.
+- Full vitest suite: 221 files, 1,443 tests pass.
+- `tsc` reports no errors in the new or changed files. `pnpm build` passes.
+- Smoke run of the built `dist/runtime/main.mjs` with `ROLE=all` against local MongoDB: `/api/readyz` returns 200, the worker starts, SIGTERM stops both and exits 0. `ROLE=bogus` exits 1 with a clear message.
+- Not yet run: the e2e suite through the new entry point (CI does this on push).
+
+## Phase 2: Quick Compare (smallest; the OpenRouter client already exists in TS)
+
+Status: built 2026-12-11. Not committed.
+
+- [x] Inference client interface (moved from Phase 1), with `mock` and `live` implementations chosen by one env var. Only port the mock scenarios that e2e and dev use.
+- [x] Register the `quick_compare` handler in `lib/modules/job-queue/job-handlers.ts`.
+- [x] Port `quick_compare_live_runner.py`, `quick_compare_runner.py` and `mock_media.py`. Keep the rules: 4 models at a time, 60 s timeout, partial failure counts as `completed` with "N of M models failed".
+- [x] `QuickCompareService` enqueues the job and reads results from its own document.
+- [x] Port the pytest cases. The existing `quick-compare.flow.test.ts` passes against the in-process worker.
+- [x] Runbook 06 updated in the same commit.
+
+### Review (2026-12-11)
+
+**Changed from the plan**
+- **Quick Prompt moved too.** It used the same execution-plane endpoint, so it is now a `quick_prompt` job on the same runner (`lib/modules/model-run/`).
+- **No secret sealing.** The worker resolves provider keys itself (`resolveInferenceCredentials`), so jobs carry no secrets. `job-secrets.ts` and `JOB_SEAL_KEY` are gone.
+- **Routing and chat completion were ported now**, not in Phase 4: `lib/modules/inference/llm-routing.ts` and `chat-completion.ts` (OpenRouter, Anthropic, OpenAI-compatible, and `LLM_OVERRIDE_URL` for a local server). Phase 4 reuses them.
+- New settings: `INFERENCE_MODE` (live in production or with `LLM_OVERRIDE_URL`, mock otherwise), `OPENROUTER_CHAT_URL`, `OPENROUTER_TIMEOUT_MS`, `LLM_OVERRIDE_URL`, `LLM_OVERRIDE_TIMEOUT_MS`.
+
+**Removed**: `lib/modules/quick-compare-backend-client/` and `pages/api/internal/quick-compare/[jobId]/status.ts`. `syncFromBackend` and `applyStatusCallback` became `reconcileWithJob` and `recordRunUpdate`. Admin → Ops reads and cancels the queued job.
+
+**Design notes**
+- The job payload is a snapshot taken when the run is queued. A rerun saves the match before queueing, so the worker never reports a run the match doesn't know.
+- A worker that dies mid-run reruns every model when another worker takes the job (no per-model checkpoints). Acceptable for a few models.
+- A match that goes quiet and has no active job is failed and refunded on the next read, and by the maintenance job.
+
+**Verified**
+- `tsc`: no new errors (the 5 left are on main already: `auth-state.svelte.ts` and `test/support/execution-plane`).
+- Full vitest: 223 files, 1,461 tests passed. New: chat completion (10), routing (5), model runner (7). Quick Compare flow (30) and Quick Prompt (12) now run through the real worker.
+- `pnpm build` passed.
+- Two-process smoke: the built bundle ran as `ROLE=worker`, a separate script queued a Quick Compare and a Quick Prompt, both completed with mock output, and credits went 20 → 17.
+- Not checked: a live call to OpenRouter (needs a key), and the Admin → Ops panel in a browser.
+
+**Left for Phase 5**: the `quick-compare-status-callback` contract and its Zod mirror (the Python app still sends it), `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE` in `example-live.ts` (examples still decide live or mock from it), and the Python Quick Compare code.
+
+## Phase 3: Golden synthesis
+
+- [ ] Port the synthesis mock and live runners and `qa_cases.py`.
+- [ ] Document text extraction: `unpdf` for PDF and `mammoth` for DOCX, run in a `worker_thread` so large files don't block the event loop.
+- [ ] Read uploads from storage directly. The worker doesn't need a download URL.
+- [ ] Port the pytest cases. Runbook 07 updated.
+
+## Phase 4: Benchmarks and drift
+
+- [ ] Port `benchmark_runtime`, `benchmark_engine`, `dataset_normalizer`, `field_scoring`, `retrieval_scoring`, `judge_metrics`, `metrics`, `model_ranking`, `result_aggregator`, `trace_recorder` and `prompt_render`. Reuse `prompt-template-render.ts` if it already covers the same thing.
+- [ ] Port `inference_client.py`, `llm_routing.py` and `openrouter_chat.py` as one provider module shared by all three job types.
+- [ ] Benchmark and drift services enqueue jobs. Remove the callback status, trace and result routes under `pages/api/internal/benchmarks/[runId]/`.
+- [ ] Port the pytest cases for scoring and the runtime. Runbooks 08 and 13 updated.
+
+## Phase 5: Delete the two-service plumbing
+
+- [ ] `apps/execution-plane/` (Python, Dockerfile, uv lock, docs).
+- [ ] `contracts/` and its Zod mirrors. Types now come from the TypeScript code.
+- [ ] `src/lib/modules/execution-plane-client/`, `pages/api/internal/quick-compare/`, `INTERNAL_SERVICE_TOKEN`, `EXECUTION_PLANE_URL`.
+- [ ] `test/support/execution-plane/` (the Node mock), `scripts/check-mock-isolation.ts`, and the `execution-plane-*` entries in `.claude/launch.json`.
+- [ ] `.github/workflows/python-api.yml`. Remove the "Start mock execution plane" step from `web.yml`; e2e runs the app with `ROLE=all`.
+- [ ] The execution service, its env template and its `_exec` database in `deploy/vps/` (see Phase 6).
+
+## Phase 6: Provider-neutral Docker deployment and one ops script
+
+No hosting provider is chosen. The image must run unchanged on a VPS with Docker Compose (what `deploy/vps/` does today), AWS Fargate, Google Cloud Run, or any other container host. Provider-specific config waits until a provider is picked, and then it stays a thin layer over the contract below.
+
+**Container contract** (what any platform needs from the image):
+
+- [ ] One image, built from one Dockerfile, with one entry point:
+  - `ROLE=web`, `ROLE=worker` or `ROLE=all` starts the long-running process.
+  - `migrate` and `maintenance` run once and exit. `migrate` replaces the `bootstrap` target.
+- [ ] Settings come only from environment variables. A `check-env` command validates them at startup and fails fast with the missing names.
+- [ ] `web` listens on `$PORT`. Liveness and readiness endpoints are documented and used by both the compose healthcheck and platform health checks.
+- [ ] Logs are JSON to stdout only, with no log files or `logs/` directory in the image.
+- [ ] On SIGTERM, stop taking work, finish or release leases, and exit within 10 s. That is Cloud Run's limit; Fargate's default is 30 s.
+- [ ] No state on local disk. Uploads use S3-compatible storage: AWS S3, GCS through its S3-compatible API, Cloudflare R2, or a MinIO container for local and LAN setups. Drop the local uploads volume and `FILE_STORAGE_LOCAL_PATH`.
+- [ ] `maintenance` runs once per call and holds a Mongo lease, so overlapping runs are harmless. Each platform schedules it with its own tool: host cron or a compose loop, EventBridge Scheduler on AWS, Cloud Scheduler with a Cloud Run job on Google.
+- [ ] Platform notes in `deploy/README.md`:
+  - The worker needs CPU when no request is in flight. A Fargate service gives that by default. On Cloud Run it needs instance-based billing ("CPU always allocated") or a worker pool.
+  - Atlas needs static egress IPs on every platform.
+
+**Compose stack** (`deploy/compose.yaml`, used for local dev, the LAN server and a VPS):
+
+- [ ] Services:
+  - `gateway` (Caddy)
+  - `web`, with `--scale`, and Caddy load-balancing across its replicas
+  - `worker`, with `--scale`
+  - `migrate` and `maintenance`, both one-off
+  - `mongo` and `minio` under a `localdb` profile
+- [ ] Remove the `execution` service and the `_exec` database everywhere: compose, env templates, `check-env.sh`, `backup.sh`, and restore.
+
+**One ops script** (`deploy/ops`, one tool for both the developer and the sysadmin). It wraps the existing `deploy/vps/*.sh` rather than replacing them. Every command takes `local` or an environment name (`staging`, `production`):
+
+| Command | Does |
+|---|---|
+| `ops up local` / `ops down local` | Run the full stack on a laptop (ROLE=all, Mongo, MinIO) |
+| `ops check <env>` | Read-only preflight (current `check-env.sh`) |
+| `ops provision <env>` | One-time host setup on a VPS (current `provision.sh`) |
+| `ops release <env> [git-ref]` | Build, back up, migrate, start, verify, auto-roll back (current `release.sh`) |
+| `ops rollback <env>` / `ops status <env>` | Roll back to the previous image / show what's running and its health |
+| `ops logs <env> [web\|worker]` | Tail logs for a role |
+| `ops scale <env> web=N worker=N` | Change replica counts on compose |
+| `ops migrate <env>` / `ops maintenance <env>` | Run a one-off command |
+| `ops backup <env>` / `ops restore <env> <archive>` | Mongo dump and object storage copy, then restore |
+| `ops shell <env> [mongo]` | A shell in a running container, or `mongosh` against the env's database |
+| `ops image build <tag>` / `ops image push <tag>` | Build and push the image to a registry. This is the hand-off point to any managed platform |
+
+- [ ] `ops help` lists the commands. Each command prints what it will do before changing anything, and destructive ones (`restore`, `rollback`) ask for confirmation.
+- [ ] A shellcheck CI step on `deploy/`.
+- [ ] A smoke test in CI: `ops up local`, wait for readiness, run one mock Quick Compare through the worker, then `ops down local`.
+
+**Scale and resilience check** (on the compose stack, so it doesn't depend on a provider):
+
+- [ ] Audit the control plane for per-process state (caches, rate limiters, timers) and move anything that must be shared into Mongo.
+- [ ] `ops scale staging web=2 worker=2`:
+  - Run a benchmark, kill one worker mid-run, and confirm another resumes it.
+  - Cancel through one web replica while the job runs on the other side, and confirm it stops.
+- [ ] Autoscaling itself is a managed-platform feature (Fargate service auto scaling, Cloud Run instance limits). Record which signal each role scales on (web: concurrent requests; worker: queued jobs) for when a provider is chosen. Don't build autoscaling for the VPS.
+
+## Phase 7: Docs
+
+- [ ] Rewrite `docs/02-architecture/02-containers.md`, `04-infrastructure.md` and `05-eval-pipeline.md`, plus `deploy/README.md`, `deploy/vps/README.md`, `DeploymentGuide.md`, `SETUP.md`, the README, and runbooks 01 and 10, for one app with two roles.
+- [ ] Grep for `execution plane`, `EXECUTION_PLANE_URL` and `contracts/` across `docs/` and fix or archive every hit. `runbook-paths.test.ts` passes.
+
+## Done when
+
+- [ ] `pnpm test`, the e2e suite and CI pass with no Python and no mock server.
+- [ ] `git grep -i execution-plane` returns only archived docs.
+- [ ] The scale and resilience check in Phase 6 passes.
+- [ ] Every operation in the runbooks is an `ops` command. Nothing needs a provider console.
+
+## Open decisions (defaults chosen; say if you want otherwise)
+
+1. **Queue:** MongoDB `jobs` collection, not Redis or BullMQ. That's one less service to run.
+2. **Worker:** a separate process role from the same image, not jobs inside the web process. This keeps provider fan-out and PDF parsing from slowing page renders, and lets each role scale on its own signal.
+
 # Superadmin can't assume an org from the tenant page (2026-12-10)
 
 Status: done. Committed on `fix/assume-org`, branched from `main`.
@@ -194,6 +385,7 @@ Fly.io is the next container hosting option. Verify stable Atlas egress and priv
 - **LAN staging (later on 2026-12-07).** `deploy.env` gained `DB_MODE` (atlas, container or host) and `TLS_MODE` (acme, internal or off), and `provision.sh` gained `FIREWALL=0`; an existing Docker install is left untouched. `check-env.sh` is a read-only preflight that `release.sh` runs before each release. Rehearsed with a container database under both internal TLS and plain HTTP: a release, a second release with backup, the database probes, sign-in over HTTP, and a negative run that caught 4 of 4 planted mistakes. Host mode was proven only by a database probe on Docker Desktop.
 - **First real deployment (2026-12-07).** LAN staging is live on `ubuntu-server` at `https://ubuntu-server` (the Tailscale name; it moved from `https://192.168.50.63` on 2026-12-08), with a MongoDB container and internal TLS, using the `~/wisestack` layout. Two problems came up and are fixed. First, snap Docker can't reach `/etc`, `/opt` or `/tmp` and has no `docker.service`; that led to `WISESTACK_HOME`. Second, Caddy failed the TLS handshake for a bare IP because the client sent no SNI; that led to `default_sni`. Third, the first pre-release backup failed because container root can't read or write private files in `/home` under snap Docker; the backup containers now run as the deploy user. Still open: the staging acceptance checklist, provider keys, and a scheduled daily backup.
 - **Still open.** The last checkbox: a real Atlas-backed staging host, real DNS and TLS, and staging acceptance. The Fly.io templates are untested.
+- **Update (2026-12-11):** The Fly.io templates were removed. No provider is chosen yet. The deployment stays provider-neutral Docker (see "Fold the execution plane into one TypeScript app", Phase 6).
 
 # Docs refresh: task types, criteria, scoring diagrams, pruning (2026-12-07)
 

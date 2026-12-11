@@ -11,11 +11,12 @@ A member creates a project (one per application scenario), then runs a Quick Com
 3. Run: `apps/control-plane/src/pages/api/orgs/[orgId]/quick-compare/index.ts` (POST) → `QuickCompareService.createAndRun` in `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/quick-compare.service.ts`:
    - `assertEnabled` checks the feature flag
    - deducts the estimated credits (ledger reason `quick_compare`)
-   - submits to the execution plane: `apps/execution-plane/app/api/quick_compare.py` (`POST /jobs/quick-compare`).
-4. Results come back two ways:
-   - Push: the execution plane calls `apps/control-plane/src/pages/api/internal/quick-compare/[jobId]/status.ts`, which runs `applyStatusCallback`. Open pages update through live updates.
-   - Pull: `syncFromBackend` is the fallback.
-5. A failed or cancelled run refunds its credits (`refundCreditsIfNeeded`).
+   - queues a `quick_compare` job in the `jobQueue` collection (`enqueueRun`).
+4. A worker process (`ROLE=worker` or `ROLE=all`, see `apps/control-plane/src/runtime/main.ts`) claims the job and runs `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/quick-compare-job.ts`:
+   - calls each model through `apps/control-plane/src/lib/modules/model-run/model-run.ts` (4 at once, 3 tries on 429 or 5xx), with the mock caller or the live one (`apps/control-plane/src/lib/modules/inference/chat-completion.ts`);
+   - writes progress and the result with `recordRunUpdate`. Open pages update through live updates.
+   - A page read of a match that has gone quiet runs `reconcileWithJob`, which fails and refunds it if its job is gone.
+5. A failed or cancelled run refunds its credits (`refundCreditsIfNeeded`). Quick Prompt (one model, from the model page) runs the same way as a `quick_prompt` job.
 6. Next: "Create benchmark" on the results page starts a benchmark from this prompt (see 08).
 
 ## Data
@@ -25,10 +26,11 @@ A member creates a project (one per application scenario), then runs a Quick Com
 | `projects` | `ownerId`, `teamId`, `visibility` |
 | `quickCompares` | `status`, `executionJobId`, `creditsCharged`, per-model responses |
 | `creditUsageRecords` | `quick_compare` charge, and a refund if it failed |
+| `jobQueue` | `type: "quick_compare"`, `status`, `attempts`, `lastError`, `payload` (the run as queued). Finished jobs are deleted after 7 days |
 
 ## Settings
 
-Quick Compare feature flag (Admin → Feature flags); `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE=true` and `EXEC_INFERENCE_MODE=live` on the execution plane for real calls (`pnpm bg:py:live` sets both); `INTERNAL_SERVICE_TOKEN` for the callback.
+Quick Compare feature flag (Admin → Feature flags). `INFERENCE_MODE=live` for real calls (the default in production, or when `LLM_OVERRIDE_URL` is set; `mock` otherwise). `OPENROUTER_API_KEY`, `OPENROUTER_TIMEOUT_MS` (default 60000). In development, `LLM_OVERRIDE_URL` sends every call to a local OpenAI-compatible server. A worker must be running: `pnpm dev:worker`, or `ROLE=all`.
 
 ## Test it
 
@@ -39,8 +41,9 @@ Quick Compare feature flag (Admin → Feature flags); `EXEC_FEATURE_OPENROUTER_Q
 ## Debug it
 
 - `db.quickCompares.find({projectId: <id>}).sort({createdAt:-1}).limit(1)`: check `status`, `executionJobId` and the error.
-- `curl -H "Authorization: Bearer $INTERNAL_SERVICE_TOKEN" localhost:8001/jobs/quick-compare/<executionJobId>` shows the execution plane's view.
-- Stuck "running": check that callbacks reach the control plane (`EXECUTION_PLANE_URL` and the token). The maintenance job reconciles stale jobs (see 08).
+- `db.jobQueue.findOne({_id: ObjectId(<executionJobId>)})`: the job's `status`, `attempts`, `leaseOwner` and `lastError`. Admin → Ops shows the same.
+- Stuck "queued": no worker is running. Start one (`pnpm dev:worker`, or `ROLE=worker` in production).
+- The worker logs each job with its id. The maintenance job reconciles stale matches (see 08).
 
 ## Failure modes
 
@@ -48,8 +51,9 @@ Quick Compare feature flag (Admin → Feature flags); `EXEC_FEATURE_OPENROUTER_Q
 | --- | --- | --- |
 | "Organization has reached the project limit (N)…" | `maxProjects` from the plan or a billing override | Raise the plan or the override (see 09) |
 | "Insufficient credits" | Balance below the estimate | Top up (see 09) |
-| Every response is mock text | The execution plane runs in mock mode | Start it with `pnpm bg:py:live` |
-| Stays "running" | Callback rejected, or the job was lost | Check the token; reconcile (see 08) |
+| Every response is mock text | `INFERENCE_MODE` is `mock` (the default outside production) | Set `INFERENCE_MODE=live` and restart the worker |
+| Stays "queued" | No worker is running | Start one; the job runs when it does |
+| Stays "running" | The worker died mid-run | Another worker takes the job when its lease expires (60 s); otherwise reconcile (see 08) |
 
 ## Undo
 

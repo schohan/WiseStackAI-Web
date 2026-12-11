@@ -8,7 +8,7 @@ Runs a project bake-off: rank catalog models for a prompt, collect judgments, an
 
 - Catalog scores are model scoring. Quick Compare reads them and adds pairwise judgments.
 - Full dataset benchmarks are the benchmarks feature.
-- The Execution Plane HTTP client stays in `apps/control-plane/src/lib/modules/quick-compare-backend-client/`.
+- Runs are queued as `quick_compare` jobs and run by the worker (`quick-compare-job.ts`), which calls models through `apps/control-plane/src/lib/modules/model-run/`.
 
 ## Workflows
 
