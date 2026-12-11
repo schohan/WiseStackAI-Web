@@ -37,7 +37,7 @@ An engineer brings up the control plane (Astro, port 4321), the execution plane 
 ## Test it
 
 - Unit: `pnpm test:run`, `pnpm test:contracts`, `pnpm test:bg:py`, `pnpm check:isolation`.
-- E2E: `pnpm initdb:e2e`, then `pnpm dev`, then `pnpm test:e2e smoke.spec.ts`.
+- E2E: `pnpm initdb:e2e`, then `pnpm dev:e2e` (control plane loads `apps/control-plane/.env.e2e`), then `pnpm test:e2e smoke.spec.ts`.
 - Manual: open `http://localhost:4321`, sign in as the superadmin, and check that `/app/admin/ops` shows the execution plane as healthy.
 
 ## Debug it

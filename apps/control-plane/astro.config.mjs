@@ -8,7 +8,7 @@ import svelte from '@astrojs/svelte';
 import node from '@astrojs/node';
 
 // The control plane's settings live beside this file: apps/control-plane/.env.
-// scripts/dev-test points DOTENV_CONFIG_PATH at a test file instead.
+// scripts/dev-test and scripts/dev-e2e point DOTENV_CONFIG_PATH at a test file instead.
 const appDir = fileURLToPath(new URL('./', import.meta.url));
 config({
   path: process.env.DOTENV_CONFIG_PATH || fileURLToPath(new URL('./.env', import.meta.url)),
@@ -22,7 +22,14 @@ export default defineConfig({
 
   vite: {
     envDir: appDir,
-    plugins: [tailwindcss()]
+    plugins: [tailwindcss()],
+    // Islands import these, but Vite's startup scan misses them. Found later,
+    // Vite re-bundles mid-session and serves the old imports as 504
+    // "Outdated Optimize Dep", so islands fail to hydrate (e.g. the login
+    // button stays disabled). Bundling them at startup avoids that.
+    optimizeDeps: {
+      include: ['better-auth/client', 'zod'],
+    },
   },
 
   integrations: [svelte()],

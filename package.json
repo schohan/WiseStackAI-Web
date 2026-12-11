@@ -9,6 +9,7 @@
     "dev:exec:real": "pnpm bg:py:live",
     "dev:exec:local-llm": "pnpm bg:py:local-llm",
     "dev:test": "./scripts/dev-test",
+    "dev:e2e": "./scripts/dev-e2e",
     "dev:full": "pnpm dev:full:mock",
     "dev:full:mock": "concurrently -k -n web,mock -c blue,magenta \"pnpm dev\" \"pnpm mock:bg\"",
     "dev:full:real": "concurrently -k -n web,exec -c blue,green \"pnpm dev\" \"pnpm bg:py:live\"",

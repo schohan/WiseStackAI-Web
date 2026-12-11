@@ -1,19 +1,25 @@
 #!/bin/bash
 # Start the control plane, the execution plane, or both.
-# Default: both, mock execution plane (pnpm dev:full).
+# A plane is required. No argument prints usage and starts nothing.
 # -bg or -realbg: Python execution plane with live LLM calls.
 
 script="$0"
 root="$(cd "$(dirname "$0")" && pwd)"
 
 usage() {
-	echo "Usage: $script [-c|--control] [-e|--exec] [-b|-bg|-realbg]" >&2
+	echo "Usage: $script {-c|--control|-e|--exec|both} [-b|-bg|-realbg]" >&2
 	echo "       $script {control|exec|both} [-b|-bg|-realbg]" >&2
-	echo "  (default)          control plane + mock execution plane" >&2
 	echo "  -c, --control      control plane only" >&2
 	echo "  -e, --exec         execution plane only" >&2
+	echo "  both               control plane + execution plane" >&2
 	echo "  -b, -bg, -realbg   Python execution plane, live LLM calls" >&2
+	echo "                     (omit for the mock execution plane)" >&2
 }
+
+if [ "$#" -eq 0 ]; then
+	usage
+	exit 1
+fi
 
 control=0
 exec_plane=0
@@ -50,15 +56,14 @@ for arg in "$@"; do
 	esac
 done
 
-# No plane flag: both, same as before.
 if [ "$chose_plane" -eq 0 ]; then
-	control=1
-	exec_plane=1
+	usage
+	exit 1
 fi
 
 if [ "$live" -eq 1 ] && [ "$exec_plane" -eq 0 ]; then
 	echo "-bg starts the Python execution plane, so include that plane." >&2
-	echo "Use $script -bg for both, or $script -e -bg for the execution plane only." >&2
+	echo "Use $script both -bg for both, or $script -e -bg for the execution plane only." >&2
 	exit 1
 fi
 
