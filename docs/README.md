@@ -42,7 +42,7 @@ Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/`
 | [00-llm-context/](00-llm-context/) | Agent/engineer orientation: system summary, coding standards, module index |
 | [00-product/](00-product/) | Canonical product behavior: problem, personas, user stories, SYS use cases, e2e, golden synthesis, Platform Ops |
 | [00_-requirements/](00_-requirements/) | PRD and developer requirement summary (web vs backend split) |
-| [02-architecture/](02-architecture/) | C4 diagrams, the eval pipeline (Control Plane vs Execution Plane), benchmark scoring, datasets and criteria, and [external agent access](02-architecture/06-external-agent-access.md) |
+| [02-architecture/](02-architecture/) | C4 diagrams, the job queue and worker, benchmark scoring, datasets and criteria, and [external agent access](02-architecture/06-external-agent-access.md) |
 | [03-modules/](03-modules/) | Per-module context and implementation status, including **golden-synthesis**. Gaps: [unimplemented-modules.md](03-modules/unimplemented-modules.md) |
 | [features/](features/) | Product capabilities grouped by feature, then workflow. Template: [_template/](features/_template/). Queue: [features/README.md](features/README.md) |
 | [04-marketing-website/](04-marketing-website/) | Public marketing site |
@@ -68,7 +68,7 @@ See the **"Context by task"** section in [00-llm-context/system-summary.md](00-l
 - **Any codegen:** Always attach `system-summary.md`, `coding-standards.md`.
 - **Module work:** Also attach `03-modules/<module>/module-context.md` and the relevant sections of [00-product/user-stories-by-module.md](00-product/user-stories-by-module.md) for the UC IDs that module implements.
 - **SYS-x work:** Also attach the relevant section of [00-product/system-use-cases.md](00-product/system-use-cases.md).
-- **Golden synthesis:** Also attach [00-product/golden-synthesis.md](00-product/golden-synthesis.md) and `03-modules/golden-synthesis/` (`module-context.md`, `implementation-status.md`). If the wire format changes, attach [contracts/README.md](../contracts/README.md).
+- **Golden synthesis:** Also attach [00-product/golden-synthesis.md](00-product/golden-synthesis.md) and `03-modules/golden-synthesis/` (`module-context.md`, `implementation-status.md`).
 - **Platform Ops:** Also attach [00-product/platform-ops.md](00-product/platform-ops.md) and `03-modules/admin/` (`module-context.md`, `implementation-status.md`).
 
 ---
@@ -76,8 +76,7 @@ See the **"Context by task"** section in [00-llm-context/system-summary.md](00-l
 ## 5. Where code lives
 
 - The [Control Plane](../apps/control-plane/README.md) keeps Astro routes and platform modules in its app. The [benchmarks feature](../apps/control-plane/src/lib/features/benchmarks/) groups feature UI, workflows, and tests.
-- **Cross-service contracts:** canonical JSON Schemas in `contracts/`; TypeScript validators in `apps/control-plane/src/lib/modules/cross-service-contracts/`.
-- The [Execution Plane](../apps/execution-plane/README.md) owns Python jobs. The [local mock](../test/support/execution-plane/README.md) uses the same HTTP surface.
+- **Background jobs:** the [job queue and worker](../apps/control-plane/src/lib/modules/job-queue/) run benchmarks, synthesis, Quick Compare and Quick Prompt in `ROLE=worker` processes.
 - **Rule:** Change only the **target module** plus shared layers when the task explicitly requires it.
 
 

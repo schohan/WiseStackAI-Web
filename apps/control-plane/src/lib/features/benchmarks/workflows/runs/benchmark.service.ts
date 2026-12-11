@@ -2490,7 +2490,7 @@ export class BenchmarkService {
 
   /**
    * Fill a customer message for a failed run stored before one existed.
-   * Does not ask the execution plane, so a missing job cannot replace the record.
+   * Does not read the job queue, so a missing job cannot replace the record.
    */
   private async withFailureMessage(
     benchmark: BenchmarkDocument,

@@ -2,7 +2,7 @@
 
 This is the single-document architectural context for the WiseStackAI platform. It is designed to be included in LLM prompts when generating or maintaining code for any module. Read this before writing code.
 
-For detailed breakdowns, see: [01-system-context.md](./01-system-context.md) (C4 L1), [02-containers.md](./02-containers.md) (C4 L2), [03-components.md](./03-components.md) (C4 L3), [04-infrastructure.md](./04-infrastructure.md) (deployment), [05-eval-pipeline.md](./05-eval-pipeline.md) (Control Plane vs Execution Plane).
+For detailed breakdowns, see: [01-system-context.md](./01-system-context.md) (C4 L1), [02-containers.md](./02-containers.md) (C4 L2), [03-components.md](./03-components.md) (C4 L3), [04-infrastructure.md](./04-infrastructure.md) (deployment), [05-eval-pipeline.md](./05-eval-pipeline.md) (job queue and worker).
 
 ---
 
@@ -32,7 +32,7 @@ Core capabilities: model registry, scenario presets, progressive scenario-based 
 
 ## 3. Architecture Overview
 
-**Pattern** — The Astro Control Plane serves SSR pages and API routes, owns MongoDB state, and runs registry refresh in process. It submits jobs directly over HTTP to the FastAPI Execution Plane in this repository. The Execution Plane persists jobs independently, and the Control Plane reconciles job status through polling and optional benchmark callbacks.
+**Pattern** — One TypeScript app runs as web processes and worker processes from the same image (`ROLE`). The web process serves SSR pages and API routes, owns MongoDB state, runs registry refresh in process, and queues long-running work in MongoDB. Workers claim the queued jobs (benchmarks, synthesis, Quick Compare, Quick Prompt), call the model providers and record results on the same records.
 
 See the [runtime diagram](arch-diagram.md#runtime) and [job lifecycle](05-eval-pipeline.md).
 
@@ -51,18 +51,14 @@ The codebase separates the public marketing website from the authenticated SaaS 
 apps/
 ├── control-plane/
 │   ├── src/
-│   │   ├── pages/                # Astro pages, product API, and callbacks
+│   │   ├── pages/                # Astro pages and product API
 │   │   ├── marketing/            # Public site components and content
 │   │   ├── components/           # Shared UI and app shell
-│   │   └── lib/                  # Product features and platform modules
+│   │   ├── lib/                  # Product features and platform modules (job queue in lib/modules/job-queue)
+│   │   └── runtime/              # Process entry point: web, worker or both (ROLE)
 │   ├── public/
-│   └── astro.config.mjs
-└── execution-plane/
-    ├── app/                      # HTTP routes, job families, providers, and storage
-    ├── tests/
-    └── Dockerfile
-contracts/                        # Shared JSON Schemas
-test/support/execution-plane/            # Local HTTP test double
+│   ├── astro.config.mjs
+│   └── Dockerfile
 test/e2e/                         # Playwright product journeys
 ```
 

@@ -61,12 +61,12 @@ Capabilities roll out in **four tiers**. Canonical specs: [`user-stories-by-modu
 2. **Projects and matching** — One project per use case; each benchmark and Quick Compare picks a scenario. Get an initial answer with limited input and improve rankings as more data is added.
 3. **Model selection, collections, and final model promotion** — Named **collections** of inference models; users select candidates, evaluate them, then promote final models per scenario.
 4. **Catalog compare** — Spreadsheet of published scores for 2–10 models (`/app/compare`, UC-1.4). Not a benchmark and not a trial run.
-5. **Neutral scoring / Quick Compare** — Weighted composite score + superadmin **manual boost**; tenant `trials/preview` returns the top N; the project Shortlist stage runs a prompt bake-off (OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_QUICK_COMPARE` is on). Flag: `enableQuickCompare`. Modules: [model-scoring](../03-modules/model-scoring/module-context.md), [quick-compare](../03-modules/quick-compare/module-context.md).
+5. **Neutral scoring / Quick Compare** — Weighted composite score + superadmin **manual boost**; tenant `trials/preview` returns the top N; the project Shortlist stage runs a prompt bake-off (a worker job; live provider calls with `INFERENCE_MODE=live`). Flag: `enableQuickCompare`. Modules: [model-scoring](../03-modules/model-scoring/module-context.md), [quick-compare](../03-modules/quick-compare/module-context.md).
 6. **Benchmark on golden data** — Application-specific signal beyond generic benchmarks alone; if no model selection exists, benchmarks can use all models matching the scenario.
 7. **Golden synthesis** — Draft goldens from documents or pasted contexts, human review, then commit as a dataset ([golden-synthesis.md](../00-product/golden-synthesis.md)).
 8. **Three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
 9. **Decision history and reporting** — Shareable outputs and traceability.
-10. **Platform Ops (Superadmin)** — Cross-tenant eval, synthesis, **trial**, execution-plane, and registry-refresh jobs ([platform-ops.md](../00-product/platform-ops.md)). Scoring UI is on `/app/admin/registry?tab=scoring`, not Ops.
+10. **Platform Ops (Superadmin)** — Cross-tenant eval, synthesis, **trial**, job-queue (worker), and registry-refresh jobs ([platform-ops.md](../00-product/platform-ops.md)). Scoring UI is on `/app/admin/registry?tab=scoring`, not Ops.
 11. **FinOps (Tier 2+)** — TCO, simulation, guardrails, economic drift, CFO-ready exports.
 12. **Governance (Tier 3)** — Policy-driven controls, dashboards, audit trails, residency, SSO/RBAC, integrations.
 
@@ -88,14 +88,13 @@ Non-functional expectations (from platform specs): **multi-tenant isolation**, *
 
 ## Engineering: benchmark and control plane (this repo)
 
-Custom benchmarks cross the HTTP boundary between the Astro Control Plane and the FastAPI Execution Plane in this repository. The Control Plane owns MongoDB, auth, billing, and status reconciliation. The Execution Plane executes work and persists its jobs independently. See the [job lifecycle](../02-architecture/05-eval-pipeline.md).
+One TypeScript app, one image. The web process (`ROLE=web`) owns MongoDB, auth, billing and the product API, and queues long-running work in MongoDB (`jobQueue`). Worker processes (`ROLE=worker`) claim those jobs (benchmarks, golden synthesis, Quick Compare, Quick Prompt), call the model providers and record results on the same records. See the [job lifecycle](../02-architecture/05-eval-pipeline.md).
 
-- **Canonical wire formats:** JSON Schemas in repo root [`contracts/`](../../contracts/) (mirrored into the Python project). TypeScript validators: `apps/control-plane/src/lib/modules/cross-service-contracts/`. Eval **and** golden-synthesis payloads share this folder.
 - **Implementation plans:** [`docs/plans/todo.md`](../plans/todo.md) (current plan and open items). Benchmark runtime and scoring: [`05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`07-benchmark-scoring.md`](../02-architecture/07-benchmark-scoring.md).
-- **Python Execution Plane:** [backend build and deployment](../../apps/execution-plane/README.md).
-- **Architecture detail:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/02-architecture/02-containers.md`](../02-architecture/02-containers.md). Current vs target: [`apps/control-plane/src/lib/modules/eval-orchestrator/design.md`](../../apps/control-plane/src/lib/modules/eval-orchestrator/design.md).
+- **Deployment:** [`deploy/README.md`](../../deploy/README.md) and [`DeploymentGuide.md`](../../DeploymentGuide.md).
+- **Architecture detail:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/02-architecture/02-containers.md`](../02-architecture/02-containers.md).
 
-**Hard boundaries (from spec):** Control Plane does not execute benchmarks or run tools inside the Astro process. Execution Plane does not serve user-facing APIs or own product auth. Sandbox does not persist app state or expose public APIs. Python services are **stateless** with respect to WiseStackAI MongoDB. Persistence stays on the Control Plane.
+**Hard boundaries:** The web process never runs benchmarks or model calls inside a request; it queues a job. A queued job holds ids only, never provider keys; the worker resolves credentials per call. Workers serve no HTTP. Sandbox does not persist app state or expose public APIs.
 
 ---
 
@@ -119,6 +118,7 @@ When problem statements, personas, or tier boundaries change, update **canonical
 | Version | Date | Notes |
 | --- | --- | --- |
 | 2.4 | 2026-09-22 | Quick Compare Phase C: OpenRouter chat on the Execution Plane, partial failure. |
+| 2.5 | 2026-12-11 | The Python Execution Plane is gone: every job runs in the TypeScript worker (`ROLE=worker`). |
 | 2.3 | 2026-09-22 | Quick Compare Phase B: mock jobs, workspace tab, Ops Quick Compare tab. |
 | 2.2 | 2026-09-22 | Scoring Phase A, inference catalog, collections, catalog compare, HTTP eval path. |
 | 2.1 | 2026-09-20 | Golden synthesis + Platform Ops product specs. |

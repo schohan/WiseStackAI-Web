@@ -32,10 +32,6 @@ jobs:
         # MongoMemoryServer downloads its mongod binary on first use; the hook timeout in
         # vitest.config.ts allows for it.
         run: pnpm test:run
-      - name: Contract checksums
-        run: pnpm test:contracts
-      - name: Execution-plane mock isolation
-        run: pnpm check:isolation
 
   smoke:
     name: Browser smoke (Playwright)
@@ -63,9 +59,6 @@ jobs:
       BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:4321
       SUPERADMIN_EMAIL: superadmin@ci.local
       SUPERADMIN_PASSWORD: ci-only-superadmin-password
-      INTERNAL_SERVICE_TOKEN: ci-only-internal-token
-      EXECUTION_PLANE_URL: http://localhost:8001
-      BENCHMARK_BACKEND_URL: http://localhost:8001
       PLAYWRIGHT_BASE_URL: http://localhost:4321
       HOST: 127.0.0.1
       PORT: "4321"
@@ -89,9 +82,8 @@ jobs:
           pnpm db:migrate
           pnpm db:seed
           pnpm exec tsx scripts/seed-test-users.ts
-      - name: Start mock execution plane and app
+      - name: Start the app (web and worker in one process)
         run: |
-          nohup pnpm exec tsx test/support/execution-plane/src/server.ts > mock.log 2>&1 &
           ROLE=all INFERENCE_MODE=mock nohup node apps/control-plane/dist/runtime/main.mjs > app.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://localhost:4321/api/readyz && exit 0
@@ -104,4 +96,3 @@ jobs:
         if: failure()
         run: |
           tail -100 app.log || true
-          tail -50 mock.log || true

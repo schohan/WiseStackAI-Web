@@ -149,32 +149,13 @@ export const email = {
   },
 } as const;
 
-// ─── Benchmark backend (job API; mock in dev via test/support/execution-plane) ───
-
-export const benchmarkBackend = {
-  get baseUrl(): string {
-    return (
-      getEnv("BENCHMARK_BACKEND_URL") ??
-      getEnv("EXECUTION_PLANE_URL") ??
-      "http://localhost:8001"
-    );
-  },
-  get token(): string {
-    return getEnv("INTERNAL_SERVICE_TOKEN") ?? "dev-token";
-  },
-  get defaultMockScenario(): string | undefined {
-    return getEnv("MOCK_DEFAULT_SCENARIO");
-  },
-} as const;
-
 // ─── Job status updates ────────────────────────────────────────────────────
 
 export const jobStatus = {
   /**
-   * The execution plane pushes job status to the control plane, which pushes it to open pages
-   * (server-sent events). This is the slow fallback: how often a page re-checks a running job,
-   * and how long a running job may go without a callback before a read asks the execution
-   * plane directly. Default 30000, minimum 5000.
+   * Running jobs are pushed to open pages (server-sent events) as the worker records them.
+   * This is the slow fallback: how often a page re-checks a running job. Default 30000,
+   * minimum 5000.
    */
   get pollIntervalMs(): number {
     const raw = Number(getEnv("JOB_STATUS_POLL_MS") ?? "30000");
@@ -266,14 +247,6 @@ export const fileStorage = {
   /** Falls back to the AWS SDK's own region resolution (AWS_REGION) when unset. */
   get s3Region(): string | undefined {
     return getEnv("FILE_STORAGE_S3_REGION");
-  },
-  /** Origin the execution plane uses to download local files; defaults to BETTER_AUTH_URL. */
-  get publicBaseUrl(): string | undefined {
-    return getEnv("FILE_STORAGE_PUBLIC_URL");
-  },
-  /** Signs local download links; defaults to BETTER_AUTH_SECRET. */
-  get signingSecret(): string | undefined {
-    return getEnv("FILE_STORAGE_SIGNING_SECRET");
   },
   get gcsBucket(): string | undefined {
     return getEnv("FILE_STORAGE_GCS_BUCKET");

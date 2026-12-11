@@ -1,6 +1,6 @@
 /**
  * Extra attempts after the first try when a job does not set Retries.
- * The execution plane, result checks, and the page poller all use this cap.
+ * The job worker, result checks, and the page poller all use this cap.
  */
 export const DEFAULT_JOB_MAX_RETRIES = 2;
 

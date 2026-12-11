@@ -6,7 +6,7 @@
 #   release.sh <staging|production> --status    show current/previous release and container state
 #   release.sh <staging|production> --compose <args>  docker compose against the current release (logs, ps, run, restart)
 #
-# Run as the deploy user (member of the docker group). Reads <config>/{deploy,control,execution,bootstrap}.env.
+# Run as the deploy user (member of the docker group). Reads <config>/{deploy,control,bootstrap}.env.
 # Folders (env.sh): ~/wisestack/<env>/config, repo/, releases/, current; backups in ~/wisestack/backups.
 # releases/<sha>/ holds the exported source; current -> releases/<sha>; previous names the release before it.
 # See deploy/vps/README.md.
@@ -83,8 +83,7 @@ prune() {
     if [ "$release" = "$current" ] || [ "$release" = "$previous" ] || grep -qx "$release" <<<"$keep"; then continue; fi
     log "Pruning release $release"
     rm -rf "$dir"
-    docker image rm "wisestack-control:$ENVIRONMENT-$release" "wisestack-bootstrap:$ENVIRONMENT-$release" \
-      "wisestack-execution:$ENVIRONMENT-$release" >/dev/null 2>&1 || true
+    docker image rm "wisestack-control:$ENVIRONMENT-$release" "wisestack-bootstrap:$ENVIRONMENT-$release" >/dev/null 2>&1 || true
   done
 }
 
@@ -153,7 +152,6 @@ docker build -q -f "$SRC/apps/control-plane/Dockerfile" --target runtime \
   --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" -t "wisestack-control:$ENVIRONMENT-$RELEASE" "$SRC" >/dev/null
 docker build -q -f "$SRC/apps/control-plane/Dockerfile" --target bootstrap \
   --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" -t "wisestack-bootstrap:$ENVIRONMENT-$RELEASE" "$SRC" >/dev/null
-docker build -q -t "wisestack-execution:$ENVIRONMENT-$RELEASE" "$SRC/apps/execution-plane" >/dev/null
 
 PREVIOUS="$(current_release)"
 if [ -n "$PREVIOUS" ] && [ "${BACKUP_BEFORE_RELEASE:-1}" = "1" ]; then

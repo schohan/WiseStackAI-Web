@@ -36,6 +36,5 @@ Recorded where they bite, collected here:
 ## Other docs
 
 - Architecture and the stuck-job triage chart: `docs/02-architecture/04-infrastructure.md`
-- Execution plane operations: `apps/execution-plane/docs/runbook.md`
 - Deployment: `deploy/README.md`
 - Per-feature operations notes: `docs/features/*/ops.md`

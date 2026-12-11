@@ -11,7 +11,7 @@ Two lines: what the workflow does, who triggers it, and which permission it need
 
 1. `path/to/entry` (UI or route) — what happens here.
 2. `path/to/service.ts` `functionName` — what it does.
-3. Where it leaves the control plane (execution plane, Stripe, email), and how the result comes back.
+3. Where it leaves the request (job queue and worker, Stripe, email), and how the result comes back.
 
 ## Data
 

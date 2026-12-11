@@ -28,7 +28,7 @@ flowchart LR
   rest[Org REST routes]
   catalog[Capability catalog]
   svc[Control Plane services]
-  ep[Execution Plane]
+  queue[Job queue and workers]
 
   client --> dns
   dns --> card
@@ -41,7 +41,7 @@ flowchart LR
   rest --> catalog
   card --> catalog
   catalog --> svc
-  svc --> ep
+  svc --> queue
 ```
 
 - **MCP** is how a client calls a tool.
@@ -50,7 +50,7 @@ flowchart LR
 - **DNS-AID** is how a client finds the endpoint in DNS.
 - **ANS** is how a client trusts that the domain owns that agent.
 
-The Execution Plane stays inference-only. It does not see API keys, orgs, or the product database. See [05-eval-pipeline.md](./05-eval-pipeline.md).
+Long-running work (Quick Compare, benchmarks) goes through the services into the job queue, like any other request; agent API keys never reach a job. See [05-eval-pipeline.md](./05-eval-pipeline.md).
 
 ---
 
@@ -97,7 +97,7 @@ Services the tools call, and must not reimplement:
 | Benchmark | `BenchmarkService` in `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts` |
 | Billing | `BillingService` in `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.service.ts` |
 
-Tools do not HTTP-loop back into Astro routes, and they do not call the Execution Plane. Quick Compare and benchmark services already do that.
+Tools do not HTTP-loop back into Astro routes, and they do not queue jobs themselves. Quick Compare and benchmark services already do that.
 
 Transport is `@modelcontextprotocol/sdk` in **stateless** Streamable HTTP mode. Each POST is one JSON-RPC call. `run_quick_compare` and `run_benchmark` return an id. `get_quick_compare` and `get_benchmark` poll. The MCP request does not stay open for the run.
 
@@ -273,7 +273,7 @@ Public guides live under [apps/control-plane/src/pages/docs](../../apps/control-
 
 ## 9. Out of scope
 
-- A separate MCP repository, or an MCP server inside the Python Execution Plane.
+- A separate MCP repository or MCP service.
 - Platform-superadmin tools on the public endpoint.
 - OAuth 2.1 dynamic client registration in v1. External services use `wsk_` keys. Protected-resource metadata can follow when interactive MCP clients need user login.
 - Replacing the web app session API.

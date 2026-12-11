@@ -15,17 +15,16 @@ Scripts and playbooks for bringing up a new environment (staging or production) 
 ```mermaid
 flowchart LR
     User["Browser / API client"] -->|HTTPS| Edge["Caddy or the platform's load balancer<br/>optional Cloudflare in front"]
-    Edge --> CP["Control plane<br/>Astro Node server :4321"]
-    CP -->|"private network, bearer token"| EP["Execution plane<br/>FastAPI :8001"]
-    EP -->|"callbacks /api/internal/*"| CP
+    Edge --> CP["Web<br/>ROLE=web, Astro Node server :4321"]
     MW["Maintenance loop"] -->|"POST /api/internal/maintenance"| CP
-    CP --> DB1[("Atlas: wisestack_&lt;env&gt;")]
-    EP --> DB2[("Atlas: wisestack_&lt;env&gt;_exec")]
+    CP -->|"queues jobs"| DB1[("Atlas: wisestack_&lt;env&gt;<br/>data and job queue")]
+    W["Worker(s)<br/>ROLE=worker, same image"] -->|"claims jobs"| DB1
+    W -->|HTTPS| LLM["Model providers"]
 ```
 
-- **Two images** built from this repo: `apps/control-plane/Dockerfile` (targets `runtime` and `bootstrap`) and `apps/execution-plane/Dockerfile`. They are portable between hosts.
-- **MongoDB** holds two databases per environment: `wisestack_<env>` for the control plane and `wisestack_<env>_exec` for the execution plane's job store. Atlas is the default and the choice for production, with a scoped user per database. A LAN staging server can use a MongoDB container in the stack, or a `mongod` on the host (`DB_MODE`).
-- **Only the control plane is public.** The execution plane, `/metrics`, and `/api/internal/*` stay on the private network. The gateway answers 404 for `/api/internal/*`.
+- **One image** built from this repo: `apps/control-plane/Dockerfile` (targets `runtime` and `bootstrap`). `ROLE` picks web or worker. It is portable between hosts.
+- **MongoDB** holds one database per environment, `wisestack_<env>`, which includes the job queue. Atlas is the default and the choice for production, with a user scoped to that database. A LAN staging server can use a MongoDB container in the stack, or a `mongod` on the host (`DB_MODE`).
+- **Only the web process is public.** Workers listen on no port. `/api/internal/*` stays on the private network. The gateway answers 404 for `/api/internal/*`.
 - **Maintenance** (drift scans, webhook retries, registry refresh jobs, stale-job reconcile, file and audit retention) runs as a small loop process calling the control plane every 5 minutes.
 - **Staging and production are fully separate**: separate hosts (or container services), Atlas databases, users, secrets, upload storage and domains. Never copy a secret between them.
 
@@ -37,7 +36,7 @@ flowchart LR
 | [Existing LAN server](vps/README.md#existing-lan-server) | **Ready.** Rehearsed locally with a MongoDB container, Caddy's internal certificates, and plain HTTP | Staging on a server on your network that already runs Docker. `DB_MODE=container` (or `host`), `TLS_MODE=internal` (or `off`), `FIREWALL=0`. |
 | Managed containers (for example AWS Fargate or Google Cloud Run) | Not set up. No provider chosen | You want rolling deploys and no host to patch. The same images run there. Needs uploads in S3 (no local volume), maintenance as a scheduled job, and static egress IPs for the Atlas access list. |
 | Cloudflare in front | DNS and proxy only | Put Cloudflare DNS, proxy and WAF in front of either option (see the VPS playbook's DNS step). |
-| Cloudflare Workers / Pages | Not supported | The control plane is an Astro **Node** server using the MongoDB driver over TCP and local file storage, and the execution plane is a long-running Python service. Moving would need a Workers adapter and compatibility work. Cloudflare Containers could run the existing images later; that has not been evaluated. |
+| Cloudflare Workers / Pages | Not supported | The control plane is an Astro **Node** server using the MongoDB driver over TCP and local file storage, and workers are long-running processes. Moving would need a Workers adapter and compatibility work. Cloudflare Containers could run the existing images later; that has not been evaluated. |
 
 ## Database setup and migrations
 
@@ -55,11 +54,11 @@ The migration history therefore doesn't need to be merged into a single init ste
 | --- | --- |
 | [vps/README.md](vps/README.md) | VPS playbook: provision, configure, first release, later releases, backups, restore, rollback |
 | [vps/provision.sh](vps/provision.sh) | One-time host setup (Docker, firewall unless `FIREWALL=0`, swap, deploy user, config directory) |
-| [vps/check-env.sh](vps/check-env.sh) | Read-only preflight: config, host resources, software, ports, outbound network, site name, both databases |
+| [vps/check-env.sh](vps/check-env.sh) | Read-only preflight: config, host resources, software, ports, outbound network, site name, the database |
 | [vps/env.sh](vps/env.sh) | Shared loader, sourced by the scripts: finds `~/wisestack/<env>`, reads `deploy.env` (`DB_MODE`, `TLS_MODE`) and derives the URLs |
 | [vps/release.sh](vps/release.sh) | Preflight, build a git ref, back up, migrate and seed, start, verify, auto-rollback; `--rollback`, `--status`, `--compose` |
-| [vps/backup.sh](vps/backup.sh) | `mongodump` of both databases plus the uploads volume |
-| [vps/compose.yaml](vps/compose.yaml) | Services: gateway (Caddy), control, execution, maintenance, bootstrap, and `mongo` (profile `localdb`) |
+| [vps/backup.sh](vps/backup.sh) | `mongodump` of the database plus the uploads volume |
+| [vps/compose.yaml](vps/compose.yaml) | Services: gateway (Caddy), control (web), worker, maintenance, bootstrap, and `mongo` (profile `localdb`) |
 | [vps/Caddyfile](vps/Caddyfile) | HTTPS per `TLS_MODE` (Let's Encrypt, internal CA, or plain HTTP), blocks `/api/internal/*` |
 | [vps/bootstrap.sh](vps/bootstrap.sh) | Database target check plus migrations and seeds (runs in the bootstrap image) |
 | [vps/maintenance.mjs](vps/maintenance.mjs) | Maintenance caller (one call or `--loop`) |
@@ -67,7 +66,7 @@ The migration history therefore doesn't need to be merged into a single init ste
 
 ## Related docs
 
-- [Deployment reference](../DeploymentGuide.md): every setting for both services, and manual (non-container) deployment.
-- [Execution Plane runbook](../apps/execution-plane/docs/runbook.md): drain, stuck runs, logs, rollback.
+- [Deployment reference](../DeploymentGuide.md): every setting, and manual (non-container) deployment.
+- [Runbooks](../docs/runbooks/README.md): benchmark runs and stuck jobs (08), and every other workflow.
 - [Staging acceptance checklist](../docs/release/staging-acceptance.md): run it before the first production cutover.
 - [Production readiness](../docs/production-readiness.md): release gates and open items.

@@ -194,7 +194,7 @@ These implement the primary product features from Tier 1 onward.
 | --- | --- | --- | --- |
 | **Project Module** | `/api/orgs/:orgId/projects/*` | CRUD, clone, owner, default prompt, drift watch, registry match, recommendations, and approvals for projects (org-level or team-visible). Owns datasets, prompts, Quick Compares, and benchmarks. One current approved model per project and scenario. | SYS-8 |
 | **Dataset Module** | `/api/orgs/:orgId/datasets/*` | Upload, version, validate golden datasets. **Golden synthesis** (`/synthesis-jobs`, `/documents`) generates draft rows from files or pasted contexts, then commit creates a dataset. | — (Tier 1; UC-1.6, UC-1.12) |
-| **Benchmark Module** | `/api/orgs/:orgId/benchmarks/*`, `/api/internal/benchmarks/*` | Creates benchmarks inside a project (each picks its own scenario, dataset, prompt version, and model shortlist), **enqueues** runs (202 + `runId`), accepts Execution Plane **callbacks**, stores per-sample results and three-tier recommendations. Does not run inference in-process. | — (Tier 1) |
+| **Benchmark Module** | `/api/orgs/:orgId/benchmarks/*` | Creates benchmarks inside a project (each picks its own scenario, dataset, prompt version, and model shortlist), **enqueues** runs (202 + `runId`) for a worker, stores per-sample results and three-tier recommendations. The web process does not run inference. | — (Tier 1) |
 | **Model Registry Module** | `/api/models/*`, `/api/providers/*` | Browse, filter, search the global model registry; powers project matching and new-model watch. Superadmin: add/update/deprecate. | SYS-4 |
 | **Recommendation Engine** | Internal (called by Benchmark and Project modules) | Generates three-tier recommendations (Performance, Budget, Balanced) over a candidate set — from benchmark results when available, or from project-to-registry matching as the initial answer. Accepted recommendations can be promoted to the project's approved model for a scenario. | — (Tier 1) |
 
@@ -242,7 +242,7 @@ graph TB
 
 ## Background execution
 
-The Control Plane submits benchmarks, synthesis jobs, and Quick Compare jobs over HTTP. FastAPI runs the jobs and persists execution state in its job database. The registry refresh worker runs within the Astro process. See the [job lifecycle](05-eval-pipeline.md) and [code navigation diagram](code-navigation.md).
+The web process queues benchmarks, synthesis jobs, and Quick Compare jobs in MongoDB (`jobQueue`). Worker processes from the same image claim and run them. The registry refresh worker runs within the web process. See the [job lifecycle](05-eval-pipeline.md) and [code navigation diagram](code-navigation.md).
 
 ## Module Dependency Rules
 
@@ -251,5 +251,5 @@ The Control Plane submits benchmarks, synthesis jobs, and Quick Compare jobs ove
 3. **Core Domain modules** depend on Tenant Lifecycle (they require orgId/teamId context) and on the Registry module.
 4. **Governance modules** depend on Core Domain (compliance filters models by project; drift/new-model watches each project's approved models).
 5. **Integration modules** are leaf nodes — they are called by other modules but don't call back.
-6. **Registry refresh** uses Control Plane repositories. Execution Plane jobs use the Python job database.
+6. **Registry refresh** uses Control Plane repositories. Queued jobs live in the same database (`jobQueue`).
 7. **No circular dependencies.** If Module A depends on Module B, Module B must not depend on Module A.

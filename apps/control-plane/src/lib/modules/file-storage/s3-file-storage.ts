@@ -1,5 +1,4 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { FileMeta, FileStorageProvider, StoredFileRef } from "./types";
 
 export interface S3StorageOptions {
@@ -12,7 +11,7 @@ export interface S3StorageOptions {
 
 /**
  * Production storage. Credentials and region come from the standard AWS environment
- * (AWS_REGION, AWS_ACCESS_KEY_ID / role credentials). Downloads are presigned GET URLs.
+ * (AWS_REGION, AWS_ACCESS_KEY_ID / role credentials). The worker reads files back with `read`.
  */
 export class S3FileStorageProvider implements FileStorageProvider {
   private readonly client: S3Client;
@@ -38,12 +37,6 @@ export class S3FileStorageProvider implements FileStorageProvider {
       }),
     );
     return { storageProvider: "s3", storageKey, mimeType: meta.mimeType, originalName: meta.originalName, sizeBytes: meta.sizeBytes };
-  }
-
-  async getSignedUrl(ref: StoredFileRef, opts?: { expiresInSeconds?: number }): Promise<string> {
-    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: ref.storageKey }), {
-      expiresIn: opts?.expiresInSeconds ?? 3600,
-    });
   }
 
   async delete(ref: StoredFileRef): Promise<void> {

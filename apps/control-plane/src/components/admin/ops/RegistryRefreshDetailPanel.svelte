@@ -187,7 +187,7 @@
 
 {#if cp}
 	<section class="space-y-3">
-		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Control plane</h3>
+		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Refresh job</h3>
 		<DetailFieldTable fields={controlFields} />
 	</section>
 

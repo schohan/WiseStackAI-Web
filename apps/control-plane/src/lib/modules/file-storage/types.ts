@@ -22,9 +22,6 @@ export interface FileStorageProvider {
     meta: FileMeta,
   ): Promise<StoredFileRef>;
 
-  /** Local provider returns a file:// path; cloud providers return signed HTTPS URLs. */
-  getSignedUrl(ref: StoredFileRef, opts?: { expiresInSeconds?: number }): Promise<string>;
-
   delete(ref: StoredFileRef): Promise<void>;
 
   read(ref: StoredFileRef): Promise<Buffer>;

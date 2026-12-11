@@ -28,14 +28,3 @@ export function caseFileRunProblem(
   return `${withImages} ${withImages === 1 ? "case has an image" : "cases have images"}, and ${blind.join(", ")} ${blind.length === 1 ? "can't" : "can't"} read images. Remove ${blind.length === 1 ? "it" : "them"} from the benchmark or pick a model that reads images.`;
 }
 
-/** Cases as sent to the execution plane: each file carries a short-lived download link. */
-export function samplesWithFileLinks(
-  samples: GoldenDatasetSample[],
-  urls: ReadonlyMap<string, string>,
-): GoldenDatasetSample[] {
-  return samples.map((sample) =>
-    sample.files?.length
-      ? { ...sample, files: sample.files.map((file) => ({ ...file, url: urls.get(file.fileId) })) }
-      : sample,
-  );
-}

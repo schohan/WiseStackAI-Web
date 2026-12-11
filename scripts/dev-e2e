@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Start the control plane (Astro dev server) using apps/control-plane/.env.e2e
+# Start the web app (Astro dev server) and the job worker using apps/control-plane/.env.e2e
 # instead of apps/control-plane/.env.
 #
 # Usage: from repo root:
@@ -26,4 +26,5 @@ set -a
 set +a
 export DOTENV_CONFIG_PATH="$REPO_ROOT/$ENV_FILE"
 
-exec pnpm dev "$@"
+# The worker runs the queued jobs (Quick Compare, drafting, benchmarks) with the same env.
+exec pnpm exec concurrently -k -n web,worker -c blue,magenta "pnpm dev $*" "pnpm dev:worker"

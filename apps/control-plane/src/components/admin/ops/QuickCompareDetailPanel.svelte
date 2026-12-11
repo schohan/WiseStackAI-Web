@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DetailFieldTable, { type DetailField } from "./DetailFieldTable.svelte";
+	import QueuedJobTable from "./QueuedJobTable.svelte";
 
 	interface Props {
 		data: Record<string, unknown>;
@@ -33,7 +34,6 @@
 	}
 
 	const cp = $derived(asRecord(data.controlPlane));
-	const ep = $derived(asRecord(data.executionPlane));
 
 	const controlFields = $derived.by((): DetailField[] => {
 		if (!cp) return [];
@@ -101,39 +101,14 @@
 		return fields;
 	});
 
-	const executionFields = $derived.by((): DetailField[] => {
-		if (!ep) return [];
-		const fields: DetailField[] = [];
-		if (ep.executionJobId) {
-			fields.push({ kind: "text", label: "Execution job", value: String(ep.executionJobId), mono: true });
-		}
-		if (ep.availability === "missing") {
-			fields.push({
-				kind: "text",
-				label: "Record",
-				value: String(ep.message ?? "Execution job record is no longer available."),
-			});
-		} else if (ep.error) {
-			fields.push({ kind: "text", label: "Backend error", value: String(ep.error) });
-		}
-		if (hasPayload(ep.status)) fields.push(jsonLink("Status", "View status", ep.status));
-		if (hasPayload(ep.detail)) fields.push(jsonLink("Detail", "View job detail", ep.detail));
-		if (hasPayload(ep.results)) fields.push(jsonLink("Results", "View results", ep.results));
-		return fields;
-	});
 </script>
 
 <div class="space-y-4">
 	{#if controlFields.length > 0}
 		<section>
-			<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Control plane</h3>
+			<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Run</h3>
 			<DetailFieldTable fields={controlFields} />
 		</section>
 	{/if}
-	{#if executionFields.length > 0}
-		<section>
-			<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Execution plane</h3>
-			<DetailFieldTable fields={executionFields} />
-		</section>
-	{/if}
+	<QueuedJobTable job={data.job} {onOpenJson} />
 </div>

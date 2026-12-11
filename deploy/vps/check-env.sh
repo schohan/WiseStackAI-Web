@@ -3,7 +3,7 @@
 # whenever something changed; release.sh runs it too.
 #   check-env.sh <staging|production>
 # Checks the config files, host resources, required software, ports 80/443, outbound network,
-# the site name, and both databases (connect, database name, write access). Changes nothing.
+# the site name, and the database (connect, database name, write access). Changes nothing.
 # Exit status: 0 when there are no failures (warnings allowed), 1 otherwise.
 set -uo pipefail
 
@@ -35,7 +35,7 @@ printf 'Site %s (TLS_MODE=%s), DB_MODE=%s\nConfig %s, releases %s, backups %s\n'
 
 # ---------------------------------------------------------------------------
 section "Config files"
-for file in deploy.env control.env execution.env bootstrap.env; do
+for file in deploy.env control.env bootstrap.env; do
   if [ ! -f "$CONFIG_DIR/$file" ]; then
     fail "$file is missing (copy deploy/vps/env/$file.example)"
   elif [ "$(ls -l "$CONFIG_DIR/$file" | cut -c5-10)" != "------" ]; then
@@ -47,45 +47,27 @@ done
 [ -n "${REPO_URL:-}" ] && pass "REPO_URL set" || fail "Set REPO_URL in deploy.env"
 
 missing=""
-for key in DATABASE_URL BETTER_AUTH_SECRET INTERNAL_SERVICE_TOKEN MAINTENANCE_WORKER_SECRET PROVIDER_CREDENTIALS_KEY; do
+for key in DATABASE_URL BETTER_AUTH_SECRET MAINTENANCE_WORKER_SECRET PROVIDER_CREDENTIALS_KEY; do
   [ -n "$(env_value control.env "$key")" ] || missing="$missing $key"
 done
 [ -z "$missing" ] && pass "control.env has the required keys" || fail "control.env is missing:$missing"
-missing=""
-for key in EXEC_INTERNAL_SERVICE_TOKEN EXEC_JOB_DATABASE_URL EXEC_JOB_SEAL_KEY; do
-  [ -n "$(env_value execution.env "$key")" ] || missing="$missing $key"
-done
-[ -z "$missing" ] && pass "execution.env has the required keys" || fail "execution.env is missing:$missing"
 missing=""
 for key in SUPERADMIN_EMAIL SUPERADMIN_PASSWORD; do
   [ -n "$(env_value bootstrap.env "$key")" ] || missing="$missing $key"
 done
 [ -z "$missing" ] && pass "bootstrap.env has the superadmin login" || fail "bootstrap.env is missing:$missing"
 
-if [ "$(env_value control.env INTERNAL_SERVICE_TOKEN)" = "$(env_value execution.env EXEC_INTERNAL_SERVICE_TOKEN)" ]; then
-  pass "service tokens match"
-else
-  fail "INTERNAL_SERVICE_TOKEN (control.env) and EXEC_INTERNAL_SERVICE_TOKEN (execution.env) differ"
-fi
 [ "$(env_value control.env INFERENCE_MODE)" != "mock" ] && pass "INFERENCE_MODE is not mock" || fail "control.env sets INFERENCE_MODE=mock; jobs would call no provider"
-for key in BETTER_AUTH_URL EXECUTION_PLANE_URL BENCHMARK_BACKEND_URL; do
-  [ -z "$(env_value control.env "$key")" ] || warn "control.env sets $key; compose.yaml sets the right value, remove it"
-done
+[ -z "$(env_value control.env BETTER_AUTH_URL)" ] || warn "control.env sets BETTER_AUTH_URL; compose.yaml sets the right value, remove it"
+[ -z "$(env_value control.env ROLE)" ] || warn "control.env sets ROLE; compose.yaml sets it per service (web, worker), remove it"
+[ ! -f "$CONFIG_DIR/execution.env" ] || warn "execution.env is no longer read; the Python execution plane is gone. Delete it"
 
 CP_URL="$(env_value control.env DATABASE_URL)"
-EX_URL="$(env_value execution.env EXEC_JOB_DATABASE_URL)"
 EXPECTED_DB="wisestack_$ENVIRONMENT"
-if [ -n "$CP_URL" ] && [ -n "$EX_URL" ]; then
+if [ -n "$CP_URL" ]; then
   [ "$(url_db "$CP_URL")" = "$EXPECTED_DB" ] && pass "control database is $EXPECTED_DB" ||
     fail "DATABASE_URL must name $EXPECTED_DB in its path (found '$(url_db "$CP_URL")')"
-  if [ -z "$(url_db "$EX_URL")" ]; then
-    fail "EXEC_JOB_DATABASE_URL must name its database in the path (e.g. ${EXPECTED_DB}_exec)"
-  elif [ "$(url_db "$EX_URL")" = "$(url_db "$CP_URL")" ]; then
-    fail "The execution plane needs its own database, not $(url_db "$CP_URL")"
-  else
-    pass "execution database is $(url_db "$EX_URL")"
-  fi
-  for pair in "DATABASE_URL|$CP_URL" "EXEC_JOB_DATABASE_URL|$EX_URL"; do
+  for pair in "DATABASE_URL|$CP_URL"; do
     name="${pair%%|*}"; url="${pair#*|}"; host="$(url_host "$url")"
     case "$DB_MODE" in
       atlas)
@@ -185,8 +167,7 @@ if [ -n "${REPO_URL:-}" ] && have git; then
 fi
 probe "Docker Hub" https://registry-1.docker.io/v2/
 probe "GitHub container registry" https://ghcr.io/v2/
-probe "Python packages (PyPI)" https://pypi.org/simple/
-if [ -n "$(env_value control.env OPENROUTER_API_KEY)$(env_value execution.env EXEC_OPENROUTER_API_KEY)" ]; then
+if [ -n "$(env_value control.env OPENROUTER_API_KEY)" ]; then
   probe "OpenRouter" https://openrouter.ai/api/v1/models
 fi
 if [ "$DB_MODE" = atlas ]; then
@@ -254,13 +235,12 @@ probe_db() { # probe_db <label> <url>
     *) fail "$label: probe failed: $out" ;;
   esac
 }
-if [ "$DOCKER_OK" != 1 ] || [ -z "$CP_URL" ] || [ -z "$EX_URL" ]; then
-  warn "database checks skipped (Docker or the database URLs are not ready)"
+if [ "$DOCKER_OK" != 1 ] || [ -z "$CP_URL" ]; then
+  warn "database checks skipped (Docker or the database URL is not ready)"
 elif [ "$DB_MODE" = container ] && [ -z "$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" --filter label=com.docker.compose.service=mongo)" ]; then
   info "local mongo container is not running yet; the first release starts it (database checks skipped)"
 else
   probe_db "control database" "$CP_URL"
-  probe_db "execution database" "$EX_URL"
 fi
 
 # ---------------------------------------------------------------------------

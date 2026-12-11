@@ -28,18 +28,14 @@ services:
       - path: ${CONFIG_DIR:?set CONFIG_DIR}/control.env
         format: raw
     environment:
+      ROLE: web
       BETTER_AUTH_URL: ${PUBLIC_URL:?set PUBLIC_URL}
-      EXECUTION_PLANE_URL: http://execution:8001
-      # The execution plane downloads local uploads over the private network.
-      FILE_STORAGE_PUBLIC_URL: http://control:4321
       FILE_STORAGE_LOCAL_PATH: /app/data/uploads
     volumes:
       - uploads:/app/data/uploads
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
-      execution:
-        condition: service_healthy
       mongo:
         condition: service_healthy
         required: false
@@ -50,23 +46,29 @@ services:
       retries: 12
       start_period: 20s
 
-  execution:
-    image: wisestack-execution:${ENVIRONMENT}-${RELEASE}
+  # Runs queued jobs: Quick Compare, Quick Prompt, drafting and benchmark runs. Same image as
+  # control. More replicas share the queue: release.sh $ENV --compose up -d --scale worker=2.
+  worker:
+    image: wisestack-control:${ENVIRONMENT}-${RELEASE}
     restart: unless-stopped
     env_file:
-      - path: ${CONFIG_DIR}/execution.env
+      - path: ${CONFIG_DIR}/control.env
         format: raw
     environment:
-      EXEC_CONTROL_PLANE_URL: http://control:4321
-      # Set from the release, not execution.env, so production always refuses test-only settings.
-      EXEC_ENVIRONMENT: ${ENVIRONMENT}
+      ROLE: worker
+      BETTER_AUTH_URL: ${PUBLIC_URL}
+      # Case files and uploaded documents are read from the shared uploads volume.
+      FILE_STORAGE_LOCAL_PATH: /app/data/uploads
+    volumes:
+      - uploads:/app/data/uploads
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
       mongo:
         condition: service_healthy
         required: false
-    # Health check comes from the image (GET /readyz).
+    # A worker has no port: it is healthy while its process runs. On stop it finishes or
+    # releases its jobs within the drain window, so give it longer than that.
     stop_grace_period: 90s
 
   # Calls POST /api/internal/maintenance on a timer: drift scans, webhook retries,

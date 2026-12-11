@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Back up one environment: both databases (mongodump) and the uploads volume.
+# Back up one environment: the database (mongodump) and the uploads volume.
 #   backup.sh <staging|production>
 # Writes $BACKUP_DIR/<env>/<UTC timestamp>/ and keeps the newest $BACKUP_KEEP.
 # Copies stay on this host: sync $BACKUP_DIR off-host (rclone, restic, provider snapshots).
@@ -34,8 +34,6 @@ dump() { # dump <name> <uri>: the URI goes in a 0600 config file, not on a comma
 
 echo "[backup] control-plane database"
 dump control "$(env_value control.env DATABASE_URL)"
-echo "[backup] execution-plane database"
-dump execution "$(env_value execution.env EXEC_JOB_DATABASE_URL)"
 
 VOLUME="${COMPOSE_PROJECT}_uploads"
 if docker volume inspect "$VOLUME" >/dev/null 2>&1; then

@@ -105,8 +105,7 @@ export function controlPlaneWorkflow(path: string): string {
     return workflowByResource[subresource ?? ""] ?? "Organizations, teams & access";
   }
   if (area === "admin" && resource === "ops") {
-    const workload = subresource === "execution-plane" ? jobResource : subresource;
-    return workflowByResource[workload ?? ""] ?? "Platform operations";
+    return workflowByResource[subresource ?? ""] ?? "Platform operations";
   }
   if (area === "admin") return workflowByResource[resource ?? ""] ?? "Platform administration";
   if (area === "superadmin") return "Platform administration";
@@ -154,28 +153,3 @@ export function resolveControlPlanePath(template: string, params: Record<string,
   });
 }
 
-// Customer workflows may expose a different resource or combine several execution calls.
-export const CONTROL_PLANE_COUNTERPARTS: Record<string, string> = {
-  healthz: "GET /api/admin/ops/overview",
-  readyz: "GET /api/admin/ops/overview",
-  "admin-overview": "GET /api/admin/ops/overview",
-  "admin-evals": "GET /api/admin/ops/eval-runs",
-  "admin-synthesis-list": "GET /api/admin/ops/synthesis-jobs",
-  "admin-matcher-list": "GET /api/admin/ops/quick-compare-jobs",
-  "admin-eval": "GET /api/admin/ops/execution-plane/evals/{jobId}",
-  "admin-synthesis": "GET /api/admin/ops/execution-plane/synthesis/{jobId}",
-  "admin-matcher": "GET /api/admin/ops/execution-plane/quick-compare/{jobId}",
-  "evals-run": "POST /api/orgs/{orgId}/benchmarks/{benchmarkId}/run",
-  "evals-status": "GET /api/orgs/{orgId}/benchmarks/{benchmarkId}",
-  "evals-results": "GET /api/orgs/{orgId}/benchmarks/{benchmarkId}/results",
-  "evals-trace": "GET /api/orgs/{orgId}/benchmarks/{benchmarkId}/traces",
-  "evals-cancel": "DELETE /api/orgs/{orgId}/benchmarks/{benchmarkId}",
-  "synthesis-run": "POST /api/orgs/{orgId}/datasets/synthesis-jobs",
-  "synthesis-status": "GET /api/orgs/{orgId}/datasets/synthesis-jobs/{jobId}",
-  "synthesis-results": "GET /api/orgs/{orgId}/datasets/synthesis-jobs/{jobId}",
-  "synthesis-cancel": "DELETE /api/orgs/{orgId}/datasets/synthesis-jobs/{jobId}",
-  "matcher-run": "POST /api/orgs/{orgId}/quick-compare",
-  "matcher-status": "GET /api/orgs/{orgId}/quick-compare/{matchId}",
-  "matcher-results": "GET /api/orgs/{orgId}/quick-compare/{matchId}",
-  "matcher-cancel": "DELETE /api/orgs/{orgId}/quick-compare/{matchId}",
-};

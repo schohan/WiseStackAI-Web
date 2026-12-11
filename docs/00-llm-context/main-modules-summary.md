@@ -39,9 +39,9 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 20 | Audit | Middleware | — (internal) + `/api/admin/audit` | `auditLogs` | Partial |
 | 21 | System Config | Platform Admin | `/api/admin/config/*` | `systemConfig` | Partial |
 | 22 | Admin | Platform Admin | `/api/admin/*`, `/api/admin/ops/*` | — (reads across collections) | Partial |
-| 23 | Cross-service contracts | Control Plane | — (imported by API/client/mock) | — | Partial |
-| 24 | Eval orchestrator | Control Plane | — (design only; runtime is HTTP client) | — | Planned |
-| 25 | Trace metadata | Control Plane | — (internal) + callback handlers | `traces`, `traceEvents` (planned) | Planned |
+| 23 | Job queue and worker | Control Plane | — (internal); ops at `/api/admin/ops/queue-jobs` | `jobQueue`, `benchmarkUnitCheckpoints` | Implemented |
+| 24 | Eval orchestrator | Control Plane | — (superseded by the job queue) | — | Superseded |
+| 25 | Trace metadata | Control Plane | — (internal) | `traces`, `traceEvents` (planned) | Planned |
 | 26 | Realtime (SSE) | Control Plane | `/api/orgs/.../benchmarks/:runId/stream` | — | Planned |
 | 27 | Metrics aggregation | Control Plane | — (internal) + UI consumption | `metrics_runs`, `metrics_rollups` (planned) | Planned |
 
@@ -187,7 +187,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 **Responsibility:** Generate draft goldens from documents or pasted context groups; human review; commit as a golden dataset.
 
 - Application use cases: UC-1.12, UC-0.6 (ops)
-- Control Plane persists `goldenSynthesisJobs` + `datasetSourceDocuments`; Execution Plane generates drafts (`POST /synthesis/run`)
+- Control Plane persists `goldenSynthesisJobs` + `datasetSourceDocuments`; a worker generates drafts (`golden_synthesis` job)
 - Statuses: `queued` → `parsing` → `generating` → `ready_for_review` → `committed` (also `failed` / `cancelled`)
 - Credits: 2 per golden + 1 per document; deducted on commit
 - Superadmin list: `/app/admin/ops#synthesis`
@@ -203,8 +203,8 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 **Responsibility:** Orchestrate **custom** benchmark runs against golden datasets from the **Control Plane**.
 
 - Application use case: UC-1.7
-- **Current runtime:** `POST .../benchmarks/:id/run` submits via **`benchmark-backend-client`** (HTTP) to `BENCHMARK_BACKEND_URL` / mock Execution Plane. No BullMQ/Redis.
-- Target design: **202** + `runId`, statuses `queued` → `running` → `completed` | `failed` | `cancelled`, push callbacks and trace batches
+- **Runtime:** `POST .../benchmarks/:id/run` returns **202** + `runId` and queues a `benchmark_run` job in MongoDB; a worker runs it (`benchmark-job.ts`, `runtime/benchmark-runtime.ts`), checkpointing each finished unit. No BullMQ/Redis.
+- Statuses `queued` → `running` → `completed` | `failed` | `cancelled`; progress and traces pushed to open pages
 - Per-sample rows in `benchmarkResults`; project-scoped UI under `/app/projects/[id]/benchmark`
 
 **Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `scenarioId`, `promptChoice`, `datasetId`, `modelIds`, `status`, `progress`, `recommendations`, …
@@ -235,7 +235,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 **Responsibility:** Computes a WiseStack **model score** on live `inferenceModels` so Quick Compare can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100).
 
-Scores are computed from real ingested metadata (Artificial Analysis leaderboard scores, OpenRouter price, context and release date) plus Quick Compare winners from live runs; nothing is mocked. "Mock" applies only to Quick Compare **runs**, which use the mock Execution Plane unless OpenRouter is configured. Benchmarks are percentile-ranked per key; the Intelligence Index is counted once (general performance); price and context use a clipped log scale with free = cheapest; models without quality data take a lower-quartile prior and show a **Data** coverage of None. Coverage depends on an Artificial Analysis connection with an API key. Details and remaining work (validation harness): [`model-scoring/module-context.md`](../03-modules/model-scoring/module-context.md#are-the-scores-real).
+Scores are computed from real ingested metadata (Artificial Analysis leaderboard scores, OpenRouter price, context and release date) plus Quick Compare winners from live runs; nothing is mocked. "Mock" applies only to Quick Compare **runs** under `INFERENCE_MODE=mock`. Benchmarks are percentile-ranked per key; the Intelligence Index is counted once (general performance); price and context use a clipped log scale with free = cheapest; models without quality data take a lower-quartile prior and show a **Data** coverage of None. Coverage depends on an Artificial Analysis connection with an API key. Details and remaining work (validation harness): [`model-scoring/module-context.md`](../03-modules/model-scoring/module-context.md#are-the-scores-real).
 
 ```
 computedScore = clamp(0, 100,
@@ -264,7 +264,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ### 11d. Quick Compare — Phase C
 
-**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Benchmarks inside a project. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY`; otherwise mock.
+**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Benchmarks inside a project. Create = run; `job_id` === Mongo `_id`. Runs as a `quick_compare` worker job: live provider calls with `INFERENCE_MODE=live`; sample output in mock mode.
 
 - Tenant UI: `/app/projects/:id/shortlist` (wizard + results), gated by `enableQuickCompare` (on for every plan) + `quickCompare.read`
 - APIs: `GET/POST /api/orgs/:orgId/quick-compare`, estimate, GET+sync, cancel, winner, access, preview
@@ -284,7 +284,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 - Runs live in a platform org (`wisestack-examples`); results are cached in `exampleShowcases`
 - **Automatic:** after every registry refresh and on the maintenance tick, `autoFillExamples` starts missing examples and retries failed ones every 6 hours, as the first superadmin. No button press is needed on a new install once the registry has scored models.
 - Superadmin review at `/app/admin/examples`: open any example to see its setup, outputs and error; regenerate one (`POST /api/admin/examples/generate { keys }`), fill missing, or clear all. Detail: `GET /api/admin/examples/:kind/:scenarioId`.
-- Live models only when OpenRouter is configured; otherwise sample output from the mock Execution Plane.
+- Live models need `OPENROUTER_API_KEY` and `FEATURE_OPENROUTER_QUICK_COMPARE`; otherwise sample output.
 
 **See:** `apps/control-plane/src/lib/features/examples/`
 
@@ -360,7 +360,7 @@ These are Tier 2/3 features. Summary:
 | Module | Responsibility |
 | --- | --- |
 | **System Config** | Feature flags, rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. Every feature is on for every plan; credits gate paid actions. `enableDriftMonitoring` is the only release flag, off until a superadmin opens it. |
-| **Admin** | Superadmin dashboard: tenant listing, platform health, **Jobs** (`/app/admin/jobs`), **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, recent registry refresh runs), **Examples** review (`/app/admin/examples`), registry management (staged / inference / **scoring**), support tools. |
+| **Admin** | Superadmin dashboard: tenant listing, platform health, **Jobs** (`/app/admin/jobs`), **Platform Ops** (`/app/admin/ops`: evals, synthesis, job queue and workers, recent registry refresh runs), **Examples** review (`/app/admin/examples`), registry management (staged / inference / **scoring**), support tools. |
 
 **Jobs (under Admin):** `/app/admin/jobs` and `/api/admin/jobs`. Registry refresh is the first job type. Every job requires an hourly, daily, or weekly UTC schedule and can also be run now. The maintenance route starts due jobs. Runs stay in `registryRefreshJobs`; list/detail/cancel remain on `/api/admin/ops/registry-refresh-jobs`. In-process worker; not a BullMQ queue.
 
@@ -370,8 +370,8 @@ These are Tier 2/3 features. Summary:
 
 | # | Module | Responsibility |
 | --- | --- | --- |
-| **23** | **Cross-service contracts** | Zod-validated TypeScript types aligned with `contracts/*.schema.json` for every cross-boundary payload. |
-| **24** | **Eval orchestrator** | **Planned.** Current dispatch is HTTP `benchmark-backend-client`. BullMQ producer/consumer is the target design only (`eval-orchestrator/design.md`). |
+| **23** | **Job queue and worker** | MongoDB queue (`lib/modules/job-queue/`) with leases, retries and cancel; worker processes (`ROLE=worker`) run benchmarks, synthesis, Quick Compare and Quick Prompt. |
+| **24** | **Eval orchestrator** | **Superseded** by the job queue. `eval-orchestrator/design.md` keeps the old BullMQ design for reference. |
 | **25** | **Trace metadata** | Store and query trace events for a run; diff expected vs actual. Design only. |
 | **26** | **Realtime** | SSE gateway for live progress/trace. Design only. |
 | **27** | **Metrics aggregation** | Per-run metrics, trends, compare runs. Design only. |

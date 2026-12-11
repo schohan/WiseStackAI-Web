@@ -1,4 +1,4 @@
-import { auth, fileStorage } from "../../config";
+import { fileStorage } from "../../config";
 import type { FileStorageProvider } from "./types";
 import { LocalFileStorageProvider } from "./local-file-storage";
 import { S3FileStorageProvider } from "./s3-file-storage";
@@ -10,10 +10,7 @@ export function getFileStorageProvider(): FileStorageProvider {
 
   const provider = fileStorage.provider;
   if (provider === "local") {
-    instance = new LocalFileStorageProvider(fileStorage.localPath, {
-      baseUrl: fileStorage.publicBaseUrl ?? auth.baseURL,
-      secret: fileStorage.signingSecret ?? auth.secret,
-    });
+    instance = new LocalFileStorageProvider(fileStorage.localPath);
     return instance;
   }
   if (provider === "s3") {

@@ -1,5 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
-import type { ExecutionStatus } from "../cross-service-contracts/execution-status-update";
+import type { ExecutionStatus } from "../../shared/run-status";
 import {
   QUICK_PROMPTS_COLLECTION,
   type QuickPromptDocument,

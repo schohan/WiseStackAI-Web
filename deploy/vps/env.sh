@@ -4,7 +4,7 @@
 
 # Everything for an environment lives in one folder in the deploy user's home (WISESTACK_HOME,
 # default ~/wisestack). Snap Docker can only reach non-hidden paths under /home, so keep it there.
-#   ~/wisestack/<env>/config/*.env            deploy, control, execution, bootstrap (mode 700)
+#   ~/wisestack/<env>/config/*.env            deploy, control, bootstrap (mode 700)
 #   ~/wisestack/<env>/{repo,releases,current}  git mirror, exported releases, live release
 #   ~/wisestack/backups/<env>/                 backup.sh output
 WISESTACK_HOME="${WISESTACK_HOME:-$HOME/wisestack}"

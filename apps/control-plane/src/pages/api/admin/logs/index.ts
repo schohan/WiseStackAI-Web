@@ -98,7 +98,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
     const entries = await attachNames(db, result.entries);
     const notice =
       result.files.length === 0
-        ? `No log files found. The web process sink is ${sink}. File logs are written when LOG_SINK=file and EXEC_LOG_SINK=file.`
+        ? `No log files found. The web process sink is ${sink}. File logs are written when LOG_SINK=file.`
         : result.truncated
           ? "Showing the newest part of the log files. Older lines were left out of this read."
           : null;

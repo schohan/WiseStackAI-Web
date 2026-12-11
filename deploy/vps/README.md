@@ -42,17 +42,14 @@ One environment runs per host, because the gateway owns ports 80 and 443.
 Do this once per environment. Use a separate Atlas project per environment so access lists and users can't overlap.
 
 1. **Cluster.** Staging can use Flex or M0. For production, use M10 or larger, which includes continuous cloud backup and point-in-time restore. M0 has no backups.
-2. **Database users** (Database Access, password auth). Create two users, each scoped to one database. In "Specific privileges", grant `readWrite` on:
-   - `wisestack_<env>` for the control plane, for example user `wisestack-<env>-control`;
-   - `wisestack_<env>_exec` for the execution plane, for example user `wisestack-<env>-exec`.
+2. **Database user** (Database Access, password auth). Create one user, for example `wisestack-<env>-control`, and in "Specific privileges" grant `readWrite` on `wisestack_<env>` only.
 
    Use generated passwords and percent-encode any reserved characters in the connection string.
 3. **Network access.** Add the VPS public IPv4 as a `/32`. `provision.sh` prints it. Don't add `0.0.0.0/0`.
-4. **Connection strings.** Copy the `mongodb+srv://...mongodb.net/` string and put the database name in the path:
+4. **Connection string.** Copy the `mongodb+srv://...mongodb.net/` string and put the database name in the path:
    - `mongodb+srv://wisestack-staging-control:PW@cluster0.abcde.mongodb.net/wisestack_staging?retryWrites=true&w=majority`
-   - `mongodb+srv://wisestack-staging-exec:PW@cluster0.abcde.mongodb.net/wisestack_staging_exec?retryWrites=true&w=majority`
 
-The databases are created on first write. The bootstrap step refuses to run unless the control plane URL names `wisestack_<env>` on an `*.mongodb.net` host. This stops a staging config from migrating the production database.
+The database is created on first write. The bootstrap step refuses to run unless the URL names `wisestack_<env>` on an `*.mongodb.net` host. This stops a staging config from migrating the production database.
 
 ## 3. Provision the host
 
@@ -76,7 +73,7 @@ Everything for an environment lives in that one folder in the deploy user's home
 ```
 ~/wisestack/
 ├── <env>/
-│   ├── config/      deploy.env, control.env, execution.env, bootstrap.env (mode 700)
+│   ├── config/      deploy.env, control.env, bootstrap.env (mode 700)
 │   ├── repo/        git mirror the releases build from
 │   ├── releases/    one folder per deployed commit
 │   └── current      link to the live release
@@ -101,20 +98,19 @@ As the deploy user, copy the templates into `~/wisestack/<env>/config/` and fill
 sudo -iu wisestack
 git clone git@github.com:OWNER/wisestackai-web.git ~/wisestackai-web
 cd ~/wisestack/staging/config
-for f in deploy control execution bootstrap; do cp ~/wisestackai-web/deploy/vps/env/$f.env.example $f.env; done
+for f in deploy control bootstrap; do cp ~/wisestackai-web/deploy/vps/env/$f.env.example $f.env; done
 chmod 600 *.env
 ```
 
 | File | Read by | Must set |
 | --- | --- | --- |
 | `deploy.env` | `release.sh`, `backup.sh` | `SITE_DOMAIN`, `REPO_URL` |
-| `control.env` | control and maintenance containers | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `INTERNAL_SERVICE_TOKEN`, `MAINTENANCE_WORKER_SECRET`, `PROVIDER_CREDENTIALS_KEY` |
-| `execution.env` | execution container | `EXEC_INTERNAL_SERVICE_TOKEN` (same as `INTERNAL_SERVICE_TOKEN`), `EXEC_JOB_DATABASE_URL`, `EXEC_JOB_SEAL_KEY` |
+| `control.env` | control (web), worker and maintenance containers | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `MAINTENANCE_WORKER_SECRET`, `PROVIDER_CREDENTIALS_KEY` |
 | `bootstrap.env` | bootstrap container only | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` |
 
 Generate each secret with `openssl rand -hex 32` (`openssl rand -base64 32` for `PROVIDER_CREDENTIALS_KEY`). Never reuse a value across environments.
 
-Store `BETTER_AUTH_SECRET`, `PROVIDER_CREDENTIALS_KEY` and `EXEC_JOB_SEAL_KEY` in your password manager too. Losing them logs everyone out, loses saved provider keys, or strands in-flight jobs. `control.env` and `execution.env` use Docker's raw format: `KEY=value`, with no quotes and no `export`.
+Store `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` in your password manager too. Losing them logs everyone out or loses saved provider keys. `control.env` uses Docker's raw format: `KEY=value`, with no quotes and no `export`.
 
 For the full list of optional settings (features, email, social sign-in, Stripe, S3 uploads, logging), see the [deployment reference](../../DeploymentGuide.md) and [production readiness](../../docs/production-readiness.md#environment-variables-to-set-at-deploy).
 
@@ -135,10 +131,10 @@ Run the [preflight](#preflight-checks-check-envsh) first and fix any `FAIL` line
 `release.sh` runs the same preflight and stops if anything fails (`SKIP_CHECK_ENV=1` bypasses it). Then it:
 
 1. mirrors the repository into `~/wisestack/<env>/repo` and exports the commit into `~/wisestack/<env>/releases/<sha>`, so no stray local files reach the build;
-2. builds `wisestack-control`, `wisestack-bootstrap` and `wisestack-execution`, tagged `<env>-<sha>`, with the site URL (`https://SITE_DOMAIN`, or `http://` when `TLS_MODE=off`) baked into the browser bundle;
+2. builds `wisestack-control` and `wisestack-bootstrap`, tagged `<env>-<sha>`, with the site URL (`https://SITE_DOMAIN`, or `http://` when `TLS_MODE=off`) baked into the browser bundle;
 3. backs up the databases and uploads (on every release after the first);
 4. runs the bootstrap container, which validates the database target and runs migrations and seeds;
-5. starts the gateway, control, execution and maintenance containers, waits for their health checks, then checks `/api/readyz` through the gateway (with `TLS_MODE=internal` or `off` it calls this host's gateway directly, since LAN names often don't resolve on the server itself);
+5. starts the gateway, control, worker and maintenance containers, waits for their health checks, then checks `/api/readyz` through the gateway (with `TLS_MODE=internal` or `off` it calls this host's gateway directly, since LAN names often don't resolve on the server itself);
 6. records the release as `current` (the old one becomes `previous`) and prunes old releases and images. `KEEP_RELEASES` defaults to 3.
 
 If step 5 fails and an earlier release exists, the script starts that release again and exits non-zero. Set `SKIP_PUBLIC_CHECK=1` to let the public HTTPS check fail without failing the release, for example while DNS is still propagating.
@@ -163,7 +159,7 @@ Then sign in as the superadmin, connect a provider and ingest models from the ad
 ~/wisestack/staging/current/deploy/vps/release.sh staging <branch|tag|sha>
 ```
 
-Deploy production from a tag or SHA that already passed on staging. Each release takes a backup, applies pending migrations and seeds, then replaces the containers. The execution plane gets 90 s to stop. Unfinished jobs resume from their last checkpoint because the job database and seal key are unchanged. For a release that must not interrupt running jobs, drain first (see the [runbook](../../apps/execution-plane/docs/runbook.md#drain)).
+Deploy production from a tag or SHA that already passed on staging. Each release takes a backup, applies pending migrations and seeds, then replaces the containers. Workers get 90 s to stop and hand back the jobs they hold; the new workers pick them up. A benchmark resumes from its finished units (see the [benchmark runbook](../../docs/runbooks/08-benchmark-runs.md)). To add workers: `release.sh <env> --compose up -d --scale worker=2`.
 
 ## Roll back
 
@@ -184,7 +180,7 @@ This starts the previous release's images. It **does not** revert the database.
 15 3 * * * $HOME/wisestack/staging/current/deploy/vps/backup.sh staging >> $HOME/wisestack/backups/backup.log 2>&1
 ```
 
-Each run writes `~/wisestack/backups/<env>/<timestamp>/` with `control.archive.gz`, `execution.archive.gz` and `uploads.tar.gz`, and keeps the newest `BACKUP_KEEP` (default 14). These copies stay on the same host. Copy them off it as well, with `rclone`, `restic` or the VPS provider's snapshots. On production, rely on Atlas cloud backup as the primary database backup. With `FILE_STORAGE_PROVIDER=s3`, uploads live in the bucket, so turn on bucket versioning.
+Each run writes `~/wisestack/backups/<env>/<timestamp>/` with `control.archive.gz` and `uploads.tar.gz`, and keeps the newest `BACKUP_KEEP` (default 14). These copies stay on the same host. Copy them off it as well, with `rclone`, `restic` or the VPS provider's snapshots. On production, rely on Atlas cloud backup as the primary database backup. With `FILE_STORAGE_PROVIDER=s3`, uploads live in the bucket, so turn on bucket versioning.
 
 ## Restore
 
@@ -192,15 +188,14 @@ Rehearse this on staging before production (acceptance row 15). Stop writers fir
 
 ```bash
 B=~/wisestack/backups/staging/20261207T031500Z
-docker compose -p wisestack-staging stop maintenance control execution   # leaves mongo running in container mode
+docker compose -p wisestack-staging stop maintenance worker control   # leaves mongo running in container mode
 umask 077; printf 'uri: "%s"\n' "$(grep ^DATABASE_URL= ~/wisestack/staging/config/control.env | cut -d= -f2-)" > $B/restore.yaml
 docker run --rm --user "$(id -u):$(id -g)" -v $B:/b mongo:7 mongorestore --config=/b/restore.yaml --gzip --archive=/b/control.archive.gz --drop
-# Repeat with EXEC_JOB_DATABASE_URL from execution.env and execution.archive.gz.
-# DB_MODE=container: add --network wisestack-staging_default to both docker run lines (keep the mongo service running).
+# DB_MODE=container: add --network wisestack-staging_default to the mongorestore line (keep the mongo service running).
 # DB_MODE=host: add --add-host host.docker.internal:host-gateway.
 docker run --rm -v wisestack-staging_uploads:/data -v $B:/b alpine tar -xzf /b/uploads.tar.gz -C /data
 rm $B/restore.yaml
-docker compose -p wisestack-staging start execution control maintenance
+docker compose -p wisestack-staging start control worker maintenance
 ```
 
 `--drop` replaces each collection that is in the archive. Collections created after the backup, by a newer migration for example, are left in place. For an exact copy, drop the database first in the Atlas UI. Extracting the uploads overwrites the files from the backup and leaves newer files in place. Expired ones are removed by the retention job.
@@ -212,10 +207,10 @@ To load a production backup into staging, add `--nsFrom 'wisestack_production.*'
 | Task | Command |
 | --- | --- |
 | Status | `release.sh <env> --status` |
-| Logs | `release.sh <env> --compose logs -f control` (or `execution`, `maintenance`, `gateway`) |
+| Logs | `release.sh <env> --compose logs -f control` (or `worker`, `maintenance`, `gateway`) |
 | Restart one service | `release.sh <env> --compose restart control` |
 | Reset the superadmin password | Put the new password in `bootstrap.env`, then `release.sh <env> --compose run --rm bootstrap pnpm db:reset-password` |
-| Stuck job | [Triage flow](../../docs/02-architecture/04-infrastructure.md#triage-a-stuck-job) and the [runbook](../../apps/execution-plane/docs/runbook.md) |
+| Stuck job | [Triage flow](../../docs/02-architecture/04-infrastructure.md#triage-a-stuck-job), Platform Ops → Job queue, and the [benchmark runbook](../../docs/runbooks/08-benchmark-runs.md) |
 | Apply an env file change | `release.sh <env> --compose up -d --wait` |
 
 **Moving later.** To move to a dedicated VM, run the same playbook on the new host and add its IP to Atlas. Copy the uploads volume over (or switch to S3), switch DNS, then remove the old IP.
@@ -245,12 +240,11 @@ An existing Docker is kept as is: no config change, no restart. The script still
 
 - **`DB_MODE=container` (recommended).** The stack runs its own `mongo:7` with data in the `wisestack-staging_mongo-data` volume. Nothing is installed on the server, no port is published, and it is reachable only from this stack's containers, so it runs without authentication. Use these URLs:
   - `DATABASE_URL=mongodb://mongo:27017/wisestack_staging`
-  - `EXEC_JOB_DATABASE_URL=mongodb://mongo:27017/wisestack_staging_exec`
 
   `backup.sh` and the restore steps work with it. Removing that volume deletes the data.
 - **`DB_MODE=host`.** Use this if you install MongoDB on the server itself (MongoDB 7 from MongoDB's apt repository). The containers reach it as `host.docker.internal`, which is the Docker bridge address, usually `172.17.0.1`. To make that work:
   - in `/etc/mongod.conf`, set `net.bindIp: 127.0.0.1,172.17.0.1` and `security.authorization: enabled`, then restart `mongod`;
-  - create a user with `readWrite` on both `wisestack_staging` and `wisestack_staging_exec`;
+  - create a user with `readWrite` on `wisestack_staging`;
   - if `ufw` is active, allow Docker networks to reach the port: `ufw allow from 172.16.0.0/12 to any port 27017 proto tcp`;
   - use URLs like `mongodb://USER:PW@host.docker.internal:27017/wisestack_staging?authSource=admin`.
 
@@ -281,12 +275,12 @@ It is read-only and prints `ok`, `info`, `WARN` or `FAIL` per item:
 
 | Section | What it checks |
 | --- | --- |
-| Config files | All four env files exist with mode 600. The required keys are set, the service tokens match, and no mock or URL overrides are left in. Each database URL names the right database, the execution plane has its own database, and the URLs match `DB_MODE`. It also flags production with a local database or without public HTTPS. |
+| Config files | All three env files exist with mode 600. The required keys are set, and no mock, `ROLE` or URL overrides are left in. The database URL names the right database and matches `DB_MODE`. It also flags production with a local database or without public HTTPS. |
 | Host | OS (Ubuntu or Debian), memory plus swap (the build needs about 3 GB), free disk on `/var/lib/docker` |
 | Software | `git`, `curl`, `tar`, the Docker daemon reachable as this user, Compose 2.30 or newer, buildx |
 | Ports | 80 and 443 are free, or already held by this environment's gateway |
 | Outbound network | The repository is readable (deploy key), and Docker Hub, GHCR and PyPI are reachable. OpenRouter is checked if a key is set. With Atlas, it prints the public IP for the access list. |
 | Site name and TLS | `SITE_DOMAIN` resolves to this host, and the name fits `TLS_MODE` |
-| Databases | From a container on the app's network, both databases connect and have the expected name, and the user can write. With `DB_MODE=container` this is skipped until the first release has started the `mongo` service. |
+| Databases | From a container on the app's network, the database connects and has the expected name, and the user can write. With `DB_MODE=container` this is skipped until the first release has started the `mongo` service. |
 
 `release.sh` runs it before every release.

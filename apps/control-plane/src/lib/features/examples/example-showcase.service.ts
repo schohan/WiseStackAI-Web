@@ -80,7 +80,7 @@ export interface ExampleCard {
   title: string;
   description: string;
   status: ShowcaseStatus | "missing";
-  /** True when the cached run used the mock execution plane. */
+  /** True when the cached run used mock inference (sample output). */
   sample?: boolean;
   error?: string;
   setup?: {

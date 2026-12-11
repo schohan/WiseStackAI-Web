@@ -1,9 +1,3 @@
-const LIVE_FLAGS = [
-  "FEATURE_OPENROUTER_QUICK_COMPARE",
-  "EXEC_FEATURE_OPENROUTER_QUICK_COMPARE",
-  "FEATURE_OPENROUTER_TRIALS",
-  "EXEC_FEATURE_OPENROUTER_TRIALS",
-] as const;
 
 const DEFAULT_MOCK_SCENARIO = "success-realistic";
 
@@ -14,9 +8,8 @@ const DEFAULT_MOCK_SCENARIO = "success-realistic";
  */
 export function exampleLiveReady(env: Record<string, string | undefined>): boolean {
   if (env.INFERENCE_MODE?.trim().toLowerCase() === "mock") return false;
-  const key = env.EXEC_OPENROUTER_API_KEY?.trim() || env.OPENROUTER_API_KEY?.trim();
-  if (!key) return false;
-  const flag = LIVE_FLAGS.map((name) => env[name]).find((value) => value !== undefined);
+  if (!env.OPENROUTER_API_KEY?.trim()) return false;
+  const flag = env.FEATURE_OPENROUTER_QUICK_COMPARE;
   return flag === "true" || flag === "1";
 }
 

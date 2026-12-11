@@ -1,7 +1,7 @@
 import type { ObjectId } from "mongodb";
 import type { RunModelRunner } from "../../../../modules/platform-models/run-model";
 import type { ProviderUsage } from "../../../../provider-usage";
-import type { ExecutionStatus } from "../../../../modules/cross-service-contracts/execution-status-update";
+import type { ExecutionStatus } from "../../../../shared/run-status";
 import type {
   NamedPlanningScenario,
   ProjectedCost,
@@ -160,7 +160,7 @@ export interface RerunQuickCompareInput {
   inferenceIds?: string[];
   /** A case file to send with the next run. null removes the attachment; omitted keeps it. */
   attachmentFileId?: string | null;
-  /** Test-only execution-plane scenario. Omitted runs use the live or default path. */
+  /** Mock scenario the worker plays instead of calling models. Omitted: the live path. */
   mockScenario?: string;
 }
 

@@ -25,7 +25,7 @@ A superadmin connects model providers, checks the default models every org start
 
 ## Settings
 
-`SYNTHESIS_INFERENCE_ID` (optional Text override), provider API keys on the execution plane, `EXEC_INFERENCE_MODE`.
+`SYNTHESIS_INFERENCE_ID` (optional Text override), `INFERENCE_MODE` (`mock` or `live`), and `OPENROUTER_API_KEY` as the fallback key for OpenRouter models.
 
 ## Test it
 
@@ -37,7 +37,7 @@ A superadmin connects model providers, checks the default models every org start
 
 - `db.systemConfig.find({key:/^platformModels/})` shows what is stored.
 - `db.providerConnections.find({}, {slug:1, status:1})` shows what can be called.
-- The top of the Default models page shows whether the execution plane runs mock or live.
+- The top of the Default models page shows whether inference is mock or live.
 
 ## Failure modes
 
@@ -46,7 +46,7 @@ A superadmin connects model providers, checks the default models every org start
 | "No model is available for drafting…" | No active provider connection, so no default can be picked | Add one, then "Pick the default again" |
 | The Default models page warns that no default can be picked | Same as above | Same |
 | "This model does not write text…" | The model only transcribes or makes images | Choose a chat model |
-| Drafting works in mock mode but fails in live mode | Provider key missing on the execution plane | Set the key and restart it |
+| Drafting works in mock mode but fails in live mode | The provider connection's key is missing or wrong | Fix the connection; no restart needed, the worker reads it per call |
 
 ## Undo
 

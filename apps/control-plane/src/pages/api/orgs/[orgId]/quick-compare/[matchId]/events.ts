@@ -20,7 +20,7 @@ const MAX_STREAM_MS = 15 * 60_000;
 
 /**
  * Server-sent events for one match: `event: trial` with the same payload as GET, sent now and
- * after every stored change (execution-plane callbacks, cancel, rerun). The stream ends once the
+ * after every stored change (worker updates, cancel, rerun). The stream ends once the
  * match settles.
  */
 export async function GET(context: APIContext): Promise<Response> {

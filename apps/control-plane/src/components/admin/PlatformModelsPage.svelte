@@ -23,7 +23,7 @@
 
 	interface Listing {
 		canSelect: boolean;
-		modes: { synthesisMode: "mock" | "live" | null; inferenceMode: "mock" | "live" | null };
+		modes: { inferenceMode: "mock" | "live" };
 		useCases: UseCaseRow[];
 	}
 
@@ -40,11 +40,6 @@
 		unset: "Not set",
 	};
 
-	function modeLabel(mode: "mock" | "live" | null): string {
-		if (mode === "mock") return "mock";
-		if (mode === "live") return "live";
-		return "unavailable";
-	}
 
 	function details(useCase: UseCaseRow): string[] {
 		const lines: string[] = [];
@@ -110,14 +105,12 @@
 	<div class="space-y-4">
 		<div class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-200">
 			<p>
-				Synthesis mode:
-				<span class="font-medium">{modeLabel(listing.modes.synthesisMode)}</span>.
-				Eval inference mode:
-				<span class="font-medium">{modeLabel(listing.modes.inferenceMode)}</span>.
+				Inference mode:
+				<span class="font-medium">{listing.modes.inferenceMode}</span>. Quick Compare, Quick Prompt, drafting and benchmarks all follow it.
 			</p>
-			{#if listing.modes.synthesisMode === "mock"}
+			{#if listing.modes.inferenceMode === "mock"}
 				<p class="mt-1 text-slate-500 dark:text-slate-400">
-					Synthesis is mock, so the models here are recorded on each job and not called.
+					Inference is mock, so the models here are recorded on each job and not called.
 				</p>
 			{/if}
 		</div>

@@ -2,7 +2,7 @@
 
 Run this in a production-like staging environment before each production cutover. Every row needs an owner and a result. A release ships only when every row passes, or a failure has a written exception signed by the cutover owner.
 
-**Release:** ______ · **Web build:** ______ · **Execution Plane image:** ______ · **Date:** ______ · **Cutover owner:** ______
+**Release:** ______ · **Web build:** ______ · **Date:** ______ · **Cutover owner:** ______
 
 | # | Area | Check | Owner | Pass / fail | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ Run this in a production-like staging environment before each production cutover
 | 12 | Audit | The actions above appear in the org audit log with the right actor, without secrets or dataset content | | | |
 | 13 | Account deletion | Deleting an account removes access and personal data as documented | | | |
 | 14 | Files | Case images upload, show, reach a vision model, and expire under the org's retention setting; S3 objects are encrypted | | | |
-| 15 | Backup and rollback | Restore MongoDB and the Execution Plane job store from backup into staging; roll the web build and the image back one release; queued and in-flight jobs recover or fail cleanly | | | |
+| 15 | Backup and rollback | Restore MongoDB and the uploads from backup into staging; roll the image back one release; queued and in-flight jobs recover or fail cleanly | | | |
 
 **Exceptions:** list any failed row, why it is accepted, and the follow-up ticket.
 

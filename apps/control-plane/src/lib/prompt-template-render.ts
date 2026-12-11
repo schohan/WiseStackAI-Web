@@ -1,7 +1,7 @@
 /**
  * Prompt templates with `{{slot}}` placeholders, rendered per dataset case.
  *
- * Mirrored in apps/execution-plane/app/jobs/benchmarks/prompt_render.py — keep the two in step.
+ * Benchmark runs render through this too (`lib/features/benchmarks/workflows/runtime/prompt-render.ts`).
  * A case fills a slot from its own input and context. Expected answers are never exposed.
  */
 

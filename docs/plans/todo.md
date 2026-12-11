@@ -186,14 +186,66 @@ Left for Phase 5: the `SynthesisStatus` import from cross-service-contracts in `
 **Left for Phase 5:** the Node mock execution plane (still used by e2e), `contracts/`, the admin execution-plane console and `ExecutionPlaneAdminClient`, the `benchmarkBackend` config, the Python code, and `cross-service-contracts`.
 
 
-## Phase 5: Delete the two-service plumbing
+## Phase 5: Delete the two-service plumbing (done 2026-12-11, not committed)
 
-- [ ] `apps/execution-plane/` (Python, Dockerfile, uv lock, docs).
-- [ ] `contracts/` and its Zod mirrors. Types now come from the TypeScript code.
-- [ ] `src/lib/modules/execution-plane-client/`, `pages/api/internal/quick-compare/`, `INTERNAL_SERVICE_TOKEN`, `EXECUTION_PLANE_URL`.
-- [ ] `test/support/execution-plane/` (the Node mock), `scripts/check-mock-isolation.ts`, and the `execution-plane-*` entries in `.claude/launch.json`.
-- [ ] `.github/workflows/python-api.yml`. Remove the "Start mock execution plane" step from `web.yml`; e2e runs the app with `ROLE=all`.
-- [ ] The execution service, its env template and its `_exec` database in `deploy/vps/` (see Phase 6).
+- [x] `apps/execution-plane/` (Python, Dockerfile, uv lock, docs).
+- [x] `contracts/` and its Zod mirrors. Types now come from the TypeScript code.
+- [x] `src/lib/modules/execution-plane-client/`, `pages/api/internal/quick-compare/`, `INTERNAL_SERVICE_TOKEN`, `EXECUTION_PLANE_URL`.
+- [x] `test/support/execution-plane/` (the Node mock), `scripts/check-mock-isolation.ts`, and the `execution-plane-*` entries in `.claude/launch.json`.
+- [x] `.github/workflows/python-api.yml`. Remove the "Start mock execution plane" step from `web.yml`; e2e runs the app with `ROLE=all`.
+- [x] The execution service, its env template and its `_exec` database in `deploy/vps/` (see Phase 6).
+
+### Phase 5 build plan (2026-12-11)
+
+**Facts checked**
+- About 27,000 tracked lines go: `apps/execution-plane/` (119 files), `contracts/` (16 JSON schemas and checksums), `test/support/execution-plane/` (the Node mock, 43 files), `lib/modules/cross-service-contracts/` and `lib/modules/execution-plane-client/`.
+- No product job calls Python any more. What still does:
+  - **Admin console:** the Ops "Execution plane" tab, the `/app/admin/execution-plane` page with its API console, four `pages/api/admin/ops/execution-plane/*` routes, the Python health block on the Ops overview, the "Execution plane" table on run details, and `ExecutionPlaneAdminClient`.
+  - **Platform models page:** `readExecutionModes` still asks Python for the benchmark mode.
+  - **Logs page:** reads an `execution-plane.log` file next to the web log.
+  - **Config:** `benchmarkBackend` in `config.ts` (`EXECUTION_PLANE_URL`, `BENCHMARK_BACKEND_URL`, `INTERNAL_SERVICE_TOKEN`), and the `EXEC_*` renames in `legacy-env.ts`.
+- `cross-service-contracts` is imported only for two status types (`ExecutionStatus`, `SynthesisStatus`), by the Quick Compare, Quick Prompt and synthesis schemas. The `@contracts` alias is in `tsconfig.json` and `vitest.config.ts`.
+- **Dev and CI:** `dev:full*`, `dev:exec:*`, `mock:bg`, `bg:py*`, `test:bg:py`, `test:contracts` and `check:isolation` in `package.json`; `scripts/dev-full-bg`, `scripts/contracts-check.ts`, `scripts/check-mock-isolation.ts`; two `execution-plane-*` entries in `.claude/launch.json`; `web.yml` runs the contracts check and the isolation check, and starts the mock before e2e (the app already runs with `ROLE=all INFERENCE_MODE=mock`); `python-api.yml`.
+- **VPS deploy:** `compose.yaml` still has the `execution` service, and `control` waits for it. **No compose service runs a worker**, so on the VPS today queued jobs never run. `release.sh` builds the Python image; `backup.sh` dumps the `_exec` database; `check-env.sh` compares service tokens; `execution.env.example`.
+- About 40 docs mention the execution plane. Most are product notes (PRDs, user stories) or archive.
+
+**Decisions (confirmed 2026-12-11)**
+1. **Replace the "Execution plane" admin views with a "Job queue" view.** The Ops tab lists `jobQueue` jobs (type, status, attempts, last error, lease, age) with the existing cancel actions. The overview's Python health block becomes worker health from the queue: queued count, oldest queued age, running count, and stuck leases. The `/app/admin/execution-plane` page, its API console and the four routes are deleted, not ported: the console only called Python endpoints. Run details show the queued job instead of an "Execution plane" table.
+2. **Fix the VPS stack now, minimally:** drop the `execution` service, its image, env template, backup and token check, and add a `worker` service (same image, `ROLE=worker`). Phase 6 still owns the provider-neutral compose file and the ops script; its "remove the execution service" item is done here.
+3. **Docs:** rewrite the ones people use to run or read the system (README, SETUP, runbooks 01 and README, `docs/02-architecture/` 02, 04, 05 and code-navigation, `docs/00-llm-context/`, `DeploymentGuide.md`, `deploy/` READMEs). Product notes, PRDs, scratch and archive stay as written: they record what was planned at the time.
+4. **Dev scripts:** `pnpm dev:full` becomes web plus worker (`concurrently` with `pnpm dev` and `pnpm dev:worker`); the `:real` and `:local-llm` variants become `INFERENCE_MODE=live` and `LLM_OVERRIDE_URL` on the same pair. The launch.json mock entries are replaced by one `worker` entry.
+
+**Build steps**
+- [x] 5a Move `ExecutionStatus` and `SynthesisStatus` into their schemas. Delete `cross-service-contracts/`, `contracts/`, `scripts/contracts-check.ts`, `test:contracts` and the `@contracts` aliases.
+- [x] 5b Admin: the Job queue tab and overview worker health; drop the execution-plane page, routes, console, client and log source; the platform models page reports `INFERENCE_MODE` for every job type. Delete `execution-plane-client/`, `benchmarkBackend` config and the `EXEC_*` legacy renames.
+- [x] 5c Delete `test/support/execution-plane/`, `scripts/check-mock-isolation.ts`, the mock's vitest include, and `apps/execution-plane/`. Update `package.json` scripts, `scripts/dev-full-bg`, `.claude/launch.json`, `web.yml` (no contracts, isolation or mock steps) and delete `python-api.yml`.
+- [x] 5d VPS: `worker` service, no `execution` service, `release.sh`, `backup.sh`, `check-env.sh`, env templates.
+- [x] 5e Docs from decision 3, and runbooks that cite removed files (the runbook-paths test).
+- [x] 5f Checks: `rg` finds no live reference to the removed pieces; full vitest; tsc; `pnpm build`; `docker compose config` on the VPS file; `pnpm dev:full` runs a mock Quick Compare end to end; the admin Ops page loads with the Job queue tab (checked in the browser).
+
+### Phase 5 review (2026-12-11)
+
+**What changed**
+- About 31,000 lines deleted across 314 files: the Python service, `contracts/`, the Node mock, the cross-service validators, the Python HTTP client and admin client, and the Python CI workflow. The two status types live in `lib/shared/run-status.ts` and `golden-synthesis.schema.ts`.
+- **Admin:** the Ops "Execution plane" tab is now **Job queue** (`GET /api/admin/ops/queue-jobs`, filters by type and status, links to the run). The overview's Python block is now **Workers**: queued, running, oldest queued, expired leases, failures in the last 24 h, per type. Run details show the queued job (`QueuedJobTable.svelte`) instead of the Python record. The API console stays, minus its Python tab, at `/app/admin/api-console`. The platform models page reports one `INFERENCE_MODE`.
+- **Logs page** reads one source, `control-plane.log`, which web and worker both write.
+- **Signed file links removed.** Nothing downloads files over HTTP any more: the worker reads case files and documents from storage. Gone: `/api/files/[token]`, `getSignedUrl`, `FILE_STORAGE_PUBLIC_URL`, `FILE_STORAGE_SIGNING_SECRET`, `DatasetCaseFile.url`, and the `@aws-sdk/s3-request-presigner` dependency. With local storage, web and worker must share the uploads directory (one Docker volume on the VPS).
+- **Config:** `EXECUTION_PLANE_URL`, `BENCHMARK_BACKEND_URL`, `INTERNAL_SERVICE_TOKEN`, `MOCK_DEFAULT_SCENARIO` and the `EXEC_*` legacy renames are gone. Only the `FEATURE_OPENROUTER_*` rename guard remains.
+- **Dev:** `pnpm dev:full` = web + worker (mock), `pnpm dev:full:live`, `./run {web|worker|both} [-live]`, launch.json entry `web-and-worker`. `scripts/dev-e2e` and `dev-test` run web + worker. CI starts the app once with `ROLE=all`.
+- **VPS:** the stack had **no worker service**, so queued jobs would never have run there. Fixed: `worker` service (same image, `ROLE=worker`, shared uploads volume, 90 s stop grace); `execution` service, image build, `_exec` backup, `execution.env` template and token checks removed. `check-env.sh` warns about a leftover `execution.env` or a `ROLE` set in `control.env`. `docker compose config` resolves to gateway, control, worker and maintenance.
+- **Docs:** README, SETUP, DeploymentGuide, `deploy/` READMEs, runbooks 01, 02, README and template, `docs/02-architecture/` (02, 03, 04 with a new queue-based stuck-job chart, 05 rewritten as the job lifecycle, 06, 07 code map now TypeScript, 08, arch-diagram, code-navigation, system-context), `docs/00-llm-context/`, `docs/README.md`, `file-index.md`, `production-readiness.md`, `release/staging-acceptance.md`.
+
+**Verification**
+- `tsc`: clean apart from the known `auth-state` error. `pnpm build`: passes (Svelte compiles the new admin views).
+- Full vitest: 1,496 tests pass. The new queue test first failed on order: two jobs queued in the same millisecond tie on `createdAt`. Fixed in the code, not the test: the list sorts by `createdAt, _id` so pages never shift.
+- `runbook-paths.test.ts` passes, and every relative link in the edited docs resolves.
+- `pnpm dev:full` started: web and worker both connect to the database; `/api/readyz` 200; `/api/admin/ops/queue-jobs` 401 without a session; the removed routes (`/app/admin/execution-plane`, `/api/admin/ops/execution-plane/*`, `/api/files/*`) return 404.
+- **Not done:** the signed-in browser check (Ops → Job queue, Workers overview, API console) and a mock Quick Compare through the UI. The local superadmin password couldn't be read here; sign in to check them. The queue → worker → handler path for every job type is covered by the Phase 1–4 tests.
+
+**Notes**
+- `LLM_OVERRIDE`: the Python service allowed its override on staging through `EXEC_ENVIRONMENT`. The TypeScript `LLM_OVERRIDE_URL` is refused in every production build, which includes staging. Use mock mode or real providers there.
+- `apps/execution-plane/` still exists locally as **untracked** files (`.env`, `.env.local-llm`, `.venv`, `data/jobs.db`, caches; about 101 MB). Nothing reads them. Delete the folder once anything needed is copied out.
+- Product notes, PRDs, `docs/03-modules/`, `docs/features/` and scratch docs still mention the execution plane. Phase 7 owns that sweep.
 
 ## Phase 6: Provider-neutral Docker deployment and one ops script
 
@@ -222,7 +274,7 @@ No hosting provider is chosen. The image must run unchanged on a VPS with Docker
   - `worker`, with `--scale`
   - `migrate` and `maintenance`, both one-off
   - `mongo` and `minio` under a `localdb` profile
-- [ ] Remove the `execution` service and the `_exec` database everywhere: compose, env templates, `check-env.sh`, `backup.sh`, and restore.
+- [x] Remove the `execution` service and the `_exec` database everywhere: compose, env templates, `check-env.sh`, `backup.sh`, and restore. (Done in Phase 5.)
 
 **One ops script** (`deploy/ops`, one tool for both the developer and the sysadmin). It wraps the existing `deploy/vps/*.sh` rather than replacing them. Every command takes `local` or an environment name (`staging`, `production`):
 
