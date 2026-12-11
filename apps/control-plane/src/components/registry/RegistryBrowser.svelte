@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ModelAccess } from "../../lib/find/model-access";
+	import { hasModelAccessRules, type ModelAccess } from "../../lib/find/model-access";
 	import { fetchModelAccess, modelAccessGapLabel } from "../../lib/find/model-access-api";
 	import { untrack } from "svelte";
 	import type { RegistryFacetCounts } from "../../lib/features/model-registry/workflows/catalog/inference-registry.service";
@@ -28,11 +28,14 @@
 
 	let { orgId, activeTeamId, embedded = false }: Props = $props();
 
-	/** The org's model access lists. The registry is for research, so it marks excluded models rather than hiding them. */
+	/** The org's model access lists. Models they exclude are hidden by default, and marked when shown. */
 	let orgAccess = $state<ModelAccess | null>(null);
 	$effect(() => {
 		void fetchModelAccess(orgId).then((access) => (orgAccess = access));
 	});
+	/** List only the models the org's admins approved. Off shows the whole registry. */
+	let approvedOnly = $state(true);
+	const orgRestricts = $derived(hasModelAccessRules(orgAccess));
 
 	interface Provider {
 		name: string;
@@ -179,6 +182,7 @@
 		}
 
 		if (search.trim()) params.set("search", search.trim());
+		if (approvedOnly) params.set("approvedFor", orgId);
 		params.set("sort", sortField);
 		params.set("order", sortOrder);
 		params.set("limit", String(pageSize));
@@ -390,10 +394,18 @@
 		<div role="status" class="mr-auto">
 			{#if !error}
 				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">
-					{loading ? "Loading models…" : `${total.toLocaleString()} matching model${total === 1 ? "" : "s"}`}
+					{loading ? "Loading models…" : `${total.toLocaleString()} matching ${orgRestricts && approvedOnly ? "approved " : ""}model${total === 1 ? "" : "s"}`}
 				</h2>
 			{/if}
 		</div>
+		{#if orgRestricts}
+			<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"
+				title="Your organization's admins choose which models may be used in Model access settings.">
+				<input type="checkbox" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+					bind:checked={approvedOnly} onchange={() => (currentOffset = 0)} />
+				Approved by my organization only
+			</label>
+		{/if}
 		<!-- Sort -->
 		<div class="flex items-center gap-2">
 			<label for="sort-select" class="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">Sort by</label>
@@ -506,7 +518,10 @@
 						Ensure each document exposes <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">id</code> or <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">slug</code> (OpenRouter style), or nest fields under <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModel</code> / <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">data</code>.
 					</p>
 				{:else if inferenceSourceCount != null && inferenceSourceCount > 0}
-					<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters ({inferenceRecognizedCount ?? inferenceSourceCount} with ids in catalog).</p>
+					<p class="text-sm text-slate-500 dark:text-slate-400">No {orgRestricts && approvedOnly ? "approved " : ""}models match your filters ({inferenceRecognizedCount ?? inferenceSourceCount} with ids in catalog).</p>
+					{#if orgRestricts && approvedOnly}
+						<button type="button" class="mt-2 text-xs font-medium text-primary hover:underline" onclick={() => { approvedOnly = false; currentOffset = 0; }}>Show models not approved by your organization</button>
+					{/if}
 					<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try clearing filters or search.</p>
 					{#if canUndoRefinement}
 						<button type="button" class="mt-2 text-xs font-medium text-primary hover:underline" onclick={undoRefinement}>Restore last matching filters</button>

@@ -1,7 +1,9 @@
 import { loadPublishedDiscoveryCategories } from "../../../../lib/features/model-registry/workflows/catalog/discovery-config";
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../lib/db-config";
-import { requireAuth } from "../../../../lib/middleware";
+import { requireAuth, resolveTenantContext } from "../../../../lib/middleware";
+import { hasModelAccessRules } from "../../../../lib/find/model-access";
+import { getModelAccess } from "../../../../lib/modules/model-access/model-access";
 import { InferenceRegistryService } from "../../../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 import type { InferenceRegistryFilters } from "../../../../lib/features/model-registry/workflows/catalog/inference-model.schema";
 
@@ -69,6 +71,15 @@ export async function GET({ request }: APIContext): Promise<Response> {
 
   const search = url.searchParams.get("search");
   if (search) filters.search = search;
+
+  // `approvedFor=<orgId>` lists only the models that org's model access lists allow.
+  const approvedFor = url.searchParams.get("approvedFor");
+  if (approvedFor) {
+    const orgId = await resolveTenantContext(db, { orgId: approvedFor }, session);
+    if (orgId instanceof Response) return orgId;
+    const access = await getModelAccess(db, orgId);
+    if (hasModelAccessRules(access)) filters.modelAccess = access;
+  }
 
   const sort = url.searchParams.get("sort");
   if (sort) filters.sort = sort;

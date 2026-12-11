@@ -1,4 +1,4 @@
-import type { ModelHost } from "../../../../find/model-access";
+import type { ModelAccess, ModelHost } from "../../../../find/model-access";
 import type { DiscoveryTask } from "./discovery-categories";
 import type { ObjectId } from "mongodb";
 import type { ModelLeaderboardScores, ModelCompliance } from "./model-registry.schema";
@@ -29,6 +29,8 @@ export interface InferenceRegistryFilters {
   minUptimePercent?: number;
   leaderboardScores?: Record<string, number>;
   status?: string;
+  /** The org's model access lists: when set, only models they allow are listed. */
+  modelAccess?: ModelAccess;
   sort?: string;
   order?: "asc" | "desc";
   limit?: number;

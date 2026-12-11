@@ -1,4 +1,4 @@
-import { hostIdFromEndpoint, type ModelHost } from "../../../../find/model-access";
+import { hostIdFromEndpoint, modelAccessGap, type ModelHost } from "../../../../find/model-access";
 import { countDiscoveryMatches } from "./discovery-facets";
 import type { DiscoveryCategory } from "./discovery-categories";
 import { matchesDiscoveryTasks } from "./discovery-categories";
@@ -946,6 +946,7 @@ export class InferenceRegistryService {
       };
 
       if (!rowPassesCompliance(row, filters.compliance)) continue;
+      if (filters.modelAccess && modelAccessGap(row, filters.modelAccess)) continue;
       if (!rowPassesLeaderboardScoreThresholds(row, filters.leaderboardScores)) continue;
 
       const matchesDiscovery = !filters.discoveryTasks || matchesDiscoveryTasks(filters.discoveryTasks, discoveryCapabilities);
