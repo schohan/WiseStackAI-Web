@@ -27,5 +27,5 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 	{...teamLayout}>
 	<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-4">Tenants</h1>
-	<TenantList client:load canAssume={ctx.isSuperadmin} />
+	<TenantList client:load />
 </AppLayout>

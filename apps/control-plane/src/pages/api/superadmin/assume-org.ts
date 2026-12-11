@@ -1,6 +1,5 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
-import type { AssumeOrgRequestBody } from "../../../lib/assume-org-api";
 import { ASSUMED_ORG_COOKIE_NAME } from "../../../lib/app-user-context";
 import { getMongoDb } from "../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../lib/middleware";
@@ -24,8 +23,7 @@ function jsonResponse(data: unknown, status: number, setCookies?: string[]): Res
 /**
  * POST /api/superadmin/assume-org
  * Set or clear the assumed-org cookie. Superadmin only. No DB changes.
- * Body (AssumeOrgRequestBody): { orgId: string } to assume an org, or { clear: true } to clear.
- * Browser callers go through lib/assume-org-api.ts so they send this exact shape.
+ * Body: { orgId: string } to assume an org, or { clear: true } to clear.
  */
 export async function POST({ request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
@@ -35,9 +33,9 @@ export async function POST({ request }: APIContext): Promise<Response> {
   const superadminCheck = await requireSuperadmin(db, session.user.id);
   if (superadminCheck instanceof Response) return superadminCheck;
 
-  let body: Partial<AssumeOrgRequestBody>;
+  let body: { orgId?: string; clear?: boolean };
   try {
-    body = (await request.json()) as Partial<AssumeOrgRequestBody>;
+    body = (await request.json()) as { orgId?: string; clear?: boolean };
   } catch {
     return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
   }
