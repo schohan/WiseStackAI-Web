@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Turns source text (uploaded documents or pasted context groups) into draft golden-dataset rows, then commits reviewed rows as a versioned golden dataset. Control Plane owns tenancy, credits, persistence, and review; Execution Plane generates drafts.
+Turns source text (uploaded documents or pasted context groups) into draft golden-dataset rows, then commits reviewed rows as a versioned golden dataset. The control plane owns tenancy, credits, persistence and review; its worker generates the drafts.
 
 ## Public API
 
@@ -12,7 +12,7 @@ Turns source text (uploaded documents or pasted context groups) into draft golde
 | --- | --- | --- |
 | POST | `/api/orgs/:orgId/datasets/documents` | Upload a source document (multipart `file`, optional `teamId`). Returns `documentId`. |
 | POST | `/api/orgs/:orgId/datasets/synthesis-jobs` | Start a job (`mode`, `name`, `scope`, `contexts` or `documentIds`, `options`). Returns `jobId`, `status`, `creditsEstimated`. |
-| GET | `/api/orgs/:orgId/datasets/synthesis-jobs/:jobId` | Sync status from Execution Plane; return job + `draftSamples`. |
+| GET | `/api/orgs/:orgId/datasets/synthesis-jobs/:jobId` | Return job + `draftSamples`; fails a job whose worker job is gone. |
 | DELETE | `/api/orgs/:orgId/datasets/synthesis-jobs/:jobId` | Cancel job on both planes. |
 | POST | `/api/orgs/:orgId/datasets/synthesis-jobs/:jobId/commit` | Body: `samples` array. Deduct credits; create dataset; mark `committed`. |
 
@@ -21,22 +21,13 @@ Turns source text (uploaded documents or pasted context groups) into draft golde
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/admin/ops/synthesis-jobs` | Cross-tenant list (`organizationId`, `status`, `limit`, `offset`) |
-| GET | `/api/admin/ops/synthesis-jobs/:jobId` | Control-plane record + execution-plane sidecar |
-| POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel on execution plane |
-| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Execution Plane job detail |
+| GET | `/api/admin/ops/synthesis-jobs/:jobId` | Synthesis job + its queued worker job |
+| POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel the queued worker job |
+| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Legacy Execution Plane job detail (removed in Phase 5) |
 
-## Execution Plane contract
+## Worker job
 
-Browser never calls these. Control Plane uses `SynthesisBackendClient` (`INTERNAL_SERVICE_TOKEN`).
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| POST | `/synthesis/run` | 202; body `GoldenSynthesisRequest` |
-| GET | `/synthesis/{job_id}/status` | `GoldenSynthesisStatus` |
-| GET | `/synthesis/{job_id}/results` | `GoldenSynthesisResult` when `ready_for_review` |
-| POST | `/synthesis/{job_id}/cancel` | Cooperative cancel |
-
-Schemas: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-status.schema.json`, `golden-synthesis-result.schema.json`.
+Creating a job queues a `golden_synthesis` job (`jobQueue`) holding only the synthesis job's id. The worker runs `synthesis-job.ts` → `synthesis-runner.ts` and records the drafts with `recordResult`, a failure with `recordFailure`, and a cancel with `recordCancelled`. `INFERENCE_MODE=mock` returns sample drafts without calling a model.
 
 ## Collections
 
@@ -54,7 +45,7 @@ Schemas: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-sta
 | Billing module | `estimateSynthesisCredits`; `deductCredits(..., "golden_synthesis")` on commit |
 | File storage | Store source documents; signed URLs for `from_documents` |
 | Audit module | `dataset.document.uploaded`, `dataset.synthesis.started`, `.committed`, `.cancelled` |
-| Execution Plane | Generate drafts (DeepEval adapter or mock) |
+| Worker (`jobQueue`) | Generate drafts (live model or mock) |
 | Features | `features.goldenSynthesis` (`FEATURE_GOLDEN_SYNTHESIS`) |
 
 ## Permissions Required
@@ -98,10 +89,10 @@ Schemas: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-sta
 | File | Purpose |
 | --- | --- |
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Job/document types, defaults, upload allow-list |
-| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Create, sync, commit, cancel, backend payload |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Create and queue, record results, reconcile, commit, cancel |
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job persistence |
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source document persistence |
-| `apps/control-plane/src/lib/modules/synthesis-backend-client/synthesis-backend.client.ts` | Execution Plane HTTP client |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-runner.ts` | Runs each mode, mock or live (worker) |
 | `apps/control-plane/src/lib/modules/cross-service-contracts/golden-synthesis-*.ts` | Zod mirrors of JSON Schemas |
 | `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Superadmin list/detail/cancel |
 | `apps/control-plane/src/components/datasets/intake/*` | Intake UI (documents, contexts, progress, review) |

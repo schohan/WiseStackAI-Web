@@ -1,10 +1,24 @@
-import type { GoldenDraftSample } from "../../../../modules/cross-service-contracts/golden-synthesis-result";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type {
   DatasetQuestionType,
   GoldenDatasetSample,
   JsonObject,
 } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
+
+/** One draft row a synthesis run produces, before it becomes a dataset case. */
+export interface SynthesisDraft {
+  input: string;
+  expectedOutput: string;
+  context?: string[];
+  sourceFile?: string;
+  questionType?: DatasetQuestionType;
+  answerable?: boolean;
+  /** Indexes into `context` of the chunks that hold the answer. */
+  answerChunks?: number[];
+  /** from_images: the source document the fields were read from, and the values read. */
+  documentId?: string;
+  extractedFields?: Record<string, unknown>;
+}
 
 export interface LegacySynthesisDraft {
   input: string;
@@ -78,19 +92,18 @@ export function normalizeSynthesisDraft(
 }
 
 export function mapSynthesisDraft(
-  draft: GoldenDraftSample,
+  draft: SynthesisDraft,
   id: string,
   synthesisMetadata: JsonObject,
 ): GoldenDatasetSample {
   return normalizeSynthesisDraft({
     input: draft.input,
-    expectedOutput: draft.expected_output,
+    expectedOutput: draft.expectedOutput,
     context: draft.context,
-    sourceFile: draft.source_file,
-    evaluationCriteria: draft.evaluation_criteria,
+    sourceFile: draft.sourceFile,
     synthesisMetadata,
-    questionType: draft.question_type,
+    questionType: draft.questionType,
     answerable: draft.answerable,
-    answerChunks: draft.answer_chunks,
+    answerChunks: draft.answerChunks,
   }, id);
 }

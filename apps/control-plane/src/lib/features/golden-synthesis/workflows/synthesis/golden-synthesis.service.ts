@@ -3,7 +3,7 @@ import { describePiiTotals, scanTexts, type PiiType } from "../../../golden-data
 import { getPiiPolicy } from "../../../golden-datasets/workflows/datasets/pii-policy";
 import { randomUUID } from "node:crypto";
 import { type Db, ObjectId } from "mongodb";
-import { features } from "../../../../config";
+import { features, inference, jobStatus } from "../../../../config";
 import { resolvePlatformModel } from "../../../../modules/platform-models/platform-models";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
@@ -21,15 +21,12 @@ import {
   estimateSynthesisCredits,
 } from "../../../billing/workflows/accounts/credit-costs";
 import { getFileStorageProvider } from "../../../../modules/file-storage";
-import {
-  resolveInferenceCredentials,
-  toInferenceCredentialWire,
-} from "../../../model-ingestion/workflows/source-management/resolve-credentials";
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
-import { SynthesisBackendClient } from "../../../../modules/synthesis-backend-client/synthesis-backend.client";
+import { JobQueueRepository } from "../../../../modules/job-queue/job-queue.repository";
 import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
-import { SynthesisBackendError } from "../../../../modules/synthesis-backend-client/synthesis-backend.schema";
+import { GOLDEN_SYNTHESIS_JOB, goldenSynthesisActiveKey, type GoldenSynthesisJobPayload } from "./synthesis-job.schema";
+import type { SourceDocument, SynthesisResult } from "./synthesis-runner";
 import { DatasetSourceDocumentRepository } from "./dataset-source-document.repository";
 import { mapSynthesisDraft, normalizeSynthesisDraft, synthesisMetadataFor } from "./synthesis-draft";
 import { GoldenSynthesisJobRepository } from "./golden-synthesis-job.repository";
@@ -47,6 +44,7 @@ import {
   DocumentUploadError,
   type CreateSynthesisJobInput,
   type GoldenSynthesisJobDocument,
+  type SynthesisJobStatus,
   type SynthesisMode,
   SynthesisJobInvalidStateError,
   SynthesisJobNotFoundError,
@@ -61,8 +59,14 @@ interface SynthesisContext {
 export class GoldenSynthesisService {
   private jobRepo: GoldenSynthesisJobRepository;
   private docRepo: DatasetSourceDocumentRepository;
-  private backend: SynthesisBackendClient;
   private auditRepo: AuditLogRepository;
+  private queueRepo?: JobQueueRepository;
+
+  /** Built on first use, so a service that never queues doesn't touch the collection. */
+  private get queue(): JobQueueRepository {
+    this.queueRepo ??= new JobQueueRepository(this.db);
+    return this.queueRepo;
+  }
 
   constructor(
     private db: Db,
@@ -70,7 +74,6 @@ export class GoldenSynthesisService {
   ) {
     this.jobRepo = new GoldenSynthesisJobRepository(db, orgId);
     this.docRepo = new DatasetSourceDocumentRepository(db, orgId);
-    this.backend = new SynthesisBackendClient();
     this.auditRepo = new AuditLogRepository(db);
   }
 
@@ -199,12 +202,18 @@ export class GoldenSynthesisService {
       throw err;
     }
 
+    const fromFiles = input.mode === "from_documents" || input.mode === "from_images";
+    if (fromFiles && (await this.docRepo.findByIds(documentIds)).length !== documentIds.length) {
+      throw new SourceDocumentNotFoundError("one or more documents");
+    }
+
+    const mock = inference.mode === "mock";
     const resolved = await resolvePlatformModel(this.db, synthesisUseCase(input.mode), this.orgId);
     const modelSnapshot: RunModelSnapshot = {
       requestedInferenceId: resolved.inferenceId,
       displayName: resolved.displayName,
       providerSlug: resolved.providerSlug,
-      runner: "live",
+      runner: mock ? "mock" : "live",
     };
 
     const job = await this.jobRepo.create({
@@ -246,32 +255,28 @@ export class GoldenSynthesisService {
       await this.docRepo.linkToJob(documentIds, job._id);
     }
 
-    const executionJobId = job._id.toString();
-    const payload = await this.buildBackendPayload(job, documentIds);
     const log = workflowLog("synthesis", {
       step: "service.createJob",
       orgId: this.orgId.toString(),
       userId: ctx.actorId.toString(),
-      jobId: executionJobId,
+      jobId: job._id.toString(),
     });
-    log.info(
-      { mode: job.mode, creditsEstimated, documentCount: documentIds.length },
-      "submitting synthesis job",
-    );
-    let submitted;
+    let queued;
     try {
-      submitted = await this.backend.submitJob(payload);
+      queued = await this.queue.enqueue<GoldenSynthesisJobPayload>({
+        type: GOLDEN_SYNTHESIS_JOB,
+        payload: { organizationId: this.orgId.toString(), synthesisJobId: job._id.toString(), mock },
+        activeKey: goldenSynthesisActiveKey(job._id.toString()),
+        maxAttempts: 2,
+      });
     } catch (err) {
-      log.error(workflowErrorFields(err), "synthesis submit failed");
+      log.error(workflowErrorFields(err), "synthesis enqueue failed");
+      await this.markJobFailed(job._id, "The job could not be started. Try again.");
       throw err;
     }
-    log.info({ scenario: submitted.scenario }, "synthesis job submitted");
-    const runner = submitted.scenario === "mock" || submitted.scenario === "live"
-      ? submitted.scenario
-      : modelSnapshot.runner;
-    job.model = { ...modelSnapshot, runner };
-
-    await this.jobRepo.update(job._id, { executionJobId, model: job.model });
+    log.info({ mode: job.mode, creditsEstimated, documentCount: documentIds.length, mock }, "synthesis job queued");
+    job.executionJobId = queued._id.toHexString();
+    await this.jobRepo.update(job._id, { executionJobId: job.executionJobId });
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -288,118 +293,122 @@ export class GoldenSynthesisService {
     return job;
   }
 
-  async syncJob(jobId: ObjectId): Promise<GoldenSynthesisJobDocument> {
+  /**
+   * The job as stored. A job still running is checked against its queued job: when that is
+   * gone (the worker lost it), the synthesis job is failed.
+   */
+  async reconcileWithJob(jobId: ObjectId): Promise<GoldenSynthesisJobDocument> {
     const job = await this.jobRepo.findById(jobId);
     if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
+    if (!isRunning(job.status)) return job;
+    // A job just saved may not be queued yet; give it the poll interval.
+    if (Date.now() - job.updatedAt.getTime() < jobStatus.pollIntervalMs) return job;
+    if (await this.queue.getActiveByKey(goldenSynthesisActiveKey(jobId.toString()))) return job;
+    await this.markJobFailed(jobId, "The synthesis job stopped before it finished. Try again.");
+    return (await this.jobRepo.findById(jobId)) ?? job;
+  }
 
-    if (
-      job.status === "ready_for_review" ||
-      job.status === "failed" ||
-      job.status === "cancelled" ||
-      job.status === "committed"
-    ) {
-      return job;
-    }
+  /** The job for a worker to run, or null when it is no longer running (cancelled, finished). */
+  async loadForRun(jobId: ObjectId): Promise<GoldenSynthesisJobDocument | null> {
+    const job = await this.jobRepo.findById(jobId);
+    return job && isRunning(job.status) ? job : null;
+  }
 
-    const executionJobId = job.executionJobId ?? job._id.toString();
-    let status;
-    try {
-      status = await this.backend.getStatus(executionJobId);
-    } catch (err) {
-      if (
-        err instanceof SynthesisBackendError &&
-        err.statusCode === 404 &&
-        err.code === "not_found"
-      ) {
-        await this.markJobFailed(jobId, "Synthesis job not found on execution plane");
-        return (await this.jobRepo.findById(jobId)) ?? job;
-      }
-      throw err;
-    }
+  /** The job's uploaded documents, in the order they were chosen. */
+  async sourceDocuments(job: GoldenSynthesisJobDocument): Promise<SourceDocument[]> {
+    const ids = job.documentIds ?? [];
+    const docs = new Map((await this.docRepo.findByIds(ids)).map((doc) => [doc._id.toString(), doc]));
+    return ids.flatMap((id) => {
+      const doc = docs.get(id.toString());
+      return doc ? [{ id: doc._id.toString(), name: doc.originalName, mimeType: doc.mimeType }] : [];
+    });
+  }
 
-    if (status.status === "ready_for_review") {
-      const results = await this.backend.getResults(executionJobId);
-      if (job.mode === "draft_criteria") {
-        const draftCriteria = criteriaList(results.draft_criteria ?? []).slice(0, DATASET_CRITERIA_MAX);
-        if (draftCriteria.length === 0) {
-          await this.markJobFailed(jobId, "The model did not draft any criteria. Try describing a good answer in more detail.");
-        } else {
-          await this.jobRepo.setStatus(jobId, "ready_for_review", { draftCriteria, progress: 1, creditsCharged: 0 });
-        }
-        return (await this.jobRepo.findById(jobId))!;
-      }
-      const metadata = synthesisMetadataFor(jobId.toString(), job.provider, job.model);
-      if (job.mode === "draft_cases") {
-        const draftSamples = results.draft_samples
-          .slice(0, CASE_DRAFT_MAX)
-          .map((draft, index) => mapSynthesisDraft(draft, `${jobId}:${index + 1}`, metadata));
-        if (draftSamples.length === 0) {
-          await this.markJobFailed(jobId, "The model did not draft any cases. Try again, or write them yourself.");
-          return (await this.jobRepo.findById(jobId))!;
-        }
-        const creditsCharged = draftSamples.length * CREDIT_COSTS.goldenSynthesisPerGolden;
-        if (await this.jobRepo.claimReadyForReview(jobId, { draftSamples, progress: 1, creditsCharged })) {
-          try {
-            await new BillingService(this.db, this.orgId).deductCredits(
-              creditsCharged,
-              GENERATION_CREDIT_REASON,
-              {
-                referenceId: jobId.toString(),
-                attribution: { activityId: jobId.toString(), teamId: job.teamId, projectId: job.projectId ?? null, createdBy: job.createdBy },
-              },
-              { actorId: job.createdBy, headers: new Headers() },
-            );
-            await warnIfNearBudget(this.db, this.orgId);
-          } catch (err) {
-            if (!(err instanceof InsufficientCreditsError)) throw err;
-            await this.jobRepo.setStatus(jobId, "failed", {
-              draftSamples: [],
-              creditsCharged: 0,
-              errorMessage: "Your organization ran out of credits while drafting. Top up in Settings → Billing, or write the cases yourself.",
-            });
-          }
-        }
-        return (await this.jobRepo.findById(jobId))!;
-      }
-      const files = job.mode === "from_images" ? await this.imageFiles(job.documentIds ?? []) : null;
-      const draftSamples = results.draft_samples.map((draft, index) => {
-        const id = `${jobId}:${index + 1}`;
-        const file = files && draft.document_id ? files.get(draft.document_id) : undefined;
-        return file ? imageDraftSample(draft, id, file, metadata) : mapSynthesisDraft(draft, id, metadata);
-      });
+  /** A source document's bytes, read from storage. */
+  async readSourceDocument(documentId: string): Promise<Buffer> {
+    const doc = ObjectId.isValid(documentId) ? await this.docRepo.findById(new ObjectId(documentId)) : null;
+    if (!doc) throw new SourceDocumentNotFoundError(documentId);
+    return getFileStorageProvider().read({
+      storageProvider: doc.storageProvider,
+      storageKey: doc.storageKey,
+      mimeType: doc.mimeType,
+      originalName: doc.originalName,
+      sizeBytes: doc.sizeBytes,
+    });
+  }
 
-      const creditsCharged =
-        draftSamples.length * CREDIT_COSTS.goldenSynthesisPerGolden +
-        (job.documentIds?.length ?? 0) * CREDIT_COSTS.goldenSynthesisPerDocument;
+  async recordProgress(jobId: ObjectId, status: "parsing" | "generating", progress: number): Promise<void> {
+    await this.jobRepo.updateWhileRunning(jobId, { status, progress });
+  }
 
-      await this.jobRepo.setStatus(jobId, "ready_for_review", {
-        draftSamples,
-        progress: 1,
-        creditsCharged,
-      });
-
-      return (await this.jobRepo.findById(jobId))!;
-    }
-
-    if (status.status === "failed" || status.status === "cancelled") {
-      if (status.status === "failed") {
-        await this.markJobFailed(jobId, status.error_message, status.progress ?? job.progress);
+  /** Stores a finished run's drafts, and charges a case draft. Ignored once the job has ended. */
+  async recordResult(jobId: ObjectId, result: SynthesisResult): Promise<GoldenSynthesisJobDocument | null> {
+    const job = await this.loadForRun(jobId);
+    if (!job) return this.jobRepo.findById(jobId);
+    if (job.mode === "draft_criteria") {
+      const draftCriteria = criteriaList("draftCriteria" in result ? result.draftCriteria : []).slice(0, DATASET_CRITERIA_MAX);
+      if (draftCriteria.length === 0) {
+        await this.markJobFailed(jobId, "The model did not draft any criteria. Try describing a good answer in more detail.");
       } else {
-        await this.jobRepo.setStatus(jobId, status.status, {
-          progress: status.progress ?? job.progress,
-          errorMessage: status.error_message,
-        });
+        await this.jobRepo.claimReadyForReview(jobId, { draftCriteria, progress: 1, creditsCharged: 0 });
       }
       return (await this.jobRepo.findById(jobId))!;
     }
-
-    await this.jobRepo.update(jobId, {
-      status: status.status,
-      progress: status.progress ?? job.progress,
-      errorMessage: status.error_message,
+    const metadata = synthesisMetadataFor(jobId.toString(), job.provider, job.model);
+    if (job.mode === "draft_cases") {
+      const draftSamples = draftsOf(result)
+        .slice(0, CASE_DRAFT_MAX)
+        .map((draft, index) => mapSynthesisDraft(draft, `${jobId}:${index + 1}`, metadata));
+      if (draftSamples.length === 0) {
+        await this.markJobFailed(jobId, "The model did not draft any cases. Try again, or write them yourself.");
+        return (await this.jobRepo.findById(jobId))!;
+      }
+      const creditsCharged = draftSamples.length * CREDIT_COSTS.goldenSynthesisPerGolden;
+      if (await this.jobRepo.claimReadyForReview(jobId, { draftSamples, progress: 1, creditsCharged })) {
+        try {
+          await new BillingService(this.db, this.orgId).deductCredits(
+            creditsCharged,
+            GENERATION_CREDIT_REASON,
+            {
+              referenceId: jobId.toString(),
+              attribution: { activityId: jobId.toString(), teamId: job.teamId, projectId: job.projectId ?? null, createdBy: job.createdBy },
+            },
+            { actorId: job.createdBy, headers: new Headers() },
+          );
+          await warnIfNearBudget(this.db, this.orgId);
+        } catch (err) {
+          if (!(err instanceof InsufficientCreditsError)) throw err;
+          await this.jobRepo.setStatus(jobId, "failed", {
+            draftSamples: [],
+            creditsCharged: 0,
+            errorMessage: "Your organization ran out of credits while drafting. Top up in Settings → Billing, or write the cases yourself.",
+          });
+        }
+      }
+      return (await this.jobRepo.findById(jobId))!;
+    }
+    const files = job.mode === "from_images" ? await this.imageFiles(job.documentIds ?? []) : null;
+    const draftSamples = draftsOf(result).map((draft, index) => {
+      const id = `${jobId}:${index + 1}`;
+      const file = files && draft.documentId ? files.get(draft.documentId) : undefined;
+      return file ? imageDraftSample(draft, id, file, metadata) : mapSynthesisDraft(draft, id, metadata);
     });
 
+    const creditsCharged =
+      draftSamples.length * CREDIT_COSTS.goldenSynthesisPerGolden +
+      (job.documentIds?.length ?? 0) * CREDIT_COSTS.goldenSynthesisPerDocument;
+
+    // Atomic, so a cancel that lands while this runs is kept.
+    await this.jobRepo.claimReadyForReview(jobId, { draftSamples, progress: 1, creditsCharged });
     return (await this.jobRepo.findById(jobId))!;
+  }
+
+  async recordFailure(jobId: ObjectId, errorMessage?: string): Promise<void> {
+    if (await this.loadForRun(jobId)) await this.markJobFailed(jobId, errorMessage ?? "Synthesis failed");
+  }
+
+  async recordCancelled(jobId: ObjectId): Promise<void> {
+    if (await this.loadForRun(jobId)) await this.jobRepo.setStatus(jobId, "cancelled");
   }
 
   async commitJob(
@@ -407,7 +416,7 @@ export class GoldenSynthesisService {
     samples: GoldenDatasetSample[],
     ctx: SynthesisContext,
   ) {
-    const job = await this.syncJob(jobId);
+    const job = await this.reconcileWithJob(jobId);
     if (job.mode === "draft_criteria") {
       throw new SynthesisJobInvalidStateError("A criteria draft is saved on its dataset, not committed");
     }
@@ -493,8 +502,8 @@ export class GoldenSynthesisService {
     const job = await this.jobRepo.findById(jobId);
     if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
 
-    const executionJobId = job.executionJobId ?? job._id.toString();
-    await this.backend.cancelJob(executionJobId);
+    const queued = await this.queue.getActiveByKey(goldenSynthesisActiveKey(jobId.toString()));
+    if (queued) await this.queue.requestCancel(queued._id);
     await this.jobRepo.setStatus(jobId, "cancelled", { progress: job.progress });
 
     await this.auditRepo.log(
@@ -510,99 +519,12 @@ export class GoldenSynthesisService {
   }
 
   async getJob(jobId: ObjectId): Promise<GoldenSynthesisJobDocument> {
-    const job = await this.syncJob(jobId);
+    const job = await this.reconcileWithJob(jobId);
     return {
       ...job,
       draftSamples: job.draftSamples.map((draft, index) =>
         normalizeSynthesisDraft(draft, `${jobId}:${index + 1}`),
       ),
-    };
-  }
-
-  private async buildBackendPayload(
-    job: GoldenSynthesisJobDocument,
-    documentIds: ObjectId[],
-  ) {
-    const storage = getFileStorageProvider();
-    const documents = await this.docRepo.findByIds(documentIds);
-
-    const fromFiles = job.mode === "from_documents" || job.mode === "from_images";
-    if (fromFiles && documents.length !== documentIds.length) {
-      throw new SourceDocumentNotFoundError("one or more documents");
-    }
-
-    const docPayload = await Promise.all(
-      documents.map(async (doc) => ({
-        document_id: doc._id.toString(),
-        original_name: doc.originalName,
-        mime_type: doc.mimeType,
-        download_url: await storage.getSignedUrl({
-          storageProvider: doc.storageProvider,
-          storageKey: doc.storageKey,
-          mimeType: doc.mimeType,
-          originalName: doc.originalName,
-          sizeBytes: doc.sizeBytes,
-        }),
-      })),
-    );
-
-    const inferenceId = (
-      job.model
-        ? job.model.requestedInferenceId
-        : (await resolvePlatformModel(this.db, synthesisUseCase(job.mode), this.orgId)).inferenceId
-    )?.trim();
-    let model: {
-      inference_id: string;
-      display_name?: string;
-      provider_slug?: string;
-      api_base_url?: string;
-      api_key?: string;
-      adapter?: string;
-    } | undefined;
-    if (inferenceId) {
-      const slash = inferenceId.indexOf("/");
-      const slug = slash > 0 ? inferenceId.slice(0, slash) : inferenceId;
-      const wire = toInferenceCredentialWire(
-        await resolveInferenceCredentials(this.db, slug),
-      );
-      model = {
-        inference_id: inferenceId,
-        provider_slug: job.model?.providerSlug || slug,
-        ...(job.model?.displayName ? { display_name: job.model.displayName } : {}),
-        ...wire,
-      };
-    }
-
-    return {
-      job_id: job._id.toString(),
-      organization_id: this.orgId.toString(),
-      mode: job.mode,
-      provider: job.provider,
-      ...(job.mode === "from_contexts" ? { contexts: job.contexts } : {}),
-      ...(fromFiles ? { documents: docPayload } : {}),
-      ...(model ? { model } : {}),
-      options: {
-        max_goldens_per_context: job.options.maxGoldensPerContext,
-        include_expected_output: job.options.includeExpectedOutput,
-        source_files: documents.map((d) => d.originalName),
-        context_chunks: job.options.contextChunks,
-        unanswerable_share: job.options.unanswerableShare,
-        multi_hop_share: job.options.multiHopShare,
-        ...(job.mode === "from_images"
-          ? { field_schema: job.fieldSchema ?? [], extraction_prompt: job.extractionPrompt }
-          : {}),
-        ...(job.mode === "draft_criteria"
-          ? { criteria_description: job.criteriaDescription, ...(job.taskLabel ? { task_label: job.taskLabel } : {}) }
-          : {}),
-        ...(job.mode === "draft_cases"
-          ? {
-              case_prompt: job.casePrompt,
-              ...(job.caseContext ? { case_context: job.caseContext } : {}),
-              ...(job.caseCount ? { case_count: job.caseCount } : {}),
-              ...(job.taskLabel ? { task_label: job.taskLabel } : {}),
-            }
-          : {}),
-      },
     };
   }
 
@@ -686,12 +608,22 @@ export class GoldenSynthesisService {
   }
 }
 
+const RUNNING_STATUSES: readonly SynthesisJobStatus[] = ["queued", "parsing", "generating"];
+
+function isRunning(status: SynthesisJobStatus): boolean {
+  return RUNNING_STATUSES.includes(status);
+}
+
+function draftsOf(result: SynthesisResult) {
+  return "draftSamples" in result ? result.draftSamples : [];
+}
+
 /** Image pre-fill runs on the image model; every other mode on the text model. */
 function synthesisUseCase(mode: SynthesisMode): "imageSynthesis" | "goldenSynthesis" {
   return mode === "from_images" ? "imageSynthesis" : "goldenSynthesis";
 }
 
-/** Shown in place of the execution plane's `model_required` code when no synthesis model is set. */
+/** Shown in place of the runner's `model_required` failure when no synthesis model is set. */
 export const MODEL_REQUIRED_MESSAGE =
   "No model is available for drafting and generating datasets. An org admin can choose one in Settings → AI defaults; if none can be chosen, a platform admin needs to add a provider connection.";
 

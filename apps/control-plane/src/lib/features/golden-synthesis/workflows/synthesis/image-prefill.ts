@@ -1,5 +1,5 @@
 import type { DatasetField } from "../../../../dataset-task-types";
-import type { GoldenDraftSample } from "../../../../modules/cross-service-contracts/golden-synthesis-result";
+import type { SynthesisDraft } from "./synthesis-draft";
 import type {
   GoldenDatasetSample,
   JsonObject,
@@ -29,7 +29,7 @@ export function extractionPromptFor(fields: DatasetField[], existingInputs: unkn
  * the image, so the case starts unreviewed and a person checks it on the labelling screen.
  */
 export function imageDraftSample(
-  draft: GoldenDraftSample,
+  draft: SynthesisDraft,
   id: string,
   file: { fileId: string; name: string; mimeType: string },
   synthesisMetadata: JsonObject,
@@ -38,12 +38,12 @@ export function imageDraftSample(
     id,
     kind: "structured_output",
     input: draft.input,
-    expected: { type: "equals", value: (draft.extracted_fields ?? {}) as JsonValue },
+    expected: { type: "equals", value: (draft.extractedFields ?? {}) as JsonValue },
     environment: {},
     metadata: { synthesis: synthesisMetadata },
     tags: [],
     files: [file],
     reviewed: false,
-    ...(draft.source_file?.trim() ? { sourceFile: draft.source_file } : {}),
+    ...(draft.sourceFile?.trim() ? { sourceFile: draft.sourceFile } : {}),
   };
 }

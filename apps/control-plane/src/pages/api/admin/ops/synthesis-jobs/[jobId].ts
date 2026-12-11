@@ -2,7 +2,7 @@ import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import {
-  cancelSynthesisJobOnBackend,
+  cancelSynthesisJobForAdmin,
   getSynthesisJobDetailForAdmin,
 } from "../../../../../lib/modules/admin/ops.service";
 
@@ -60,7 +60,7 @@ export async function POST({ request, params }: APIContext): Promise<Response> {
       "executionJobId" in detail.executionPlane
         ? String((detail.executionPlane as { executionJobId: string }).executionJobId)
         : jobId;
-    const result = await cancelSynthesisJobOnBackend(executionJobId);
+    const result = await cancelSynthesisJobForAdmin(db, executionJobId);
     return jsonResponse(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Cancel failed";

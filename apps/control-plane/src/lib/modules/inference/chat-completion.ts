@@ -22,6 +22,8 @@ export interface ChatRequest {
   attachments?: ContentPart[];
   /** Ask for these output kinds, for example `["image"]` for an image model. */
   modalities?: string[];
+  /** Sampling temperature. The provider's default when unset. */
+  temperature?: number;
   signal?: AbortSignal;
 }
 
@@ -122,6 +124,7 @@ function openAiRequest(request: ChatRequest) {
   if (context) messages.push({ role: "system", content: context });
   messages.push({ role: "user", content: userContent(request) });
   const body: Record<string, unknown> = { model: route.model, messages, usage: { include: true } };
+  if (request.temperature !== undefined) body.temperature = request.temperature;
   if (request.modalities?.length && !route.overridden) body.modalities = request.modalities;
   if (route.adapter === "openrouter" && route.hostingOnly?.length) {
     // Only the org's allowed hosts, never a fallback to another.
@@ -145,6 +148,7 @@ function anthropicRequest(request: ChatRequest) {
     model: request.route.model,
     max_tokens: ANTHROPIC_DEFAULT_MAX_TOKENS,
     messages: [{ role: "user", content: anthropicContent(userContent(request)) }],
+    ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
   };
   const context = request.context?.trim();
   if (context) body.system = context;

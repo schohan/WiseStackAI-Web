@@ -2,7 +2,7 @@
 
 > **Setting up a new environment?** Follow the [deployment playbooks](deploy/README.md). The [VPS playbook](deploy/vps/README.md) builds both images, initializes Atlas and runs releases with `deploy/vps/release.sh`. This page is the settings reference behind them and the manual path for running the services without containers.
 
-The FastAPI Execution Plane runs benchmark, golden synthesis, and Quick Compare jobs. Deploy it from its own Docker image on port `8001`. It uses MongoDB for job state and can serve its API independently of Astro. The Astro control plane uses its own MongoDB database for user accounts and application data. Both services can use the same cluster.
+The FastAPI Execution Plane runs benchmark jobs. Quick Compare, Quick Prompt and golden synthesis run in the control plane's worker (see **Process role and background jobs**). Deploy it from its own Docker image on port `8001`. It uses MongoDB for job state and can serve its API independently of Astro. The Astro control plane uses its own MongoDB database for user accounts and application data. Both services can use the same cluster.
 
 ## Table of contents
 
@@ -40,14 +40,13 @@ Fill in the three required values below. In production, supply secrets through y
 **Set these when enabling the corresponding feature**
 
 - Callbacks to Astro use `EXEC_CONTROL_PLANE_URL`, the Astro server's base URL as seen from the container. Leave it unset for polling or standalone API use.
-- Live golden synthesis uses `EXEC_SYNTHESIS_MODE=live`. Supply a model and make source download URLs reachable from the container.
 - Splunk logging uses `EXEC_LOG_SINK=splunk` and requires `EXEC_SPLUNK_HEC_URL` and `EXEC_SPLUNK_HEC_TOKEN`. File logging uses `EXEC_LOG_SINK=file` and needs a writable log directory for container UID `10001`. Mount a directory if logs must persist across replacements.
 
-Live benchmarks, golden synthesis, and Quick Compare need API credentials for the models they call. Supply provider API keys in the job payload, or set `EXEC_OPENROUTER_API_KEY` as the service-wide fallback for OpenRouter calls.
+Live benchmarks need API credentials for the models they call. Supply provider API keys in the job payload, or set `EXEC_OPENROUTER_API_KEY` as the service-wide fallback for OpenRouter calls.
 
 **These settings can use their defaults**
 
-- `EXEC_INFERENCE_MODE=live`, `EXEC_SYNTHESIS_MODE=mock`, and `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE=false`.
+- `EXEC_INFERENCE_MODE=live`.
 - `EXEC_LOG_LEVEL=INFO` and `EXEC_LOG_SINK=stdout`.
 - `EXEC_JOB_LEASE_SECONDS=60`, `EXEC_UNIT_MAX_ATTEMPTS=3`, and `EXEC_MAX_CONCURRENT_RECORDS_PER_RUN=8`.
 - `EXEC_CALLBACK_MAX_ATTEMPTS=8` and `EXEC_CALLBACK_POLL_SECONDS=1.0` when callbacks are configured.
@@ -104,13 +103,13 @@ Store those settings as `KEY=value` assignments in a restricted runtime file suc
 **Set these when enabling the corresponding feature**
 
 - Saved provider connections require a stable `PROVIDER_CREDENTIALS_KEY` generated with `openssl rand -base64 32`. Configure the provider API credentials in the control plane so it can pass them with live jobs.
-- Golden synthesis in production uses `FEATURE_GOLDEN_SYNTHESIS=true`. Select the platform model in the control plane or set `SYNTHESIS_INFERENCE_ID` as the model fallback. Set `EXEC_SYNTHESIS_MODE=live` on the Python service for live generation.
+- Golden synthesis in production uses `FEATURE_GOLDEN_SYNTHESIS=true`. Select the platform model in the control plane or set `SYNTHESIS_INFERENCE_ID` as the model fallback. It runs in the worker and follows `INFERENCE_MODE`.
 
 **Process role and background jobs**
 
 - `ROLE` picks what a process runs: `web` (pages and API, the default), `worker` (background jobs) or `all` (both in one process). Run one or more `web` processes and one or more `worker` processes from the same build and settings; any number of each can share one database.
 - `WORKER_CONCURRENCY` is how many jobs one worker process runs at once. Default 4.
-- Quick Compare and Quick Prompt run in the worker. `INFERENCE_MODE` is `live` (call providers; the default in production) or `mock` (sample output, no calls; the default elsewhere). Live calls use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. `OPENROUTER_TIMEOUT_MS` (default 60000) bounds one call and `OPENROUTER_CHAT_URL` overrides the endpoint.
+- Quick Compare, Quick Prompt and golden synthesis run in the worker. `INFERENCE_MODE` is `live` (call providers; the default in production) or `mock` (sample output, no calls; the default elsewhere). A built release always counts as production, like the Astro server build; set `INFERENCE_MODE=mock` to run one without calling providers. Live calls use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. `OPENROUTER_TIMEOUT_MS` (default 60000) bounds one call and `OPENROUTER_CHAT_URL` overrides the endpoint.
 - `LLM_OVERRIDE_URL` (development only, refused in production) sends every model call to one local OpenAI-compatible server, for example Ollama, and turns live mode on. `LLM_OVERRIDE_TIMEOUT_MS` defaults to 600000.
 
 Local file storage and stdout logging can use their defaults. For persistent dataset uploads, point `FILE_STORAGE_LOCAL_PATH` at a durable directory writable by the Node service user. Its default is `./data/uploads` relative to the working directory.

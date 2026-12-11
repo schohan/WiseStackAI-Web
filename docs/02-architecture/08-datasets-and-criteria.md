@@ -52,7 +52,7 @@ sequenceDiagram
   participant ED as CriteriaEditor.svelte
   participant API as /api/orgs/:orgId/datasets/synthesis-jobs
   participant SVC as GoldenSynthesisService
-  participant EP as Execution plane (synthesis)
+  participant EP as Worker (golden_synthesis job)
   participant LLM as Platform synthesis model
   participant DS as PUT /datasets/:datasetId
 
@@ -60,16 +60,15 @@ sequenceDiagram
   ED->>API: POST {mode: draft_criteria, criteriaDescription, taskType, projectId}
   API->>SVC: createJob
   Note over SVC: PII scan of the description<br/>(blocked if org requires a clean scan)<br/>creditsEstimated = 0
-  SVC->>EP: POST synthesis job
-  EP->>LLM: criteria_prompt(description, task label)
+  SVC->>EP: queue golden_synthesis job
+  EP->>LLM: criteriaPrompt(description, task label)
   LLM-->>EP: list of criteria
-  EP->>EP: parse_criteria (needs ≥3, keeps ≤10)
+  EP->>EP: parseCriteria (needs ≥3, keeps ≤10)
+  EP->>SVC: recordResult: criteriaList → draftCriteria (≤25)
   loop every 1 s, up to 120 s
     ED->>API: GET /synthesis-jobs/:jobId
-    API->>SVC: syncJob
-    SVC->>EP: status, then results
+    API->>SVC: getJob (reconcileWithJob)
   end
-  SVC->>SVC: criteriaList → draftCriteria (≤25)
   API-->>ED: draftCriteria
   ED->>User: editable list
   User->>DS: Save task settings (criteria, hasImages, taskType)

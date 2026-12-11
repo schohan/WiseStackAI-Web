@@ -1,5 +1,5 @@
 import { ObjectId, type Db } from "mongodb";
-import { openRouter, synthesisRuntime } from "../../config";
+import { inference, openRouter, synthesisRuntime } from "../../config";
 import {
   INFERENCE_MODELS_COLLECTION,
   isOpenRouterNonProviderId,
@@ -92,7 +92,7 @@ export interface EligibleInferenceModel {
 }
 
 export interface ExecutionModes {
-  synthesisMode: RunModelRunner | null;
+  synthesisMode: RunModelRunner;
   inferenceMode: RunModelRunner | null;
 }
 
@@ -488,15 +488,14 @@ export async function listPlatformModelUseCases(db: Db, orgId?: ObjectId | null)
   };
 }
 
+/** Synthesis runs in this app's worker and follows `INFERENCE_MODE`; benchmarks still report from the execution plane. */
 export async function readExecutionModes(): Promise<ExecutionModes> {
+  const synthesisMode = inference.mode;
   try {
     const overview = await new ExecutionPlaneAdminClient().getOverview();
-    return {
-      synthesisMode: asMode(overview.synthesis_mode),
-      inferenceMode: asMode(overview.inference_mode),
-    };
+    return { synthesisMode, inferenceMode: asMode(overview.inference_mode) };
   } catch {
-    return { synthesisMode: null, inferenceMode: null };
+    return { synthesisMode, inferenceMode: null };
   }
 }
 

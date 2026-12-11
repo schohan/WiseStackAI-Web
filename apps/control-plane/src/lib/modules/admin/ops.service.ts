@@ -16,8 +16,9 @@ import {
 } from "./execution-plane-admin.client";
 import { BenchmarkBackendClient } from "../benchmark-backend-client/benchmark-backend.client";
 import { executionPlaneFetch } from "../execution-plane-client/outbound";
-import { SynthesisBackendClient } from "../synthesis-backend-client/synthesis-backend.client";
 import { JobQueueRepository } from "../job-queue/job-queue.repository";
+import type { JobDocument } from "../job-queue/job-queue.schema";
+import type { GoldenSynthesisJobPayload } from "../../features/golden-synthesis/workflows/synthesis/synthesis-job.schema";
 import type { QuickCompareJobPayload } from "../../features/quick-compare/workflows/quick-compare/quick-compare-job.schema";
 import {
   QUICK_COMPARES_COLLECTION,
@@ -209,6 +210,28 @@ function isExecutionRecordMissing(err: unknown): boolean {
   const code = "code" in err ? String((err as { code: unknown }).code ?? "") : "";
   const message = err instanceof Error ? err.message : "";
   return statusCode === 404 || code === "not_found" || message === "not_found";
+}
+
+/** The worker's job for a product record, by the id stored on it. Finished jobs are kept 7 days. */
+async function queuedJob(db: Db, executionJobId: string | null | undefined): Promise<JobDocument | null> {
+  if (!executionJobId || !ObjectId.isValid(executionJobId)) return null;
+  return new JobQueueRepository(db).get(new ObjectId(executionJobId));
+}
+
+function queuedJobView(job: JobDocument | null): Record<string, unknown> | null {
+  if (!job) return null;
+  return {
+    status: job.status,
+    attempts: job.attempts,
+    maxAttempts: job.maxAttempts,
+    cancelRequested: job.cancelRequested,
+    leaseOwner: job.leaseOwner,
+    leaseExpiresAt: job.leaseExpiresAt?.toISOString() ?? null,
+    lastError: job.lastError ?? null,
+    createdAt: job.createdAt.toISOString(),
+    startedAt: job.startedAt?.toISOString() ?? null,
+    finishedAt: job.finishedAt?.toISOString() ?? null,
+  };
 }
 
 function executionPlaneView(input: {
@@ -643,51 +666,13 @@ export async function getSynthesisJobDetailForAdmin(
 
   let current = doc;
   const orgNames = await orgNameMap(db, [current.organizationId]);
-  const executionJobId = current.executionJobId ?? current._id.toString();
-  const backend = new SynthesisBackendClient();
-  const epAdmin = new ExecutionPlaneAdminClient();
-
-  let backendStatus: unknown = null;
-  let backendDetail: unknown = null;
-  let backendResults: unknown = null;
-  let backendError: string | null = null;
-  let missing = false;
-
-  try {
-    backendStatus = await backend.getStatus(executionJobId);
-  } catch (err) {
-    if (isExecutionRecordMissing(err) && ACTIVE_SYNTHESIS_STATUSES.has(current.status)) {
-      try {
-        current = await new GoldenSynthesisService(db, current.organizationId).syncJob(current._id);
-      } catch {
-        // The panel still reports that the execution record is gone.
-      }
-      missing = true;
-    } else if (isExecutionRecordMissing(err)) {
-      missing = true;
-    } else {
-      backendError = err instanceof Error ? err.message : "status unavailable";
-    }
-  }
-
-  if (!missing) {
+  const executionJobId = current.executionJobId ?? null;
+  const job = await queuedJob(db, executionJobId);
+  if (!job && ACTIVE_SYNTHESIS_STATUSES.has(current.status)) {
     try {
-      backendDetail = await epAdmin.getSynthesisJob(executionJobId);
+      current = await new GoldenSynthesisService(db, current.organizationId).reconcileWithJob(current._id);
     } catch {
-      // aged out
-    }
-  }
-
-  if (
-    backendStatus &&
-    typeof backendStatus === "object" &&
-    "status" in backendStatus &&
-    (backendStatus as { status: string }).status === "ready_for_review"
-  ) {
-    try {
-      backendResults = await backend.getResults(executionJobId);
-    } catch {
-      // ignore
+      // The panel still reports that the job record is gone.
     }
   }
 
@@ -702,13 +687,14 @@ export async function getSynthesisJobDetailForAdmin(
       draftSamplesPreview: current.draftSamples?.slice(0, 5) ?? [],
       draftSamplesTotal: current.draftSamples?.length ?? 0,
     },
+    // The worker's job record. Finished jobs are kept for 7 days.
     executionPlane: executionPlaneView({
-      missing,
-      error: backendError,
-      status: backendStatus,
-      detail: backendDetail,
-      results: backendResults,
-      executionJobId,
+      missing: !job,
+      error: null,
+      status: queuedJobView(job),
+      detail: job?.payload ?? null,
+      results: null,
+      ...(executionJobId ? { executionJobId } : {}),
     }),
   };
 }
@@ -751,10 +737,18 @@ export async function cancelEvalRunOnBackend(runId: string): Promise<{ cancelled
   return { cancelled: result.cancelled };
 }
 
-export async function cancelSynthesisJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
-  const backend = new SynthesisBackendClient();
-  const result = await backend.cancelJob(jobId);
-  return { cancelled: result.cancelled };
+/** Cancels a synthesis job's queued job. One still waiting is cancelled at once, with its synthesis job. */
+export async function cancelSynthesisJobForAdmin(db: Db, jobId: string): Promise<{ cancelled: boolean }> {
+  const job = await queuedJob(db, jobId);
+  if (!job) return { cancelled: false };
+  const outcome = await new JobQueueRepository(db).requestCancel(job._id);
+  if (outcome === "cancelled") {
+    const payload = job.payload as GoldenSynthesisJobPayload;
+    await new GoldenSynthesisService(db, new ObjectId(payload.organizationId)).recordCancelled(
+      new ObjectId(payload.synthesisJobId),
+    );
+  }
+  return { cancelled: outcome === "cancelled" || outcome === "cancel_requested" };
 }
 
 export interface ListQuickCompareJobsOptions {
@@ -801,8 +795,7 @@ export async function getQuickCompareJobDetailForAdmin(
   let current = doc;
   const orgNames = await orgNameMap(db, [current.organizationId]);
   const executionJobId = current.executionJobId ?? null;
-  const queue = new JobQueueRepository(db);
-  const job = executionJobId && ObjectId.isValid(executionJobId) ? await queue.get(new ObjectId(executionJobId)) : null;
+  const job = await queuedJob(db, executionJobId);
   if (!job && ACTIVE_TRIAL_STATUSES.has(current.status)) {
     try {
       current = await new QuickCompareService(db, current.organizationId, {
@@ -812,21 +805,6 @@ export async function getQuickCompareJobDetailForAdmin(
       // The panel still reports that the job record is gone.
     }
   }
-  const jobView = job
-    ? {
-        status: job.status,
-        attempts: job.attempts,
-        maxAttempts: job.maxAttempts,
-        cancelRequested: job.cancelRequested,
-        leaseOwner: job.leaseOwner,
-        leaseExpiresAt: job.leaseExpiresAt?.toISOString() ?? null,
-        lastError: job.lastError ?? null,
-        createdAt: job.createdAt.toISOString(),
-        startedAt: job.startedAt?.toISOString() ?? null,
-        finishedAt: job.finishedAt?.toISOString() ?? null,
-      }
-    : null;
-
   return {
     controlPlane: {
       ...toQuickCompareSummary(current, orgNames),
@@ -845,7 +823,7 @@ export async function getQuickCompareJobDetailForAdmin(
     executionPlane: executionPlaneView({
       missing: !job,
       error: null,
-      status: jobView,
+      status: queuedJobView(job),
       detail: job?.payload ?? null,
       results: null,
       ...(executionJobId ? { executionJobId } : {}),
@@ -855,11 +833,9 @@ export async function getQuickCompareJobDetailForAdmin(
 
 /** Cancels a match's job. A job still waiting is cancelled at once and the match with it. */
 export async function cancelQuickCompareJobForAdmin(db: Db, jobId: string): Promise<{ cancelled: boolean }> {
-  if (!ObjectId.isValid(jobId)) return { cancelled: false };
-  const queue = new JobQueueRepository(db);
-  const job = await queue.get(new ObjectId(jobId));
+  const job = await queuedJob(db, jobId);
   if (!job) return { cancelled: false };
-  const outcome = await queue.requestCancel(job._id);
+  const outcome = await new JobQueueRepository(db).requestCancel(job._id);
   if (outcome === "cancelled") {
     const payload = job.payload as QuickCompareJobPayload;
     await new QuickCompareService(db, new ObjectId(payload.organizationId), { viewerIsSuperadmin: true }).recordRunUpdate(

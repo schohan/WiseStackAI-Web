@@ -100,7 +100,7 @@ export async function reconcileStaleExecutionJobs(
 			if (deps?.syncSynthesis) {
 				await deps.syncSynthesis(db, doc.organizationId, doc._id);
 			} else {
-				await new GoldenSynthesisService(db, doc.organizationId).syncJob(doc._id);
+				await new GoldenSynthesisService(db, doc.organizationId).reconcileWithJob(doc._id);
 			}
 			result.synthesis += 1;
 		} catch {

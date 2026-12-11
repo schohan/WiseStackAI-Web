@@ -110,7 +110,7 @@
 	<div class="space-y-4">
 		<div class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-200">
 			<p>
-				Execution plane synthesis mode:
+				Synthesis mode:
 				<span class="font-medium">{modeLabel(listing.modes.synthesisMode)}</span>.
 				Eval inference mode:
 				<span class="font-medium">{modeLabel(listing.modes.inferenceMode)}</span>.
@@ -118,10 +118,6 @@
 			{#if listing.modes.synthesisMode === "mock"}
 				<p class="mt-1 text-slate-500 dark:text-slate-400">
 					Synthesis is mock, so the models here are recorded on each job and not called.
-				</p>
-			{:else if listing.modes.synthesisMode === null}
-				<p class="mt-1 text-slate-500 dark:text-slate-400">
-					The execution plane did not report its mode. Mock mode does not call these models.
 				</p>
 			{/if}
 		</div>

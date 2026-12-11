@@ -4,32 +4,45 @@ import {
   type ResolvedInferenceCredentials,
 } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 import { chatCompletion, mimeFromImageUrl, type FetchLike } from "../inference/chat-completion";
-import { llmRouter } from "../inference/llm-routing";
+import { llmRouter, type LlmRoute } from "../inference/llm-routing";
 import type { ModelCaller } from "./model-run";
+
+type CredentialCache = Map<string, Promise<ResolvedInferenceCredentials | null>>;
+
+/**
+ * Where to send a call to one model, with its provider connection's key. Credentials are
+ * resolved here, in the worker, so no key is ever stored with a queued job.
+ */
+export async function resolveModelRoute(
+  db: Db,
+  model: { inferenceId: string; providerSlug: string; hostingOnly?: string[] },
+  cache: CredentialCache = new Map(),
+): Promise<LlmRoute> {
+  let resolved = cache.get(model.providerSlug);
+  if (!resolved) {
+    resolved = resolveInferenceCredentials(db, model.providerSlug);
+    cache.set(model.providerSlug, resolved);
+  }
+  const creds = await resolved;
+  return llmRouter().route({
+    inferenceId: model.inferenceId,
+    providerSlug: model.providerSlug,
+    ...(creds?.adapter ? { adapter: creds.adapter } : {}),
+    ...(creds?.apiKey ? { apiKey: creds.apiKey } : {}),
+    ...(creds?.apiBaseUrl ? { apiBaseUrl: creds.apiBaseUrl } : {}),
+    ...(model.hostingOnly ? { hostingOnly: model.hostingOnly } : {}),
+  });
+}
 
 /**
  * Calls each model's provider. Credentials are resolved here, in the worker, from the same
  * provider connections the web app reads, so no key is ever stored with a queued job.
  */
 export function createLiveCaller(db: Db, fetchFn?: FetchLike): ModelCaller {
-  const credentials = new Map<string, Promise<ResolvedInferenceCredentials | null>>();
-  const router = llmRouter();
+  const credentials: CredentialCache = new Map();
 
   return async (model, _index, spec, signal) => {
-    let resolved = credentials.get(model.providerSlug);
-    if (!resolved) {
-      resolved = resolveInferenceCredentials(db, model.providerSlug);
-      credentials.set(model.providerSlug, resolved);
-    }
-    const creds = await resolved;
-    const route = await router.route({
-      inferenceId: model.inferenceId,
-      providerSlug: model.providerSlug,
-      ...(creds?.adapter ? { adapter: creds.adapter } : {}),
-      ...(creds?.apiKey ? { apiKey: creds.apiKey } : {}),
-      ...(creds?.apiBaseUrl ? { apiBaseUrl: creds.apiBaseUrl } : {}),
-      ...(model.hostingOnly ? { hostingOnly: model.hostingOnly } : {}),
-    });
+    const route = await resolveModelRoute(db, model, credentials);
     const wantsImage = model.outputModalities?.length === 1 && model.outputModalities[0] === "image";
     const result = await chatCompletion(
       {

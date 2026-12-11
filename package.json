@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "astro dev --root apps/control-plane",
     "dev:control": "pnpm dev",
-    "dev:worker": "ROLE=worker tsx watch apps/control-plane/src/runtime/main.ts",
+    "dev:worker": "ROLE=worker vite-node --watch --config apps/control-plane/vite.runtime.config.ts apps/control-plane/src/runtime/main.ts",
     "dev:exec:mock": "pnpm mock:bg",
     "dev:exec:real": "pnpm bg:py:live",
     "dev:exec:local-llm": "pnpm bg:py:local-llm",
@@ -17,7 +17,7 @@
     "dev:full:local-llm": "concurrently -k -n web,exec -c blue,yellow \"pnpm dev\" \"pnpm bg:py:local-llm\"",
     "dev:full:bg": "./scripts/dev-full-bg",
     "build": "astro build --root apps/control-plane && pnpm build:runtime",
-    "build:runtime": "esbuild apps/control-plane/src/runtime/main.ts --bundle --platform=node --format=esm --target=node22 --packages=external --tsconfig=apps/control-plane/tsconfig.json --outfile=apps/control-plane/dist/runtime/main.mjs",
+    "build:runtime": "vite build --config apps/control-plane/vite.runtime.config.ts",
     "preview": "astro preview --root apps/control-plane",
     "astro": "astro --root apps/control-plane",
     "test": "vitest",
@@ -67,10 +67,10 @@
     "@vitest/ui": "^4.0.17",
     "astro": "^5.16.11",
     "concurrently": "^9.2.1",
-    "esbuild": "^0.28.2",
     "jsdom": "^27.4.0",
     "mongodb-memory-server": "^11.0.1",
     "tsx": "^4.21.0",
+    "vite-node": "^6.0.0",
     "vitest": "^4.0.17"
   },
   "private": true

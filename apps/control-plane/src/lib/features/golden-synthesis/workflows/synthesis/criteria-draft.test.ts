@@ -2,21 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 
-const submitJob = vi.fn(async (_payload: Record<string, unknown>) => ({ scenario: "mock" }));
-const getStatus = vi.fn(async () => ({ status: "ready_for_review", progress: 1 }));
-const getResults = vi.fn(async () => ({
-  job_id: "x",
-  status: "ready_for_review",
-  draft_samples: [],
-  draft_criteria: ["- Compares three vendors", "Cites a source for every price", "cites a source for every price"],
-}));
 vi.mock("../../../../config", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../../../config")>();
   return { ...original, features: { ...original.features, goldenSynthesis: true } };
-});
-vi.mock("../../../../modules/synthesis-backend-client/synthesis-backend.client", async (importOriginal) => {
-  const original = await importOriginal<Record<string, unknown>>();
-  return { ...original, SynthesisBackendClient: class { submitJob = submitJob; getStatus = getStatus; getResults = getResults; } };
 });
 vi.mock("../../../../modules/platform-models/platform-models", () => ({
   resolvePlatformModel: async () => ({ inferenceId: "openai/gpt-x", displayName: "GPT X", providerSlug: "openai" }),
@@ -55,7 +43,6 @@ describe("criteria drafts and criteria runs", () => {
   });
 
   beforeEach(async () => {
-    submitJob.mockClear();
     await db.dropDatabase();
     await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "enterprise", settings: {} });
     await db.collection("projects").insertOne({
@@ -71,16 +58,16 @@ describe("criteria drafts and criteria runs", () => {
     });
   });
 
-  it("sends the description and task to the execution plane, costs nothing, and stays out of the generation list", async () => {
+  it("queues the description and task, costs nothing, and stays out of the generation list", async () => {
     const job = await new GoldenSynthesisService(db, orgId).createJob(draftInput, ctx);
 
     expect(job.creditsEstimated).toBe(0);
-    const payload = submitJob.mock.calls[0]![0] as { mode: string; options: Record<string, unknown> };
-    expect(payload.mode).toBe("draft_criteria");
-    expect(payload.options).toMatchObject({
-      criteria_description: draftInput.criteriaDescription,
-      task_label: "Research or long report",
+    expect(job).toMatchObject({
+      mode: "draft_criteria",
+      criteriaDescription: draftInput.criteriaDescription,
+      taskLabel: "Research or long report",
     });
+    expect(await db.collection("jobQueue").countDocuments({ type: "golden_synthesis" })).toBe(1);
     expect(await new GoldenSynthesisJobRepository(db, orgId).listDrafts(projectId, ctx.actorId)).toEqual([]);
   });
 
@@ -88,14 +75,16 @@ describe("criteria drafts and criteria runs", () => {
     await expect(
       new GoldenSynthesisService(db, orgId).createJob({ ...draftInput, criteriaDescription: "good" }, ctx),
     ).rejects.toThrow(/Describe what a good answer does/);
-    expect(submitJob).not.toHaveBeenCalled();
+    expect(await db.collection("jobQueue").countDocuments({})).toBe(0);
   });
 
   it("stores the drafted criteria cleaned, charges nothing, and can't be committed", async () => {
     const service = new GoldenSynthesisService(db, orgId);
     const job = await service.createJob(draftInput, ctx);
 
-    const synced = await service.syncJob(job._id);
+    const synced = (await service.recordResult(job._id, {
+      draftCriteria: ["- Compares three vendors", "Cites a source for every price", "cites a source for every price"],
+    }))!;
     expect(synced.status).toBe("ready_for_review");
     expect(synced.draftCriteria).toEqual(["Compares three vendors", "Cites a source for every price"]);
     expect(synced.creditsCharged).toBe(0);

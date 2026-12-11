@@ -54,6 +54,14 @@ export class GoldenSynthesisJobRepository {
     return await this.findById(id);
   }
 
+  /** Updates a job that is still running; a cancelled or finished job is left alone. */
+  async updateWhileRunning(id: ObjectId, patch: Partial<GoldenSynthesisJobDocument>): Promise<void> {
+    await this.col().updateOne(
+      { _id: id, organizationId: this.orgId, status: { $in: ["queued", "parsing", "generating"] } },
+      { $set: { ...patch, updatedAt: new Date() } },
+    );
+  }
+
   /**
    * Moves a job still in progress to ready_for_review, once. False when another sync already did,
    * so a charge made on this transition is made only once.

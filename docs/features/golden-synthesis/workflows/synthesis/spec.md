@@ -16,8 +16,8 @@ A member with `dataset.create` starts a job. `dataset.read` polls it.
 ## Steps
 
 1. Store source documents (document and image modes). Scan pasted text, including a criteria description, for PII; block it if the org requires a clean scan.
-2. Create a `goldenSynthesisJobs` row and submit the Execution Plane request.
-3. Sync draft samples and progress onto the job. The Control Plane maps the Execution Plane's `expected_output` into the typed dataset sample's `expected` value, preserves available source and context fields, and records provenance in `metadata.synthesis`. Older saved drafts are normalized on read.
+2. Create a `goldenSynthesisJobs` row and queue a `golden_synthesis` worker job.
+3. The worker records progress and draft samples on the job. It maps each draft's expected output into the typed dataset sample's `expected` value, preserves available source and context fields, and records provenance in `metadata.synthesis`. Older saved drafts are normalized on read.
 4. Commit writes a golden dataset version and charges credits. Cancel stops the backend job.
 5. For `draft_criteria`, sync stores `draftCriteria` and the job ends at `ready_for_review`. The editor shows the list; the dataset saves it through the dataset `PUT`. Commit rejects these jobs, and they are left out of the drafts list.
 
@@ -45,5 +45,5 @@ A member with `dataset.create` starts a job. `dataset.read` polls it.
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Job and document types |
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job persistence |
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source file metadata |
-| `apps/control-plane/src/lib/modules/synthesis-backend-client/` | Execution Plane client. Stays a platform module |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-runner.ts` | Runs each synthesis mode in the worker |
 | `apps/control-plane/src/components/datasets/intake/` | Intake UI. Stays under `apps/control-plane/src/components/` |

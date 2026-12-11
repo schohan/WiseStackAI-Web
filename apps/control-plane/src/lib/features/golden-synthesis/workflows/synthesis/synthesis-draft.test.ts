@@ -27,7 +27,7 @@ describe("synthesis draft rows", () => {
   it("produces saveable cases directly from new execution results", () => {
     const row = mapSynthesisDraft({
       input: "Question?",
-      expected_output: "Answer",
+      expectedOutput: "Answer",
     }, "job:2", { runner: "live" });
 
     expect(GoldenDatasetService.parseSamples([row], "json")).toEqual([row]);
@@ -37,12 +37,12 @@ describe("synthesis draft rows", () => {
   it("saves document Q&A drafts as rag cases with the answer chunks as gold passages", () => {
     const row = mapSynthesisDraft({
       input: "How long do refunds take?",
-      expected_output: "14 days.",
+      expectedOutput: "14 days.",
       context: ["Shipping is free.", "Refunds take 14 days.", "Support is 24/7."],
-      source_file: "faq.md",
-      question_type: "lookup",
+      sourceFile: "faq.md",
+      questionType: "lookup",
       answerable: true,
-      answer_chunks: [1],
+      answerChunks: [1],
     }, "job:3", { runner: "live" });
 
     expect(row.kind).toBe("rag");
@@ -56,12 +56,12 @@ describe("synthesis draft rows", () => {
   it("keeps unanswerable cases without gold passages", () => {
     const row = mapSynthesisDraft({
       input: "What is the CEO's salary?",
-      expected_output: "The provided context does not contain the answer.",
+      expectedOutput: "The provided context does not contain the answer.",
       context: ["Shipping is free.", "Support is 24/7."],
-      source_file: undefined,
-      question_type: "unanswerable",
+      sourceFile: undefined,
+      questionType: "unanswerable",
       answerable: false,
-      answer_chunks: [],
+      answerChunks: [],
     }, "job:4", {});
 
     expect(row.kind).toBe("rag");

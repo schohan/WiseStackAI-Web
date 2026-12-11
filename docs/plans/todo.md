@@ -94,10 +94,34 @@ Status: built 2026-12-11. Not committed.
 
 ## Phase 3: Golden synthesis
 
-- [ ] Port the synthesis mock and live runners and `qa_cases.py`.
-- [ ] Document text extraction: `unpdf` for PDF and `mammoth` for DOCX, run in a `worker_thread` so large files don't block the event loop.
-- [ ] Read uploads from storage directly. The worker doesn't need a download URL.
-- [ ] Port the pytest cases. Runbook 07 updated.
+- [x] Port the synthesis mock and live runners and `qa_cases.py`.
+- [x] Document text extraction: `unpdf` for PDF and `mammoth` for DOCX. (Runs in the worker process, not a `worker_thread`; see review.)
+- [x] Read uploads from storage directly. The worker doesn't need a download URL.
+- [x] Port the pytest cases. Runbook 07 updated.
+
+### Phase 3 review (2026-12-11)
+
+What changed:
+- `golden_synthesis` jobs run in the worker: `synthesis-job.ts` → `synthesis-runner.ts` (all five modes, mock and live), with prompts and parsers in `synthesis-prompts.ts`, document Q&A planning in `qa-cases.ts` and PDF/DOCX text in `document-text.ts`. The queued job holds only ids.
+- `GoldenSynthesisService` queues the job (`maxAttempts` 2), records progress, results, failures and cancels, and fails a job whose worker job is gone (`reconcileWithJob`, also used by the stale-job sweep). `SynthesisBackendClient` is deleted.
+- Admin ops reads and cancels the queued job; the Platform models page reports the synthesis mode from `INFERENCE_MODE`.
+- The process entry is now built by Vite (`vite.runtime.config.ts`), not esbuild, and `pnpm dev:worker` runs under `vite-node`. Reason: worker code now reaches `sample-catalog`, which uses `import.meta.glob`; the esbuild bundle crashed on start. Vite treats a build as production, like the Astro server build, so the e2e workflow sets `INFERENCE_MODE=mock`.
+
+Deviations from the plan:
+- No `worker_thread` for text extraction. `web` and `worker` are separate processes in production, so a slow PDF only holds up the worker's other jobs. Revisit if large uploads become common.
+- `INFERENCE_MODE` replaces `EXEC_SYNTHESIS_MODE`; there is one mode switch for all worker jobs.
+- No per-context checkpoints. A crashed worker reruns the whole job (same choice as Phase 2).
+- `ChatRequest.temperature` was added (criteria 0, cases 0.7, images 0), and `resolveModelRoute` was split out of `createLiveCaller` so synthesis shares Quick Compare's routing.
+- The random draws use a seeded FNV-1a + mulberry32 generator, so drafts differ from Python's for the same seed. Nothing depended on that.
+
+Verified:
+- 1,504 vitest tests pass, including 42 new tests in `test/modules/golden-synthesis` plus a worker test in `case-draft.test.ts` (document text, chunking, prompts and parsers, runner, end-to-end flow with cancel, lost job and a late result after a cancel). Two mutations to the runner were caught.
+- `tsc`: no new errors. `pnpm build` succeeds.
+- Smoke: a separate worker process (vite-node) with a fake OpenAI-compatible server drafted 2 goldens from an uploaded PDF; the model prompt contained the PDF text and commit charged 5 credits. The production-built `main.mjs` ran a mock job as `ROLE=worker`, served `/api/readyz` as `ROLE=web`, and both exited 0 on SIGTERM.
+
+Not verified: a live run against a real provider, and the synthesis pages in a browser.
+
+Left for Phase 5: the `SynthesisStatus` import from cross-service-contracts in `golden-synthesis.schema.ts`, `pages/api/admin/ops/execution-plane/synthesis/[jobId].ts`, the `EXEC_SYNTHESIS_MODE` line in `deploy/vps/env/execution.env.example`, and the Python synthesis code.
 
 ## Phase 4: Benchmarks and drift
 
