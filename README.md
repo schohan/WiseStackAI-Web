@@ -40,7 +40,7 @@ The control plane's env files live in `apps/control-plane/`; the execution plane
 - Development uses `apps/control-plane/.env` with `pnpm initdb`.
 - Staging uses `apps/control-plane/.env.staging` with `pnpm initdb:staging`.
 - Production uses `apps/control-plane/.env.production` with `pnpm initdb:prod`.
-- End-to-end tests use `apps/control-plane/.env.e2e` with `pnpm initdb:e2e`.
+- End-to-end tests use `apps/control-plane/.env.e2e` with `pnpm initdb:e2e`. It is git-ignored: copy `apps/control-plane/.env.e2e.example` to create it.
 
 ```bash
 DATABASE_URL='mongodb://localhost:27017/wisestackai'

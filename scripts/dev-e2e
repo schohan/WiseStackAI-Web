@@ -15,7 +15,7 @@ cd "$REPO_ROOT"
 
 ENV_FILE="apps/control-plane/.env.e2e"
 if [ ! -f "$ENV_FILE" ]; then
-  echo "[dev-e2e] No $ENV_FILE found." >&2
+  echo "[dev-e2e] No $ENV_FILE found. Copy $ENV_FILE.example to it and fill it in." >&2
   exit 1
 fi
 

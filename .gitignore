@@ -21,6 +21,8 @@ pnpm-debug.log*
 .env.production
 .env.local-llm
 .env.*
+# Templates with placeholder values stay tracked.
+!.env*.example
 
 # macOS-specific files
 .DS_Store
