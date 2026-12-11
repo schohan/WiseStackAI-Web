@@ -11,7 +11,6 @@ import { ProjectRepository } from "../../modules/projects/project.repository";
 import { BillingRepository } from "../billing/workflows/accounts/billing.repository";
 import { BillingService } from "../billing/workflows/accounts/billing.service";
 import { estimateQuickCompareCredits } from "../billing/workflows/accounts/credit-costs";
-import { BenchmarkBackendClient } from "../../modules/benchmark-backend-client/benchmark-backend.client";
 import { BenchmarkRepository } from "../benchmarks/workflows/runs/benchmark.repository";
 import { BenchmarkService } from "../benchmarks/workflows/runs/benchmark.service";
 import {
@@ -360,12 +359,7 @@ export class ExampleShowcaseService {
   private repo: ExampleShowcaseRepository;
   private audit: AuditLogRepository;
 
-  constructor(
-    private db: Db,
-    private deps?: {
-      benchmarkBackend?: BenchmarkBackendClient;
-    },
-  ) {
+  constructor(private db: Db) {
     this.repo = new ExampleShowcaseRepository(db);
     this.audit = new AuditLogRepository(db);
   }
@@ -515,9 +509,7 @@ export class ExampleShowcaseService {
         };
       }
       if (!(await isBenchmarksEnabled(this.db, input.orgId))) throw new ExampleNotReadyError();
-      const benchmarks = new BenchmarkService(this.db, input.orgId, {
-        backendClient: this.deps?.benchmarkBackend,
-      });
+      const benchmarks = new BenchmarkService(this.db, input.orgId);
       const modelIds = await this.availableStagedModels(setup?.modelIds ?? []);
       const draft = await benchmarks.createBenchmark({
         draft: true, teamId: input.teamId, projectId: input.projectId.toString(),
@@ -842,10 +834,8 @@ export class ExampleShowcaseService {
     if (doc.status === "failed") return doc;
     try {
       if (doc.kind === "benchmark") {
-        const service = new BenchmarkService(this.db, doc.organizationId, {
-          backendClient: this.deps?.benchmarkBackend,
-        });
-        const benchmark = await service.syncFromBackend(new ObjectId(doc.sourceRunId));
+        const service = new BenchmarkService(this.db, doc.organizationId);
+        const benchmark = await service.reconcileWithJob(new ObjectId(doc.sourceRunId));
         if (!benchmark) return doc;
         return this.applyRunStatus(doc, benchmark.status, benchmark.errorMessage, async () =>
           this.benchmarkSnapshot(doc, benchmark),
@@ -1087,9 +1077,7 @@ export class ExampleShowcaseService {
     actor: ExampleActor;
     startRun?: boolean;
   }): Promise<{ definitionId: string; runId: string }> {
-    const benchmarks = new BenchmarkService(this.db, input.orgId, {
-      backendClient: this.deps?.benchmarkBackend,
-    });
+    const benchmarks = new BenchmarkService(this.db, input.orgId);
     const config = {
       metrics: input.metrics,
       runsPerSample: 1,

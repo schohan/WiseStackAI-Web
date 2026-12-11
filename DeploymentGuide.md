@@ -96,7 +96,7 @@ The build context contains the Python service and its lockfile. Use a private co
 - `DATABASE_URL` is the same MongoDB connection string used for migrations and seeds.
 - `BETTER_AUTH_URL` is the public HTTPS origin, such as `https://app.example.com`. Set `BETTER_AUTH_SECRET` to a stable secret generated with `openssl rand -hex 32`.
 - `EXECUTION_PLANE_URL` is the private Python service URL reachable from Node. Use `http://127.0.0.1:8001` for Node on the Docker host with the loopback mapping above. Use the service's private address for a remote host. If `BENCHMARK_BACKEND_URL` is already set, update it too or remove it because it takes precedence.
-- `INTERNAL_SERVICE_TOKEN` must match the Python service's `EXEC_INTERNAL_SERVICE_TOKEN`. Leave `MOCK_DEFAULT_SCENARIO` unset for live jobs.
+- `INTERNAL_SERVICE_TOKEN` must match the Python service's `EXEC_INTERNAL_SERVICE_TOKEN`.
 
 Store those settings as `KEY=value` assignments in a restricted runtime file such as `~/wisestack/production/config/control.env` (mode 600) or inject them from your deployment platform. The superadmin credentials belong in the bootstrap environment.
 
@@ -109,7 +109,7 @@ Store those settings as `KEY=value` assignments in a restricted runtime file suc
 
 - `ROLE` picks what a process runs: `web` (pages and API, the default), `worker` (background jobs) or `all` (both in one process). Run one or more `web` processes and one or more `worker` processes from the same build and settings; any number of each can share one database.
 - `WORKER_CONCURRENCY` is how many jobs one worker process runs at once. Default 4.
-- Quick Compare, Quick Prompt and golden synthesis run in the worker. `INFERENCE_MODE` is `live` (call providers; the default in production) or `mock` (sample output, no calls; the default elsewhere). A built release always counts as production, like the Astro server build; set `INFERENCE_MODE=mock` to run one without calling providers. Live calls use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. `OPENROUTER_TIMEOUT_MS` (default 60000) bounds one call and `OPENROUTER_CHAT_URL` overrides the endpoint.
+- Quick Compare, Quick Prompt, golden synthesis, benchmarks and drift re-checks run in the worker. In mock mode benchmarks still run the real scoring, against a deterministic mock model. `INFERENCE_MODE` is `live` (call providers; the default in production) or `mock` (sample output, no calls; the default elsewhere). A built release always counts as production, like the Astro server build; set `INFERENCE_MODE=mock` to run one without calling providers. Live calls use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. `OPENROUTER_TIMEOUT_MS` (default 60000) bounds one call and `OPENROUTER_CHAT_URL` overrides the endpoint.
 - `LLM_OVERRIDE_URL` (development only, refused in production) sends every model call to one local OpenAI-compatible server, for example Ollama, and turns live mode on. `LLM_OVERRIDE_TIMEOUT_MS` defaults to 600000.
 
 Local file storage and stdout logging can use their defaults. For persistent dataset uploads, point `FILE_STORAGE_LOCAL_PATH` at a durable directory writable by the Node service user. Its default is `./data/uploads` relative to the working directory.

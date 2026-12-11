@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withRequestContext } from "../../request-context";
 import { logger } from "../../shared/logger";
-import { BenchmarkBackendClient } from "../benchmark-backend-client/benchmark-backend.client";
 import { ExecutionPlaneAdminClient } from "../admin/execution-plane-admin.client";
 import {
   EXECUTION_PLANE_REQUEST_ID_HEADER,
@@ -107,27 +106,12 @@ describe("execution plane clients send the active request id", () => {
     vi.restoreAllMocks();
   });
 
-  it("puts the browser request id on benchmark and admin calls", async () => {
+  it("puts the browser request id on admin calls", async () => {
     vi.spyOn(logger, "info").mockImplementation(() => undefined as never);
-    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-      if (String(url).endsWith("/status")) {
-        return new Response(
-          JSON.stringify({
-            job_id: "job-1",
-            status: "running",
-            progress: 0.5,
-            message: "evaluating",
-            started_at: "2026-10-22T17:05:17.086040+00:00",
-          }),
-          { status: 200 },
-        );
-      }
-      return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
-    });
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ status: "ok" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     await withRequestContext(async () => {
-      await new BenchmarkBackendClient("http://plane.test", "token").getStatus("job-1");
       await new ExecutionPlaneAdminClient("http://plane.test", "token").exchange(
         "POST",
         "/evals/run",
@@ -138,8 +122,8 @@ describe("execution plane clients send the active request id", () => {
     const sent = fetchMock.mock.calls.map((call) =>
       new Headers(call[1]?.headers).get(EXECUTION_PLANE_REQUEST_ID_HEADER),
     );
-    expect(sent).toEqual(["trace-from-browser", "trace-from-browser"]);
-    const submit = fetchMock.mock.calls[1];
+    expect(sent).toEqual(["trace-from-browser"]);
+    const submit = fetchMock.mock.calls[0];
     expect(submit?.[0]).toBe("http://plane.test/evals/run");
     expect(submit?.[1]?.body).toBe(JSON.stringify({ run_id: "run-9" }));
   });

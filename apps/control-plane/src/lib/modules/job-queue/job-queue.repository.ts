@@ -60,6 +60,11 @@ export class JobQueueRepository {
     return this.jobs.findOne({ _id: id });
   }
 
+  /** The most recently queued job of a type matching `filter` (for example a payload field), active or finished. */
+  async latest(type: string, filter: Record<string, unknown> = {}): Promise<JobDocument | null> {
+    return this.jobs.find({ type, ...filter }).sort({ createdAt: -1, _id: -1 }).limit(1).next();
+  }
+
   async getActiveByKey(activeKey: string): Promise<JobDocument | null> {
     return this.jobs.findOne({ activeKey });
   }

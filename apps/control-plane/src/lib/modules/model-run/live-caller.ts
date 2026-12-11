@@ -4,10 +4,10 @@ import {
   type ResolvedInferenceCredentials,
 } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 import { chatCompletion, mimeFromImageUrl, type FetchLike } from "../inference/chat-completion";
-import { llmRouter, type LlmRoute } from "../inference/llm-routing";
+import { llmRouter, type LlmRoute, type RouteKind } from "../inference/llm-routing";
 import type { ModelCaller } from "./model-run";
 
-type CredentialCache = Map<string, Promise<ResolvedInferenceCredentials | null>>;
+export type CredentialCache = Map<string, Promise<ResolvedInferenceCredentials | null>>;
 
 /**
  * Where to send a call to one model, with its provider connection's key. Credentials are
@@ -17,6 +17,7 @@ export async function resolveModelRoute(
   db: Db,
   model: { inferenceId: string; providerSlug: string; hostingOnly?: string[] },
   cache: CredentialCache = new Map(),
+  kind: RouteKind = "chat",
 ): Promise<LlmRoute> {
   let resolved = cache.get(model.providerSlug);
   if (!resolved) {
@@ -31,7 +32,7 @@ export async function resolveModelRoute(
     ...(creds?.apiKey ? { apiKey: creds.apiKey } : {}),
     ...(creds?.apiBaseUrl ? { apiBaseUrl: creds.apiBaseUrl } : {}),
     ...(model.hostingOnly ? { hostingOnly: model.hostingOnly } : {}),
-  });
+  }, kind);
 }
 
 /**

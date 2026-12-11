@@ -125,10 +125,66 @@ Left for Phase 5: the `SynthesisStatus` import from cross-service-contracts in `
 
 ## Phase 4: Benchmarks and drift
 
-- [ ] Port `benchmark_runtime`, `benchmark_engine`, `dataset_normalizer`, `field_scoring`, `retrieval_scoring`, `judge_metrics`, `metrics`, `model_ranking`, `result_aggregator`, `trace_recorder` and `prompt_render`. Reuse `prompt-template-render.ts` if it already covers the same thing.
-- [ ] Port `inference_client.py`, `llm_routing.py` and `openrouter_chat.py` as one provider module shared by all three job types.
-- [ ] Benchmark and drift services enqueue jobs. Remove the callback status, trace and result routes under `pages/api/internal/benchmarks/[runId]/`.
-- [ ] Port the pytest cases for scoring and the runtime. Runbooks 08 and 13 updated.
+- [x] Port `benchmark_runtime`, `benchmark_engine`, `dataset_normalizer`, `field_scoring`, `retrieval_scoring`, `judge_metrics`, `metrics`, `model_ranking`, `result_aggregator`, `trace_recorder` and `prompt_render`. Reuse `prompt-template-render.ts` if it already covers the same thing.
+- [x] Port `inference_client.py`, `llm_routing.py` and `openrouter_chat.py` as one provider module shared by all three job types.
+- [x] Benchmark and drift services enqueue jobs. Remove the callback status, trace and result routes under `pages/api/internal/benchmarks/[runId]/`.
+- [x] Port the pytest cases for scoring and the runtime. Runbooks 08 and 13 updated.
+
+### Phase 4 build plan (2026-12-11)
+
+**Facts checked**
+- Benchmarks reach Python in one place: `runBenchmark` builds `EvalSubmitPayload` (provider keys included) and calls `BenchmarkBackendClient.submitRun`. Results come back two ways: the status, trace and result callbacks, and `syncFromBackend` polling (page loads, cancel, ops, the stale-job sweep, examples, drift).
+- Drift doesn't call Python itself. The scanner and the functional re-check call `runBenchmark` and then `syncFromBackend`, so they move with benchmarks.
+- Already in TypeScript from Phases 2–3: `chatCompletion` (OpenRouter, OpenAI-compatible and Anthropic, with usage and cost), `llmRouter` with `LLM_OVERRIDE_URL`, and `resolveModelRoute`, which resolves credentials the same way `credentialsByCatalogProviderId` does (by provider slug). Not there yet: tool calls, multi-turn messages, embeddings, and checking structured output against a schema.
+- Python to port: about 3,500 lines. `benchmark_runtime` 960, `judge_metrics` 448, `dataset_normalizer` 435, `benchmark_engine` 404, `field_scoring` 265, `result_aggregator` 149, `prompt_render` 141, `case_files` 99, `trace_recorder` 68, `retrieval_scoring` 67, `citations` 44, and the benchmark half of `inference_client` (about 400, including the mock model). `metrics.py` is the Prometheus endpoint and isn't needed. `model_ranking` is already in `model-ranking.ts`.
+- Mock today: the Node mock execution plane (dev and e2e) returns made-up results from `MOCK_DEFAULT_SCENARIO`. Python's mock model returns the expected answer, so every model scores 100%.
+
+**Decisions (approved 2026-12-11)**
+1. **The queued job holds only ids** (`{organizationId, benchmarkId, mock}`), as in Phases 2–3. The request keeps everything that should fail fast: state, the personal-data check, prompt slots, the judge, credits and snapshots. The worker rebuilds the run input from the benchmark: dataset version, case files read from storage (no download links), prompt, field schema, criteria, models with pricing and host lists, and credentials through `resolveModelRoute`. No key is stored with the job.
+2. **Benchmarks keep per-unit checkpoints**, unlike Quick Compare and synthesis. A run can be hundreds of paid model calls, and a lost lease would otherwise repeat all of them. Each finished case × model × run is saved to `benchmarkUnitCheckpoints` (deleted with the queued job), and a retried job skips those units.
+3. **Mock mode runs the real runtime and scoring** with a deterministic mock model. Its answers vary (Python's `infer` logic: part of the expected text, sometimes a dropped tool call), so models score differently. `MOCK_DEFAULT_SCENARIO` and the scenario runners go away; examples check `INFERENCE_MODE` instead.
+4. **Results go straight to `persistBackendResults` (renamed `persistRunResults`).** The runtime returns the shape that function reads today, so persistence, refunds, recommendations and cost records stay as they are. Trace events are written directly. `syncFromBackend` becomes `reconcileWithJob`, as for synthesis.
+
+**Build steps**
+- [x] 4a Pure modules, each with its pytest cases ported: dataset normalizer, citations, prompt render (reuse `prompt-template-render.ts` where it matches), field scoring, retrieval scoring, benchmark engine (scores and aggregation), result aggregator.
+- [x] 4b Judge metrics and rubric score, called through the chat module.
+- [x] 4c Provider module: tools and tool calls, multi-turn messages, embeddings and structured-output checks in `chatCompletion`/`llmRouter`. A benchmark model client (live and mock) on top, shared with Quick Compare and synthesis.
+- [x] 4d Runtime: units with concurrency, retries, agent steps with tool fixtures, budgets, retrieval, case files, checkpoints, trace, cancel. Then the `benchmark` job handler.
+- [x] 4e `BenchmarkService`: `runBenchmark` queues the job; add `buildRunInput`, `recordResults`, `recordFailure`, `recordCancelled` and `reconcileWithJob`. Cancel goes through the queue. Update ops, the stale-job sweep, examples and drift callers. Delete `BenchmarkBackendClient`, `build-submit-payload` and the three callback routes under `pages/api/internal/benchmarks/[runId]/`.
+- [x] 4f Checks: full vitest, tsc, build. Smoke: a two-process mock run and a live run against a local fake model, including a judge metric and an agent case. Update runbooks 08 and 13 and the docs.
+
+**Left for Phase 5:** the Node mock execution plane, `contracts/`, the admin execution-plane console, and the Python code.
+
+### Phase 4 review (2026-12-11)
+
+**Built**
+- Runtime under `lib/features/benchmarks/workflows/runtime/`: dataset normalizer, citations, prompt render, field and retrieval scoring, metric ids, engine (scores and aggregation), judge metrics, structured-output check, case files, unit checkpoints, trace recorder, model client (live and mock) and `benchmark-runtime.ts`.
+- Provider module: `chatCompletion` gained multi-turn messages, tools and tool calls, `maxTokens`; `embedTexts` and an `embeddings` route kind in `llmRouter` (the local override picks a model with "embed" in its id). `seededRng` moved to `lib/shared/seeded-rng.ts`.
+- Job: `benchmark_run` (`runs/benchmark-job.ts`), payload `{organizationId, benchmarkId, mock}`. The worker rebuilds the input with `benchmarkRunInput` and resolves credentials per call. Migration 043 adds the checkpoint collection (unique `{jobId, unitKey}`, 14-day TTL) and a `jobQueue` index for the latest run of a benchmark.
+- `BenchmarkService`: `runBenchmark` queues; `reconcileWithJob`, `buildRunInput`, `recordRunProgress`, `recordRunResults`, `recordRunFailure`, `recordRunCancelled`. Cancel stops the job and refunds at once. Ops, the stale-job sweep, examples and drift use `reconcileWithJob`.
+
+**Removed**: `lib/modules/benchmark-backend-client/`, `pages/api/internal/benchmarks/` (status, trace, result), `benchmark-callbacks.ts`, `benchmark-callback-decision.ts`, `syncFromBackend` and the `applyStatus/Trace/ResultCallback` methods. `MOCK_DEFAULT_SCENARIO` is no longer read; examples check `INFERENCE_MODE`.
+
+**Design notes and changes in behaviour**
+- Checkpoints are new compared with Phases 2–3: a job retried after a lost worker skips finished units. They are deleted when the job ends.
+- Mock mode now runs the real scoring against a deterministic mock model (seeded by run, case, model and run index), so mock models score differently and judge metrics work without a provider. RAG cases answer from their reference text.
+- Trace events: model calls are stored as `state_update` (`model_request`/`model_response`) and retries as `error`. Python sent types the trace store rejected (the old 422 on the trace callback).
+- `rankingQuality` matches Python: `field_accuracy` after `rubric_score`, `field:` keys excluded.
+- Result rows stay snake_case (`BenchmarkResultRow`), so `persistRunResults`, recommendations and cost records are unchanged.
+- Concurrency is clamped to 1–8 (default 8); attempts per unit are `maxRetries + 1` (default 3).
+- A second run while one is queued gets 409 `INVALID_STATE` ("This benchmark is already running.") from the job's `activeKey`.
+- A failure while storing results keeps `failureSource: "result_persist"` and refunds; other worker failures use source `worker` (`execution_failed`).
+- Test fixtures that used the legacy `{input, expectedOutput}` sample shape were moved to typed cases. Python rejected that shape too; only the Node mock accepted it.
+
+**Verified**
+- `tsc`: no new errors (the known ones in `auth-state.svelte.ts` and `test/support/execution-plane` remain).
+- Full vitest: 1584 tests pass. New: `test/modules/benchmark-runtime/` (dataset normalizer 8, prompt render 5, scoring 33, judge metrics 17, model client 16, runtime 16, run input 4). Flow and credit tests now run the job through `runQueuedJobs`.
+- `pnpm build` passes.
+- Smoke, mock: built `main.mjs` as `ROLE=worker INFERENCE_MODE=mock`, a second process queued a RAG/text benchmark with a judge (accuracy, faithfulness, answer relevancy) and an agent benchmark (task success, tool accuracy). Both completed with scores that differ by model, traces saved, checkpoints deleted, credits charged once; the worker exited cleanly on SIGTERM.
+- Smoke, live: the same two benchmarks through `LLM_OVERRIDE_URL` to a fake OpenAI-compatible server. The model saw numbered chunks for RAG, the agent made two tool calls with fixture results before answering, judge calls ran at temperature 0, and no provider key was in the job.
+
+**Left for Phase 5:** the Node mock execution plane (still used by e2e), `contracts/`, the admin execution-plane console and `ExecutionPlaneAdminClient`, the `benchmarkBackend` config, the Python code, and `cross-service-contracts`.
+
 
 ## Phase 5: Delete the two-service plumbing
 

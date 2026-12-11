@@ -39,8 +39,11 @@ export interface LlmRoute {
   overridden: boolean;
 }
 
+/** A chat completion, or an `/embeddings` call. */
+export type RouteKind = "chat" | "embeddings";
+
 export interface LlmRouter {
-  route(target: LlmTarget): Promise<LlmRoute>;
+  route(target: LlmTarget, kind?: RouteKind): Promise<LlmRoute>;
 }
 
 /** OpenRouter takes `vendor/model`; direct providers take the id without the vendor prefix. */
@@ -59,6 +62,10 @@ export function chatUrl(adapter: string | undefined, apiBaseUrl: string | undefi
   return adapter === "anthropic" ? `${base}/messages` : `${base}/chat/completions`;
 }
 
+export function embeddingsUrl(apiBaseUrl: string | undefined, chatFallback: string): string {
+  return `${apiRoot(apiBaseUrl?.trim() || chatFallback)}/embeddings`;
+}
+
 function apiRoot(url: string): string {
   let base = url.trim().replace(/\/+$/, "");
   for (const suffix of ["/chat/completions", "/embeddings", "/models"]) {
@@ -72,12 +79,12 @@ function adapterOf(value: string | undefined): ProviderAdapter {
 }
 
 export class CatalogRouter implements LlmRouter {
-  async route(target: LlmTarget): Promise<LlmRoute> {
+  async route(target: LlmTarget, kind: RouteKind = "chat"): Promise<LlmRoute> {
     const adapter = adapterOf(target.adapter);
     const key = target.apiKey || (adapter === "openrouter" ? openRouter.apiKey : undefined);
     const fallback = adapter === "anthropic" ? ANTHROPIC_MESSAGES_URL : openRouter.chatUrl;
     return {
-      url: chatUrl(adapter, target.apiBaseUrl, fallback),
+      url: kind === "embeddings" ? embeddingsUrl(target.apiBaseUrl, openRouter.chatUrl) : chatUrl(adapter, target.apiBaseUrl, fallback),
       model: nativeModelId(target.inferenceId, target.adapter, target.providerSlug),
       apiKey: key ?? "",
       adapter,
@@ -101,7 +108,7 @@ async function listModels(root: string, timeoutMs: number): Promise<string[]> {
  * Every call goes to one OpenAI-compatible server, whatever the catalog model. The model id
  * is picked from what the server serves (`GET /models`): the catalog id when the server has
  * a model by that name (so an alias proxy can map each catalog model), otherwise the first
- * chat model it lists.
+ * chat model it lists, or for embeddings the first model whose id contains "embed".
  */
 export class LocalOverrideRouter implements LlmRouter {
   private readonly root: string;
@@ -115,11 +122,11 @@ export class LocalOverrideRouter implements LlmRouter {
     this.root = apiRoot(baseUrl);
   }
 
-  async route(target: LlmTarget): Promise<LlmRoute> {
+  async route(target: LlmTarget, kind: RouteKind = "chat"): Promise<LlmRoute> {
     const native = nativeModelId(target.inferenceId, target.adapter, target.providerSlug);
     return {
-      url: `${this.root}/chat/completions`,
-      model: pickModel(await this.servedModels(), target.inferenceId, native),
+      url: `${this.root}/${kind === "embeddings" ? "embeddings" : "chat/completions"}`,
+      model: pickModel(await this.servedModels(), target.inferenceId, native, kind),
       apiKey: LOCAL_OVERRIDE_API_KEY,
       adapter: "openai-compatible",
       timeoutMs: this.timeoutMs,
@@ -145,11 +152,13 @@ export class LocalOverrideRouter implements LlmRouter {
   }
 }
 
-function pickModel(served: string[], inferenceId: string, native: string): string {
+function pickModel(served: string[], inferenceId: string, native: string, kind: RouteKind = "chat"): string {
   // The server would not list its models: send the catalog id and let it decide.
   if (served.length === 0) return native;
   for (const wanted of [inferenceId, native]) if (served.includes(wanted)) return wanted;
-  const chat = served.filter((model) => !model.toLowerCase().includes("embed"));
+  const embedders = served.filter((model) => model.toLowerCase().includes("embed"));
+  if (kind === "embeddings") return (embedders.length > 0 ? embedders : served)[0]!;
+  const chat = served.filter((model) => !embedders.includes(model));
   return (chat.length > 0 ? chat : served)[0]!;
 }
 

@@ -19,15 +19,15 @@ Browse the Model Registry, create a Project, then start a prompt-based Quick Com
 2. Follow [local setup](SETUP.md) to configure auth, then initialize your database as described below.
 3. Run `pnpm dev:full` to start the web app on `http://localhost:4321` and the local mock Execution Plane. For Python service setup, see [local development and operations](docs/02-architecture/04-infrastructure.md).
 
-The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It serves the web UI and APIs and owns tenant data, access, billing, and run records. The separate Python Execution Plane executes jobs and maintains its own job store. Shared payload schemas live in [contracts](contracts/README.md).
+The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It serves the web UI and APIs and owns tenant data, access, billing, and run records. A worker process (`ROLE=worker`, or `ROLE=all`) runs the jobs from a MongoDB queue. Shared payload schemas live in [contracts](contracts/README.md).
 
 ## Where code lives
 
 - [Control Plane](apps/control-plane/README.md) serves the UI, product API, and internal callbacks.
-- [Execution Plane](apps/execution-plane/README.md) runs benchmarks, golden synthesis, and Quick Compare jobs.
+- [Execution Plane](apps/execution-plane/README.md) is the old Python service. No job runs there any more; only the admin console still reads it, and it is deleted in Phase 5 of `docs/plans/todo.md`.
 - [Contracts](contracts/README.md) define the HTTP payloads shared by both apps and the [local mock](test/support/execution-plane/README.md). [Playwright](test/e2e/README.md) covers product journeys.
 
-To trace a benchmark, start with the [benchmark API route](apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/runs/index.ts). It calls the [benchmark workflow](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts), which submits through the [HTTP client](apps/control-plane/src/lib/modules/benchmark-backend-client/benchmark-backend.client.ts). The [FastAPI handler](apps/execution-plane/app/api/evals.py) schedules the [benchmark runtime](apps/execution-plane/app/jobs/benchmarks/benchmark_runtime.py). Astro reconciles the run through polling and [internal callbacks](apps/control-plane/src/pages/api/internal/benchmarks/).
+To trace a benchmark, start with the [benchmark API route](apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/runs/index.ts). It calls the [benchmark workflow](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts), which queues a job. A worker runs it with the [job handler](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) and the [benchmark runtime](apps/control-plane/src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts).
 
 ## Initialize a database
 

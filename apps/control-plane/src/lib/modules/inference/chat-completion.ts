@@ -3,6 +3,7 @@
  * OpenAI-compatible server, or Anthropic's Messages API.
  */
 import { providerUsageFromWire, type ProviderUsage, type ProviderUsageWire } from "../../provider-usage";
+import { logger } from "../../shared/logger";
 import type { LlmRoute } from "./llm-routing";
 
 const HTTP_REFERER = "https://wisestackai.com";
@@ -13,17 +14,48 @@ const ANTHROPIC_DEFAULT_MAX_TOKENS = 1024;
 /** OpenAI-style content part: `{type: "text", text}` or `{type: "image_url", image_url: {url}}`. */
 export type ContentPart = Record<string, unknown>;
 
+/** One turn of a conversation, in OpenAI's shape. */
+export interface ChatMessage {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string | ContentPart[];
+  /** A tool message: the call it answers. */
+  toolCallId?: string;
+  /** An assistant message: the tool calls it made, as the provider sent them. */
+  toolCalls?: Array<Record<string, unknown>>;
+}
+
+/** A function the model may call. */
+export interface ChatTool {
+  name: string;
+  description?: string;
+  parameters?: Record<string, unknown>;
+}
+
+export interface ToolCall {
+  name: string;
+  arguments: Record<string, unknown>;
+  /** The provider's id for the call, when it sent one. */
+  id?: string;
+}
+
 export interface ChatRequest {
   route: LlmRoute;
-  prompt: string;
-  /** Sent as the system message. */
+  /** The user message. Ignored when `messages` is set. */
+  prompt?: string;
+  /** Sent as the system message. Ignored when `messages` is set. */
   context?: string;
   /** Sent after the prompt in the user message, for example attached images. */
   attachments?: ContentPart[];
+  /** A whole conversation, instead of `prompt` and `context`. */
+  messages?: ChatMessage[];
+  /** Functions the model may call. OpenAI-compatible routes only. */
+  tools?: ChatTool[];
   /** Ask for these output kinds, for example `["image"]` for an image model. */
   modalities?: string[];
   /** Sampling temperature. The provider's default when unset. */
   temperature?: number;
+  /** Longest reply, in tokens. The provider's default when unset (Anthropic: 1024). */
+  maxTokens?: number;
   signal?: AbortSignal;
 }
 
@@ -31,6 +63,8 @@ export interface ChatResult {
   text: string;
   /** Image URLs (usually data URLs) the model returned. */
   images: string[];
+  /** Tools the model asked to call. Empty when it answered. */
+  toolCalls: ToolCall[];
   latencyMs: number;
   tokenCount: number;
   usage?: ProviderUsage;
@@ -67,10 +101,85 @@ export async function chatCompletion(request: ChatRequest, fetchFn: FetchLike = 
     throw new ChatError("Model id is not an OpenRouter id", undefined, true);
   }
   if (!route.apiKey.trim()) throw new ChatError("API key is not configured for this provider", undefined, true);
+  if (route.adapter === "anthropic" && request.tools?.length) {
+    throw new ChatError("Calling tools needs an OpenAI-compatible provider; this model is called through Anthropic", undefined, true);
+  }
 
-  const { headers, body } = route.adapter === "anthropic" ? anthropicRequest(request) : openAiRequest(request);
+  const messages = await messagesForRoute(conversation(request), route);
+  const { headers, body } = route.adapter === "anthropic" ? anthropicRequest(request, messages) : openAiRequest(request, messages);
+  const { payload, latencyMs, status } = await postJson(route, headers, body, request.signal, fetchFn);
+
+  const text = (route.adapter === "anthropic" ? anthropicText(payload) : openAiText(payload)).trim();
+  const images = imagesFromPayload(payload);
+  const toolCalls = route.adapter === "anthropic" ? [] : toolCallsFromPayload(payload);
+  if (!text && images.length === 0 && toolCalls.length === 0) throw new ChatError(emptyReplyMessage(payload), status);
+  const usage = usageFromPayload(payload);
+  return {
+    text,
+    images,
+    toolCalls,
+    latencyMs,
+    tokenCount: usage?.totalTokens ?? usage?.completionTokens ?? 0,
+    ...(usage ? { usage } : {}),
+  };
+}
+
+export interface EmbeddingResult {
+  /** One vector per input text, in input order. */
+  vectors: number[][];
+  latencyMs: number;
+  tokenCount: number;
+  usage?: ProviderUsage;
+}
+
+/** Every text through an OpenAI-compatible `/embeddings` endpoint in one request. */
+export async function embedTexts(
+  request: { route: LlmRoute; texts: string[]; displayName?: string; signal?: AbortSignal },
+  fetchFn: FetchLike = fetch,
+): Promise<EmbeddingResult> {
+  const { route } = request;
+  const name = request.displayName ?? route.model;
+  if (route.adapter === "anthropic") throw new ChatError(`${name} has no embeddings API`, undefined, true);
+  if (!route.apiKey.trim()) throw new ChatError("API key is not configured for this provider", undefined, true);
+  const { payload, latencyMs } = await postJson(
+    route,
+    openAiHeaders(route),
+    { model: route.model, input: request.texts },
+    request.signal,
+    fetchFn,
+  );
+  const rows = record(payload)?.data;
+  const vectors = Array.isArray(rows)
+    ? [...rows]
+        .sort((a, b) => Number(record(a)?.index ?? 0) - Number(record(b)?.index ?? 0))
+        .map((row) => record(row)?.embedding)
+    : null;
+  if (!vectors || !vectors.every((vector) => Array.isArray(vector) && vector.every((value) => typeof value === "number"))) {
+    throw new ChatError(`${name} returned no embeddings. Is it an embedding model?`, undefined, true);
+  }
+  if (vectors.length !== request.texts.length || vectors.some((vector) => (vector as number[]).length === 0)) {
+    throw new ChatError("Provider returned the wrong number of embeddings", undefined, true);
+  }
+  const usage = usageFromPayload(payload);
+  return {
+    vectors: vectors as number[][],
+    latencyMs,
+    tokenCount: usage?.totalTokens ?? usage?.promptTokens ?? 0,
+    ...(usage ? { usage } : {}),
+  };
+}
+
+async function postJson(
+  route: LlmRoute,
+  headers: Record<string, string>,
+  body: unknown,
+  callerSignal: AbortSignal | undefined,
+  fetchFn: FetchLike,
+): Promise<{ payload: unknown; latencyMs: number; status: number }> {
+  // Cancelled while the request was being built: don't send it.
+  if (callerSignal?.aborted) throw callerSignal.reason;
   const timeout = AbortSignal.timeout(route.timeoutMs);
-  const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
+  const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
   const started = performance.now();
 
   let response: Response;
@@ -79,7 +188,7 @@ export async function chatCompletion(request: ChatRequest, fetchFn: FetchLike = 
     response = await fetchFn(route.url, { method: "POST", headers, body: JSON.stringify(body), signal });
     raw = await response.text();
   } catch (error) {
-    if (request.signal?.aborted) throw request.signal.reason ?? error;
+    if (callerSignal?.aborted) throw callerSignal.reason ?? error;
     if (timeout.aborted) {
       // A local server that ran out of time will run out again; a cloud provider may not.
       throw new ChatError(
@@ -97,34 +206,81 @@ export async function chatCompletion(request: ChatRequest, fetchFn: FetchLike = 
   if (response.status >= 400) {
     throw new ChatError(errorMessageFromBody(raw, response.status), response.status);
   }
-  let payload: unknown;
   try {
-    payload = raw ? JSON.parse(raw) : {};
+    return { payload: raw ? JSON.parse(raw) : {}, latencyMs, status: response.status };
   } catch {
     throw new ChatError("Provider returned invalid JSON", response.status);
   }
-
-  const text = (route.adapter === "anthropic" ? anthropicText(payload) : openAiText(payload)).trim();
-  const images = imagesFromPayload(payload);
-  if (!text && images.length === 0) throw new ChatError(emptyReplyMessage(payload), response.status);
-  const usage = usageFromPayload(payload);
-  return {
-    text,
-    images,
-    latencyMs,
-    tokenCount: usage?.totalTokens ?? usage?.completionTokens ?? 0,
-    ...(usage ? { usage } : {}),
-  };
 }
 
-function openAiRequest(request: ChatRequest) {
-  const { route } = request;
-  const messages: Array<{ role: string; content: unknown }> = [];
+/** The request as messages: either the caller's conversation, or the context and prompt. */
+function conversation(request: ChatRequest): ChatMessage[] {
+  if (request.messages) return request.messages;
+  const messages: ChatMessage[] = [];
   const context = request.context?.trim();
   if (context) messages.push({ role: "system", content: context });
   messages.push({ role: "user", content: userContent(request) });
+  return messages;
+}
+
+/**
+ * A local override server (Ollama, vLLM) takes only text and image parts, so attached documents
+ * are sent as their extracted text.
+ */
+async function messagesForRoute(messages: ChatMessage[], route: LlmRoute): Promise<ChatMessage[]> {
+  if (!route.overridden) return messages;
+  return Promise.all(
+    messages.map(async (message) =>
+      Array.isArray(message.content)
+        ? { ...message, content: await Promise.all(message.content.map((part) => (part.type === "file" ? fileAsText(part) : part))) }
+        : message,
+    ),
+  );
+}
+
+async function fileAsText(part: ContentPart): Promise<ContentPart> {
+  const file = record(part.file) ?? {};
+  const name = typeof file.filename === "string" && file.filename ? file.filename : "attachment";
+  const match = typeof file.file_data === "string" ? DATA_URL.exec(file.file_data) : null;
+  let text = "";
+  if (match) {
+    try {
+      // Loaded only here: the PDF and DOCX parsers are needed for this path alone.
+      const { extractDocumentText } = await import("../../features/golden-synthesis/workflows/synthesis/document-text");
+      text = await extractDocumentText(Buffer.from(match[2], "base64"), match[1], name);
+    } catch (error) {
+      logger.warn({ file: name, err: error }, "llm override file unreadable");
+    }
+  }
+  return { type: "text", text: `[Attached file: ${name}]\n${text || "(no text could be extracted from this file)"}` };
+}
+
+function openAiHeaders(route: LlmRoute): Record<string, string> {
+  return {
+    authorization: `Bearer ${route.apiKey}`,
+    "content-type": "application/json",
+    "http-referer": HTTP_REFERER,
+    "x-title": APP_TITLE,
+  };
+}
+
+function openAiRequest(request: ChatRequest, conversation: ChatMessage[]) {
+  const { route } = request;
+  const messages = conversation.map((message) => ({
+    role: message.role,
+    content: message.content,
+    ...(message.toolCallId ? { tool_call_id: message.toolCallId } : {}),
+    ...(message.toolCalls?.length ? { tool_calls: message.toolCalls } : {}),
+  }));
   const body: Record<string, unknown> = { model: route.model, messages, usage: { include: true } };
+  if (request.tools?.length) {
+    body.tools = request.tools.map((tool) => ({
+      type: "function",
+      function: { name: tool.name, description: tool.description ?? "", parameters: tool.parameters ?? { type: "object" } },
+    }));
+  }
   if (request.temperature !== undefined) body.temperature = request.temperature;
+  if (request.maxTokens !== undefined) body.max_tokens = request.maxTokens;
   if (request.modalities?.length && !route.overridden) body.modalities = request.modalities;
   if (route.adapter === "openrouter" && route.hostingOnly?.length) {
     // Only the org's allowed hosts, never a fallback to another.
@@ -132,26 +288,30 @@ function openAiRequest(request: ChatRequest) {
   }
   // Local reasoning models can spend the whole reply thinking on a CPU-bound server.
   if (route.overridden) body.reasoning_effort = "none";
-  return {
-    headers: {
-      authorization: `Bearer ${route.apiKey}`,
-      "content-type": "application/json",
-      "http-referer": HTTP_REFERER,
-      "x-title": APP_TITLE,
-    },
-    body,
-  };
+  return { headers: openAiHeaders(route), body };
 }
 
-function anthropicRequest(request: ChatRequest) {
+function textOf(content: string | ContentPart[]): string {
+  if (typeof content === "string") return content;
+  return content.flatMap((part) => (part.type === "text" && typeof part.text === "string" ? [part.text] : [])).join("\n");
+}
+
+/** Anthropic's Messages API: system prompt as a field, images and PDFs as base64 blocks. */
+function anthropicRequest(request: ChatRequest, conversation: ChatMessage[]) {
+  const system = conversation
+    .filter((message) => message.role === "system")
+    .map((message) => textOf(message.content))
+    .join("\n\n")
+    .trim();
   const body: Record<string, unknown> = {
     model: request.route.model,
-    max_tokens: ANTHROPIC_DEFAULT_MAX_TOKENS,
-    messages: [{ role: "user", content: anthropicContent(userContent(request)) }],
+    max_tokens: request.maxTokens ?? ANTHROPIC_DEFAULT_MAX_TOKENS,
+    messages: conversation
+      .filter((message) => message.role === "user" || message.role === "assistant")
+      .map((message) => ({ role: message.role, content: anthropicContent(message.content) })),
     ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
   };
-  const context = request.context?.trim();
-  if (context) body.system = context;
+  if (system) body.system = system;
   return {
     headers: {
       "x-api-key": request.route.apiKey,
@@ -163,9 +323,31 @@ function anthropicRequest(request: ChatRequest) {
 }
 
 function userContent(request: ChatRequest): string | ContentPart[] {
-  return request.attachments?.length
-    ? [{ type: "text", text: request.prompt }, ...request.attachments]
-    : request.prompt;
+  const prompt = request.prompt ?? "";
+  return request.attachments?.length ? [{ type: "text", text: prompt }, ...request.attachments] : prompt;
+}
+
+/** The tool calls in an OpenAI-style reply. A malformed call fails the reply: retrying won't fix it. */
+export function toolCallsFromPayload(payload: unknown): ToolCall[] {
+  const raw = record(firstChoice(payload)?.message)?.tool_calls;
+  if (!Array.isArray(raw)) return [];
+  return raw.map((call) => {
+    const fn = record(record(call)?.function);
+    const name = fn?.name;
+    if (typeof name !== "string" || !name.trim() || typeof fn?.arguments !== "string") {
+      throw new ChatError("Provider returned an invalid tool call", undefined, true);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(fn.arguments);
+    } catch {
+      throw new ChatError("Provider returned invalid tool arguments", undefined, true);
+    }
+    const args = record(parsed);
+    if (!args) throw new ChatError("Provider tool arguments must be an object", undefined, true);
+    const id = record(call)?.id;
+    return { name, arguments: args, ...(typeof id === "string" && id ? { id } : {}) };
+  });
 }
 
 const DATA_URL = /^data:([^;,]+);base64,(.*)$/s;

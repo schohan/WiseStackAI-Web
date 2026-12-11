@@ -9,7 +9,7 @@ import {
 } from "../../../../../../lib/middleware";
 import { BillingRepository } from "../../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { InsufficientCreditsError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
-import { BenchmarkBackendError } from "../../../../../../lib/modules/benchmark-backend-client";
+import { JobConflictError } from "../../../../../../lib/modules/job-queue/job-queue.schema";
 import { toCustomerBenchmark } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
 import { BenchmarkService } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.service";
 import { benchmarkTrace } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-trace";
@@ -115,23 +115,12 @@ export async function POST({
         409,
       );
     }
-    if (err instanceof InsufficientCreditsError || err instanceof BenchmarkBackendError) {
-      if (err instanceof InsufficientCreditsError) {
-        trace.warn(
-          { balance: err.balance, required: err.required },
-          "insufficient credits",
-        );
-      } else {
-        trace.error(
-          {
-            err: err.message,
-            backendStatus: err.statusCode,
-            code: err.code,
-            issues: err.details,
-          },
-          "benchmark backend error",
-        );
-      }
+    if (err instanceof JobConflictError) {
+      trace.warn({ err: err.message }, "benchmark already queued");
+      return jsonResponse({ error: "This benchmark is already running.", code: "INVALID_STATE" }, 409);
+    }
+    if (err instanceof InsufficientCreditsError) {
+      trace.warn({ balance: err.balance, required: err.required }, "insufficient credits");
       const clientError = benchmarkRunClientError(err);
       return jsonResponse(clientError.body, clientError.status);
     }

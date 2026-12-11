@@ -67,7 +67,7 @@ if [ "$(env_value control.env INTERNAL_SERVICE_TOKEN)" = "$(env_value execution.
 else
   fail "INTERNAL_SERVICE_TOKEN (control.env) and EXEC_INTERNAL_SERVICE_TOKEN (execution.env) differ"
 fi
-[ -z "$(env_value control.env MOCK_DEFAULT_SCENARIO)" ] && pass "MOCK_DEFAULT_SCENARIO unset" || fail "Unset MOCK_DEFAULT_SCENARIO in control.env"
+[ "$(env_value control.env INFERENCE_MODE)" != "mock" ] && pass "INFERENCE_MODE is not mock" || fail "control.env sets INFERENCE_MODE=mock; jobs would call no provider"
 for key in BETTER_AUTH_URL EXECUTION_PLANE_URL BENCHMARK_BACKEND_URL; do
   [ -z "$(env_value control.env "$key")" ] || warn "control.env sets $key; compose.yaml sets the right value, remove it"
 done

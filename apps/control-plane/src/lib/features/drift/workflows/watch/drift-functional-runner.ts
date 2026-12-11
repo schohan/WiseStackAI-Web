@@ -6,12 +6,12 @@ import {
 	resolveMaxChallengers,
 } from "../../../benchmarks/workflows/runs/benchmark-governance.schema";
 import {
+	BenchmarkNotFoundError,
 	BENCHMARKS_COLLECTION,
 	type BenchmarkDocument,
 	type BenchmarkSummary,
 } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import { BenchmarkRepository } from "../../../benchmarks/workflows/runs/benchmark.repository";
-import { BenchmarkBackendError } from "../../../../modules/benchmark-backend-client";
 import { GoldenDatasetRepository } from "../../../golden-datasets/workflows/datasets/golden-dataset.repository";
 import { WorkloadProfileRepository } from "../../../finops/workflows/portfolio/workload-profile.repository";
 import {
@@ -84,10 +84,12 @@ async function defaultExecute(
 		benchmarkId = created._id.toString();
 	}
 
-	let latest = await service.syncFromBackend(new ObjectId(benchmarkId), ctx);
+	// A worker runs the benchmark. A short run is often done within the wait; a longer one is
+	// picked up again on the next check through the watch's functionalRunId.
+	let latest = await service.reconcileWithJob(new ObjectId(benchmarkId));
 	for (let attempt = 0; attempt < 20 && latest && !TERMINAL.has(latest.status); attempt += 1) {
 		await new Promise((resolve) => setTimeout(resolve, 200));
-		latest = await service.syncFromBackend(new ObjectId(benchmarkId), ctx);
+		latest = await service.reconcileWithJob(new ObjectId(benchmarkId));
 	}
 	const runCosts = await sumRunCosts(db, organizationId, new ObjectId(benchmarkId));
 	return {
@@ -358,7 +360,8 @@ async function executeWatch(
 	try {
 		return await execute(db, organizationId, input);
 	} catch (err) {
-		if (err instanceof BenchmarkBackendError && err.statusCode === 404) {
+		// The run was deleted while the watch still pointed at it.
+		if (err instanceof BenchmarkNotFoundError) {
 			await clearFunctionalRun(db, organizationId, watch._id);
 			return null;
 		}

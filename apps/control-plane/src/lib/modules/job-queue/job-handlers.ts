@@ -3,18 +3,20 @@ import { quickCompareJobHandler } from "../../features/quick-compare/workflows/q
 import { QUICK_COMPARE_JOB } from "../../features/quick-compare/workflows/quick-compare/quick-compare-job.schema";
 import { goldenSynthesisJobHandler } from "../../features/golden-synthesis/workflows/synthesis/synthesis-job";
 import { GOLDEN_SYNTHESIS_JOB } from "../../features/golden-synthesis/workflows/synthesis/synthesis-job.schema";
+import { benchmarkRunJobHandler } from "../../features/benchmarks/workflows/runs/benchmark-job";
+import { BENCHMARK_RUN_JOB } from "../../features/benchmarks/workflows/runs/benchmark-job.schema";
 import { quickPromptJobHandler } from "../quick-prompt/quick-prompt-job";
 import { QUICK_PROMPT_JOB } from "../quick-prompt/quick-prompt-job.schema";
 import type { JobHandler } from "./job-worker";
 
 /**
- * Every job type a worker can run, keyed by `JobDocument.type`. Benchmark runs register
- * here as they move off the execution plane.
+ * Every job type a worker can run, keyed by `JobDocument.type`.
  */
 export function createJobHandlers(db: Db): Map<string, JobHandler> {
   return new Map<string, JobHandler>([
     [QUICK_COMPARE_JOB, quickCompareJobHandler(db)],
     [QUICK_PROMPT_JOB, quickPromptJobHandler(db)],
     [GOLDEN_SYNTHESIS_JOB, goldenSynthesisJobHandler(db)],
+    [BENCHMARK_RUN_JOB, benchmarkRunJobHandler(db)],
   ]);
 }

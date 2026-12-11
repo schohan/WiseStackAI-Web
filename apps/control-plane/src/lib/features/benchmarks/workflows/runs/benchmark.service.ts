@@ -1,6 +1,6 @@
 import { assertModelsMeetOrgAccess, hostPricesFor, hostRoutingFor, modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
 import { CaseFileService } from "../../../golden-datasets/workflows/case-files/case-files";
-import { caseFileIds, caseFileRunProblem, samplesWithFileLinks } from "./case-file-run";
+import { caseFileIds, caseFileRunProblem } from "./case-file-run";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
@@ -41,14 +41,13 @@ import type {
   Recommendation,
   RecommendationTier,
 } from "../../../../modules/recommendation-engine/recommendation.schema";
-import { benchmarkBackend } from "../../../../config";
-import { jobAttemptBudget } from "../../../../job-retries";
-
-/** Failed result reads per run. Stops a bad payload from being fetched forever. */
-const resultReadAttempts = new Map<string, number>();
-import type { ExecutionStatusUpdate } from "../../../../modules/cross-service-contracts/execution-status-update";
+import { inference } from "../../../../config";
+import { JobQueueRepository } from "../../../../modules/job-queue/job-queue.repository";
 import { credentialsByCatalogProviderId } from "../../../model-ingestion/workflows/source-management/resolve-credentials";
-import { statusCallbackDecision } from "./benchmark-callback-decision";
+import type { BenchmarkRunInput } from "../runtime/benchmark-runtime";
+import type { BenchmarkResultRow } from "../runtime/result-rows";
+import { BENCHMARK_RUN_JOB, benchmarkRunActiveKey, type BenchmarkRunJobPayload } from "./benchmark-job.schema";
+import { benchmarkRunInput } from "./benchmark-run-input";
 import {
   classifyBenchmarkFailure,
   BENCHMARK_INTERNAL_FAILURE_MESSAGE,
@@ -58,12 +57,6 @@ import { benchmarkTrace } from "./benchmark-trace";
 import { findApprovalsToReplace, supersedePreviousApprovals } from "./approval-supersede";
 import { isSupersededApproval } from "../../../../find/approval-scope";
 import { BenchmarkPromptChoiceError } from "./prompt-choice";
-import {
-  BenchmarkBackendClient,
-  BenchmarkBackendError,
-  buildEvalSubmitPayload,
-  type EvalJobResultsResponse,
-} from "../../../../modules/benchmark-backend-client";
 import { ProjectRepository } from "../../../../modules/projects/project.repository";
 import { assertModelsMeetProjectCompliance } from "../../../../modules/projects/project-model-filter";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
@@ -183,19 +176,18 @@ export class BenchmarkService {
   private auditRepo: AuditLogRepository;
   private billingRepo: BillingRepository;
   private scenarioService: BenchmarkScenarioService;
-  private backendClient: BenchmarkBackendClient;
+  private jobs: JobQueueRepository;
 
   constructor(
     private db: Db,
     private orgId: ObjectId,
-    deps?: { backendClient?: BenchmarkBackendClient },
   ) {
     this.repo = new BenchmarkRepository(db, orgId);
     this.datasetRepo = new GoldenDatasetRepository(db, orgId);
     this.auditRepo = new AuditLogRepository(db);
     this.billingRepo = new BillingRepository(db, orgId);
     this.scenarioService = new BenchmarkScenarioService(db);
-    this.backendClient = deps?.backendClient ?? new BenchmarkBackendClient();
+    this.jobs = new JobQueueRepository(db);
   }
 
   /**
@@ -361,7 +353,7 @@ export class BenchmarkService {
       samples,
       benchmark.status,
     );
-    const dispatchedSamples = await this.samplesWithCaseFiles(samples, benchmark.modelIds, benchmark.status);
+    await this.checkCaseFiles(samples, benchmark.modelIds, benchmark.status);
     const dispatchedMetrics = metricsForDispatch(benchmark.config.metrics, samples);
     if (dispatchedMetrics.length < benchmark.config.metrics.length) {
       log.info({
@@ -416,7 +408,8 @@ export class BenchmarkService {
         ...(creds?.connectionId ? { connectionId: creds.connectionId } : {}),
       }));
       const providersById = await this.loadProviders(models);
-      const runner: RunModelRunner = benchmarkBackend.defaultMockScenario ? "mock" : "live";
+      const mock = inference.mode === "mock";
+      const runner: RunModelRunner = mock ? "mock" : "live";
       const modelSnapshots = models.map((model) => {
         const provider = providersById.get(model.providerId.toString());
         return {
@@ -445,45 +438,17 @@ export class BenchmarkService {
           temperature: benchmark.config.judge?.temperature ?? 0,
         };
         await this.repo.setJudgeSnapshot(benchmark._id, benchmark.judgeSnapshot);
-        if (!credentialsByProviderId.has(judgeModel.providerId.toString())) {
-          const judgeCredentials = await credentialsByCatalogProviderId(this.db, [judgeModel.providerId]);
-          for (const [providerId, creds] of judgeCredentials) {
-            credentialsByProviderId.set(providerId, creds);
-          }
-        }
-        if (judgeProvider) providersById.set(judgeModel.providerId.toString(), judgeProvider);
       }
-      const payload = buildEvalSubmitPayload({
-        benchmark: {
-          ...benchmark,
-          config: { ...benchmark.config, metrics: dispatchedMetrics },
-        },
-        organizationId: this.orgId,
-        samples: dispatchedSamples,
-        models,
-        mockScenario: benchmarkBackend.defaultMockScenario,
-        credentialsByProviderId,
-        providersById,
-        judgeModel,
-        prompt: promptSnapshot,
-        fieldSchema,
-        criteria,
-        hostRouting: await hostRoutingFor(this.db, this.orgId, {
-          by: "catalogModelId",
-          ids: [...models.map((model) => model._id.toString()), ...(judgeModel ? [judgeModel._id.toString()] : [])],
-        }),
-      });
+      if (!benchmark.promptSnapshot && promptSnapshot) benchmark.promptSnapshot = promptSnapshot;
 
-      log.info(
-        {
-          creditCost,
-          totalWork,
-          backendUrl: benchmarkBackend.baseUrl,
-        },
-        "submitting to benchmark backend",
-      );
-
-      await this.backendClient.submitRun(payload);
+      // The job holds ids only: the worker reads the rest, and resolves keys per call.
+      const payload: BenchmarkRunJobPayload = {
+        organizationId: this.orgId.toString(),
+        benchmarkId: benchmarkId.toString(),
+        mock,
+      };
+      await this.jobs.enqueue({ type: BENCHMARK_RUN_JOB, payload, activeKey: benchmarkRunActiveKey(benchmarkId.toString()) });
+      log.info({ creditCost, totalWork, mock }, "benchmark queued");
     } catch (err) {
       if (creditCost > 0) {
         try {
@@ -493,7 +458,7 @@ export class BenchmarkService {
           log.error({ err: refundErr }, "credit refund failed");
         }
       }
-      await this.recordRunFailure(benchmarkId, err, log);
+      await this.recordSubmitFailure(benchmarkId, err, log);
       throw err;
     }
 
@@ -501,7 +466,6 @@ export class BenchmarkService {
       progress: { completed: 0, total: totalWork },
     });
 
-    log.info({ status: "queued", totalWork }, "benchmark submitted");
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -520,174 +484,128 @@ export class BenchmarkService {
   }
 
   /**
-   * Pull latest job status from the benchmark backend and mirror into MongoDB.
-   * Fetches and persists results when the backend reports completed.
+   * A queued or running benchmark whose job ended without recording it (its worker died before
+   * the end hook ran): record the job's outcome now. The worker writes progress and results
+   * itself, so a benchmark with an active job is returned as it is.
    */
-  async syncFromBackend(
+  async reconcileWithJob(benchmarkId: ObjectId): Promise<BenchmarkDocument | null> {
+    const benchmark = await this.repo.findById(benchmarkId);
+    if (!benchmark) throw new BenchmarkNotFoundError(benchmarkId.toString());
+    if (benchmark.status !== "queued" && benchmark.status !== "running") return benchmark;
+    if (await this.jobs.getActiveByKey(benchmarkRunActiveKey(benchmarkId.toString()))) return benchmark;
+    // None means the run is not queued yet; a completed job wrote its results before finishing.
+    const last = await this.jobs.latest(BENCHMARK_RUN_JOB, { "payload.benchmarkId": benchmarkId.toString() });
+    if (last?.status === "failed") return this.recordRunFailure(benchmarkId, last.lastError ?? "benchmark job failed");
+    if (last?.status === "cancelled") return this.recordRunCancelled(benchmarkId);
+    return benchmark;
+  }
+
+  /** What the worker runs, read fresh from the benchmark. Null when the run is no longer waiting for it. */
+  async buildRunInput(benchmarkId: ObjectId): Promise<BenchmarkRunInput | null> {
+    const benchmark = await this.repo.findById(benchmarkId);
+    if (!benchmark || (benchmark.status !== "queued" && benchmark.status !== "running")) return null;
+    if (!benchmark.datasetId || benchmark.datasetVersion == null || !benchmark.config) {
+      throw new BenchmarkInvalidStateError(benchmark.status, "run");
+    }
+    const version = await this.datasetRepo.getVersionByNumber(benchmark.datasetId, benchmark.datasetVersion);
+    const samples = limitCases(version?.samples ?? [], benchmark.config.caseLimit).map(presentSample);
+    const { fieldSchema, criteria } = await this.datasetScoringForRun(
+      benchmark.datasetId,
+      benchmark.config.metrics,
+      samples,
+      benchmark.status,
+    );
+    const models = await this.loadModels(benchmark.modelIds);
+    if (models.length === 0) {
+      throw new Error("No models found for this benchmark. Check that selected models still exist in the registry.");
+    }
+    const judgeModelId = benchmark.config.judge?.modelId;
+    const judgeModel = judgeModelId ? await this.loadJudgeModel(judgeModelId) : null;
+    const allModels = judgeModel ? [...models, judgeModel] : models;
+    const credentials = await credentialsByCatalogProviderId(this.db, allModels.map((model) => model.providerId));
+    return benchmarkRunInput({
+      benchmark,
+      samples,
+      metrics: metricsForDispatch(benchmark.config.metrics, samples),
+      models,
+      providersById: await this.loadProviders(allModels),
+      adapterByProviderId: new Map([...credentials].map(([providerId, creds]) => [providerId, creds?.adapter])),
+      judgeModel,
+      prompt: benchmark.promptSnapshot ?? null,
+      hostRouting: await hostRoutingFor(this.db, this.orgId, {
+        by: "catalogModelId",
+        ids: allModels.map((model) => model._id.toString()),
+      }),
+      fieldSchema,
+      criteria,
+    });
+  }
+
+  /** Units done so far, written by the worker. Moves a queued run to running. */
+  async recordRunProgress(benchmarkId: ObjectId, completed: number, total: number): Promise<void> {
+    const benchmark = await this.repo.findById(benchmarkId);
+    if (!benchmark || (benchmark.status !== "queued" && benchmark.status !== "running")) return;
+    await this.repo.updateStatus(benchmarkId, "running", {
+      startedAt: benchmark.startedAt ?? new Date(),
+      progress: { completed, total },
+    });
+    if (benchmark.status === "queued") {
+      await new WebhookService(this.db, this.orgId).publish(
+        "benchmark.running",
+        { benchmarkId: benchmarkId.toString(), progress: { completed, total } },
+        { idempotencyKey: `benchmark:${benchmarkId}:running` },
+      );
+    }
+  }
+
+  /** The worker's scored units and trace. Ignored for a run cancelled or failed meanwhile. */
+  async recordRunResults(
     benchmarkId: ObjectId,
-    ctx?: BenchmarkContext,
+    rows: BenchmarkResultRow[],
+    trace: BenchmarkTraceEvent[],
   ): Promise<BenchmarkDocument | null> {
-    const log = benchmarkTrace("service.syncFromBackend", {
+    const benchmark = await this.repo.findById(benchmarkId);
+    if (!benchmark) return null;
+    if (benchmark.status !== "queued" && benchmark.status !== "running") return benchmark;
+    if (await this.repo.hasResults(benchmarkId)) return benchmark;
+    try {
+      if (trace.length > 0) await this.repo.saveTraceEvents(benchmarkId, trace);
+      return await this.persistRunResults(benchmark, rows);
+    } catch (err) {
+      // The units ran but could not be stored: fail the run here, with its own code.
+      const log = benchmarkTrace("service.recordRunResults", {
+        orgId: this.orgId.toString(),
+        benchmarkId: benchmarkId.toString(),
+        jobId: benchmarkId.toString(),
+      });
+      const raw = err instanceof Error ? err.message : String(err);
+      const updated = await this.failBenchmark(benchmarkId, raw, { completedAt: new Date() }, log, "result_persist");
+      await this.refundCreditsIfNeeded(benchmarkId, benchmark);
+      return updated ?? benchmark;
+    }
+  }
+
+  /** The run failed in the worker: record why and give the credits back. */
+  async recordRunFailure(benchmarkId: ObjectId, error: string | undefined): Promise<BenchmarkDocument | null> {
+    const benchmark = await this.repo.findById(benchmarkId);
+    if (!benchmark || (benchmark.status !== "queued" && benchmark.status !== "running")) return benchmark;
+    const log = benchmarkTrace("service.recordRunFailure", {
       orgId: this.orgId.toString(),
       benchmarkId: benchmarkId.toString(),
       jobId: benchmarkId.toString(),
     });
+    const updated = await this.failBenchmark(benchmarkId, error, { completedAt: new Date() }, log, "worker");
+    await this.refundCreditsIfNeeded(benchmarkId, benchmark);
+    return updated ?? benchmark;
+  }
 
+  /** The job was cancelled: settle the run as cancelled, once, and give the credits back. */
+  async recordRunCancelled(benchmarkId: ObjectId): Promise<BenchmarkDocument | null> {
     const benchmark = await this.repo.findById(benchmarkId);
-    if (!benchmark) {
-      throw new BenchmarkNotFoundError(benchmarkId.toString());
-    }
-
-    if (
-      benchmark.status === "completed" &&
-      (await this.repo.hasResults(benchmarkId))
-    ) {
-      return benchmark;
-    }
-
-    if (
-      benchmark.status === "completed" ||
-      benchmark.status === "failed" ||
-      benchmark.status === "cancelled"
-    ) {
-      return benchmark;
-    }
-
-    const jobId = benchmarkId.toString();
-    let remote;
-    try {
-      remote = await this.backendClient.getStatus(jobId);
-    } catch (err) {
-      if (
-        err instanceof BenchmarkBackendError &&
-        err.statusCode === 404 &&
-        err.code === "not_found"
-      ) {
-        log.warn(
-          { jobId },
-          "backend job not found; marking benchmark failed and refunding credits",
-        );
-        const updated = await this.failBenchmark(
-          benchmarkId,
-          "backend job not found",
-          { completedAt: new Date() },
-          log,
-          "sync",
-        );
-        await this.refundCreditsIfNeeded(benchmarkId, benchmark);
-        return updated ?? benchmark;
-      }
-      log.error({ err }, "sync getStatus failed");
-      return {
-        ...benchmark,
-        errorMessage:
-          "Still checking this job. The last status check did not succeed, so it may look unchanged.",
-      };
-    }
-    log.debug(
-      { remoteStatus: remote.status, progress: remote.progress },
-      "backend status received",
-    );
-    const total = benchmark.progress?.total ?? 0;
-    const completedUnits =
-      remote.progress != null && total > 0
-        ? Math.min(total, Math.round(remote.progress * total))
-        : benchmark.progress?.completed ?? 0;
-
-    const progress =
-      total > 0 ? { completed: completedUnits, total } : benchmark.progress;
-
-    if (remote.status === "running" || remote.status === "queued") {
-      return (
-        (await this.repo.updateStatus(benchmarkId, remote.status, {
-          startedAt:
-            remote.status === "running" && !benchmark.startedAt
-              ? new Date()
-              : benchmark.startedAt,
-          progress,
-        })) ?? benchmark
-      );
-    }
-
-    if (remote.status === "failed") {
-      const updated = await this.failBenchmark(
-        benchmarkId,
-        remote.error_message ?? remote.message,
-        { completedAt: new Date(), progress },
-        log,
-        "sync",
-      );
-      await this.refundCreditsIfNeeded(benchmarkId, benchmark);
-      return updated;
-    }
-
-    if (remote.status === "cancelled") {
-      const updated = await this.repo.updateStatus(benchmarkId, remote.status, {
-        completedAt: new Date(),
-        progress,
-      });
-      await this.refundCreditsIfNeeded(benchmarkId, benchmark);
-      return updated;
-    }
-
-    if (remote.status === "completed") {
-      if (!(await this.repo.hasResults(benchmarkId))) {
-        let remoteResults;
-        try {
-          remoteResults = await this.backendClient.getResults(jobId);
-          resultReadAttempts.delete(jobId);
-        } catch (err) {
-          const attempt = (resultReadAttempts.get(jobId) ?? 0) + 1;
-          resultReadAttempts.set(jobId, attempt);
-          const budget = jobAttemptBudget(benchmark.config?.maxRetries);
-          log.error({ err, attempt, budget }, "sync getResults failed");
-          if (attempt >= budget) {
-            resultReadAttempts.delete(jobId);
-            const updated = await this.failBenchmark(
-              benchmarkId,
-              "benchmark results could not be read",
-              { completedAt: new Date(), progress },
-              log,
-              "result_persist",
-            );
-            await this.refundCreditsIfNeeded(benchmarkId, benchmark);
-            return updated ?? benchmark;
-          }
-          return {
-            ...benchmark,
-            progress: progress ?? benchmark.progress,
-            errorMessage:
-              "This job finished, but the results could not be saved yet. It stays in progress until they can be read.",
-          };
-        }
-        try {
-          return await this.persistBackendResults(
-            benchmark,
-            remoteResults,
-            ctx,
-          );
-        } catch (err) {
-          const raw = err instanceof Error ? err.message : String(err);
-          const updated = await this.failBenchmark(
-            benchmarkId,
-            raw,
-            { completedAt: new Date() },
-            log,
-            "result_persist",
-          );
-          await this.refundCreditsIfNeeded(benchmarkId, benchmark);
-          return updated ?? benchmark;
-        }
-      }
-      return (
-        (await this.repo.updateStatus(benchmarkId, "completed", {
-          completedAt: benchmark.completedAt ?? new Date(),
-          progress: progress ?? { completed: total, total },
-        })) ?? benchmark
-      );
-    }
-
-    return benchmark;
+    if (!benchmark || (benchmark.status !== "queued" && benchmark.status !== "running")) return benchmark;
+    const updated = await this.repo.updateStatus(benchmarkId, "cancelled", { completedAt: new Date() });
+    await this.refundCreditsIfNeeded(benchmarkId, benchmark);
+    return updated ?? benchmark;
   }
 
   async getBenchmark(
@@ -700,7 +618,7 @@ export class BenchmarkService {
       benchmark.status === "queued" ||
       benchmark.status === "running"
     ) {
-      return this.syncFromBackend(benchmarkId, ctx);
+      return this.reconcileWithJob(benchmarkId);
     }
     if (benchmark.status === "failed") {
       return this.withFailureMessage(benchmark);
@@ -1865,14 +1783,11 @@ export class BenchmarkService {
       throw new BenchmarkInvalidStateError(benchmark.status, "cancel");
     }
 
-    try {
-      await this.backendClient.cancelRun(benchmarkId.toString());
-    } catch {
-      // Best-effort; local state still moves to cancelled.
-    }
-    await this.syncFromBackend(benchmarkId, ctx);
-
-    const updated = await this.repo.updateStatus(benchmarkId, "cancelled");
+    // A running job stops at its next model call; its end hook then finds the run settled.
+    const job = await this.jobs.getActiveByKey(benchmarkRunActiveKey(benchmarkId.toString()));
+    if (job) await this.jobs.requestCancel(job._id);
+    const updated = await this.repo.updateStatus(benchmarkId, "cancelled", { completedAt: new Date() });
+    await this.refundCreditsIfNeeded(benchmarkId, benchmark);
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -1978,7 +1893,7 @@ export class BenchmarkService {
       this.assertPromptFitsSamples(promptSnapshot, definitionSamples, definition.status);
     }
     await this.datasetScoringForRun(definition.datasetId, config.metrics, definitionSamples, definition.status);
-    await this.samplesWithCaseFiles(definitionSamples, definition.modelIds, definition.status);
+    await this.checkCaseFiles(definitionSamples, definition.modelIds, definition.status);
 
     const existingRuns = await this.repo.findRunsForDefinition(definitionId);
     const activeRun = existingRuns.find(
@@ -2333,9 +2248,9 @@ export class BenchmarkService {
 
   private async recordBenchmarkProviderCosts(
     benchmark: BenchmarkDocument,
-    remote: EvalJobResultsResponse,
+    rows: BenchmarkResultRow[],
   ): Promise<void> {
-    const billed = remote.results.filter(
+    const billed = rows.filter(
       (row) => typeof row.metadata.provider_cost_usd === "number",
     );
     if (billed.length === 0) return;
@@ -2377,17 +2292,16 @@ export class BenchmarkService {
     );
   }
 
-  private async persistBackendResults(
+  private async persistRunResults(
     benchmark: BenchmarkDocument,
-    remote: EvalJobResultsResponse,
-    ctx?: BenchmarkContext,
+    rows: BenchmarkResultRow[],
   ): Promise<BenchmarkDocument> {
     const benchmarkId = benchmark._id;
     const now = new Date();
     const version = benchmark.datasetId && benchmark.datasetVersion != null
       ? await this.datasetRepo.getVersionByNumber(benchmark.datasetId, benchmark.datasetVersion)
       : null;
-    const resultDocs: Omit<BenchmarkResultDocument, "_id">[] = remote.results.map(
+    const resultDocs: Omit<BenchmarkResultDocument, "_id">[] = rows.map(
       (row) => {
         const testCase = version?.samples[row.sample_index];
         return {
@@ -2445,7 +2359,7 @@ export class BenchmarkService {
     );
 
     await this.repo.saveResults(resultDocs);
-    await this.recordBenchmarkProviderCosts(benchmark, remote);
+    await this.recordBenchmarkProviderCosts(benchmark, rows);
 
     const summary = this.computeSummary(
       resultDocs,
@@ -2476,7 +2390,7 @@ export class BenchmarkService {
       progress: { completed: total, total },
     });
 
-    const actorId = ctx?.actorId ?? benchmark.createdBy;
+    const actorId = benchmark.spendActorId ?? benchmark.createdBy;
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
@@ -2485,7 +2399,7 @@ export class BenchmarkService {
         resourceType: "benchmark",
         resourceId: benchmarkId,
         after: { status: "completed", summary },
-        headers: ctx?.headers ?? new Headers(),
+        headers: new Headers(),
       }),
     );
     await new NotificationService(this.db, this.orgId).publish({
@@ -2513,103 +2427,7 @@ export class BenchmarkService {
     return completed ?? benchmark;
   }
 
-  async applyStatusCallback(
-    benchmarkId: ObjectId,
-    update: ExecutionStatusUpdate,
-  ): Promise<"ok" | "not_found" | "conflict"> {
-    const benchmark = await this.repo.findById(benchmarkId);
-    if (!benchmark) return "not_found";
-    const decision = statusCallbackDecision(benchmark.status, update.status);
-    if (decision === "conflict") return "conflict";
-    if (decision === "idempotent") return "ok";
-
-    const total = benchmark.progress?.total ?? 0;
-    const completedUnits =
-      update.progress != null && total > 0
-        ? Math.min(total, Math.round(update.progress * total))
-        : benchmark.progress?.completed ?? 0;
-    const progress = total > 0 ? { completed: completedUnits, total } : benchmark.progress;
-
-    if (decision === "defer_completed") {
-      if (progress) {
-        await this.repo.updateStatus(benchmarkId, benchmark.status, { progress });
-      }
-      return "ok";
-    }
-
-    if (update.status === "failed") {
-      const updated = await this.failBenchmark(
-        benchmarkId,
-        update.message,
-        { completedAt: new Date(), progress },
-        benchmarkTrace("service.applyStatusCallback", {
-          orgId: this.orgId.toString(),
-          benchmarkId: benchmarkId.toString(),
-          jobId: benchmarkId.toString(),
-        }),
-        "status_callback",
-      );
-      await this.refundCreditsIfNeeded(benchmarkId, benchmark);
-      return updated ? "ok" : "not_found";
-    }
-
-    const terminal = update.status === "cancelled";
-    const updated = await this.repo.updateStatus(benchmarkId, update.status, {
-      startedAt:
-        update.status === "running" && !benchmark.startedAt ? new Date() : benchmark.startedAt,
-      ...(terminal ? { completedAt: new Date() } : {}),
-      progress,
-    });
-    if (terminal) {
-      await this.refundCreditsIfNeeded(benchmarkId, benchmark);
-    }
-    if (updated && (update.status === "running" || update.status === "cancelled")) {
-      await new WebhookService(this.db, this.orgId).publish(
-        update.status === "running" ? "benchmark.running" : "benchmark.cancelled",
-        { benchmarkId: benchmarkId.toString(), progress },
-        { idempotencyKey: `benchmark:${benchmarkId}:${update.status}` },
-      );
-    }
-    return updated ? "ok" : "not_found";
-  }
-
-  async applyTraceCallback(
-    benchmarkId: ObjectId,
-    events: BenchmarkTraceEvent[],
-  ): Promise<"ok" | "not_found" | "conflict"> {
-    const benchmark = await this.repo.findById(benchmarkId);
-    if (!benchmark) return "not_found";
-    if (events.some((event) => event.run_id !== benchmarkId.toString())) {
-      return "conflict";
-    }
-    await this.repo.saveTraceEvents(benchmarkId, events);
-    return "ok";
-  }
-
-  async applyResultCallback(
-    benchmarkId: ObjectId,
-    remote: EvalJobResultsResponse,
-  ): Promise<"ok" | "not_found" | "conflict"> {
-    const benchmark = await this.repo.findById(benchmarkId);
-    if (!benchmark) return "not_found";
-    if (benchmark.status === "failed" || benchmark.status === "cancelled") {
-      return "conflict";
-    }
-    if (await this.repo.hasResults(benchmarkId)) {
-      if (benchmark.status !== "completed") {
-        const total = benchmark.progress?.total ?? remote.results.length;
-        await this.repo.updateStatus(benchmarkId, "completed", {
-          completedAt: benchmark.completedAt ?? new Date(),
-          progress: { completed: total, total },
-        });
-      }
-      return "ok";
-    }
-    await this.persistBackendResults(benchmark, remote);
-    return "ok";
-  }
-
-  private async recordRunFailure(
+  private async recordSubmitFailure(
     benchmarkId: ObjectId,
     err: unknown,
     log: ReturnType<typeof benchmarkTrace>,
@@ -3375,21 +3193,22 @@ export class BenchmarkService {
   }
 
   /**
-   * Cases with their files' download links. Stops before any credit is spent when a file is no
-   * longer kept, or when an image case meets a model that can't read images.
+   * Stops before any credit is spent when a case's file is no longer kept, or when an image
+   * case meets a model that can't read images. The worker reads the files from storage.
    */
-  private async samplesWithCaseFiles(
+  private async checkCaseFiles(
     samples: GoldenDatasetSample[],
     modelIds: ObjectId[],
     status: string,
-  ): Promise<GoldenDatasetSample[]> {
+  ): Promise<void> {
     const fileIds = caseFileIds(samples);
-    if (fileIds.length === 0) return samples;
-    const { urls, missing } = await new CaseFileService(this.db, this.orgId).downloadUrls(fileIds);
+    if (fileIds.length === 0) return;
+    const files = new CaseFileService(this.db, this.orgId);
+    const missing: string[] = [];
+    for (const fileId of fileIds) if (!(await files.find(fileId))) missing.push(fileId);
     const models = await this.loadModels(modelIds);
     const problem = caseFileRunProblem(samples, models, missing);
     if (problem) throw new BenchmarkInvalidStateError(status, "run", problem);
-    return samplesWithFileLinks(samples, urls);
   }
 
   /** Stop before dispatch when a case cannot fill a slot the prompt uses. */

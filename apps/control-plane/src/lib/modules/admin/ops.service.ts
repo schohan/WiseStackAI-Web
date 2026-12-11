@@ -1,5 +1,4 @@
 import { type Db, ObjectId } from "mongodb";
-import { benchmarkBackend } from "../../config";
 import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository";
 import { BenchmarkService } from "../../features/benchmarks/workflows/runs/benchmark.service";
 import { BENCHMARKS_COLLECTION, type BenchmarkDocument } from "../../features/benchmarks/workflows/runs/benchmark.schema";
@@ -14,8 +13,11 @@ import {
   type ExecutionPlaneHealth,
   type ExecutionPlaneOverview,
 } from "./execution-plane-admin.client";
-import { BenchmarkBackendClient } from "../benchmark-backend-client/benchmark-backend.client";
-import { executionPlaneFetch } from "../execution-plane-client/outbound";
+import {
+  BENCHMARK_RUN_JOB,
+  benchmarkRunActiveKey,
+  type BenchmarkRunJobPayload,
+} from "../../features/benchmarks/workflows/runs/benchmark-job.schema";
 import { JobQueueRepository } from "../job-queue/job-queue.repository";
 import type { JobDocument } from "../job-queue/job-queue.schema";
 import type { GoldenSynthesisJobPayload } from "../../features/golden-synthesis/workflows/synthesis/synthesis-job.schema";
@@ -202,14 +204,6 @@ async function orgNameMap(db: Db, orgIds: ObjectId[]): Promise<Map<string, strin
     .project({ name: 1 })
     .toArray();
   return new Map(orgs.map((o) => [o._id.toString(), o.name as string]));
-}
-
-function isExecutionRecordMissing(err: unknown): boolean {
-  if (!err || typeof err !== "object") return false;
-  const statusCode = "statusCode" in err ? Number((err as { statusCode: unknown }).statusCode) : NaN;
-  const code = "code" in err ? String((err as { code: unknown }).code ?? "") : "";
-  const message = err instanceof Error ? err.message : "";
-  return statusCode === 404 || code === "not_found" || message === "not_found";
 }
 
 /** The worker's job for a product record, by the id stored on it. Finished jobs are kept 7 days. */
@@ -532,64 +526,13 @@ export async function getEvalRunDetailForAdmin(
 
   let current = doc;
   const orgNames = await orgNameMap(db, [current.organizationId]);
-  const backend = new BenchmarkBackendClient();
-  const epAdmin = new ExecutionPlaneAdminClient();
-
-  let backendStatus: unknown = null;
-  let backendDetail: unknown = null;
-  let backendTrace: unknown = null;
-  let backendResults: unknown = null;
-  let backendError: string | null = null;
-  let missing = false;
-
-  try {
-    backendStatus = await backend.getStatus(runId);
-  } catch (err) {
-    if (isExecutionRecordMissing(err) && (current.status === "queued" || current.status === "running")) {
-      try {
-        const service = new BenchmarkService(db, current.organizationId);
-        const updated = await service.syncFromBackend(current._id);
-        if (updated) current = updated;
-      } catch {
-        // The panel still reports that the execution record is gone.
-      }
-      missing = true;
-    } else if (isExecutionRecordMissing(err)) {
-      missing = true;
-    } else {
-      backendError = err instanceof Error ? err.message : "status unavailable";
-    }
-  }
-
-  if (!missing) {
+  const queue = new JobQueueRepository(db);
+  const job = await queue.latest(BENCHMARK_RUN_JOB, { "payload.benchmarkId": current._id.toString() });
+  if (current.status === "queued" || current.status === "running") {
     try {
-      backendDetail = await epAdmin.getEvalJob(runId);
+      current = (await new BenchmarkService(db, current.organizationId).reconcileWithJob(current._id)) ?? current;
     } catch {
-      // job may have aged out of in-memory registry
-    }
-
-    if (backendStatus && typeof backendStatus === "object" && "status" in backendStatus) {
-      const status = (backendStatus as { status: string }).status;
-      if (status === "completed") {
-        try {
-          backendResults = await backend.getResults(runId);
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    try {
-      const traceUrl = `${benchmarkBackend.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(runId)}/trace`;
-      const traceRes = await executionPlaneFetch(traceUrl, {
-        method: "GET",
-        token: benchmarkBackend.token,
-      });
-      if (traceRes.ok) {
-        backendTrace = await traceRes.json();
-      }
-    } catch {
-      // trace endpoint optional
+      // The panel still shows the job as it is.
     }
   }
 
@@ -612,13 +555,14 @@ export async function getEvalRunDetailForAdmin(
       creditsCharged: credits.creditsCharged,
       creditsRefunded: credits.creditsRefunded,
     },
+    // The worker's job record. Finished jobs are kept for 7 days.
     executionPlane: executionPlaneView({
-      missing,
-      error: backendError,
-      status: backendStatus,
-      detail: backendDetail,
-      trace: backendTrace,
-      results: backendResults,
+      missing: !job,
+      error: null,
+      status: queuedJobView(job),
+      detail: job?.payload ?? null,
+      results: null,
+      ...(job ? { executionJobId: job._id.toString() } : {}),
     }),
   };
 }
@@ -731,10 +675,18 @@ export async function getExecutionPlaneJobs(): Promise<{
   }
 }
 
-export async function cancelEvalRunOnBackend(runId: string): Promise<{ cancelled: boolean }> {
-  const backend = new BenchmarkBackendClient();
-  const result = await backend.cancelRun(runId);
-  return { cancelled: result.cancelled };
+/** Cancels a benchmark run's job. One still waiting is cancelled at once, with its run. */
+export async function cancelEvalRunForAdmin(db: Db, runId: string): Promise<{ cancelled: boolean }> {
+  if (!ObjectId.isValid(runId)) return { cancelled: false };
+  const queue = new JobQueueRepository(db);
+  const job = await queue.getActiveByKey(benchmarkRunActiveKey(runId));
+  if (!job) return { cancelled: false };
+  const outcome = await queue.requestCancel(job._id);
+  if (outcome === "cancelled") {
+    const payload = job.payload as BenchmarkRunJobPayload;
+    await new BenchmarkService(db, new ObjectId(payload.organizationId)).recordRunCancelled(new ObjectId(runId));
+  }
+  return { cancelled: outcome === "cancelled" || outcome === "cancel_requested" };
 }
 
 /** Cancels a synthesis job's queued job. One still waiting is cancelled at once, with its synthesis job. */

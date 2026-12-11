@@ -3,9 +3,7 @@
  * Tests: estimateCreditCost, getEstimatedCreditCost, runBenchmark credit check/deduction/refund.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
-import { startMockForTest } from "../../../../../../../test/support/execution-plane/src/test-harness";
-import type { MockHandle } from "../../../../../../../test/support/execution-plane/src/server";
-import { BenchmarkBackendClient } from "../../../modules/benchmark-backend-client/benchmark-backend.client";
+import { runQueuedJobs } from "../../../../test/helpers/job-queue.js";
 import { type Db, ObjectId } from "mongodb";
 import {
   setupTestDb,
@@ -30,7 +28,6 @@ import {
 import { STAGED_MODELS_COLLECTION } from "../../model-registry/workflows/catalog/model-registry.schema.js";
 
 let db: Db;
-let mockBackend: MockHandle;
 let testOrgId: ObjectId;
 let teamId: ObjectId;
 let datasetId: ObjectId;
@@ -45,29 +42,21 @@ const ctx = {
 
 beforeAll(async () => {
   db = await setupTestDb();
-  mockBackend = await startMockForTest({ internalServiceToken: "test-token" });
 });
 
 afterAll(async () => {
-  await mockBackend?.stop();
   await teardownTestDb();
 });
 
-function backendClient() {
-  return new BenchmarkBackendClient(mockBackend.url, "test-token");
-}
-
-async function runAndSync(
+async function runAndWait(
   service: BenchmarkService,
   evalId: ObjectId,
 ) {
   await service.runBenchmark(evalId, ctx);
-  for (let i = 0; i < 50; i++) {
-    const doc = await service.syncFromBackend(evalId, ctx);
-    if (doc?.status === "completed" || doc?.status === "failed") return doc;
-    await new Promise((r) => setTimeout(r, 80));
-  }
-  throw new Error("timeout waiting for benchmark completion");
+  await runQueuedJobs(db);
+  const doc = await service.getBenchmark(evalId, ctx);
+  if (!doc) throw new Error("benchmark disappeared");
+  return doc;
 }
 
 beforeEach(async () => {
@@ -104,8 +93,13 @@ function insertBillingAccount(orgId: ObjectId, creditBalance: number) {
 function insertDatasetAndVersion(orgId: ObjectId, sampleCount: number) {
   const now = new Date();
   const samples = Array.from({ length: sampleCount }, (_, i) => ({
+    id: `case-${i}`,
+    kind: "text_generation",
     input: `input-${i}`,
-    expectedOutput: `expected-${i}`,
+    expected: { type: "equals", value: `expected-${i}` },
+    environment: {},
+    metadata: {},
+    tags: [],
   }));
   return Promise.all([
     db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
@@ -265,9 +259,7 @@ describe("BenchmarkService (Task 4.2 — credits in run)", () => {
         modelId1,
         modelId2,
       ]);
-      const service = new BenchmarkService(db, testOrgId, {
-        backendClient: backendClient(),
-      });
+      const service = new BenchmarkService(db, testOrgId);
 
       const err = await service.runBenchmark(evalId, ctx).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(InsufficientCreditsError);
@@ -289,11 +281,9 @@ describe("BenchmarkService (Task 4.2 — credits in run)", () => {
         modelId1,
         modelId2,
       ]);
-      const service = new BenchmarkService(db, testOrgId, {
-        backendClient: backendClient(),
-      });
+      const service = new BenchmarkService(db, testOrgId);
 
-      const completed = await runAndSync(service, evalId);
+      const completed = await runAndWait(service, evalId);
 
       expect(completed.status).toBe("completed");
       const billingRepo = new BillingRepository(db, testOrgId);
@@ -320,16 +310,9 @@ describe("BenchmarkService (Task 4.2 — credits in run)", () => {
         .spyOn(BenchmarkRepository.prototype, "saveResults")
         .mockRejectedValueOnce(new Error("Simulated failure"));
       try {
-        const service = new BenchmarkService(db, testOrgId, {
-          backendClient: backendClient(),
-        });
-        await service.runBenchmark(evalId, ctx);
-        // Saving the results fails: sync marks the run failed and refunds instead of throwing.
-        let status = "";
-        for (let i = 0; i < 50 && status !== "failed"; i++) {
-          status = (await service.syncFromBackend(evalId, ctx))?.status ?? "";
-          if (status !== "failed") await new Promise((r) => setTimeout(r, 80));
-        }
+        const service = new BenchmarkService(db, testOrgId);
+        // Saving the results fails: the worker marks the run failed and refunds.
+        const { status } = await runAndWait(service, evalId);
         expect(status).toBe("failed");
         expect(saveResultsSpy).toHaveBeenCalled();
         const failed = await new BenchmarkRepository(db, testOrgId).findById(evalId);
@@ -350,20 +333,18 @@ describe("BenchmarkService (Task 4.2 — credits in run)", () => {
   });
 
   describe("runBenchmark() — zero cost", () => {
-    it("runs without deducting when modelCount or sampleCount is 0", async () => {
+    it("charges nothing when there are no cases; the run fails for want of them", async () => {
       await insertBillingAccount(testOrgId, 0);
       await insertDatasetAndVersion(testOrgId, 0);
       await insertModels(testOrgId);
       const { insertedId: evalId } = await insertQueuedBenchmark(testOrgId, [
         modelId1,
       ]);
-      const service = new BenchmarkService(db, testOrgId, {
-        backendClient: backendClient(),
-      });
+      const service = new BenchmarkService(db, testOrgId);
 
-      const completed = await runAndSync(service, evalId);
+      const finished = await runAndWait(service, evalId);
 
-      expect(completed?.status).toBe("completed");
+      expect(finished.status).toBe("failed");
       const billingRepo = new BillingRepository(db, testOrgId);
       const balance = await billingRepo.getBalance();
       expect(balance).toBe(0);

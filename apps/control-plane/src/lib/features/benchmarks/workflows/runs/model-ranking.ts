@@ -54,9 +54,10 @@ export function rankingQuality(scores: Record<string, number>): number {
   if (typeof scores.routing_ticket_pass === "number") return scores.routing_ticket_pass;
   // The user's own definition of a good answer comes first.
   if (typeof scores.rubric_score === "number") return scores.rubric_score;
+  if (typeof scores.field_accuracy === "number") return scores.field_accuracy;
   if (typeof scores.factual_correctness === "number") return scores.factual_correctness;
   if (typeof scores.ndcg_at_5 === "number") return scores.ndcg_at_5;
-  const entries = Object.entries(scores).filter(([metric]) => !EXCLUDED.has(metric));
+  const entries = Object.entries(scores).filter(([metric]) => !EXCLUDED.has(metric) && !metric.startsWith("field:"));
   if (entries.length === 0) return 0;
   return entries.reduce((sum, [, value]) => sum + value, 0) / entries.length;
 }

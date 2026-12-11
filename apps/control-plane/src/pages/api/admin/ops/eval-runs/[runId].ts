@@ -4,7 +4,7 @@ import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { InsufficientCreditsError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { BenchmarkInvalidStateError } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import {
-  cancelEvalRunOnBackend,
+  cancelEvalRunForAdmin,
   getEvalRunDetailForAdmin,
   rerunEvalRunForAdmin,
 } from "../../../../../lib/modules/admin/ops.service";
@@ -60,7 +60,7 @@ export async function POST({ request, params }: APIContext): Promise<Response> {
       const result = await rerunEvalRunForAdmin(db, runId, session.user.id, request.headers);
       return jsonResponse(result, 202);
     }
-    const result = await cancelEvalRunOnBackend(runId);
+    const result = await cancelEvalRunForAdmin(db, runId);
     return jsonResponse(result);
   } catch (err) {
     if (err instanceof InsufficientCreditsError) {
