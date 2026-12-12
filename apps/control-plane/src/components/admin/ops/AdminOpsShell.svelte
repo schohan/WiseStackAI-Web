@@ -96,7 +96,7 @@
 		cancelRequested: boolean;
 		leaseOwner: string | null;
 		lastError: string | null;
-		target: { kind: "eval" | "synthesis" | "trial"; id: string } | null;
+		target: { kind: "eval" | "synthesis" | "trial" | "refresh"; id: string } | null;
 		createdAt: string;
 		startedAt: string | null;
 		finishedAt: string | null;
@@ -124,7 +124,7 @@
 	];
 	const TRIAL_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
 	const QUEUE_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
-	const QUEUE_TYPES = ["benchmark_run", "golden_synthesis", "quick_compare", "quick_prompt"];
+	const QUEUE_TYPES = ["benchmark_run", "golden_synthesis", "quick_compare", "quick_prompt", "registry_refresh"];
 	/** A queued job older than this means no worker is taking jobs. */
 	const STALE_QUEUE_MS = 5 * 60 * 1000;
 
@@ -396,6 +396,7 @@
 		if (!job.target) return;
 		if (job.target.kind === "eval") void openEvalDetail(job.target.id);
 		else if (job.target.kind === "synthesis") void openSynthesisDetail(job.target.id);
+		else if (job.target.kind === "refresh") window.location.href = `/app/admin/jobs?runId=${job.target.id}`;
 		else void openQuickCompareDetail(job.target.id);
 	}
 

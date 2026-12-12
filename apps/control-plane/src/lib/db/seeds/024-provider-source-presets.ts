@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import {
   PROVIDER_SOURCE_PRESETS_COLLECTION,
   providerSourcePresetsSchema,
@@ -6,13 +5,14 @@ import {
 } from "../../features/model-ingestion/workflows/source-management/provider-source-preset.js";
 import type { Seed } from "./001-rbac.js";
 
-const presetFile = new URL("../../../../config/provider-source-presets.json", import.meta.url);
+// Imported, not read from disk, so the bundled runtime (`migrate`) carries it.
+import presetData from "../../../../config/provider-source-presets.json";
 
 export const seed024ProviderSourcePresets: Seed = {
   name: "provider-source-presets",
   version: 24,
   async run(db) {
-    const presets = providerSourcePresetsSchema.parse(JSON.parse(await readFile(presetFile, "utf8")));
+    const presets = providerSourcePresetsSchema.parse(presetData);
     await db.collection<ProviderSourcePresetDocument>(PROVIDER_SOURCE_PRESETS_COLLECTION).bulkWrite(
       presets.map((preset, position) => ({
         replaceOne: {

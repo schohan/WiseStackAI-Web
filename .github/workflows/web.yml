@@ -57,6 +57,7 @@ jobs:
       PUBLIC_BETTER_AUTH_URL: http://localhost:4321
       BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-else
       BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:4321
+      PROVIDER_CREDENTIALS_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       SUPERADMIN_EMAIL: superadmin@ci.local
       SUPERADMIN_PASSWORD: ci-only-superadmin-password
       PLAYWRIGHT_BASE_URL: http://localhost:4321
@@ -96,3 +97,42 @@ jobs:
         if: failure()
         run: |
           tail -100 app.log || true
+
+  deploy-scripts:
+    name: Deploy scripts (shellcheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck deploy/
+        run: |
+          docker run --rm -v "$PWD/deploy:/mnt" -w /mnt koalaman/shellcheck:stable -x -S warning ops $(cd deploy && ls vps/*.sh)
+      - name: Compose file resolves
+        run: |
+          mkdir -p /tmp/cfg && touch /tmp/cfg/control.env /tmp/cfg/bootstrap.env
+          IMAGE=x CONFIG_DIR=/tmp/cfg ENVIRONMENT=local SITE_ADDRESS=:80 SITE_DOMAIN=localhost PUBLIC_URL=http://localhost \
+            docker compose -f deploy/compose.yaml --profile localdb --profile localstorage --profile tools config --quiet
+
+  stack:
+    name: Docker stack smoke (deploy/ops)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the local stack (image build, migrate, web x2, worker x2)
+        run: |
+          deploy/ops up local
+          deploy/ops scale local web=2 worker=2
+      - name: Mock Quick Compare through gateway, web and worker
+        run: deploy/ops smoke local
+      - name: One maintenance pass
+        run: deploy/ops maintenance local
+      - name: Status
+        if: always()
+        run: deploy/ops status local || true
+      - name: Logs on failure
+        if: failure()
+        run: deploy/ops logs local | tail -300
+      - name: Stop
+        if: always()
+        run: OPS_YES=1 deploy/ops down local --volumes || true

@@ -45,15 +45,7 @@ import {
 } from "./source-identity";
 import { resolveInferenceId } from "../../../model-registry/workflows/catalog/staged-to-inference";
 
-const activeAbortControllers = new Map<string, AbortController>();
 const ENDPOINTS_CONCURRENCY = 10;
-
-export function cancelRegistryRefreshInProcess(jobId: string): boolean {
-  const controller = activeAbortControllers.get(jobId);
-  if (!controller) return false;
-  controller.abort();
-  return true;
-}
 
 class JobCancelledError extends Error {
   constructor() {
@@ -695,9 +687,16 @@ async function retireOpenRouterNonProviders(db: Db): Promise<void> {
   );
 }
 
+/**
+ * Runs one registry refresh. Called by the worker for a `registry_refresh` queue job.
+ * When `signal` aborts (cancel, shutdown, lost lease) the abort is rethrown and the queue
+ * decides what happens: a cancel ends in `onEnd`, a shutdown hands the job to another worker.
+ * Any other error is recorded on the refresh job here.
+ */
 export async function executeRegistryRefreshJob(
   db: Db,
   jobId: ObjectId,
+  signal: AbortSignal = new AbortController().signal,
 ): Promise<void> {
   const jobRepo = new RegistryRefreshJobRepository(db);
   const catalogRepo = new ModelRegistryRepository(db);
@@ -706,12 +705,12 @@ export async function executeRegistryRefreshJob(
     return;
   }
 
-  const abort = new AbortController();
-  activeAbortControllers.set(jobId.toString(), abort);
+  const abort = { signal };
   const stats = emptyRegistryRefreshStats();
   const connectionRepo = new ProviderConnectionRepository(db);
 
   try {
+    throwIfAborted(signal);
     const targets = await connectionsForJob(db, job);
     await retireOpenRouterNonProviders(db);
     if (targets.length === 0) {
@@ -786,15 +785,10 @@ export async function executeRegistryRefreshJob(
       console.error("[registry-refresh] example fill failed:", err);
     }
   } catch (err) {
-    if (err instanceof JobCancelledError || (err instanceof Error && err.name === "AbortError")) {
-      await jobRepo.markCancelled(jobId, stats);
-      return;
-    }
+    if (signal.aborted) throw err;
 
     const message = err instanceof Error ? err.message : "Registry refresh failed";
     stats.errors.push(message);
     await jobRepo.markFailed(jobId, message, stats);
-  } finally {
-    activeAbortControllers.delete(jobId.toString());
   }
 }

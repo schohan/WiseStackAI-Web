@@ -7,6 +7,8 @@ import { benchmarkRunJobHandler } from "../../features/benchmarks/workflows/runs
 import { BENCHMARK_RUN_JOB } from "../../features/benchmarks/workflows/runs/benchmark-job.schema";
 import { quickPromptJobHandler } from "../quick-prompt/quick-prompt-job";
 import { QUICK_PROMPT_JOB } from "../quick-prompt/quick-prompt-job.schema";
+import { registryRefreshJobHandler } from "../../features/model-ingestion/workflows/job-management/registry-refresh-job";
+import { REGISTRY_REFRESH_JOB } from "../../features/model-ingestion/workflows/job-management/registry-refresh-job.schema";
 import type { JobHandler } from "./job-worker";
 
 /**
@@ -18,5 +20,6 @@ export function createJobHandlers(db: Db): Map<string, JobHandler> {
     [QUICK_PROMPT_JOB, quickPromptJobHandler(db)],
     [GOLDEN_SYNTHESIS_JOB, goldenSynthesisJobHandler(db)],
     [BENCHMARK_RUN_JOB, benchmarkRunJobHandler(db)],
+    [REGISTRY_REFRESH_JOB, registryRefreshJobHandler(db)],
   ]);
 }

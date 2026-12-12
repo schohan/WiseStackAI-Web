@@ -15,6 +15,7 @@ import {
 } from "../../features/benchmarks/workflows/runs/benchmark-job.schema";
 import { JobQueueRepository } from "../job-queue/job-queue.repository";
 import { JOB_QUEUE_COLLECTION, type JobDocument, type JobStatus } from "../job-queue/job-queue.schema";
+import { REGISTRY_REFRESH_JOB } from "../../features/model-ingestion/workflows/job-management/registry-refresh-job.schema";
 import { GOLDEN_SYNTHESIS_JOB, type GoldenSynthesisJobPayload } from "../../features/golden-synthesis/workflows/synthesis/synthesis-job.schema";
 import { QUICK_COMPARE_JOB, type QuickCompareJobPayload } from "../../features/quick-compare/workflows/quick-compare/quick-compare-job.schema";
 import {
@@ -135,7 +136,7 @@ export interface QueueJobSummary {
   leaseOwner: string | null;
   lastError: string | null;
   /** The record the job runs, when the Ops page has a detail view for it. */
-  target: { kind: "eval" | "synthesis" | "trial"; id: string } | null;
+  target: { kind: "eval" | "synthesis" | "trial" | "refresh"; id: string } | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -647,6 +648,7 @@ function queueJobTarget(job: JobDocument): QueueJobSummary["target"] {
   if (job.type === BENCHMARK_RUN_JOB && id("benchmarkId")) return { kind: "eval", id: id("benchmarkId")! };
   if (job.type === GOLDEN_SYNTHESIS_JOB && id("synthesisJobId")) return { kind: "synthesis", id: id("synthesisJobId")! };
   if (job.type === QUICK_COMPARE_JOB && id("trialId")) return { kind: "trial", id: id("trialId")! };
+  if (job.type === REGISTRY_REFRESH_JOB && id("refreshJobId")) return { kind: "refresh", id: id("refreshJobId")! };
   return null;
 }
 

@@ -28,11 +28,14 @@ flowchart LR
     Web -->|Tenant records, catalog, queued jobs| Mongo[("MongoDB")]
     Worker["Worker · same image, ROLE=worker"] -->|Claims jobs, records results| Mongo
     Worker -->|Live inference| Models["Model providers"]
-    Web -->|Registry refresh| Sources["Catalog sources"]
+    Worker -->|Registry refresh| Sources["Catalog sources"]
+    Web -->|Uploads| Bucket[("S3-compatible bucket")]
+    Worker -->|Reads uploads| Bucket
+    Scheduler["Scheduler · main.mjs maintenance"] -->|Drift scans, retention, due refreshes| Mongo
     Web -->|Billing| Stripe["Stripe"]
 ```
 
-One TypeScript application runs as web and worker processes from the same image. The web process owns authentication, authorization, tenant data and billing, and queues jobs in MongoDB. Workers claim those jobs, call the model providers and record results on the same records. Follow the [job lifecycle](05-eval-pipeline.md), [benchmark scoring](07-benchmark-scoring.md), [datasets and criteria](08-datasets-and-criteria.md) or the [operations guide](04-infrastructure.md).
+One TypeScript application runs as web and worker processes from the same image. The web process owns authentication, authorization, tenant data and billing, and queues jobs in MongoDB. Any number of web replicas can run behind the gateway, because everything they share (sessions, rate limits, live updates, cancel) lives in MongoDB. Workers claim those jobs, call the model providers and record results on the same records. Follow the [job lifecycle](05-eval-pipeline.md), [benchmark scoring](07-benchmark-scoring.md), [datasets and criteria](08-datasets-and-criteria.md) or the [operations guide](04-infrastructure.md).
 
 ## Maintenance
 

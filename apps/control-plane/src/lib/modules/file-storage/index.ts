@@ -16,7 +16,13 @@ export function getFileStorageProvider(): FileStorageProvider {
   if (provider === "s3") {
     const bucket = fileStorage.s3Bucket;
     if (!bucket) throw new Error('FILE_STORAGE_PROVIDER "s3" needs FILE_STORAGE_S3_BUCKET.');
-    instance = new S3FileStorageProvider({ bucket, prefix: fileStorage.s3Prefix, region: fileStorage.s3Region });
+    instance = new S3FileStorageProvider({
+      bucket,
+      prefix: fileStorage.s3Prefix,
+      region: fileStorage.s3Region,
+      endpoint: fileStorage.s3Endpoint,
+      forcePathStyle: fileStorage.s3ForcePathStyle,
+    });
     return instance;
   }
 

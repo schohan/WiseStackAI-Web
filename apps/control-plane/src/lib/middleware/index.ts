@@ -28,10 +28,4 @@ export { resolveTeamIdForRequest, requireActiveTeamId } from "./active-team";
 
 export { parseUserId, parseObjectId } from "./ids";
 
-export {
-  checkRateLimit,
-  resetRateLimits,
-  type RateLimitOptions,
-} from "./rate-limiter";
-
 export { logAudit } from "./audit";

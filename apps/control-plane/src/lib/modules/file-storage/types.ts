@@ -1,4 +1,4 @@
-export type StorageProvider = "local" | "s3" | "gcs";
+export type StorageProvider = "local" | "s3";
 
 export interface FileMeta {
   mimeType: string;

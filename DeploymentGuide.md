@@ -1,6 +1,6 @@
 # Deploy WiseStackAI
 
-> **Setting up a new environment?** Follow the [deployment playbooks](deploy/README.md). The [VPS playbook](deploy/vps/README.md) builds the image, initializes Atlas and runs releases with `deploy/vps/release.sh`. This page is the settings reference behind them and the manual path for running the app without containers.
+> **Setting up a new environment?** Follow the [deployment playbooks](deploy/README.md). The [VPS playbook](deploy/vps/README.md) builds the image, initializes Atlas and runs releases with `deploy/ops`. This page is the settings reference behind them and the manual path for running the app without containers.
 
 WiseStackAI is one Node application. The same build runs as a web process (pages and API) and as one or more worker processes that run queued jobs: Quick Compare, Quick Prompt, golden synthesis, benchmarks and drift re-checks (see **Process role and background jobs**). Both use one MongoDB database, which also holds the job queue.
 
@@ -52,7 +52,7 @@ Store those settings as `KEY=value` assignments in a restricted runtime file suc
 - Quick Compare, Quick Prompt, golden synthesis, benchmarks and drift re-checks run in the worker. In mock mode benchmarks still run the real scoring, against a deterministic mock model. `INFERENCE_MODE` is `live` (call providers; the default in production) or `mock` (sample output, no calls; the default elsewhere). A built release always counts as production, like the Astro server build; set `INFERENCE_MODE=mock` to run one without calling providers. Live calls use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. `OPENROUTER_TIMEOUT_MS` (default 60000) bounds one call and `OPENROUTER_CHAT_URL` overrides the endpoint.
 - `LLM_OVERRIDE_URL` (development only, refused in production) sends every model call to one local OpenAI-compatible server, for example Ollama, and turns live mode on. `LLM_OVERRIDE_TIMEOUT_MS` defaults to 600000.
 
-Local file storage and stdout logging can use their defaults. For persistent dataset uploads, point `FILE_STORAGE_LOCAL_PATH` at a durable directory writable by the Node service user, and shared by the web and worker processes (the worker reads case files and uploaded documents from it), or use `FILE_STORAGE_PROVIDER=s3`. Its default is `./data/uploads` relative to the working directory.
+Uploads (case files, Quick Compare attachments, generation sources) go to an S3-compatible bucket: set `FILE_STORAGE_PROVIDER=s3`, `FILE_STORAGE_S3_BUCKET` and the access keys (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`), or rely on the host's IAM role. For Cloudflare R2, GCS (HMAC keys) or a self-hosted store, also set `FILE_STORAGE_S3_ENDPOINT`; path-style addressing is then on by default (`FILE_STORAGE_S3_FORCE_PATH_STYLE`). Web stores the files and the worker reads them, so both use the same bucket. Local-disk storage (`FILE_STORAGE_PROVIDER=local`) is for development and `ROLE=all`; the web and worker processes refuse it in production. Logs go to stdout as JSON lines.
 
 ### Build and run the Node processes
 
@@ -83,6 +83,8 @@ curl -fsS https://app.example.com/api/auth/get-session
 
 Open the public login page, sign in with the seeded superadmin, run a benchmark and confirm it completes; that proves a worker is taking jobs. Platform Ops (`/app/admin/ops`) shows queued and running jobs under Workers. For live verification, configure credentials for the models used by that job.
 
-On later releases, run `pnpm initdb:prod` for pending migrations and seeds before starting the new build. On the VPS, `release.sh` does this for you.
+On later releases, run `node apps/control-plane/dist/runtime/main.mjs migrate` (or `pnpm initdb:prod` from a checkout) for pending migrations and seeds before starting the new build. On the VPS, `deploy/ops release` does this for you.
 
-Scheduled work (drift scans, webhook retries, registry refresh jobs, stale-job reconcile, file and audit retention) runs only when something calls `POST /api/internal/maintenance` with `Authorization: Bearer $MAINTENANCE_WORKER_SECRET` and a JSON content type. Run `node deploy/vps/maintenance.mjs --loop` next to the web process; the container setups already include it. Block `/api/internal/*` at your public proxy.
+Scheduled work (drift scans, webhook retries, registry refresh jobs, stale-job reconcile, file and audit retention) runs in a maintenance pass: `node apps/control-plane/dist/runtime/main.mjs maintenance` runs one and exits. Schedule it every 5 minutes (a systemd timer, cron, or the platform's scheduled task); the compose stack's `scheduler` service already does. A lease in the database stops two passes from overlapping, so a schedule on several hosts is safe.
+
+Every process checks its settings when it starts and exits with the names of any that are missing. `main.mjs check-env web` (or `worker`, `migrate`, `maintenance`) runs that check alone.

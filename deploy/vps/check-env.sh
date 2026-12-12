@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Read-only preflight for one environment on this host. Run it before the first release and
 # whenever something changed; release.sh runs it too.
-#   check-env.sh <staging|production>
+#   check-env.sh <staging|production>        (usually: deploy/ops check <env>)
 # Checks the config files, host resources, required software, ports 80/443, outbound network,
-# the site name, and the database (connect, database name, write access). Changes nothing.
+# the site name, object storage settings, and the database (connect, database name, write
+# access). Changes nothing. The image checks its own settings again at startup (check-env).
 # Exit status: 0 when there are no failures (warnings allowed), 1 otherwise.
 set -uo pipefail
 
@@ -31,7 +32,8 @@ url_db() { local r; r="$(url_rest "$1")"; case "$r" in */*) r="${r#*/}"; echo "$
 version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" = "$2" ]; }
 
 printf 'WiseStackAI preflight: %s on %s\n' "$ENVIRONMENT" "$(hostname)"
-printf 'Site %s (TLS_MODE=%s), DB_MODE=%s\nConfig %s, releases %s, backups %s\n' "$PUBLIC_URL" "$TLS_MODE" "$DB_MODE" "$CONFIG_DIR" "$BASE_DIR" "$BACKUP_DIR"
+printf 'Site %s (TLS_MODE=%s), DB_MODE=%s, STORAGE_MODE=%s, web x%s, worker x%s\nConfig %s, releases %s, backups %s\n' \
+  "$PUBLIC_URL" "$TLS_MODE" "$DB_MODE" "$STORAGE_MODE" "$WEB_REPLICAS" "$WORKER_REPLICAS" "$CONFIG_DIR" "$BASE_DIR" "$BACKUP_DIR"
 
 # ---------------------------------------------------------------------------
 section "Config files"
@@ -47,7 +49,7 @@ done
 [ -n "${REPO_URL:-}" ] && pass "REPO_URL set" || fail "Set REPO_URL in deploy.env"
 
 missing=""
-for key in DATABASE_URL BETTER_AUTH_SECRET MAINTENANCE_WORKER_SECRET PROVIDER_CREDENTIALS_KEY; do
+for key in DATABASE_URL BETTER_AUTH_SECRET PROVIDER_CREDENTIALS_KEY FILE_STORAGE_S3_BUCKET; do
   [ -n "$(env_value control.env "$key")" ] || missing="$missing $key"
 done
 [ -z "$missing" ] && pass "control.env has the required keys" || fail "control.env is missing:$missing"
@@ -61,26 +63,46 @@ done
 [ -z "$(env_value control.env BETTER_AUTH_URL)" ] || warn "control.env sets BETTER_AUTH_URL; compose.yaml sets the right value, remove it"
 [ -z "$(env_value control.env ROLE)" ] || warn "control.env sets ROLE; compose.yaml sets it per service (web, worker), remove it"
 [ ! -f "$CONFIG_DIR/execution.env" ] || warn "execution.env is no longer read; the Python execution plane is gone. Delete it"
+[ -z "$(env_value control.env MAINTENANCE_WORKER_SECRET)" ] || warn "control.env sets MAINTENANCE_WORKER_SECRET; maintenance runs in the stack now, remove it"
+
+# Object storage: web stores uploads and the worker reads them, so both use the same bucket.
+[ "$(env_value control.env FILE_STORAGE_PROVIDER)" = s3 ] && pass "FILE_STORAGE_PROVIDER=s3" \
+  || fail "control.env must set FILE_STORAGE_PROVIDER=s3; web and worker run in separate containers"
+missing=""
+for key in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+  [ -n "$(env_value control.env "$key")" ] || missing="$missing $key"
+done
+[ -z "$missing" ] && pass "control.env has storage credentials" || warn "control.env has no$missing; fine only with an IAM role on the host"
+S3_ENDPOINT="$(env_value control.env FILE_STORAGE_S3_ENDPOINT)"
+if [ "$STORAGE_MODE" = container ]; then
+  [ "$S3_ENDPOINT" = "http://storage:8333" ] && pass "storage runs in the stack (http://storage:8333)" \
+    || fail "STORAGE_MODE=container needs FILE_STORAGE_S3_ENDPOINT=http://storage:8333 in control.env"
+  [ "$ENVIRONMENT" != production ] || warn "production with STORAGE_MODE=container: uploads live in a Docker volume on this host only"
+else
+  [ "$S3_ENDPOINT" != "http://storage:8333" ] || fail "FILE_STORAGE_S3_ENDPOINT is the in-stack store, but STORAGE_MODE is not container"
+  pass "external object storage${S3_ENDPOINT:+ at $S3_ENDPOINT}"
+fi
 
 CP_URL="$(env_value control.env DATABASE_URL)"
 EXPECTED_DB="wisestack_$ENVIRONMENT"
 if [ -n "$CP_URL" ]; then
   [ "$(url_db "$CP_URL")" = "$EXPECTED_DB" ] && pass "control database is $EXPECTED_DB" ||
     fail "DATABASE_URL must name $EXPECTED_DB in its path (found '$(url_db "$CP_URL")')"
-  for pair in "DATABASE_URL|$CP_URL"; do
-    name="${pair%%|*}"; url="${pair#*|}"; host="$(url_host "$url")"
-    case "$DB_MODE" in
-      atlas)
-        case "$url" in mongodb+srv://*) ;; *) fail "$name must be an Atlas mongodb+srv:// URL (DB_MODE=atlas)"; continue ;; esac
-        case "$host" in *.mongodb.net) pass "$name points at Atlas ($host)" ;; *) fail "$name host $host is not *.mongodb.net" ;; esac ;;
-      container)
-        [ "${host%%:*}" = mongo ] && pass "$name points at the local mongo container" ||
-          warn "$name host is $host; with DB_MODE=container it is normally mongo:27017" ;;
-      host)
-        [ "${host%%:*}" = host.docker.internal ] && pass "$name points at this host's mongod" ||
-          warn "$name host is $host; with DB_MODE=host it is normally host.docker.internal:27017" ;;
-    esac
-  done
+  host="$(url_host "$CP_URL")"
+  case "$DB_MODE" in
+    atlas)
+      case "$CP_URL" in
+        mongodb+srv://*)
+          case "$host" in *.mongodb.net) pass "DATABASE_URL points at Atlas ($host)" ;; *) fail "DATABASE_URL host $host is not *.mongodb.net" ;; esac ;;
+        *) fail "DATABASE_URL must be an Atlas mongodb+srv:// URL (DB_MODE=atlas)" ;;
+      esac ;;
+    container)
+      if [ "${host%%:*}" = mongo ]; then pass "DATABASE_URL points at the local mongo container"
+      else warn "DATABASE_URL host is $host; with DB_MODE=container it is normally mongo:27017"; fi ;;
+    host)
+      if [ "${host%%:*}" = host.docker.internal ]; then pass "DATABASE_URL points at this host's mongod"
+      else warn "DATABASE_URL host is $host; with DB_MODE=host it is normally host.docker.internal:27017"; fi ;;
+  esac
 fi
 if [ "$ENVIRONMENT" = production ] && [ "$DB_MODE" != atlas ]; then warn "production with DB_MODE=$DB_MODE: no managed backups or failover"; fi
 if [ "$ENVIRONMENT" = production ] && [ "$TLS_MODE" != acme ]; then warn "production with TLS_MODE=$TLS_MODE"; fi
@@ -131,7 +153,7 @@ else
     info "Docker is the snap package: it only reaches non-hidden paths under /home"
     for dir in "$CONFIG_DIR" "$BASE_DIR" "$BACKUP_DIR"; do
       case "$dir" in
-        /home/*/.*|/home/*/*/.*) fail "$dir is hidden; snap Docker can't read it (keep WISESTACK_HOME under /home)" ;;
+        /home/*/.*) fail "$dir is hidden; snap Docker can't read it (keep WISESTACK_HOME under /home)" ;;
         /home/*) pass "$dir is reachable by snap Docker" ;;
         *) fail "$dir is outside /home; snap Docker can't read it (keep WISESTACK_HOME under /home)" ;;
       esac
@@ -211,7 +233,9 @@ probe_db() { # probe_db <label> <url>
   local label="$1" url="$2" want out
   want="$(url_db "$url")"
   # The URL travels as an environment variable, so it never appears on a command line.
-  out="$(URI="$url" WANT="$want" docker run --rm -e URI -e WANT $(db_net_args) --entrypoint mongosh mongo:7 \
+  local net
+  read -r -a net <<<"$(stack_net_args)"
+  out="$(URI="$url" WANT="$want" docker run --rm -e URI -e WANT "${net[@]}" --entrypoint mongosh mongo:7 \
     --nodb --quiet --eval '
       try {
         const conn = new Mongo(process.env.URI);

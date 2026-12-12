@@ -23,7 +23,7 @@ After a model is approved, drift watch re-checks it on a daily or weekly schedul
 
 ## Settings
 
-`MAINTENANCE_WORKER_SECRET` and a running cron (without it, no scans run). A running worker for functional re-checks (see 08). The drift feature flag (Admin → Feature flags).
+A running scheduler, which runs maintenance (without it, no scans run; see 10). A running worker for functional re-checks (see 08). The drift feature flag (Admin → Feature flags).
 
 ## Test it
 
@@ -34,13 +34,13 @@ After a model is approved, drift watch re-checks it on a daily or weekly schedul
 
 - `db.driftConfigs.find({organizationId: O})`: check `schedule` and `lastScheduledScanAt`.
 - `db.driftAlerts.find({organizationId: O}).sort({createdAt:-1}).limit(5)`.
-- No scans at all: the cron isn't calling maintenance (see 10).
+- No scans at all: maintenance isn't running (see 10).
 
 ## Failure modes
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| No scans ever run | No cron, or wrong `MAINTENANCE_WORKER_SECRET` | See 10 |
+| No scans ever run | The scheduler isn't running | See 10 |
 | Scan skipped for one org | Not due yet, or too few credits | Wait, or top up (see 09) |
 | Re-check stays pending | No worker is running, or the benchmark job failed | Start a worker; check `jobQueue` (see 08) |
 | Many false alerts | Thresholds too tight, or a noisy judge | Raise thresholds in drift config |

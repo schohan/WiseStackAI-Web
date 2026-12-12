@@ -1,0 +1,299 @@
+#!/usr/bin/env bash
+# deploy/ops: one tool to run WiseStackAI, for the developer and the sysadmin alike.
+# Every command takes an environment: `local` (this laptop) or `staging` / `production`
+# (run on that environment's host, as the deploy user). `deploy/ops help` lists the commands.
+set -euo pipefail
+
+OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "$OPS_DIR/.." && pwd)"
+VPS_DIR="$OPS_DIR/vps"
+
+usage() {
+  cat <<'EOF'
+Usage: deploy/ops <command> <env> [args]      env: local | staging | production
+
+Run and stop
+  up local                        Build the image from this checkout, then run the whole stack
+                                  (gateway, web, worker, scheduler, MongoDB, SeaweedFS) at
+                                  http://localhost:8080. First run creates deploy/.local/.
+  down local [--volumes]          Stop the local stack. --volumes also deletes its data.
+  provision <env> [deploy-user]   One-time host setup on a VPS (run with sudo).
+  check <env>                     Read-only preflight of config, host, network and database.
+  release <env> <git-ref>         Build, back up, migrate, start, verify; rolls back on failure.
+  rollback <env>                  Start the previous release (asks first; no database changes).
+
+Look
+  status <env>                    Releases, containers, replica counts and health.
+  logs <env> [web|worker|scheduler|gateway] [--since 10m]
+                                  Logs (JSON on stdout) of one role, or all; follows on a terminal.
+  shell <env> [mongo]             A shell in a web container, or mongosh on the env's database.
+  smoke <env>                     One mock Quick Compare through gateway, web and worker
+                                  (INFERENCE_MODE=mock stacks only; adds test data).
+
+Change
+  scale <env> web=N worker=N      Set replica counts (kept in deploy.env) and apply them.
+  migrate <env>                   Run migrations and seeds now (release does this itself).
+  maintenance <env>               Run one maintenance pass now (the scheduler runs it every 5 min).
+  reset-password <env>            Set the superadmin's password to SUPERADMIN_PASSWORD in bootstrap.env.
+  backup <env>                    Database dump and bucket copy into the env's backup folder.
+  restore <env> <backup-folder>   Stop the app, replace the database and bucket with a backup,
+                                  start it again (asks first).
+
+Managed platforms
+  image build <tag> [public-url]  Build the image (public-url: the site's address, for sign-in).
+  image push <tag>                Push it to its registry. This is the hand-off to Fargate,
+                                  Cloud Run or any container host: see deploy/README.md.
+EOF
+}
+
+say() { printf '[ops] %s\n' "$*"; }
+die() { printf '[ops] ERROR: %s\n' "$*" >&2; exit 1; }
+confirm() { # confirm <question>: yes/no on a terminal; OPS_YES=1 answers yes.
+  [ "${OPS_YES:-0}" = 1 ] && return 0
+  [ -t 0 ] || die "$1 Needs confirmation: rerun on a terminal or with OPS_YES=1."
+  local answer
+  read -r -p "[ops] $1 [y/N] " answer
+  case "$answer" in y|Y|yes) return 0 ;; *) die "Stopped." ;; esac
+}
+
+# load_env <env>: settings for that environment (deploy/vps/env.sh), plus IMAGE and COMPOSE_FILE.
+load_env() {
+  ENVIRONMENT="$1"
+  case "$ENVIRONMENT" in local|staging|production) ;; *) die "Unknown environment '$ENVIRONMENT' (local, staging or production)." ;; esac
+  # shellcheck source=vps/env.sh
+  . "$VPS_DIR/env.sh"
+  if [ "$ENVIRONMENT" = local ]; then
+    IMAGE="wisestack:local"
+    COMPOSE_FILE="$OPS_DIR/compose.yaml"
+  else
+    local current
+    current="$( [ -L "$BASE_DIR/current" ] && basename "$(readlink "$BASE_DIR/current")" || true)"
+    [ -n "$current" ] || die "No release of $ENVIRONMENT on this host yet: deploy/ops release $ENVIRONMENT <git-ref>."
+    IMAGE="wisestack:$ENVIRONMENT-$current"
+    COMPOSE_FILE="$BASE_DIR/releases/$current/deploy/compose.yaml"
+  fi
+  export IMAGE
+}
+
+compose() {
+  docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} "$@"
+}
+
+# set_deploy_value <KEY> <value>: write KEY=value into deploy.env, replacing an existing line.
+set_deploy_value() {
+  local file="$CONFIG_DIR/deploy.env"
+  if grep -qE "^$1=" "$file"; then
+    sed -i.bak -E "s|^$1=.*|$1=$2|" "$file" && rm -f "$file.bak"
+  else
+    printf '%s=%s\n' "$1" "$2" >> "$file"
+  fi
+}
+
+# ---- local ----------------------------------------------------------------
+
+# init_local: deploy/.local/ with fresh secrets, once. Test values for this laptop only.
+init_local() {
+  local dir="$OPS_DIR/.local"
+  [ -f "$dir/deploy.env" ] && return 0
+  say "Creating $dir (local settings and fresh secrets; git-ignored)"
+  ( umask 077; mkdir -p "$dir"
+    cat > "$dir/deploy.env" <<'EOF'
+# deploy/ops local stack. Change and rerun `deploy/ops up local`.
+SITE_DOMAIN=localhost
+TLS_MODE=local
+HTTP_PORT=8080
+HTTPS_PORT=8443
+DB_MODE=container
+STORAGE_MODE=container
+WEB_REPLICAS=1
+WORKER_REPLICAS=1
+BACKUP_BEFORE_RELEASE=0
+EOF
+    cat > "$dir/control.env" <<EOF
+DATABASE_URL=mongodb://mongo:27017/wisestack_local
+BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+PROVIDER_CREDENTIALS_KEY=$(openssl rand -base64 32)
+FILE_STORAGE_PROVIDER=s3
+FILE_STORAGE_S3_BUCKET=uploads
+FILE_STORAGE_S3_ENDPOINT=http://storage:8333
+AWS_REGION=us-east-1
+AWS_ACCESS_KEY_ID=local$(openssl rand -hex 4)
+AWS_SECRET_ACCESS_KEY=$(openssl rand -hex 20)
+# mock: sample output, no provider calls. Set live (and provider keys) to call real models.
+INFERENCE_MODE=mock
+EOF
+    cat > "$dir/bootstrap.env" <<EOF
+SUPERADMIN_EMAIL=admin@wisestack.test
+SUPERADMIN_NAME=Local Admin
+SUPERADMIN_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)
+EOF
+  )
+  say "Superadmin login is in $dir/bootstrap.env"
+}
+
+cmd_up() {
+  [ "${1:-}" = local ] || die "up runs the local stack only: deploy/ops up local. Use release for staging and production."
+  init_local
+  load_env local
+  say "Building $IMAGE from $REPO_DIR (PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL)"
+  docker build -q -f "$REPO_DIR/apps/control-plane/Dockerfile" --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" \
+    -t "$IMAGE" "$REPO_DIR" >/dev/null
+  say "Migrating"
+  compose --profile tools run --rm migrate
+  say "Starting web x$WEB_REPLICAS, worker x$WORKER_REPLICAS"
+  compose up -d --remove-orphans --wait --wait-timeout 180
+  say "Up: $PUBLIC_URL (login in $CONFIG_DIR/bootstrap.env)"
+}
+
+cmd_down() {
+  [ "${1:-}" = local ] || die "down stops the local stack only: deploy/ops down local."
+  load_env local
+  if [ "${2:-}" = --volumes ]; then
+    confirm "Delete the local stack's database, uploads and certificates?"
+    compose --profile tools down --volumes --remove-orphans
+  else
+    compose --profile tools down --remove-orphans
+  fi
+}
+
+# ---- any environment ------------------------------------------------------
+
+remote_only() { [ "$1" != local ] || die "$2 is for staging and production."; }
+
+cmd_status() {
+  load_env "$1"
+  echo "environment: $ENVIRONMENT  url: $PUBLIC_URL  db: $DB_MODE  storage: $STORAGE_MODE  tls: $TLS_MODE"
+  echo "image:       $IMAGE"
+  echo "replicas:    web $WEB_REPLICAS, worker $WORKER_REPLICAS"
+  [ "$ENVIRONMENT" = local ] || echo "previous:    $(cat "$BASE_DIR/previous" 2>/dev/null || echo none)"
+  compose ps --format 'table {{.Service}}\t{{.Name}}\t{{.Status}}'
+  local curl_args=(-fsS --max-time 10)
+  [ "$TLS_MODE" = acme ] || [ "$TLS_MODE" = local ] || curl_args+=(-k --resolve "$SITE_DOMAIN:443:127.0.0.1" --resolve "$SITE_DOMAIN:80:127.0.0.1")
+  if curl "${curl_args[@]}" "$PUBLIC_URL/api/readyz" >/dev/null 2>&1; then echo "readiness:   $PUBLIC_URL/api/readyz ok"
+  else echo "readiness:   $PUBLIC_URL/api/readyz NOT ready"; fi
+}
+
+cmd_logs() {
+  load_env "$1"; shift
+  local services=()
+  case "${1:-}" in web|worker|scheduler|gateway|mongo|storage) services=("$1"); shift ;; esac
+  # Follow on a terminal; print and exit when piped (CI, grep).
+  local follow=()
+  [ -t 1 ] && follow=(-f)
+  compose logs ${follow[@]+"${follow[@]}"} --tail 200 "$@" ${services[@]+"${services[@]}"}
+}
+
+cmd_scale() {
+  local env="$1"; shift
+  [ $# -gt 0 ] || die "Usage: deploy/ops scale <env> web=N worker=N"
+  load_env "$env"
+  local pair role count
+  for pair in "$@"; do
+    role="${pair%%=*}"; count="${pair#*=}"
+    case "$count" in ''|*[!0-9]*) die "Bad count in '$pair'." ;; esac
+    case "$role" in
+      web) set_deploy_value WEB_REPLICAS "$count"; WEB_REPLICAS="$count" ;;
+      worker) set_deploy_value WORKER_REPLICAS "$count"; WORKER_REPLICAS="$count" ;;
+      *) die "Only web and worker scale (got '$role')." ;;
+    esac
+  done
+  export WEB_REPLICAS WORKER_REPLICAS
+  say "Scaling $ENVIRONMENT to web x$WEB_REPLICAS, worker x$WORKER_REPLICAS (saved in deploy.env)"
+  compose up -d --no-recreate --wait --wait-timeout 180 web worker
+}
+
+cmd_migrate() { load_env "$1"; say "Migrating $ENVIRONMENT"; compose --profile tools run --rm migrate; }
+cmd_maintenance() { load_env "$1"; say "Maintenance pass on $ENVIRONMENT"; compose --profile tools run --rm maintenance; }
+cmd_reset_password() { load_env "$1"; say "Resetting the superadmin password on $ENVIRONMENT"; compose --profile tools run --rm migrate reset-password; }
+
+cmd_shell() {
+  load_env "$1"
+  if [ "${2:-}" = mongo ]; then
+    local url; url="$(env_value control.env DATABASE_URL)"
+    read -r -a net <<<"$(stack_net_args)"
+    say "mongosh on $ENVIRONMENT's database"
+    # The URL travels as an environment variable, so it never appears on a command line.
+    URI="$url" docker run --rm -it -e URI "${net[@]}" --entrypoint sh mongo:7 -c 'exec mongosh "$URI"'
+  else
+    compose exec web sh
+  fi
+}
+
+cmd_smoke() {
+  load_env "$1"
+  say "Smoke test on $ENVIRONMENT: sign in, start a mock Quick Compare, wait for the worker"
+  # Runs in a web container: it has the app's settings and packages and reaches the gateway.
+  SUPERADMIN_EMAIL="$(env_value bootstrap.env SUPERADMIN_EMAIL)" SUPERADMIN_PASSWORD="$(env_value bootstrap.env SUPERADMIN_PASSWORD)" \
+    compose exec -T -w /app/apps/control-plane -e SUPERADMIN_EMAIL -e SUPERADMIN_PASSWORD web \
+    node --input-type=module - < "$OPS_DIR/smoke.mjs"
+}
+
+cmd_backup() { load_env "$1"; say "Backing up $ENVIRONMENT"; "$VPS_DIR/backup.sh" "$ENVIRONMENT"; }
+
+cmd_restore() {
+  local env="$1" folder="${2:-}"
+  [ -n "$folder" ] || die "Usage: deploy/ops restore <env> <backup-folder>"
+  load_env "$env"
+  say "Will replace $ENVIRONMENT's database and bucket with the backup in $folder."
+  confirm "Restore $ENVIRONMENT from $folder? Current data is overwritten."
+  # Nothing may write while the data is replaced. Started again even if the restore fails.
+  compose stop web worker scheduler
+  local status=0
+  "$VPS_DIR/restore.sh" "$ENVIRONMENT" "$folder" || status=$?
+  compose start web worker scheduler
+  [ "$status" -eq 0 ] || die "Restore failed (exit $status); the app was started again on the data as it is now."
+}
+
+cmd_release() {
+  local env="$1" ref="${2:-}"
+  remote_only "$env" release
+  [ -n "$ref" ] || die "Usage: deploy/ops release <env> <git-ref>"
+  say "Releasing $ref to $env: preflight, build, back up, migrate, start, verify (rolls back on failure)"
+  "$VPS_DIR/release.sh" "$env" "$ref"
+}
+
+cmd_rollback() {
+  local env="$1"
+  remote_only "$env" rollback
+  load_env "$env"
+  local previous; previous="$(cat "$BASE_DIR/previous" 2>/dev/null || true)"
+  [ -n "$previous" ] || die "No previous release to roll back to."
+  say "Will start release $previous in place of ${IMAGE#*-}. Database migrations are NOT reverted."
+  confirm "Roll $env back to $previous?"
+  "$VPS_DIR/release.sh" "$env" --rollback
+}
+
+cmd_check() { remote_only "$1" check; "$VPS_DIR/check-env.sh" "$1"; }
+
+cmd_provision() {
+  remote_only "$1" provision
+  [ "$(id -u)" -eq 0 ] || die "Run with sudo: sudo deploy/ops provision $1 [deploy-user]"
+  bash "$VPS_DIR/provision.sh" "$@"
+}
+
+cmd_image() {
+  local action="${1:-}" tag="${2:-}"
+  [ -n "$tag" ] || die "Usage: deploy/ops image build <tag> [public-url] | image push <tag>"
+  case "$action" in
+    build)
+      local url="${3:-${PUBLIC_BETTER_AUTH_URL:-}}"
+      [ -n "$url" ] || die "Give the site's public URL: deploy/ops image build <tag> https://app.example.com"
+      say "Building $tag for $url"
+      docker build -f "$REPO_DIR/apps/control-plane/Dockerfile" --build-arg "PUBLIC_BETTER_AUTH_URL=$url" -t "$tag" "$REPO_DIR" ;;
+    push)
+      say "Pushing $tag"
+      docker push "$tag" ;;
+    *) die "image takes build or push." ;;
+  esac
+}
+
+command="${1:-help}"
+[ $# -gt 0 ] && shift
+case "$command" in
+  help|-h|--help) usage ;;
+  image) cmd_image "$@" ;;
+  up|down|status|logs|scale|migrate|maintenance|reset-password|shell|smoke|backup|restore|release|rollback|check|provision)
+    [ $# -gt 0 ] || die "deploy/ops $command needs an environment (local, staging or production)."
+    "cmd_${command//-/_}" "$@" ;;
+  *) usage >&2; die "Unknown command '$command'." ;;
+esac

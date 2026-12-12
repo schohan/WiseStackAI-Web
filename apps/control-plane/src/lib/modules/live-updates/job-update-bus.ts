@@ -2,8 +2,9 @@ import { EventEmitter } from "node:events";
 
 /**
  * In-process notice that a job's stored state changed, so server-sent event streams can push
- * it to open pages at once. It reaches listeners in this process only: a page served by another
- * instance catches up through its fallback poll (JOB_STATUS_POLL_MS).
+ * it to open pages at once. It reaches listeners in this process only (ROLE=all, or a write made
+ * by web itself). Writes from a worker process reach the stream through its database re-read
+ * (`job-event-stream.ts`).
  */
 export type JobUpdateKind = "quick_compare";
 

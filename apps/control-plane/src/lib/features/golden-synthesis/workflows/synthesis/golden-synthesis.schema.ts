@@ -7,7 +7,7 @@ import type { LegacySynthesisDraft } from "./synthesis-draft";
 export const DATASET_SOURCE_DOCUMENTS_COLLECTION = "datasetSourceDocuments";
 export const GOLDEN_SYNTHESIS_JOBS_COLLECTION = "goldenSynthesisJobs";
 
-export type StorageProvider = "local" | "s3" | "gcs";
+export type StorageProvider = "local" | "s3";
 /** "expired": removed from storage under the organisation's file retention setting. */
 export type SourceDocumentStatus = "uploaded" | "parsed" | "error" | "expired";
 /**

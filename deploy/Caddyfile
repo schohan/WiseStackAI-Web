@@ -1,0 +1,28 @@
+# SITE_ADDRESS, CADDY_TLS and DEFAULT_SNI come from deploy/ops (TLS_MODE in deploy.env):
+#   acme      staging.example.com             Let's Encrypt (public DNS, ports 80/443 open to the internet)
+#   internal  staging.lan + "tls internal"    Caddy's own CA (trust its root certificate on each client)
+#   off       http://staging.lan              plain HTTP, private networks only
+#   local     :80                             `deploy/ops up local` (plain HTTP on localhost)
+{
+	# Clients opening https://<IP> send no SNI; without this Caddy can't choose a certificate.
+	default_sni {$DEFAULT_SNI}
+}
+
+{$SITE_ADDRESS} {
+	{$CADDY_TLS}
+	# Spread requests over every web replica. Docker's DNS returns one address per replica;
+	# re-resolving picks up `deploy/ops scale` changes without a gateway restart.
+	reverse_proxy {
+		dynamic a {
+			name web
+			port 4321
+			refresh 5s
+		}
+		lb_policy round_robin
+		# A replica that is stopping or gone is skipped, and the request tried on another.
+		lb_try_duration 5s
+		fail_duration 10s
+		# Server-sent events: pass each event through at once.
+		flush_interval -1
+	}
+}

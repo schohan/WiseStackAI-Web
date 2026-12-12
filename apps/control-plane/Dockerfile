@@ -1,3 +1,8 @@
+# One image for every role and one-off command. See deploy/README.md ("Container contract").
+#   docker run IMAGE                     long-running process for ROLE (web, worker or all)
+#   docker run IMAGE migrate             check the database target, apply migrations and seeds, exit
+#   docker run IMAGE maintenance         one maintenance pass under a database lease, exit
+#   docker run IMAGE check-env [command] check the settings, exit 1 naming what is missing
 FROM node:22-bookworm-slim AS dependencies
 RUN npm install --global pnpm@10.33.0
 WORKDIR /app
@@ -11,17 +16,10 @@ ARG PUBLIC_BETTER_AUTH_URL
 ENV PUBLIC_BETTER_AUTH_URL=$PUBLIC_BETTER_AUTH_URL
 RUN test -n "$PUBLIC_BETTER_AUTH_URL" && pnpm build
 
-FROM build AS bootstrap
-ENV NODE_ENV=production
-USER node
-CMD ["bash", "deploy/vps/bootstrap.sh"]
-
 FROM dependencies AS runtime
-# ROLE: web (pages and API), worker (background jobs) or all. One image runs every role.
-ENV NODE_ENV=production ROLE=web HOST=0.0.0.0 PORT=4321 FILE_STORAGE_LOCAL_PATH=/app/data/uploads
+# Settings come only from the environment. Uploads go to S3-compatible storage; logs go to stdout.
+ENV NODE_ENV=production ROLE=web HOST=0.0.0.0 PORT=4321
 COPY --from=build /app/apps/control-plane/dist ./apps/control-plane/dist
-COPY deploy/vps/maintenance.mjs ./deploy/vps/
-RUN mkdir -p /app/data/uploads && chown node:node /app/data/uploads
 USER node
 EXPOSE 4321
-CMD ["node", "apps/control-plane/dist/runtime/main.mjs"]
+ENTRYPOINT ["node", "apps/control-plane/dist/runtime/main.mjs"]

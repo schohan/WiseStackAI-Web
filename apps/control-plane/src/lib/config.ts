@@ -223,6 +223,7 @@ export const inference = {
 // ─── File storage (dataset source documents) ───────────────────────────────
 
 export const fileStorage = {
+  /** `local` (bare `pnpm dev` only: one process, one disk) or `s3` (any S3-compatible store). */
   get provider(): string {
     return getEnv("FILE_STORAGE_PROVIDER") ?? "local";
   },
@@ -248,8 +249,20 @@ export const fileStorage = {
   get s3Region(): string | undefined {
     return getEnv("FILE_STORAGE_S3_REGION");
   },
-  get gcsBucket(): string | undefined {
-    return getEnv("FILE_STORAGE_GCS_BUCKET");
+  /**
+   * S3-compatible endpoint for a store other than AWS: the stack's SeaweedFS (http://storage:8333), Cloudflare R2
+   * (https://<account>.r2.cloudflarestorage.com) or GCS (https://storage.googleapis.com).
+   * Unset means AWS S3.
+   */
+  get s3Endpoint(): string | undefined {
+    return getEnv("FILE_STORAGE_S3_ENDPOINT");
+  },
+  /** Path-style URLs (endpoint/bucket/key). Self-hosted stores need it. Default: on when an endpoint is set. */
+  get s3ForcePathStyle(): boolean {
+    const raw = getEnv("FILE_STORAGE_S3_FORCE_PATH_STYLE")?.trim().toLowerCase();
+    if (raw === "true" || raw === "1") return true;
+    if (raw === "false" || raw === "0") return false;
+    return Boolean(this.s3Endpoint);
   },
 } as const;
 

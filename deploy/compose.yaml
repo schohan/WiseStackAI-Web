@@ -1,0 +1,169 @@
+# One WiseStackAI environment on one Docker host: a laptop (`deploy/ops up local`), a LAN server
+# or a VPS (`deploy/ops release <env>`). deploy/ops sets every ${VAR} below; don't run it by hand.
+#
+#   gateway      Caddy: TLS and load balancing across web replicas. The only published ports.
+#   web          pages and API (ROLE=web), WEB_REPLICAS copies.    deploy/ops scale <env> web=N
+#   worker       queued jobs (ROLE=worker), WORKER_REPLICAS copies. deploy/ops scale <env> worker=N
+#   scheduler    runs the `maintenance` command every MAINTENANCE_INTERVAL_SECONDS
+#   migrate      one-off (profile tools): check the database target, migrations, seeds
+#   maintenance  one-off (profile tools): one maintenance pass
+#   mongo        profile localdb: MongoDB in this stack (DB_MODE=container)
+#   storage      profile localstorage: S3-compatible storage in this stack (STORAGE_MODE=container)
+#
+# Every app service runs the same image with settings from ${CONFIG_DIR}/control.env.
+# See deploy/README.md for the container contract and how other platforms map onto it.
+
+x-app: &app
+  image: ${IMAGE:?set IMAGE}
+  restart: unless-stopped
+  env_file:
+    - path: ${CONFIG_DIR:?set CONFIG_DIR}/control.env
+      format: raw
+  extra_hosts:
+    - host.docker.internal:host-gateway
+  depends_on:
+    mongo:
+      condition: service_healthy
+      required: false
+    storage-bucket:
+      condition: service_completed_successfully
+      required: false
+
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS}
+      CADDY_TLS: ${CADDY_TLS:-}
+      DEFAULT_SNI: ${SITE_DOMAIN:?set SITE_DOMAIN}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    depends_on:
+      web:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    environment:
+      ROLE: web
+      BETTER_AUTH_URL: ${PUBLIC_URL:?set PUBLIC_URL}
+    deploy:
+      replicas: ${WEB_REPLICAS:-1}
+    healthcheck:
+      # Readiness: answers 200 once MongoDB does. Liveness alone is /api/healthz.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4321/api/readyz',{signal:AbortSignal.timeout(4000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    # Open requests get 8 s after SIGTERM (main.ts DRAIN_MS).
+    stop_grace_period: 15s
+
+  worker:
+    <<: *app
+    environment:
+      ROLE: worker
+      BETTER_AUTH_URL: ${PUBLIC_URL}
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
+    # No port: healthy while its process runs. On SIGTERM it finishes or hands back its jobs
+    # within 8 s (main.ts DRAIN_MS); a job handed back resumes on another worker.
+    stop_grace_period: 15s
+
+  scheduler:
+    <<: *app
+    # tini forwards SIGTERM to the shell, which then stops between runs.
+    init: true
+    entrypoint: ["sh", "-c", "while :; do node apps/control-plane/dist/runtime/main.mjs maintenance; sleep \"$${MAINTENANCE_INTERVAL_SECONDS:-300}\"; done"]
+    environment:
+      ROLE: worker
+      BETTER_AUTH_URL: ${PUBLIC_URL}
+    stop_grace_period: 5s
+
+  migrate:
+    <<: *app
+    profiles: [tools]
+    restart: "no"
+    command: ["migrate"]
+    env_file:
+      - path: ${CONFIG_DIR}/control.env
+        format: raw
+      - path: ${CONFIG_DIR}/bootstrap.env
+        format: raw
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
+      DB_MODE: ${DB_MODE:-atlas}
+
+  maintenance:
+    <<: *app
+    profiles: [tools]
+    restart: "no"
+    command: ["maintenance"]
+    environment:
+      ROLE: worker
+      BETTER_AUTH_URL: ${PUBLIC_URL}
+
+  # DB_MODE=container: reachable only on this stack's network as mongo:27017; no published
+  # ports, so it runs without auth.
+  mongo:
+    profiles: [localdb]
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # STORAGE_MODE=container: S3-compatible storage (SeaweedFS) at http://storage:8333. It accepts
+  # the app's AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (control.env); no published ports.
+  storage:
+    profiles: [localstorage]
+    image: chrislusf/seaweedfs:4.57
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-ip.bind=0.0.0.0"]
+    env_file:
+      - path: ${CONFIG_DIR}/control.env
+        format: raw
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  # Creates the uploads bucket (FILE_STORAGE_S3_BUCKET) if it is missing, then exits.
+  storage-bucket:
+    profiles: [localstorage]
+    image: ${IMAGE}
+    working_dir: /app/apps/control-plane
+    env_file:
+      - path: ${CONFIG_DIR}/control.env
+        format: raw
+    entrypoint:
+      - node
+      - --input-type=module
+      - -e
+      - |
+        import { S3Client, CreateBucketCommand } from "@aws-sdk/client-s3";
+        const bucket = process.env.FILE_STORAGE_S3_BUCKET;
+        const client = new S3Client({ endpoint: process.env.FILE_STORAGE_S3_ENDPOINT, forcePathStyle: true, region: process.env.AWS_REGION || "us-east-1" });
+        try { await client.send(new CreateBucketCommand({ Bucket: bucket })); console.log("created bucket " + bucket); }
+        catch (e) { if (!/BucketAlready/.test(e.name)) throw e; console.log("bucket " + bucket + " exists"); }
+    depends_on:
+      storage:
+        condition: service_healthy
+
+volumes:
+  tls:
+  mongo-data:
+  storage-data:

@@ -48,4 +48,19 @@ describe("S3FileStorageProvider", () => {
     await storage.delete(ref);
     expect(sent.map((call) => call.name)).toEqual(["PutObjectCommand", "GetObjectCommand", "DeleteObjectCommand"]);
   });
+
+  it("leaves out the AWS-only encryption header for an S3-compatible endpoint", async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const client = { send: async (command: { input: Record<string, unknown> }) => (sent.push(command.input), {}) };
+    const storage = new S3FileStorageProvider({ bucket: "b", endpoint: "http://minio:9000", client: client as never });
+    await storage.put("org1", "r.png", Buffer.from("img"), { mimeType: "image/png", originalName: "r.png", sizeBytes: 3 });
+    expect(sent[0]).not.toHaveProperty("ServerSideEncryption");
+  });
+
+  it("builds a path-style client for MinIO", async () => {
+    const storage = new S3FileStorageProvider({ bucket: "b", endpoint: "http://minio:9000", forcePathStyle: true, region: "us-east-1" });
+    const client = (storage as unknown as { client: { config: { forcePathStyle?: boolean; endpoint?: () => Promise<{ hostname: string; port?: number }> } } }).client;
+    expect(client.config.forcePathStyle).toBe(true);
+    expect((await client.config.endpoint!()).hostname).toBe("minio");
+  });
 });

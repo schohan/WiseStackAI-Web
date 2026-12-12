@@ -6,7 +6,8 @@
 #   release.sh <staging|production> --status    show current/previous release and container state
 #   release.sh <staging|production> --compose <args>  docker compose against the current release (logs, ps, run, restart)
 #
-# Run as the deploy user (member of the docker group). Reads <config>/{deploy,control,bootstrap}.env.
+# Usually run through deploy/ops (release, rollback, status). Run as the deploy user (member of the
+# docker group). Reads <config>/{deploy,control,bootstrap}.env.
 # Folders (env.sh): ~/wisestack/<env>/config, repo/, releases/, current; backups in ~/wisestack/backups.
 # releases/<sha>/ holds the exported source; current -> releases/<sha>; previous names the release before it.
 # See deploy/vps/README.md.
@@ -21,16 +22,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 log() { printf '[release %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 die() { printf '[release] ERROR: %s\n' "$*" >&2; exit 1; }
 
-# Loads deploy.env; sets CONFIG_DIR, BASE_DIR, DB_MODE, TLS_MODE, PUBLIC_URL, PROFILE_ARGS, COMPOSE_PROJECT.
+# Loads deploy.env; sets CONFIG_DIR, BASE_DIR, DB_MODE, STORAGE_MODE, TLS_MODE, PUBLIC_URL, replicas,
+# PROFILE_ARGS, COMPOSE_PROJECT.
 # shellcheck source=env.sh
 . "$SCRIPT_DIR/env.sh"
 KEEP_RELEASES="${KEEP_RELEASES:-3}"
 
-# compose <release> <args...>: run docker compose against that release's compose file.
+image_for() { echo "wisestack:$ENVIRONMENT-$1"; }
+
+# compose <release> <args...>: run docker compose against that release's compose file and image.
 compose() {
   local release="$1"; shift
-  RELEASE="$release" docker compose -p "$COMPOSE_PROJECT" \
-    -f "$BASE_DIR/releases/$release/deploy/vps/compose.yaml" ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} "$@"
+  IMAGE="$(image_for "$release")" docker compose -p "$COMPOSE_PROJECT" \
+    -f "$BASE_DIR/releases/$release/deploy/compose.yaml" ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} "$@"
 }
 
 current_release() { [ -L "$BASE_DIR/current" ] && basename "$(readlink "$BASE_DIR/current")" || true; }
@@ -40,11 +44,11 @@ previous_release() { cat "$BASE_DIR/previous" 2>/dev/null || true; }
 # public DNS and a trusted certificate. With internal or off it targets this host's gateway directly
 # (LAN names often don't resolve on the server itself) and accepts Caddy's internal certificate.
 public_check() {
-  local i args=(-fsS --max-time 10)
+  local _ args=(-fsS --max-time 10)
   if [ "$TLS_MODE" != acme ]; then
     args+=(-k --resolve "$SITE_DOMAIN:443:127.0.0.1" --resolve "$SITE_DOMAIN:80:127.0.0.1")
   fi
-  for i in $(seq 1 24); do
+  for _ in $(seq 1 24); do
     if curl "${args[@]}" "$PUBLIC_URL/api/readyz" >/dev/null 2>&1; then return 0; fi
     sleep 5
   done
@@ -83,7 +87,7 @@ prune() {
     if [ "$release" = "$current" ] || [ "$release" = "$previous" ] || grep -qx "$release" <<<"$keep"; then continue; fi
     log "Pruning release $release"
     rm -rf "$dir"
-    docker image rm "wisestack-control:$ENVIRONMENT-$release" "wisestack-bootstrap:$ENVIRONMENT-$release" >/dev/null 2>&1 || true
+    docker image rm "$(image_for "$release")" >/dev/null 2>&1 || true
   done
 }
 
@@ -108,7 +112,7 @@ case "$ACTION" in
   --rollback)
     target="$(previous_release)"
     [ -n "$target" ] && [ -d "$BASE_DIR/releases/$target" ] || die "No previous release to roll back to."
-    docker image inspect "wisestack-control:$ENVIRONMENT-$target" >/dev/null 2>&1 || die "Images for $target are gone."
+    docker image inspect "$(image_for "$target")" >/dev/null 2>&1 || die "The image for $target is gone."
     log "Rolling back $(current_release) -> $target. Database migrations are NOT reverted."
     start_release "$target" rollback || die "Rollback release $target is not healthy. Inspect: release.sh $ENVIRONMENT --compose logs"
     record_current "$target"
@@ -147,11 +151,9 @@ if [ ! -f "$SRC/.export-complete" ]; then
   echo "$SHA" > "$SRC/.export-complete"
 fi
 
-log "Building images"
-docker build -q -f "$SRC/apps/control-plane/Dockerfile" --target runtime \
-  --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" -t "wisestack-control:$ENVIRONMENT-$RELEASE" "$SRC" >/dev/null
-docker build -q -f "$SRC/apps/control-plane/Dockerfile" --target bootstrap \
-  --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" -t "wisestack-bootstrap:$ENVIRONMENT-$RELEASE" "$SRC" >/dev/null
+log "Building the image"
+docker build -q -f "$SRC/apps/control-plane/Dockerfile" \
+  --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" -t "$(image_for "$RELEASE")" "$SRC" >/dev/null
 
 PREVIOUS="$(current_release)"
 if [ -n "$PREVIOUS" ] && [ "${BACKUP_BEFORE_RELEASE:-1}" = "1" ]; then
@@ -159,8 +161,9 @@ if [ -n "$PREVIOUS" ] && [ "${BACKUP_BEFORE_RELEASE:-1}" = "1" ]; then
   "$SCRIPT_DIR/backup.sh" "$ENVIRONMENT"
 fi
 
-log "Bootstrap: validate database, run migrations and seeds"
-compose "$RELEASE" --profile bootstrap run --rm bootstrap
+# Storage and the bucket come up first when they run in the stack; migrate needs only the database.
+log "Migrate: check the database target, run migrations and seeds"
+compose "$RELEASE" --profile tools run --rm migrate
 
 if start_release "$RELEASE"; then
   record_current "$RELEASE"

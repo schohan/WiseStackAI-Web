@@ -38,3 +38,6 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
+
+# deploy/ops local stack: settings, secrets and backups
+deploy/.local/

@@ -10,10 +10,13 @@ import {
   sortRefreshConnections,
   sourcesForConnections,
 } from "./registry-refresh-targets";
+import { JobQueueRepository } from "../../../../modules/job-queue/job-queue.repository";
+import { JobConflictError } from "../../../../modules/job-queue/job-queue.schema";
 import {
-  cancelRegistryRefreshInProcess,
-  executeRegistryRefreshJob,
-} from "./registry-refresh.worker";
+  REGISTRY_REFRESH_ACTIVE_KEY,
+  REGISTRY_REFRESH_JOB,
+  type RegistryRefreshJobPayload,
+} from "./registry-refresh-job.schema";
 import {
   RegistryRefreshJobConflictError,
   RegistryRefreshJobNotFoundError,
@@ -102,10 +105,12 @@ export async function planRegistryRefresh(
 export class RegistryRefreshService {
   private jobRepo: RegistryRefreshJobRepository;
   private auditRepo: AuditLogRepository;
+  private queue: JobQueueRepository;
 
   constructor(private db: Db) {
     this.jobRepo = new RegistryRefreshJobRepository(db);
     this.auditRepo = new AuditLogRepository(db);
+    this.queue = new JobQueueRepository(db);
   }
 
   async triggerJob(
@@ -131,6 +136,26 @@ export class RegistryRefreshService {
       platformJobId: input.platformJobId,
     });
 
+    // A worker runs it. The queue's active key keeps it to one refresh at a time, even when
+    // two requests pass the check above together.
+    try {
+      await this.queue.enqueue<RegistryRefreshJobPayload>({
+        type: REGISTRY_REFRESH_JOB,
+        payload: { refreshJobId: job._id.toString() },
+        activeKey: REGISTRY_REFRESH_ACTIVE_KEY,
+        maxAttempts: 1,
+      });
+    } catch (err) {
+      const conflict = err instanceof JobConflictError;
+      await this.jobRepo.markFailed(
+        job._id,
+        conflict ? "Another registry refresh started first" : "Could not queue the refresh",
+        job.stats,
+      );
+      if (conflict) throw new RegistryRefreshJobConflictError("A registry refresh job is already running");
+      throw err;
+    }
+
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: null,
@@ -148,9 +173,6 @@ export class RegistryRefreshService {
       }),
     );
 
-    void executeRegistryRefreshJob(this.db, job._id).catch((err) => {
-      console.error("[registry-refresh] background job failed:", err);
-    });
 
     return job;
   }
@@ -168,8 +190,12 @@ export class RegistryRefreshService {
       return { cancelled: false };
     }
 
-    const inProcess = cancelRegistryRefreshInProcess(jobId);
-    if (!inProcess && job.status === "queued") {
+    // A queued job stops now. A running one stops at its next provider call; its worker then
+    // records the cancel. With no queue job at all, nothing will ever finish it: close it here.
+    const queued = await this.queue.getActiveByKey(REGISTRY_REFRESH_ACTIVE_KEY);
+    const ours = queued && (queued.payload as RegistryRefreshJobPayload).refreshJobId === jobId;
+    const outcome = ours ? await this.queue.requestCancel(queued._id) : "not_found";
+    if (outcome !== "cancel_requested") {
       await this.jobRepo.markCancelled(oid, job.stats);
     }
 
@@ -180,12 +206,12 @@ export class RegistryRefreshService {
         action: "registry_refresh.cancel",
         resourceType: "registry_refresh_job",
         resourceId: oid,
-        after: { jobId, inProcess },
+        after: { jobId, outcome },
         headers: ctx.headers,
       }),
     );
 
-    return { cancelled: inProcess || job.status === "queued" };
+    return { cancelled: true };
   }
 
   async getJob(jobId: string): Promise<RegistryRefreshJobDocument | null> {

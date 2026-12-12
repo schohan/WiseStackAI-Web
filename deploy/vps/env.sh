@@ -1,19 +1,31 @@
-# Sourced by release.sh, check-env.sh and backup.sh after ENVIRONMENT is set.
+# Sourced by deploy/ops, release.sh, check-env.sh and backup.sh after ENVIRONMENT is set.
 # Finds the environment's folders, loads deploy.env and derives the settings compose.yaml needs.
 # shellcheck shell=bash
 
-# Everything for an environment lives in one folder in the deploy user's home (WISESTACK_HOME,
+# staging / production: everything lives in one folder in the deploy user's home (WISESTACK_HOME,
 # default ~/wisestack). Snap Docker can only reach non-hidden paths under /home, so keep it there.
 #   ~/wisestack/<env>/config/*.env            deploy, control, bootstrap (mode 700)
 #   ~/wisestack/<env>/{repo,releases,current}  git mirror, exported releases, live release
-#   ~/wisestack/backups/<env>/                 backup.sh output
-WISESTACK_HOME="${WISESTACK_HOME:-$HOME/wisestack}"
-CONFIG_DIR="${CONFIG_DIR:-$WISESTACK_HOME/$ENVIRONMENT/config}"
-BASE_DIR="${BASE_DIR:-$WISESTACK_HOME/$ENVIRONMENT}"
-DEFAULT_BACKUP_DIR="$WISESTACK_HOME/backups"
+#   ~/wisestack/backups/<env>/                 backups
+# local: deploy/.local/ in this checkout (git-ignored), created by `deploy/ops up local`.
+DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ "$ENVIRONMENT" = local ]; then
+  CONFIG_DIR="${CONFIG_DIR:-$DEPLOY_DIR/.local}"
+  BASE_DIR="$CONFIG_DIR"
+  DEFAULT_BACKUP_DIR="$CONFIG_DIR/backups"
+else
+  WISESTACK_HOME="${WISESTACK_HOME:-$HOME/wisestack}"
+  CONFIG_DIR="${CONFIG_DIR:-$WISESTACK_HOME/$ENVIRONMENT/config}"
+  BASE_DIR="${BASE_DIR:-$WISESTACK_HOME/$ENVIRONMENT}"
+  DEFAULT_BACKUP_DIR="$WISESTACK_HOME/backups"
+fi
 
 if [ ! -f "$CONFIG_DIR/deploy.env" ]; then
-  echo "Missing $CONFIG_DIR/deploy.env (run provision.sh, then copy deploy/vps/env/deploy.env.example there)." >&2
+  if [ "$ENVIRONMENT" = local ]; then
+    echo "Missing $CONFIG_DIR/deploy.env: run deploy/ops up local." >&2
+  else
+    echo "Missing $CONFIG_DIR/deploy.env (run provision.sh, then copy deploy/vps/env/deploy.env.example there)." >&2
+  fi
   exit 1
 fi
 # shellcheck source=/dev/null
@@ -21,35 +33,65 @@ fi
 
 : "${SITE_DOMAIN:?set SITE_DOMAIN in deploy.env}"
 BACKUP_DIR="${BACKUP_DIR:-$DEFAULT_BACKUP_DIR}"
-DB_MODE="${DB_MODE:-atlas}"     # atlas | container | host
-TLS_MODE="${TLS_MODE:-acme}"    # acme | internal | off
+DB_MODE="${DB_MODE:-atlas}"                # atlas | container | host
+STORAGE_MODE="${STORAGE_MODE:-external}"   # external | container
+TLS_MODE="${TLS_MODE:-acme}"               # acme | internal | off | local
+WEB_REPLICAS="${WEB_REPLICAS:-1}"
+WORKER_REPLICAS="${WORKER_REPLICAS:-1}"
+HTTP_PORT="${HTTP_PORT:-80}"
+HTTPS_PORT="${HTTPS_PORT:-443}"
 case "$DB_MODE" in atlas|container|host) ;; *) echo "DB_MODE must be atlas, container or host." >&2; exit 1 ;; esac
-case "$TLS_MODE" in acme|internal|off) ;; *) echo "TLS_MODE must be acme, internal or off." >&2; exit 1 ;; esac
+case "$STORAGE_MODE" in external|container) ;; *) echo "STORAGE_MODE must be external or container." >&2; exit 1 ;; esac
+case "$TLS_MODE" in acme|internal|off|local) ;; *) echo "TLS_MODE must be acme, internal, off or local." >&2; exit 1 ;; esac
 
-if [ "$TLS_MODE" = off ]; then
-  PUBLIC_URL="http://$SITE_DOMAIN"
-  SITE_ADDRESS="http://$SITE_DOMAIN"
-  CADDY_TLS=""
-else
-  PUBLIC_URL="https://$SITE_DOMAIN"
-  SITE_ADDRESS="$SITE_DOMAIN"
-  if [ "$TLS_MODE" = internal ]; then CADDY_TLS="tls internal"; else CADDY_TLS=""; fi
-fi
+case "$TLS_MODE" in
+  local)
+    PUBLIC_URL="http://$SITE_DOMAIN:$HTTP_PORT"
+    SITE_ADDRESS=":80"
+    CADDY_TLS="" ;;
+  off)
+    PUBLIC_URL="http://$SITE_DOMAIN"
+    SITE_ADDRESS="http://$SITE_DOMAIN"
+    CADDY_TLS="" ;;
+  *)
+    PUBLIC_URL="https://$SITE_DOMAIN"
+    SITE_ADDRESS="$SITE_DOMAIN"
+    if [ "$TLS_MODE" = internal ]; then CADDY_TLS="tls internal"; else CADDY_TLS=""; fi ;;
+esac
 
-# Compose profiles every command needs: the local MongoDB service in container mode.
+# Compose profiles every command needs: MongoDB and object storage in the stack when chosen.
 PROFILE_ARGS=()
-if [ "$DB_MODE" = container ]; then PROFILE_ARGS=(--profile localdb); fi
+if [ "$DB_MODE" = container ]; then PROFILE_ARGS+=(--profile localdb); fi
+if [ "$STORAGE_MODE" = container ]; then PROFILE_ARGS+=(--profile localstorage); fi
 
 COMPOSE_PROJECT="wisestack-$ENVIRONMENT"
-export ENVIRONMENT CONFIG_DIR BASE_DIR BACKUP_DIR SITE_DOMAIN DB_MODE TLS_MODE PUBLIC_URL SITE_ADDRESS CADDY_TLS
+export ENVIRONMENT CONFIG_DIR BASE_DIR BACKUP_DIR SITE_DOMAIN DB_MODE STORAGE_MODE TLS_MODE PUBLIC_URL \
+  SITE_ADDRESS CADDY_TLS WEB_REPLICAS WORKER_REPLICAS HTTP_PORT HTTPS_PORT
 
 # env_value <file> <KEY>: value of KEY in a raw env file under CONFIG_DIR.
 env_value() { grep -E "^$2=" "$CONFIG_DIR/$1" 2>/dev/null | tail -1 | cut -d= -f2- || true; }
 
-# docker run arguments that reach the database the way the app containers do.
-db_net_args() {
-  case "$DB_MODE" in
-    container) echo "--network ${COMPOSE_PROJECT}_default" ;;
-    host) echo "--add-host host.docker.internal:host-gateway" ;;
-  esac
+# docker run arguments that reach the database and storage the way the app containers do.
+stack_net_args() {
+  if [ "$DB_MODE" = container ] || [ "$STORAGE_MODE" = container ]; then
+    echo "--network ${COMPOSE_PROJECT}_default --add-host host.docker.internal:host-gateway"
+  else
+    echo "--add-host host.docker.internal:host-gateway"
+  fi
+}
+
+# write_storage_env <file>: the app's S3 settings as a 0600 env file for the AWS CLI container.
+write_storage_env() {
+  (
+    umask 077
+    {
+      echo "AWS_ACCESS_KEY_ID=$(env_value control.env AWS_ACCESS_KEY_ID)"
+      echo "AWS_SECRET_ACCESS_KEY=$(env_value control.env AWS_SECRET_ACCESS_KEY)"
+      echo "AWS_DEFAULT_REGION=$(env_value control.env AWS_REGION | grep . || echo us-east-1)"
+      # Self-hosted S3 stores reject the CLI's newer default checksums.
+      echo "AWS_REQUEST_CHECKSUM_CALCULATION=when_required"
+      echo "AWS_RESPONSE_CHECKSUM_VALIDATION=when_required"
+      echo "HOME=/tmp"
+    } > "$1"
+  )
 }

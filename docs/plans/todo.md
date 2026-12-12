@@ -304,6 +304,87 @@ No hosting provider is chosen. The image must run unchanged on a VPS with Docker
   - Cancel through one web replica while the job runs on the other side, and confirm it stops.
 - [ ] Autoscaling itself is a managed-platform feature (Fargate service auto scaling, Cloud Run instance limits). Record which signal each role scales on (web: concurrent requests; worker: queued jobs) for when a provider is chosen. Don't build autoscaling for the VPS.
 
+### Phase 6 build plan (2026-12-11)
+
+**Facts checked**
+- **Image:** `apps/control-plane/Dockerfile` already has one `runtime` target with `ROLE=web|worker|all` (`src/runtime/main.ts`). There is a second `bootstrap` target, built from the full build stage, that runs `deploy/vps/bootstrap.sh`: an inline Mongo target check, then `pnpm db:migrate` and `pnpm db:seed` through tsx.
+- **Shutdown:** web has no SIGTERM handling of its own. `main.ts` stops the worker (8 s drain) and exits.
+- **Logs:** `LOG_SINK` defaults to `stdout`. JSON in production; `pino-pretty` only outside it. The `file` sink (`RotatingLogFile`, `./logs`) exists only for the superadmin logs page (`lib/modules/admin/log-file.ts`), which reads that file. With stdout logs, the page has nothing to show.
+- **Storage:** `local` (default `./data/uploads`) or `s3`. The S3 client has no endpoint or path-style setting and always sends `ServerSideEncryption: AES256`, so MinIO, R2 and GCS's S3 interop can't be used. `gcs` is a type value with no implementation.
+- **Maintenance:** `maintenance.mjs` POSTs to `/api/internal/maintenance` on web with a shared secret, every 5 min in a loop container. The endpoint runs drift scans, webhook retries, platform jobs, stale-job reconcile, retention and example auto-fill in parallel, **with no lock**. Two overlapping calls run everything twice.
+- **Per-process state that breaks at more than one replica:**
+  1. **Live updates:** `job-update-bus.ts` is an in-process `EventEmitter`. The worker publishes Quick Compare updates in *its* process; the SSE stream listens in the *web* process. So with web and worker split (the VPS today), the stream never fires and pages fall back to the 30 s poll.
+  2. **Registry refresh** runs fire-and-forget inside the web process that got the request (`void executeRegistryRefreshJob(...)`). Cancel only works if it reaches that same replica (`activeAbortControllers` map). A web restart or redeploy kills the run and leaves it `running`.
+  3. `lib/middleware/rate-limiter.ts` is per-process, but nothing calls it: dead code. (`apiRateLimitPerMinute` is a stored setting that nothing enforces.)
+  4. No other module-level caches. `db-config` caches parsed env only; `lib/find/*` caches run in the browser.
+- **Caddy** proxies to `control:4321`, so a second web replica isn't load-balanced reliably.
+- CI has one workflow (`web.yml`) and no shellcheck.
+
+**Build steps**
+
+6a. Shared state (code)
+- [x] Live updates work across processes: the SSE stream also re-reads the match every 2 s and sends it if it changed. The in-process bus stays as the fast path when web and worker share a process. Mongo change streams would need a replica set, and the local `mongo` container isn't one.
+- [x] Registry refresh becomes queue job type `registry_refresh`. The web enqueues; the worker runs it; cancel sets `cancelRequested` like every other job. Remove `activeAbortControllers` and the fire-and-forget call.
+- [x] Delete the unused rate limiter, with a note in the review that `apiRateLimitPerMinute` is not enforced.
+- [x] Tests: SSE sends a change written by another "process" (direct DB write, no bus); registry refresh enqueue, run and cancel through the queue.
+
+6b. Container contract (code and image)
+- [x] `main.ts` takes the commands `migrate` (target check, migrations, seeds; replaces `bootstrap.sh` and the `bootstrap` image), `maintenance` (one run, then exit) and `check-env`, next to `ROLE=web|worker|all`. One image, one entry point. The runtime image gets the compiled migration and seed runners, so it no longer needs tsx.
+- [x] Maintenance runs in-process under a Mongo lease (`maintenanceLease` document with an expiry), so overlapping runs skip instead of doubling up. Remove `/api/internal/maintenance`, `maintenance.mjs`, `MAINTENANCE_WORKER_SECRET` and the Caddy `/api/internal` block.
+- [x] `check-env` validates the settings each role needs and prints every missing name, then exits 1. Every role runs it at startup, so a bad deploy fails fast.
+- [x] SIGTERM in web: stop accepting connections, wait up to 8 s for in-flight requests, exit. Same 8 s budget as the worker.
+- [x] Storage: add `FILE_STORAGE_S3_ENDPOINT` and `FILE_STORAGE_S3_FORCE_PATH_STYLE`; send the SSE header only to AWS (no custom endpoint). Drop the `gcs` type: GCS works through its S3 API. `local` stays for bare `pnpm dev` only; the image and every compose stack use S3 (SeaweedFS locally).
+- [x] Logs: stdout JSON is the only sink in the image. The superadmin logs page reads the file sink only when `LOG_SINK=file` (local dev); otherwise it says where logs go (`ops logs`, or the platform's log viewer). **Decision 1.**
+- [x] Liveness `/api/healthz` (process up) and readiness `/api/readyz` (Mongo reachable) documented in `deploy/README.md` and used by compose.
+
+6c. Compose stack and ops script
+- [x] Move `deploy/vps/compose.yaml` to `deploy/compose.yaml`. Services: `gateway`, `web` (scalable), `worker` (scalable), `migrate` and `maintenance` (one-off, `tools` profile), `mongo` (`localdb`) and object storage (`localstorage`; SeaweedFS, since MinIO images can no longer be pulled). No uploads volume. Caddy load-balances with `dynamic a web 4321`, so new replicas are picked up.
+- [x] Maintenance on compose: a small `scheduler` service runs `maintenance` every 5 min (a shell loop around the same image's command). On a managed platform, use its scheduler instead.
+- [x] `deploy/ops`: one bash script with the commands in the table above. `local` uses a local env file and builds from the working tree; `staging`/`production` wrap the existing `release.sh`, `check-env.sh`, `provision.sh` and `backup.sh`. It prints its plan before changing anything; `restore` and `rollback` ask for confirmation. `backup` copies the Mongo dump and the bucket (`aws s3 sync` in a one-off AWS CLI container).
+- [x] `ops image build|push <tag>` for managed platforms.
+- [x] CI: shellcheck on `deploy/`; smoke job runs `ops up local`, waits for readiness, runs one mock Quick Compare through the worker by API, then `ops down local`.
+
+6d. Scale check, docs and verify
+- [x] On the local compose stack (no staging host exists yet): `ops scale local web=2 worker=2`. Kill a worker mid-benchmark and confirm another resumes it. Cancel through one web replica and confirm the job stops. Watch a Quick Compare update live through either replica.
+- [x] `deploy/README.md`: container contract, health endpoints, per-platform notes (Cloud Run worker CPU, Atlas static egress), scaling signals (web: concurrent requests; worker: queued jobs).
+- [x] Update the runbooks, `deploy/vps/README.md`, `DeploymentGuide.md`, `SETUP.md` and the env templates in the same commit (AGENTS.md rule).
+- [x] `tsc`, `pnpm build`, the full vitest run, `runbook-paths`, shellcheck, `docker build` and the local smoke test.
+
+**Decisions (defaults chosen; say if you want otherwise)**
+1. **Superadmin logs page:** it works only with `LOG_SINK=file` (local dev). Deployed environments read logs with `ops logs` or the platform's viewer. The alternative is to also write recent log lines to a capped Mongo collection, so the page works everywhere. That costs a write per log line.
+2. **Maintenance becomes a command in the image**, not an HTTP call into web. The endpoint and its shared secret go.
+3. **Registry refresh moves into the job queue** (it is the last background work that runs outside the queue).
+4. **Bare `pnpm dev` keeps local-disk uploads**, so it needs no Docker; everything built from the image uses S3/MinIO.
+5. **The scale check runs on the local compose stack**, since there is no staging host yet. It is repeated on staging once one exists.
+
+### Phase 6 review (2026-12-11)
+
+**Checked**
+- `tsc`: only the existing `auth-state.svelte.ts` `$state` error. `pnpm build` passes. Full vitest: 220 files, 1514 tests pass, including `runbook-paths`.
+- shellcheck (`-S warning`) on `deploy/ops` and `deploy/vps/*.sh`, and `docker compose config` with every profile, both in the CI job's form, pass.
+- `deploy/ops up local` builds the image, runs `migrate` on an empty `wisestack_local` (44 migrations and the seeds) and starts gateway, web, worker, scheduler, MongoDB and SeaweedFS. Readiness is ok through the gateway.
+- At `web=2 worker=2`:
+  - `ops smoke local` passes: sign-in through the gateway, a mock Quick Compare, completed by a worker.
+  - A 4000-case mock benchmark was SIGKILLed with its worker mid-run (908/4000). The other worker claimed it when the 60 s lease ran out and completed it on attempt 2. The checkpoints were then deleted.
+  - A cancel sent through the gateway (either web replica) stopped a running benchmark on a worker in another container within about 2 s; the benchmark was marked cancelled.
+  - Stopping one web replica took under a second, and the gateway kept answering 200.
+- `ops maintenance local` and the scheduler both log `maintenance done`.
+- Backup and restore: a test object and a marker collection were backed up, deleted, then restored; both came back. `ops restore` now stops web, worker and scheduler around the restore and starts them again.
+- `ops reset-password local` changed the superadmin password (new image command `reset-password`).
+
+**Found and fixed along the way**
+- The Docker image never built: `build:runtime` called `vite` without declaring it (a Phase 1 bug). Root devDependency `vite@6.4.1` added. The Svelte and Tailwind Vite plugins now resolve to it too.
+- MinIO images can no longer be pulled (Docker Hub, quay.io and bitnami all failed), so local and LAN storage is SeaweedFS 4.57. Its S3 API takes the same AWS keys and refuses a wrong secret.
+- better-auth kept sign-in rate-limit counts in memory, so each web replica had its own limit. They are now in MongoDB (`rateLimits`, migration 044 adds the key index).
+- A compose `${bucket}` inside the bucket-creation script was being interpolated by Compose. Now plain string concatenation.
+- The smoke test needs a team: it creates a "Smoke" team in the superadmin's org and selects it by cookie.
+
+**Not done, or still open**
+- `apiRateLimitPerMinute` is a stored setting that nothing enforces. The dead per-process rate limiter was deleted, not replaced.
+- Not run on a real host or a managed platform. The managed-platform notes in `deploy/README.md` are untested.
+- The live-update fallback (re-read every 2 s) is unit-tested, not watched in a browser across replicas. The smoke test polls the API.
+- Restore on staging (acceptance row 15) is still to be rehearsed on a real host.
+
 ## Phase 7: Docs
 
 - [ ] Rewrite `docs/02-architecture/02-containers.md`, `04-infrastructure.md` and `05-eval-pipeline.md`, plus `deploy/README.md`, `deploy/vps/README.md`, `DeploymentGuide.md`, `SETUP.md`, the README, and runbooks 01 and 10, for one app with two roles.
@@ -313,7 +394,7 @@ No hosting provider is chosen. The image must run unchanged on a VPS with Docker
 
 - [ ] `pnpm test`, the e2e suite and CI pass with no Python and no mock server.
 - [ ] `git grep -i execution-plane` returns only archived docs.
-- [ ] The scale and resilience check in Phase 6 passes.
+- [x] The scale and resilience check in Phase 6 passes (on the local compose stack; repeat on staging once a host exists).
 - [ ] Every operation in the runbooks is an `ops` command. Nothing needs a provider console.
 
 ## Open decisions (defaults chosen; say if you want otherwise)

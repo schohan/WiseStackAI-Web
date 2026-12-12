@@ -1,7 +1,8 @@
 import type { ObjectId } from "mongodb";
 
 /**
- * Background work (Quick Compare, golden synthesis, benchmark runs) waiting for or held by a
+ * Background work (Quick Compare, Quick Prompt, golden synthesis, benchmark runs, registry
+ * refreshes) waiting for or held by a
  * worker. Not to be confused with `platformJobs`, which are recurring schedules.
  */
 export const JOB_QUEUE_COLLECTION = "jobQueue";

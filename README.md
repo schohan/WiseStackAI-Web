@@ -57,7 +57,7 @@ The command runs migrations, then seeds the bootstrap superadmin, roles, and bil
 Neither staging nor production exists yet. The deployment playbooks bring up a new environment from nothing. Each environment runs one image as two kinds of container, web and worker, behind HTTPS, plus MongoDB Atlas.
 
 - [Deployment overview](deploy/README.md) covers the shape of an environment, hosting options (a VPS with Docker Compose now; any container host later; Cloudflare in front), and how the database is initialized.
-- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. It uses [`provision.sh`](deploy/vps/provision.sh), [`check-env.sh`](deploy/vps/check-env.sh) (preflight), [`release.sh`](deploy/vps/release.sh) and [`backup.sh`](deploy/vps/backup.sh).
+- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. Every step runs through [`deploy/ops`](deploy/ops); `deploy/ops up local` runs the same stack on your machine.
 - [Existing LAN server](deploy/vps/README.md#existing-lan-server) covers staging on your own network, with a local MongoDB and LAN HTTPS.
 - [Deployment reference](DeploymentGuide.md) lists every setting and the manual (non-container) steps.
 - Before a production cutover, run the [staging acceptance checklist](docs/release/staging-acceptance.md), and keep the [runbooks](docs/runbooks/README.md) at hand.
