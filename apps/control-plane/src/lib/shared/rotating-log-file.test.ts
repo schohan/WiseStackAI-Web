@@ -121,7 +121,7 @@ describe("workflow file logs", () => {
     const log = createAppLogger(config);
     log.info(
       {
-        action: "execution plane request",
+        action: "worker job request",
         requestId: "sent-id",
         method: "POST",
         path: "/evals/run",

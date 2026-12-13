@@ -2,59 +2,66 @@
 
 ## What and when
 
-A member scores shortlisted models on a dataset. The run costs credits up front and is refunded if it fails. Results lead to a recommendation, an approval and drift watch. Needs benchmark permissions; approval needs `benchmark.approve`.
+A member scores shortlisted models on a dataset. The run costs credits up front and is refunded if it fails or is cancelled. Results lead to a recommendation, an approval and drift watch. Needs benchmark permissions; approval needs `benchmark.approve`.
 
 ## Code path
 
 1. Wizard: `apps/control-plane/src/pages/app/projects/[projectId]/benchmark/new.astro` → `apps/control-plane/src/lib/features/benchmarks/ui/BenchmarkCreationWizard.svelte`. The steps are Scenario, Models, Dataset (see 07) and Run.
 2. Estimate: `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/estimate.ts`.
 3. Run: `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/run.ts` → `BenchmarkService.runBenchmark` in `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts`:
-   - deducts credits; costs are in `apps/control-plane/src/lib/features/billing/workflows/accounts/credit-costs.ts`
-   - submits to `apps/execution-plane/app/api/evals.py` (`POST /jobs/evals`). The benchmark id is the job id in both planes.
-4. Results come back as callbacks from `apps/execution-plane/app/callbacks/control_plane_client.py` to `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/status.ts`, `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/result.ts` and `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/trace.ts`. `syncFromBackend` is the pull fallback.
-5. Failure, cancellation or a lost job runs `refundCreditsIfNeeded`.
-6. Stale jobs: the maintenance endpoint (see 10) calls `reconcileStaleExecutionJobs` in `apps/control-plane/src/lib/features/operations/reconcile-stale-jobs.ts`.
+   - checks state, personal data, prompt slots, the judge and case files, then deducts credits; costs are in `apps/control-plane/src/lib/features/billing/workflows/accounts/credit-costs.ts`
+   - queues a `benchmark_run` job (`apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.schema.ts`). The job holds only ids and the mock flag; no provider key is stored with it. A second run of the same benchmark while one is queued gets 409.
+4. A worker runs the job: `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.ts`.
+   - `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-run-input.ts` rebuilds the run from the database (cases, models, prices, judge, prompt).
+   - `apps/control-plane/src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts` runs every case × model × run, with tools, retrieval and judge metrics. Credentials are resolved per call in `apps/control-plane/src/lib/features/benchmarks/workflows/runtime/model-client.ts`.
+   - Each finished unit is saved in `benchmarkUnitCheckpoints`, so a job retried after a lost worker skips finished units.
+   - Results go through `recordRunResults` → `persistRunResults`; a failure goes through `recordRunFailure`, a cancel through `recordRunCancelled`. Both refund.
+5. Reading a run (`getBenchmark`) calls `reconcileWithJob`: a run whose job ended without recording it is failed (or cancelled) and refunded.
+6. Stale jobs: the maintenance command (see 10) calls `reconcileStaleExecutionJobs` in `apps/control-plane/src/lib/features/operations/reconcile-stale-jobs.ts`.
 7. After the run: recommendation, approval (`approve-model.ts`), drift watch (see 13).
 
 ## Data
 
 | Collection | Notes |
 | --- | --- |
-| `benchmarks` | `status`, `errorMessage`, `sourceMatch` (the Quick Compare it came from); the charge is only in `creditUsageRecords` (reason `benchmark_run`) |
+| `benchmarks` | `status`, `progress`, `errorMessage`, `failureCode`, `failureSource` (`worker`, `result_persist`), `sourceMatch` (the Quick Compare it came from); the charge is only in `creditUsageRecords` (reason `benchmark_run`) |
+| `jobQueue` | The `benchmark_run` job: `payload.benchmarkId`, `status`, `attempts`, `lastError` |
+| `benchmarkUnitCheckpoints` | Finished units of a running job; deleted when the job ends, else expire after 14 days |
 | `benchmarkResults`, `benchmarkTraces`, `benchmarkArtifacts` | Scores and traces |
-| `creditUsageRecords` | Charge, and a refund if the run failed |
+| `creditUsageRecords` | Charge, and a refund if the run failed or was cancelled |
 
 ## Settings
 
-`EXECUTION_PLANE_URL`, `INTERNAL_SERVICE_TOKEN`, `EXEC_INFERENCE_MODE`, `EXEC_JOB_SEAL_KEY` (live). Judge and metric settings: `docs/02-architecture/07-benchmark-scoring.md`.
+`INFERENCE_MODE`: `live` calls providers; `mock` runs the real scoring against a deterministic mock model (models score differently, nothing is called). It defaults to live in production or when `LLM_OVERRIDE_URL` is set. `LLM_OVERRIDE_URL` sends every call (chat and embeddings) to one local OpenAI-compatible server. A worker must be running: `pnpm dev:worker`, or `ROLE=all`. Run settings on the benchmark: `concurrency` (1–8, default 8), `maxRetries` (default 2). Judge and metric settings: `docs/02-architecture/07-benchmark-scoring.md`.
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/lib/features/benchmarks/tests apps/control-plane/src/lib/features/operations`.
-- Python: `pnpm test:bg:py`.
+- Unit: `npx vitest run apps/control-plane/src/lib/features/benchmarks apps/control-plane/src/test/modules/benchmark-runtime apps/control-plane/src/lib/features/operations`.
 - E2E: `pnpm test:e2e aiml-engineer.spec.ts engineering-leader.spec.ts`.
-- Manual: start a benchmark with 1 model and a 4-case dataset in mock mode. Expect "completed" within a minute and the estimated credits charged.
+- Manual: with a worker running in mock mode, start a benchmark with 1 model and a 4-case dataset. Expect "completed" within a minute and the estimated credits charged.
 
 ## Debug it
 
-Stuck runs: follow the triage chart in `docs/02-architecture/04-infrastructure.md`. In short:
+1. `db.benchmarks.findOne({_id: <id>}, {status:1, progress:1, updatedAt:1, errorMessage:1, failureDetail:1})`
+2. `db.jobQueue.find({type: "benchmark_run", "payload.benchmarkId": "<id>"}).sort({createdAt:-1}).limit(1)`: `status`, `attempts`, `lastError`, `leaseExpiresAt`.
+3. `db.benchmarkUnitCheckpoints.countDocuments({jobId: <jobId>, state: "succeeded"})` shows how far a running job got.
+4. Worker logs (`component: "job-worker"`).
 
-1. `db.benchmarks.findOne({_id: <id>}, {status:1, updatedAt:1, errorMessage:1})`
-2. `curl localhost:8001/healthz` and `curl localhost:8001/readyz`
-3. `curl -H "Authorization: Bearer $INTERNAL_SERVICE_TOKEN" localhost:8001/jobs/evals/<id>`
-4. If the execution plane has finished but the control plane hasn't, check the callback token and URL, then trigger maintenance (see 10).
-
-Platform Ops (`/app/admin/ops`) shows both planes' views of a run.
+Platform Ops (`/app/admin/ops`) shows the run and its queued job, and can cancel it.
 
 ## Failure modes
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | "Insufficient credits" | Balance below the estimate | Top up (see 09) |
-| Stuck in "running" | Callbacks not arriving | Fix the token or URL; run maintenance |
-| "backend job not found" | The execution plane lost the job (restart, different database) | Run is failed and refunded; run again |
-| Failed with provider errors | Key, rate limit or model removed | Check `apps/execution-plane/docs/runbook.md` |
+| 409 "This benchmark is already running." | A job for it is still queued or running | Wait, or cancel it |
+| Stays "queued" | No worker is running | Start one; the job runs when it does |
+| Failed, `failureDetail` "unsupported benchmark metric(s)…" | A metric id the runtime doesn't know | Fix the benchmark's metrics |
+| Failed, "…no longer kept" | A case file was deleted after the dataset was saved | Re-upload the file or drop the case |
+| Failed with provider errors | Key, rate limit or model removed | Check the provider's key in Settings (see 02) |
+| Failed, source `result_persist` | Units ran but results could not be stored | Check MongoDB; run again (credits were refunded) |
+| Every model scores about the same, no provider calls | `INFERENCE_MODE` is `mock` | Set `INFERENCE_MODE=live` and restart the worker |
 
 ## Undo
 
-Cancel a queued or running benchmark: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId].ts` (`cancelBenchmark`). It asks the execution plane to stop, syncs, then marks the run cancelled. A refund happens only if that sync finds the run failed or cancelled, so check `creditUsageRecords` afterwards and add credits by hand if needed (see 09). Completed runs can't be undone; archive them with `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/lifecycle.ts`.
+Cancel a queued or running benchmark: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId].ts` (`cancelBenchmark`). It asks the job to stop, marks the run cancelled and refunds the outstanding charge at once. Completed runs can't be undone; archive them with `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/lifecycle.ts`.

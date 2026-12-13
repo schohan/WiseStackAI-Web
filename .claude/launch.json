@@ -10,20 +10,12 @@
       "port": 4321
     },
     {
-      "name": "execution-plane-mock",
+      "name": "web-and-worker",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
-        "mock:bg"
+        "dev:full"
       ],
-      "port": 8001
-    },
-    {
-      "name": "execution-plane-local-llm",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "dev:exec:local-llm"
-      ],
-      "port": 8001
+      "port": 4321
     }
   ]
 }

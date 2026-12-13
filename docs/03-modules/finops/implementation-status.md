@@ -14,6 +14,6 @@ Implemented:
 
 ## Remaining gaps
 
-- The execution-plane Quick Compare contract does not yet return separate input/output token counts or provider-billed cost.
+- Quick Compare records separate input/output token counts and provider-reported cost only when the provider returns them in its usage; otherwise cost projections split the total token count evenly and say so in their assumptions.
 - Compare results are transient; the named workload itself is persisted, while Quick Compare run documents provide the durable decision-evidence snapshot.
 - Only the base workspace scenario is editable in the Phase 1 UI; low/high scenarios remain supported by the API/domain.

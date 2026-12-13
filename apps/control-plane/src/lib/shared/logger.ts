@@ -1,11 +1,13 @@
 import pino, { type Logger, type LoggerOptions } from "pino";
 import { context, trace } from "@opentelemetry/api";
 import { getRequestId } from "../request-context";
+import { isProduction } from "../config";
 import { readLogConfig, type LogConfig } from "./log-config";
 import { RotatingLogFile } from "./rotating-log-file";
 import { SplunkLogStream } from "./splunk-log-stream";
 
-const isProd = import.meta.env.PROD;
+// import.meta.env exists under Vite (Astro) only; the worker bundle and tsx scripts use NODE_ENV.
+const isProd = import.meta.env?.PROD ?? isProduction;
 
 const REDACT_PATHS = [
   "api_key",

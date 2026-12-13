@@ -5,9 +5,6 @@ import {
   setupTestDb,
   teardownTestDb,
 } from "../../../test/helpers/mongodb";
-import { startMockForTest } from "../../../../../../test/support/execution-plane/src/test-harness";
-import type { MockHandle } from "../../../../../../test/support/execution-plane/src/server";
-import { BenchmarkBackendClient } from "../../modules/benchmark-backend-client/benchmark-backend.client";
 import { BILLING_ACCOUNTS_COLLECTION } from "../billing/workflows/accounts/billing.schema";
 import {
   GOLDEN_DATASETS_COLLECTION,
@@ -29,17 +26,12 @@ import {
 } from "./example-showcase.schema";
 
 const ENV_KEYS = [
-  "MOCK_DEFAULT_SCENARIO",
+  "INFERENCE_MODE",
   "OPENROUTER_API_KEY",
-  "EXEC_OPENROUTER_API_KEY",
   "FEATURE_OPENROUTER_QUICK_COMPARE",
-  "EXEC_FEATURE_OPENROUTER_QUICK_COMPARE",
-  "FEATURE_OPENROUTER_TRIALS",
-  "EXEC_FEATURE_OPENROUTER_TRIALS",
 ] as const;
 
 let db: Db;
-let mock: MockHandle;
 let savedEnv: Record<string, string | undefined>;
 
 const actor = () => ({ actorId: new ObjectId(), headers: new Headers() });
@@ -79,12 +71,10 @@ function completedSetup(modelId: string, judgeModelId?: string): ExampleSetup {
 
 beforeAll(async () => {
   db = await setupTestDb();
-  mock = await startMockForTest({ internalServiceToken: "test-token" });
   savedEnv = rememberEnv();
 });
 
 afterAll(async () => {
-  await mock.stop();
   await teardownTestDb();
 });
 
@@ -99,7 +89,7 @@ beforeEach(async () => {
 
 describe("example showcase cache", () => {
   it("generates example jobs while mock mode is on", async () => {
-    process.env.MOCK_DEFAULT_SCENARIO = "success";
+    process.env.INFERENCE_MODE = "mock";
     delete process.env.OPENROUTER_API_KEY;
     delete process.env.FEATURE_OPENROUTER_QUICK_COMPARE;
     const service = new ExampleShowcaseService(db);
@@ -109,7 +99,7 @@ describe("example showcase cache", () => {
   });
 
   it("fills examples automatically only once a superadmin exists, and retries failures after the back-off", async () => {
-    process.env.MOCK_DEFAULT_SCENARIO = "success";
+    process.env.INFERENCE_MODE = "mock";
     delete process.env.OPENROUTER_API_KEY;
     delete process.env.FEATURE_OPENROUTER_QUICK_COMPARE;
     expect(await autoFillExamples(db)).toMatchObject({ started: [], skipped: "no_superadmin" });
@@ -130,7 +120,7 @@ describe("example showcase cache", () => {
   });
 
   it("regenerates a completed example on request and refuses one that is running", async () => {
-    process.env.MOCK_DEFAULT_SCENARIO = "success";
+    process.env.INFERENCE_MODE = "mock";
     const base = {
       kind: "benchmark",
       title: "Legal Summarization",
@@ -315,8 +305,7 @@ describe("example showcase cache", () => {
       completedAt: now,
     });
 
-    const client = new BenchmarkBackendClient(mock.url, "test-token");
-    const service = new ExampleShowcaseService(db, { benchmarkBackend: client });
+    const service = new ExampleShowcaseService(db);
     const adapted = await service.startProjectRun({
       orgId, projectId, teamId: teamId.toString(), kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION", confirm: false, adapt: true, actor: actor(),

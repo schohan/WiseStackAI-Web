@@ -10,7 +10,7 @@ None for tenant runs. Drift's own scheduler may start a functional check that be
 
 ## Cancel
 
-`DELETE /api/orgs/:orgId/benchmarks/:benchmarkId` cancel path, and `POST /api/admin/ops/eval-runs/:runId?action=cancel` for superadmin. Cancel is forwarded to the Execution Plane when a backend job exists.
+`DELETE /api/orgs/:orgId/benchmarks/:benchmarkId` cancel path, and `POST /api/admin/ops/eval-runs/:runId?action=cancel` for superadmin. Both set the run's queue job cancel flag; the worker stops within a few seconds and marks the run cancelled. A job still waiting is cancelled at once.
 
 For backend readiness, leases, and stuck jobs, see [operations](../../02-architecture/04-infrastructure.md#triage-a-stuck-job).
 

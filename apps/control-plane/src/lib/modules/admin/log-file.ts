@@ -126,36 +126,10 @@ type FileRef = {
   index: number;
 };
 
+/** The log file every process writes: web and worker share one file in one directory. */
 export function logSourcesFromEnv(env: NodeJS.ProcessEnv = process.env): LogSource[] {
   const control = readLogConfig(env, false);
-  const execDirectory = (env.EXEC_LOG_DIR ?? "").trim() || control.file.directory;
-  const explicitExecName = (env.EXEC_LOG_FILE_NAME ?? "").trim();
-  const execFileName = explicitExecName || "execution-plane.log";
-  const sources: LogSource[] = [
-    {
-      label: "control-plane",
-      directory: control.file.directory,
-      fileName: control.file.fileName,
-    },
-    {
-      label: "execution-plane",
-      directory: execDirectory,
-      fileName: execFileName,
-    },
-  ];
-  // The execution plane uses LOG_FILE_NAME when its own file name is unset.
-  // Skip that extra name when both processes share one directory: it is the
-  // control-plane file, and reading it twice would repeat every line.
-  const sharedName = (env.LOG_FILE_NAME ?? "").trim();
-  const sameDirectory = path.resolve(execDirectory) === path.resolve(control.file.directory);
-  if (!explicitExecName && sharedName && sharedName !== execFileName && !sameDirectory) {
-    sources.push({
-      label: "execution-plane",
-      directory: execDirectory,
-      fileName: sharedName,
-    });
-  }
-  return dedupeSources(sources);
+  return [{ label: "control-plane", directory: control.file.directory, fileName: control.file.fileName }];
 }
 
 /** Shown when the logs page has no lines to list. */
@@ -164,10 +138,8 @@ export function logDirectoryNotice(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
   if (read.files.length > 0) return null;
-  const controlSink = (env.LOG_SINK ?? "stdout").trim().toLowerCase();
-  const execSink = (env.EXEC_LOG_SINK ?? env.LOG_SINK ?? "stdout").trim().toLowerCase();
-  if (controlSink !== "file" && execSink !== "file") {
-    return "File logging is off. Set LOG_SINK=file on the web process and EXEC_LOG_SINK=file on the execution plane, then restart both. Lines already in the log directory still show up.";
+  if ((env.LOG_SINK ?? "stdout").trim().toLowerCase() !== "file") {
+    return "File logging is off. Set LOG_SINK=file on the web and worker processes, then restart them. Lines already in the log directory still show up.";
   }
   if (read.directories.length === 0) {
     return "The log directory is not there yet. It is created when a process writes its first file line.";
@@ -466,7 +438,7 @@ function matchesRequestId(entry: ParsedLine, query: LogFileQuery): boolean {
 }
 
 /**
- * Execution-plane lines do not copy x-request-id yet.
+ * Worker lines carry the job id but not the x-request-id of the request that queued the job.
  * A request filter also keeps lines that share a matched job id and name no request of their own.
  * A line that already names a different request stays out.
  */

@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { listCapabilities } from "../../agent-access/catalog";
 import {
-  CONTROL_PLANE_COUNTERPARTS,
   controlPlaneOperationLabel,
   discoverControlPlaneOperations,
   groupControlPlaneOperations,
   resolveControlPlanePath,
 } from "./control-plane-console";
-import { getOperation } from "./execution-plane-console";
 
 const sources = import.meta.glob<string>(
   ["../../../pages/api/**/*.{ts,js}", "../../../pages/.well-known/*.{ts,js}"],
@@ -26,7 +24,7 @@ describe("control plane console catalog", () => {
     expect(keys).toContain("DELETE /api/mcp");
   });
 
-  it("matches each documented customer REST operation and each cross-plane link", () => {
+  it("matches each documented customer REST operation", () => {
     for (const { rest, id } of listCapabilities()) {
       const path = rest.path.replace(/:(\w+)/g, "{$1}");
       expect(operations).toContainEqual({
@@ -35,10 +33,6 @@ describe("control plane console catalog", () => {
         audience: "Customer API",
         documentation: "/docs/api/" + id,
       });
-    }
-    for (const [id, key] of Object.entries(CONTROL_PLANE_COUNTERPARTS)) {
-      expect(getOperation(id), id).toBeDefined();
-      expect(keys).toContain(key);
     }
     expect(operations.find(({ path }) => path === "/api/admin/logs")?.audience).toBe("Operator");
   });

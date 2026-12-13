@@ -10,15 +10,15 @@ WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 
 **Core workflow:** Create a project → Browse/compare the live catalog (and optional **collections**) → Get ranked matches from **model scoring** → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run benchmark → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
-**Catalog vs benchmark vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Benchmarks** are dataset-backed, metric-scored project runs. **Quick Compare** are a prompt-and-context bake-off against the top N scored models in a category (project **Shortlist** stage, `/app/projects/:id/shortlist`). Phase C ships OpenRouter chat on the Execution Plane (`POST /quick-compare/run`); mock remains the default and the test path. Gated by `enableQuickCompare` (on for every plan) + `quickCompare.read` / `quickCompare.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY` on the EP process. **Prompts** (UC-1.14) belong to one project (`/app/projects/:id/prompt`) and are reused in Try this model, Quick Compare and pinned benchmark runs. Spec: `docs/03-modules/prompts/module-context.md`.
+**Catalog vs benchmark vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Benchmarks** are dataset-backed, metric-scored project runs. **Quick Compare** are a prompt-and-context bake-off against the top N scored models in a category (project **Shortlist** stage, `/app/projects/:id/shortlist`). Runs are `quick_compare` worker jobs; mock inference is the default in development and tests. Gated by `enableQuickCompare` (on for every plan) + `quickCompare.read` / `quickCompare.run`. Live runs use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. **Prompts** (UC-1.14) belong to one project (`/app/projects/:id/prompt`) and are reused in Try this model, Quick Compare and pinned benchmark runs. Spec: `docs/03-modules/prompts/module-context.md`.
 
 ---
 
 ## Architecture
 
-The Astro Control Plane serves SSR pages and API routes and owns auth, RBAC, MongoDB persistence, and admin operations. Registry refresh runs in process. The FastAPI Execution Plane lives at `apps/execution-plane/` and runs benchmarks, golden synthesis, and Quick Compare jobs over HTTP. It stores jobs independently. The web app polls, and Python can send benchmark callbacks when configured. The web app resolves `BENCHMARK_BACKEND_URL` before `EXECUTION_PLANE_URL`. Local development can use `test/support/execution-plane/`.
+One TypeScript app (`apps/control-plane/`) runs as web and worker processes from one image (`ROLE`). The web process serves SSR pages and API routes and owns auth, RBAC, MongoDB persistence and admin operations; registry refresh runs in process. Workers claim queued jobs from MongoDB (`jobQueue`) and run benchmarks, golden synthesis, Quick Compare and Quick Prompt. Open pages get progress over server-sent events. `INFERENCE_MODE=mock` runs every job without provider calls. Local development: `pnpm dev:full`.
 
-See the [runtime diagram](../02-architecture/arch-diagram.md#runtime), [job lifecycle](../02-architecture/05-eval-pipeline.md), and [shared contracts](../../contracts/README.md).
+See the [runtime diagram](../02-architecture/arch-diagram.md#runtime) and [job lifecycle](../02-architecture/05-eval-pipeline.md).
 
 **Multi-tenancy:** Shared MongoDB database. Every tenant-scoped query includes `organizationId`. No exceptions.
 
@@ -114,7 +114,7 @@ Marketing pages import only from `apps/control-plane/src/marketing/` and `apps/c
 
 | Persona | Primary activity |
 | --- | --- |
-| Superadmin | Provisions tenants, manages global registry (staged/inference/refresh), **Scoring** tab (`/app/admin/registry?tab=scoring`), system config, **Platform Ops** (evals/synthesis/execution plane/registry refresh) |
+| Superadmin | Provisions tenants, manages global registry (staged/inference/refresh), **Scoring** tab (`/app/admin/registry?tab=scoring`), system config, **Platform Ops** (evals/synthesis/job queue/registry refresh) |
 | Org Admin | Manages org users, teams, billing, SSO |
 | AI/ML Engineer | Creates projects, browses/compares catalog, manages collections, adds datasets (upload or synthesis), runs benchmarks |
 | Engineering Leader | Reviews dashboards, approves recommendations, exports reports |

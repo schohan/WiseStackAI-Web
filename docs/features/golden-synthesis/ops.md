@@ -10,7 +10,7 @@ None. Each job is started by a person.
 
 ## Cancel
 
-Tenant cancel uses `dataset.create`. Superadmin cancel is `POST /api/admin/ops/synthesis-jobs/:jobId?action=cancel`, which also cancels the Execution Plane job.
+Tenant cancel uses `dataset.create`. Superadmin cancel is `POST /api/admin/ops/synthesis-jobs/:jobId?action=cancel`, which also cancels the queued worker job.
 
 ## Failures
 

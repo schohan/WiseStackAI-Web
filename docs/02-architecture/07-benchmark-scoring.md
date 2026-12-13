@@ -2,54 +2,52 @@
 
 This page explains what happens between **Run benchmark** and the ranked results table. It covers the modules involved, the full run sequence, how each case is scored, and how models are ranked and recommended.
 
-For the transport between the two planes (submit, polling, callbacks, leases), see [05-eval-pipeline.md](05-eval-pipeline.md). For datasets, task types and criteria, see [08-datasets-and-criteria.md](08-datasets-and-criteria.md).
+For how a run is queued and taken by a worker (leases, checkpoints, takeover), see [05-eval-pipeline.md](05-eval-pipeline.md). For datasets, task types and criteria, see [08-datasets-and-criteria.md](08-datasets-and-criteria.md).
 
 ## 1. Modules
 
+Everything below runs in the app's own code. The web process queues the run; a worker runs it. Paths are under `apps/control-plane/src/lib/features/benchmarks/workflows/`.
+
 ```mermaid
 flowchart LR
-  subgraph CP["Control plane (apps/control-plane, MongoDB)"]
+  subgraph WEB["Web process"]
     UI["BenchmarkCreationWizard<br/>BenchmarkResultsDashboard<br/>criteria-checklist.ts"]
-    API["/api/orgs/:orgId/benchmarks/:id/run<br/>/api/internal/benchmarks/:runId/*"]
-    SVC["BenchmarkService<br/>benchmark.service.ts"]
-    PAY["build-submit-payload.ts"]
+    API["/api/orgs/:orgId/benchmarks/:id/run"]
+    SVC["BenchmarkService<br/>runs/benchmark.service.ts"]
     DTT["dataset-task-types.ts<br/>criteriaList · criteriaDatasetProblem"]
-    RANKTS["model-ranking.ts<br/>rankingQuality · assignModelRanks"]
     BRIEF["decision-brief.ts"]
-    CLIENT["backend client<br/>(HTTP + callbacks)"]
     UI --> API --> SVC
     SVC --> DTT
-    SVC --> PAY --> CLIENT
-    SVC --> RANKTS
     SVC --> BRIEF
   end
 
-  subgraph EP["Execution plane (apps/execution-plane, Python)"]
-    ROUTE["POST /evals/run<br/>GET /evals/:job/status|results"]
-    RT["BenchmarkRuntime<br/>benchmark_runtime.py"]
-    NORM["DatasetNormalizer<br/>dataset_normalizer.py"]
-    ENG["BenchmarkEngine<br/>benchmark_engine.py"]
-    FIELD["field_scoring.py"]
-    RETR["retrieval_scoring.py"]
-    JUDGE["judge_metrics.py<br/>score_judge_metrics"]
-    AGG["ResultAggregator<br/>result_aggregator.py"]
-    RANKPY["model_ranking.py<br/>assign_model_ranks"]
-    STORE["job registry<br/>(checkpoints, leases)"]
-    ROUTE --> RT
+  Q[("MongoDB<br/>jobQueue · benchmarkUnitCheckpoints")]
+
+  subgraph WORKER["Worker process"]
+    JOB["runs/benchmark-job.ts<br/>benchmarkRunJobHandler"]
+    RT["runtime/benchmark-runtime.ts<br/>runBenchmark"]
+    NORM["runtime/dataset-normalizer.ts"]
+    ENG["runtime/benchmark-engine.ts<br/>scoreRecord"]
+    FIELD["runtime/field-scoring.ts"]
+    RETR["runtime/retrieval-scoring.ts"]
+    JUDGE["runtime/judge-metrics.ts<br/>scoreJudgeMetrics"]
+    CKPT["runtime/unit-checkpoints.ts"]
+    RANK["runs/model-ranking.ts<br/>assignModelRanks · rankingQuality"]
+    JOB --> RT
     RT --> NORM
     RT --> ENG
     ENG --> FIELD
     ENG --> RETR
     RT --> JUDGE
-    RT --> AGG --> RANKPY
-    RT --> STORE
+    RT --> CKPT
+    JOB -->|"persistRunResults"| RANK
   end
 
-  CLIENT -- "eval-run-request.schema.json" --> ROUTE
-  ROUTE -- "status / results" --> CLIENT
+  SVC -- "queue benchmark_run" --> Q
+  Q -- "claim" --> JOB
 ```
 
-Both planes rank models. The execution plane assigns `rank` to each model summary. The control plane computes `rankingQuality` again when it builds recommendations, because it also filters by compliance, org model access and benchmark limits (section 6).
+Ranking happens in one place, `model-ranking.ts`: `assignModelRanks` sets each model's stored `rank` when results are saved, and `generateBenchmarkRecommendations` uses the same `rankingQuality` when it filters by compliance, org model access and benchmark limits (section 6).
 
 ## 2. Run sequence
 
@@ -58,48 +56,36 @@ sequenceDiagram
   autonumber
   actor User
   participant UI as Wizard / results page
-  participant SVC as BenchmarkService (CP)
+  participant SVC as BenchmarkService (web)
   participant DB as MongoDB
-  participant EP as Execution plane
-  participant RT as BenchmarkRuntime
+  participant W as Worker (runBenchmark)
   participant LLM as Candidate & judge models
 
   User->>UI: Run benchmark
   UI->>SVC: POST /benchmarks/:id/run
   SVC->>DB: load benchmark, dataset version, prompt
   Note over SVC: Guards: prompt chosen ·<br/>datasetScoringForRun (field schema, criteria) ·<br/>case files present · judge allowed · credits
-  SVC->>DB: deduct run credits, status = queued
-  SVC->>EP: POST /evals/run (buildEvalSubmitPayload)
+  SVC->>DB: deduct run credits, status = queued, queue benchmark_run
   SVC-->>UI: 202 Accepted
 
-  EP->>RT: run()
-  RT->>RT: normalize + validate records
-  RT->>RT: validate_metrics, judge config required for judge metrics
-  loop each unit = record × model × run (asyncio tasks)
-    RT->>RT: begin_attempt (lease, checkpoint)
-    RT->>LLM: inference (prompt template, files, tools)
-    RT->>RT: _score_unit (section 3)
+  W->>DB: claim job, read cases, case files, credentials
+  W->>W: normalize + validate records and metrics
+  loop each unit = record × model × run (bounded concurrency)
+    W->>LLM: inference (prompt template, files, tools)
+    W->>W: score the unit (section 3)
     opt judge metrics requested
-      RT->>LLM: judge calls (rag-claim-v1)
+      W->>LLM: judge calls (rag-claim-v1)
     end
-    RT->>RT: commit_checkpoint (retry up to max_attempts)
+    W->>DB: save the unit checkpoint and progress (retry up to max attempts)
   end
-  RT->>RT: aggregate → build_job_results → assign_model_ranks
-  RT->>EP: status = completed + results
-
-  alt callbacks enabled
-    EP->>SVC: POST /api/internal/benchmarks/:runId/result
-  else polling
-    UI->>SVC: GET benchmark (poll)
-    SVC->>EP: GET status, then results
-  end
-  SVC->>DB: persistBackendResults (per-case rows, summary)
-  SVC->>SVC: generateBenchmarkRecommendations
-  SVC->>DB: provider costs, refund unused credits
+  W->>DB: persistRunResults: per-case rows, per-model means, assignModelRanks
+  W->>W: generateBenchmarkRecommendations
+  W->>DB: provider costs, refund unused credits, finish the job
+  UI->>SVC: GET benchmark (live updates)
   UI-->>User: ranked table, case details, criteria checklist
 ```
 
-A run that fails before results are saved, or whose results cannot be read within the retry budget, is marked failed and its credits are refunded (`refundCreditsIfNeeded`).
+A run that fails before results are saved, or whose job ends without recording it, is marked failed and its credits are refunded (`refundCreditsIfNeeded`).
 
 ### Guards before submit
 
@@ -114,11 +100,11 @@ A run that fails before results are saved, or whose results cannot be read withi
 
 ## 3. Scoring one case
 
-`_score_unit` runs deterministic scores first, then judge scores. Every score is between 0 and 1.
+The runtime scores each unit with deterministic scores first (`scoreRecord`), then judge scores. Every score is between 0 and 1.
 
 ```mermaid
 flowchart TD
-  A[Model output for one case] --> B["BenchmarkEngine.score<br/>(deterministic)"]
+  A[Model output for one case] --> B["scoreRecord<br/>(deterministic)"]
   B --> C{record kind}
   C -- retrieval --> R["recall_at_5 · mrr · ndcg_at_5<br/>evidence: ranked_ids, first_relevant_rank"]
   C -- expects tool calls --> T["tool_accuracy · completion_rate · task_success_rate<br/>(ordered or flexible matching)"]
@@ -133,14 +119,14 @@ flowchart TD
   O --> J
   J{"judge metric requested<br/>and judge configured?"}
   J -- no --> DONE[RecordScore + evidence]
-  J -- yes --> JM["score_judge_metrics<br/>(section 4)"] --> DONE
+  J -- yes --> JM["scoreJudgeMetrics<br/>(section 4)"] --> DONE
 ```
 
 Retrieval cases return straight after deterministic scoring; they never call the judge.
 
 ## 4. Judge metrics
 
-One `InferenceJudge` per run. Each metric asks the judge for JSON verdicts, then counts them. When a metric cannot be scored (no reference, no passages, no criteria) the case records `{"verdict": "not_scored", "reason": ...}` and the metric is left out of that case's scores, so it does not drag the average down.
+One judge model per run. Each metric asks the judge for JSON verdicts, then counts them. When a metric cannot be scored (no reference, no passages, no criteria) the case records `{"verdict": "not_scored", "reason": ...}` and the metric is left out of that case's scores, so it does not drag the average down.
 
 | Metric | Judge is asked | Score | Not scored when |
 |---|---|---|---|
@@ -155,11 +141,11 @@ One `InferenceJudge` per run. Each metric asks the judge for JSON verdicts, then
 
 ```mermaid
 sequenceDiagram
-  participant RT as BenchmarkRuntime
-  participant J as score_judge_metrics
+  participant RT as runBenchmark
+  participant J as scoreJudgeMetrics
   participant M as Judge model
 
-  Note over RT: self._criteria = criteria_list(payload.dataset.criteria)<br/>(strip list markers, dedupe, ≤25, ≤300 chars each)
+  Note over RT: criteria = criteriaList(dataset.criteria)<br/>(strip list markers, dedupe, ≤25, ≤300 chars each)
   RT->>J: record, answer, metrics, criteria
   J->>J: rubric = dataset criteria + case rubric (deduped, dataset first)
   alt rubric empty or answer empty
@@ -177,7 +163,7 @@ The results page reads `evidence.metrics.rubric_score` with `criteriaChecklist()
 ## 5. Aggregation and ranking
 
 1. **Per case:** `RecordScore.scores` (deterministic + judge).
-2. **Per model:** `ResultAggregator.build_job_results` takes the mean of each metric over the cases that have it. Routing metrics divide by the planned case count, so a model that failed cases is not rewarded.
+2. **Per model:** `persistRunResults` takes the mean of each metric over the cases that have it. Routing metrics divide by the planned case count, so a model that failed cases is not rewarded.
 3. **Rank:** `assign_model_ranks` sorts by quality (high first), then cost (low first), then latency (low first). A judge model that is also a candidate gets rank 0 and is marked self-judged.
 
 ```mermaid
@@ -186,7 +172,7 @@ flowchart TD
   A -- yes --> Q1[quality = routing_ticket_pass]
   A -- no --> B{rubric_score?}
   B -- yes --> Q2[quality = rubric_score]
-  B -- no --> C{"field_accuracy?<br/>(Python only)"}
+  B -- no --> C{"field_accuracy?"}
   C -- yes --> Q3[quality = field_accuracy]
   C -- no --> D{factual_correctness?}
   D -- yes --> Q4[quality = factual_correctness]
@@ -196,8 +182,6 @@ flowchart TD
 ```
 
 Faithfulness, relevancy and retriever scores are diagnostics: they appear in the table but never decide the rank.
-
-> **Known difference.** The control plane's `rankingQuality` (`model-ranking.ts`) skips the `field_accuracy` step that Python's `_quality` has. For extraction benchmarks the two can disagree; the stored `rank` comes from Python, the recommendations from TypeScript.
 
 ## 6. Recommendations
 
@@ -230,12 +214,16 @@ A dataset marked **includes images** (`hasImages`), or any case with files, limi
 
 ## Code map
 
-| Concern | Control plane | Execution plane |
-|---|---|---|
-| Submit payload | `features/benchmarks/workflows/runs/benchmark.service.ts`, `build-submit-payload.ts` | `app/api/evals.py`, `app/contracts/schemas.py` |
-| Normalize cases | — | `jobs/benchmarks/dataset_normalizer.py` |
-| Deterministic scores | — | `benchmark_engine.py`, `field_scoring.py`, `retrieval_scoring.py` |
-| Judge scores | `benchmark.schema.ts` (definitions) | `judge_metrics.py` |
-| Aggregate and rank | `model-ranking.ts` | `result_aggregator.py`, `model_ranking.py` |
-| Persist and recommend | `benchmark.service.ts` (`persistBackendResults`, `generateBenchmarkRecommendations`) | — |
-| Results UI | `features/benchmarks/ui/BenchmarkResultsDashboard.svelte`, `criteria-checklist.ts` | — |
+Paths are under `apps/control-plane/src/lib/features/benchmarks/`.
+
+| Concern | Code |
+|---|---|
+| Start a run, guards, queue | `workflows/runs/benchmark.service.ts` |
+| Job handler | `workflows/runs/benchmark-job.ts` |
+| Run units, retries, checkpoints | `workflows/runtime/benchmark-runtime.ts`, `unit-checkpoints.ts` |
+| Normalize cases | `workflows/runtime/dataset-normalizer.ts` |
+| Deterministic scores | `workflows/runtime/benchmark-engine.ts`, `field-scoring.ts`, `retrieval-scoring.ts` |
+| Judge scores | `workflows/runtime/judge-metrics.ts` (definitions in `workflows/runs/benchmark.schema.ts`) |
+| Aggregate and rank | `benchmark.service.ts` (`persistRunResults`), `workflows/runs/model-ranking.ts` |
+| Recommend | `benchmark.service.ts` (`generateBenchmarkRecommendations`) |
+| Results UI | `ui/BenchmarkResultsDashboard.svelte`, `criteria-checklist.ts` |

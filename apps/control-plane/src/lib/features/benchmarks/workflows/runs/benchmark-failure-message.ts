@@ -35,6 +35,7 @@ export type BenchmarkOperatorFailureCode =
 	(typeof BENCHMARK_OPERATOR_FAILURE_CODES)[number];
 export type BenchmarkFailureSource =
 	| "submit"
+	| "worker"
 	| "status_callback"
 	| "sync"
 	| "result_persist";
@@ -142,7 +143,7 @@ function operatorCodeFor(
 	if (JOB_MISSING_PATTERN.test(detail)) return "execution_job_missing";
 	if (source === "submit") return "submit_failed";
 	if (source === "result_persist") return "result_persist_failed";
-	if (source === "status_callback" || source === "sync") return "execution_failed";
+	if (source === "worker" || source === "status_callback" || source === "sync") return "execution_failed";
 	return "internal";
 }
 

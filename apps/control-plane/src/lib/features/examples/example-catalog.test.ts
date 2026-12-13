@@ -58,8 +58,8 @@ describe("example catalog", () => {
   });
 
   it("uses the mock plane unless live matching is configured", () => {
-    expect(exampleMockScenario({ MOCK_DEFAULT_SCENARIO: "success" })).toBe("success");
-    expect(exampleLiveReady({ MOCK_DEFAULT_SCENARIO: "success" })).toBe(false);
+    expect(exampleMockScenario({ INFERENCE_MODE: "mock" })).toBe("success-realistic");
+    expect(exampleLiveReady({ INFERENCE_MODE: "mock", OPENROUTER_API_KEY: "sk-test", FEATURE_OPENROUTER_QUICK_COMPARE: "true" })).toBe(false);
     expect(
       exampleMockScenario({
         OPENROUTER_API_KEY: "sk-test",

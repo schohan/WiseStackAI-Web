@@ -4,7 +4,7 @@
 
 **Purpose:** E2E scenarios labeled **F-n** with **UC-x.y** / **UC-P.x** IDs. For Playwright-oriented steps (selectors, assertions, URLs).
 
-**Benchmark runs (F-14):** The product target is **asynchronous** — after **Run**, the UI shows **queued** then **running** with progress (not a single blocking HTTP response). Full stack requires **Redis/BullMQ**, **worker**, and **Execution Plane** (or **mock**). See [05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md). Tests against a **legacy synchronous** mock may assert immediate completion until orchestration ships.
+**Benchmark runs (F-14):** The product target is **asynchronous** — after **Run**, the UI shows **queued** then **running** with progress (not a single blocking HTTP response). The run is a `benchmark_run` job in the MongoDB job queue, so a **worker** must be running (`ROLE=worker`, or `ROLE=all` in one process); `INFERENCE_MODE=mock` makes it answer without calling providers. See [05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md).
 
 **Conventions:**
 - **Flow label:** `[F-n]` — maps to Flow F-n in the traceability document.
@@ -218,19 +218,19 @@
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open Platform Ops | Nav "Ops" or URL `/app/admin/ops` | Page title "Platform Ops"; tabs Overview, Evals, Synthesis, Execution plane. |
+| 1 | Open Platform Ops | Nav "Ops" or URL `/app/admin/ops` | Page title "Platform Ops"; tabs Overview, Eval runs, Synthesis, Quick Compare, Job queue. |
 | 2 | Open Synthesis tab | Tab "Synthesis" or hash `#synthesis` | Table of jobs: Job, Tenant, Status, Mode, Samples, Credits, Created, Details. |
-| 3 | Click View on a job | Button "View" | Detail panel: control-plane fields (status, mode, provider, progress, draft samples, credits) and optional execution-plane sidecar. |
+| 3 | Click View on a job | Button "View" | Detail panel: synthesis job fields (status, mode, provider, progress, draft samples, credits) and its queue job (type, status, attempts, times, payload). |
 | 4 | (Optional) Cancel an in-flight job | Cancel action when status is queued/parsing/generating | Status becomes cancelled (or cancel error if already terminal). |
 
 **Assertions**
 - Non-superadmin cannot load `/app/admin/ops` (redirect to `/app`).
 - Tenant column links to `/app/admin/tenants/{organizationId}`.
-- `#synthesis` lists persisted `goldenSynthesisJobs`; `#execution-plane` lists in-memory jobs separately.
+- `#synthesis` lists persisted `goldenSynthesisJobs`; `#queue` lists the `jobQueue` jobs behind them.
 
 ---
 
-### [F-4] E2E-F4-003 — Platform Ops — overview and execution-plane queue
+### [F-4] E2E-F4-003 — Platform Ops — overview and job queue
 
 | Field | Value |
 |-------|--------|
@@ -239,13 +239,13 @@
 | **Persona** | Superadmin |
 
 **Steps**
-- Open `/app/admin/ops#overview` — eval/synthesis/registry-refresh counts and execution-plane health are visible.
+- Open `/app/admin/ops#overview` — eval/synthesis/Quick Compare/registry-refresh counts and the Workers block (queued, running, oldest queued, expired leases, failed in 24 h) are visible.
 - Open `#evals` — persisted eval runs with View detail.
-- Open `#execution-plane` — in-memory eval and synthesis queues (may be empty).
+- Open `#queue` — queue jobs filterable by type and status (may be empty).
 
 **Assertions**
-- Overview distinguishes control-plane totals from in-memory active/total.
-- Empty in-memory tables show an empty state, not an error, when the execution plane is reachable.
+- With no worker running and a job queued for over 5 minutes, the Workers block shows the "no worker taking jobs" warning.
+- An empty queue shows an empty state, not an error.
 
 ---
 
@@ -646,7 +646,7 @@
 
 **Preconditions**
 - A project with at least one golden dataset; credits or benchmark quota available if required.
-- For **async** behavior: worker + Execution Plane (or mock) running; otherwise expect legacy synchronous completion.
+- A worker running (`ROLE=worker` or `ROLE=all`); `INFERENCE_MODE=mock` for runs that call no provider.
 
 **Steps**
 

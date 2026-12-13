@@ -43,7 +43,7 @@ Roles below map to RBAC and primary workflows. Full behavior: [`personas.md`](..
 
 | Persona | Role | Primary job in WiseStackAI |
 |---------|------|----------------------------|
-| **Superadmin** | Platform operator (WiseStackAI) | Tenants, global registry, system health, **Platform Ops** (eval/synthesis/execution-plane jobs), cross-org billing admin |
+| **Superadmin** | Platform operator (WiseStackAI) | Tenants, global registry, system health, **Platform Ops** (eval/synthesis/Quick Compare jobs and the job queue), cross-org billing admin |
 | **Org Admin** | Customer org administrator | Users, teams, billing/SSO (where applicable), org settings |
 | **Engineering Leader** | CTO / VP Eng / Head of AI | Executive visibility, approve high-stakes recommendations, exports |
 | **AI/ML Engineer** | IC / data scientist | Presets, golden datasets, benchmarks, analysis, traces |
@@ -60,7 +60,7 @@ Capabilities roll out in **four tiers**. Canonical user stories and UC IDs: [`us
 
 ### Tier 0 — Platform foundation
 
-Internal and system prerequisites: tenant provisioning, global model registry curation, platform health, **Platform Ops** (cross-tenant eval runs, synthesis jobs, execution-plane queue, registry refresh), billing administration, **SYS-1–SYS-12** (schema, RBAC seed, registry seed, org/team/invite/project lifecycle, system config, billing tiers, API keys, audit infrastructure). **Not** end-user “features” in the marketing sense; **required** for all higher tiers.
+Internal and system prerequisites: tenant provisioning, global model registry curation, platform health, **Platform Ops** (cross-tenant eval runs, synthesis jobs, Quick Compare jobs, the job queue, registry refresh), billing administration, **SYS-1–SYS-12** (schema, RBAC seed, registry seed, org/team/invite/project lifecycle, system config, billing tiers, API keys, audit infrastructure). **Not** end-user “features” in the marketing sense; **required** for all higher tiers.
 
 ### Tier 1 — Team plan (MVP)
 
@@ -90,7 +90,7 @@ These themes cut across tiers; implementation is gated by tier and feature flags
 5. **Golden synthesis** — Generate draft goldens from uploaded documents or pasted context groups, human-review, then commit as a versioned dataset (**UC-1.12**). Detail: [`golden-synthesis.md`](../00-product/golden-synthesis.md).
 6. **Multi-dimensional analysis & three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
 7. **Decision history & reporting** — Shareable outputs and traceability for leaders and cross-team learning.
-8. **Platform Ops (Superadmin)** — Cross-tenant job visibility for evals, synthesis, the execution-plane queue, and registry refresh (**UC-0.6**). Detail: [`platform-ops.md`](../00-product/platform-ops.md).
+8. **Platform Ops (Superadmin)** — Cross-tenant job visibility for evals, synthesis, Quick Compare, the job queue, and registry refresh (**UC-0.6**). Detail: [`platform-ops.md`](../00-product/platform-ops.md).
 9. **FinOps (Tier 2+)** — TCO visibility, simulation, guardrails, economic drift, CFO-ready exports.
 10. **Governance (Tier 3)** — Policy-driven controls, dashboards, audit trails, residency, SSO/RBAC, integrations.
 

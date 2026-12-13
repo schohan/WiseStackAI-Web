@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DetailFieldTable, { type DetailField } from "./DetailFieldTable.svelte";
+	import QueuedJobTable from "./QueuedJobTable.svelte";
 	import { scenarioLabel } from "../../../lib/find/scenario-label";
 
 	interface Props {
@@ -48,7 +49,6 @@
 	}
 
 	const cp = $derived(asRecord(data.controlPlane));
-	const ep = $derived(asRecord(data.executionPlane));
 
 	const controlFields = $derived.by((): DetailField[] => {
 		if (!cp) return [];
@@ -119,43 +119,14 @@
 		return fields;
 	});
 
-	const executionFields = $derived.by((): DetailField[] => {
-		if (!ep) return [];
-		const fields: DetailField[] = [];
-
-		if (ep.availability === "missing") {
-			fields.push({
-				kind: "text",
-				label: "Record",
-				value: String(ep.message ?? "Execution job record is no longer available."),
-			});
-		} else if (ep.error) {
-			fields.push({ kind: "text", label: "Error", value: String(ep.error) });
-		}
-
-		const status = ep.status;
-		if (hasPayload(status)) {
-			fields.push(jsonLink("Backend status", "View backend status", status));
-		}
-
-		if (hasPayload(ep.detail)) fields.push(jsonLink("Job detail", "View job detail", ep.detail));
-		if (hasPayload(ep.trace)) fields.push(jsonLink("Trace", "View trace", ep.trace));
-		if (hasPayload(ep.results)) fields.push(jsonLink("Results", "View results", ep.results));
-
-		return fields;
-	});
 </script>
 
 {#if cp}
-	<DetailFieldTable title="Control plane" fields={controlFields} />
+	<DetailFieldTable title="Run" fields={controlFields} />
 {/if}
 
-{#if executionFields.length > 0}
-	<DetailFieldTable title="Execution plane" fields={executionFields} />
-{:else if ep?.error}
-	<DetailFieldTable title="Execution plane" fields={executionFields} />
-{/if}
+<QueuedJobTable job={data.job} {onOpenJson} />
 
-{#if !cp && !ep}
+{#if !cp}
 	<DetailFieldTable title="Detail" fields={[jsonLink("Raw payload", "View raw JSON", data)]} />
 {/if}

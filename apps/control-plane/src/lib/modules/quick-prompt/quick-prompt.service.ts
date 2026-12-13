@@ -16,7 +16,6 @@ import {
   promptOutputKindsFromModel,
   type GeneratedAsset,
 } from "../../generated-output";
-import { providerUsageFromWire } from "../../provider-usage";
 import { recordProviderCosts } from "../../features/spend/workflows/provider-cost/provider-cost.service";
 import { resolveInferenceCredentials } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 import { PromptTemplateService } from "../prompts/prompt.service";
@@ -25,10 +24,17 @@ import { CompliancePolicyRepository } from "../compliance/compliance.repository"
 import { ComplianceService } from "../compliance/compliance.service";
 import { InferenceRegistryService } from "../../features/model-registry/workflows/catalog/inference-registry.service";
 import { ModelRegistryRepository } from "../../features/model-registry/workflows/catalog/model-registry.repository";
+import { inference } from "../../config";
+import { JobQueueRepository } from "../job-queue/job-queue.repository";
+import { DEFAULT_MOCK_SCENARIO } from "../model-run/mock-caller";
+import type { ModelRunOutput } from "../model-run/model-run";
+import { customerFacingProviderError } from "../../shared/provider-account-failure";
 import {
-  QuickCompareBackendClient,
-  QuickCompareBackendError,
-} from "../quick-compare-backend-client";
+  QUICK_PROMPT_JOB,
+  quickPromptActiveKey,
+  type QuickPromptJobPayload,
+  type QuickPromptRunUpdate,
+} from "./quick-prompt-job.schema";
 import { QuickPromptRepository } from "./quick-prompt.repository";
 import {
   QUICK_PROMPT_ACTIVE_STATUSES,
@@ -52,16 +58,6 @@ export interface CreateQuickPromptInput {
   promptTemplateId?: string;
   teamId?: string;
   projectId?: string;
-}
-
-function submitErrorMessage(err: unknown): string {
-  if (
-    err instanceof QuickCompareBackendError &&
-    (err.statusCode === 404 || err.message === "not_found")
-  ) {
-    return "The execution service does not support prompt runs. Restart the local execution plane and try again.";
-  }
-  return err instanceof Error ? err.message : "Failed to submit prompt";
 }
 
 function providerSlugFromInferenceId(inferenceId: string): string {
@@ -114,32 +110,6 @@ function outputModalityTokens(detail: {
   ];
 }
 
-function generatedAssetsFromWire(
-  assets: Array<{
-    kind: "image" | "audio" | "video";
-    url: string;
-    mime_type?: string;
-    alt?: string;
-    poster_url?: string;
-  }> | undefined,
-): GeneratedAsset[] | undefined {
-  if (!assets?.length) return undefined;
-  const mapped = assets.flatMap((asset) => {
-    if (asset.kind !== "image" && asset.kind !== "audio" && asset.kind !== "video") return [];
-    if (!asset.url.trim()) return [];
-    return [
-      {
-        kind: asset.kind,
-        url: asset.url,
-        ...(asset.mime_type ? { mimeType: asset.mime_type } : {}),
-        ...(asset.alt ? { alt: asset.alt } : {}),
-        ...(asset.poster_url ? { posterUrl: asset.poster_url } : {}),
-      },
-    ];
-  });
-  return mapped.length > 0 ? mapped : undefined;
-}
-
 function isActive(status: QuickPromptDocument["status"]): boolean {
   return (QUICK_PROMPT_ACTIVE_STATUSES as readonly string[]).includes(status);
 }
@@ -151,11 +121,17 @@ export class QuickPromptService {
   private auditRepo: AuditLogRepository;
   private registry: InferenceRegistryService;
   private modelRepo: ModelRegistryRepository;
+  private queueRepo?: JobQueueRepository;
+
+  /** Built on first use, so a service that never queues doesn't touch the collection. */
+  private get queue(): JobQueueRepository {
+    this.queueRepo ??= new JobQueueRepository(this.db);
+    return this.queueRepo;
+  }
 
   constructor(
     private db: Db,
     private orgId: ObjectId,
-    private deps?: { backendClient?: QuickCompareBackendClient },
   ) {
     this.repo = new QuickPromptRepository(db, orgId);
     this.billing = new BillingService(db, orgId);
@@ -163,10 +139,6 @@ export class QuickPromptService {
     this.auditRepo = new AuditLogRepository(db);
     this.registry = new InferenceRegistryService(db);
     this.modelRepo = new ModelRegistryRepository(db);
-  }
-
-  private get backend(): QuickCompareBackendClient {
-    return this.deps?.backendClient ?? new QuickCompareBackendClient();
   }
 
   async createAndRun(
@@ -275,7 +247,6 @@ export class QuickPromptService {
       await this.repo.update(run._id, { creditsCharged: creditsEstimated });
     }
 
-    const executionJobId = run._id.toString();
     const outputKinds = promptOutputKindsFromModel({
       capabilities: detail.outputModalities,
       outputModalities: outputModalityTokens(detail),
@@ -290,32 +261,36 @@ export class QuickPromptService {
       billingProvider: run.billingProvider,
       ...(run.billingConnectionId ? { billingConnectionId: run.billingConnectionId } : {}),
     });
+    let executionJobId: string;
     try {
       const hosts = (await hostRoutingFor(this.db, this.orgId, { by: "inferenceId", ids: [detail.inferenceId] }))
         .get(detail.inferenceId)?.hosts;
-      await this.backend.submitJob({
-        job_id: executionJobId,
-        organization_id: this.orgId.toString(),
+      const payload: QuickPromptJobPayload = {
+        organizationId: this.orgId.toHexString(),
+        runId: run._id.toHexString(),
         prompt,
-        models: [
-          {
-            inference_id: detail.inferenceId,
-            display_name: detail.name,
-            provider_slug: providerSlugFromInferenceId(detail.inferenceId),
-            ...(promptHasMedia(outputKinds) ? { output_modalities: outputKinds } : {}),
-            // Host pinning applies only to OpenRouter; a direct adapter (BYOK) has one host.
-            ...(hosts && (resolved?.adapter ?? "openrouter") === "openrouter" ? { hosting_only: hosts } : {}),
-          },
-        ],
-        metadata: { source: "quick_prompt" },
+        model: {
+          inferenceId: detail.inferenceId,
+          displayName: detail.name,
+          providerSlug: providerSlugFromInferenceId(detail.inferenceId),
+          ...(promptHasMedia(outputKinds) ? { outputModalities: outputKinds } : {}),
+          // Host pinning applies only to OpenRouter; a direct adapter (BYOK) has one host.
+          ...(hosts && (resolved?.adapter ?? "openrouter") === "openrouter" ? { hostingOnly: hosts } : {}),
+        },
+        ...(inference.mode === "mock" ? { mockScenario: DEFAULT_MOCK_SCENARIO } : {}),
+      };
+      const job = await this.queue.enqueue({
+        type: QUICK_PROMPT_JOB,
+        payload,
+        activeKey: quickPromptActiveKey(run._id),
+        maxAttempts: 2,
       });
+      executionJobId = job._id.toHexString();
     } catch (err) {
-      const message = submitErrorMessage(err);
       await this.refundCreditsIfNeeded(run._id, creditsEstimated);
-      await this.repo.setStatus(run._id, "failed", { errorMessage: message });
-      if (err instanceof QuickCompareBackendError && message !== err.message) {
-        throw new QuickCompareBackendError(message, err.statusCode, err.code);
-      }
+      await this.repo.setStatus(run._id, "failed", {
+        errorMessage: err instanceof Error ? err.message : "Failed to start the prompt",
+      });
       throw err;
     }
 
@@ -353,98 +328,70 @@ export class QuickPromptService {
     };
   }
 
+  /** A run, failed and refunded if its job is gone while the run still looks active. */
   async get(runId: ObjectId): Promise<QuickPromptDocument> {
     const run = await this.repo.findById(runId);
     if (!run) throw new QuickPromptNotFoundError(runId.toString());
-    if (isActive(run.status) || (run.status === "completed" && !run.output)) {
-      return this.syncFromBackend(runId);
-    }
-    return run;
+    if (!isActive(run.status) || (await this.queue.getActiveByKey(quickPromptActiveKey(runId)))) return run;
+    const updated = await this.repo.setStatus(runId, "failed", {
+      errorMessage: "The prompt stopped before it finished. Run it again.",
+    });
+    await this.refundCreditsIfNeeded(runId, run.creditsCharged);
+    return updated ?? run;
   }
 
-  async syncFromBackend(runId: ObjectId): Promise<QuickPromptDocument> {
+  /** The one place a run's progress or result changes a prompt run. Called by its job. */
+  async recordRunUpdate(runId: ObjectId, update: QuickPromptRunUpdate): Promise<void> {
     const run = await this.repo.findById(runId);
-    if (!run) throw new QuickPromptNotFoundError(runId.toString());
-    if (isTerminal(run.status) && (run.status !== "completed" || run.output)) {
-      return run;
-    }
+    if (!run || isTerminal(run.status)) return;
+    const errorMessage = customerFacingProviderError(update.errorMessage);
 
-    const jobId = run.executionJobId ?? run._id.toString();
-    let remote;
-    try {
-      remote = await this.backend.getStatus(jobId);
-    } catch (err) {
-      if (err instanceof QuickCompareBackendError && err.statusCode === 404) {
-        const updated = await this.repo.setStatus(runId, "failed", {
-          errorMessage: "Prompt job not found on execution plane",
-        });
-        await this.refundCreditsIfNeeded(runId, run.creditsCharged);
-        return updated ?? run;
-      }
-      throw err;
+    if (update.status === "running") {
+      await this.repo.setStatus(runId, "running", { startedAt: run.startedAt ?? new Date() });
+      return;
     }
-
-    if (remote.status === "running" || remote.status === "queued") {
-      return (
-        (await this.repo.setStatus(runId, remote.status, {
-          startedAt: remote.status === "running" && !run.startedAt ? new Date() : run.startedAt,
-          errorMessage: remote.error_message,
-        })) ?? run
-      );
-    }
-
-    if (remote.status === "failed" || remote.status === "cancelled") {
-      const updated = await this.repo.setStatus(runId, remote.status, {
-        errorMessage: remote.error_message,
-      });
+    if (update.status === "failed" || update.status === "cancelled") {
+      await this.repo.setStatus(runId, update.status, { errorMessage });
       await this.refundCreditsIfNeeded(runId, run.creditsCharged);
-      return updated ?? run;
+      return;
     }
 
-    if (remote.status === "completed") {
-      const results = await this.backend.getResults(jobId);
-      const row = results.outputs.find((output) => output.inference_id === run.inferenceId)
-        ?? results.outputs[0];
-      const usage = row ? providerUsageFromWire(row.usage) : undefined;
-      const assets = row ? generatedAssetsFromWire(row.assets) : undefined;
-      const output: QuickPromptOutput | undefined = row
-        ? {
-            text: row.text,
-            ...(assets ? { assets } : {}),
-            error: row.error,
-            latencyMs: row.latency_ms,
-            tokenCount: row.token_count ?? usage?.totalTokens,
-            ...(usage ? { usage } : {}),
-          }
-        : undefined;
-      const updated = await this.repo.setStatus(runId, "completed", {
-        output: output ?? {},
-        errorMessage: results.error_message ?? row?.error,
-      });
-      const cost = usage?.costUsd;
-      if (typeof cost === "number" && Number.isFinite(cost)) {
-        await recordProviderCosts(this.db, [
-          {
-            sourceKey: `quick_prompt:${run._id.toString()}`,
-            organizationId: this.orgId,
-            createdBy: run.createdBy,
-            activityId: run._id.toString(),
-            reason: "quick_prompt",
-            billingProvider: run.billingProvider ?? "unknown",
-            ...(run.billingConnectionId ? { connectionId: run.billingConnectionId } : {}),
-            modelId: run.inferenceId,
-            displayName: run.displayName,
-            providerCostUsd: cost,
-            ...(usage?.generationId ? { generationId: usage.generationId } : {}),
-            ...(usage?.provider ? { servingProvider: usage.provider } : {}),
-          },
-        ]);
-      }
-      return updated ?? run;
+    const row: ModelRunOutput | undefined = update.output;
+    const usage = row?.usage;
+    const output: QuickPromptOutput = row
+      ? {
+          text: row.text,
+          ...(row.assets?.length ? { assets: row.assets } : {}),
+          error: customerFacingProviderError(row.error),
+          latencyMs: row.latencyMs,
+          tokenCount: row.tokenCount ?? usage?.totalTokens,
+          ...(usage ? { usage } : {}),
+        }
+      : {};
+    await this.repo.setStatus(runId, "completed", {
+      output,
+      errorMessage: errorMessage ?? output.error,
+    });
+    const cost = usage?.costUsd;
+    if (typeof cost === "number" && Number.isFinite(cost)) {
+      await recordProviderCosts(this.db, [
+        {
+          sourceKey: `quick_prompt:${run._id.toString()}`,
+          organizationId: this.orgId,
+          createdBy: run.createdBy,
+          activityId: run._id.toString(),
+          reason: "quick_prompt",
+          billingProvider: run.billingProvider ?? "unknown",
+          ...(run.billingConnectionId ? { connectionId: run.billingConnectionId } : {}),
+          modelId: run.inferenceId,
+          displayName: run.displayName,
+          providerCostUsd: cost,
+          ...(usage?.generationId ? { generationId: usage.generationId } : {}),
+          ...(usage?.provider ? { servingProvider: usage.provider } : {}),
+        },
+      ]);
     }
-
-    return run;
-  }
+}
 
   private async assertCompliance(catalogModelId: string | undefined): Promise<void> {
     const activePolicies = await new CompliancePolicyRepository(this.db, this.orgId).list(true);

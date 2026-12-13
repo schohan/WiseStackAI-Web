@@ -2,23 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 
-const submitJob = vi.fn(async (_payload: Record<string, unknown>) => ({ scenario: "mock" }));
-const getStatus = vi.fn(async () => ({ status: "ready_for_review", progress: 1 }));
-const getResults = vi.fn(async () => ({
-  job_id: "x",
-  status: "ready_for_review",
-  draft_samples: [
-    { input: "What is the capital of Peru?", expected_output: "Lima" },
-    { input: "What is the capital of Chile?", expected_output: "Santiago" },
-  ],
-}));
 vi.mock("../../../../config", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../../../config")>();
   return { ...original, features: { ...original.features, goldenSynthesis: true } };
-});
-vi.mock("../../../../modules/synthesis-backend-client/synthesis-backend.client", async (importOriginal) => {
-  const original = await importOriginal<Record<string, unknown>>();
-  return { ...original, SynthesisBackendClient: class { submitJob = submitJob; getStatus = getStatus; getResults = getResults; } };
 });
 vi.mock("../../../../modules/platform-models/platform-models", () => ({
   resolvePlatformModel: async () => ({ inferenceId: "openai/gpt-x", displayName: "GPT X", providerSlug: "openai" }),
@@ -26,8 +12,10 @@ vi.mock("../../../../modules/platform-models/platform-models", () => ({
 
 const { GoldenSynthesisService } = await import("./golden-synthesis.service");
 const { GoldenSynthesisJobRepository } = await import("./golden-synthesis-job.repository");
+const { runQueuedJobs } = await import("../../../../../test/helpers/job-queue");
 
 describe("case drafts", () => {
+  const queuedJobs = () => db.collection<{ type: string; status: string; payload: { synthesisJobId: string } }>("jobQueue").find().toArray();
   let server: MongoMemoryServer;
   let client: MongoClient;
   let db: Db;
@@ -57,7 +45,6 @@ describe("case drafts", () => {
   });
 
   beforeEach(async () => {
-    submitJob.mockClear();
     await db.dropDatabase();
     await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "enterprise", settings: {} });
     await db.collection("projects").insertOne({
@@ -74,26 +61,28 @@ describe("case drafts", () => {
     await db.collection("billingAccounts").insertOne({ organizationId: orgId, creditBalance: 100 });
   });
 
-  it("sends the prompt, context, task and a capped count, estimates 2 credits a case, and stays out of the generation list", async () => {
+  it("queues the prompt, context, task and a capped count, estimates 2 credits a case, and stays out of the generation list", async () => {
     const job = await new GoldenSynthesisService(db, orgId).createJob(draftInput, ctx);
 
     expect(job.creditsEstimated).toBe(10);
-    const payload = submitJob.mock.calls[0]![0] as { mode: string; options: Record<string, unknown> };
-    expect(payload.mode).toBe("draft_cases");
-    expect(payload.options).toMatchObject({
-      case_prompt: draftInput.casePrompt,
-      case_context: draftInput.caseContext,
-      case_count: 5,
-      task_label: "Answer questions",
+    expect(job).toMatchObject({
+      mode: "draft_cases",
+      casePrompt: draftInput.casePrompt,
+      caseContext: draftInput.caseContext,
+      caseCount: 5,
+      taskLabel: "Answer questions",
     });
+    const queued = await queuedJobs();
+    expect(queued.map((row) => [row.type, row.payload.synthesisJobId])).toEqual([["golden_synthesis", job._id.toString()]]);
+    expect(job.executionJobId).toBe(queued[0]!._id.toHexString());
     expect(await new GoldenSynthesisJobRepository(db, orgId).listDrafts(projectId, ctx.actorId)).toEqual([]);
   });
 
-  it("explains a missing synthesis model in words, not the execution plane's code", async () => {
-    getStatus.mockResolvedValueOnce({ status: "failed", progress: 1, error_message: "model_required" } as never);
+  it("explains a missing synthesis model in words, not the runner's code", async () => {
     const service = new GoldenSynthesisService(db, orgId);
     const job = await service.createJob(draftInput, ctx);
-    const synced = await service.syncJob(job._id);
+    await service.recordFailure(job._id, "model_required");
+    const synced = await service.getJob(job._id);
     expect(synced.status).toBe("failed");
     expect(synced.errorMessage).toMatch(/No model is available/);
   });
@@ -102,13 +91,13 @@ describe("case drafts", () => {
     await expect(
       new GoldenSynthesisService(db, orgId).createJob({ ...draftInput, casePrompt: "  " }, ctx),
     ).rejects.toThrow(/prompt is needed/);
-    expect(submitJob).not.toHaveBeenCalled();
+    expect(await queuedJobs()).toHaveLength(0);
   });
 
   it("refuses a draft the balance can't pay for, before calling the model", async () => {
     await db.collection("billingAccounts").updateOne({ organizationId: orgId }, { $set: { creditBalance: 4 } });
     await expect(new GoldenSynthesisService(db, orgId).createJob(draftInput, ctx)).rejects.toThrow(/has 4/);
-    expect(submitJob).not.toHaveBeenCalled();
+    expect(await queuedJobs()).toHaveLength(0);
   });
 
   it("refuses a draft over the org's per-generation limit", async () => {
@@ -122,10 +111,16 @@ describe("case drafts", () => {
     const service = new GoldenSynthesisService(db, orgId);
     const job = await service.createJob(draftInput, ctx);
 
-    const synced = await service.syncJob(job._id);
+    const drafts = {
+      draftSamples: [
+        { input: "What is the capital of Peru?", expectedOutput: "Lima" },
+        { input: "What is the capital of Chile?", expectedOutput: "Santiago" },
+      ],
+    };
+    const synced = (await service.recordResult(job._id, drafts))!;
     expect(synced.status).toBe("ready_for_review");
     expect(synced.creditsCharged).toBe(4);
-    await service.syncJob(job._id);
+    await service.recordResult(job._id, drafts);
     const account = await db.collection("billingAccounts").findOne({ organizationId: orgId });
     expect(account?.creditBalance).toBe(96);
     expect(await db.collection("creditUsageRecords").countDocuments({ organizationId: orgId, reason: "golden_synthesis" })).toBe(1);
@@ -134,5 +129,17 @@ describe("case drafts", () => {
       { kind: "text_generation", input: "What is the capital of Chile?", expected: { type: "equals", value: "Santiago" } },
     ]);
     await expect(service.commitJob(job._id, [], ctx)).rejects.toThrow(/not committed/);
+  });
+
+  it("runs a mock draft through the worker", async () => {
+    const service = new GoldenSynthesisService(db, orgId);
+    const job = await service.createJob(draftInput, ctx);
+    await runQueuedJobs(db);
+    const done = await service.getJob(job._id);
+    expect(done.status).toBe("ready_for_review");
+    expect(done.draftSamples.map((sample) => sample.input)).toEqual(
+      [1, 2, 3, 4, 5].map((i) => `Variation ${i} of: ${draftInput.casePrompt.split("\n")[0]!.slice(0, 120)}`),
+    );
+    expect((await queuedJobs()).map((row) => row.status)).toEqual(["completed"]);
   });
 });

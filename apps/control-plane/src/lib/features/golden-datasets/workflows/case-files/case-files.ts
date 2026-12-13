@@ -140,21 +140,6 @@ export class CaseFileService {
     return { data: await getFileStorageProvider().read(refOf(doc)), mimeType: doc.mimeType, name: doc.originalName };
   }
 
-  /**
-   * Download links for the execution plane, one per file id. Ids that are missing or expired
-   * are returned separately so a run can stop with a clear reason instead of dropping images.
-   */
-  async downloadUrls(fileIds: string[], expiresInSeconds = 6 * 3600): Promise<{ urls: Map<string, string>; missing: string[] }> {
-    const unique = [...new Set(fileIds)];
-    const valid = unique.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
-    const docs = await this.col()
-      .find({ _id: { $in: valid }, organizationId: this.orgId, purpose: "case_file", status: { $ne: "expired" } })
-      .toArray();
-    const storage = getFileStorageProvider();
-    const urls = new Map<string, string>();
-    for (const doc of docs) urls.set(doc._id.toString(), await storage.getSignedUrl(refOf(doc), { expiresInSeconds }));
-    return { urls, missing: unique.filter((id) => !urls.has(id)) };
-  }
 }
 
 /**

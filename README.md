@@ -17,17 +17,16 @@ Browse the Model Registry, create a Project, then start a prompt-based Quick Com
 
 1. Install Node.js (at least 20.19.0 for the MongoDB driver), pnpm, and a local MongoDB instance.
 2. Follow [local setup](SETUP.md) to configure auth, then initialize your database as described below.
-3. Run `pnpm dev:full` to start the web app on `http://localhost:4321` and the local mock Execution Plane. For Python service setup, see [local development and operations](docs/02-architecture/04-infrastructure.md).
+3. Run `pnpm dev:full` to start the web app on `http://localhost:4321` and a job worker. See [local development and operations](docs/02-architecture/04-infrastructure.md).
 
-The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It serves the web UI and APIs and owns tenant data, access, billing, and run records. The separate Python Execution Plane executes jobs and maintains its own job store. Shared payload schemas live in [contracts](contracts/README.md).
+The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It serves the web UI and APIs and owns tenant data, access, billing, and run records. A worker process (`ROLE=worker`, or `ROLE=all`) from the same image runs the jobs (Quick Compare, Quick Prompt, drafting, benchmarks) from a MongoDB queue and calls the model providers.
 
 ## Where code lives
 
-- [Control Plane](apps/control-plane/README.md) serves the UI, product API, and internal callbacks.
-- [Execution Plane](apps/execution-plane/README.md) runs benchmarks, golden synthesis, and Quick Compare jobs.
-- [Contracts](contracts/README.md) define the HTTP payloads shared by both apps and the [local mock](test/support/execution-plane/README.md). [Playwright](test/e2e/README.md) covers product journeys.
+- [Control Plane](apps/control-plane/README.md) serves the UI and product API, and its worker runs the jobs.
+- [Playwright](test/e2e/README.md) covers product journeys.
 
-To trace a benchmark, start with the [benchmark API route](apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/runs/index.ts). It calls the [benchmark workflow](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts), which submits through the [HTTP client](apps/control-plane/src/lib/modules/benchmark-backend-client/benchmark-backend.client.ts). The [FastAPI handler](apps/execution-plane/app/api/evals.py) schedules the [benchmark runtime](apps/execution-plane/app/jobs/benchmarks/benchmark_runtime.py). Astro reconciles the run through polling and [internal callbacks](apps/control-plane/src/pages/api/internal/benchmarks/).
+To trace a benchmark, start with the [benchmark API route](apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/runs/index.ts). It calls the [benchmark workflow](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts), which queues a job. A worker runs it with the [job handler](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) and the [benchmark runtime](apps/control-plane/src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts).
 
 ## Initialize a database
 
@@ -35,7 +34,7 @@ To trace a benchmark, start with the [benchmark API route](apps/control-plane/sr
 2. Configure the environment file for your target using the development example below. Use a database URL with the intended database name in its path, or set `DATABASE_NAME` separately if the URL has no database name. Set a unique bootstrap password for each environment and keep real credentials out of version control.
 3. Run the matching command from the repository root.
 
-The control plane's env files live in `apps/control-plane/`; the execution plane's live in `apps/execution-plane/`.
+The env files live in `apps/control-plane/`.
 
 - Development uses `apps/control-plane/.env` with `pnpm initdb`.
 - Staging uses `apps/control-plane/.env.staging` with `pnpm initdb:staging`.
@@ -55,14 +54,13 @@ The command runs migrations, then seeds the bootstrap superadmin, roles, and bil
 
 ## Deploy
 
-Neither staging nor production exists yet. The deployment playbooks bring up a new environment from nothing. Each environment gets two containers, the control plane and the execution plane, behind HTTPS, plus MongoDB Atlas.
+Neither staging nor production exists yet. The deployment playbooks bring up a new environment from nothing. Each environment runs one image as two kinds of container, web and worker, behind HTTPS, plus MongoDB Atlas.
 
-- [Deployment overview](deploy/README.md) covers the shape of an environment, hosting options (VPS now; Fly.io or a dedicated VM later; Cloudflare in front), and how the database is initialized.
-- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. It uses [`provision.sh`](deploy/vps/provision.sh), [`check-env.sh`](deploy/vps/check-env.sh) (preflight), [`release.sh`](deploy/vps/release.sh) and [`backup.sh`](deploy/vps/backup.sh).
+- [Deployment overview](deploy/README.md) covers the shape of an environment, hosting options (a VPS with Docker Compose now; any container host later; Cloudflare in front), and how the database is initialized.
+- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. Every step runs through [`deploy/ops`](deploy/ops); `deploy/ops up local` runs the same stack on your machine.
 - [Existing LAN server](deploy/vps/README.md#existing-lan-server) covers staging on your own network, with a local MongoDB and LAN HTTPS.
-- [Fly.io playbook](deploy/fly/README.md) has app templates for both services. It has not been deployed yet.
-- [Deployment reference](DeploymentGuide.md) lists every setting for both services and the manual (non-container) steps.
-- Before a production cutover, run the [staging acceptance checklist](docs/release/staging-acceptance.md) and keep the [Execution Plane runbook](apps/execution-plane/docs/runbook.md) at hand.
+- [Deployment reference](DeploymentGuide.md) lists every setting and the manual (non-container) steps.
+- Before a production cutover, run the [staging acceptance checklist](docs/release/staging-acceptance.md), and keep the [runbooks](docs/runbooks/README.md) at hand.
 
 ## Documentation
 
@@ -78,7 +76,6 @@ Neither staging nor production exists yet. The deployment playbooks bring up a n
 - [Code navigation](docs/02-architecture/code-navigation.md) maps routes, components, and domain code.
 - [Runtime containers](docs/02-architecture/02-containers.md), [job lifecycle](docs/02-architecture/05-eval-pipeline.md), [benchmark scoring](docs/02-architecture/07-benchmark-scoring.md), and [datasets and criteria](docs/02-architecture/08-datasets-and-criteria.md).
 - [Feature dossiers](docs/features/README.md) and [platform modules](docs/03-modules/) describe each capability. [Unimplemented modules](docs/03-modules/unimplemented-modules.md) lists the gaps.
-- [Execution Plane docs](apps/execution-plane/docs/README.md) and [contracts](contracts/README.md).
 
 **Product**
 

@@ -45,6 +45,9 @@ export function getAuth(): ReturnType<typeof betterAuth> {
       ...(isProduction ? { client } : {}),
       usePlural: true,
     }),
+    // Sign-in rate limits are counted in MongoDB (collection `rateLimits`), so every web replica
+    // shares one count. The default, memory, would give each replica its own.
+    rateLimit: { storage: "database" },
     databaseHooks: {
       user: {
         create: {

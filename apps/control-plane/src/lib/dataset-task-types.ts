@@ -2,8 +2,8 @@
  * What a dataset tests, and the dataset-level settings each kind needs:
  * extraction fields, pass/fail criteria, and whether cases carry images.
  * Client-safe: used by dataset creation, the dataset page, benchmark run checks and the run payload.
- * Field types and scoring mirror apps/execution-plane/app/jobs/benchmarks/field_scoring.py;
- * criteria parsing mirrors criteria_list in dataset_normalizer.py.
+ * Field types and scoring match lib/features/benchmarks/workflows/runtime/field-scoring.ts;
+ * criteria parsing matches `criteriaList` in the runtime's dataset-normalizer.ts.
  */
 
 /**
@@ -98,7 +98,7 @@ const LIST_MARKER = /^\s*(?:[-*\u2022]|\d+[.)])\s+/;
 
 /**
  * Criteria from a list, or from text with one criterion per line. List markers are dropped and
- * blanks and repeats skipped. Mirrors criteria_list in the execution plane's dataset_normalizer.py.
+ * blanks and repeats skipped. The benchmark runtime and criteria drafting both use it.
  */
 export function criteriaList(raw: unknown): string[] {
 	const items = typeof raw === "string" ? raw.split(/\r?\n/) : Array.isArray(raw) ? raw : [];

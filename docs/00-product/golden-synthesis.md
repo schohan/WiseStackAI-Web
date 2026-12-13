@@ -40,7 +40,7 @@ On a project's Datasets tab (`/app/projects/:id/datasets`), dataset creation sup
 | **From documents** | Engineer has PDF, txt, md, or docx files | Synthesis job → draft rows → review → commit |
 | **From contexts** | Engineer can paste themed text chunks | Same synthesis pipeline as documents |
 
-Both synthesis paths feed the same execution-plane job. Use contexts when the text is already in hand; use documents when files need parsing.
+Both synthesis paths feed the same worker job. Use contexts when the text is already in hand; use documents when files need parsing.
 
 ---
 
@@ -90,7 +90,7 @@ The engineer (or a Superadmin from Platform Ops) can cancel an in-flight job. St
 
 ## Job lifecycle
 
-Control-plane collection: `goldenSynthesisJobs`. Execution-plane terminal success is `ready_for_review` (not `completed`). `committed` exists only after the user saves.
+Collection: `goldenSynthesisJobs`. Successful generation ends at `ready_for_review` (not `completed`). `committed` exists only after the user saves.
 
 ```
 queued → parsing (documents) → generating → ready_for_review → committed
@@ -100,7 +100,7 @@ queued → parsing (documents) → generating → ready_for_review → committed
 
 | Status | Meaning | Active? |
 | --- | --- | --- |
-| `queued` | Job accepted; waiting for the execution plane | Yes |
+| `queued` | Job accepted; waiting for a worker | Yes |
 | `parsing` | Source documents being read | Yes |
 | `generating` | Draft goldens being produced | Yes |
 | `ready_for_review` | Drafts available; human review | No |
@@ -127,16 +127,14 @@ Internal currency (see billing credit-cost table):
 
 ---
 
-## Control plane vs execution plane
+## Web app and worker
 
-| Layer | Role |
+| Process | Role |
 | --- | --- |
-| **Control plane** (this web app) | Auth, tenancy, credits, MongoDB job record, document storage, review/commit, audit |
-| **Execution plane** (Python FastAPI or local mock) | Parse and generate drafts. Python persists jobs in its job database. The local mock keeps them in memory. |
+| **Web** (`ROLE=web`) | Auth, tenancy, credits, the `goldenSynthesisJobs` record, document storage, review/commit, audit. Creating a job queues a `golden_synthesis` job in `jobQueue`. |
+| **Worker** (`ROLE=worker`) | Claims the job, extracts text from PDF and DOCX documents, generates drafts and writes them to the synthesis job. `INFERENCE_MODE=mock` returns sample drafts without calling a model. |
 
-The browser never calls the execution plane. Astro APIs submit `POST /synthesis/run` and poll `/synthesis/{job_id}/status` and `/results`. Wire formats: `contracts/golden-synthesis-*.schema.json`.
-
-Persisted jobs survive process restart. Live execution-plane jobs do not.
+Both read and write the same MongoDB, so jobs survive a restart of either process. A job whose worker dies is taken over by another worker when its lease expires.
 
 ---
 
@@ -158,7 +156,7 @@ Persisted jobs survive process restart. Live execution-plane jobs do not.
 | Tenant UI | `/app/projects/:id/datasets` — From documents / From contexts / review |
 | Tenant APIs | `POST /api/orgs/:orgId/datasets/documents`; `POST/GET/DELETE .../synthesis-jobs`; `POST .../synthesis-jobs/:id/commit` |
 | Superadmin UI | `/app/admin/ops#synthesis` |
-| Superadmin APIs | `/api/admin/ops/synthesis-jobs`, `/api/admin/ops/execution-plane/synthesis/:jobId` |
+| Superadmin APIs | `/api/admin/ops/synthesis-jobs`, `/api/admin/ops/queue-jobs` |
 
 ---
 

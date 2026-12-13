@@ -82,7 +82,6 @@ export class QuickCompareRepository {
       promptTemplateEdited?: boolean;
       creditsEstimated: number;
       creditsCharged: number;
-      executionJobId: string;
       models: QuickCompareSnapshotModel[];
       /** Attachment for the new run. Omitted removes the file. */
       attachment?: QuickCompareDocument["attachment"];
@@ -113,7 +112,6 @@ export class QuickCompareRepository {
           progress: { completed: 0, total: patch.models.length },
           creditsEstimated: patch.creditsEstimated,
           creditsCharged: patch.creditsCharged,
-          executionJobId: patch.executionJobId,
           updatedAt: new Date(),
         },
         $push: { runs: patch.archivedRun },
@@ -122,6 +120,8 @@ export class QuickCompareRepository {
           completedAt: "",
           startedAt: "",
           archivedAt: "",
+          // The new run's job id is set once it is queued.
+          executionJobId: "",
           ...(patch.attachment ? {} : { attachment: "" }),
         },
       },

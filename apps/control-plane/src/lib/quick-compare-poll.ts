@@ -6,7 +6,7 @@ export const DEFAULT_QUICK_COMPARE_POLL_MS = 30_000;
 type TrialUpdate = Record<string, unknown> & { status: QuickCompareStatus };
 
 /**
- * A completed match is still in progress until the execution plane has
+ * A completed match is still in progress until the worker has
  * persisted outputs. Stopping on the status alone leaves the page on an
  * empty comparison until the next full load.
  */
@@ -21,7 +21,7 @@ export function quickComparePollSettled(trial: {
 
 /**
  * Follows a running match until it settles. Updates are pushed over server-sent events as the
- * execution plane reports them; a slow poll of the match (every `pollIntervalMs` from the
+ * worker records them; a slow poll of the match (every `pollIntervalMs` from the
  * server, 30 s by default) is the fallback when a push is missed or events are blocked.
  * Returns the stop function.
  */

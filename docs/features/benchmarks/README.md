@@ -7,7 +7,7 @@ Runs a dataset against selected models, scores every case, ranks the models, sto
 ## Non-goals
 
 - Dataset storage is golden datasets. Synthesis of a dataset is golden synthesis.
-- The Execution Plane client stays in `apps/control-plane/src/lib/modules/benchmark-backend-client/`.
+- The job queue and worker loop stay in `apps/control-plane/src/lib/modules/job-queue/`; this feature supplies the `benchmark_run` handler.
 - The scenario catalog stays in `apps/control-plane/src/lib/modules/benchmark-scenarios/`. Projects (`apps/control-plane/src/lib/modules/projects/`) own benchmarks, datasets and prompts.
 
 ## Workflows

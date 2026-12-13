@@ -1,5 +1,5 @@
 import type { ObjectId } from "mongodb";
-import type { ExecutionStatus } from "../cross-service-contracts/execution-status-update";
+import type { ExecutionStatus } from "../../shared/run-status";
 import type { GeneratedAsset } from "../../generated-output";
 import type { ProviderUsage } from "../../provider-usage";
 

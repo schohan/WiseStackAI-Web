@@ -1,10 +1,10 @@
 # Organization provider connections: security design
 
-**Status:** draft for review, 2026-12-01. **For:** UC-0.8 (bring your own provider) and UC-0.9 (run through a connection). Design only; nothing in this note is built. The review starts now so that it doesn't hold up building UC-0.8.
+**Status:** draft for review, 2026-12-01; updated 2026-12-12 for the TypeScript worker. **For:** UC-0.8 (bring your own provider) and UC-0.9 (run through a connection). Design only; nothing in this note is built. The review starts now so that it doesn't hold up building UC-0.8.
 
 ## Today
 - Superadmin provider connections (used for model ingestion and as platform inference credentials) are encrypted with AES-256-GCM under one platform key, `PROVIDER_CREDENTIALS_KEY` (`credentials-crypto.ts`).
-- When a job runs, the Control Plane decrypts the key and sends it in the job payload (`api_key`) to the Execution Plane, which holds it in memory for the job.
+- Jobs run in the TypeScript worker (`ROLE=worker`) from the MongoDB `jobQueue` collection. A queued job's payload holds only ids (organization, benchmark, comparison). The worker decrypts the key it needs when it makes a provider call (`resolve-credentials.ts`) and holds it in memory only for that call. No key is written to `jobQueue`, run records, logs or traces.
 - There are no organization-owned connections.
 
 ## Goals
@@ -24,24 +24,22 @@
   - KMS key rotation is yearly.
 - **Migration:** the existing `PROVIDER_CREDENTIALS_KEY` records move to envelope encryption in one job, after which the platform key is retired.
 
-### Use in jobs: per-job credentials
-- The Execution Plane never receives long-lived secrets in queued payloads at rest. The Control Plane issues a **job credential grant** instead:
-  - a random id bound to `jobId`, `organizationId` and the connection ids;
-  - valid for at most 1 hour or until the job finishes, whichever is first.
-- The Execution Plane redeems the grant over the internal, authenticated channel and gets the decrypted secrets, which it holds only in memory. Redeeming twice, or after expiry, fails.
-- Where a provider supports short-lived tokens (Azure Entra workload identity, AWS STS AssumeRole, GCP service-account impersonation), the grant returns a short-lived token rather than the stored secret.
-- Jobs resumed after a restart request a new grant. Grants are never written to the job store.
+### Use in jobs: resolve per call in the worker
+- Org connections follow today's rule: the job payload carries connection ids, never secrets, and the worker decrypts each secret when it makes the call. A worker restart or a job retried on another worker resolves the secret again; nothing secret survives in the queue.
+- Where a provider supports short-lived tokens (Azure Entra workload identity, AWS STS AssumeRole, GCP service-account impersonation), the worker exchanges the stored credential for a short-lived token rather than sending the stored secret.
+
+**Considered, not built: job credential grants.** An earlier draft, written when jobs ran in a separate Python service, had the web app issue a single-use grant bound to the job (valid at most 1 hour) that the other service redeemed over an internal channel. With the worker reading MongoDB directly there is no second service to hand secrets to, so the grant adds a moving part without reducing exposure. Revisit it only if jobs move to a process that should not read the credential store.
 
 ### Redaction
 - The existing log and trace redaction (`redactRequestParams`, secret-name suffix rules) is extended to provider request headers and connection fields.
-- A test sends a known canary secret through a full job and fails if it appears in logs, traces, the job store or callbacks.
+- A test sends a known canary secret through a full job and fails if it appears in logs, traces, the job store or run records.
 - API responses return a masked hint (last 4 characters) and `updatedAt`, never the secret.
 
 ### Access and audit
 - Permissions are `providerConnection.read` (list and status) and `providerConnection.manage` (add, test, rotate, remove).
   - org_admin gets both by default.
   - Connections can be limited to named teams.
-- Create, test, rotate, remove, and every grant issued are audit-logged, with ids only and no secret material.
+- Create, test, rotate and remove are audit-logged, with ids only and no secret material.
 
 ### Network
 - Connection base URLs use the same SSRF guard as webhooks:
@@ -55,9 +53,9 @@
 | Threat | Mitigation |
 | --- | --- |
 | Database dump | Records are ciphertext; DEKs are wrapped by KMS; no plaintext keys in MongoDB |
-| Control Plane compromise | Still a high-impact path. Limits: KMS unwrap rate alerts, short DEK cache, per-org additional authenticated data, audit of unwraps and grants |
-| Execution Plane compromise | Only secrets of jobs running then; grants expire after 1 hour and are single-use; no secrets in the job store |
-| Cross-tenant leak | Additional authenticated data binds ciphertext to org and connection; every query is org-scoped; grants are bound to the job's org |
+| Web or worker compromise | Still a high-impact path: both processes can read the credential store. Limits: KMS unwrap rate alerts, short DEK cache, per-org additional authenticated data, audit of unwraps |
+| Job store leak | Queued payloads hold ids only; no secrets in `jobQueue` |
+| Cross-tenant leak | Additional authenticated data binds ciphertext to org and connection; every query is org-scoped, including the worker's lookup for a job's org |
 | Secrets in logs or traces | Redaction rules plus the canary test in CI |
 | Malicious endpoint (SSRF) | URL guard plus DNS check at connect time |
 | Insider read via UI or API | Secrets are never returned after saving; reads and changes are audit-logged |
@@ -65,5 +63,4 @@
 ## Open questions for review
 1. Can the KMS provider be chosen per deployment (AWS KMS, GCP KMS, HashiCorp Vault Transit)? Proposed: an interface with AWS KMS first.
 2. Can customers bring their own KMS key for the org DEK, for enterprise customers who require it?
-3. Is a 1-hour grant TTL enough for the longest benchmark? If not, grants could be renewed mid-job.
-4. Do customer-billed runs (UC-0.9) still consume platform credits for orchestration? This is a pricing decision.
+3. Do customer-billed runs (UC-0.9) still consume platform credits for orchestration? This is a pricing decision.

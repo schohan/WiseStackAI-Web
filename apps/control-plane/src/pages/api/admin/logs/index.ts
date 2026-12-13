@@ -98,7 +98,9 @@ export async function GET({ request }: APIContext): Promise<Response> {
     const entries = await attachNames(db, result.entries);
     const notice =
       result.files.length === 0
-        ? `No log files found. The web process sink is ${sink}. File logs are written when LOG_SINK=file and EXEC_LOG_SINK=file.`
+        ? sink === "file"
+          ? "No log files found yet."
+          : `Logs go to ${sink === "splunk" ? "Splunk" : "stdout as JSON"}, not to files. Read them with \`deploy/ops logs <env>\` or your platform's log viewer. This page reads log files, which are written only with LOG_SINK=file (local development).`
         : result.truncated
           ? "Showing the newest part of the log files. Older lines were left out of this read."
           : null;

@@ -23,18 +23,19 @@ Catalog comparisons, prompt comparisons, and dataset-backed benchmarks answer di
 
 ```mermaid
 flowchart LR
-    User["Browser"] --> Web["Control Plane · Astro and Svelte"]
+    User["Browser"] --> Web["Web · Astro and Svelte"]
     Agent["External client"] -->|REST or MCP| Web
-    Web -->|Tenant records and shared catalog| Mongo[("MongoDB")]
-    Web -->|Authenticated submit, poll, cancel| Python["Execution Plane · FastAPI"]
-    Python -->|Optional benchmark callbacks| Web
-    Python -->|Jobs, leases, checkpoints, outbox| Jobs[("Job database")]
-    Python -->|Live inference| Models["Model providers"]
-    Web -->|Registry refresh| Sources["Catalog sources"]
+    Web -->|Tenant records, catalog, queued jobs| Mongo[("MongoDB")]
+    Worker["Worker · same image, ROLE=worker"] -->|Claims jobs, records results| Mongo
+    Worker -->|Live inference| Models["Model providers"]
+    Worker -->|Registry refresh| Sources["Catalog sources"]
+    Web -->|Uploads| Bucket[("S3-compatible bucket")]
+    Worker -->|Reads uploads| Bucket
+    Scheduler["Scheduler · main.mjs maintenance"] -->|Drift scans, retention, due refreshes| Mongo
     Web -->|Billing| Stripe["Stripe"]
 ```
 
-The two services live in this repository and run as separate processes. Astro owns authentication, authorization, tenant data, and billing. Python owns execution and its own job records. Local development can substitute the TypeScript mock at the HTTP boundary. Follow the [job lifecycle](05-eval-pipeline.md), [benchmark scoring](07-benchmark-scoring.md), [datasets and criteria](08-datasets-and-criteria.md) or the [operations guide](04-infrastructure.md).
+One TypeScript application runs as web and worker processes from the same image. The web process owns authentication, authorization, tenant data and billing, and queues jobs in MongoDB. Any number of web replicas can run behind the gateway, because everything they share (sessions, rate limits, live updates, cancel) lives in MongoDB. Workers claim those jobs, call the model providers and record results on the same records. Follow the [job lifecycle](05-eval-pipeline.md), [benchmark scoring](07-benchmark-scoring.md), [datasets and criteria](08-datasets-and-criteria.md) or the [operations guide](04-infrastructure.md).
 
 ## Maintenance
 

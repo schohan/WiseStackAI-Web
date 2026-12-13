@@ -32,23 +32,23 @@ import { SystemConfigService } from "../../../../modules/system-config/system-co
 import { ComplianceService } from "../../../../modules/compliance/compliance.service";
 import { getComplianceAccess } from "../../../../modules/compliance/compliance-access";
 import { CompliancePolicyRepository } from "../../../../modules/compliance/compliance.repository";
-import { providerUsageFromWire } from "../../../../provider-usage";
 import { recordProviderCosts } from "../../../spend/workflows/provider-cost/provider-cost.service";
-import {
-  resolveInferenceCredentials,
-  toInferenceCredentialWire,
-} from "../../../model-ingestion/workflows/source-management/resolve-credentials";
+import { resolveInferenceCredentials } from "../../../model-ingestion/workflows/source-management/resolve-credentials";
 import { PromptNotFoundError } from "../../../../modules/prompts/prompt.schema";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { BenchmarkScenarioService } from "../../../../modules/benchmark-scenarios/benchmark-scenario.service";
 import { assertModelsMeetProjectCompliance } from "../../../../modules/projects/project-model-filter";
-import { QuickCompareBackendClient, QuickCompareBackendError } from "../../../../modules/quick-compare-backend-client";
-import type {
-  QuickCompareRunOutput,
-  QuickCompareRunStatus,
-  QuickCompareStatusCallback,
-} from "../../../../modules/cross-service-contracts";
-import { jobStatus } from "../../../../config";
+import { JobQueueRepository } from "../../../../modules/job-queue/job-queue.repository";
+import { JobConflictError } from "../../../../modules/job-queue/job-queue.schema";
+import { DEFAULT_MOCK_SCENARIO } from "../../../../modules/model-run/mock-caller";
+import type { ModelRunOutput } from "../../../../modules/model-run/model-run";
+import { inference, jobStatus } from "../../../../config";
+import {
+  QUICK_COMPARE_JOB,
+  quickCompareActiveKey,
+  type QuickCompareJobPayload,
+  type QuickCompareRunUpdate,
+} from "./quick-compare-job.schema";
 import { customerFacingProviderError } from "../../../../shared/provider-account-failure";
 import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
 import { QuickCompareRepository } from "./quick-compare.repository";
@@ -74,23 +74,6 @@ import {
   type SetQuickCompareWinnerInput,
   type QuickCompareShortlistStatus,
 } from "./quick-compare.schema";
-
-function quickCompareSubmitErrorMessage(err: unknown): string {
-  if (
-    err instanceof QuickCompareBackendError &&
-    (err.statusCode === 404 || err.message === "not_found")
-  ) {
-    return "The execution service does not support Quick Compare. Restart the local execution plane and try again.";
-  }
-  return err instanceof Error ? err.message : "Failed to submit trial";
-}
-
-function rethrowSubmitError(err: unknown, message: string): never {
-  if (err instanceof QuickCompareBackendError && message !== err.message) {
-    throw new QuickCompareBackendError(message, err.statusCode, err.code);
-  }
-  throw err;
-}
 
 interface QuickCompareContext {
   headers: Headers;
@@ -202,6 +185,21 @@ function sanitizeQuickCompareErrors(body: Record<string, unknown>) {
   }
 }
 
+function toQuickCompareOutput(row: ModelRunOutput): QuickCompareOutput {
+  const usage = row.usage;
+  return {
+    inferenceId: row.inferenceId,
+    text: row.text,
+    ...(row.assets && row.assets.length > 0 ? { assets: row.assets } : {}),
+    latencyMs: row.latencyMs,
+    tokenCount: row.tokenCount ?? usage?.totalTokens,
+    ...(usage?.promptTokens != null ? { inputTokenCount: usage.promptTokens } : {}),
+    ...(usage?.completionTokens != null ? { outputTokenCount: usage.completionTokens } : {}),
+    ...(usage ? { usage } : {}),
+    error: customerFacingProviderError(row.error),
+  };
+}
+
 export class QuickCompareService {
   private repo: QuickCompareRepository;
   private scoring: ModelScoringService;
@@ -212,12 +210,18 @@ export class QuickCompareService {
   private flags: SystemConfigService;
   private registry: InferenceRegistryService;
   private modelRepo: ModelRegistryRepository;
+  private queueRepo?: JobQueueRepository;
+
+  /** Built on first use, so a service that never queues doesn't touch the collection. */
+  private get queue(): JobQueueRepository {
+    this.queueRepo ??= new JobQueueRepository(this.db);
+    return this.queueRepo;
+  }
 
   constructor(
     private db: Db,
     private orgId: ObjectId,
     private deps?: {
-      backendClient?: QuickCompareBackendClient;
       /** Platform jobs bypass the tenant flag. Tenant HTTP does not set this. */
       viewerIsSuperadmin?: boolean;
     },
@@ -231,10 +235,6 @@ export class QuickCompareService {
     this.flags = new SystemConfigService(db);
     this.registry = new InferenceRegistryService(db);
     this.modelRepo = new ModelRegistryRepository(db);
-  }
-
-  private get backend(): QuickCompareBackendClient {
-    return this.deps?.backendClient ?? new QuickCompareBackendClient();
   }
 
   async assertEnabled(): Promise<void> {
@@ -300,13 +300,13 @@ export class QuickCompareService {
     return this.repo.findByProject(projectId, options);
   }
 
-  async getQuickCompare(trialId: ObjectId, ctx?: QuickCompareContext): Promise<QuickCompareDocument> {
+  async getQuickCompare(trialId: ObjectId, _ctx?: QuickCompareContext): Promise<QuickCompareDocument> {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);
     if (!trial) throw new QuickCompareNotFoundError(trialId.toString());
-    // Callbacks keep the document current. Ask the execution plane only when one is overdue.
+    // The job keeps the document current. A match that has gone quiet is checked against its job.
     if (isActive(trial.status) && Date.now() - trial.updatedAt.getTime() >= jobStatus.pollIntervalMs) {
-      return this.syncFromBackend(trialId, ctx);
+      return this.reconcileWithJob(trialId);
     }
     return trial;
   }
@@ -410,14 +410,14 @@ export class QuickCompareService {
     }
     trial.spendActorId = ctx.actorId;
 
-    const executionJobId = trial._id.toString();
+    let executionJobId: string;
     try {
-      await this.submitTrialJob(trial, prompt, input.mockScenario, trial.currentRunId);
+      const mockScenario = await this.prepareRun(trial, input.mockScenario);
+      executionJobId = await this.enqueueRun(trial, prompt, trial.currentRunId!, mockScenario);
     } catch (err) {
-      const message = quickCompareSubmitErrorMessage(err);
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
-      await this.markTrialFailed(trial._id, { errorMessage: message });
-      throw rethrowSubmitError(err, message);
+      await this.markTrialFailed(trial._id, { errorMessage: err instanceof Error ? err.message : "Failed to start the run" });
+      throw err;
     }
 
     const queued = await this.repo.update(trial._id, { executionJobId });
@@ -583,7 +583,7 @@ export class QuickCompareService {
 
     const promptTemplateEdited = await this.promptEditedFlag(trial, prompt, ctx);
     const creditsEstimated = estimateQuickCompareCredits(nextModels.length);
-    // Created before submit: the execution plane echoes it on callbacks for this run.
+    // The run's id: the job reports progress against it, so a late update from an earlier run is dropped.
     const nextRunId = new ObjectId().toString();
     if (creditsEstimated > 0) {
       try {
@@ -608,10 +608,10 @@ export class QuickCompareService {
     trial.spendActorId = ctx.actorId;
     await this.repo.update(trial._id, { spendActorId: ctx.actorId });
 
+    let mockScenario: string | undefined;
     try {
-      await this.submitTrialJob(trial, prompt, input.mockScenario, nextRunId);
+      mockScenario = await this.prepareRun(trial, input.mockScenario);
     } catch (err) {
-      const message = quickCompareSubmitErrorMessage(err);
       trial.models = previousModels;
       trial.attachment = previousAttachment;
       trial.billingRoutes = previousRoutes;
@@ -624,17 +624,17 @@ export class QuickCompareService {
       }
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       if (trial.status !== "completed") {
-        await this.markTrialFailed(trial._id, { errorMessage: message });
+        await this.markTrialFailed(trial._id, { errorMessage: err instanceof Error ? err.message : "Failed to start the run" });
       }
-      throw rethrowSubmitError(err, message);
+      throw err;
     }
 
+    // Saved before the job is queued, so the worker never sees a run this match doesn't know.
     const queued = await this.repo.resetForRerun(trial._id, {
       prompt,
       ...(promptTemplateEdited != null ? { promptTemplateEdited } : {}),
       creditsEstimated,
       creditsCharged: creditsEstimated,
-      executionJobId: trial._id.toString(),
       models: nextModels,
       ...(nextAttachment ? { attachment: nextAttachment } : {}),
       currentRunId: nextRunId,
@@ -646,6 +646,15 @@ export class QuickCompareService {
       trial.attachment = previousAttachment;
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       throw new QuickCompareInvalidStateError("This match is already running");
+    }
+
+    try {
+      queued.executionJobId = await this.enqueueRun(queued, prompt, nextRunId, mockScenario);
+      await this.repo.update(trial._id, { executionJobId: queued.executionJobId });
+    } catch (err) {
+      await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
+      await this.markTrialFailed(trial._id, { errorMessage: err instanceof Error ? err.message : "Failed to start the run" });
+      throw err;
     }
 
     await this.auditRepo.log(
@@ -782,131 +791,66 @@ export class QuickCompareService {
     };
   }
 
-  async syncFromBackend(
-    trialId: ObjectId,
-    ctx?: QuickCompareContext,
-  ): Promise<QuickCompareDocument> {
+  /**
+   * For a match that has gone quiet: if its job is no longer queued or running, the run was
+   * lost (for example the job was deleted), so the match fails and its credits come back.
+   */
+  async reconcileWithJob(trialId: ObjectId): Promise<QuickCompareDocument> {
     const trial = await this.repo.findById(trialId);
     if (!trial) throw new QuickCompareNotFoundError(trialId.toString());
     if (isSettled(trial)) return trial;
-
-    const jobId = trial.executionJobId ?? trial._id.toString();
-    let remote;
-    try {
-      remote = await this.backend.getStatus(jobId);
-    } catch (err) {
-      if (err instanceof QuickCompareBackendError && err.statusCode === 404) {
-        const updated = await this.markTrialFailed(trialId, {
-          errorMessage: "Trial job not found on execution plane",
-        });
-        await this.refundCreditsIfNeeded(trialId, trial.creditsCharged);
-        return updated ?? trial;
-      }
-      throw err;
-    }
-    void ctx;
-    return this.applyRemoteStatus(trial, remote);
+    if (await this.queue.getActiveByKey(quickCompareActiveKey(trialId))) return trial;
+    const updated = await this.markTrialFailed(trialId, {
+      errorMessage: "The run stopped before it finished. Run it again.",
+    });
+    await this.refundCreditsIfNeeded(trialId, trial.creditsCharged);
+    return updated ?? trial;
   }
 
   /**
-   * A status the execution plane pushed. `stale`: from an earlier run of this match, so it is
-   * dropped. `early`: from a run this match has not saved yet (a rerun is submitted before it is
-   * saved), so the caller should have it retried.
+   * The one place a run's progress or result changes a match. Called by the Quick Compare
+   * job as it runs. `stale`: the update belongs to an earlier run of this match and is dropped.
    */
-  async applyStatusCallback(
+  async recordRunUpdate(
     trialId: ObjectId,
-    callback: QuickCompareStatusCallback,
-  ): Promise<"ok" | "not_found" | "stale" | "early"> {
+    runId: string,
+    update: QuickCompareRunUpdate,
+  ): Promise<"ok" | "not_found" | "stale"> {
     const trial = await this.repo.findById(trialId);
     if (!trial) return "not_found";
-    if (callback.run_id && trial.currentRunId && callback.run_id !== trial.currentRunId) {
-      return trial.runs?.some((run) => run.id === callback.run_id) ? "stale" : "early";
-    }
-    await this.applyRemoteStatus(trial, callback, callback.outputs);
-    return "ok";
-  }
-
-  /**
-   * One place where an execution-plane status changes a match, whether it was pushed
-   * (callback) or read (poll). A completed status carries its outputs when pushed; when read,
-   * they are fetched from the results endpoint.
-   */
-  private async applyRemoteStatus(
-    trial: QuickCompareDocument,
-    remote: QuickCompareRunStatus,
-    pushedOutputs?: QuickCompareRunOutput[],
-  ): Promise<QuickCompareDocument> {
-    if (isSettled(trial)) return trial;
-    const trialId = trial._id;
-    const jobId = trial.executionJobId ?? trial._id.toString();
+    if (trial.currentRunId && runId !== trial.currentRunId) return "stale";
+    if (isSettled(trial)) return "ok";
     const total = trial.progress.total;
-    const completedUnits =
-      remote.progress != null && total > 0
-        ? Math.min(total, Math.round(remote.progress * total))
-        : trial.progress.completed;
-    const progress = { completed: completedUnits, total };
+    const progress = {
+      completed: update.progress != null && total > 0 ? Math.min(total, Math.round(update.progress * total)) : trial.progress.completed,
+      total,
+    };
+    const errorMessage = customerFacingProviderError(update.errorMessage);
 
-    if (remote.status === "running" || remote.status === "queued") {
-      return (
-        (await this.repo.setStatus(trialId, remote.status, {
-          progress,
-          startedAt:
-            remote.status === "running" && !trial.startedAt ? new Date() : trial.startedAt,
-          errorMessage: customerFacingProviderError(remote.error_message),
-        })) ?? trial
-      );
-    }
-
-    if (remote.status === "failed" || remote.status === "cancelled") {
-      const updated =
-        remote.status === "failed"
-          ? await this.markTrialFailed(trialId, {
-              progress,
-              errorMessage: customerFacingProviderError(remote.error_message),
-            })
-          : await this.repo.setStatus(trialId, remote.status, {
-              progress,
-              errorMessage: customerFacingProviderError(remote.error_message),
-            });
-      await this.refundCreditsIfNeeded(trialId, trial.creditsCharged);
-      return updated ?? trial;
-    }
-
-    if (remote.status === "completed") {
-      const results = pushedOutputs
-        ? { outputs: pushedOutputs, error_message: remote.error_message }
-        : await this.backend.getResults(jobId);
-      const outputs = await this.addOutputEconomics(trial, results.outputs.map((row) => {
-        const usage = providerUsageFromWire(row.usage);
-        const assets = row.assets?.map((asset) => ({
-          kind: asset.kind,
-          url: asset.url,
-          ...(asset.mime_type ? { mimeType: asset.mime_type } : {}),
-          ...(asset.alt ? { alt: asset.alt } : {}),
-          ...(asset.poster_url ? { posterUrl: asset.poster_url } : {}),
-        }));
-        return {
-          inferenceId: row.inference_id,
-          text: row.text,
-          ...(assets && assets.length > 0 ? { assets } : {}),
-          latencyMs: row.latency_ms,
-          tokenCount: row.token_count ?? usage?.totalTokens,
-          ...(usage?.promptTokens != null ? { inputTokenCount: usage.promptTokens } : {}),
-          ...(usage?.completionTokens != null ? { outputTokenCount: usage.completionTokens } : {}),
-          ...(usage ? { usage } : {}),
-          error: customerFacingProviderError(row.error),
-        };
-      }));
-      const updated = await this.repo.setStatus(trialId, "completed", {
-        outputs,
-        progress: { completed: total, total },
-        errorMessage: customerFacingProviderError(results.error_message),
+    if (update.status === "running") {
+      await this.repo.setStatus(trialId, "running", {
+        progress,
+        startedAt: trial.startedAt ?? new Date(),
+        errorMessage,
       });
-      await this.recordQuickCompareProviderCosts(trial, outputs);
-      return updated ?? trial;
+      return "ok";
     }
 
-    return trial;
+    if (update.status === "failed" || update.status === "cancelled") {
+      if (update.status === "failed") await this.markTrialFailed(trialId, { progress, errorMessage });
+      else await this.repo.setStatus(trialId, "cancelled", { progress, errorMessage });
+      await this.refundCreditsIfNeeded(trialId, trial.creditsCharged);
+      return "ok";
+    }
+
+    const outputs = await this.addOutputEconomics(trial, (update.outputs ?? []).map(toQuickCompareOutput));
+    await this.repo.setStatus(trialId, "completed", {
+      outputs,
+      progress: { completed: total, total },
+      errorMessage,
+    });
+    await this.recordQuickCompareProviderCosts(trial, outputs);
+    return "ok";
   }
 
   private async resolvePlanningScenario(
@@ -1025,12 +969,8 @@ export class QuickCompareService {
       throw new QuickCompareInvalidStateError(`Cannot cancel a ${trial.status} trial`);
     }
 
-    const jobId = trial.executionJobId ?? trial._id.toString();
-    try {
-      await this.backend.cancelJob(jobId);
-    } catch {
-      // best-effort
-    }
+    const job = await this.queue.getActiveByKey(quickCompareActiveKey(trialId));
+    if (job) await this.queue.requestCancel(job._id);
 
     const updated = await this.repo.setStatus(trialId, "cancelled");
     await this.refundCreditsIfNeeded(trialId, trial.creditsCharged);
@@ -1352,23 +1292,13 @@ export class QuickCompareService {
     }
   }
 
-  private async submitTrialJob(
-    trial: QuickCompareDocument,
-    prompt: string,
-    mockScenario: string | undefined,
-    runId: string | undefined,
-  ): Promise<void> {
-    const credentialCache = new Map<
-      string,
-      Awaited<ReturnType<typeof resolveInferenceCredentials>>
-    >();
-    const modelsWithCredentials = [];
+  /**
+   * Records how the run will be billed and whether it is a mock, before it is queued.
+   * Credentials are resolved again by the worker when it calls the models.
+   */
+  private async prepareRun(trial: QuickCompareDocument, mockScenario: string | undefined): Promise<string | undefined> {
+    const credentialCache = new Map<string, Awaited<ReturnType<typeof resolveInferenceCredentials>>>();
     const billingRoutes: NonNullable<QuickCompareDocument["billingRoutes"]> = [];
-    // Checked at dispatch so a hosting list changed after the run was accepted still applies.
-    const hostRouting = await hostRoutingFor(this.db, this.orgId, {
-      by: "inferenceId",
-      ids: trial.models.map((model) => model.inferenceId),
-    });
     for (const model of trial.models) {
       let resolved = credentialCache.get(model.providerSlug);
       if (resolved === undefined) {
@@ -1380,56 +1310,67 @@ export class QuickCompareService {
         billingProvider: resolved?.adapter ?? "unknown",
         ...(resolved?.connectionId ? { connectionId: resolved.connectionId } : {}),
       });
-      modelsWithCredentials.push({
-        inference_id: model.inferenceId,
-        display_name: model.displayName,
-        provider_slug: model.providerSlug,
-        ...toInferenceCredentialWire(resolved),
-        ...(trial.categoryId === "text-to-image"
-          ? { output_modalities: ["image" as const] }
-          : {}),
-        // Host pinning applies only to OpenRouter; a direct adapter (BYOK) has one host.
-        ...((resolved?.adapter ?? "openrouter") === "openrouter" && hostRouting.has(model.inferenceId)
-          ? { hosting_only: hostRouting.get(model.inferenceId)!.hosts }
-          : {}),
-      });
     }
+    const scenario = mockScenario ?? (inference.mode === "mock" ? DEFAULT_MOCK_SCENARIO : undefined);
+    const runner = scenario ? "mock" : "live";
     trial.billingRoutes = billingRoutes;
-    const runner = mockScenario ? "mock" : "live";
     trial.runner = runner;
     await this.repo.update(trial._id, { billingRoutes, runner });
+    return scenario;
+  }
+
+  /** Queues the run for a worker. Returns the job id. `mockScenario` comes from `prepareRun`. */
+  private async enqueueRun(
+    trial: QuickCompareDocument,
+    prompt: string,
+    runId: string,
+    mockScenario: string | undefined,
+  ): Promise<string> {
+    // Checked at dispatch so a hosting list changed after the run was accepted still applies.
+    const hostRouting = await hostRoutingFor(this.db, this.orgId, {
+      by: "inferenceId",
+      ids: trial.models.map((model) => model.inferenceId),
+    });
+    const billingByModel = new Map(trial.billingRoutes?.map((route) => [route.inferenceId, route.billingProvider]));
+    const payload: QuickCompareJobPayload = {
+      organizationId: this.orgId.toHexString(),
+      trialId: trial._id.toHexString(),
+      runId,
+      prompt,
+      ...(trial.context ? { context: trial.context } : {}),
+      ...(trial.attachment ? { attachmentFileId: trial.attachment.fileId } : {}),
+      ...(mockScenario ? { mockScenario } : {}),
+      models: trial.models.map((model) => ({
+        inferenceId: model.inferenceId,
+        displayName: model.displayName,
+        providerSlug: model.providerSlug,
+        ...(trial.categoryId === "text-to-image" ? { outputModalities: ["image"] } : {}),
+        // Host pinning applies only to OpenRouter; a direct adapter (BYOK) has one host.
+        ...((billingByModel.get(model.inferenceId) ?? "openrouter") === "openrouter" && hostRouting.has(model.inferenceId)
+          ? { hostingOnly: hostRouting.get(model.inferenceId)!.hosts }
+          : {}),
+      })),
+    };
     const log = workflowLog("quick_compare", {
-      step: "service.submitTrialJob",
+      step: "service.enqueueRun",
       orgId: this.orgId.toString(),
       jobId: trial._id.toString(),
     });
-    log.info(
-      { modelCount: trial.models.length, runner, promptChars: prompt.length },
-      "submitting Quick Compare job",
-    );
     try {
-      await this.backend.submitJob({
-        job_id: trial._id.toString(),
-        organization_id: this.orgId.toString(),
-        prompt,
-        ...(trial.context ? { context: trial.context } : {}),
-        ...(await this.attachmentWire(trial)),
-        models: modelsWithCredentials,
-        // run_id comes back on status callbacks, so a late one from an earlier run is dropped.
-        ...(mockScenario || runId
-          ? {
-              metadata: {
-                ...(mockScenario ? { mock_scenario: mockScenario } : {}),
-                ...(runId ? { run_id: runId } : {}),
-              },
-            }
-          : {}),
+      const job = await this.queue.enqueue({
+        type: QUICK_COMPARE_JOB,
+        payload,
+        activeKey: quickCompareActiveKey(trial._id),
+        // A crashed worker's run is retried once; models are called again.
+        maxAttempts: 2,
       });
+      log.info({ modelCount: trial.models.length, runner: trial.runner, promptChars: prompt.length }, "Quick Compare queued");
+      return job._id.toHexString();
     } catch (err) {
-      log.error(workflowErrorFields(err), "Quick Compare submit failed");
+      log.error(workflowErrorFields(err), "Quick Compare enqueue failed");
+      if (err instanceof JobConflictError) throw new QuickCompareInvalidStateError("This match is already running");
       throw err;
     }
-    log.info("Quick Compare job submitted");
   }
 
   /** The attached file, checked to exist and to go only to models that read images. */
@@ -1448,15 +1389,6 @@ export class QuickCompareService {
       );
     }
     return { fileId, name: file.originalName, mimeType: file.mimeType };
-  }
-
-  private async attachmentWire(trial: QuickCompareDocument): Promise<{ attachments?: Array<{ name: string; mime_type: string; url: string }> }> {
-    if (!trial.attachment) return {};
-    const { urls, missing } = await new CaseFileService(this.db, this.orgId).downloadUrls([trial.attachment.fileId]);
-    if (missing.length > 0) throw new QuickCompareInvalidStateError("The attached file is no longer kept. Attach it again.");
-    return {
-      attachments: [{ name: trial.attachment.name, mime_type: trial.attachment.mimeType, url: urls.get(trial.attachment.fileId) ?? "" }],
-    };
   }
 
   private async refundCreditsIfNeeded(

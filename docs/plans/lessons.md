@@ -170,3 +170,9 @@
 **Correction:** I proposed six `EXEC_LLM_OVERRIDE_*` variables for the local LLM test setting (model, model map, embed model, key and others). The user asked for just two: the URL and the timeout.
 
 **Pattern to watch for:** Before adding a setting, check whether the value can be derived. Here the model can be read from the server's `GET /models`, and an alias proxy can do per-model mapping. Add a knob only when there is no sensible default and no way to discover the value. Put a variation point behind one adapter, here the `LlmRouter` in `app/providers/llm_routing.py`, rather than in more flags spread across the call sites.
+
+## 2026-12-11: Check the deployment stage before planning a migration
+
+**Correction:** My first plan to fold the Python execution plane into TypeScript included steps to reduce porting risk: comparing outputs from both versions, draining jobs before switching over, and migrating secrets. The user pointed out that the app isn't deployed in production yet, so none of that applies.
+
+**Pattern to watch for:** Before planning a migration or rewrite, check whether there is production data, live deployments or external API clients (look at `deploy/` for "not yet deployed" and ask if unclear). If there are none, plan a single cutover on one branch: change data shapes freely, drop legacy fallbacks, and let ported tests prove correctness. Keep compatibility steps only for things that actually exist.

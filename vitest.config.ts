@@ -3,11 +3,8 @@ import { resolve } from 'path';
 
 export default defineConfig({
   test: {
-    // Playwright owns test/e2e/. Vitest also runs the shared mock's tests.
-    include: [
-      'apps/control-plane/src/**/*.test.{ts,js,tsx,jsx}',
-      'test/support/execution-plane/**/*.test.{ts,js}',
-    ],
+    // Playwright owns test/e2e/.
+    include: ['apps/control-plane/src/**/*.test.{ts,js,tsx,jsx}'],
     exclude: ['**/node_modules/**', '**/dist/**', 'test/e2e/**'],
     globals: true,
     environment: 'node',
@@ -34,7 +31,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(__dirname, './apps/control-plane/src'),
-      '@contracts': resolve(__dirname, './apps/control-plane/src/lib/modules/cross-service-contracts/index.ts'),
     },
   },
 });

@@ -1,5 +1,4 @@
 import { type Db, ObjectId } from "mongodb";
-import { benchmarkBackend } from "../../config";
 import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository";
 import { BenchmarkService } from "../../features/benchmarks/workflows/runs/benchmark.service";
 import { BENCHMARKS_COLLECTION, type BenchmarkDocument } from "../../features/benchmarks/workflows/runs/benchmark.schema";
@@ -10,14 +9,15 @@ import {
   type GoldenSynthesisJobDocument,
 } from "../../features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import {
-  ExecutionPlaneAdminClient,
-  type ExecutionPlaneHealth,
-  type ExecutionPlaneOverview,
-} from "./execution-plane-admin.client";
-import { BenchmarkBackendClient } from "../benchmark-backend-client/benchmark-backend.client";
-import { executionPlaneFetch } from "../execution-plane-client/outbound";
-import { SynthesisBackendClient } from "../synthesis-backend-client/synthesis-backend.client";
-import { QuickCompareBackendClient } from "../quick-compare-backend-client";
+  BENCHMARK_RUN_JOB,
+  benchmarkRunActiveKey,
+  type BenchmarkRunJobPayload,
+} from "../../features/benchmarks/workflows/runs/benchmark-job.schema";
+import { JobQueueRepository } from "../job-queue/job-queue.repository";
+import { JOB_QUEUE_COLLECTION, type JobDocument, type JobStatus } from "../job-queue/job-queue.schema";
+import { REGISTRY_REFRESH_JOB } from "../../features/model-ingestion/workflows/job-management/registry-refresh-job.schema";
+import { GOLDEN_SYNTHESIS_JOB, type GoldenSynthesisJobPayload } from "../../features/golden-synthesis/workflows/synthesis/synthesis-job.schema";
+import { QUICK_COMPARE_JOB, type QuickCompareJobPayload } from "../../features/quick-compare/workflows/quick-compare/quick-compare-job.schema";
 import {
   QUICK_COMPARES_COLLECTION,
   type QuickCompareDocument,
@@ -34,7 +34,6 @@ import {
 } from "../platform-models/run-model";
 import { STAGED_MODELS_COLLECTION } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 
-const EXECUTION_RECORD_UNAVAILABLE = "Execution job record is no longer available.";
 
 const ACTIVE_EVAL_STATUSES = new Set(["queued", "running"] as const);
 const ACTIVE_SYNTHESIS_STATUSES = new Set<string>(["queued", "parsing", "generating"]);
@@ -115,15 +114,43 @@ export interface RegistryRefreshJobSummary {
   completedAt: string | null;
 }
 
+/** Worker health, read from the job queue: workers keep no state of their own. */
+export interface WorkerQueueHealth {
+  queued: number;
+  running: number;
+  /** When the oldest job still waiting was queued. Old means no worker is taking jobs. */
+  oldestQueuedAt: string | null;
+  /** Running jobs whose lease ran out: their worker stopped. Another worker takes them over. */
+  expiredLeases: number;
+  failedLastDay: number;
+  byType: Record<string, { queued: number; running: number }>;
+}
+
+export interface QueueJobSummary {
+  jobId: string;
+  type: string;
+  status: JobStatus;
+  attempts: number;
+  maxAttempts: number;
+  cancelRequested: boolean;
+  leaseOwner: string | null;
+  lastError: string | null;
+  /** The record the job runs, when the Ops page has a detail view for it. */
+  target: { kind: "eval" | "synthesis" | "trial" | "refresh"; id: string } | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface ListQueueJobsOptions {
+  limit: number;
+  offset: number;
+  type?: string;
+  status?: string;
+}
+
 export interface OpsOverview {
-  executionPlane: {
-    url: string;
-    reachable: boolean;
-    healthz: ExecutionPlaneHealth | null;
-    readyz: ExecutionPlaneHealth | null;
-    error?: string;
-    inMemory?: ExecutionPlaneOverview;
-  };
+  worker: WorkerQueueHealth;
   controlPlane: {
     evalRunsTotal: number;
     evalRunsActive: number;
@@ -202,46 +229,32 @@ async function orgNameMap(db: Db, orgIds: ObjectId[]): Promise<Map<string, strin
   return new Map(orgs.map((o) => [o._id.toString(), o.name as string]));
 }
 
-function isExecutionRecordMissing(err: unknown): boolean {
-  if (!err || typeof err !== "object") return false;
-  const statusCode = "statusCode" in err ? Number((err as { statusCode: unknown }).statusCode) : NaN;
-  const code = "code" in err ? String((err as { code: unknown }).code ?? "") : "";
-  const message = err instanceof Error ? err.message : "";
-  return statusCode === 404 || code === "not_found" || message === "not_found";
+/** The worker's job for a product record, by the id stored on it. Finished jobs are kept 7 days. */
+async function queuedJob(db: Db, executionJobId: string | null | undefined): Promise<JobDocument | null> {
+  if (!executionJobId || !ObjectId.isValid(executionJobId)) return null;
+  return new JobQueueRepository(db).get(new ObjectId(executionJobId));
 }
 
-function executionPlaneView(input: {
-  missing: boolean;
-  error: string | null;
-  status: unknown;
-  detail: unknown;
-  trace?: unknown;
-  results: unknown;
-  executionJobId?: string;
-}): Record<string, unknown> {
-  if (input.missing) {
-    return {
-      availability: "missing",
-      message: EXECUTION_RECORD_UNAVAILABLE,
-      status: null,
-      detail: null,
-      trace: null,
-      results: null,
-      error: null,
-      ...(input.executionJobId ? { executionJobId: input.executionJobId } : {}),
-    };
-  }
+/** The worker's job as the ops detail panels show it, or null once it is gone. */
+function queuedJobView(job: JobDocument | null): Record<string, unknown> | null {
+  if (!job) return null;
   return {
-    availability: input.error ? "unreachable" : "available",
-    message: null,
-    status: input.status,
-    detail: input.detail,
-    ...(input.trace !== undefined ? { trace: input.trace } : {}),
-    results: input.results,
-    error: input.error,
-    ...(input.executionJobId ? { executionJobId: input.executionJobId } : {}),
+    jobId: job._id.toString(),
+    type: job.type,
+    payload: job.payload,
+    status: job.status,
+    attempts: job.attempts,
+    maxAttempts: job.maxAttempts,
+    cancelRequested: job.cancelRequested,
+    leaseOwner: job.leaseOwner,
+    leaseExpiresAt: job.leaseExpiresAt?.toISOString() ?? null,
+    lastError: job.lastError ?? null,
+    createdAt: job.createdAt.toISOString(),
+    startedAt: job.startedAt?.toISOString() ?? null,
+    finishedAt: job.finishedAt?.toISOString() ?? null,
   };
 }
+
 
 async function benchmarkCreditTotals(
   db: Db,
@@ -382,18 +395,7 @@ function toRegistryRefreshSummary(
 }
 
 export async function getOpsOverview(db: Db): Promise<OpsOverview> {
-  const epClient = new ExecutionPlaneAdminClient();
-  const health = await epClient.probeHealth();
-
-  let inMemory: ExecutionPlaneOverview | undefined;
-  if (health.reachable) {
-    try {
-      inMemory = await epClient.getOverview();
-    } catch {
-      // health probe succeeded but admin API may be unavailable on older builds
-    }
-  }
-
+  const worker = await workerQueueHealth(db);
   const evalCol = db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION);
 
   const [
@@ -446,14 +448,7 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
   const recentOrgNames = await orgNameMap(db, recentOrgIds);
 
   return {
-    executionPlane: {
-      url: epClient.url,
-      reachable: health.reachable,
-      healthz: health.healthz,
-      readyz: health.readyz,
-      error: health.error,
-      inMemory,
-    },
+    worker,
     controlPlane: {
       evalRunsTotal,
       evalRunsActive,
@@ -508,64 +503,13 @@ export async function getEvalRunDetailForAdmin(
 
   let current = doc;
   const orgNames = await orgNameMap(db, [current.organizationId]);
-  const backend = new BenchmarkBackendClient();
-  const epAdmin = new ExecutionPlaneAdminClient();
-
-  let backendStatus: unknown = null;
-  let backendDetail: unknown = null;
-  let backendTrace: unknown = null;
-  let backendResults: unknown = null;
-  let backendError: string | null = null;
-  let missing = false;
-
-  try {
-    backendStatus = await backend.getStatus(runId);
-  } catch (err) {
-    if (isExecutionRecordMissing(err) && (current.status === "queued" || current.status === "running")) {
-      try {
-        const service = new BenchmarkService(db, current.organizationId);
-        const updated = await service.syncFromBackend(current._id);
-        if (updated) current = updated;
-      } catch {
-        // The panel still reports that the execution record is gone.
-      }
-      missing = true;
-    } else if (isExecutionRecordMissing(err)) {
-      missing = true;
-    } else {
-      backendError = err instanceof Error ? err.message : "status unavailable";
-    }
-  }
-
-  if (!missing) {
+  const queue = new JobQueueRepository(db);
+  const job = await queue.latest(BENCHMARK_RUN_JOB, { "payload.benchmarkId": current._id.toString() });
+  if (current.status === "queued" || current.status === "running") {
     try {
-      backendDetail = await epAdmin.getEvalJob(runId);
+      current = (await new BenchmarkService(db, current.organizationId).reconcileWithJob(current._id)) ?? current;
     } catch {
-      // job may have aged out of in-memory registry
-    }
-
-    if (backendStatus && typeof backendStatus === "object" && "status" in backendStatus) {
-      const status = (backendStatus as { status: string }).status;
-      if (status === "completed") {
-        try {
-          backendResults = await backend.getResults(runId);
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    try {
-      const traceUrl = `${benchmarkBackend.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(runId)}/trace`;
-      const traceRes = await executionPlaneFetch(traceUrl, {
-        method: "GET",
-        token: benchmarkBackend.token,
-      });
-      if (traceRes.ok) {
-        backendTrace = await traceRes.json();
-      }
-    } catch {
-      // trace endpoint optional
+      // The panel still shows the job as it is.
     }
   }
 
@@ -588,14 +532,8 @@ export async function getEvalRunDetailForAdmin(
       creditsCharged: credits.creditsCharged,
       creditsRefunded: credits.creditsRefunded,
     },
-    executionPlane: executionPlaneView({
-      missing,
-      error: backendError,
-      status: backendStatus,
-      detail: backendDetail,
-      trace: backendTrace,
-      results: backendResults,
-    }),
+    // The worker's job. Finished jobs are kept for 7 days.
+    job: queuedJobView(job),
   };
 }
 
@@ -642,51 +580,13 @@ export async function getSynthesisJobDetailForAdmin(
 
   let current = doc;
   const orgNames = await orgNameMap(db, [current.organizationId]);
-  const executionJobId = current.executionJobId ?? current._id.toString();
-  const backend = new SynthesisBackendClient();
-  const epAdmin = new ExecutionPlaneAdminClient();
-
-  let backendStatus: unknown = null;
-  let backendDetail: unknown = null;
-  let backendResults: unknown = null;
-  let backendError: string | null = null;
-  let missing = false;
-
-  try {
-    backendStatus = await backend.getStatus(executionJobId);
-  } catch (err) {
-    if (isExecutionRecordMissing(err) && ACTIVE_SYNTHESIS_STATUSES.has(current.status)) {
-      try {
-        current = await new GoldenSynthesisService(db, current.organizationId).syncJob(current._id);
-      } catch {
-        // The panel still reports that the execution record is gone.
-      }
-      missing = true;
-    } else if (isExecutionRecordMissing(err)) {
-      missing = true;
-    } else {
-      backendError = err instanceof Error ? err.message : "status unavailable";
-    }
-  }
-
-  if (!missing) {
+  const executionJobId = current.executionJobId ?? null;
+  const job = await queuedJob(db, executionJobId);
+  if (!job && ACTIVE_SYNTHESIS_STATUSES.has(current.status)) {
     try {
-      backendDetail = await epAdmin.getSynthesisJob(executionJobId);
+      current = await new GoldenSynthesisService(db, current.organizationId).reconcileWithJob(current._id);
     } catch {
-      // aged out
-    }
-  }
-
-  if (
-    backendStatus &&
-    typeof backendStatus === "object" &&
-    "status" in backendStatus &&
-    (backendStatus as { status: string }).status === "ready_for_review"
-  ) {
-    try {
-      backendResults = await backend.getResults(executionJobId);
-    } catch {
-      // ignore
+      // The panel still reports that the job record is gone.
     }
   }
 
@@ -701,59 +601,116 @@ export async function getSynthesisJobDetailForAdmin(
       draftSamplesPreview: current.draftSamples?.slice(0, 5) ?? [],
       draftSamplesTotal: current.draftSamples?.length ?? 0,
     },
-    executionPlane: executionPlaneView({
-      missing,
-      error: backendError,
-      status: backendStatus,
-      detail: backendDetail,
-      results: backendResults,
-      executionJobId,
-    }),
+    // The worker's job. Finished jobs are kept for 7 days.
+    job: queuedJobView(job),
   };
 }
 
-export async function getExecutionPlaneJobs(): Promise<{
-  evals: Record<string, unknown>[];
-  synthesis: Record<string, unknown>[];
-  trials: Record<string, unknown>[];
-  overview: ExecutionPlaneOverview | null;
-  error?: string;
-}> {
-  const client = new ExecutionPlaneAdminClient();
-  try {
-    const [overview, evalsRes, synthesisRes, trialsRes] = await Promise.all([
-      client.getOverview(),
-      client.listEvalJobs(),
-      client.listSynthesisJobs(),
-      client.listQuickCompareJobs(),
-    ]);
-    return {
-      overview,
-      evals: evalsRes.jobs,
-      synthesis: synthesisRes.jobs,
-      trials: trialsRes.jobs,
-    };
-  } catch (err) {
-    return {
-      overview: null,
-      evals: [],
-      synthesis: [],
-      trials: [],
-      error: err instanceof Error ? err.message : "failed to load execution plane jobs",
-    };
+async function workerQueueHealth(db: Db, now = new Date()): Promise<WorkerQueueHealth> {
+  const jobs = db.collection<JobDocument>(JOB_QUEUE_COLLECTION);
+  const [byTypeRows, oldest, expiredLeases, failedLastDay] = await Promise.all([
+    jobs
+      .aggregate<{ _id: { type: string; status: JobStatus }; count: number }>([
+        { $match: { status: { $in: ["queued", "running"] } } },
+        { $group: { _id: { type: "$type", status: "$status" }, count: { $sum: 1 } } },
+      ])
+      .toArray(),
+    jobs.find({ status: "queued" }, { projection: { createdAt: 1 } }).sort({ createdAt: 1 }).limit(1).next(),
+    jobs.countDocuments({ status: "running", leaseExpiresAt: { $lt: now } }),
+    jobs.countDocuments({ status: "failed", finishedAt: { $gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) } }),
+  ]);
+  const byType: WorkerQueueHealth["byType"] = {};
+  let queued = 0;
+  let running = 0;
+  for (const row of byTypeRows) {
+    const counts = (byType[row._id.type] ??= { queued: 0, running: 0 });
+    if (row._id.status === "queued") {
+      counts.queued += row.count;
+      queued += row.count;
+    } else {
+      counts.running += row.count;
+      running += row.count;
+    }
   }
+  return {
+    queued,
+    running,
+    oldestQueuedAt: oldest?.createdAt.toISOString() ?? null,
+    expiredLeases,
+    failedLastDay,
+    byType,
+  };
 }
 
-export async function cancelEvalRunOnBackend(runId: string): Promise<{ cancelled: boolean }> {
-  const backend = new BenchmarkBackendClient();
-  const result = await backend.cancelRun(runId);
-  return { cancelled: result.cancelled };
+function queueJobTarget(job: JobDocument): QueueJobSummary["target"] {
+  const payload = (job.payload ?? {}) as Record<string, unknown>;
+  const id = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string) : null);
+  if (job.type === BENCHMARK_RUN_JOB && id("benchmarkId")) return { kind: "eval", id: id("benchmarkId")! };
+  if (job.type === GOLDEN_SYNTHESIS_JOB && id("synthesisJobId")) return { kind: "synthesis", id: id("synthesisJobId")! };
+  if (job.type === QUICK_COMPARE_JOB && id("trialId")) return { kind: "trial", id: id("trialId")! };
+  if (job.type === REGISTRY_REFRESH_JOB && id("refreshJobId")) return { kind: "refresh", id: id("refreshJobId")! };
+  return null;
 }
 
-export async function cancelSynthesisJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
-  const backend = new SynthesisBackendClient();
-  const result = await backend.cancelJob(jobId);
-  return { cancelled: result.cancelled };
+/** Jobs in the worker queue, newest first. Finished jobs are kept for 7 days. */
+export async function listQueueJobsForAdmin(
+  db: Db,
+  options: ListQueueJobsOptions,
+): Promise<{ jobs: QueueJobSummary[]; total: number }> {
+  const filter: Record<string, unknown> = {};
+  if (options.type) filter.type = options.type;
+  if (options.status) filter.status = options.status;
+  const col = db.collection<JobDocument>(JOB_QUEUE_COLLECTION);
+  const [docs, total] = await Promise.all([
+    // _id breaks ties between jobs queued in the same millisecond, so pages never shift.
+    col.find(filter).sort({ createdAt: -1, _id: -1 }).skip(options.offset).limit(options.limit).toArray(),
+    col.countDocuments(filter),
+  ]);
+  return {
+    jobs: docs.map((job) => ({
+      jobId: job._id.toString(),
+      type: job.type,
+      status: job.status,
+      attempts: job.attempts,
+      maxAttempts: job.maxAttempts,
+      cancelRequested: job.cancelRequested,
+      leaseOwner: job.leaseOwner,
+      lastError: job.lastError ?? null,
+      target: queueJobTarget(job),
+      createdAt: job.createdAt.toISOString(),
+      startedAt: job.startedAt?.toISOString() ?? null,
+      finishedAt: job.finishedAt?.toISOString() ?? null,
+    })),
+    total,
+  };
+}
+
+/** Cancels a benchmark run's job. One still waiting is cancelled at once, with its run. */
+export async function cancelEvalRunForAdmin(db: Db, runId: string): Promise<{ cancelled: boolean }> {
+  if (!ObjectId.isValid(runId)) return { cancelled: false };
+  const queue = new JobQueueRepository(db);
+  const job = await queue.getActiveByKey(benchmarkRunActiveKey(runId));
+  if (!job) return { cancelled: false };
+  const outcome = await queue.requestCancel(job._id);
+  if (outcome === "cancelled") {
+    const payload = job.payload as BenchmarkRunJobPayload;
+    await new BenchmarkService(db, new ObjectId(payload.organizationId)).recordRunCancelled(new ObjectId(runId));
+  }
+  return { cancelled: outcome === "cancelled" || outcome === "cancel_requested" };
+}
+
+/** Cancels a synthesis job's queued job. One still waiting is cancelled at once, with its synthesis job. */
+export async function cancelSynthesisJobForAdmin(db: Db, jobId: string): Promise<{ cancelled: boolean }> {
+  const job = await queuedJob(db, jobId);
+  if (!job) return { cancelled: false };
+  const outcome = await new JobQueueRepository(db).requestCancel(job._id);
+  if (outcome === "cancelled") {
+    const payload = job.payload as GoldenSynthesisJobPayload;
+    await new GoldenSynthesisService(db, new ObjectId(payload.organizationId)).recordCancelled(
+      new ObjectId(payload.synthesisJobId),
+    );
+  }
+  return { cancelled: outcome === "cancelled" || outcome === "cancel_requested" };
 }
 
 export interface ListQuickCompareJobsOptions {
@@ -799,56 +756,17 @@ export async function getQuickCompareJobDetailForAdmin(
 
   let current = doc;
   const orgNames = await orgNameMap(db, [current.organizationId]);
-  const executionJobId = current.executionJobId ?? current._id.toString();
-  const backend = new QuickCompareBackendClient();
-  const epAdmin = new ExecutionPlaneAdminClient();
-
-  let backendStatus: unknown = null;
-  let backendDetail: unknown = null;
-  let backendResults: unknown = null;
-  let backendError: string | null = null;
-  let missing = false;
-
-  try {
-    backendStatus = await backend.getStatus(executionJobId);
-  } catch (err) {
-    if (isExecutionRecordMissing(err) && ACTIVE_TRIAL_STATUSES.has(current.status)) {
-      try {
-        current = await new QuickCompareService(db, current.organizationId, {
-          viewerIsSuperadmin: true,
-        }).syncFromBackend(current._id);
-      } catch {
-        // The panel still reports that the execution record is gone.
-      }
-      missing = true;
-    } else if (isExecutionRecordMissing(err)) {
-      missing = true;
-    } else {
-      backendError = err instanceof Error ? err.message : "status unavailable";
-    }
-  }
-
-  if (!missing) {
+  const executionJobId = current.executionJobId ?? null;
+  const job = await queuedJob(db, executionJobId);
+  if (!job && ACTIVE_TRIAL_STATUSES.has(current.status)) {
     try {
-      backendDetail = await epAdmin.getQuickCompareJob(executionJobId);
+      current = await new QuickCompareService(db, current.organizationId, {
+        viewerIsSuperadmin: true,
+      }).reconcileWithJob(current._id);
     } catch {
-      // aged out
+      // The panel still reports that the job record is gone.
     }
   }
-
-  if (
-    backendStatus &&
-    typeof backendStatus === "object" &&
-    "status" in backendStatus &&
-    (backendStatus as { status: string }).status === "completed"
-  ) {
-    try {
-      backendResults = await backend.getResults(executionJobId);
-    } catch {
-      // ignore
-    }
-  }
-
   return {
     controlPlane: {
       ...toQuickCompareSummary(current, orgNames),
@@ -863,21 +781,25 @@ export async function getQuickCompareJobDetailForAdmin(
       creditsEstimated: current.creditsEstimated,
       executionJobId: current.executionJobId ?? null,
     },
-    executionPlane: executionPlaneView({
-      missing,
-      error: backendError,
-      status: backendStatus,
-      detail: backendDetail,
-      results: backendResults,
-      executionJobId,
-    }),
+    // The worker's job. Finished jobs are kept for 7 days.
+    job: queuedJobView(job),
   };
 }
 
-export async function cancelQuickCompareJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
-  const backend = new QuickCompareBackendClient();
-  const result = await backend.cancelJob(jobId);
-  return { cancelled: result.cancelled };
+/** Cancels a match's job. A job still waiting is cancelled at once and the match with it. */
+export async function cancelQuickCompareJobForAdmin(db: Db, jobId: string): Promise<{ cancelled: boolean }> {
+  const job = await queuedJob(db, jobId);
+  if (!job) return { cancelled: false };
+  const outcome = await new JobQueueRepository(db).requestCancel(job._id);
+  if (outcome === "cancelled") {
+    const payload = job.payload as QuickCompareJobPayload;
+    await new QuickCompareService(db, new ObjectId(payload.organizationId), { viewerIsSuperadmin: true }).recordRunUpdate(
+      new ObjectId(payload.trialId),
+      payload.runId,
+      { status: "cancelled" },
+    );
+  }
+  return { cancelled: outcome === "cancelled" || outcome === "cancel_requested" };
 }
 
 export interface ListRegistryRefreshJobsOptions {

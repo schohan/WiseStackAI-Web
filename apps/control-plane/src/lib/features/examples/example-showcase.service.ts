@@ -11,7 +11,6 @@ import { ProjectRepository } from "../../modules/projects/project.repository";
 import { BillingRepository } from "../billing/workflows/accounts/billing.repository";
 import { BillingService } from "../billing/workflows/accounts/billing.service";
 import { estimateQuickCompareCredits } from "../billing/workflows/accounts/credit-costs";
-import { BenchmarkBackendClient } from "../../modules/benchmark-backend-client/benchmark-backend.client";
 import { BenchmarkRepository } from "../benchmarks/workflows/runs/benchmark.repository";
 import { BenchmarkService } from "../benchmarks/workflows/runs/benchmark.service";
 import {
@@ -33,7 +32,6 @@ import {
   type GoldenDatasetDocument,
   type GoldenDatasetSample,
 } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
-import { QuickCompareBackendClient } from "../../modules/quick-compare-backend-client/quick-compare-backend.client";
 import { QuickCompareService } from "../quick-compare/workflows/quick-compare/quick-compare.service";
 import {
   QUICK_COMPARES_COLLECTION,
@@ -82,7 +80,7 @@ export interface ExampleCard {
   title: string;
   description: string;
   status: ShowcaseStatus | "missing";
-  /** True when the cached run used the mock execution plane. */
+  /** True when the cached run used mock inference (sample output). */
   sample?: boolean;
   error?: string;
   setup?: {
@@ -361,13 +359,7 @@ export class ExampleShowcaseService {
   private repo: ExampleShowcaseRepository;
   private audit: AuditLogRepository;
 
-  constructor(
-    private db: Db,
-    private deps?: {
-      benchmarkBackend?: BenchmarkBackendClient;
-      quickCompareBackend?: QuickCompareBackendClient;
-    },
-  ) {
+  constructor(private db: Db) {
     this.repo = new ExampleShowcaseRepository(db);
     this.audit = new AuditLogRepository(db);
   }
@@ -517,9 +509,7 @@ export class ExampleShowcaseService {
         };
       }
       if (!(await isBenchmarksEnabled(this.db, input.orgId))) throw new ExampleNotReadyError();
-      const benchmarks = new BenchmarkService(this.db, input.orgId, {
-        backendClient: this.deps?.benchmarkBackend,
-      });
+      const benchmarks = new BenchmarkService(this.db, input.orgId);
       const modelIds = await this.availableStagedModels(setup?.modelIds ?? []);
       const draft = await benchmarks.createBenchmark({
         draft: true, teamId: input.teamId, projectId: input.projectId.toString(),
@@ -586,9 +576,7 @@ export class ExampleShowcaseService {
     }
 
     await this.assertInferenceModels(spec.categoryId, doc.setup.inferenceIds);
-    const matcher = new QuickCompareService(this.db, input.orgId, {
-      backendClient: this.deps?.quickCompareBackend,
-    });
+    const matcher = new QuickCompareService(this.db, input.orgId);
     const created = await matcher.createAndRun(
       {
         projectId: input.projectId.toString(),
@@ -625,9 +613,7 @@ export class ExampleShowcaseService {
           (model) => model.inferenceId,
         ),
       );
-      const matcher = new QuickCompareService(this.db, input.orgId, {
-        backendClient: this.deps?.quickCompareBackend,
-      });
+      const matcher = new QuickCompareService(this.db, input.orgId);
       const created = await matcher.recordExampleCopy(
         {
           projectId: input.projectId.toString(),
@@ -848,20 +834,17 @@ export class ExampleShowcaseService {
     if (doc.status === "failed") return doc;
     try {
       if (doc.kind === "benchmark") {
-        const service = new BenchmarkService(this.db, doc.organizationId, {
-          backendClient: this.deps?.benchmarkBackend,
-        });
-        const benchmark = await service.syncFromBackend(new ObjectId(doc.sourceRunId));
+        const service = new BenchmarkService(this.db, doc.organizationId);
+        const benchmark = await service.reconcileWithJob(new ObjectId(doc.sourceRunId));
         if (!benchmark) return doc;
         return this.applyRunStatus(doc, benchmark.status, benchmark.errorMessage, async () =>
           this.benchmarkSnapshot(doc, benchmark),
         );
       }
       const matcher = new QuickCompareService(this.db, doc.organizationId, {
-        backendClient: this.deps?.quickCompareBackend,
         viewerIsSuperadmin: true,
       });
-      const trial = await matcher.syncFromBackend(new ObjectId(doc.sourceRunId));
+      const trial = await matcher.reconcileWithJob(new ObjectId(doc.sourceRunId));
       return this.applyRunStatus(doc, trial.status, trial.errorMessage, async () => ({
         prompt: trial.prompt,
         ...(trial.context ? { context: trial.context } : {}),
@@ -1041,7 +1024,6 @@ export class ExampleShowcaseService {
     const rows = await rowsForJob(spec);
     const prompt = matchPromptForJob(spec, rows[0]);
     const matcher = new QuickCompareService(this.db, home.orgId, {
-      backendClient: this.deps?.quickCompareBackend,
       viewerIsSuperadmin: true,
     });
     const created = await matcher.createAndRun(
@@ -1095,9 +1077,7 @@ export class ExampleShowcaseService {
     actor: ExampleActor;
     startRun?: boolean;
   }): Promise<{ definitionId: string; runId: string }> {
-    const benchmarks = new BenchmarkService(this.db, input.orgId, {
-      backendClient: this.deps?.benchmarkBackend,
-    });
+    const benchmarks = new BenchmarkService(this.db, input.orgId);
     const config = {
       metrics: input.metrics,
       runsPerSample: 1,

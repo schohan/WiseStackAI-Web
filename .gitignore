@@ -38,3 +38,9 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
+
+# deploy/ops local stack: settings, secrets and backups
+deploy/.local/
+
+# Old Python execution service (removed 2026-12-11); local leftovers only.
+apps/execution-plane/

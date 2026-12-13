@@ -17,7 +17,7 @@ The Admin module provides superadmin operations for tenant management, platform 
 - **System config**: GET list (with scope filter), POST create, GET by key, PUT update (superadmin only)
 - **Billing**: GET org billing status, PUT change org plan (superadmin only)
 - **Assume-org (superadmin)**: POST `/api/superadmin/assume-org` sets/clears assumed-org cookie for tenant context switching; GET `/api/superadmin/organizations` lists orgs for dropdown
-- **Platform Ops**: `/app/admin/ops` — overview, eval runs, synthesis jobs, execution-plane live queue, registry refresh (see [platform-ops.md](../../00-product/platform-ops.md))
+- **Platform Ops**: `/app/admin/ops` — overview, eval runs, synthesis jobs, Quick Compare jobs, worker job queue, registry refresh (see [platform-ops.md](../../00-product/platform-ops.md))
 
 ## API Endpoints (Implemented)
 
@@ -44,16 +44,17 @@ The Admin module provides superadmin operations for tenant management, platform 
 | PUT | `/api/admin/billing/[orgId]` | Yes | superadmin | Change org plan |
 | POST | `/api/admin/billing/[orgId]/credits` | Yes | superadmin | Add credits to tenant (admin_grant; promotions/trials) |
 | GET | `/api/admin/audit` | Yes | superadmin | List audit log (organizationId, from, to, action, limit, offset) |
-| GET | `/api/admin/ops/overview` | Yes | superadmin | Ops overview (eval/synthesis/registry + EP health) |
+| GET | `/api/admin/ops/overview` | Yes | superadmin | Ops overview (eval/synthesis/Quick Compare/registry + worker queue health) |
 | GET | `/api/admin/ops/eval-runs` | Yes | superadmin | Paginated eval runs |
 | GET | `/api/admin/ops/eval-runs/:runId` | Yes | superadmin | Eval detail |
 | POST | `/api/admin/ops/eval-runs/:runId?action=cancel` | Yes | superadmin | Cancel eval |
 | GET | `/api/admin/ops/synthesis-jobs` | Yes | superadmin | Paginated synthesis jobs |
 | GET | `/api/admin/ops/synthesis-jobs/:jobId` | Yes | superadmin | Synthesis detail |
 | POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Yes | superadmin | Cancel synthesis |
-| GET | `/api/admin/ops/execution-plane/jobs` | Yes | superadmin | Live EP queues |
-| GET | `/api/admin/ops/execution-plane/evals/:jobId` | Yes | superadmin | Live eval job |
-| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Yes | superadmin | Live synthesis job |
+| GET | `/api/admin/ops/quick-compare-jobs` | Yes | superadmin | Paginated Quick Compare jobs |
+| GET | `/api/admin/ops/quick-compare-jobs/:jobId` | Yes | superadmin | Quick Compare detail |
+| POST | `/api/admin/ops/quick-compare-jobs/:jobId` | Yes | superadmin | Cancel Quick Compare |
+| GET | `/api/admin/ops/queue-jobs` | Yes | superadmin | Worker queue jobs (`jobQueue`) |
 | GET | `/api/admin/ops/registry-refresh-jobs` | Yes | superadmin | List registry refresh |
 | GET | `/api/admin/jobs` | Yes | superadmin | List platform jobs |
 | POST | `/api/admin/jobs` | Yes | superadmin | Create a scheduled job |
@@ -87,15 +88,15 @@ The Admin module provides superadmin operations for tenant management, platform 
 | `apps/control-plane/src/pages/api/admin/billing/[orgId].ts` | GET billing, PUT change plan |
 | `apps/control-plane/src/pages/api/admin/billing/[orgId]/credits.ts` | POST add credits (admin_grant) |
 | `apps/control-plane/src/pages/api/admin/audit/index.ts` | GET audit log (paginated, filterable) |
-| `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Platform Ops queries + EP admin client |
+| `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Platform Ops queries, queue health and cancel |
 | `apps/control-plane/src/pages/api/admin/ops/overview.ts` | GET ops overview |
 | `apps/control-plane/src/pages/api/admin/ops/eval-runs/index.ts` | GET eval runs |
 | `apps/control-plane/src/pages/api/admin/ops/eval-runs/[runId].ts` | GET detail, POST cancel |
 | `apps/control-plane/src/pages/api/admin/ops/synthesis-jobs/index.ts` | GET synthesis jobs |
 | `apps/control-plane/src/pages/api/admin/ops/synthesis-jobs/[jobId].ts` | GET detail, POST cancel |
-| `apps/control-plane/src/pages/api/admin/ops/execution-plane/jobs.ts` | GET live queues |
-| `apps/control-plane/src/pages/api/admin/ops/execution-plane/evals/[jobId].ts` | GET live eval |
-| `apps/control-plane/src/pages/api/admin/ops/execution-plane/synthesis/[jobId].ts` | GET live synthesis |
+| `apps/control-plane/src/pages/api/admin/ops/quick-compare-jobs/index.ts` | GET Quick Compare jobs |
+| `apps/control-plane/src/pages/api/admin/ops/quick-compare-jobs/[jobId].ts` | GET detail, POST cancel |
+| `apps/control-plane/src/pages/api/admin/ops/queue-jobs.ts` | GET worker queue jobs |
 | `apps/control-plane/src/pages/api/admin/ops/registry-refresh-jobs/index.ts` | GET list, POST trigger |
 | `apps/control-plane/src/pages/api/admin/ops/registry-refresh-jobs/[jobId].ts` | GET detail, POST cancel |
 | `apps/control-plane/src/pages/app/admin/ops.astro` | Platform Ops page |
@@ -111,7 +112,7 @@ The Admin module provides superadmin operations for tenant management, platform 
 | **1.3 Suspend or Deactivate a Tenant** | Supported | PUT `/api/admin/organizations/[orgId]/suspend`, PUT `/api/admin/organizations/[orgId]/activate`; OrganizationService.suspendOrganization and activateOrganization |
 | **2.1 Add or Update Provider/Model in Global Registry** | Partially supported | Create/update/deprecate models via admin APIs; no provider CRUD; no UI |
 | **3.1 Monitor Platform Health** | Supported | GET `/api/admin/health` returns orgs, users, sessions, recent errors |
-| **3.2 Platform Ops (UC-0.6)** | Supported | `/app/admin/ops`: eval runs, synthesis jobs, execution-plane queue, registry refresh; detail + cancel |
+| **3.2 Platform Ops (UC-0.6)** | Supported | `/app/admin/ops`: eval runs, synthesis jobs, Quick Compare jobs, worker job queue, registry refresh; detail + cancel |
 | **4.1 Manage Billing and Subscriptions** | Partially supported | GET/PUT billing per org; no cross-org billing dashboard |
 | **5.1 Assume Role to View or Manage Content** | Partially supported | Assume-org (org context) implemented; user-level impersonation not implemented |
 | **5.2 Read-Only Assume** | Partially supported | Same assume-org mechanism; no explicit read-only mode |

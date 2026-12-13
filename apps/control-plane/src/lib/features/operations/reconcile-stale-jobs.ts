@@ -6,7 +6,7 @@ import { GOLDEN_SYNTHESIS_JOBS_COLLECTION } from "../golden-synthesis/workflows/
 import { QuickCompareService } from "../quick-compare/workflows/quick-compare/quick-compare.service";
 import { QUICK_COMPARES_COLLECTION } from "../quick-compare/workflows/quick-compare/quick-compare.schema";
 
-/** Jobs with no progress for this long are pulled from the execution plane. */
+/** Records with no progress for this long are checked against their queued job. */
 export const STALE_EXECUTION_JOB_MS = 15 * 60 * 1000;
 const MAX_PER_KIND = 25;
 
@@ -54,7 +54,7 @@ export async function reconcileStaleExecutionJobs(
 			if (deps?.syncBenchmark) {
 				await deps.syncBenchmark(db, doc.organizationId, doc._id);
 			} else {
-				await new BenchmarkService(db, doc.organizationId).syncFromBackend(doc._id);
+				await new BenchmarkService(db, doc.organizationId).reconcileWithJob(doc._id);
 			}
 			result.benchmarks += 1;
 		} catch {
@@ -78,7 +78,7 @@ export async function reconcileStaleExecutionJobs(
 			} else {
 				await new QuickCompareService(db, doc.organizationId, {
 					viewerIsSuperadmin: true,
-				}).syncFromBackend(doc._id);
+				}).reconcileWithJob(doc._id);
 			}
 			result.trials += 1;
 		} catch {
@@ -100,7 +100,7 @@ export async function reconcileStaleExecutionJobs(
 			if (deps?.syncSynthesis) {
 				await deps.syncSynthesis(db, doc.organizationId, doc._id);
 			} else {
-				await new GoldenSynthesisService(db, doc.organizationId).syncJob(doc._id);
+				await new GoldenSynthesisService(db, doc.organizationId).reconcileWithJob(doc._id);
 			}
 			result.synthesis += 1;
 		} catch {

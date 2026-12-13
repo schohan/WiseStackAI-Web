@@ -3,7 +3,7 @@ import { detectCaseFileType, parseCaseFiles } from "../../../golden-datasets/wor
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { modelReadsImages } from "../../../../model-image-input";
 import { safeFileName } from "../../../../modules/file-storage/safe-file-name";
-import { caseFileIds, caseFileRunProblem, samplesWithFileLinks } from "./case-file-run";
+import { caseFileIds, caseFileRunProblem } from "./case-file-run";
 
 const FILE_A = "6b0c7f93b3baa4de8e21d4fa";
 const FILE_B = "6b0c7f93b3baa4de8e21d4fb";
@@ -15,12 +15,9 @@ function sample(id: string, files?: GoldenDatasetSample["files"]): GoldenDataset
 const receipt = sample("r1", [{ fileId: FILE_A, name: "r.png", mimeType: "image/png" }]);
 
 describe("case files in runs", () => {
-  it("collects file ids once and adds download links", () => {
+  it("collects file ids once", () => {
     const samples = [receipt, sample("r2", [{ fileId: FILE_A, name: "r.png", mimeType: "image/png" }]), sample("t1")];
     expect(caseFileIds(samples)).toEqual([FILE_A]);
-    const linked = samplesWithFileLinks(samples, new Map([[FILE_A, "https://files/a"]]));
-    expect(linked[0].files?.[0].url).toBe("https://files/a");
-    expect(linked[2]).toBe(samples[2]);
   });
 
   it("stops when a file is gone or a model can't read images", () => {

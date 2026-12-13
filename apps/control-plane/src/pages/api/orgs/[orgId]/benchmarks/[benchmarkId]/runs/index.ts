@@ -16,7 +16,7 @@ import {
 } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import { InsufficientCreditsError } from "../../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { benchmarkRunClientError } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark-run-error";
-import { BenchmarkBackendError } from "../../../../../../../lib/modules/benchmark-backend-client";
+import { JobConflictError } from "../../../../../../../lib/modules/job-queue/job-queue.schema";
 import { logger } from "../../../../../../../lib/shared/logger";
 import { modelRefusal } from "../../../../../../../lib/modules/model-access/model-refusal";
 import { normalizeCaseLimit, readRunProfile } from "../../../../../../../lib/features/benchmarks/workflows/runs/run-profile";
@@ -227,19 +227,10 @@ export async function POST({
     if (err instanceof BenchmarkLimitError) {
       return jsonResponse({ error: err.message, code: "BENCHMARK_LIMIT_REACHED" }, 403);
     }
-    if (err instanceof InsufficientCreditsError || err instanceof BenchmarkBackendError) {
-      if (!(err instanceof InsufficientCreditsError)) {
-        logger.error(
-          {
-            err: err.message,
-            backendStatus: err.statusCode,
-            code: err.code,
-            orgId: orgId.toString(),
-            benchmarkId: definitionId,
-          },
-          "benchmark run failed",
-        );
-      }
+    if (err instanceof JobConflictError) {
+      return jsonResponse({ error: "This benchmark is already running.", code: "INVALID_STATE" }, 409);
+    }
+    if (err instanceof InsufficientCreditsError) {
       const clientError = benchmarkRunClientError(err);
       return jsonResponse(clientError.body, clientError.status);
     }

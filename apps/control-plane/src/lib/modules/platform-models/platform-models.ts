@@ -1,5 +1,5 @@
 import { ObjectId, type Db } from "mongodb";
-import { openRouter, synthesisRuntime } from "../../config";
+import { inference, openRouter, synthesisRuntime } from "../../config";
 import {
   INFERENCE_MODELS_COLLECTION,
   isOpenRouterNonProviderId,
@@ -10,7 +10,6 @@ import {
   openRouterIdOf,
 } from "../../features/model-registry/workflows/catalog/inference-registry.service";
 import { ProviderConnectionRepository } from "../../features/model-ingestion/workflows/source-management/provider-connection.repository";
-import { ExecutionPlaneAdminClient } from "../admin/execution-plane-admin.client";
 import { SystemConfigService } from "../system-config/system-config.service";
 import { ConfigValidationError } from "../system-config/system-config.schema";
 import type { RunModelRunner } from "./run-model";
@@ -91,9 +90,9 @@ export interface EligibleInferenceModel {
   providerSlug: string;
 }
 
+/** Every job type (Quick Compare, Quick Prompt, synthesis, benchmarks) follows `INFERENCE_MODE`. */
 export interface ExecutionModes {
-  synthesisMode: RunModelRunner | null;
-  inferenceMode: RunModelRunner | null;
+  inferenceMode: RunModelRunner;
 }
 
 interface ModelEligibility {
@@ -470,7 +469,7 @@ export async function listPlatformModelUseCases(db: Db, orgId?: ObjectId | null)
   useCases: PlatformModelRow[];
 }> {
   const access = await eligibility(db);
-  const modes = await readExecutionModes();
+  const modes: ExecutionModes = { inferenceMode: inference.mode };
   const useCases = await Promise.all(
     PLATFORM_MODEL_USE_CASES.map(async (useCase) => ({
       ...(await resolvePlatformModel(db, useCase.id, orgId)),
@@ -488,18 +487,3 @@ export async function listPlatformModelUseCases(db: Db, orgId?: ObjectId | null)
   };
 }
 
-export async function readExecutionModes(): Promise<ExecutionModes> {
-  try {
-    const overview = await new ExecutionPlaneAdminClient().getOverview();
-    return {
-      synthesisMode: asMode(overview.synthesis_mode),
-      inferenceMode: asMode(overview.inference_mode),
-    };
-  } catch {
-    return { synthesisMode: null, inferenceMode: null };
-  }
-}
-
-function asMode(value: unknown): RunModelRunner | null {
-  return value === "mock" || value === "live" ? value : null;
-}

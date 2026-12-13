@@ -483,8 +483,8 @@ export const TIER_BENCHMARK_LIMITS: Record<OrganizationPlan, number> = {
 // ── Evaluator registry contract ─────────────────────────────────────
 //
 // This list intentionally contains only metric identifiers implemented by the
-// execution plane. Adding a metric requires an evaluator implementation and a
-// matching contract test; product labels alone must never create a score.
+// benchmark runtime (workflows/runtime). Adding a metric requires an evaluator
+// implementation and a test; product labels alone must never create a score.
 export const BENCHMARK_METRIC_DEFINITIONS = [
   {
     id: "accuracy",

@@ -2,14 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 
-const submitJob = vi.fn(async () => ({ scenario: "mock" }));
 vi.mock("../../../../config", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../../../config")>();
   return { ...original, features: { ...original.features, goldenSynthesis: true } };
-});
-vi.mock("../../../../modules/synthesis-backend-client/synthesis-backend.client", async (importOriginal) => {
-  const original = await importOriginal<Record<string, unknown>>();
-  return { ...original, SynthesisBackendClient: class { submitJob = submitJob; } };
 });
 vi.mock("../../../../modules/platform-models/platform-models", () => ({
   resolvePlatformModel: async () => ({ inferenceId: "openai/gpt-x", displayName: "GPT X", providerSlug: "openai" }),
@@ -179,10 +174,10 @@ describe("PII scanning of datasets", () => {
     };
     const job = await service.createJob(input as never, ctx);
     expect(job.contextPii).toEqual({ email: 1 });
-    expect(submitJob).toHaveBeenCalledTimes(1);
+    expect(await db.collection("jobQueue").countDocuments({})).toBe(1);
 
     await savePiiPolicy(db, orgId, { requireCleanScan: true });
     await expect(service.createJob(input as never, ctx)).rejects.toThrow(/pasted text holds personal data \(Email addresses \(1\)\)/);
-    expect(submitJob).toHaveBeenCalledTimes(1);
+    expect(await db.collection("jobQueue").countDocuments({})).toBe(1);
   });
 });

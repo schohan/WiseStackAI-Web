@@ -15,10 +15,7 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [Prompt guides](#prompt-guides)
 - [Marketing website](#marketing-website)
 - [Control Plane source](#control-plane-source)
-- [Execution Plane and API](#execution-plane-and-api)
-- [Shared contracts](#shared-contracts)
 - [Infrastructure](#infrastructure)
-- [Local mocks](#local-mocks)
 - [Testing](#testing)
 - [Implementation plans](#implementation-plans)
 - [Research](#research)
@@ -256,13 +253,6 @@ Browse repository documentation by topic. For a guided starting point, see the [
 ## Control Plane source
 
 - [Control Plane README](../apps/control-plane/README.md)
-- [Benchmark metrics design](../apps/control-plane/src/lib/features/benchmarks/ui/metrics/design.md)
-- [Benchmark trace design](../apps/control-plane/src/lib/features/benchmarks/ui/trace/design.md)
-- [lib/modules/cross-service-contracts/design.md](../apps/control-plane/src/lib/modules/cross-service-contracts/design.md)
-- [lib/modules/eval-orchestrator/design.md](../apps/control-plane/src/lib/modules/eval-orchestrator/design.md)
-- [lib/modules/metrics-aggregation/design.md](../apps/control-plane/src/lib/modules/metrics-aggregation/design.md)
-- [lib/modules/realtime/design.md](../apps/control-plane/src/lib/modules/realtime/design.md)
-- [lib/modules/trace-metadata/design.md](../apps/control-plane/src/lib/modules/trace-metadata/design.md)
 - [marketing/content/blog/why-generic-benchmarks-fail.md](../apps/control-plane/src/marketing/content/blog/why-generic-benchmarks-fail.md)
 - [marketing/content/docs/authentication.md](../apps/control-plane/src/marketing/content/docs/authentication.md)
 - [marketing/content/docs/draft-hidden.md](../apps/control-plane/src/marketing/content/docs/draft-hidden.md)
@@ -270,35 +260,12 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [marketing/content/docs/mcp.md](../apps/control-plane/src/marketing/content/docs/mcp.md)
 - [marketing/content/docs/quickstart.md](../apps/control-plane/src/marketing/content/docs/quickstart.md)
 
-## Execution Plane and API
-
-- [docs/api-reference.md](../apps/execution-plane/docs/api-reference.md)
-- [docs/architecture.md](../apps/execution-plane/docs/architecture.md)
-- [docs/drift-jobs.md](../apps/execution-plane/docs/drift-jobs.md)
-- [docs/maintaining.md](../apps/execution-plane/docs/maintaining.md)
-- [docs/README.md](../apps/execution-plane/docs/README.md)
-- [docs/user-flows.md](../apps/execution-plane/docs/user-flows.md)
-- [Execution Plane README](../apps/execution-plane/README.md)
-- [Runbook](../apps/execution-plane/docs/runbook.md)
-- [Testing](../apps/execution-plane/docs/testing.md)
-- Archived design and rollout notes: [api-reference.md](../apps/execution-plane/docs/archive/api-reference.md), [architecture.md](../apps/execution-plane/docs/archive/architecture.md), [implementation-plan.md](../apps/execution-plane/docs/archive/implementation-plan.md), [phases.md](../apps/execution-plane/docs/archive/phases.md)
-
-## Shared contracts
-
-- [design.md](../contracts/design.md)
-- [README.md](../contracts/README.md)
-
 ## Infrastructure
 
 - [Deployment overview](../deploy/README.md): environment shape, hosting options, database setup
 - [VPS playbook](../deploy/vps/README.md): provision, configure, release, back up, restore, roll back
-- [Fly.io playbook](../deploy/fly/README.md) (template)
-- [Deployment reference](../DeploymentGuide.md): settings for both services and manual deployment
+- [Deployment reference](../DeploymentGuide.md): every setting and manual deployment
 - [Local development and operations](02-architecture/04-infrastructure.md)
-
-## Local mocks
-
-- [execution-plane/README.md](../test/support/execution-plane/README.md)
 
 ## Testing
 
@@ -357,6 +324,13 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [requirements/v2/3. complete-req.md](archive/requirements/v2/3.%20complete-req.md)
 - [requirements/v2/4. drift.md](archive/requirements/v2/4.%20drift.md)
 - [requirements/v3/1. provider-model-capability.md](archive/requirements/v3/1.%20provider-model-capability.md)
+- [scratch/eval-requirements.md](archive/scratch/eval-requirements.md)
+- [unbuilt-modules/benchmark-metrics-ui.md](archive/unbuilt-modules/benchmark-metrics-ui.md)
+- [unbuilt-modules/benchmark-trace-ui.md](archive/unbuilt-modules/benchmark-trace-ui.md)
+- [unbuilt-modules/eval-orchestrator.md](archive/unbuilt-modules/eval-orchestrator.md)
+- [unbuilt-modules/metrics-aggregation.md](archive/unbuilt-modules/metrics-aggregation.md)
+- [unbuilt-modules/realtime.md](archive/unbuilt-modules/realtime.md)
+- [unbuilt-modules/trace-metadata.md](archive/unbuilt-modules/trace-metadata.md)
 
 ## Chat history
 
@@ -397,7 +371,6 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 ## Working notes
 
-- [eval-requirements.md](scratch/eval-requirements.md)
 - [idea-review.md](scratch/idea-review.md)
 - [scratch.md](scratch/scratch.md)
 - [system-overview-eval.md](scratch/system-overview-eval.md)

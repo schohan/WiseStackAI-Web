@@ -33,10 +33,6 @@ import {
   requireSuperadmin,
 } from "../../lib/middleware/rbac.js";
 import { resolveTenantContext } from "../../lib/middleware/tenant-context.js";
-import {
-  checkRateLimit,
-  resetRateLimits,
-} from "../../lib/middleware/rate-limiter.js";
 import { logAudit } from "../../lib/middleware/audit.js";
 import { GET as listAudit } from "../../pages/api/orgs/[orgId]/audit/index";
 import { GET as getCompliancePosture } from "../../pages/api/orgs/[orgId]/compliance/index";
@@ -127,7 +123,6 @@ afterAll(async () => {
 
 beforeEach(async () => {
   mockGetSession.mockReset();
-  resetRateLimits();
   await db.collection("memberships").deleteMany({});
   await db.collection("organizations").deleteMany({});
 });
@@ -648,72 +643,6 @@ describe("Enterprise Access Controls › Governance routes", () => {
     expect(csv.headers.get("content-type")).toBe("text/csv; charset=utf-8");
     expect((await download(orgId, "pdf")).status).toBe(400);
     expect((await download(otherOrg, "json")).status).toBe(404);
-  });
-});
-
-// ═══════════════════════════════════════════════════════════════════
-//  Rate Limiter
-// ═══════════════════════════════════════════════════════════════════
-
-describe("checkRateLimit", () => {
-  it("should allow requests within the limit", () => {
-    const result = checkRateLimit("org-1", "user-1");
-    expect(result).toBeNull();
-  });
-
-  it("should return 429 when per-user limit is exceeded", () => {
-    const opts = { maxRequestsPerUser: 3, windowMs: 60_000 };
-
-    expect(checkRateLimit("org-1", "user-1", opts)).toBeNull();
-    expect(checkRateLimit("org-1", "user-1", opts)).toBeNull();
-    expect(checkRateLimit("org-1", "user-1", opts)).toBeNull();
-
-    const result = checkRateLimit("org-1", "user-1", opts);
-    expect(result).toBeInstanceOf(Response);
-    expect(result!.status).toBe(429);
-  });
-
-  it("should return 429 when per-org limit is exceeded", () => {
-    const opts = { maxRequestsPerOrg: 2, windowMs: 60_000 };
-
-    expect(checkRateLimit("org-2", "user-a", opts)).toBeNull();
-    expect(checkRateLimit("org-2", "user-b", opts)).toBeNull();
-
-    const result = checkRateLimit("org-2", "user-c", opts);
-    expect(result).toBeInstanceOf(Response);
-    expect(result!.status).toBe(429);
-  });
-
-  it("should track orgs independently", () => {
-    const opts = { maxRequestsPerOrg: 1, windowMs: 60_000 };
-
-    expect(checkRateLimit("org-a", "user-1", opts)).toBeNull();
-    expect(checkRateLimit("org-b", "user-1", opts)).toBeNull();
-
-    expect(checkRateLimit("org-a", "user-1", opts)).toBeInstanceOf(Response);
-    expect(checkRateLimit("org-b", "user-1", opts)).toBeInstanceOf(Response);
-  });
-
-  it("should reset after window expires", async () => {
-    const opts = { maxRequestsPerUser: 1, windowMs: 50 };
-
-    expect(checkRateLimit("org-x", "user-x", opts)).toBeNull();
-    expect(checkRateLimit("org-x", "user-x", opts)).toBeInstanceOf(Response);
-
-    await new Promise((resolve) => setTimeout(resolve, 60));
-
-    expect(checkRateLimit("org-x", "user-x", opts)).toBeNull();
-  });
-
-  it("should clear all limits on resetRateLimits()", () => {
-    const opts = { maxRequestsPerUser: 1, windowMs: 60_000 };
-
-    expect(checkRateLimit("org-r", "user-r", opts)).toBeNull();
-    expect(checkRateLimit("org-r", "user-r", opts)).toBeInstanceOf(Response);
-
-    resetRateLimits();
-
-    expect(checkRateLimit("org-r", "user-r", opts)).toBeNull();
   });
 });
 

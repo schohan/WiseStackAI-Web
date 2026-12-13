@@ -28,7 +28,7 @@ This document defines the user personas for the WiseStackAI platform. Each perso
 - Provision and manage customer organizations (tenants).
 - Configure global platform settings (feature flags, system defaults, rate limits).
 - Monitor platform health, uptime, and system-level performance metrics.
-- Operate **Platform Ops** — inspect and cancel cross-tenant eval runs, golden synthesis jobs, live execution-plane queues, and registry refresh jobs.
+- Operate **Platform Ops** — inspect and cancel cross-tenant eval runs, golden synthesis jobs, Quick Compare jobs, the worker job queue, and registry refresh jobs.
 - Manage the global model registry — add new providers, update model metadata, refresh pricing and benchmark data.
 - Handle escalated support issues that require system-level access.
 - Manage platform-wide compliance configurations (e.g., supported regulatory frameworks).
@@ -48,7 +48,7 @@ This document defines the user personas for the WiseStackAI platform. Each perso
 | Global Model Registry | Add/update providers, models, pricing, benchmarks, and compliance metadata |
 | System Configuration | Feature flags, rate limits, default settings, maintenance windows |
 | Platform Monitoring | System health dashboards, error rates, API latency, uptime |
-| Platform Ops | `/app/admin/ops`: eval runs, synthesis jobs, execution-plane queue, registry refresh |
+| Platform Ops | `/app/admin/ops`: eval runs, synthesis jobs, Quick Compare jobs, job queue, registry refresh |
 | Billing Administration | View and manage subscription tiers, usage, and invoicing across all orgs |
 | Support Tools | Impersonation (with audit trail), escalation queues, org diagnostics |
 

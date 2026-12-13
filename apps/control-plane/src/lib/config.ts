@@ -149,32 +149,13 @@ export const email = {
   },
 } as const;
 
-// ─── Benchmark backend (job API; mock in dev via test/support/execution-plane) ───
-
-export const benchmarkBackend = {
-  get baseUrl(): string {
-    return (
-      getEnv("BENCHMARK_BACKEND_URL") ??
-      getEnv("EXECUTION_PLANE_URL") ??
-      "http://localhost:8001"
-    );
-  },
-  get token(): string {
-    return getEnv("INTERNAL_SERVICE_TOKEN") ?? "dev-token";
-  },
-  get defaultMockScenario(): string | undefined {
-    return getEnv("MOCK_DEFAULT_SCENARIO");
-  },
-} as const;
-
 // ─── Job status updates ────────────────────────────────────────────────────
 
 export const jobStatus = {
   /**
-   * The execution plane pushes job status to the control plane, which pushes it to open pages
-   * (server-sent events). This is the slow fallback: how often a page re-checks a running job,
-   * and how long a running job may go without a callback before a read asks the execution
-   * plane directly. Default 30000, minimum 5000.
+   * Running jobs are pushed to open pages (server-sent events) as the worker records them.
+   * This is the slow fallback: how often a page re-checks a running job. Default 30000,
+   * minimum 5000.
    */
   get pollIntervalMs(): number {
     const raw = Number(getEnv("JOB_STATUS_POLL_MS") ?? "30000");
@@ -182,9 +163,67 @@ export const jobStatus = {
   },
 } as const;
 
+// ─── Process role and job worker ───────────────────────────────────────────
+
+export type ProcessRole = "web" | "worker" | "all";
+
+export const processRole = {
+  /**
+   * ROLE picks what the process runs: `web` (pages and API), `worker` (background jobs) or
+   * `all` (both, for local development and single-box setups). Default `web`.
+   */
+  get role(): ProcessRole {
+    const raw = (getEnv("ROLE") ?? "web").trim().toLowerCase();
+    if (raw === "web" || raw === "worker" || raw === "all") return raw;
+    throw new Error(`ROLE must be web, worker or all (got "${raw}")`);
+  },
+} as const;
+
+export const jobWorker = {
+  /** Jobs one worker process runs at once. Default 4. */
+  get concurrency(): number {
+    const raw = Number(getEnv("WORKER_CONCURRENCY") ?? "4");
+    return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 4;
+  },
+} as const;
+
+// ─── Model calls (inference) ───────────────────────────────────────────────
+
+export type InferenceMode = "live" | "mock";
+
+export const inference = {
+  /**
+   * INFERENCE_MODE: `live` calls providers; `mock` returns sample output and calls nothing.
+   * Default `live` in production or when LLM_OVERRIDE_URL is set, `mock` everywhere else.
+   * A run that names a mock scenario is always mock.
+   */
+  get mode(): InferenceMode {
+    const raw = getEnv("INFERENCE_MODE")?.trim().toLowerCase();
+    if (!raw) return isProduction || getEnv("LLM_OVERRIDE_URL")?.trim() ? "live" : "mock";
+    if (raw === "live" || raw === "mock") return raw;
+    throw new Error(`INFERENCE_MODE must be live or mock (got "${raw}")`);
+  },
+  /**
+   * LLM_OVERRIDE_URL sends every model call to one OpenAI-compatible server (Ollama, vLLM,
+   * LM Studio) instead of each model's provider. Development only: refused in production.
+   */
+  get overrideUrl(): string | undefined {
+    const url = getEnv("LLM_OVERRIDE_URL")?.trim();
+    if (!url) return undefined;
+    if (isProduction) throw new Error("LLM_OVERRIDE_URL is for development and must not be set in production");
+    return url;
+  },
+  /** Timeout for calls to LLM_OVERRIDE_URL. Local models are slow; default 600000. */
+  get overrideTimeoutMs(): number {
+    const raw = Number(getEnv("LLM_OVERRIDE_TIMEOUT_MS") ?? "600000");
+    return Number.isFinite(raw) && raw >= 1000 ? Math.round(raw) : 600_000;
+  },
+} as const;
+
 // ─── File storage (dataset source documents) ───────────────────────────────
 
 export const fileStorage = {
+  /** `local` (bare `pnpm dev` only: one process, one disk) or `s3` (any S3-compatible store). */
   get provider(): string {
     return getEnv("FILE_STORAGE_PROVIDER") ?? "local";
   },
@@ -210,16 +249,20 @@ export const fileStorage = {
   get s3Region(): string | undefined {
     return getEnv("FILE_STORAGE_S3_REGION");
   },
-  /** Origin the execution plane uses to download local files; defaults to BETTER_AUTH_URL. */
-  get publicBaseUrl(): string | undefined {
-    return getEnv("FILE_STORAGE_PUBLIC_URL");
+  /**
+   * S3-compatible endpoint for a store other than AWS: the stack's SeaweedFS (http://storage:8333), Cloudflare R2
+   * (https://<account>.r2.cloudflarestorage.com) or GCS (https://storage.googleapis.com).
+   * Unset means AWS S3.
+   */
+  get s3Endpoint(): string | undefined {
+    return getEnv("FILE_STORAGE_S3_ENDPOINT");
   },
-  /** Signs local download links; defaults to BETTER_AUTH_SECRET. */
-  get signingSecret(): string | undefined {
-    return getEnv("FILE_STORAGE_SIGNING_SECRET");
-  },
-  get gcsBucket(): string | undefined {
-    return getEnv("FILE_STORAGE_GCS_BUCKET");
+  /** Path-style URLs (endpoint/bucket/key). Self-hosted stores need it. Default: on when an endpoint is set. */
+  get s3ForcePathStyle(): boolean {
+    const raw = getEnv("FILE_STORAGE_S3_FORCE_PATH_STYLE")?.trim().toLowerCase();
+    if (raw === "true" || raw === "1") return true;
+    if (raw === "false" || raw === "0") return false;
+    return Boolean(this.s3Endpoint);
   },
 } as const;
 
@@ -235,6 +278,15 @@ export const synthesisRuntime = {
 export const openRouter = {
   get apiKey(): string | undefined {
     return getEnv("OPENROUTER_API_KEY");
+  },
+  /** Chat completions endpoint for models routed through OpenRouter. */
+  get chatUrl(): string {
+    return getEnv("OPENROUTER_CHAT_URL") ?? "https://openrouter.ai/api/v1/chat/completions";
+  },
+  /** Per-request timeout for provider chat calls. Default 60000. */
+  get timeoutMs(): number {
+    const raw = Number(getEnv("OPENROUTER_TIMEOUT_MS") ?? "60000");
+    return Number.isFinite(raw) && raw >= 1000 ? Math.round(raw) : 60_000;
   },
   get modelsUrl(): string {
     return getEnv("OPENROUTER_MODELS_URL") ?? "https://openrouter.ai/api/v1/models";

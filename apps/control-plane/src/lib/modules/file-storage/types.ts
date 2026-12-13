@@ -1,4 +1,4 @@
-export type StorageProvider = "local" | "s3" | "gcs";
+export type StorageProvider = "local" | "s3";
 
 export interface FileMeta {
   mimeType: string;
@@ -21,9 +21,6 @@ export interface FileStorageProvider {
     data: Buffer,
     meta: FileMeta,
   ): Promise<StoredFileRef>;
-
-  /** Local provider returns a file:// path; cloud providers return signed HTTPS URLs. */
-  getSignedUrl(ref: StoredFileRef, opts?: { expiresInSeconds?: number }): Promise<string>;
 
   delete(ref: StoredFileRef): Promise<void>;
 

@@ -13,10 +13,14 @@ One page per workflow, for engineers who operate and debug the app. Each page ha
 | [07](07-datasets-and-drafting.md) | Datasets and drafting | Member | Benchmark wizard → Dataset |
 | [08](08-benchmark-runs.md) | Benchmark runs and stuck jobs | Member | `/app/projects/<id>/benchmark/new` |
 | [09](09-billing-and-credits.md) | Billing and credits | Org admin, Stripe | `/app/settings/billing` |
-| [10](10-reporting-and-maintenance.md) | Reports, spend, scheduled maintenance | Org admin, cron | `/app/settings/reports`, `/api/internal/maintenance` |
+| [10](10-reporting-and-maintenance.md) | Reports, spend, scheduled maintenance | Org admin, scheduler | `/app/settings/reports`, `main.mjs maintenance` |
 | [11](11-user-offboarding.md) | Deactivate, remove or delete a user | Org admin or user | `/app/members` |
 | [12](12-org-suspension-and-deletion.md) | Suspend an org (deletion is a gap) | Superadmin | `/app/admin/tenants` |
-| [13](13-drift-watch.md) | Drift watch | Member, cron | Benchmark → Drift watch |
+| [13](13-drift-watch.md) | Drift watch | Member, scheduler | Benchmark → Drift watch |
+
+## Commands in these pages
+
+The `curl` checks and `db.` queries in these pages are written for a local stack. On a deployed stack, run every operation through `deploy/ops` (see `deploy/README.md`), and run the `db.` queries in `deploy/ops shell <env> mongo`.
 
 ## Known gaps
 
@@ -36,6 +40,5 @@ Recorded where they bite, collected here:
 ## Other docs
 
 - Architecture and the stuck-job triage chart: `docs/02-architecture/04-infrastructure.md`
-- Execution plane operations: `apps/execution-plane/docs/runbook.md`
 - Deployment: `deploy/README.md`
 - Per-feature operations notes: `docs/features/*/ops.md`

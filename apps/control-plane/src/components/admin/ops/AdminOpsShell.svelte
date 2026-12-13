@@ -5,7 +5,7 @@
 	import QuickCompareDetailPanel from "./QuickCompareDetailPanel.svelte";
 	import JsonDetailModal from "./JsonDetailModal.svelte";
 
-	type Tab = "overview" | "evals" | "synthesis" | "quick-compare" | "execution-plane";
+	type Tab = "overview" | "evals" | "synthesis" | "quick-compare" | "queue";
 
 	interface OrgOption {
 		_id: string;
@@ -87,14 +87,28 @@
 		errorMessage: string | null;
 	}
 
-	interface EpJobRow {
-		job_id: string;
+	interface QueueJobRow {
+		jobId: string;
+		type: string;
 		status: string;
-		organization_id?: string;
-		progress?: number;
-		scenario_name?: string;
-		mode?: string;
-		started_at?: string;
+		attempts: number;
+		maxAttempts: number;
+		cancelRequested: boolean;
+		leaseOwner: string | null;
+		lastError: string | null;
+		target: { kind: "eval" | "synthesis" | "trial" | "refresh"; id: string } | null;
+		createdAt: string;
+		startedAt: string | null;
+		finishedAt: string | null;
+	}
+
+	interface WorkerHealth {
+		queued: number;
+		running: number;
+		oldestQueuedAt: string | null;
+		expiredLeases: number;
+		failedLastDay: number;
+		byType: Record<string, { queued: number; running: number }>;
 	}
 
 	const LIMIT = 25;
@@ -109,8 +123,12 @@
 		"committed",
 	];
 	const TRIAL_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
+	const QUEUE_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
+	const QUEUE_TYPES = ["benchmark_run", "golden_synthesis", "quick_compare", "quick_prompt", "registry_refresh"];
+	/** A queued job older than this means no worker is taking jobs. */
+	const STALE_QUEUE_MS = 5 * 60 * 1000;
 
-	const TAB_IDS: Tab[] = ["overview", "evals", "synthesis", "quick-compare", "execution-plane"];
+	const TAB_IDS: Tab[] = ["overview", "evals", "synthesis", "quick-compare", "queue"];
 
 	function tabFromHash(hash: string): Tab {
 		const id = hash.replace(/^#/, "").trim();
@@ -141,6 +159,10 @@
 	let search = $state("");
 
 	let overview = $state<Record<string, unknown> | null>(null);
+	const queueStale = $derived.by(() => {
+		const oldest = (overview?.worker as WorkerHealth | undefined)?.oldestQueuedAt;
+		return oldest != null && Date.now() - new Date(oldest).getTime() > STALE_QUEUE_MS;
+	});
 	let evalRuns = $state<EvalRunRow[]>([]);
 	let evalTotal = $state(0);
 	let evalOffset = $state(0);
@@ -164,11 +186,10 @@
 	let trialSortKey = $state<TrialSortKey>("createdAt");
 	let trialSortDir = $state<"asc" | "desc">("desc");
 
-	let epEvals = $state<EpJobRow[]>([]);
-	let epSynthesis = $state<EpJobRow[]>([]);
-	let epTrials = $state<EpJobRow[]>([]);
-	let epOverview = $state<Record<string, unknown> | null>(null);
-	let epError = $state<string | null>(null);
+	let queueJobs = $state<QueueJobRow[]>([]);
+	let queueTotal = $state(0);
+	let queueOffset = $state(0);
+	let filterType = $state("");
 
 	let detailOpen = $state(false);
 	let rerunBusy = $state(false);
@@ -176,7 +197,7 @@
 	let detailLoading = $state(false);
 	let detailTitle = $state("");
 	let detailData = $state<Record<string, unknown> | null>(null);
-	let detailKind = $state<"eval" | "synthesis" | "trial" | "ep-eval" | "ep-synthesis" | "ep-trial">("eval");
+	let detailKind = $state<"eval" | "synthesis" | "trial">("eval");
 	let detailId = $state("");
 	let cancelBusy = $state(false);
 
@@ -352,30 +373,39 @@
 		}
 	}
 
-	async function fetchExecutionPlaneJobs() {
+	async function fetchQueueJobs() {
 		loading = true;
 		error = null;
-		epError = null;
 		try {
-			const res = await fetch("/api/admin/ops/execution-plane/jobs", { credentials: "include" });
+			const params = new URLSearchParams({ limit: String(LIMIT), offset: String(queueOffset) });
+			if (filterType) params.set("type", filterType);
+			if (filterStatus) params.set("status", filterStatus);
+			const res = await fetch(`/api/admin/ops/queue-jobs?${params}`, { credentials: "include" });
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const data = (await res.json()) as {
-				evals: EpJobRow[];
-				synthesis: EpJobRow[];
-				trials: EpJobRow[];
-				overview: Record<string, unknown> | null;
-				error?: string;
-			};
-			epEvals = data.evals ?? [];
-			epSynthesis = data.synthesis ?? [];
-			epTrials = data.trials ?? [];
-			epOverview = data.overview;
-			epError = data.error ?? null;
+			const data = (await res.json()) as { jobs: QueueJobRow[]; total: number };
+			queueJobs = data.jobs;
+			queueTotal = data.total;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load execution plane jobs";
+			error = err instanceof Error ? err.message : "Failed to load queued jobs";
 		} finally {
 			loading = false;
 		}
+	}
+
+	function openQueueTarget(job: QueueJobRow) {
+		if (!job.target) return;
+		if (job.target.kind === "eval") void openEvalDetail(job.target.id);
+		else if (job.target.kind === "synthesis") void openSynthesisDetail(job.target.id);
+		else if (job.target.kind === "refresh") window.location.href = `/app/admin/jobs?runId=${job.target.id}`;
+		else void openQuickCompareDetail(job.target.id);
+	}
+
+	function ageLabel(iso: string | null): string {
+		if (!iso) return "—";
+		const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+		if (minutes < 1) return "under a minute";
+		if (minutes < 60) return `${minutes} min`;
+		return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 	}
 
 	function refreshActiveTab() {
@@ -383,21 +413,18 @@
 		else if (tab === "evals") void fetchEvalRuns();
 		else if (tab === "synthesis") void fetchSynthesisJobs();
 		else if (tab === "quick-compare") void fetchQuickCompareJobs();
-		else void fetchExecutionPlaneJobs();
+		else void fetchQueueJobs();
 	}
 
-	async function openEvalDetail(runId: string, kind: "eval" | "ep-eval" = "eval") {
-		detailKind = kind;
+	async function openEvalDetail(runId: string) {
+		detailKind = "eval";
 		detailId = runId;
 		detailTitle = `Eval run ${runId}`;
 		detailOpen = true;
 		detailLoading = true;
 		detailData = null;
 		try {
-			const path =
-				kind === "ep-eval"
-					? `/api/admin/ops/execution-plane/evals/${runId}`
-					: `/api/admin/ops/eval-runs/${runId}`;
+			const path = `/api/admin/ops/eval-runs/${runId}`;
 			const res = await fetch(path, { credentials: "include" });
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			detailData = (await res.json()) as Record<string, unknown>;
@@ -408,18 +435,15 @@
 		}
 	}
 
-	async function openSynthesisDetail(jobId: string, kind: "synthesis" | "ep-synthesis" = "synthesis") {
-		detailKind = kind;
+	async function openSynthesisDetail(jobId: string) {
+		detailKind = "synthesis";
 		detailId = jobId;
 		detailTitle = `Synthesis job ${jobId}`;
 		detailOpen = true;
 		detailLoading = true;
 		detailData = null;
 		try {
-			const path =
-				kind === "ep-synthesis"
-					? `/api/admin/ops/execution-plane/synthesis/${jobId}`
-					: `/api/admin/ops/synthesis-jobs/${jobId}`;
+			const path = `/api/admin/ops/synthesis-jobs/${jobId}`;
 			const res = await fetch(path, { credentials: "include" });
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			detailData = (await res.json()) as Record<string, unknown>;
@@ -430,18 +454,15 @@
 		}
 	}
 
-	async function openQuickCompareDetail(jobId: string, kind: "trial" | "ep-trial" = "trial") {
-		detailKind = kind;
+	async function openQuickCompareDetail(jobId: string) {
+		detailKind = "trial";
 		detailId = jobId;
 		detailTitle = `Quick Compare job ${jobId}`;
 		detailOpen = true;
 		detailLoading = true;
 		detailData = null;
 		try {
-			const path =
-				kind === "ep-trial"
-					? `/api/admin/ops/execution-plane/quick-compare/${jobId}`
-					: `/api/admin/ops/quick-compare-jobs/${jobId}`;
+			const path = `/api/admin/ops/quick-compare-jobs/${jobId}`;
 			const res = await fetch(path, { credentials: "include" });
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			detailData = (await res.json()) as Record<string, unknown>;
@@ -507,9 +528,9 @@
 		cancelBusy = true;
 		try {
 			const path =
-				detailKind === "eval" || detailKind === "ep-eval"
+				detailKind === "eval"
 					? `/api/admin/ops/eval-runs/${detailId}?action=cancel`
-					: detailKind === "trial" || detailKind === "ep-trial"
+					: detailKind === "trial"
 						? `/api/admin/ops/quick-compare-jobs/${detailId}?action=cancel`
 						: `/api/admin/ops/synthesis-jobs/${detailId}?action=cancel`;
 			const res = await fetch(path, { method: "POST", credentials: "include" });
@@ -518,8 +539,8 @@
 				throw new Error(data.error ?? `HTTP ${res.status}`);
 			}
 			refreshActiveTab();
-			if (detailKind === "eval" || detailKind === "ep-eval") await openEvalDetail(detailId);
-			else if (detailKind === "trial" || detailKind === "ep-trial") await openQuickCompareDetail(detailId);
+			if (detailKind === "eval") await openEvalDetail(detailId);
+			else if (detailKind === "trial") await openQuickCompareDetail(detailId);
 			else await openSynthesisDetail(detailId);
 		} catch (err) {
 			alert(err instanceof Error ? err.message : "Cancel failed");
@@ -578,7 +599,8 @@
 			const _ = [trialOffset, filterOrgId, filterStatus];
 			fetchQuickCompareJobs();
 		} else {
-			fetchExecutionPlaneJobs();
+			const _ = [queueOffset, filterType, filterStatus];
+			fetchQueueJobs();
 		}
 	});
 </script>
@@ -613,7 +635,7 @@
 				{ id: "evals", label: "Eval runs" },
 				{ id: "synthesis", label: "Synthesis" },
 				{ id: "quick-compare", label: "Quick Compare" },
-				{ id: "execution-plane", label: "Execution plane" },
+				{ id: "queue", label: "Job queue" },
 			] as item}
 				<button
 					type="button"
@@ -639,8 +661,23 @@
 		</button>
 	</div>
 
-	{#if tab !== "overview" && tab !== "execution-plane"}
+	{#if tab !== "overview"}
 		<div class="flex flex-wrap items-end gap-3">
+			{#if tab === "queue"}
+			<div>
+				<label for="ops-type" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Type</label>
+				<select
+					id="ops-type"
+					bind:value={filterType}
+					class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
+				>
+					<option value="">All types</option>
+					{#each QUEUE_TYPES as t}
+						<option value={t}>{t}</option>
+					{/each}
+				</select>
+			</div>
+			{:else}
 			<div>
 				<label for="ops-org" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Tenant</label>
 				<select
@@ -654,6 +691,7 @@
 					{/each}
 				</select>
 			</div>
+			{/if}
 			<div>
 				<label for="ops-status" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Status</label>
 				<select
@@ -662,7 +700,7 @@
 					class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
 				>
 					<option value="">All statuses</option>
-					{#each tab === "evals" ? EVAL_STATUSES : tab === "quick-compare" ? TRIAL_STATUSES : SYNTH_STATUSES as s}
+					{#each tab === "evals" ? EVAL_STATUSES : tab === "quick-compare" ? TRIAL_STATUSES : tab === "queue" ? QUEUE_STATUSES : SYNTH_STATUSES as s}
 						<option value={s}>{s}</option>
 					{/each}
 				</select>
@@ -690,79 +728,63 @@
 		{#if loading && !overview}
 			<p class="text-sm text-slate-500">Loading overview…</p>
 		{:else if overview}
-			{@const ep = overview.executionPlane as Record<string, unknown>}
+			{@const worker = overview.worker as WorkerHealth}
 			{@const cp = overview.controlPlane as ControlPlaneOverview}
 			<div class="grid gap-4 lg:grid-cols-2">
 				<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
 					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Execution plane</h2>
-						<a href="/app/admin/execution-plane" class="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">
-							Open API console
-						</a>
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Workers</h2>
+						<button type="button" onclick={() => setTab("queue")} class="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">
+							Open job queue
+						</button>
 					</div>
 					<dl class="grid grid-cols-2 gap-2 text-sm">
-						<dt class="text-slate-500">URL</dt>
-						<dd class="font-mono text-xs truncate">{String(ep.url ?? "—")}</dd>
-						<dt class="text-slate-500">Reachable</dt>
-						<dd><StatusBadge status={ep.reachable ? "ok" : "failed"} /></dd>
-						<dt class="text-slate-500">Health</dt>
-						<dd>
-							<button
-								type="button"
-								class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline"
-								onclick={() => openJsonModal("Health check", ep.healthz)}
-							>
-								View healthz
-							</button>
-						</dd>
-						<dt class="text-slate-500">Ready</dt>
-						<dd>
-							<button
-								type="button"
-								class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline"
-								onclick={() => openJsonModal("Readiness check", ep.readyz)}
-							>
-								View readyz
-							</button>
-						</dd>
+						<dt class="text-slate-500">Queued</dt>
+						<dd>{worker.queued}</dd>
+						<dt class="text-slate-500">Running</dt>
+						<dd>{worker.running}</dd>
+						<dt class="text-slate-500">Oldest queued</dt>
+						<dd class={queueStale ? "text-amber-700 dark:text-amber-400 font-medium" : ""}>{ageLabel(worker.oldestQueuedAt)}</dd>
+						<dt class="text-slate-500">Lapsed leases</dt>
+						<dd class={worker.expiredLeases > 0 ? "text-amber-700 dark:text-amber-400 font-medium" : ""}>{worker.expiredLeases}</dd>
+						<dt class="text-slate-500">Failed, last 24 h</dt>
+						<dd>{worker.failedLastDay}</dd>
 					</dl>
-					{#if ep.inMemory}
-						{@const mem = ep.inMemory as Record<string, unknown>}
+					{#if queueStale}
+						<p class="text-xs text-amber-700 dark:text-amber-400">
+							Jobs have waited over 5 minutes. Check that a worker is running (<code>ROLE=worker</code> or <code>ROLE=all</code>).
+						</p>
+					{/if}
+					{#if worker.expiredLeases > 0}
+						<p class="text-xs text-amber-700 dark:text-amber-400">
+							A worker stopped mid-job. Another worker picks the job up again.
+						</p>
+					{/if}
+					{#if Object.keys(worker.byType).length > 0}
 						<div class="overflow-x-auto rounded-md border border-slate-200 dark:border-gray-700">
 							<table class="min-w-full text-sm">
 								<thead class="bg-slate-50 dark:bg-gray-800/50">
 									<tr>
-										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Queue</th>
-										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Active</th>
-										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Total</th>
+										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Type</th>
+										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Queued</th>
+										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Running</th>
 									</tr>
 								</thead>
 								<tbody>
-									<tr class="border-t border-slate-200 dark:border-gray-700">
-										<td class="px-3 py-2">Eval jobs</td>
-										<td class="px-3 py-2">{mem.eval_jobs_active}</td>
-										<td class="px-3 py-2">{mem.eval_jobs_total}</td>
-									</tr>
-									<tr class="border-t border-slate-200 dark:border-gray-700">
-										<td class="px-3 py-2">Synthesis jobs</td>
-										<td class="px-3 py-2">{mem.synthesis_jobs_active}</td>
-										<td class="px-3 py-2">{mem.synthesis_jobs_total}</td>
-									</tr>
-									<tr class="border-t border-slate-200 dark:border-gray-700">
-										<td class="px-3 py-2">Quick Compare jobs</td>
-										<td class="px-3 py-2">{mem.quick_compare_jobs_active ?? 0}</td>
-										<td class="px-3 py-2">{mem.quick_compare_jobs_total ?? 0}</td>
-									</tr>
+									{#each Object.entries(worker.byType) as [type, counts]}
+										<tr class="border-t border-slate-200 dark:border-gray-700">
+											<td class="px-3 py-2 font-mono text-xs">{type}</td>
+											<td class="px-3 py-2">{counts.queued}</td>
+											<td class="px-3 py-2">{counts.running}</td>
+										</tr>
+									{/each}
 								</tbody>
 							</table>
 						</div>
 					{/if}
-					{#if ep.error}
-						<p class="text-xs text-amber-600 dark:text-amber-400">{String(ep.error)}</p>
-					{/if}
 				</section>
 				<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
-					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Control plane (MongoDB)</h2>
+					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Runs</h2>
 					<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						<div>
 							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Eval runs</h3>
@@ -1135,93 +1157,65 @@
 			</div>
 		{/if}
 	{:else}
-		{#if epError}
-			<p class="text-sm text-amber-600 dark:text-amber-400">{epError}</p>
-		{/if}
-		{#if epOverview}
+		{#if loading && queueJobs.length === 0}
+			<p class="text-sm text-slate-500">Loading queued jobs…</p>
+		{:else}
 			<p class="text-sm text-slate-600 dark:text-slate-400">
-				In-memory registry: {epOverview.eval_jobs_active}/{epOverview.eval_jobs_total} eval,
-				{epOverview.synthesis_jobs_active}/{epOverview.synthesis_jobs_total} synthesis,
-				{epOverview.quick_compare_jobs_active ?? 0}/{epOverview.quick_compare_jobs_total ?? 0} Quick Compare active/total
+				Jobs the workers run, newest first. Finished jobs are kept for 7 days. To cancel one, open its run.
 			</p>
+			<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
+				<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
+					<thead class="bg-slate-50 dark:bg-gray-800/50">
+						<tr>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Type</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Attempts</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Worker</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Last error</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Queued</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Run</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
+						{#each queueJobs as job (job.jobId)}
+							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40">
+								<td class="px-3 py-2 font-mono text-xs">{job.jobId}</td>
+								<td class="px-3 py-2 font-mono text-xs">{job.type}</td>
+								<td class="px-3 py-2">
+									<StatusBadge status={job.status} />
+									{#if job.cancelRequested && job.status === "running"}
+										<span class="ml-1 text-xs text-amber-700 dark:text-amber-400">cancelling</span>
+									{/if}
+								</td>
+								<td class="px-3 py-2">{job.attempts} of {job.maxAttempts}</td>
+								<td class="px-3 py-2 font-mono text-xs">{job.leaseOwner ?? "—"}</td>
+								<td class="px-3 py-2 text-xs max-w-xs truncate" title={job.lastError ?? undefined}>{job.lastError ?? "—"}</td>
+								<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(job.createdAt)}</td>
+								<td class="px-3 py-2">
+									{#if job.target}
+										<button type="button" onclick={() => openQueueTarget(job)} class="text-brand-600 dark:text-brand-400 hover:underline text-sm">
+											View
+										</button>
+									{:else}
+										—
+									{/if}
+								</td>
+							</tr>
+						{:else}
+							<tr><td colspan="8" class="px-3 py-4 text-slate-500">No jobs match.</td></tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<div class="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+				<span>{queueTotal === 0 ? 0 : queueOffset + 1}–{Math.min(queueOffset + LIMIT, queueTotal)} of {queueTotal}</span>
+				<div class="flex gap-2">
+					<button type="button" disabled={queueOffset === 0 || loading} onclick={() => (queueOffset = Math.max(0, queueOffset - LIMIT))} class="rounded border px-2 py-1 disabled:opacity-50">Previous</button>
+					<button type="button" disabled={queueOffset + LIMIT >= queueTotal || loading} onclick={() => (queueOffset += LIMIT)} class="rounded border px-2 py-1 disabled:opacity-50">Next</button>
+				</div>
+			</div>
 		{/if}
-		<div class="grid gap-6 lg:grid-cols-3">
-			<section>
-				<h3 class="text-sm font-semibold mb-2">Eval jobs (live)</h3>
-				<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
-					<table class="min-w-full text-sm">
-						<thead class="bg-slate-50 dark:bg-gray-800/50">
-							<tr>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job ID</th>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Scenario</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
-							{#each epEvals as job}
-								<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40 cursor-pointer" onclick={() => openEvalDetail(job.job_id, "ep-eval")}>
-									<td class="px-3 py-2 font-mono text-xs">{job.job_id}</td>
-									<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
-									<td class="px-3 py-2 text-xs">{job.scenario_name ?? "—"}</td>
-								</tr>
-							{:else}
-								<tr><td colspan="3" class="px-3 py-4 text-slate-500">No in-memory eval jobs.</td></tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			</section>
-			<section>
-				<h3 class="text-sm font-semibold mb-2">Synthesis jobs (live)</h3>
-				<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
-					<table class="min-w-full text-sm">
-						<thead class="bg-slate-50 dark:bg-gray-800/50">
-							<tr>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job ID</th>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Mode</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
-							{#each epSynthesis as job}
-								<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40 cursor-pointer" onclick={() => openSynthesisDetail(job.job_id, "ep-synthesis")}>
-									<td class="px-3 py-2 font-mono text-xs">{job.job_id}</td>
-									<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
-									<td class="px-3 py-2 text-xs">{job.mode ?? "—"}</td>
-								</tr>
-							{:else}
-								<tr><td colspan="3" class="px-3 py-4 text-slate-500">No in-memory synthesis jobs.</td></tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			</section>
-			<section>
-				<h3 class="text-sm font-semibold mb-2">Quick Compare jobs (live)</h3>
-				<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
-					<table class="min-w-full text-sm">
-						<thead class="bg-slate-50 dark:bg-gray-800/50">
-							<tr>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job ID</th>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
-								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Scenario</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
-							{#each epTrials as job}
-								<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40 cursor-pointer" onclick={() => openQuickCompareDetail(job.job_id, "ep-trial")}>
-									<td class="px-3 py-2 font-mono text-xs">{job.job_id}</td>
-									<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
-									<td class="px-3 py-2 text-xs">{job.scenario_name ?? "—"}</td>
-								</tr>
-							{:else}
-								<tr><td colspan="3" class="px-3 py-4 text-slate-500">No in-memory trial jobs.</td></tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			</section>
-		</div>
 	{/if}
 </div>
 
@@ -1234,14 +1228,13 @@
 				<div class="flex items-center gap-2">
 					{#if detailData}
 						{@const cp = detailData.controlPlane as Record<string, unknown> | undefined}
-						{@const ep = detailData.executionPlane as Record<string, unknown> | undefined}
-						{@const status = String(cp?.status ?? ep?.status ?? "")}
+						{@const status = String(cp?.status ?? "")}
 						{#if canCancel(status)}
 							<button type="button" disabled={cancelBusy} onclick={cancelDetailJob} class="btn btn--danger btn--sm">
 								Cancel job
 							</button>
 						{/if}
-						{#if (detailKind === "eval" || detailKind === "ep-eval") && cp}
+						{#if (detailKind === "eval") && cp}
 							{@const benchmarkLink = benchmarkHref(cp)}
 							{#if benchmarkLink}
 								<a href={benchmarkLink} class="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 dark:border-gray-600 dark:hover:bg-gray-800">
@@ -1265,9 +1258,9 @@
 				{#if detailLoading}
 					<p class="text-sm text-slate-500">Loading detail…</p>
 				{:else if detailData}
-					{#if detailKind === "eval" || detailKind === "ep-eval"}
+					{#if detailKind === "eval"}
 						<EvalRunDetailPanel data={detailData} onOpenJson={openJsonModal} />
-					{:else if detailKind === "trial" || detailKind === "ep-trial"}
+					{:else if detailKind === "trial"}
 						<QuickCompareDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{:else}
 						<SynthesisDetailPanel data={detailData} onOpenJson={openJsonModal} />

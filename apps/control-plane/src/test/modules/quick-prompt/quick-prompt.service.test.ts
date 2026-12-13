@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId, type Db } from "mongodb";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
-import { QuickCompareBackendError } from "../../../lib/modules/quick-compare-backend-client/quick-compare-backend.schema.js";
-import type { QuickCompareBackendClient } from "../../../lib/modules/quick-compare-backend-client/quick-compare-backend.client.js";
-import type { QuickCompareSubmitPayload } from "../../../lib/modules/quick-compare-backend-client/quick-compare-backend.schema.js";
+import { vi } from "vitest";
+import { runQueuedJobs } from "../../helpers/job-queue.js";
+import { migration042JobQueue } from "../../../lib/db/migrations/042-job-queue.js";
+import { JobQueueRepository } from "../../../lib/modules/job-queue/job-queue.repository.js";
+import { JOB_QUEUE_COLLECTION, type JobDocument } from "../../../lib/modules/job-queue/job-queue.schema.js";
+import type { QuickPromptJobPayload } from "../../../lib/modules/quick-prompt/quick-prompt-job.schema.js";
 import {
   InsufficientCreditsError,
   QuickPromptService,
@@ -25,69 +28,33 @@ let orgId: ObjectId;
 const actorId = new ObjectId();
 const ctx = { headers: new Headers(), actorId };
 
-class FakeBackend {
-  submitError: Error | null = null;
-  status: "queued" | "running" | "completed" | "failed" | "cancelled" = "queued";
-  text = "Laguna says hello";
-  assets?: Array<{
-    kind: "image" | "audio" | "video";
-    url: string;
-    mime_type?: string;
-    alt?: string;
-    poster_url?: string;
-  }>;
-  submitted: QuickCompareSubmitPayload[] = [];
-
-  async submitJob(payload: QuickCompareSubmitPayload) {
-    this.submitted.push(payload);
-    if (this.submitError) throw this.submitError;
-    return { job_id: payload.job_id, status: "queued" as const };
-  }
-
-  async getStatus(jobId: string) {
-    return {
-      job_id: jobId,
-      status: this.status,
-      progress: this.status === "completed" ? 1 : 0,
-      error_message: this.status === "failed" ? "provider error" : undefined,
-    };
-  }
-
-  async getResults(jobId: string) {
-    return {
-      job_id: jobId,
-      status: "completed" as const,
-      outputs: [
-        {
-          inference_id: "poolside/laguna-s-2.1:free",
-          text: this.text,
-          ...(this.assets ? { assets: this.assets } : {}),
-          latency_ms: 42,
-          token_count: 14,
-          usage: {
-            prompt_tokens: 6,
-            completion_tokens: 8,
-            total_tokens: 14,
-            cached_tokens: 2,
-            reasoning_tokens: 1,
-            cost_usd: 0.00002,
-            finish_reason: "stop",
-            generation_id: "gen-1",
-            model: "poolside/laguna-s-2.1:free",
-            provider: "Poolside",
-          },
-        },
-      ],
-    };
-  }
-
-  async cancelJob(jobId: string) {
-    return { job_id: jobId, cancelled: true };
-  }
+/** Jobs queued so far, oldest first. */
+function queued() {
+  return db.collection<JobDocument<QuickPromptJobPayload>>(JOB_QUEUE_COLLECTION).find().sort({ createdAt: 1 }).toArray();
 }
+
+const COMPLETED_OUTPUT = {
+  inferenceId: "poolside/laguna-s-2.1:free",
+  text: "Laguna says hello",
+  latencyMs: 42,
+  tokenCount: 14,
+  usage: {
+    promptTokens: 6,
+    completionTokens: 8,
+    totalTokens: 14,
+    cachedTokens: 2,
+    reasoningTokens: 1,
+    costUsd: 0.00002,
+    finishReason: "stop",
+    generationId: "gen-1",
+    model: "poolside/laguna-s-2.1:free",
+    provider: "Poolside",
+  },
+};
 
 beforeAll(async () => {
   db = await setupTestDb();
+  await migration042JobQueue.up(db);
 });
 
 afterAll(async () => {
@@ -133,10 +100,8 @@ async function seedModel(status = "active") {
   });
 }
 
-function service(backend: FakeBackend) {
-  return new QuickPromptService(db, orgId, {
-    backendClient: backend as unknown as QuickCompareBackendClient,
-  });
+function service() {
+  return new QuickPromptService(db, orgId);
 }
 
 async function balance(): Promise<number> {
@@ -161,12 +126,11 @@ async function seedPromptProject(id: ObjectId, createdBy: ObjectId, visibility: 
 }
 
 describe("QuickPromptService", () => {
-  it("charges one credit and submits the viewed model", async () => {
+  it("charges one credit and queues the viewed model", async () => {
     await seedOrg(5);
     await seedModel();
-    const backend = new FakeBackend();
 
-    const run = await service(backend).createAndRun(
+    const run = await service().createAndRun(
       { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
       ctx,
     );
@@ -174,15 +138,15 @@ describe("QuickPromptService", () => {
     expect(run.status).toBe("queued");
     expect(run.creditsCharged).toBe(1);
     expect(await balance()).toBe(4);
-    expect(backend.submitted).toHaveLength(1);
-    expect(backend.submitted[0]?.models).toEqual([
-      {
-        inference_id: "poolside/laguna-s-2.1:free",
-        display_name: "Laguna S 2.1",
-        provider_slug: "poolside",
-      },
-    ]);
-    expect(backend.submitted[0]?.metadata).toEqual({ source: "quick_prompt" });
+    const jobs = await queued();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]?.type).toBe("quick_prompt");
+    expect(jobs[0]?.payload.model).toEqual({
+      inferenceId: "poolside/laguna-s-2.1:free",
+      displayName: "Laguna S 2.1",
+      providerSlug: "poolside",
+    });
+    expect(run.executionJobId).toBe(jobs[0]?._id.toHexString());
 
     const charges = await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).find({
       organizationId: orgId,
@@ -192,16 +156,31 @@ describe("QuickPromptService", () => {
     expect(charges[0]?.amount).toBe(-1);
   });
 
-  it("stores the model output when the run completes", async () => {
+  it("runs the queued prompt with the mock model", async () => {
     await seedOrg(3);
     await seedModel();
-    const backend = new FakeBackend();
-    const svc = service(backend);
+    const svc = service();
     const created = await svc.createAndRun(
       { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
       ctx,
     );
-    backend.status = "completed";
+
+    await runQueuedJobs(db);
+    const done = await svc.get(created._id);
+    expect(done.status).toBe("completed");
+    expect(done.output?.text).toBe("Mock output from poolside/laguna-s-2.1:free: Say hello");
+    expect(await balance()).toBe(2);
+  });
+
+  it("stores the model output and usage when the run completes", async () => {
+    await seedOrg(3);
+    await seedModel();
+    const svc = service();
+    const created = await svc.createAndRun(
+      { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
+      ctx,
+    );
+    await svc.recordRunUpdate(created._id, { status: "completed", output: COMPLETED_OUTPUT });
 
     const done = await svc.get(created._id);
     expect(done.status).toBe("completed");
@@ -223,33 +202,32 @@ describe("QuickPromptService", () => {
   it("rejects the run and keeps the balance when credits are insufficient", async () => {
     await seedOrg(0);
     await seedModel();
-    const backend = new FakeBackend();
 
     await expect(
-      service(backend).createAndRun(
+      service().createAndRun(
         { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
         ctx,
       ),
     ).rejects.toBeInstanceOf(InsufficientCreditsError);
 
-    expect(backend.submitted).toHaveLength(0);
+    expect(await queued()).toHaveLength(0);
     expect(await balance()).toBe(0);
     const failed = await db.collection(QUICK_PROMPTS_COLLECTION).findOne({ organizationId: orgId });
     expect(failed?.status).toBe("failed");
   });
 
-  it("refunds the credit when the execution service rejects the job", async () => {
+  it("refunds the credit when the job can't be queued", async () => {
     await seedOrg(4);
     await seedModel();
-    const backend = new FakeBackend();
-    backend.submitError = new QuickCompareBackendError("backend down", 503);
+    const enqueue = vi.spyOn(JobQueueRepository.prototype, "enqueue").mockRejectedValueOnce(new Error("queue down"));
 
     await expect(
-      service(backend).createAndRun(
+      service().createAndRun(
         { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
         ctx,
       ),
-    ).rejects.toBeInstanceOf(QuickCompareBackendError);
+    ).rejects.toThrow("queue down");
+    enqueue.mockRestore();
 
     expect(await balance()).toBe(4);
     const refunds = await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).find({
@@ -262,13 +240,12 @@ describe("QuickPromptService", () => {
   it("refunds the credit when the run fails after it was queued", async () => {
     await seedOrg(4);
     await seedModel();
-    const backend = new FakeBackend();
-    const svc = service(backend);
+    const svc = service();
     const created = await svc.createAndRun(
       { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
       ctx,
     );
-    backend.status = "failed";
+    await svc.recordRunUpdate(created._id, { status: "failed", errorMessage: "provider error" });
 
     const failed = await svc.get(created._id);
     expect(failed.status).toBe("failed");
@@ -277,7 +254,7 @@ describe("QuickPromptService", () => {
 
   it("reports the credit cost against the organization balance", async () => {
     await seedOrg(7);
-    const estimate = await service(new FakeBackend()).estimate();
+    const estimate = await service().estimate();
     expect(estimate).toEqual({
       creditsEstimated: 1,
       balance: 7,
@@ -287,9 +264,8 @@ describe("QuickPromptService", () => {
 
   it("rejects an unknown or retired model before charging", async () => {
     await seedOrg(4);
-    const backend = new FakeBackend();
     await expect(
-      service(backend).createAndRun(
+      service().createAndRun(
         { inferenceId: "missing/model", prompt: "Say hello" },
         ctx,
       ),
@@ -298,19 +274,19 @@ describe("QuickPromptService", () => {
 
     await seedModel("deprecated");
     await expect(
-      service(backend).createAndRun(
+      service().createAndRun(
         { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
         ctx,
       ),
     ).rejects.toThrow(/deprecated/);
-    expect(backend.submitted).toHaveLength(0);
+    expect(await queued()).toHaveLength(0);
     expect(await balance()).toBe(4);
   });
 
   it("stores no provenance when the template id is omitted", async () => {
     await seedOrg(3);
     await seedModel();
-    const run = await service(new FakeBackend()).createAndRun(
+    const run = await service().createAndRun(
       { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
       ctx,
     );
@@ -327,9 +303,8 @@ describe("QuickPromptService", () => {
       { projectId: await seedPromptProject(new ObjectId(), owner, "private"), name: "Secret", body: "Say hello" },
       { userId: owner, canManageOrg: false, headers: new Headers() },
     );
-    const backend = new FakeBackend();
     await expect(
-      service(backend).createAndRun(
+      service().createAndRun(
         {
           inferenceId: "poolside/laguna-s-2.1:free",
           prompt: "Say hello",
@@ -338,7 +313,7 @@ describe("QuickPromptService", () => {
         ctx,
       ),
     ).rejects.toBeInstanceOf(PromptNotFoundError);
-    expect(backend.submitted).toHaveLength(0);
+    expect(await queued()).toHaveLength(0);
     expect(await db.collection(QUICK_PROMPTS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
   });
 
@@ -351,7 +326,7 @@ describe("QuickPromptService", () => {
       { projectId: await seedPromptProject(new ObjectId(), ctx.actorId, "private"), name: "Greeting", body: "Say hello" },
       actor,
     );
-    const same = await service(new FakeBackend()).createAndRun(
+    const same = await service().createAndRun(
       {
         inferenceId: "poolside/laguna-s-2.1:free",
         prompt: "Say hello",
@@ -370,7 +345,7 @@ describe("QuickPromptService", () => {
     expect(stored?.promptTemplateEdited).toBe(false);
     expect(await prompts.provenanceLine(new ObjectId(saved.id), false, actor)).toBe("From Greeting");
 
-    const changed = await service(new FakeBackend()).createAndRun(
+    const changed = await service().createAndRun(
       {
         inferenceId: "poolside/laguna-s-2.1:free",
         prompt: "Say hello, but edited",
@@ -396,24 +371,28 @@ describe("QuickPromptService", () => {
         output_modalities: ["video"],
       },
     });
-    const backend = new FakeBackend();
-    backend.assets = [
-      {
-        kind: "video",
-        url: "data:video/mp4;base64,AAAA",
-        mime_type: "video/mp4",
-        alt: "A fox in the snow",
-        poster_url: "data:image/svg+xml,abc",
-      },
-    ];
-    const svc = service(backend);
+    const svc = service();
     const created = await svc.createAndRun(
       { inferenceId: "bytedance/seedance-2.0-fast", prompt: "A fox in the snow" },
       ctx,
     );
-    expect(backend.submitted[0]?.models[0]?.output_modalities).toEqual(["video"]);
+    expect((await queued())[0]?.payload.model.outputModalities).toEqual(["video"]);
 
-    backend.status = "completed";
+    await svc.recordRunUpdate(created._id, {
+      status: "completed",
+      output: {
+        inferenceId: "bytedance/seedance-2.0-fast",
+        assets: [
+          {
+            kind: "video",
+            url: "data:video/mp4;base64,AAAA",
+            mimeType: "video/mp4",
+            alt: "A fox in the snow",
+            posterUrl: "data:image/svg+xml,abc",
+          },
+        ],
+      },
+    });
     const done = await svc.get(created._id);
     expect(done.output?.assets).toEqual([
       {

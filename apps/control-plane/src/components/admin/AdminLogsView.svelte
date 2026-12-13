@@ -80,7 +80,7 @@
 	let requestFromUrl = $state(false);
 
 	const levels = ["trace", "debug", "info", "warn", "error", "fatal"];
-	const services = ["control-plane", "execution-plane"];
+	const services = ["control-plane"];
 	const columns: { key: SortKey; label: string }[] = [
 		{ key: "time", label: "Time" },
 		{ key: "level", label: "Level" },
@@ -643,11 +643,6 @@
 									<button type="button" class="link" onclick={() => copyRequestId(entry.requestId ?? "")}>
 										{copiedRequestId ? "Copied" : "Copy"}
 									</button>
-								</span>
-							{/if}
-							{#if entry.action === "execution plane request" && entry.requestId}
-								<span class="mt-0.5 block font-sans text-[11px] text-slate-500 dark:text-slate-400">
-									Sent to the execution plane on x-request-id.
 								</span>
 							{/if}
 						</dd>

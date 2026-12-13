@@ -44,7 +44,7 @@ describe("queryLogFiles", () => {
       {
         level: "error",
         timestamp: "2026-11-06T13:00:00.000Z",
-        service: "execution-plane",
+        service: "worker",
         org_id: "org-b",
         user_id: "user-b",
         workflow: "benchmark",
@@ -123,14 +123,14 @@ describe("queryLogFiles", () => {
     expect(result.entries[0]?.message).toBe("Provider request failed (404): ZDR violation");
   });
 
-  it("finds an execution-plane call by the request id and shows its params", () => {
+  it("finds a worker call by the request id and shows its params", () => {
     const directory = tempDir();
     writeLines(directory, "control-plane.log", [
       {
         level: 30,
         time: 1,
         service: "control-plane",
-        action: "execution plane request",
+        action: "outbound request",
         msg: "POST /evals/run requestId=trace-1",
         requestId: "trace-1",
         method: "POST",
@@ -157,7 +157,7 @@ describe("queryLogFiles", () => {
       {
         level: 30,
         time: 1,
-        action: "execution plane request",
+        action: "outbound request",
         msg: "POST /evals/run requestId=trace-1",
         requestId: "trace-1",
         params: { run_id: "run-1" },
@@ -181,7 +181,7 @@ describe("queryLogFiles", () => {
         time: 4,
         requestId: "trace-1",
         msg: "POST /evals/run 200 requestId=trace-1",
-        action: "execution plane response",
+        action: "outbound response",
       },
       {
         level: 30,
@@ -311,35 +311,13 @@ describe("queryLogFiles", () => {
 });
 
 describe("logSourcesFromEnv", () => {
-  it("defaults to the control-plane and execution-plane files", () => {
-    const sources = logSourcesFromEnv({});
-    expect(sources.map((item) => item.fileName)).toEqual(["control-plane.log", "execution-plane.log"]);
-    expect(sources.every((item) => item.directory === "./logs")).toBe(true);
+  it("defaults to the control-plane file", () => {
+    expect(logSourcesFromEnv({})).toEqual([{ label: "control-plane", directory: "./logs", fileName: "control-plane.log" }]);
   });
 
-  it("includes a shared file name when the execution plane has its own directory", () => {
-    const sources = logSourcesFromEnv({
-      LOG_DIR: "/var/log/wisestack",
-      LOG_FILE_NAME: "web.log",
-      EXEC_LOG_DIR: "/var/log/wisestack/exec",
-    });
-    expect(sources).toEqual([
+  it("follows LOG_DIR and LOG_FILE_NAME", () => {
+    expect(logSourcesFromEnv({ LOG_DIR: "/var/log/wisestack", LOG_FILE_NAME: "web.log" })).toEqual([
       { label: "control-plane", directory: "/var/log/wisestack", fileName: "web.log" },
-      { label: "execution-plane", directory: "/var/log/wisestack/exec", fileName: "execution-plane.log" },
-      { label: "execution-plane", directory: "/var/log/wisestack/exec", fileName: "web.log" },
-    ]);
-  });
-
-  it("reads both service files once when they share a directory", () => {
-    const sources = logSourcesFromEnv({
-      LOG_DIR: "/var/log/wisestack",
-      LOG_FILE_NAME: "control-plane.log",
-      LOG_SINK: "file",
-      EXEC_LOG_SINK: "file",
-    });
-    expect(sources).toEqual([
-      { label: "control-plane", directory: "/var/log/wisestack", fileName: "control-plane.log" },
-      { label: "execution-plane", directory: "/var/log/wisestack", fileName: "execution-plane.log" },
     ]);
   });
 });
@@ -348,21 +326,21 @@ describe("a shared log directory", () => {
   it("returns lines from both files", () => {
     const directory = tempDir();
     writeLines(directory, "control-plane.log", [
-      { level: "info", time: "2026-11-06T12:00:00.000Z", service: "control-plane", event: "execution plane request" },
+      { level: "info", time: "2026-11-06T12:00:00.000Z", service: "control-plane", event: "outbound request" },
     ]);
-    writeLines(directory, "execution-plane.log", [
-      { level: "info", time: "2026-11-06T12:00:01.000Z", service: "execution-plane", event: "workflow_started" },
+    writeLines(directory, "worker.log", [
+      { level: "info", time: "2026-11-06T12:00:01.000Z", service: "worker", event: "workflow_started" },
     ]);
     const result = queryLogFiles({
       sources: [
         { label: "control-plane", directory, fileName: "control-plane.log" },
-        { label: "execution-plane", directory, fileName: "execution-plane.log" },
+        { label: "worker", directory, fileName: "worker.log" },
       ],
       sort: "time",
       order: "asc",
     });
-    expect(result.entries.map((entry) => entry.service)).toEqual(["control-plane", "execution-plane"]);
-    expect(result.files.sort()).toEqual(["control-plane.log", "execution-plane.log"]);
+    expect(result.entries.map((entry) => entry.service)).toEqual(["control-plane", "worker"]);
+    expect(result.files.sort()).toEqual(["control-plane.log", "worker.log"]);
     expect(result.directories).toEqual([fs.realpathSync(directory)]);
   });
 });
@@ -380,7 +358,7 @@ describe("logDirectoryNotice", () => {
   it("says the directory is empty when file logging is on", () => {
     const notice = logDirectoryNotice(
       { files: [], directories: ["/logs"] },
-      { LOG_SINK: "file", EXEC_LOG_SINK: "file" },
+      { LOG_SINK: "file" },
     );
     expect(notice).toMatch(/No log lines/);
   });

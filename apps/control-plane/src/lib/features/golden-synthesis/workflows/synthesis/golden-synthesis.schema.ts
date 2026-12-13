@@ -3,12 +3,11 @@ import type { RunModelSnapshot } from "../../../../modules/platform-models/run-m
 import type { DatasetField, DatasetTaskType } from "../../../../dataset-task-types";
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { LegacySynthesisDraft } from "./synthesis-draft";
-import type { SynthesisStatus } from "../../../../modules/cross-service-contracts/golden-synthesis-status";
 
 export const DATASET_SOURCE_DOCUMENTS_COLLECTION = "datasetSourceDocuments";
 export const GOLDEN_SYNTHESIS_JOBS_COLLECTION = "goldenSynthesisJobs";
 
-export type StorageProvider = "local" | "s3" | "gcs";
+export type StorageProvider = "local" | "s3";
 /** "expired": removed from storage under the organisation's file retention setting. */
 export type SourceDocumentStatus = "uploaded" | "parsed" | "error" | "expired";
 /**
@@ -33,7 +32,12 @@ export const CASE_DRAFT_MAX = 5;
 export const CRITERIA_DESCRIPTION_MAX = 2000;
 export type SynthesisProvider = "deepeval";
 export type SynthesisJobStatus =
-  | SynthesisStatus
+  | "queued"
+  | "parsing"
+  | "generating"
+  | "ready_for_review"
+  | "failed"
+  | "cancelled"
   | "committed";
 
 export interface DatasetSourceDocument {

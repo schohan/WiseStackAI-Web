@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Start the application (Astro dev server) using test config: connect to the
+# Start the application (Astro dev server and job worker) using test config: connect to the
 # test database and use test env vars (auth, stripe, etc.). Uses apps/control-plane/.env.test
 # if present, otherwise apps/control-plane/.env.e2e.
 #
@@ -30,4 +30,5 @@ set -a
 set +a
 export DOTENV_CONFIG_PATH="$REPO_ROOT/$ENV_FILE"
 
-exec pnpm dev "$@"
+# The worker runs the queued jobs (Quick Compare, drafting, benchmarks) with the same env.
+exec pnpm exec concurrently -k -n web,worker -c blue,magenta "pnpm dev $*" "pnpm dev:worker"

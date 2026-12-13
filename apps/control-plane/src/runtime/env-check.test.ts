@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { checkEnv } from "./env-check";
+import { databaseTargetProblems } from "./migrate";
+
+const base = {
+  NODE_ENV: "production",
+  DATABASE_URL: "mongodb://mongo:27017/wisestack_local",
+  BETTER_AUTH_SECRET: "s",
+  BETTER_AUTH_URL: "https://example.test",
+  PROVIDER_CREDENTIALS_KEY: "k",
+  FILE_STORAGE_PROVIDER: "s3",
+  FILE_STORAGE_S3_BUCKET: "uploads",
+} as NodeJS.ProcessEnv;
+
+describe("checkEnv", () => {
+  it("passes a complete production web setup", () => {
+    expect(checkEnv(base, "web")).toEqual({ missing: [], problems: [] });
+  });
+
+  it("names every missing setting at once", () => {
+    const result = checkEnv({ NODE_ENV: "production", FILE_STORAGE_PROVIDER: "s3" } as NodeJS.ProcessEnv, "web");
+    expect(result.missing).toEqual([
+      "DATABASE_URL",
+      "BETTER_AUTH_SECRET",
+      "BETTER_AUTH_URL",
+      "PROVIDER_CREDENTIALS_KEY",
+      "FILE_STORAGE_S3_BUCKET",
+    ]);
+  });
+
+  it("asks a worker only for what it uses", () => {
+    const { BETTER_AUTH_SECRET: _s, BETTER_AUTH_URL: _u, ...worker } = base;
+    expect(checkEnv(worker, "worker")).toEqual({ missing: [], problems: [] });
+  });
+
+  it("refuses local-disk uploads when web and worker run apart", () => {
+    const local = { ...base, FILE_STORAGE_PROVIDER: "local" };
+    expect(checkEnv(local, "worker").problems).toHaveLength(1);
+    expect(checkEnv(local, "web").problems).toHaveLength(1);
+    // One process, or no uploads at all: fine.
+    expect(checkEnv(local, "all").problems).toEqual([]);
+    expect(checkEnv(local, "migrate").problems).toEqual([]);
+  });
+
+  it("allows development without production secrets", () => {
+    expect(checkEnv({ DATABASE_URL: "mongodb://localhost/x" } as NodeJS.ProcessEnv, "all")).toEqual({
+      missing: [],
+      problems: [],
+    });
+  });
+
+  it("flags wrong values", () => {
+    const result = checkEnv({ ...base, INFERENCE_MODE: "fake", ROLE: "both", LLM_OVERRIDE_URL: "http://x" }, "worker");
+    expect(result.problems).toHaveLength(3);
+  });
+
+  it("needs the superadmin login to migrate a deployed environment", () => {
+    expect(checkEnv({ ...base, ENVIRONMENT: "staging" }, "migrate").missing).toEqual([
+      "SUPERADMIN_EMAIL",
+      "SUPERADMIN_PASSWORD",
+    ]);
+    expect(checkEnv(base, "migrate").missing).toEqual([]);
+  });
+});
+
+describe("databaseTargetProblems", () => {
+  const atlas = "mongodb+srv://u:p@cluster0.abc.mongodb.net/wisestack_staging?retryWrites=true";
+
+  it("accepts the environment's own Atlas database", () => {
+    expect(databaseTargetProblems({ ENVIRONMENT: "staging", DATABASE_URL: atlas } as NodeJS.ProcessEnv)).toEqual([]);
+  });
+
+  it("refuses production settings pointed at the staging database", () => {
+    const problems = databaseTargetProblems({ ENVIRONMENT: "production", DATABASE_URL: atlas } as NodeJS.ProcessEnv);
+    expect(problems.join(" ")).toContain("wisestack_production");
+  });
+
+  it("refuses a non-Atlas URL unless DB_MODE says so", () => {
+    const env = { ENVIRONMENT: "staging", DATABASE_URL: "mongodb://mongo:27017/wisestack_staging" } as NodeJS.ProcessEnv;
+    expect(databaseTargetProblems(env)).toHaveLength(1);
+    expect(databaseTargetProblems({ ...env, DB_MODE: "container" })).toEqual([]);
+  });
+
+  it("checks nothing outside a deployed environment", () => {
+    expect(databaseTargetProblems({ DATABASE_URL: "mongodb://localhost/anything" } as NodeJS.ProcessEnv)).toEqual([]);
+  });
+});

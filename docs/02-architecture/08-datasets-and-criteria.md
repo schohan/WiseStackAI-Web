@@ -43,7 +43,7 @@ flowchart LR
 
 Criteria describe what a good answer does, for example "Cites at least two sources" or "States the date range of the data". Every case is judged against the dataset's criteria; a case may add its own (`rubric`), which are checked after the dataset's.
 
-Users either type criteria in **CriteriaEditor** or describe a good answer and let the app draft them. Drafting is a synthesis job with mode `draft_criteria`, so it uses the same async execution-plane path, PII scan and platform model as other synthesis.
+Users either type criteria in **CriteriaEditor** or describe a good answer and let the app draft them. Drafting is a synthesis job with mode `draft_criteria`, so it uses the same queued worker job, PII scan and platform model as other synthesis.
 
 ```mermaid
 sequenceDiagram
@@ -52,7 +52,7 @@ sequenceDiagram
   participant ED as CriteriaEditor.svelte
   participant API as /api/orgs/:orgId/datasets/synthesis-jobs
   participant SVC as GoldenSynthesisService
-  participant EP as Execution plane (synthesis)
+  participant W as Worker (golden_synthesis job)
   participant LLM as Platform synthesis model
   participant DS as PUT /datasets/:datasetId
 
@@ -60,16 +60,15 @@ sequenceDiagram
   ED->>API: POST {mode: draft_criteria, criteriaDescription, taskType, projectId}
   API->>SVC: createJob
   Note over SVC: PII scan of the description<br/>(blocked if org requires a clean scan)<br/>creditsEstimated = 0
-  SVC->>EP: POST synthesis job
-  EP->>LLM: criteria_prompt(description, task label)
-  LLM-->>EP: list of criteria
-  EP->>EP: parse_criteria (needs ≥3, keeps ≤10)
+  SVC->>W: queue golden_synthesis job
+  W->>LLM: criteriaPrompt(description, task label)
+  LLM-->>W: list of criteria
+  W->>W: parseCriteria (needs ≥3, keeps ≤10)
+  W->>SVC: recordResult: criteriaList → draftCriteria (≤25)
   loop every 1 s, up to 120 s
     ED->>API: GET /synthesis-jobs/:jobId
-    API->>SVC: syncJob
-    SVC->>EP: status, then results
+    API->>SVC: getJob (reconcileWithJob)
   end
-  SVC->>SVC: criteriaList → draftCriteria (≤25)
   API-->>ED: draftCriteria
   ED->>User: editable list
   User->>DS: Save task settings (criteria, hasImages, taskType)
@@ -79,13 +78,13 @@ Notes:
 
 - A criteria draft is never committed (`commitJob` rejects it) and is hidden from the drafts list (`listDrafts`).
 - If the model drafts nothing, the job fails with a message asking for a more detailed description.
-- The mock execution plane (`test/support/execution-plane`) and Python's `mock_criteria` turn each sentence of the description into "Meets this requirement: …" plus two generic criteria.
+- In mock inference mode, `mockCriteria` (`synthesis-prompts.ts`) turns each sentence of the description into "Meets this requirement: …" plus two generic criteria.
 
 ## 3. Images
 
 - A dataset is image-based when `hasImages` is set, or when any case has files.
 - The benchmark wizard then only offers models that accept image input (`needsImageInput`).
-- At run time the execution plane loads case files (`case_files.py`, `parts_for`) and attaches them to the model's messages.
+- At run time the worker reads case files from storage (`CaseFileCache` in `features/benchmarks/workflows/runtime/case-files.ts`) and attaches them to the model's messages.
 - Case review shows the image layout for any task type with files (field extraction keeps its own layout).
 - Save as test case (Quick Compare) sets `hasImages` when the case has files.
 - There is no image uploader for non-extraction datasets yet; images come from synthesis `from_images`, samples, or Quick Compare.
@@ -105,13 +104,14 @@ sequenceDiagram
   actor User
   participant UI as DatasetIntakeShell
   participant SVC as GoldenSynthesisService
-  participant EP as Execution plane
+  participant W as Worker (golden_synthesis job)
   participant GDS as GoldenDatasetService
 
   User->>UI: upload documents / images or paste contexts
   UI->>SVC: createJob(mode, ...)
-  SVC->>EP: POST synthesis job (golden-synthesis-request.schema.json)
-  EP-->>SVC: status → ready_for_review + draft_samples
+  SVC->>W: queue golden_synthesis job
+  W->>W: read documents, draft cases with the platform model
+  W-->>SVC: status → ready_for_review + draft samples
   SVC->>SVC: map drafts to cases, creditsCharged computed
   User->>UI: review, edit, keep or drop drafts
   UI->>SVC: commitJob(samples)
@@ -128,6 +128,5 @@ sequenceDiagram
 | Dataset model and persistence | `features/golden-datasets/.../golden-dataset.schema.ts`, `.repository.ts`, `.service.ts` |
 | Suggested metrics | `features/golden-datasets/workflows/datasets/dataset-metrics.ts` |
 | Task settings UI | `components/datasets/TaskTypePicker.svelte`, `DatasetTaskSettings.svelte`, `CriteriaEditor.svelte` |
-| Synthesis (CP) | `features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts`, `pages/api/orgs/[orgId]/datasets/synthesis-jobs/*` |
-| Synthesis (EP) | `app/jobs/synthesis/synthesis_runner.py`, `synthesis_live_runner.py`, `criteria_draft.py`, `app/api/synthesis.py` |
-| Contracts | `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-result.schema.json`, `eval-run-request.schema.json` (`dataset.criteria`) |
+| Synthesis (web) | `features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts`, `pages/api/orgs/[orgId]/datasets/synthesis-jobs/*` |
+| Synthesis (worker) | `features/golden-synthesis/workflows/synthesis/synthesis-job.ts`, `synthesis-runner.ts`, `synthesis-prompts.ts`, `image-prefill.ts` |

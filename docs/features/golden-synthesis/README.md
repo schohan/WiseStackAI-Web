@@ -7,7 +7,7 @@ Turns pasted contexts, uploaded documents or images into draft test cases, then 
 ## Non-goals
 
 - The committed dataset belongs to golden datasets.
-- The Execution Plane client stays in `apps/control-plane/src/lib/modules/synthesis-backend-client/`.
+- Jobs run in the worker as `golden_synthesis` jobs (`synthesis-job.ts`, `synthesis-runner.ts`).
 - Credit prices live in billing (`credit-costs.ts` stays with billing).
 
 ## Workflows

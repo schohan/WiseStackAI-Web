@@ -1,5 +1,5 @@
 /**
- * Integration: Control Plane submits to mock benchmark backend, syncs status, persists results.
+ * Integration: a run is queued, a worker runs it with the mock model, and its results persist.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { type Db, ObjectId } from "mongodb";
@@ -8,9 +8,10 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../../../test/helpers/mongodb.js";
-import { startMockForTest } from "../../../../../../../test/support/execution-plane/src/test-harness.js";
-import type { MockHandle } from "../../../../../../../test/support/execution-plane/src/server.js";
-import { BenchmarkBackendClient } from "../../../modules/benchmark-backend-client/benchmark-backend.client.js";
+import { runQueuedJobs } from "../../../../test/helpers/job-queue.js";
+import { JobQueueRepository } from "../../../modules/job-queue/job-queue.repository.js";
+import { JOB_QUEUE_COLLECTION } from "../../../modules/job-queue/job-queue.schema.js";
+import { BENCHMARK_RUN_JOB } from "../workflows/runs/benchmark-job.schema.js";
 import { BenchmarkService } from "../workflows/runs/benchmark.service.js";
 import { BENCHMARKS_COLLECTION } from "../workflows/runs/benchmark.schema.js";
 import { BILLING_ACCOUNTS_COLLECTION } from "../../billing/workflows/accounts/billing.schema.js";
@@ -22,18 +23,15 @@ import { STAGED_MODELS_COLLECTION } from "../../model-registry/workflows/catalog
 import { ComplianceService } from "../../../modules/compliance/compliance.service.js";
 
 let db: Db;
-let mock: MockHandle;
 let orgId: ObjectId;
 let teamId: ObjectId;
 const ctx = { headers: new Headers(), actorId: new ObjectId() };
 
 beforeAll(async () => {
   db = await setupTestDb();
-  mock = await startMockForTest({ internalServiceToken: "test-token" });
 });
 
 afterAll(async () => {
-  await mock.stop();
   await teardownTestDb();
 });
 
@@ -97,8 +95,8 @@ async function seedEvalFixtures() {
     organizationId: orgId,
     version: 1,
     samples: [
-      { input: "a", expectedOutput: "A" },
-      { input: "b", expectedOutput: "B" },
+      { id: "case-a", kind: "text_generation", input: "a", expected: { type: "equals", value: "A" }, environment: {}, metadata: {}, tags: [] },
+      { id: "case-b", kind: "text_generation", input: "b", expected: { type: "equals", value: "B" }, environment: {}, metadata: {}, tags: [] },
     ],
     metadata: { sampleCount: 2, avgInputLength: 1, avgOutputLength: 1 },
     storageSizeMb: 0,
@@ -160,8 +158,7 @@ describe("benchmark async flow", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    const client = new BenchmarkBackendClient(mock.url, "test-token");
-    const service = new BenchmarkService(db, orgId, { backendClient: client });
+    const service = new BenchmarkService(db, orgId);
 
     const afterSubmit = await service.runBenchmark(evalId, ctx);
     expect(afterSubmit.status).toBe("queued");
@@ -169,15 +166,15 @@ describe("benchmark async flow", () => {
       await new ComplianceService(db, orgId).createPolicy({ name: "Blocked region", deniedRegions: ["us-east-1"] }, ctx);
     }
 
-    let completed = null;
-    for (let i = 0; i < 40; i++) {
-      completed = await service.syncFromBackend(evalId, ctx);
-      if (completed?.status === "completed") break;
-      await new Promise((r) => setTimeout(r, 100));
-    }
+    const job = await db.collection(JOB_QUEUE_COLLECTION).findOne({ type: BENCHMARK_RUN_JOB });
+    // The job names the run only; no key or case data is stored with it.
+    expect(job?.payload).toEqual({ organizationId: orgId.toString(), benchmarkId: evalId.toString(), mock: true });
+    await runQueuedJobs(db);
+    const completed = await service.getBenchmark(evalId, ctx);
 
     expect(completed?.status).toBe("completed");
     expect(completed?.summary?.modelResults.length).toBeGreaterThan(0);
+    expect(await db.collection("benchmarkUnitCheckpoints").countDocuments()).toBe(0);
     const recommendedModels = completed?.recommendations?.recommendations.map((entry) => entry.modelId);
     if (excludeRecommendation) expect(recommendedModels).toEqual([]);
     else expect(recommendedModels).toContain(String(modelId));
@@ -186,7 +183,7 @@ describe("benchmark async flow", () => {
     expect(report.results.length).toBe(2);
   });
 
-  it("marks orphaned queued runs failed when backend job is missing", async () => {
+  it("fails a run whose job failed without recording it, and refunds its credits", async () => {
     const { evalId } = await seedEvalFixtures();
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: orgId,
@@ -207,22 +204,35 @@ describe("benchmark async flow", () => {
       updatedAt: new Date(),
     });
 
-    const client = new BenchmarkBackendClient(mock.url, "test-token");
-    const service = new BenchmarkService(db, orgId, { backendClient: client });
+    const service = new BenchmarkService(db, orgId);
 
-    const synced = await service.syncFromBackend(evalId, ctx);
-    expect(synced?.status).toBe("failed");
-    expect(synced?.completedAt).toBeTruthy();
-    expect(synced?.errorMessage).toMatch(/Internal error/);
-    expect(synced?.errorMessage).not.toMatch(/not found/i);
-    expect(synced?.failureCode).toBe("execution_job_missing");
-    expect(synced?.failureDetail).toBe("backend job not found");
-    expect(synced?.failureSource).toBe("sync");
+    await db.collection("creditUsageRecords").insertOne({
+      organizationId: orgId,
+      amount: -10,
+      reason: "benchmark_run",
+      benchmarkId: evalId,
+      createdAt: new Date(),
+    });
+    // A worker that died: the queue closed the job, but its end hook never ran.
+    const queue = new JobQueueRepository(db);
+    const job = await queue.enqueue({ type: BENCHMARK_RUN_JOB, payload: { organizationId: orgId.toString(), benchmarkId: evalId.toString(), mock: true } });
+    await db.collection(JOB_QUEUE_COLLECTION).updateOne(
+      { _id: job._id },
+      { $set: { status: "failed", lastError: "worker lost" }, $unset: { activeKey: "" } },
+    );
+
+    expect((await service.getBenchmark(evalId, ctx))?.status).toBe("failed");
+    const saved = await db.collection(BENCHMARKS_COLLECTION).findOne({ _id: evalId });
+    expect(saved?.completedAt).toBeTruthy();
+    expect(saved?.errorMessage).toMatch(/Internal error/);
+    expect(saved?.failureCode).toBe("execution_failed");
+    expect(saved?.failureDetail).toBe("worker lost");
+    expect(saved?.failureSource).toBe("worker");
 
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: orgId });
-    expect(account?.creditBalance).toBe(90);
+    expect(account?.creditBalance).toBeGreaterThan(90);
   });
 
   it("shows actionable failures while keeping provider details internal", async () => {
@@ -230,23 +240,14 @@ describe("benchmark async flow", () => {
     const service = new BenchmarkService(db, orgId);
     const credit =
       "Insufficient credits for Acme: balance 1, required 12. Please top up or upgrade your plan.";
-    const creditResult = await service.applyStatusCallback(evalId, {
-      run_id: evalId.toString(),
-      status: "failed",
-      message: credit,
-    });
-    expect(creditResult).toBe("ok");
+    await service.recordRunFailure(evalId, credit);
     const saved = await db.collection(BENCHMARKS_COLLECTION).findOne({ _id: evalId });
     expect(saved?.errorMessage).toBe(credit);
     expect(saved?.failureCode).toBe("insufficient_credits");
-    expect(saved?.failureSource).toBe("status_callback");
+    expect(saved?.failureSource).toBe("worker");
 
     const { evalId: otherId } = await seedEvalFixtures();
-    await service.applyStatusCallback(otherId, {
-      run_id: otherId.toString(),
-      status: "failed",
-      message: "arcee-ai/trinity-mini is no longer available on OpenRouter",
-    });
+    await service.recordRunFailure(otherId, "arcee-ai/trinity-mini is no longer available on OpenRouter");
     const hidden = await db.collection(BENCHMARKS_COLLECTION).findOne({ _id: otherId });
     expect(hidden?.status).toBe("failed");
     expect(String(hidden?.errorMessage)).toMatch(/selected model is no longer available/);
@@ -255,7 +256,7 @@ describe("benchmark async flow", () => {
     expect(String(hidden?.failureDetail)).toContain("trinity");
   });
 
-  it("refunds credits when backend job disappears after a charged run", async () => {
+  it("cancels a queued run before a worker picks it up, and refunds its credits", async () => {
     const { evalId } = await seedEvalFixtures();
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: orgId,
@@ -270,29 +271,24 @@ describe("benchmark async flow", () => {
         maxRecommendationsPerMonth: -1,
       },
       usage: { currentSeats: 0, benchmarksThisMonth: 0, datasetStorageUsedMb: 0 },
-      creditBalance: 90,
+      creditBalance: 100,
       status: "active",
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    await db.collection("creditUsageRecords").insertOne({
-      organizationId: orgId,
-      amount: -10,
-      reason: "benchmark_run",
-      benchmarkId: evalId,
-      createdAt: new Date(),
-    });
+    const service = new BenchmarkService(db, orgId);
+    await service.runBenchmark(evalId, ctx);
+    const charged = (await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId }))?.creditBalance;
+    expect(charged).toBeLessThan(100);
 
-    const client = new BenchmarkBackendClient(mock.url, "test-token");
-    const service = new BenchmarkService(db, orgId, { backendClient: client });
-
-    const synced = await service.syncFromBackend(evalId, ctx);
-    expect(synced?.status).toBe("failed");
-
-    const account = await db
-      .collection(BILLING_ACCOUNTS_COLLECTION)
-      .findOne({ organizationId: orgId });
-    expect(account?.creditBalance).toBeGreaterThan(90);
+    const cancelled = await service.cancelBenchmark(evalId, ctx);
+    expect(cancelled.status).toBe("cancelled");
+    expect((await db.collection(JOB_QUEUE_COLLECTION).findOne({ type: BENCHMARK_RUN_JOB }))?.status).toBe("cancelled");
+    await runQueuedJobs(db);
+    expect((await service.getBenchmark(evalId, ctx))?.status).toBe("cancelled");
+    expect(await service.getBenchmarkReport(evalId, ctx).then((report) => report.results.length).catch(() => 0)).toBe(0);
+    const account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
+    expect(account?.creditBalance).toBe(100);
   });
 
   it("persists results when models omit compliance metadata", async () => {
@@ -346,7 +342,7 @@ describe("benchmark async flow", () => {
       datasetId,
       organizationId: orgId,
       version: 1,
-      samples: [{ input: "a", expectedOutput: "A" }],
+      samples: [{ id: "case-a", kind: "text_generation", input: "a", expected: { type: "equals", value: "A" }, environment: {}, metadata: {}, tags: [] }],
       metadata: { sampleCount: 1, avgInputLength: 1, avgOutputLength: 1 },
       storageSizeMb: 0,
       status: "ready",
@@ -395,16 +391,10 @@ describe("benchmark async flow", () => {
       updatedAt: now,
     });
 
-    const client = new BenchmarkBackendClient(mock.url, "test-token");
-    const service = new BenchmarkService(db, orgId, { backendClient: client });
+    const service = new BenchmarkService(db, orgId);
     await service.runBenchmark(evalId, ctx);
-
-    let completed = null;
-    for (let i = 0; i < 40; i++) {
-      completed = await service.syncFromBackend(evalId, ctx);
-      if (completed?.status === "completed") break;
-      await new Promise((r) => setTimeout(r, 100));
-    }
+    await runQueuedJobs(db);
+    const completed = await service.getBenchmark(evalId, ctx);
 
     expect(completed?.status).toBe("completed");
     expect(completed?.recommendations?.recommendations.length).toBeGreaterThan(0);

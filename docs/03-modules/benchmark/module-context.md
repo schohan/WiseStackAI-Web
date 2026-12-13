@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-The Control Plane creates and stores dataset-backed benchmarks, submits them over HTTP to the in-repo Python Execution Plane, and reconciles progress and results through polling and optional callbacks. It stores per-sample results and supports recommendation selection and project approved model promotion.
+The web app creates and stores dataset-backed benchmarks and queues each run as a `benchmark_run` job in the MongoDB `jobQueue` collection. A TypeScript worker (`ROLE=worker`) claims the job, calls the models, scores the answers, and writes progress and results straight to MongoDB; the UI polls the benchmark. It stores per-sample results and supports recommendation selection and project approved model promotion.
 
 See the [job lifecycle](../../02-architecture/05-eval-pipeline.md) and [workflow spec](../../features/benchmarks/workflows/runs/spec.md).
 
@@ -17,19 +17,17 @@ See the [job lifecycle](../../02-architecture/05-eval-pipeline.md) and [workflow
 | POST | `/api/orgs/:orgId/benchmarks/:evalId/run` | Submit a run and return **202 Accepted** with **`runId`** |
 | GET | `/api/orgs/:orgId/benchmarks/:evalId/results` | Per-sample results |
 | GET | `/api/orgs/:orgId/benchmarks/:evalId/recommendations` | Three-tier recommendations when completed |
-| GET | `/api/orgs/:orgId/benchmarks/:runId/stream` | **(Planned)** SSE for live status/trace — see realtime module plan |
 | GET | `/api/orgs/:orgId/benchmarks/:evalId/export` | Export benchmark report |
 | POST | `/api/orgs/:orgId/benchmarks/:evalId/share` | Share results with users/teams |
 
-## Internal API (Execution Plane → Control Plane)
+## Job queue
 
-Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate against [`contracts/`](../../../contracts/).
-
-| Method | Path | Body schema (conceptual) |
-| --- | --- | --- |
-| POST | `/api/internal/benchmarks/:runId/status` | `ExecutionStatusUpdate` |
-| POST | `/api/internal/benchmarks/:runId/trace` | Batched `TraceEvent` |
-| POST | `/api/internal/benchmarks/:runId/result` | `BenchmarkResult` (idempotent apply) |
+| Item | Value |
+| --- | --- |
+| Job type | `benchmark_run` (`benchmark-job.schema.ts`); payload holds `organizationId`, `benchmarkId` and `mock` only |
+| Active key | `benchmark_run:<benchmarkId>`, so one run per benchmark is active at a time |
+| Checkpoints | `benchmarkUnitCheckpoints`; a job taken over after a worker dies resumes from the last finished unit |
+| Cancel | `DELETE .../benchmarks/:evalId` sets the job's cancel flag; the worker aborts within a few seconds and marks the run cancelled |
 
 ## Collections
 
@@ -40,22 +38,17 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 | `projects` | Read | Parent project and its compliance requirements |
 | `goldenDatasets` | Read | Dataset samples / refs for execution |
 | `stagedModels` | Read | Staged model metadata for requests and reporting |
-| `traces` / `traceEvents` | Read/Write | **(Planned)** trace metadata store — see trace-metadata module |
 
 ## Dependencies
 
 | Dependency | Purpose |
 | --- | --- |
 | Project / Benchmark Scenarios / Golden Dataset / Prompts / Model Registry | Parent project, the benchmark's own scenario, dataset and prompt from the same project, and inputs for `EvalRunRequest` |
-| **cross-service-contracts** | Zod parsers for wire payloads (`EvalRunRequest`, callbacks) |
-| **benchmark-backend-client** | HTTP submit, poll, and cancel. Base URL resolves `BENCHMARK_BACKEND_URL` before `EXECUTION_PLANE_URL`. |
+| **job-queue** | Enqueue, cancel and lease handling (`lib/modules/job-queue/`) |
 | Billing | Credits / tier limits |
 | Audit | Creation, completion, sharing |
 | **Project module** | `POST /projects/:projectId/accept-benchmark` writes `approvedModel` on the benchmark; a later approval for the same project and scenario sets `supersededAt` / `supersededBy` on the earlier one |
 | **Drift module** | Reads `triggeredByDriftAlertId` on benchmark creation when a drift re-evaluate flow creates the benchmark |
-| **realtime** | **(Planned)** SSE bus for live UI |
-| **trace-metadata** | **(Planned)** persist trace events |
-| **metrics-aggregation** | **(Planned)** rollups and trend queries |
 
 ## Permissions Required
 
@@ -70,9 +63,9 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 - Benchmarks are scoped to `organizationId`, with optional `teamId` and `projectId`.
 - Creation validates project, scenario, dataset, prompt, models, permissions, and tier/credit limits. A dataset or prompt from another project is rejected.
 - Each benchmark picks its own `scenarioId` (changeable while it is a draft). Model ids come from the benchmark's shortlist (`shortlistedModelIds`).
-- **Statuses:** `queued` → `running` → `completed` | `failed` | `cancelled`. Transitions are monotonic; callback handlers reject regressions (**409**) where specified.
-- **Run response:** `POST .../run` returns **202** with **`runId`**; clients poll benchmark status or subscribe via realtime when available.
-- **`progress`:** `{ completed, total }` updated from status callbacks.
+- **Statuses:** `queued` → `running` → `completed` | `failed` | `cancelled`. Transitions are monotonic; the worker never moves a finished run back.
+- **Run response:** `POST .../run` returns **202** with **`runId`**; clients poll benchmark status.
+- **`progress`:** `{ completed, total }` written by the worker at most once a second.
 - **Per-model errors** stored where applicable (`errorDetails`).
 - Completed runs link the dataset and prompt versions used (reproducibility).
 - Failed benchmarks include error detail per model when available.
@@ -133,9 +126,13 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 | `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.schema.ts` | Benchmark types and status enum; `triggeredByDriftAlertId`, `scenarioId`, `promptChoice`, `approvedModel` fields |
 | `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.repository.ts` | Persistence; `updateProgress`, `recordPerModelError` per plan |
 | `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts` | Validation, credit guard, **enqueue** (no in-process mock execution at target state) |
-| `apps/control-plane/src/lib/modules/cross-service-contracts/` | Shared contract parsers |
+| `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.ts` | Queue job handler: runs the benchmark in the worker and records results or failure |
+| `apps/control-plane/src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts` | Model calls, scoring and trace recording for one run |
 | `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/...` | Org-scoped routes |
-| `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/...` | Callback routes |
+
+## Not built
+
+A live SSE stream for benchmarks, a separate trace store and metrics rollups were designed but not built. The designs are in [`docs/archive/unbuilt-modules/`](../../archive/unbuilt-modules/).
 
 ## Application Use Cases
 

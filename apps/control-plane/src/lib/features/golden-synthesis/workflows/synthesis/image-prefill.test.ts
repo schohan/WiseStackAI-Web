@@ -20,7 +20,7 @@ describe("image pre-fill", () => {
   it("turns a draft into an unreviewed extraction case that passes dataset validation", () => {
     const file = { fileId: "6b0c7f93b3baa4de8e21d4fa", name: "r1.png", mimeType: "image/png" };
     const sample = imageDraftSample(
-      { input: "Read this receipt.", expected_output: "", source_file: "r1.png", context: undefined, document_id: file.fileId, extracted_fields: { total: "$4.00" } },
+      { input: "Read this receipt.", expectedOutput: "", sourceFile: "r1.png", context: undefined, documentId: file.fileId, extractedFields: { total: "$4.00" } },
       "job1:1",
       file,
       { jobId: "job1" },
