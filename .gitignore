@@ -41,3 +41,6 @@ __pycache__/
 
 # deploy/ops local stack: settings, secrets and backups
 deploy/.local/
+
+# Old Python execution service (removed 2026-12-11); local leftovers only.
+apps/execution-plane/

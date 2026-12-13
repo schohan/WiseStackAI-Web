@@ -448,6 +448,15 @@ No hosting provider is chosen. The image must run unchanged on a VPS with Docker
 ## Done when
 
 - [ ] `pnpm test`, the e2e suite and CI pass with no Python and no mock server.
+  - 2026-12-13, run locally like the CI smoke job (throwaway MongoDB, `ROLE=all`, `INFERENCE_MODE=mock`, no Python):
+    - Unit tests: 1514 passed.
+    - `astro check`: 0 errors.
+    - shellcheck and `compose config`: pass.
+    - The Docker stack job passed in Phase 6.
+    - Full e2e suite: 23 passed, 13 failed, 2 skipped. **`main` (9868c777) fails the same 13 tests**, so this branch adds no failures.
+    - Every failure is an outdated selector on a page this branch didn't change: a locator matching two elements, or text the page no longer shows. The pages are registry, projects hub, decision history, members/invites, billing, tenants, admin registry, org switcher, and one API 403 check.
+    - The CI smoke specs and every job flow pass: Quick Compare, datasets, benchmark run, share/export, and the tenant and assume-org flows.
+    - Still open: fix the 13 outdated specs (separate work), and see CI run once the branch is pushed.
 - [x] `git grep -i execution-plane` returns only archived docs (plus dated records and the deliberate `SETUP.md` line; Phase 7).
 - [x] The scale and resilience check in Phase 6 passes (on the local compose stack; repeat on staging once a host exists).
 - [x] Every operation in the runbooks is an `ops` command. Nothing needs a provider console (Atlas and DNS setup are in the VPS playbook; Phase 7).
