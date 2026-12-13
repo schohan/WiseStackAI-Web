@@ -21,6 +21,7 @@ import {
   DEFAULT_BILLING_LIMITS,
   ORGANIZATIONS_COLLECTION,
   type OrganizationDocument,
+  type OrganizationPlan,
 } from "../apps/control-plane/src/lib/modules/organization/organization.schema.js";
 import { ensureDefaultTeamMembership } from "../apps/control-plane/src/lib/db/backfill-team-scoped-data.js";
 import { OrganizationRepository } from "../apps/control-plane/src/lib/modules/organization/organization.repository.js";
@@ -34,6 +35,10 @@ const testUserSchema = z.strictObject({
 const testOrgSchema = z.strictObject({
   slug: z.string().min(1),
   name: z.string().min(1),
+  /** Billing plan for a new org. Free caps seats at 3, so an org that must invite needs a paid plan. */
+  plan: z
+    .enum(Object.keys(DEFAULT_BILLING_LIMITS) as [OrganizationPlan, ...OrganizationPlan[]])
+    .default("free"),
   users: z.array(testUserSchema).refine(
     (users) => users.filter((user) => user.role === "org_admin").length === 1,
     { message: "Each test organization must have exactly one org_admin" },
@@ -194,7 +199,7 @@ async function ensureOrganization(
       {
         name: spec.name,
         slug: spec.slug,
-        plan: "free",
+        plan: spec.plan,
         ownerEmail: spec.users.find((u) => u.role === "org_admin")!.email,
       },
       adminUserId,
@@ -210,7 +215,7 @@ async function ensureOrganization(
     }
   }
 
-  await ensureBillingAccount(db, org._id);
+  await ensureBillingAccount(db, org._id, spec.plan);
   const defaultTeamId = await ensureDefaultTeam(db, org._id, adminUserId);
 
   await ensureMembership(db, adminUserId, org._id, "org_admin", null);

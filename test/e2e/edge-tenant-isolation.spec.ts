@@ -99,18 +99,29 @@ test.describe("Edge — Cross-tenant isolation UI (E2E-EDGE-001)", () => {
 });
 
 test.describe("Edge — Cross-tenant isolation API (E2E-EDGE-002)", () => {
-  test("E2E-EDGE-002 — API returns 403 for another tenant's resources", async ({ page, request }) => {
-    await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
-    const cookies = await page.context().cookies();
-    const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+  test("E2E-EDGE-002 — API returns 403 for another tenant's resources", async ({ browser }) => {
+    const superadminContext = await browser.newContext();
+    const orgUserContext = await browser.newContext();
+    try {
+      // Real tenant ids: a malformed id is rejected with 400 before any membership check.
+      const superadminPage = await superadminContext.newPage();
+      await loginAs(superadminPage, auth.superadmin.email, auth.superadmin.password);
+      const listRes = await superadminContext.request.get("/api/superadmin/organizations");
+      expect(listRes.status()).toBe(200);
+      const { organizations } = (await listRes.json()) as { organizations: { id: string }[] };
+      expect(organizations.length).toBeGreaterThan(1);
 
-    const res = await request.get("/api/orgs/other-tenant-id-000000000000/projects", {
-      headers: { Cookie: cookieHeader },
-    });
-    expect([403, 404]).toContain(res.status());
-    if (res.ok()) {
-      const body = await res.json();
-      expect(Array.isArray(body) ? body.length : body).toBeFalsy();
+      const orgUserPage = await orgUserContext.newPage();
+      await loginAs(orgUserPage, auth.orgAdmin.email, auth.orgAdmin.password);
+      const statuses = await Promise.all(
+        organizations.map(async (org) => (await orgUserContext.request.get(`/api/orgs/${org.id}/projects`)).status()),
+      );
+      // The org admin belongs to exactly one tenant; every other tenant answers 403.
+      expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+      expect(statuses.filter((s) => s !== 200).every((s) => s === 403)).toBe(true);
+    } finally {
+      await superadminContext.close();
+      await orgUserContext.close();
     }
   });
 });
@@ -119,10 +130,12 @@ test.describe("Edge — Org switcher shows only user's tenants (E2E-EDGE-003)", 
   test("E2E-EDGE-003 — Org switcher lists only member orgs", async ({ page }) => {
     await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
     await page.goto("/app");
-    const orgSwitcher = page.getByRole("button", { name: /organization|switch org|org/i }).or(page.getByLabel(/organization/i));
+    // An org switcher, when one renders, is in the header; the sidebar's "Organization" nav group is not one.
+    const header = page.getByRole("banner");
+    const orgSwitcher = header.getByRole("button", { name: /organization|switch org/i });
     if (await orgSwitcher.isVisible()) {
       await orgSwitcher.click();
-      const options = page.getByRole("option").or(page.getByRole("menuitem"));
+      const options = header.getByRole("option").or(header.getByRole("menuitem"));
       await expect(options.first()).toBeVisible({ timeout: 5_000 });
       const count = await options.count();
       expect(count).toBeGreaterThanOrEqual(0);

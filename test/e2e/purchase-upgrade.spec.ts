@@ -13,9 +13,10 @@ test.describe("Org Admin — F-19: Upgrade and manage subscription", () => {
   test("E2E-F19-001 — Billing, upgrade, credits, invoices", async ({ page }) => {
     await page.goto("/app/settings/billing");
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(
-      page.getByText(/billing|subscription|plan|usage|credits/i)
-    ).toBeVisible({ timeout: 15_000 });
+    // The billing panel loads client-side; its Plan section appears once it has.
+    await expect(page.getByRole("main").getByRole("heading", { level: 2, name: "Plan", exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
 
     const upgradeBtn = page.getByRole("button", { name: /upgrade|change plan/i });
     if (await upgradeBtn.isVisible()) {

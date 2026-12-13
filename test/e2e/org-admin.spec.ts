@@ -25,22 +25,35 @@ test.describe("Org Admin — F-6: Onboard organization and invite team", () => {
 
     await page.goto("/app/members");
     await expect(page).not.toHaveURL(/\/login/);
-    const inviteBtn = page.getByRole("button", { name: /invite|invite member|invite user/i });
+    const inviteBtn = page.getByRole("button", { name: "Invite Member", exact: true });
     if (await inviteBtn.isVisible()) {
       await inviteBtn.click();
-      await page.getByPlaceholder(/email|email address/i).fill("engineer@e2e-test.com");
-      await page.getByRole("button", { name: /send invite|invite/i }).click();
-      await expect(page.getByText(/invite|pending|engineer@e2e-test.com/i)).toBeVisible({ timeout: 10_000 });
+      const dialog = page.getByRole("dialog", { name: "Invite member" });
+      const email = `engineer-${Date.now()}@e2e-test.com`;
+      await dialog.getByLabel("Email address").fill(email);
+      await dialog.getByLabel("Role").selectOption({ label: "Org Member" });
+      await dialog.getByRole("button", { name: "Send Invite" }).click();
+      await expect(dialog.getByText(`Invite sent to ${email}`)).toBeVisible({ timeout: 10_000 });
     }
   });
 
   test("E2E-F6-002 — Validation and duplicate team", async ({ page }) => {
     await page.goto("/app/members");
-    const inviteBtn = page.getByRole("button", { name: /invite|invite member/i });
+    const inviteBtn = page.getByRole("button", { name: "Invite Member", exact: true });
     if (await inviteBtn.isVisible()) {
       await inviteBtn.click();
-      await page.getByRole("button", { name: /send invite|invite/i }).click();
-      await expect(page.getByText(/required|invalid|valid email/i)).toBeVisible();
+      const dialog = page.getByRole("dialog", { name: "Invite member" });
+      const sendBtn = dialog.getByRole("button", { name: "Send Invite" });
+      const emailInput = dialog.getByLabel("Email address");
+      // Empty form: the dialog blocks sending instead of showing an error.
+      await expect(sendBtn).toBeDisabled();
+      // A malformed email fails the field's validation, so submitting leaves the dialog open.
+      await emailInput.fill("not-an-email");
+      await dialog.getByLabel("Role").selectOption({ label: "Org Member" });
+      await sendBtn.click();
+      expect(await emailInput.evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false);
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(/invite sent/i)).toHaveCount(0);
     }
   });
 });
@@ -52,15 +65,18 @@ test.describe("Org Admin — F-7: Manage organization users and roles", () => {
 
   test("E2E-F7-001 — Invite, assign role, change role", async ({ page }) => {
     await page.goto("/app/members");
-    await expect(page.getByText(/members|users|team/i)).toBeVisible({ timeout: 10_000 });
-    const inviteBtn = page.getByRole("button", { name: /invite|invite user/i });
+    await expect(page.getByRole("heading", { level: 1, name: "Members" })).toBeVisible({ timeout: 10_000 });
+    const inviteBtn = page.getByRole("button", { name: "Invite Member", exact: true });
     if (await inviteBtn.isVisible()) {
       await inviteBtn.click();
-      await page.getByPlaceholder(/email/i).fill("viewer@e2e-test.com");
-      const roleSelect = page.getByLabel(/role/i);
-      if (await roleSelect.isVisible()) await roleSelect.selectOption({ index: 1 });
-      await page.getByRole("button", { name: /send invite|invite/i }).click();
-      await expect(page.getByText(/viewer@e2e-test.com|pending|invite/i)).toBeVisible({ timeout: 10_000 });
+      const dialog = page.getByRole("dialog", { name: "Invite member" });
+      const email = `viewer-${Date.now()}@e2e-test.com`;
+      await dialog.getByLabel("Email address").fill(email);
+      const roleSelect = dialog.getByLabel("Role");
+      await expect(roleSelect).toBeVisible();
+      await roleSelect.selectOption({ label: "Org Member" });
+      await dialog.getByRole("button", { name: "Send Invite" }).click();
+      await expect(dialog.getByText(`Invite sent to ${email}`)).toBeVisible({ timeout: 10_000 });
     }
   });
 });

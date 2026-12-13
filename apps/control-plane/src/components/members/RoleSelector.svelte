@@ -12,9 +12,11 @@
 		onchange?: (value: string, role: Role) => void;
 		disabled?: boolean;
 		mode?: "name" | "id";
+		/** Lets a `<label for>` name the select. */
+		id?: string;
 	}
 
-	let { roles, value = "", onchange, disabled = false, mode = "name" }: Props = $props();
+	let { roles, value = "", onchange, disabled = false, mode = "name", id }: Props = $props();
 
 	let orgRoles = $derived(roles.filter((r) => r.scope === "organization"));
 	let teamRoles = $derived(roles.filter((r) => r.scope === "team"));
@@ -45,6 +47,7 @@
 </script>
 
 <select
+	{id}
 	class="form-select min-w-0 max-w-full"
 	value={currentValue}
 	onchange={handleChange}

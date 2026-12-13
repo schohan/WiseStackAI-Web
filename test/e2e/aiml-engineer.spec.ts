@@ -13,14 +13,14 @@ test.describe("AI/ML Engineer — F-9: Browse and filter model registry", () => 
   test("E2E-F9-001 — Registry list, filter, sort, detail", async ({ page }) => {
     await page.goto("/app/registry");
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(
-      page.getByText(/model|registry|provider|pricing|context/i)
-    ).toBeVisible({ timeout: 15_000 });
-    const providerFilter = page.getByLabel(/provider/i).or(page.getByRole("combobox").first());
-    if (await providerFilter.isVisible()) {
-      await providerFilter.click();
-      await page.getByRole("option").first().click();
-    }
+    await expect(page.getByRole("heading", { level: 1, name: "Model Registry" })).toBeVisible({
+      timeout: 15_000,
+    });
+    // Filter by category, then sort: both are native selects now.
+    await page.getByRole("combobox", { name: "Category" }).selectOption({ index: 1 });
+    await expect(page.getByRole("combobox", { name: "Task" })).toBeEnabled();
+    await page.getByRole("combobox", { name: "Sort by" }).selectOption({ label: "Context Window" });
+    await expect(page.getByRole("status").getByRole("heading", { name: /matching models/i })).toBeVisible();
     const row = page.getByRole("link", { name: /view|details/i }).or(page.getByRole("row").nth(1)).first();
     if (await row.isVisible()) await row.click();
   });
@@ -49,7 +49,10 @@ test.describe("AI/ML Engineer — F-10: Projects", () => {
     await expect(page.getByRole("heading", { name: /create project/i })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByRole("searchbox", { name: /search scenarios/i })).toBeVisible();
+    // Scenarios moved to the benchmark wizard; a new project is a plain title/description form.
+    const form = page.getByRole("region", { name: "Project task" });
+    await expect(form.getByRole("textbox", { name: "Title" })).toBeVisible();
+    await expect(form.getByRole("button", { name: "Create project" })).toBeVisible();
   });
 });
 
@@ -191,7 +194,7 @@ test.describe("AI/ML Engineer — F-16: View decision history", () => {
     await page.goto("/app/projects?filter=all");
     await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByText(/decision|history|rationale|model|project/i)).toBeVisible({ timeout: 15_000 }).catch(() => {});
-    const dateFilter = page.getByLabel(/date|filter/i);
+    const dateFilter = page.getByLabel(/date/i);
     if (await dateFilter.isVisible()) await dateFilter.fill("");
     const viewLink = page.getByRole("link", { name: /view/i }).or(page.getByRole("button", { name: /view/i })).first();
     if (await viewLink.isVisible()) await viewLink.click();

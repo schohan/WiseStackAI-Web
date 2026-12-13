@@ -13,9 +13,9 @@ test.describe("Engineering Leader — F-8: Executive dashboard, approve recommen
   test("E2E-F8-001 — Dashboard, approve, override, export, decision history", async ({ page }) => {
     await page.goto("/app");
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(
-      page.getByText(/dashboard|initiatives|recommendations|benchmarks/i)
-    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("main").getByRole("heading", { level: 1, name: /welcome back/i })).toBeVisible({
+      timeout: 15_000,
+    });
 
     const approveBtn = page.getByRole("button", { name: /approve/i }).first();
     if (await approveBtn.isVisible()) {
