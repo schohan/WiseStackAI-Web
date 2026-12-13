@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import InviteModal from "./InviteModal.svelte";
 	import ResetPasswordModal from "./ResetPasswordModal.svelte";
 	import RoleSelector from "./RoleSelector.svelte";
@@ -65,6 +66,11 @@
 	let invitesError = $state<string | null>(null);
 
 	let showInviteModal = $state(false);
+	/** The button is server-rendered; a click before hydration would do nothing. */
+	let hydrated = $state(false);
+	onMount(() => {
+		hydrated = true;
+	});
 	let detailMember = $state<Member | null>(null);
 	let addToTeamMember = $state<Member | null>(null);
 	let addToTeamTeams = $state<Team[]>([]);
@@ -369,7 +375,7 @@
 			</p>
 		</div>
 		{#if isAdmin}
-			<button class="btn btn--primary" onclick={() => (showInviteModal = true)}>
+			<button class="btn btn--primary" disabled={!hydrated} onclick={() => (showInviteModal = true)}>
 				<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15" />
 				</svg>

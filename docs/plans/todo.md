@@ -478,6 +478,11 @@ No hosting provider is chosen. The image must run unchanged on a VPS with Docker
     - Every failure is an outdated selector on a page this branch didn't change: a locator matching two elements, or text the page no longer shows. The pages are registry, projects hub, decision history, members/invites, billing, tenants, admin registry, org switcher, and one API 403 check.
     - The CI smoke specs and every job flow pass: Quick Compare, datasets, benchmark run, share/export, and the tenant and assume-org flows.
     - Still open: fix the 13 outdated specs (separate work), and see CI run once the branch is pushed.
+  - 2026-12-13, after merging into `main` (cd98b575):
+    - Unit tests: 1514 passed. `astro check`: 0 errors.
+    - Full e2e suite: 35 passed, 1 failed, 2 skipped.
+    - The failure is E2E-F6-001: the Invite Member dialog never opened. That spec passes 15 of 15 when run alone (`--repeat-each=5`), so it's a flaky click before the page is ready under full-suite load, not a regression.
+    - Fixed: `MemberManager.svelte` keeps Invite Member disabled until the component hydrates (the same `hydrated` flag `LoginForm.svelte` uses), so a click can't land before the handler exists, and Playwright's `click()` waits for it. Two full runs afterwards: 36 passed, 0 failed, 2 skipped each. Still open: GitHub CI on `main` once it is pushed.
 - [x] `git grep -i execution-plane` returns only archived docs (plus dated records and the deliberate `SETUP.md` line; Phase 7).
 - [x] The scale and resilience check in Phase 6 passes (on the local compose stack; repeat on staging once a host exists).
 - [x] Every operation in the runbooks is an `ops` command. Nothing needs a provider console (Atlas and DNS setup are in the VPS playbook; Phase 7).
