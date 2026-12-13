@@ -1,3 +1,24 @@
+# Full Playwright e2e suite green on `main` (2026-12-13)
+
+Status: done. Committed on `claude/beautiful-murdock-59edbe`, branched from `main` (9868c777). Not pushed.
+
+**Symptom:** the full suite (`test/e2e/*.spec.ts`) on `main` gave 23 passed, 13 failed, 2 skipped. Most failures were locators the UI had outgrown (broad `getByText` regexes hitting the sidebar, duplicate "Invite"/"Model Registry"/"Edit" matches, removed elements). Three needed more than a locator:
+
+- **App bug (fixed):** the invite dialog's "Role" `<label for="invite-role">` named nothing, because `RoleSelector` rendered its `<select>` without an id. `RoleSelector` now takes an `id`, and `InviteModal` passes `invite-role`.
+- **Fixture (fixed):** org1 from `scripts/seed-data/test-users.json` was on Free (3 seats) with 3 members, so no invite could ever be sent ("Organization has reached its seat limit of 3"). The seed now reads an optional per-org `plan` (default `free`), and org1 is on `starter`.
+- **Test (fixed):** E2E-EDGE-002 asked for `/api/orgs/other-tenant-id-000000000000/projects`. That id is not an ObjectId, so the API answers 400 before checking membership, which is correct. The test now asks for every real tenant: the org admin's own answers 200 and every other answers 403.
+
+- [x] Run the suite the CI way (mongo:7.0, CI env from `web.yml`, built server, mock execution plane) and reproduce the failures.
+- [x] Fix each locator: role plus exact name, or scoped to a region. Assertions stay as strict or stricter.
+- [x] Fix the app or fixture where the locator was not the problem (above).
+- [x] Full suite green from a freshly seeded database, and again on rerun.
+
+## Review
+
+- Fresh seed: 36 passed, 0 failed, 2 skipped. The rerun on the same database gave the same counts. The 2 skips are the data-dependent `test.skip()` paths in edge E2E-F2-003/F2-004, which also skip on `main`.
+- `pnpm astro check`: 0 errors.
+- Changed assertions where the UI's behavior changed: E2E-F6-002 now expects a disabled Send Invite on an empty form and a failed `validity` check on a malformed email (the dialog no longer prints a "required" message). E2E-F10-002 checks the new project form, since scenario search moved to the benchmark wizard. E2E-F5-001 picks `starter`, because `team` is a legacy id.
+
 # Superadmin can't assume an org from the tenant page (2026-12-10)
 
 Status: done. Committed on `fix/assume-org`, branched from `main`.

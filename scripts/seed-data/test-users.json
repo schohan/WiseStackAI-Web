@@ -3,6 +3,7 @@
   "organizations": [
     {
       "slug": "org1",
+      "plan": "starter",
       "name": "Organization 1",
       "users": [
         {

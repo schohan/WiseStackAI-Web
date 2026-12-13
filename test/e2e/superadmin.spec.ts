@@ -41,8 +41,10 @@ test.describe("Superadmin — F-1: Provision new customer organization", () => {
     await page.getByRole("button", { name: /^create tenant$/i }).click();
 
     await expect(page).toHaveURL(/\/app\/admin\/tenants\/[a-f0-9]+/, { timeout: 15_000 });
-    await expect(page.getByText(orgName)).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText(/active|suspended/)).toBeVisible();
+    const title = page.getByRole("heading", { level: 1, name: orgName });
+    await expect(title).toBeVisible({ timeout: 10_000 });
+    // The status badge sits beside the tenant's name.
+    await expect(title.locator("..").getByText(/^(active|suspended)$/i)).toBeVisible();
   });
 
   test("E2E-F1-002 — Provision new organization — validation errors", async ({ page }) => {
@@ -73,9 +75,9 @@ test.describe("Superadmin — F-2: Manage tenant from detail page", () => {
     const viewLink = page.getByRole("link", { name: "View" }).first();
     await viewLink.click();
     await expect(page).toHaveURL(/\/app\/admin\/tenants\/[a-f0-9]+/);
-    await expect(page.getByText(/Slug|Status|Plan|Members/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("main").getByRole("term").filter({ hasText: /^Slug$/ })).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.locator("#edit-name")).toBeVisible();
     await page.locator("#edit-name").fill("Updated Tenant Name");
     await page.getByRole("button", { name: /^Save$/i }).click();
@@ -178,10 +180,14 @@ test.describe("Superadmin — F-3: Manage global model registry", () => {
 
   test("E2E-F3-001 — Model registry (admin) — navigate if available", async ({ page }) => {
     await page.goto("/app/admin/tenants");
-    const registryLink = page.getByRole("link", { name: /model registry|registry/i });
+    // The sidebar has the org's Model Registry (/app/registry) and the admin one; this flow is the admin one.
+    const registryLink = page
+      .getByRole("navigation", { name: "Application" })
+      .getByRole("link", { name: "Model Registry", exact: true })
+      .and(page.locator('[href="/app/admin/registry"]'));
     if (await registryLink.isVisible()) {
       await registryLink.click();
-      await expect(page).not.toHaveURL(/\/login/);
+      await expect(page).toHaveURL(/\/app\/admin\/registry/);
     } else {
       test.skip();
     }
@@ -223,13 +229,16 @@ test.describe("Superadmin — F-5: Manage billing and subscriptions", () => {
     }
     await page.getByRole("link", { name: "View" }).first().click();
     await expect(page).toHaveURL(/\/app\/admin\/tenants\/[a-f0-9]+/);
-    await expect(page.getByText(/Billing|Plan|Credits|Usage/i)).toBeVisible({ timeout: 10_000 });
-    const editBtn = page.getByRole("button", { name: "Edit" });
+    await expect(page.getByRole("main").getByRole("tab", { name: "Billing" })).toBeVisible({ timeout: 10_000 });
+    const editBtn = page.getByRole("button", { name: "Edit", exact: true });
     if (await editBtn.isVisible()) {
       await editBtn.click();
-      await page.locator("#edit-plan").selectOption("team");
+      // "team" was renamed "starter".
+      await page.locator("#edit-plan").selectOption("starter");
       await page.getByRole("button", { name: /^Save$/i }).click();
-      await expect(page.getByText("team")).toBeVisible({ timeout: 10_000 });
+      // The plan badge sits beside the tenant's name.
+      const header = page.getByRole("main").getByRole("heading", { level: 1 }).locator("..");
+      await expect(header.getByText("Starter", { exact: true })).toBeVisible({ timeout: 10_000 });
     }
   });
 });

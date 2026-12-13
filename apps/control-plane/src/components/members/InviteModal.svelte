@@ -153,6 +153,7 @@
 				<div class="form-group">
 					<label for="invite-role" class="form-label">Role</label>
 					<RoleSelector
+						id="invite-role"
 						{roles}
 						value={selectedRole}
 						onchange={handleRoleChange}

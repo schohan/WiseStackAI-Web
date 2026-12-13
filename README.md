@@ -51,7 +51,7 @@ SUPERADMIN_PASSWORD='replace-with-a-unique-password'
 
 The command runs migrations, then seeds the bootstrap superadmin, roles, and billing defaults. No providers or models are seeded: connect a provider and ingest its models from the admin registry. Each database records completed migrations and seeds, so you can rerun the command to apply pending steps. Changing seed files or bootstrap values does not update records from a completed seed.
 
-- Edit [test-users.json](scripts/seed-data/test-users.json) to customize the optional fixture organizations and accounts. After initialization, run `pnpm db:seed-test-users:dev` or `pnpm db:seed-test-users:test` to load them into development or the end-to-end database. The fixture password is public and intended for disposable databases.
+- Edit [test-users.json](scripts/seed-data/test-users.json) to customize the optional fixture organizations and accounts. An organization's optional `plan` sets its billing plan (default `free`, which caps seats at 3); the first organization is on `starter` so the end-to-end invite tests have seats to invite into. After initialization, run `pnpm db:seed-test-users:dev` or `pnpm db:seed-test-users:test` to load them into development or the end-to-end database. The fixture password is public and intended for disposable databases.
 
 ## Deploy
 
