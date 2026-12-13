@@ -12,15 +12,15 @@ Golden synthesis generates draft benchmark rows (with `input` and a typed `expec
 - **Start job** — `POST .../synthesis-jobs` validates mode/contexts/documents, estimates credits, inserts `goldenSynthesisJobs` (`queued`), queues a `golden_synthesis` worker job, stores its id as `executionJobId`
 - **Run / poll** — the worker runs the job and records drafts (including `metadata.synthesis`); `GET .../synthesis-jobs/:jobId` returns the job and fails it if its worker job is gone
 - **Commit** — `POST .../commit` requires `ready_for_review` and ≥1 sample; deducts credits (`golden_synthesis`); creates dataset; status `committed`
-- **Cancel** — `DELETE .../:jobId` cancels backend + sets `cancelled`; audits
+- **Cancel** — `DELETE .../:jobId` cancels the queued `golden_synthesis` job (at once if waiting, via its cancel flag if running) and sets `cancelled`; audits
 - **Options** — `maxGoldensPerContext` (default 2), `includeExpectedOutput` (default true), `singleTurn` true
 - **Modes** — `from_contexts`, `from_documents`, `from_images` (field extraction pre-fill from document images), `draft_criteria` (dataset criteria from a description; free, never committed, hidden from the drafts list)
 - **Provider** — `deepeval`
 - **Credits** — 2 per golden + 1 per source document; estimate at start; deduct on commit
 - **UI** — Dataset intake tabs (From documents, From contexts, review table, progress)
-- **Ops** — Cross-tenant list/detail/cancel; live execution-plane synthesis table
-- **Contracts** — `golden-synthesis-request|status|result` JSON Schema + Zod
-- **Tests** — Contract tests, credit estimate tests, mock execution-plane synthesis API tests
+- **Worker** — runs as a `golden_synthesis` queue job in the TypeScript worker (`synthesis-job.ts` → `synthesis-runner.ts`); `INFERENCE_MODE=mock` returns sample drafts
+- **Ops** — Cross-tenant list/detail/cancel; the job also shows in the Platform Ops job queue tab
+- **Tests** — Runner, prompt, document-text, flow and credit estimate tests (`test/modules/golden-synthesis/`)
 
 ## API Endpoints (Implemented)
 
@@ -55,8 +55,9 @@ Golden synthesis generates draft benchmark rows (with `input` and a typed `expec
 | `apps/control-plane/src/components/datasets/intake/SynthesisOptionsForm.svelte` | Options |
 | `apps/control-plane/src/components/datasets/intake/SynthesisJobProgress.svelte` | Progress |
 | `apps/control-plane/src/components/datasets/intake/SynthesisReviewTable.svelte` | Review |
-| `test/support/execution-plane/src/synthesis-*.ts` | Mock EP |
-| `apps/execution-plane/app/api/synthesis.py` | Python EP routes |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-job.ts` | Queue job handler (worker) |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-runner.ts` | Runs each mode, mock or live |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/document-text.ts` | PDF, DOCX and text extraction |
 
 ## Supported Workflows
 
@@ -65,7 +66,7 @@ Golden synthesis generates draft benchmark rows (with `input` and a typed `expec
 | **UC-1.12 From contexts** | Supported | Context groups → job → review → commit |
 | **UC-1.12 From documents** | Supported | Upload → job → review → commit |
 | **UC-1.6 after commit** | Supported | Result is a normal golden dataset for UC-1.7 |
-| **UC-0.6 Platform Ops synthesis** | Supported | `/app/admin/ops#synthesis` + execution-plane tab |
+| **UC-0.6 Platform Ops synthesis** | Supported | `/app/admin/ops#synthesis` + job queue tab |
 | **AI/ML Engineer Flow 3.1** | Supported | Synthesis is an additional intake path beside upload |
 
 ## Gaps: Design vs Implementation
@@ -76,7 +77,7 @@ Golden synthesis generates draft benchmark rows (with `input` and a typed `expec
 | Multi-turn goldens | `singleTurn` hardcoded true |
 | Tenant job history list | Intake flow only; history is Superadmin Ops |
 | Charge credits at start | Charged/deducted on commit after generation |
-| Real document parse in Python EP | Phase 2 of execution-plane plan; mock synthesizes from context/metadata |
+| Document parsing | PDF and DOCX text extraction in the worker (`document-text.ts`); no OCR for scanned PDFs |
 
 ## Integration Points
 

@@ -17,7 +17,7 @@ A member scores shortlisted models on a dataset. The run costs credits up front 
    - Each finished unit is saved in `benchmarkUnitCheckpoints`, so a job retried after a lost worker skips finished units.
    - Results go through `recordRunResults` → `persistRunResults`; a failure goes through `recordRunFailure`, a cancel through `recordRunCancelled`. Both refund.
 5. Reading a run (`getBenchmark`) calls `reconcileWithJob`: a run whose job ended without recording it is failed (or cancelled) and refunded.
-6. Stale jobs: the maintenance endpoint (see 10) calls `reconcileStaleExecutionJobs` in `apps/control-plane/src/lib/features/operations/reconcile-stale-jobs.ts`.
+6. Stale jobs: the maintenance command (see 10) calls `reconcileStaleExecutionJobs` in `apps/control-plane/src/lib/features/operations/reconcile-stale-jobs.ts`.
 7. After the run: recommendation, approval (`approve-model.ts`), drift watch (see 13).
 
 ## Data

@@ -1,5 +1,7 @@
 # Module: realtime
 
+> **Archived 2026-12-12.** Never built. Written when jobs ran in the Python execution plane, which was removed on 2026-12-11; the code paths and HTTP calls it names do not exist. Jobs now run in the TypeScript worker from the MongoDB `jobQueue` collection ([job lifecycle](../../02-architecture/05-eval-pipeline.md)).
+
 ## Responsibility
 
 Push **live benchmark progress and trace events** from the Control Plane to authenticated browser clients. Provides Server-Sent Events (SSE) by default; WebSockets are reserved for bi-directional cancel/pause messaging in a later phase.

@@ -42,7 +42,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 - **UC-0.5** — As **Superadmin**, I view/edit a tenant, suspend (reason) or activate, add credits; suspend blocks org login until reactivated.
 - **UC-0.2** — As **Superadmin**, I maintain the global model registry for all tenants.
 - **UC-0.3** — As **Superadmin**, I monitor platform health and drill into issues.
-- **UC-0.6** — As **Superadmin**, I use **Platform Ops** (`/app/admin/ops`) to inspect cross-tenant eval runs, golden synthesis jobs, the live execution-plane queue, and registry refresh jobs (detail, cancel, JSON payloads). See [platform-ops.md](platform-ops.md).
+- **UC-0.6** — As **Superadmin**, I use **Platform Ops** (`/app/admin/ops`) to inspect cross-tenant eval runs, golden synthesis jobs, Quick Compare jobs, the worker job queue, and registry refresh jobs (detail, cancel, JSON payloads). See [platform-ops.md](platform-ops.md).
 - **UC-0.4** — As **Superadmin**, I manage billing and tiers across orgs.
 
 ---
@@ -87,7 +87,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 ## 8. Benchmarks & recommendations (T1)
 
 - **UC-1.5** — As **Engineer / Leader**, I get **Performance / Budget / Balanced** recommendations with rationale for the scenario; I can promote one or more recommended models into the scenario's final model list, and overrides are logged.
-- **UC-1.7** — As **Engineer**, I run **async** benchmarks (queue, worker, Execution Plane) on a benchmark's model shortlist inside a project; each benchmark picks its scenario, dataset, and prompt version from that project. I see status through completion, get reports, and may **approve a model** for the project and scenario (replacing the earlier approval) and link canonical dataset if missing. Traces when shipped.
+- **UC-1.7** — As **Engineer**, I run **async** benchmarks (MongoDB job queue and worker) on a benchmark's model shortlist inside a project; each benchmark picks its scenario, dataset, and prompt version from that project. I see status through completion, get reports, and may **approve a model** for the project and scenario (replacing the earlier approval) and link canonical dataset if missing. Traces when shipped.
 - **UC-1.14** — As **Engineer**, I keep **prompts** in the project (**Prompt** stage, `/app/projects/:id/prompt`), set a default prompt, and use them when I try one registry model, start a Quick Compare run, or choose the prompt version a benchmark runs. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md). Shipped.
 - **Leader** — Executive dashboard, approve/override with reasons, compliance summary widgets (T1 visibility; T3 compliance depth).
 
@@ -161,7 +161,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 ## 17. Cross-cutting
 
 - **Isolation:** API and UI enforce `organizationId`; users only see orgs they belong to.
-- **Eval stack:** Control Plane + Execution Plane; async contract in [02-architecture/05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md).
+- **Eval stack:** web app + TypeScript worker sharing MongoDB; job lifecycle in [02-architecture/05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md).
 
 ---
 

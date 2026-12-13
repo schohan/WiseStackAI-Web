@@ -16,7 +16,11 @@ One page per workflow, for engineers who operate and debug the app. Each page ha
 | [10](10-reporting-and-maintenance.md) | Reports, spend, scheduled maintenance | Org admin, scheduler | `/app/settings/reports`, `main.mjs maintenance` |
 | [11](11-user-offboarding.md) | Deactivate, remove or delete a user | Org admin or user | `/app/members` |
 | [12](12-org-suspension-and-deletion.md) | Suspend an org (deletion is a gap) | Superadmin | `/app/admin/tenants` |
-| [13](13-drift-watch.md) | Drift watch | Member, cron | Benchmark → Drift watch |
+| [13](13-drift-watch.md) | Drift watch | Member, scheduler | Benchmark → Drift watch |
+
+## Commands in these pages
+
+The `curl` checks and `db.` queries in these pages are written for a local stack. On a deployed stack, run every operation through `deploy/ops` (see `deploy/README.md`), and run the `db.` queries in `deploy/ops shell <env> mongo`.
 
 ## Known gaps
 

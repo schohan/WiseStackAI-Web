@@ -7,7 +7,7 @@ Two checks run from `runDueDriftScans`:
 1. **Registry scan** (`scanWatchedApprovedModels`). Compares the approved model's catalog price, status, capabilities, and compliance with the last snapshot. `economic` alerts from this path are list-price projections. They are the default.
 2. **Functional re-run** (`runFunctionalDriftChecks`). When org config `publishFunctionalAlerts` is true, the scheduler submits one eval job per watched benchmark: the canonical dataset, the approved model, and up to `maxChallengers` similar models (eligible under project compliance, policy-allowed, projected cheaper). A savings alert is written only when every configured metric stays within `scoreTolerance` of the approved model (default 0.02). That alert's dedupe key starts with `economic-functional:`. Price-only `economic` alerts are suppressed for that watch while publishing is on.
 
-`publishFunctionalAlerts` defaults off. Eval inference in the execution plane is still `MockInferenceClient`, so scores are not a customer-grade functionality proof until that client calls a real provider. Manual `POST .../re-evaluate` creates the comparison benchmark and calls `runBenchmark`.
+`publishFunctionalAlerts` defaults off. Functional re-runs are ordinary `benchmark_run` jobs in the TypeScript worker, so they call real providers unless `INFERENCE_MODE=mock`. Manual `POST .../re-evaluate` creates the comparison benchmark and calls `runBenchmark`.
 
 The scanner does not read production traffic. Functional runs deduct benchmark credits (with the drift re-eval discount). Registry-only scans do not.
 
@@ -69,7 +69,7 @@ Monitors selected benchmarks for registry changes and, when functional publishin
   checks, confidence, and source data quality are stored on the alert.
 - Lifecycle actions (acknowledge, dismiss with reason, add challenger, and
   re-evaluate) are audited and emitted as webhook events.
-- Re-benchmark uses the watched benchmark's canonical dataset. `POST .../re-evaluate` submits that run to the execution plane when the dataset is present. Without one, the API returns a prefill payload and does not submit.
+- Re-benchmark uses the watched benchmark's canonical dataset. `POST .../re-evaluate` queues that run for the worker when the dataset is present. Without one, the API returns a prefill payload and does not submit.
 - A functional `economic` alert includes `reBenchmarkId`, per-metric approved model and challenger scores, `scoreTolerance`, and the summed run cost for both models. The monthly dollar figure still comes from the workload profile, not from the dataset run cost.
 - Drift monitoring is a Tier 2 (Platform) feature — gated by `enableDriftMonitoring` feature flag.
 - Notification channels are configurable: in-app, email, Slack, webhook.

@@ -8,7 +8,7 @@
 
 Platform Ops is the Superadmin **production-support dashboard** for long-running jobs. It is not a tenant feature. Superadmins use it to see what is running, which tenant owns it, and why a job is stuck — during customer calls and incident debugging.
 
-The page copy: visibility into eval runs, synthesis jobs, **Quick Compare jobs**, and the execution plane backend.
+The page copy: visibility into eval runs, synthesis jobs, **Quick Compare** and the **job queue**. Every job runs in the TypeScript worker from the MongoDB `jobQueue` collection; each tab shows the product record and, in its detail panel, the queue job behind it.
 
 ---
 
@@ -22,24 +22,23 @@ The page copy: visibility into eval runs, synthesis jobs, **Quick Compare jobs**
 
 ## Tabs (all features on this page)
 
-Hash routing: `#overview` (default), `#evals`, `#synthesis`, `#trials`, `#execution-plane`. `#registry-refresh` currently maps to **Overview**.
+Hash routing: `#overview` (default), `#evals`, `#synthesis`, `#quick-compare`, `#queue`. `#registry-refresh` maps to **Overview**.
 
 ### 1. Overview
 
-Control-plane counts plus execution-plane reachability:
+Counts from MongoDB plus worker queue health:
 
 | Block | What it shows |
 | --- | --- |
-| Execution plane health | URL, `healthz` / `readyz`, reachable flag |
+| Workers | Queued and running jobs by type, age of the oldest queued job, running jobs with expired leases, jobs failed in the last 24 hours. Warns when a job has waited over 5 minutes (no worker taking jobs) or a lease has expired (a worker died; another takes the job over). |
 | Eval runs | Total, active, counts by status; recent runs |
 | Synthesis jobs | Total, active (`queued` / `parsing` / `generating`), counts by status |
 | Quick Compare jobs | Total, active (`queued` / `running`), counts by status |
 | Registry refresh jobs | Total, active, counts by status; recent jobs |
-| Execution Plane jobs | Backend counts and recent jobs from the configured service |
 
 ### 2. Eval runs
 
-Paginated **persisted** benchmark runs across tenants (MongoDB `benchmarks`). Filters: organization, status. Row: run id, tenant, status, progress, models, times. **View** opens the eval detail panel (control-plane fields + execution-plane config / trace / results JSON). Superadmin can **cancel** an in-flight run on the backend.
+Paginated **persisted** benchmark runs across tenants (MongoDB `benchmarks`). Filters: organization, status. Row: run id, tenant, status, progress, models, times. **View** opens the eval detail panel: the benchmark record, its config / trace / results JSON, and its queue job. Superadmin can **cancel** an in-flight run; the cancel sets the queue job's cancel flag and the worker stops within a few seconds.
 
 ### 3. Synthesis
 
@@ -55,23 +54,15 @@ Paginated **persisted** golden synthesis jobs (`goldenSynthesisJobs`). This is t
 | Credits | Credits charged after generation |
 | Created | Job create time |
 
-**View** opens [Synthesis detail](#synthesis-detail). Optional **cancel** posts to the execution plane.
+**View** opens [Synthesis detail](#synthesis-detail). Optional **cancel** cancels the synthesis queue job.
 
-### 4. Trials
+### 4. Quick Compare
 
-Paginated **persisted** Quick Compare jobs (`quickCompares`). Engineers start them from a project's Shortlist stage. Filters: organization, status (`queued` \| `running` \| `completed` \| `failed` \| `cancelled`). Row: job id, tenant, status, category, progress, model count, credits, created. **View** opens control-plane + execution-plane detail. Superadmin can **cancel** an in-flight trial.
+Paginated **persisted** Quick Compare jobs (`quickCompares`). Engineers start them from a project's Shortlist stage. Filters: organization, status (`queued` \| `running` \| `completed` \| `failed` \| `cancelled`). Row: job id, tenant, status, category, progress, model count, credits, created. **View** opens the comparison and its queue job. Superadmin can **cancel** an in-flight comparison.
 
-### 5. Execution plane
+### 5. Job queue
 
-Jobs reported by the configured Execution Plane:
-
-- Eval jobs (job id, status, org, progress, scenario).
-- Synthesis jobs (job id, status, mode, started at).
-- Quick Compare jobs (job id, status, scenario).
-
-Python reads durable job state from its job database. The local TypeScript mock keeps jobs in memory. Use **Eval runs**, **Synthesis**, and **Trials** for MongoDB records and customer-facing status.
-
-Clicking a live synthesis row loads `/api/admin/ops/execution-plane/synthesis/:jobId` (execution-plane admin detail, not the control-plane record).
+Jobs in `jobQueue`, newest first, filterable by type (`benchmark_run`, `golden_synthesis`, `quick_compare`, `quick_prompt`, `registry_refresh`) and status. Each row shows the type, status, attempts, the worker holding the lease, and timestamps; **View** shows the payload (ids only, never provider keys) and the last error. Finished jobs are kept for 7 days. Use the other tabs for customer-facing status.
 
 ### Registry refresh (on Overview)
 
@@ -81,22 +72,9 @@ Recent registry refresh runs are summarized here. Creating and scheduling them i
 
 ## Synthesis detail
 
-Split into two tables:
+**Synthesis job** (MongoDB `goldenSynthesisJobs`): job id, status, tenant, mode, provider, progress, draft sample count, credits estimated/charged, dataset name, error, created/completed, plus JSON drill-down for options, contexts, document IDs, and a preview of the first five draft samples.
 
-**Control plane** (MongoDB): job id, status, tenant, mode, provider, progress, draft sample count, credits estimated/charged, execution job id, dataset name, error, created/completed, plus JSON drill-down for options, contexts, document IDs, and a preview of the first five draft samples.
-
-**Execution Plane** (backend job record, subject to retention): backend status, job detail, results, error.
-
----
-
-## Why two lists of synthesis jobs
-
-| List | Source | Survives restart | Tenant-aware billing / dataset |
-| --- | --- | --- | --- |
-| `#synthesis` | `goldenSynthesisJobs` | Yes | Yes |
-| `#execution-plane` synthesis table | Execution Plane job store | Yes with Python and persistent storage | Backend job data |
-
-The same split exists for evals (`#evals` vs live eval jobs).
+**Queue job** (`jobQueue`): job id, type, status, attempts, worker and lease expiry while running, cancel requested, last error, queued/started/finished times, payload.
 
 ---
 
@@ -104,16 +82,16 @@ The same split exists for evals (`#evals` vs live eval jobs).
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/admin/ops/overview` | Counts, health, recent evals / registry jobs |
+| GET | `/api/admin/ops/overview` | Counts, worker queue health, recent evals / registry jobs |
 | GET | `/api/admin/ops/eval-runs` | Paginated eval runs |
-| GET | `/api/admin/ops/eval-runs/:runId` | Eval detail (both planes) |
-| POST | `/api/admin/ops/eval-runs/:runId?action=cancel` | Cancel eval on backend |
+| GET | `/api/admin/ops/eval-runs/:runId` | Eval detail with its queue job |
+| POST | `/api/admin/ops/eval-runs/:runId?action=cancel` | Cancel the run's queue job |
 | GET | `/api/admin/ops/synthesis-jobs` | Paginated synthesis jobs (`organizationId`, `status`, `limit`, `offset`) |
-| GET | `/api/admin/ops/synthesis-jobs/:jobId` | Synthesis detail (both planes) |
-| POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel synthesis on backend |
-| GET | `/api/admin/ops/execution-plane/jobs` | Live eval + synthesis queues |
-| GET | `/api/admin/ops/execution-plane/evals/:jobId` | Live eval job |
-| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Live synthesis job |
+| GET | `/api/admin/ops/synthesis-jobs/:jobId` | Synthesis detail with its queue job |
+| POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel the synthesis queue job |
+| GET | `/api/admin/ops/quick-compare-jobs` | Paginated Quick Compare jobs |
+| GET/POST | `/api/admin/ops/quick-compare-jobs/:jobId` | Detail / cancel |
+| GET | `/api/admin/ops/queue-jobs` | Queue jobs (`type`, `status`, `limit`) |
 | GET/POST | `/api/admin/ops/registry-refresh-jobs` | List / trigger registry refresh |
 | GET/POST | `/api/admin/ops/registry-refresh-jobs/:jobId` | Detail / cancel |
 

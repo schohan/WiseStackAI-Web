@@ -89,8 +89,8 @@ SYS-12: Initialize Audit Log Infrastructure
 | `datasetSourceDocuments` | Per-org/team | Yes | Uploaded files used as synthesis source documents |
 | `benchmarks` | Per-org/team | Yes | Benchmark run records |
 | `benchmarkResults` | Per-org/team | Yes | Per-sample benchmark scores |
-| `traces`, `traceEvents` | Per-org/team | Yes | **(Planned)** Trace metadata for eval runs (Control Plane persistence from Execution Plane callbacks) |
-| `metrics_runs`, `metrics_rollups` | Per-org/team | Yes | **(Planned)** Aggregated eval metrics for trends / dashboards |
+| `jobQueue` | Platform (job payload carries `organizationId`) | Yes | Worker queue: one document per job (type, ids-only payload, status, lease, cancel flag); finished jobs kept 7 days |
+| `benchmarkUnitCheckpoints` | Per-job | Yes | Finished units of a running benchmark, so a job taken over by another worker resumes |
 | `driftAlerts` | Per-org | Yes | Drift detection events |
 | `compliancePolicies` | Per-org | Yes | Org-wide compliance rules |
 | `billingAccounts` | Per-org | Yes | Subscription and usage tracking |
@@ -306,7 +306,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | Superadmin |
 | **Goal** | Configure platform-wide defaults, rate limits, and feature flags so the platform behaves correctly for all tenants |
 | **Preconditions** | Superadmin is authenticated (SYS-1). Database schema is initialized (SYS-2). |
-| **Main flow** | 1. Superadmin navigates to system configuration. 2. Configures platform defaults: default benchmark timeout, maximum concurrent benchmarks per org, maximum golden dataset size, rate limits (API requests per minute per org), maintenance window schedule. **Operational:** environment must provide **Redis** (or equivalent) when **asynchronous benchmark orchestration** (BullMQ) is enabled; **Execution Plane** base URL and **internal service token** for callbacks must be configured per deployment (see [05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md)). 3. Configures feature flags per tier: `enableCustomBenchmark` (Team+), `enableDriftMonitoring` (Platform+), `enableComplianceDashboard` (Enterprise), `enableSsoSaml` (Enterprise), `enableAuditExport` (Enterprise), `enableCostGuardrails` (Platform+). 4. Saves configuration to `systemConfig`. 5. Changes take effect immediately (or on next request cycle). 6. Logs all changes to `auditLogs`. |
+| **Main flow** | 1. Superadmin navigates to system configuration. 2. Configures platform defaults: default benchmark timeout, maximum concurrent benchmarks per org, maximum golden dataset size, rate limits (API requests per minute per org), maintenance window schedule. **Operational:** each deployment must run at least one worker (`ROLE=worker`, or `ROLE=all` in one process) to execute benchmarks and other jobs from the MongoDB job queue (see [05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md)). 3. Configures feature flags per tier: `enableCustomBenchmark` (Team+), `enableDriftMonitoring` (Platform+), `enableComplianceDashboard` (Enterprise), `enableSsoSaml` (Enterprise), `enableAuditExport` (Enterprise), `enableCostGuardrails` (Platform+). 4. Saves configuration to `systemConfig`. 5. Changes take effect immediately (or on next request cycle). 6. Logs all changes to `auditLogs`. |
 | **Postconditions** | Platform operates within configured limits. Feature flags control tier-appropriate access. |
 | **Alternatives** | Invalid configuration value → validation error with allowed range. Feature flag change affects active users → system queues the change for next session refresh or applies gracefully. |
 
@@ -493,4 +493,4 @@ These constraints apply across all system use cases.
 | **Seed data versioning** | Seed scripts track version numbers to support incremental updates |
 | **Secret management** | No credentials in code or config files — use environment variables or vault |
 | **Index-first design** | Every collection has indexes designed for its primary query patterns before data is written |
-| **Benchmark orchestration** | Tier 1+ custom benchmarks assume **Redis/BullMQ** and a reachable **Execution Plane**; Control Plane remains authoritative for persistence via callbacks |
+| **Benchmark orchestration** | Tier 1+ custom benchmarks run as jobs in the MongoDB job queue and need at least one running worker; MongoDB is the only store for runs, results and queue state |

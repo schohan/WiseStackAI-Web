@@ -54,7 +54,7 @@ Sort by `finalScore` desc, then boost, then cheaper, then newer.
 
 ## Are the scores real?
 
-Yes, every input comes from ingested registry data; nothing is randomly generated or mocked. "Mock" in this area refers only to **Quick Compare runs**, which use the mock Execution Plane unless OpenRouter is configured.
+Yes, every input comes from ingested registry data; nothing is randomly generated or mocked. "Mock" in this area refers only to **Quick Compare runs**, which answer with the deterministic mock caller when `INFERENCE_MODE=mock` or a mock scenario is set, and call real providers otherwise.
 
 ### Status of the production plan (Dec 2026)
 

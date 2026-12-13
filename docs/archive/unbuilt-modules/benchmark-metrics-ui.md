@@ -1,5 +1,7 @@
 # UI Module: benchmarks/metrics
 
+> **Archived 2026-12-12.** Never built. It depends on the unbuilt `realtime`, `trace-metadata` and `metrics-aggregation` modules archived beside it, and on contract types removed with the Python execution plane on 2026-12-11. Benchmark traces today are written by the worker (`trace-recorder.ts`) and read through `GET /api/orgs/:orgId/benchmarks/:benchmarkId/traces`.
+
 ## Responsibility
 
 Render aggregated **metrics dashboards, trends, and historical comparisons** for the org. Powered by `apps/control-plane/src/lib/modules/metrics-aggregation/`. This is the surface that turns "we ran 50 benchmarks" into "here is what changed and what to do about it" — the moat called out in `eval-requirements.md` §11.

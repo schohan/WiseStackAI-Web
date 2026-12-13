@@ -41,11 +41,11 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 22 | Admin | Platform Admin | `/api/admin/*`, `/api/admin/ops/*` | — (reads across collections) | Partial |
 | 23 | Job queue and worker | Control Plane | — (internal); ops at `/api/admin/ops/queue-jobs` | `jobQueue`, `benchmarkUnitCheckpoints` | Implemented |
 | 24 | Eval orchestrator | Control Plane | — (superseded by the job queue) | — | Superseded |
-| 25 | Trace metadata | Control Plane | — (internal) | `traces`, `traceEvents` (planned) | Planned |
-| 26 | Realtime (SSE) | Control Plane | `/api/orgs/.../benchmarks/:runId/stream` | — | Planned |
-| 27 | Metrics aggregation | Control Plane | — (internal) + UI consumption | `metrics_runs`, `metrics_rollups` (planned) | Planned |
+| 25 | Trace metadata | Control Plane | — | — | Not built (design archived) |
+| 26 | Realtime (SSE) | Control Plane | — | — | Not built (design archived) |
+| 27 | Metrics aggregation | Control Plane | — | — | Not built (design archived) |
 
-Registry refresh runs are not a separate index row. Definitions live in superadmin **Jobs** (`platformJobs`, `/app/admin/jobs`); each run is stored in `registryRefreshJobs` and executed by the in-process worker.
+Registry refresh runs are not a separate index row. Definitions live in superadmin **Jobs** (`platformJobs`, `/app/admin/jobs`); each run is stored in `registryRefreshJobs` and runs as a `registry_refresh` queue job in a worker.
 
 ---
 
@@ -221,7 +221,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Read by all authenticated users. Write by superadmin only.
 - **Staging vs live:** `stagedModels` ingest from OpenRouter / Artificial Analysis; superadmin **promotes** into live `inferenceModels`. Tenant browse uses the inference catalog.
 - Tenant UI: `/app/registry` catalog browse. Named lists live at `/app/collections` (**Model Collections**). Admin: `/app/admin/registry?tab=staged|inference|scoring`
-- **Registry refresh:** scheduled from `/app/admin/jobs` (`platformJobs`). Runs stay in `registryRefreshJobs` and execute in-process (`apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/`). After ingest, scoring is recomputed (failure is recorded on the run and does not fail ingest). Spec: [`docs/features/model-ingestion/README.md`](../features/model-ingestion/README.md).
+- **Registry refresh:** scheduled from `/app/admin/jobs` (`platformJobs`). Runs stay in `registryRefreshJobs` and execute as `registry_refresh` queue jobs in a worker (`apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/`). After ingest, scoring is recomputed (failure is recorded on the run and does not fail ingest). Spec: [`docs/features/model-ingestion/README.md`](../features/model-ingestion/README.md).
 
 **Provider key fields:** `_id`, `name`, `slug`, `regions`, `complianceCertifications`, `status`
 
@@ -371,7 +371,7 @@ These are Tier 2/3 features. Summary:
 | # | Module | Responsibility |
 | --- | --- | --- |
 | **23** | **Job queue and worker** | MongoDB queue (`lib/modules/job-queue/`) with leases, retries and cancel; worker processes (`ROLE=worker`) run benchmarks, synthesis, Quick Compare and Quick Prompt. |
-| **24** | **Eval orchestrator** | **Superseded** by the job queue. `eval-orchestrator/design.md` keeps the old BullMQ design for reference. |
-| **25** | **Trace metadata** | Store and query trace events for a run; diff expected vs actual. Design only. |
-| **26** | **Realtime** | SSE gateway for live progress/trace. Design only. |
-| **27** | **Metrics aggregation** | Per-run metrics, trends, compare runs. Design only. |
+| **24** | **Eval orchestrator** | **Superseded** by the job queue. The old BullMQ design is archived in `docs/archive/unbuilt-modules/eval-orchestrator.md`. |
+| **25** | **Trace metadata** | Store and query trace events for a run; diff expected vs actual. Not built; design archived in `docs/archive/unbuilt-modules/`. |
+| **26** | **Realtime** | SSE gateway for live benchmark progress/trace. Not built (Quick Compare has its own SSE route); design archived in `docs/archive/unbuilt-modules/`. |
+| **27** | **Metrics aggregation** | Per-run metrics, trends, compare runs. Not built; design archived in `docs/archive/unbuilt-modules/`. |

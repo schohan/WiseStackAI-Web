@@ -4,7 +4,7 @@
 
 Run a **prompt-and-context bake-off** against the top N scored models in a category to find the optimal model for a prompt. Quick Compare is a sibling of Benchmarks inside a project (the Shortlist stage) — not a sidebar item and not a benchmark document. Catalog Compare stays a published-score spreadsheet.
 
-Phase C ships **OpenRouter chat** inference via the Execution Plane when `FEATURE_OPENROUTER_QUICK_COMPARE` is on (legacy alias: `FEATURE_OPENROUTER_TRIALS`) and `OPENROUTER_API_KEY` is set. Tests and default local stay on mock (`metadata.mock_scenario` always wins).
+Runs call each model live through the platform provider connection for its provider (`resolveInferenceCredentials`), in the TypeScript worker. With `INFERENCE_MODE=mock`, or when a request sets a mock scenario, the worker answers with the deterministic mock caller instead; a mock scenario always wins.
 
 ## Public API
 
@@ -32,7 +32,7 @@ Phase C ships **OpenRouter chat** inference via the Execution Plane when `FEATUR
 
 ## Job shape
 
-Create = run. Control Plane owns Mongo + credits; the Execution Plane runs inference. Polling is GET-driven `syncFromBackend` (same as benchmarks).
+Create = run. The web app records the comparison, deducts credits and queues a `quick_compare` job in `jobQueue`; a worker claims it, calls the models and writes each answer to the comparison. The page follows progress over SSE (`GET .../quick-compare/:matchId/events`), which re-reads MongoDB so it works across replicas.
 
 Live run categories: `text-generation`, `reasoning`, `code`, `structured-outputs`, `tools`. Embedding / rerank / STT / TTS / vision / image return `400 LIVE_CATEGORY_UNSUPPORTED`. Ranking/preview still works for every category.
 

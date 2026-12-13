@@ -253,12 +253,6 @@ Browse repository documentation by topic. For a guided starting point, see the [
 ## Control Plane source
 
 - [Control Plane README](../apps/control-plane/README.md)
-- [Benchmark metrics design](../apps/control-plane/src/lib/features/benchmarks/ui/metrics/design.md)
-- [Benchmark trace design](../apps/control-plane/src/lib/features/benchmarks/ui/trace/design.md)
-- [lib/modules/eval-orchestrator/design.md](../apps/control-plane/src/lib/modules/eval-orchestrator/design.md)
-- [lib/modules/metrics-aggregation/design.md](../apps/control-plane/src/lib/modules/metrics-aggregation/design.md)
-- [lib/modules/realtime/design.md](../apps/control-plane/src/lib/modules/realtime/design.md)
-- [lib/modules/trace-metadata/design.md](../apps/control-plane/src/lib/modules/trace-metadata/design.md)
 - [marketing/content/blog/why-generic-benchmarks-fail.md](../apps/control-plane/src/marketing/content/blog/why-generic-benchmarks-fail.md)
 - [marketing/content/docs/authentication.md](../apps/control-plane/src/marketing/content/docs/authentication.md)
 - [marketing/content/docs/draft-hidden.md](../apps/control-plane/src/marketing/content/docs/draft-hidden.md)
@@ -330,6 +324,13 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [requirements/v2/3. complete-req.md](archive/requirements/v2/3.%20complete-req.md)
 - [requirements/v2/4. drift.md](archive/requirements/v2/4.%20drift.md)
 - [requirements/v3/1. provider-model-capability.md](archive/requirements/v3/1.%20provider-model-capability.md)
+- [scratch/eval-requirements.md](archive/scratch/eval-requirements.md)
+- [unbuilt-modules/benchmark-metrics-ui.md](archive/unbuilt-modules/benchmark-metrics-ui.md)
+- [unbuilt-modules/benchmark-trace-ui.md](archive/unbuilt-modules/benchmark-trace-ui.md)
+- [unbuilt-modules/eval-orchestrator.md](archive/unbuilt-modules/eval-orchestrator.md)
+- [unbuilt-modules/metrics-aggregation.md](archive/unbuilt-modules/metrics-aggregation.md)
+- [unbuilt-modules/realtime.md](archive/unbuilt-modules/realtime.md)
+- [unbuilt-modules/trace-metadata.md](archive/unbuilt-modules/trace-metadata.md)
 
 ## Chat history
 
@@ -370,7 +371,6 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 ## Working notes
 
-- [eval-requirements.md](scratch/eval-requirements.md)
 - [idea-review.md](scratch/idea-review.md)
 - [scratch.md](scratch/scratch.md)
 - [system-overview-eval.md](scratch/system-overview-eval.md)

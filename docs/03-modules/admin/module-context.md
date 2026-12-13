@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Provides superadmin operations for tenant management, platform health monitoring, **Platform Ops** (eval runs, synthesis jobs, execution-plane queue, registry refresh), support tools, and global registry management. Registry refresh and provider connections are the [model ingestion](../../features/model-ingestion/README.md) feature.
+Provides superadmin operations for tenant management, platform health monitoring, **Platform Ops** (eval runs, synthesis jobs, Quick Compare jobs, the worker job queue, registry refresh), support tools, and global registry management. Registry refresh and provider connections are the [model ingestion](../../features/model-ingestion/README.md) feature.
 
 ## Public API
 
@@ -16,16 +16,17 @@ Provides superadmin operations for tenant management, platform health monitoring
 | PUT | `/api/admin/organizations/:orgId/activate` | Reactivate a suspended organization |
 | GET | `/api/admin/health` | Platform health dashboard data (uptime, error rates, active tenants) |
 | GET | `/api/admin/users` | List all users across the platform |
-| GET | `/api/admin/ops/overview` | Platform Ops overview (eval/synthesis/registry counts + EP health) |
+| GET | `/api/admin/ops/overview` | Platform Ops overview (eval/synthesis/Quick Compare/registry counts + worker queue health) |
 | GET | `/api/admin/ops/eval-runs` | Cross-tenant eval runs |
-| GET | `/api/admin/ops/eval-runs/:runId` | Eval run detail (control + execution plane) |
-| POST | `/api/admin/ops/eval-runs/:runId?action=cancel` | Cancel eval on execution plane |
+| GET | `/api/admin/ops/eval-runs/:runId` | Eval run detail, with its queue job |
+| POST | `/api/admin/ops/eval-runs/:runId?action=cancel` | Cancel the run's queue job |
 | GET | `/api/admin/ops/synthesis-jobs` | Cross-tenant golden synthesis jobs |
-| GET | `/api/admin/ops/synthesis-jobs/:jobId` | Synthesis job detail (control + execution plane) |
-| POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel synthesis on execution plane |
-| GET | `/api/admin/ops/execution-plane/jobs` | Live in-memory eval + synthesis queues |
-| GET | `/api/admin/ops/execution-plane/evals/:jobId` | Live eval job |
-| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Live synthesis job |
+| GET | `/api/admin/ops/synthesis-jobs/:jobId` | Synthesis job detail, with its queue job |
+| POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel the synthesis queue job |
+| GET | `/api/admin/ops/quick-compare-jobs` | Cross-tenant Quick Compare jobs |
+| GET | `/api/admin/ops/quick-compare-jobs/:jobId` | Quick Compare job detail |
+| POST | `/api/admin/ops/quick-compare-jobs/:jobId` | Cancel a Quick Compare job |
+| GET | `/api/admin/ops/queue-jobs` | Jobs in the worker queue (`jobQueue`), filterable by type and status |
 | GET | `/api/admin/ops/registry-refresh-jobs` | List registry refresh jobs |
 | POST | `/api/admin/ops/registry-refresh-jobs` | Trigger registry refresh |
 | GET | `/api/admin/ops/registry-refresh-jobs/:jobId` | Registry refresh detail |
@@ -44,6 +45,7 @@ Provides superadmin operations for tenant management, platform health monitoring
 | `benchmarks` | Read | Platform Ops eval runs |
 | `goldenSynthesisJobs` | Read | Platform Ops synthesis jobs |
 | `registryRefreshJobs` | Read/Write | Registry ingest jobs |
+| `jobQueue` | Read/Write | Worker queue: job state, leases, cancel flags |
 
 ## Dependencies
 
@@ -53,8 +55,8 @@ Provides superadmin operations for tenant management, platform health monitoring
 | Billing module | Reads billing/usage data |
 | Audit module | Writes admin action audit entries |
 | Auth module | Impersonation session management |
-| Golden synthesis / Benchmark | Platform Ops reads jobs; cancel proxies to Execution Plane |
-| Execution Plane admin API | Live queues (`/admin/jobs/*`) |
+| Golden synthesis / Benchmark / Quick Compare | Platform Ops reads their records |
+| Job queue | Platform Ops lists queue jobs and cancels by setting the job's cancel flag |
 
 ## Permissions Required
 
@@ -76,13 +78,13 @@ Provides superadmin operations for tenant management, platform health monitoring
 | File | Purpose |
 | --- | --- |
 | `apps/control-plane/src/lib/modules/admin/admin.service.ts` | Platform admin business logic |
-| `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Platform Ops: cross-tenant jobs + execution-plane proxy |
+| `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Platform Ops: cross-tenant jobs, queue health and cancel |
 | `apps/control-plane/src/pages/api/admin/organizations/index.ts` | GET list, POST create |
 | `apps/control-plane/src/pages/api/admin/organizations/[orgId]/index.ts` | GET detail, PUT update |
 | `apps/control-plane/src/pages/api/admin/health.ts` | Platform health endpoint |
 | `apps/control-plane/src/pages/api/admin/ops/*` | Platform Ops APIs |
 | `apps/control-plane/src/pages/app/admin/ops.astro` | Platform Ops page |
-| `apps/control-plane/src/components/admin/ops/AdminOpsShell.svelte` | Tabs: overview, evals, synthesis, execution-plane |
+| `apps/control-plane/src/components/admin/ops/AdminOpsShell.svelte` | Tabs: overview, eval runs, synthesis, Quick Compare, job queue |
 
 ## System Use Cases
 
@@ -90,4 +92,4 @@ Provides superadmin operations for tenant management, platform health monitoring
 - **SYS-5:** Provision Organization (admin-initiated)
 - **UC-0.1:** Provision a Customer Organization
 - **UC-0.3:** Monitor Platform Health
-- **UC-0.6:** Platform Ops (eval, synthesis, execution plane, registry refresh)
+- **UC-0.6:** Platform Ops (eval, synthesis, Quick Compare, job queue, registry refresh)

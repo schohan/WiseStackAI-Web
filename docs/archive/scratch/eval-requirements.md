@@ -1,5 +1,7 @@
 # `01-architecture-buckets.md`
 
+> **Archived 2026-12-12.** A scratch draft from when jobs ran in the Python execution plane (removed 2026-12-11). Kept for its reasoning; it does not describe the current system ([job lifecycle](../../02-architecture/05-eval-pipeline.md)).
+
 ```md id="1ht8o7"
 # WiseStackAI Architecture Buckets
 

@@ -390,12 +390,67 @@ No hosting provider is chosen. The image must run unchanged on a VPS with Docker
 - [ ] Rewrite `docs/02-architecture/02-containers.md`, `04-infrastructure.md` and `05-eval-pipeline.md`, plus `deploy/README.md`, `deploy/vps/README.md`, `DeploymentGuide.md`, `SETUP.md`, the README, and runbooks 01 and 10, for one app with two roles.
 - [ ] Grep for `execution plane`, `EXECUTION_PLANE_URL` and `contracts/` across `docs/` and fix or archive every hit. `runbook-paths.test.ts` passes.
 
+
+### Phase 7 build plan (2026-12-11)
+
+**Facts checked**
+- Already done in Phase 6: `02-containers.md`, `04-infrastructure.md`, `arch-diagram.md`, `deploy/README.md`, `deploy/vps/README.md`, `DeploymentGuide.md`, the README, runbooks 10 and 13. `05-eval-pipeline.md`, `SETUP.md` and runbook 01 have no stale references; `SETUP.md`'s note about an old `apps/execution-plane/` folder is deliberate.
+- 40 files outside `docs/archive`, `docs/plans` and `docs/chat-history` still mention the execution plane, `contracts/`, `EXECUTION_PLANE_URL`, `INTERNAL_SERVICE_TOKEN` or FastAPI. They fall into three groups:
+  1. **Living docs that describe how things work today (fix), 26 files:**
+     - `docs/03-modules/`: admin (module-context, implementation-status), benchmark (both), golden-synthesis (both), quick-compare, drift, finops, model-scoring, billing `TODOS.md`, and provider-connections `security-design.md`. The security design describes job credential grants redeemed by the execution plane; the code resolves provider keys in the worker per call, with no key in the queued job.
+     - `docs/features/`: benchmarks README, config, ops and `workflows/runs/spec.md`; quick-compare ops.
+     - `docs/application-features.md`.
+     - `docs/00-product/`: platform-ops, golden-synthesis, e2e-test-scenarios, personas, system-use-cases, user-stories-by-module, the PRD v3 draft, and `docs/00_-requirements/product-requirements-document.md` ("living document").
+     - Two code-adjacent design notes, `features/benchmarks/ui/metrics/design.md` and `ui/trace/design.md`, which list the removed `cross-service-contracts` module as a dependency.
+  2. **Designs for modules that were never built (archive), 5 files:** `lib/modules/{eval-orchestrator,trace-metadata,realtime,metrics-aggregation}/` each hold only a `design.md`, written around HTTP calls to the execution plane. `docs/scratch/eval-requirements.md` is a scratch draft of the same era.
+  3. **Dated records (leave as history):** the 2026-10-21 pricing review, the 2026-11-28 PRD v3 gap review, the project-brief changelog, `production-readiness.md`'s "Removed" list, and the `execution.env` warning in `check-env.sh`. They say what was true on their date.
+- Removed things the living docs still name: the `/api/admin/ops/execution-plane/*` routes, `pages/api/internal/`, `contracts/`, `cross-service-contracts`, `benchmark-backend-client` and `test/support/execution-plane`.
+- Runbooks: every deploy operation is an `ops` command now. The raw commands left are local-dev `curl` checks and `db.` queries, which on a deployed stack run in `deploy/ops shell <env> mongo`. Only Atlas and DNS setup need a provider console, and the VPS playbook covers both.
+
+**Build steps**
+- [x] Fix group 1: describe the worker, the MongoDB job queue and the queue-based cancel, using the real routes and modules. Remove the removed routes and modules from API and file tables. Rewrite the provider-connections security design to match the code (keys decrypted in the worker per call; nothing secret in `jobQueue`), and keep the grant design as a "not built" alternative.
+- [x] Archive group 2 with `git mv` into `docs/archive/unbuilt-modules/` and `docs/archive/scratch/`, and delete the empty module folders. Add a one-line archive note at the top of each.
+- [x] Group 3: leave the text. Add one dated note to the top of the pricing review and the PRD v3 gap review: "Written when jobs ran in the Python execution plane; it was removed on 2026-12-11."
+- [x] Runbooks README: one line saying the `db.` queries run in `deploy/ops shell <env> mongo` on a deployed stack.
+- [x] Fix every link the moves break (`docs/file-index.md` and others).
+- [x] Verify: the grep above returns only archive, plans, chat-history and group 3; `runbook-paths` and the full vitest run pass; `git grep -i execution-plane` returns only archived docs, history and the deliberate SETUP/check-env lines.
+
+**Decisions (defaults chosen; say if you want otherwise)**
+1. **Archive, don't delete,** the four never-built module designs and the scratch draft. Deleting them is cleaner; archiving keeps the reasoning, as `docs/archive/` already does for v1 requirements.
+2. **Dated reviews and changelogs keep their original wording,** with one dated note. Rewriting them would misstate what was decided at the time.
+3. **The provider-key security design is rewritten to match the code.** The single-use grant design moves to a short "considered, not built" section, not deleted.
+4. **Product docs are fixed in place,** not archived: the PRD v3 draft and the requirements doc are still current, and only their architecture sentences change.
+
+### Phase 7 review (2026-12-12)
+
+**Changed**
+- Module docs (`docs/03-modules/`): admin ×2, benchmark ×2, golden-synthesis ×2, quick-compare, drift, finops, model-scoring, billing `TODOS.md`. They now describe the `jobQueue` job types, the worker, queue-based cancel and the real Platform Ops routes (`quick-compare-jobs`, `queue-jobs`). The removed `/api/admin/ops/execution-plane/*` and `/api/internal/benchmarks/*` routes, `contracts/`, `cross-service-contracts` and `benchmark-backend-client` are gone from them.
+- Provider-connections `security-design.md`: "Today" and "Use in jobs" match the code (queued payloads carry ids; the worker decrypts per call in `resolve-credentials.ts`). The single-use grant design is kept as "Considered, not built", and the threat table and open questions drop the grant rows.
+- Feature docs: benchmarks README, config, ops, `workflows/runs/spec.md`; quick-compare ops; `application-features.md`; `release/staging-acceptance.md` (no Python workflow in the release gate).
+- Product docs, fixed in place: `platform-ops.md` (tabs are now Overview, Eval runs, Synthesis, Quick Compare, Job queue; a Workers block replaces execution-plane health; the "two lists" section is gone), golden-synthesis, e2e-test-scenarios, personas, system-use-cases (`jobQueue` and `benchmarkUnitCheckpoints` replace the planned trace and metrics collections), user stories, the PRD v3 draft and the 2.x PRD.
+- `00-llm-context/main-modules-summary.md`: rows 24–27 point at the archive; registry refresh runs as a `registry_refresh` queue job.
+- Runbooks: the README has a "Commands in these pages" note (`db.` queries run in `deploy/ops shell <env> mongo` on a deployed stack), and row 13 says "scheduler". Runbooks 08 and 13 say "maintenance command", not "endpoint".
+- Archived with `git mv`, each with a dated note: the four unbuilt module designs, plus the scratch draft, into `docs/archive/unbuilt-modules/` and `docs/archive/scratch/`. Their empty folders are removed. `docs/file-index.md` is updated.
+- Dated notes at the top of the 2026-10-21 pricing review and the PRD v3 gap review.
+
+**Changed from the plan**
+- The benchmark UI designs `ui/trace/design.md` and `ui/metrics/design.md` were archived (as `benchmark-trace-ui.md` and `benchmark-metrics-ui.md`) instead of edited. Each folder held only that file. Both designs are built on the unbuilt realtime, trace-metadata and metrics-aggregation modules, so they belong with them. The benchmark module doc gains a short "Not built" section pointing at the archive.
+
+**Checked**
+- `pnpm test:run`: 220 files, 1514 tests passed, including `runbook-paths` (16).
+- A script resolved every relative link in the changed and moved docs. The one broken link (an archived design linking to the removed `benchmark-backend-client`) is now plain text.
+- `git grep -i execution-plane` (excluding the user's untracked `apps/execution-plane/`) returns only the archive, `docs/plans`, the pricing review (dated record) and the deliberate `SETUP.md` line. The wider grep adds only `check-env.sh`'s `execution.env` warning, the project-brief changelog, the PRD v3 gap review and production-readiness's "Removed" list. All are dated records or deliberate.
+
+**Not done**
+- The e2e suite and CI have not run on this branch. Nothing is pushed.
+- `goldenSynthesisJobs.executionJobId` is still the field name for the queue job id. Renaming it is a code and migration change, not a docs one, so it is left as is.
+
 ## Done when
 
 - [ ] `pnpm test`, the e2e suite and CI pass with no Python and no mock server.
-- [ ] `git grep -i execution-plane` returns only archived docs.
+- [x] `git grep -i execution-plane` returns only archived docs (plus dated records and the deliberate `SETUP.md` line; Phase 7).
 - [x] The scale and resilience check in Phase 6 passes (on the local compose stack; repeat on staging once a host exists).
-- [ ] Every operation in the runbooks is an `ops` command. Nothing needs a provider console.
+- [x] Every operation in the runbooks is an `ops` command. Nothing needs a provider console (Atlas and DNS setup are in the VPS playbook; Phase 7).
 
 ## Open decisions (defaults chosen; say if you want otherwise)
 

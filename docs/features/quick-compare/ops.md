@@ -10,7 +10,7 @@ None. Each match is started by a person.
 
 ## Cancel
 
-Platform Ops can inspect jobs at `/api/admin/ops/quick-compare-jobs`. In-flight Execution Plane work is cancelled through that admin surface when the route supports it.
+Platform Ops can inspect jobs at `/api/admin/ops/quick-compare-jobs`. `POST /api/admin/ops/quick-compare-jobs/:jobId` cancels a comparison's queue job; a running worker stops within a few seconds, and the comparison's credits are refunded.
 
 ## Failures
 

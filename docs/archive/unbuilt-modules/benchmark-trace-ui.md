@@ -1,5 +1,7 @@
 # UI Module: benchmarks/trace
 
+> **Archived 2026-12-12.** Never built. It depends on the unbuilt `realtime`, `trace-metadata` and `metrics-aggregation` modules archived beside it, and on contract types removed with the Python execution plane on 2026-12-11. Benchmark traces today are written by the worker (`trace-recorder.ts`) and read through `GET /api/orgs/:orgId/benchmarks/:benchmarkId/traces`.
+
 ## Responsibility
 
 Render benchmark **execution traces** for the user — the live and post-hoc view of every tool call, tool result, agent message, and error produced during an agent run. Includes the diff viewer that compares expected vs actual traces.

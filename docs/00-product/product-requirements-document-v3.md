@@ -64,7 +64,7 @@ Enterprise teams adopt a tool like this only when they can (a) test against the 
 3. **Decisions are never "done."** Production choices are monitored and re-checked automatically.
 4. **Guide, don't gate (until policy says gate).** The product always shows the next best action; hard blocks come only from org policy.
 5. **Sensitive data is a first-class concern.** Datasets have PII controls, retention and quality signals.
-6. **Existing boundaries hold.** Control Plane owns persistence, auth, billing; Execution Plane executes and stays stateless; every tenant query includes `organizationId`.
+6. **Existing boundaries hold.** MongoDB is the one store for records, results and the job queue; the web app owns auth and billing; workers run jobs and keep no state of their own; every tenant query includes `organizationId`.
 
 ---
 
@@ -164,7 +164,7 @@ Priority is independent of tier: it states delivery order. Tier states which pla
 - A connection test reports success or a clear failure reason; failed connections are flagged and not used for runs.
 - Each connection maps provider model deployments to inference catalog `modelId`s so results join to the registry.
 - All changes are audit-logged; permissions `providerConnection.read|manage`.
-**Module:** new `provider-connections` (Integration/Core); Execution Plane consumes short-lived credentials per job.
+**Module:** new `provider-connections` (Integration/Core); the worker decrypts each credential when it makes a call; queued jobs carry connection ids, never secrets ([security design](../03-modules/provider-connections/security-design.md)).
 
 #### UC-0.9 — Run Quick Compare and Benchmarks through organization connections
 **As an** AI/ML Engineer, **I want** to choose whether a match or benchmark runs through the platform default (OpenRouter) or one of my org's connections, **so that** results match production behavior.
@@ -421,8 +421,8 @@ Priority is independent of tier: it states delivery order. Tier states which pla
 | Area | Change | Status today |
 | --- | --- | --- |
 | Decisions / approvals | New decision states, approver config, comments; extends Preset/Benchmark decision history | New (extends Preset, Recommendation) |
-| Provider connections | Encrypted org credentials; Execution Plane receives scoped credentials per job; catalog mapping | New |
-| Execution Plane | Run through customer connections; scheduled and CI runs; PII scan and quality scoring jobs | Extend |
+| Provider connections | Encrypted org credentials, resolved per call in the worker; catalog mapping | New |
+| Worker and job queue | Run through customer connections; scheduled and CI runs; PII scan and quality scoring jobs | Extend |
 | Drift | Scanner job (Jobs framework), re-benchmark scheduler, regression thresholds, response view | Partial → Implemented |
 | Notification | Channel adapters (email, Slack, Teams), preferences, delivery log | Planned → Implemented |
 | Webhook | Outbound signed deliveries; inbound Stripe unchanged | Planned → Implemented |
@@ -438,9 +438,9 @@ Priority is independent of tier: it states delivery order. Tier states which pla
 | UI shell | Next-step panel, connected navigation, portfolio dashboard | New |
 
 ### Constraints that continue to apply
-- Control Plane owns persistence, auth, RBAC and billing; Execution Plane remains stateless with respect to WiseStackAI MongoDB.
+- The web app owns auth, RBAC and billing; web and worker share one MongoDB, and workers hold no state another process needs.
 - Every tenant-scoped query includes `organizationId`; every mutation writes an append-only audit entry.
-- New cross-service payloads (provider-connection execution, PII scan, scheduled runs, CI) get JSON Schemas in `contracts/` with TypeScript validators.
+- New job types (provider-connection execution, PII scan, scheduled runs, CI) are queue jobs with typed, ids-only payloads and a registered worker handler.
 - Marketing/app import separation is unchanged.
 
 ---
@@ -485,7 +485,7 @@ Priority is independent of tier: it states delivery order. Tier states which pla
 
 | Risk / question | Notes |
 | --- | --- |
-| Storing customer provider credentials | Needs encryption at rest, rotation, least-privilege short-lived use in Execution Plane, and a security review before launch. Consider customer-managed key option later. |
+| Storing customer provider credentials | Needs encryption at rest, rotation, least-privilege use in the worker (decrypted per call, never queued), and a security review before launch. Consider customer-managed key option later. |
 | Approval friction | Make approval optional per org/team/template; default off for sandbox workspaces. |
 | Decision storage shape | Dedicated `decisions` collection vs. embedded history on presets. Recommend a dedicated collection for querying (portfolio, registers). |
 | PII detection accuracy | Treat as risk reduction, not a guarantee; show confidence and allow policy-based blocking. |

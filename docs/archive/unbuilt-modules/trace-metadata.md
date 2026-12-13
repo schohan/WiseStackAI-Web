@@ -1,5 +1,7 @@
 # Module: trace-metadata
 
+> **Archived 2026-12-12.** Never built. Written when jobs ran in the Python execution plane, which was removed on 2026-12-11; the code paths and HTTP calls it names do not exist. Jobs now run in the TypeScript worker from the MongoDB `jobQueue` collection ([job lifecycle](../../02-architecture/05-eval-pipeline.md)).
+
 ## Responsibility
 
 Persist and index per-benchmark **trace metadata** — every tool call, tool result, agent message, error, and state update produced by an agent run. Provides query and stream APIs for the UI's trace viewer and diff viewer.

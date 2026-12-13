@@ -23,7 +23,6 @@ Turns source text (uploaded documents or pasted context groups) into draft golde
 | GET | `/api/admin/ops/synthesis-jobs` | Cross-tenant list (`organizationId`, `status`, `limit`, `offset`) |
 | GET | `/api/admin/ops/synthesis-jobs/:jobId` | Synthesis job + its queued worker job |
 | POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel the queued worker job |
-| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Legacy Execution Plane job detail (removed in Phase 5) |
 
 ## Worker job
 
@@ -66,7 +65,7 @@ Creating a job queues a `golden_synthesis` job (`jobQueue`) holding only the syn
 - Status sequence: `queued` → `parsing` → `generating` → `ready_for_review` → `committed`. Terminal also: `failed`, `cancelled`.
 - Commit requires `ready_for_review` and at least one sample. Credits deducted only on commit.
 - Feature off: `SynthesisJobInvalidStateError` / HTTP 403 `FEATURE_DISABLED`.
-- MongoDB owns drafts and committed datasets. Python persists execution state in its job database.
+- MongoDB owns drafts, committed datasets and the job's queue state (`jobQueue`).
 
 ## Document structure (`goldenSynthesisJobs`)
 
@@ -93,7 +92,7 @@ Creating a job queues a `golden_synthesis` job (`jobQueue`) holding only the syn
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job persistence |
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source document persistence |
 | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-runner.ts` | Runs each mode, mock or live (worker) |
-| `apps/control-plane/src/lib/modules/cross-service-contracts/golden-synthesis-*.ts` | Zod mirrors of JSON Schemas |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-job.ts` | Queue job handler (worker) |
 | `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Superadmin list/detail/cancel |
 | `apps/control-plane/src/components/datasets/intake/*` | Intake UI (documents, contexts, progress, review) |
 | `apps/control-plane/src/components/admin/ops/AdminOpsShell.svelte` | Platform Ops `#synthesis` tab |

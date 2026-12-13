@@ -1,6 +1,8 @@
 # Module: eval-orchestrator
 
-> **Phase 1 (current):** Async benchmark uses [`benchmark-backend-client`](../benchmark-backend-client/) — HTTP submit/status/results against `BENCHMARK_BACKEND_URL` (mock in dev). No BullMQ/Redis in this phase.
+> **Archived 2026-12-12.** Never built. Written when jobs ran in the Python execution plane, which was removed on 2026-12-11; the code paths and HTTP calls it names do not exist. Jobs now run in the TypeScript worker from the MongoDB `jobQueue` collection ([job lifecycle](../../02-architecture/05-eval-pipeline.md)).
+
+> **Phase 1 (current):** Async benchmark uses `benchmark-backend-client` (removed) — HTTP submit/status/results against `BENCHMARK_BACKEND_URL` (mock in dev). No BullMQ/Redis in this phase.
 >
 > **Future:** This module may implement the queue-based orchestrator below when product requires BullMQ + push callbacks.
 

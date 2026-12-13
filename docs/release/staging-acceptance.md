@@ -6,7 +6,7 @@ Run this in a production-like staging environment before each production cutover
 
 | # | Area | Check | Owner | Pass / fail | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Release gate | The web workflow (type check, build, unit, contracts, isolation, browser smoke) and the Python workflow pass on the release commit | | | CI run links |
+| 1 | Release gate | The web workflow (type check, build, unit, browser smoke, deploy scripts, compose stack) passes on the release commit | | | CI run links |
 | 2 | Health | `/api/healthz` returns 200; `/api/readyz` returns 200, and 503 within 5 s when MongoDB is stopped, then recovers | | | |
 | 3 | Environment | Both services start with the production variable names; no renamed variable is set (startup refuses them) | | | |
 | 4 | Tenant isolation | A member of org A cannot read org B's projects, datasets, benchmarks, decisions, notifications or files, by UI or API (`edge-tenant-isolation.spec.ts` plus manual API probes) | | | |

@@ -1,5 +1,7 @@
 # PRD 3.0 — Gap Review and Rollout Plan
 
+> **Note (2026-12-12):** Written when jobs ran in the Python execution plane, which was removed on 2026-12-11. Jobs now run in the TypeScript worker from the MongoDB `jobQueue` collection; the text below is kept as it was decided.
+
 **Date:** 2026-11-28 | **Reviews:** [`product-requirements-document-v3.md`](./product-requirements-document-v3.md) | **Basis:** code on `main` at `b6929ce`, plus `docs/03-modules/*`, `docs/features/*`, `docs/production-readiness.md`
 
 This review has three parts. §1 checks the PRD's current-state claims against the code. §2 lists what the PRD is missing. §3 is a phased rollout plan.
