@@ -1,5 +1,9 @@
 # Lessons Learned
 
+## 2026-12-14: Label role-specific sidebar sections
+
+When reviewing shared navigation, check the sidebar with each available role. Give role-specific groups the same visible heading, accessible group name, and collapsed-rail divider as their sibling sections.
+
 ## 2026-12-09: A disabled Save button must say why, and every rule behind it must be visible
 
 **Bug:** In the benchmark wizard's "Build dataset from prompt" panel, every starred field was filled in but Save Dataset stayed disabled.

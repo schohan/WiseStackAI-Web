@@ -71,10 +71,10 @@
 
 <svelte:document onclick={onDocumentClick} onkeydown={onKey} />
 
-<div class="relative" bind:this={root}>
+<div bind:this={root}>
 	<button
 		type="button"
-		class="relative rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
+		class="relative grid size-11 place-items-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
 		aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
 		aria-expanded={open}
 		aria-controls={panelId}
@@ -84,7 +84,7 @@
 			<path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
 		</svg>
 		{#if unread > 0}
-			<span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white" aria-hidden="true">
+			<span class="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white" aria-hidden="true">
 				{unread > 9 ? "9+" : unread}
 			</span>
 		{/if}
@@ -92,7 +92,7 @@
 	{#if open}
 		<div
 			id={panelId}
-			class="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-slate-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900"
+			class="absolute right-0 top-full z-50 mt-1 w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-slate-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900"
 			role="region"
 			aria-label="Notifications"
 		>

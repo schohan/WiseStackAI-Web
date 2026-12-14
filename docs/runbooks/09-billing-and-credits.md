@@ -4,6 +4,8 @@
 
 Every paid action spends credits from one balance per org. Credits come from the plan allowance, credit packs, auto top-off or a superadmin grant. Viewing needs `billing.view`; changing the plan or buying needs `billing.manage`. Plans and payments go through Stripe.
 
+Open **Account → Billing & credits** in the top-right header to check the current organization's balance and open Billing. **Settings → Billing** also opens the billing page.
+
 ## Code path
 
 1. One ledger: `BillingService` in `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.service.ts`.

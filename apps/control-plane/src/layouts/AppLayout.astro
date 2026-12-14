@@ -54,6 +54,7 @@ const {
 } = Astro.props;
 const currentPath = Astro.url.pathname;
 const showTeamSwitcher = !hideAppNav && orgId && accessibleTeams.length > 0;
+const showAssumedOrg = !hideAppNav && isSuperadmin && assumedOrg;
 const blockForTeamSelection = teamContextRequired && needsTeamSelection;
 const formattedRoleName = currentRoleName ? formatRoleName(currentRoleName) : undefined;
 const featureFlags = orgId && ObjectId.isValid(orgId)
@@ -228,8 +229,8 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 	<div class="min-h-screen bg-slate-50 dark:bg-gray-950">
 		<!-- Top navbar -->
 		<header class="sticky top-0 z-30 border-b border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-			<div class="flex h-14 min-w-0 items-center justify-between gap-1 px-3 sm:gap-3 sm:px-6 lg:px-8">
-				<div class="flex shrink-0 items-center gap-2 lg:gap-4">
+			<div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-3 sm:px-6 lg:px-8">
+				<div class="col-start-1 row-start-1 flex h-14 items-center gap-2 lg:gap-4">
 					{!hideAppNav && (
 						<!-- Mobile sidebar toggle -->
 						<button
@@ -250,32 +251,33 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 						<span class="text-slate-900 dark:text-white">AI</span>
 					</a>
 				</div>
-			<div class="flex min-w-0 items-center gap-1 sm:gap-2 xl:gap-3">
-					{showTeamSwitcher && (
-						<TeamContextSwitcher
-							client:load
-							teams={accessibleTeams}
-							activeTeamId={activeTeamId}
-							orgName={orgName}
-						/>
-					)}
-					{orgId && !hideAppNav && <CreditBalance client:load orgId={orgId} compact={true} showLink={true} />}
-					{!hideAppNav && (
-						<>
-							{orgId && <NotificationBell client:load orgId={orgId} />}
-							<AssumeOrgSwitcher client:load isSuperadmin={isSuperadmin} assumedOrg={assumedOrg} orgName={orgName} />
-						</>
-					)}
-					{hideAppNav && (
-						<UserMenu
-							placement="header"
-							userEmail={userEmail}
-							orgName={orgName}
-							orgId={orgId}
-							activeTeamName={activeTeamName}
-							roleName={formattedRoleName}
-						/>
-					)}
+				{(showTeamSwitcher || showAssumedOrg) && (
+					<div class="col-span-2 col-start-1 row-start-2 flex min-w-0 items-center gap-2 pb-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end sm:pb-0">
+						{showAssumedOrg && <AssumeOrgSwitcher client:load assumedOrg={true} orgName={orgName} />}
+						{showTeamSwitcher && (
+							<TeamContextSwitcher
+								client:load
+								teams={accessibleTeams}
+								activeTeamId={activeTeamId}
+								orgName={showAssumedOrg ? undefined : orgName}
+							/>
+						)}
+					</div>
+				)}
+				<div class="relative col-start-2 row-start-1 flex items-center gap-1 sm:col-start-3">
+					{orgId && !hideAppNav && <NotificationBell client:load orgId={orgId} />}
+					<UserMenu
+						userEmail={userEmail}
+						orgName={orgName}
+						orgId={orgId}
+						activeTeamName={activeTeamName}
+						roleName={formattedRoleName}
+					>
+						{orgId && !hideAppNav && (isSuperadmin || permissionKeys.includes("billing.view")) && (
+							<CreditBalance client:load orgId={orgId} />
+						)}
+						{!hideAppNav && isSuperadmin && !assumedOrg && <AssumeOrgSwitcher client:load />}
+					</UserMenu>
 				</div>
 			</div>
 		</header>
@@ -402,8 +404,11 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 						</div>
 					)}
 					{isSuperadmin && (
-						<>
-							<div class="my-2 border-t border-slate-200 dark:border-gray-800" role="separator" />
+						<div class="pt-3" role="group" aria-labelledby="sidebar-admin-heading">
+							<p id="sidebar-admin-heading" class="sidebar-label px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+								Platform administration
+							</p>
+							<div class="sidebar-rail-divider mx-3 mb-1 border-t border-slate-200 dark:border-gray-800" aria-hidden="true" />
 							{adminNavItems.map((item) => {
 								const active = isActive(item.href);
 								return (
@@ -426,19 +431,9 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 									</a>
 								);
 							})}
-						</>
+						</div>
 					)}
 				</nav>
-				<div class="shrink-0 border-t border-slate-200 p-2 dark:border-gray-800">
-					<UserMenu
-						placement="sidebar"
-						userEmail={userEmail}
-						orgName={orgName}
-						orgId={orgId}
-						activeTeamName={activeTeamName}
-						roleName={formattedRoleName}
-					/>
-				</div>
 			</aside>
 				</>
 			)}
@@ -519,6 +514,11 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 	document.addEventListener("click", (event) => {
 		dismissables.forEach((menu) => {
 			if (menu.open && !(event.target instanceof Node && menu.contains(event.target))) menu.open = false;
+		});
+	});
+	dismissables.forEach((menu) => {
+		menu.addEventListener("focusout", (event) => {
+			if (menu.open && event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) menu.open = false;
 		});
 	});
 	document.addEventListener("keydown", (event) => {

@@ -1,3 +1,18 @@
+# Signed-in navigation (2026-12-14)
+
+- [x] Inspect the dashboard header and account dropdown in the signed-in browser, and trace each control's behavior and access rules.
+- [x] Put Account in the top-right header across the app. Move Billing & credits and the superadmin's inactive organization switcher into it. Keep the active team, Notifications, and any active “Viewing as” status and Clear action visible.
+- [x] Make the header fit narrow screens and use ordinary disclosure, link, and button behavior in Account. Update the relevant runbooks.
+- [x] Verify the rendered header at desktop and mobile widths, keyboard dismissal, billing navigation, and both superadmin states. Run relevant repo checks and record the results.
+- [x] Label the superadmin sidebar section and check that it follows the existing sidebar group pattern in both rail modes.
+
+## Review
+
+- Verified the signed-in dashboard in Chrome at desktop width and 320px. Account supports Tab and Escape, restores focus on Escape, and closes when Notifications opens. Both panels fit on mobile.
+- Verified Billing navigation and the current balance. The dashboard uses the selected organization's name when an organization is active, including the superadmin's default organization.
+- The new header regression and the two tenant-page and tenant-list switching tests passed in installed Chrome. The targeted Vitest run passed 89 checks, and Astro reported zero errors and warnings.
+- Verified that **Platform administration** fits on one line in the expanded sidebar and retains its accessible name and divider in the collapsed rail.
+
 # Docs review: match the code, cut duplication (2026-12-13)
 
 Status: built 2026-12-13, not committed. Review at the end of this section.

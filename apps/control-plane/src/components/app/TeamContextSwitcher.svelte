@@ -31,16 +31,16 @@
 </script>
 
 {#if teams.length > 0}
-	<div class="hidden sm:flex items-center gap-2 text-sm border-l border-slate-200 dark:border-gray-700 pl-3 ml-1">
+	<div class="flex min-w-0 items-center gap-2 text-sm" class:shrink-0={!orgName}>
 		{#if orgName}
 			<span class="text-slate-500 dark:text-slate-400 truncate max-w-[8rem]" title={orgName}>{orgName}</span>
 			<span class="text-slate-300 dark:text-gray-600" aria-hidden="true">/</span>
 		{/if}
-		<div class="relative">
+		<div class="w-28 min-w-0 max-w-[45vw] sm:w-32">
 			<label for="active-team-select" class="sr-only">Active team</label>
 			<select
 				id="active-team-select"
-				class="form-input text-sm py-1 pl-2 pr-7 min-w-[7rem] max-w-[11rem] bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-gray-700"
+				class="form-input py-1 pl-2"
 				value={activeTeamId ?? ""}
 				disabled={switching || teams.length === 0}
 				onchange={(e) => selectTeam((e.currentTarget as HTMLSelectElement).value)}

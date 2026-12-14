@@ -91,15 +91,6 @@ body {
     color: var(--color-gray-900, #111827);
   }
 
-  /* Icon rail is too narrow for the account menu: open it beside the rail instead of above. */
-  html.rail-icons .user-menu-panel {
-    left: calc(100% + 0.5rem);
-    right: auto;
-    bottom: 0;
-    width: 14rem;
-    margin-bottom: 0;
-  }
-
   html.rail-icons #rail-toggle svg {
     transform: rotate(180deg);
   }
