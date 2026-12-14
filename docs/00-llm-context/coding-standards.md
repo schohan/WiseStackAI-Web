@@ -1,582 +1,267 @@
 # WiseStackAI — Coding Standards
 
-> Include this file in any LLM prompt that generates or modifies application code to ensure consistent patterns across the codebase.
-
----
+Attach this file to any prompt that writes or changes application code. Paths below are under `apps/control-plane/src/` unless they start with `apps/`. When this page and the code disagree, copy the code and fix this page.
 
 ## TypeScript
 
-- Strict mode enabled (`astro/tsconfigs/strict`).
-- Always type function parameters and return types for public APIs.
-- Use `interface` for object shapes, `type` for unions and intersections.
-- Prefer `const` over `let`. Never use `var`.
-- Use optional chaining (`?.`) and nullish coalescing (`??`) instead of truthy checks where the value can be `0`, `""`, or `false`.
-- No `any` in production code. Use `unknown` and narrow with type guards.
+- Strict mode (`astro/tsconfigs/strict`, root `tsconfig.json`).
+- Type parameters and return types of exported functions.
+- `interface` for object shapes, `type` for unions.
+- `const` over `let`; never `var`.
+- Use `?.` and `??` where `0`, `""` or `false` are valid values.
+- No `any` in production code. Use `unknown` and narrow it.
+- Domain errors are classes in the module's `*.schema.ts` (for example `TeamNameConflictError` in `lib/modules/teams/team.schema.ts`). Routes map them to status codes.
 
----
+## Svelte 5
 
-## Svelte 5 Components
-
-**Svelte 5 runes only.** Do not use Svelte 4 syntax.
+Runes only. No Svelte 4 syntax.
 
 | Do | Do not |
 | --- | --- |
-| `let x = $state(0)` | `let x = 0` with `$:` reactive |
+| `let x = $state(0)` | `let x = 0` with `$:` |
 | `let doubled = $derived(x * 2)` | `$: doubled = x * 2` |
-| `$effect(() => { ... })` | `onMount`, `afterUpdate` for reactive side effects |
+| `$effect(() => { ... })` for reactive side effects | `afterUpdate`, `beforeUpdate` |
 | `let { title, count = 0 }: Props = $props()` | `export let title` |
+| Callback props (`onchange`, `onsubmit`) | `createEventDispatcher` |
 
-### Component template
+`onMount` is fine for one-time work after the component mounts (for example a first fetch).
 
 ```svelte
 <script lang="ts">
   interface Props {
     label: string;
     value?: number;
-    onchange?: (newValue: number) => void;
+    onchange?: (value: number) => void;
   }
 
   let { label, value = 0, onchange }: Props = $props();
-  let internal = $state(value);
-  let display = $derived(`${label}: ${internal}`);
+  let count = $state(value);
+  const display = $derived(`${label}: ${count}`);
 
   function increment() {
-    internal++;
-    onchange?.(internal);
+    count++;
+    onchange?.(count);
   }
 </script>
 
-<button onclick={increment}>{display}</button>
+<button class="btn--primary" onclick={increment}>{display}</button>
 ```
 
-### Component rules
+One component per file, PascalCase file name, `lang="ts"`.
 
-- One component per file.
-- File name matches component name: `TeamCard.svelte`.
-- Keep components small. Extract logic into `$derived` or utility functions.
-- Use TypeScript in all `<script>` blocks (`lang="ts"`).
-- Prefer callback props (`onchange`, `onsubmit`) over dispatching custom events.
+## CSS and Tailwind
 
----
+Tailwind 4 through `@tailwindcss/vite`. No `tailwind.config`; tokens are in `@theme`.
 
-## CSS & Tailwind
+| File | Holds |
+| --- | --- |
+| `apps/control-plane/src/styles/global.css` | Entry point: Tailwind, the class-based `dark` variant, then theme, base, components, marketing |
+| `apps/control-plane/src/styles/theme.css` | Tokens: `brand-*`, `success`, `warning`, `danger`, `info`, fonts, `radius-card`, `radius-button`, `radius-badge`, `shadow-card`, `shadow-elevated` |
+| `apps/control-plane/src/styles/base.css` | Element defaults |
+| `apps/control-plane/src/styles/components.css` | Shared classes: `.btn--primary`, `.btn--secondary`, `.badge--success`, `.modal-panel`, `.form-input`, `.table`, `.page-header`, … |
+| `apps/control-plane/src/styles/features/` | Feature classes. `benchmarks.css` is imported by the benchmark results component; `marketing.css` by `global.css` |
 
-### Setup
+Order of preference: Tailwind utilities for one-off layout → a shared class in `components.css` → a feature file → a scoped Svelte `<style>` block for something truly unique.
 
-Tailwind CSS 4.x via the `@tailwindcss/vite` plugin. No `tailwind.config` file — Tailwind v4 uses CSS-native configuration with `@theme` directives.
+- Use tokens (`bg-brand-600`, `rounded-card`, `shadow-card`), not hex or rgb values.
+- Dark mode is a class on `<html>` (System / Light / Dark). Give backgrounds, text and borders a `dark:` variant: `bg-white dark:bg-gray-900`.
+- Class names: block `.card`, modifier `.btn--primary`, element `.card-title`, feature prefix `.benchmark-*`.
+- No `!important`, no per-component CSS files, no CSS-in-JS, no `@apply` duplicated across `<style>` blocks.
 
-### File organization
+## Astro pages
 
-```
-apps/control-plane/src/styles/
-├── global.css              # Entry point — imports Tailwind + all other files
-├── theme.css               # Design tokens: colors, spacing, fonts, radii, shadows
-├── base.css                # Reset overrides, typography defaults, scrollbar styling
-├── components.css          # Shared UI component classes (buttons, badges, cards, modals, forms)
-└── features/
-    ├── analyze.css         # Classes scoped to the analyze workflow
-    └── dashboard.css       # Classes scoped to dashboards (when needed)
-```
-
-**`global.css`** is the single entry point. It imports everything in order:
-
-```css
-@import "tailwindcss";
-@import "./theme.css";
-@import "./base.css";
-@import "./components.css";
-@import "./features/analyze.css";
-```
-
-### Theme (`theme.css`)
-
-Define all design tokens using Tailwind v4's `@theme` directive. Every color, spacing value, font, and shadow used across the app should be a token — not a hard-coded value.
-
-```css
-@theme {
-  /* Brand colors */
-  --color-brand-50: oklch(0.97 0.01 260);
-  --color-brand-100: oklch(0.93 0.03 260);
-  --color-brand-500: oklch(0.55 0.2 260);
-  --color-brand-600: oklch(0.48 0.2 260);
-  --color-brand-700: oklch(0.42 0.2 260);
-
-  /* Semantic colors */
-  --color-success: oklch(0.6 0.15 155);
-  --color-warning: oklch(0.75 0.15 80);
-  --color-danger: oklch(0.55 0.2 25);
-
-  /* Typography */
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-
-  /* Radii */
-  --radius-card: 0.75rem;
-  --radius-button: 0.5rem;
-  --radius-badge: 9999px;
-
-  /* Shadows */
-  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06);
-}
-```
-
-**Rules:**
-- Use theme tokens in utility classes: `bg-brand-500`, `rounded-card`, `shadow-card`.
-- Never hard-code hex/rgb colors in components. Use the token name.
-- Light/dark mode is handled by Tailwind's `dark:` variant — tokens themselves do not change per mode. Use `dark:bg-gray-900` alongside `bg-white`.
-
-### Base (`base.css`)
-
-Global resets and defaults applied to HTML elements. Keep minimal.
-
-```css
-html {
-  @apply scroll-smooth antialiased;
-}
-
-body {
-  @apply bg-white text-slate-900 dark:bg-gray-950 dark:text-slate-100 font-sans;
-}
-
-::selection {
-  @apply bg-brand-100 text-brand-700;
-}
-```
-
-### Shared component classes (`components.css`)
-
-Reusable classes for UI primitives used across multiple features. These use `@apply` to compose Tailwind utilities into named classes.
-
-**Naming convention:** BEM-inspired, flat (no deep nesting).
-- Block: `.btn`, `.badge`, `.card`, `.modal`
-- Modifier: `.btn--primary`, `.btn--secondary`, `.badge--success`
-- Element: `.card-header`, `.card-body`, `.modal-panel`
-
-```css
-/* Buttons */
-.btn {
-  @apply inline-flex items-center justify-center font-semibold text-sm
-         rounded-button shadow-sm transition-colors focus-visible:outline-2
-         focus-visible:outline-offset-2;
-}
-.btn--primary {
-  @apply btn bg-brand-600 text-white px-4 py-2.5
-         hover:bg-brand-500 focus-visible:outline-brand-600;
-}
-.btn--secondary {
-  @apply btn border border-slate-300 dark:border-gray-600
-         bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200
-         px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-gray-700;
-}
-
-/* Cards */
-.card {
-  @apply rounded-card border border-slate-200 dark:border-gray-700
-         bg-white dark:bg-gray-800 shadow-card transition-all duration-200;
-}
-
-/* Badges */
-.badge {
-  @apply inline-flex items-center rounded-badge px-2.5 py-0.5 text-xs font-medium;
-}
-.badge--success {
-  @apply badge bg-emerald-100 text-emerald-800
-         dark:bg-emerald-900/50 dark:text-emerald-200;
-}
-```
-
-### Feature-scoped classes (`features/*.css`)
-
-Classes used only within a specific feature. Prefix with the feature name to avoid collisions.
-
-- `analyze-*` for the analyze workflow
-- `dashboard-*` for dashboards
-- `admin-*` for admin console
-
-Feature CSS files are imported in `global.css`. Only create a new feature file when a feature has 5+ unique classes that don't belong in `components.css`.
-
-### When to use what
-
-| Situation | Approach | Example |
-| --- | --- | --- |
-| One-off layout or spacing | Tailwind utilities inline | `class="flex gap-4 p-6"` |
-| Repeated UI pattern (buttons, cards, badges) | Named class in `components.css` | `class="btn--primary"` |
-| Feature-specific pattern (analyze cards, leaderboard) | Named class in `features/<feature>.css` | `class="analyze-card--workload"` |
-| Theme values (colors, fonts, radii) | `@theme` tokens in `theme.css` | `bg-brand-500`, `rounded-card` |
-| One-off component-specific style | Svelte `<style>` block (scoped) | Rare — only when truly unique |
-
-### Hierarchy of preference (most preferred first)
-
-1. **Tailwind utility classes** — for layout, spacing, and one-off styling.
-2. **Shared component classes** (`components.css`) — for reusable UI primitives.
-3. **Feature-scoped classes** (`features/*.css`) — for feature-specific patterns.
-4. **Svelte scoped `<style>`** — last resort, only for styles that truly cannot be shared.
-
-### Dark mode
-
-- Use Tailwind's `dark:` variant. No custom dark mode toggle logic in CSS.
-- Always define both light and dark variants for background, text, and border colors.
-- Pattern: `bg-white dark:bg-gray-900`, `text-slate-700 dark:text-slate-300`, `border-slate-200 dark:border-gray-700`.
-- Avoid `dark:` on colors that don't change (e.g., brand-500 may be usable in both modes).
-
-### Svelte component styling rules
-
-- **Do not use `<style>` blocks** for styles that appear in more than one component. Move them to `components.css` or a feature CSS file.
-- **Do use `<style>`** for genuinely unique layout that only this component needs (e.g., a custom grid or animation).
-- When a Svelte `<style>` block is needed, it is scoped by default. Use `:global()` sparingly and only when intentionally styling slotted or child content.
-- Never duplicate `@apply` rules across multiple Svelte `<style>` blocks — extract to a shared CSS file.
-
-```svelte
-<!-- Good: uses shared classes from components.css -->
-<button class="btn--primary" onclick={handleClick}>Save</button>
-
-<!-- Good: inline Tailwind for one-off layout -->
-<div class="flex items-center gap-3 mt-4">
-  <span class="badge--success">Active</span>
-  <span class="text-sm text-slate-500">{team.name}</span>
-</div>
-
-<!-- Avoid: duplicating @apply in component style blocks -->
-<style>
-  /* Don't do this if .card already exists in components.css */
-  .my-card {
-    @apply rounded-xl border bg-white shadow-sm;
-  }
-</style>
-```
-
-### CSS naming conventions
-
-| Pattern | Convention | Example |
-| --- | --- | --- |
-| Shared component block | lowercase noun | `.btn`, `.card`, `.badge`, `.modal` |
-| Modifier | `--` suffix | `.btn--primary`, `.badge--warning` |
-| Element within block | `-` suffix | `.card-header`, `.modal-panel` |
-| Feature-scoped class | `feature-` prefix | `.analyze-card`, `.dashboard-stat` |
-| State | `--` suffix describing state | `.card--selected`, `.btn--loading` |
-
-### What not to do with CSS
-
-- Never hard-code color values (`#4f46e5`, `rgb(...)`) in components or CSS files — use theme tokens.
-- Never write `<style>` blocks in Svelte for shared patterns (buttons, cards, badges, etc.).
-- Never create component-specific CSS files (`TeamCard.css`) — use `components.css` or feature CSS.
-- Never use `!important` — fix specificity issues by adjusting class order.
-- Never nest selectors deeper than 2 levels in CSS files.
-- Never use CSS-in-JS or runtime style injection.
-
----
-
-## Astro Pages
-
-- `.astro` files for pages and layouts. Svelte for interactive islands.
-- Use Astro's `getSession` pattern in frontmatter for auth checks on SSR pages.
-- Keep page logic minimal — delegate to API routes for mutations.
+App pages check the session in frontmatter, load the user's org context, and hand data to a Svelte island. Mutations go through API routes.
 
 ```astro
 ---
-// apps/control-plane/src/pages/dashboard.astro
-import Layout from "../layouts/Layout.astro";
-import { getAuth } from "../lib/auth";
+import AppLayout from "../../layouts/AppLayout.astro";
+import MemberManager from "../../components/members/MemberManager.svelte";
+import { getAppUserContext } from "../../lib/app-user-context";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+
+export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
-if (!session) return Astro.redirect("/");
+if (!session) return Astro.redirect("/login");
+const ctx = await getAppUserContext(getMongoDb(), session, { request: Astro.request });
+if (!ctx.orgId) return Astro.redirect("/app");
 ---
-<Layout title="Dashboard">
-  <DashboardView client:load userId={session.user.id} />
-</Layout>
+<AppLayout title="Members — WiseStackAI" orgId={ctx.orgId} permissionKeys={ctx.permissionKeys} ...>
+  <MemberManager client:load orgId={ctx.orgId} />
+</AppLayout>
 ```
 
----
+Real example: `pages/app/members.astro`. Marketing pages use `marketing/layouts/MarketingLayout.astro`.
 
-## API Routes
+## API routes
 
-- Located at `apps/control-plane/src/pages/api/**/*.ts`.
-- Export named functions: `GET`, `POST`, `PUT`, `DELETE`, `PATCH`.
-- Accept `APIContext` from Astro. Return `Response` objects.
-- Always return JSON with appropriate status codes.
-- Tenant-scoped routes: `/api/orgs/[orgId]/...`.
-
-### Route template
+- Files under `pages/api/`. Tenant routes live under `pages/api/orgs/[orgId]/`.
+- Export `prerender = false` and named handlers (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) taking `APIContext` and returning `Promise<Response>`.
+- Import the checks from `lib/middleware` (the folder's `index.ts`). Each returns either a value or a ready error `Response`; return the `Response` as is.
+  1. `requireAuth(request)`: a cookie session, or a `wsk_` API key in `Authorization: Bearer`.
+  2. `resolveTenantContext(db, params, session)`: checks `params.orgId` and the caller's membership (or superadmin); returns the org's `ObjectId`.
+  3. `requirePermission(db, session.user.id, orgId, "team.create")`, or `requireAnyPermission(..., ["team.view", "team.manage"])` when several keys grant the same access. Superadmin passes. For an API key, the key must belong to this org and carry the permission too (`lib/middleware/api-key-access.ts`), and the call is audited.
+  4. For a flagged feature, `new SystemConfigService(db).isFeatureEnabled(orgId, "enableWebhooks")`, and 403 `FEATURE_DISABLED` when off.
+- Business logic goes in a service; the route parses input, calls it, and maps domain errors.
 
 ```typescript
 import type { APIContext } from "astro";
-import { getAuth } from "../../../lib/auth";
 import { ObjectId } from "mongodb";
+import { getMongoDb } from "../../../../../lib/db-config";
+import {
+  requireAuth,
+  requirePermission,
+  requireAnyPermission,
+  resolveTenantContext,
+} from "../../../../../lib/middleware";
+import { TeamService } from "../../../../../lib/modules/teams/team.service";
+import { TeamNameConflictError, TeamLimitError } from "../../../../../lib/modules/teams/team.schema";
 
-export async function GET({ params, request }: APIContext) {
-  // 1. Authenticate
-  const session = await getAuth().api.getSession({ headers: request.headers });
-  if (!session) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+export const prerender = false;
 
-  // 2. Resolve tenant + check permission
-  const orgId = params.orgId;
-  // ... membership + permission check ...
-
-  // 3. Execute (scoped to orgId)
-  // ... business logic ...
-
-  // 4. Return
+function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
-    status: 200,
+    status,
     headers: { "Content-Type": "application/json" },
   });
 }
 
-export async function POST({ params, request }: APIContext) {
-  // ... auth, validate body, create, audit log, return 201 ...
+export async function GET({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+  const db = getMongoDb();
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+  const allowed = await requireAnyPermission(db, session.user.id, orgId, ["team.view", "team.manage"]);
+  if (allowed instanceof Response) return allowed;
+
+  return jsonResponse({ teams: await new TeamService(db, orgId).listTeams() });
+}
+
+export async function POST({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+  const db = getMongoDb();
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+  const allowed = await requirePermission(db, session.user.id, orgId, "team.create");
+  if (allowed instanceof Response) return allowed;
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body.name !== "string" || !body.name.trim()) {
+    return jsonResponse({ error: "name must be a non-empty string", code: "VALIDATION_ERROR" }, 400);
+  }
+
+  try {
+    const team = await new TeamService(db, orgId).createTeam(
+      { name: body.name.trim() },
+      { headers: request.headers, actorId: new ObjectId(session.user.id) },
+    );
+    return jsonResponse(team, 201);
+  } catch (err) {
+    if (err instanceof TeamNameConflictError) return jsonResponse({ error: err.message, code: "TEAM_NAME_CONFLICT" }, 409);
+    if (err instanceof TeamLimitError) return jsonResponse({ error: err.message, code: "TEAM_LIMIT_REACHED" }, 403);
+    return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
+  }
 }
 ```
 
-### Response conventions
+Real examples: `pages/api/orgs/[orgId]/teams/index.ts`, `pages/api/orgs/[orgId]/webhooks/index.ts`.
 
-| Status | When |
-| --- | --- |
-| `200` | Successful GET, PUT, PATCH |
-| `201` | Successful POST (resource created) |
-| `204` | Successful DELETE (no content) |
-| `400` | Invalid input (validation error) |
-| `401` | No valid session or API key |
-| `403` | Authenticated but lacks permission |
-| `404` | Resource not found (within tenant scope) |
-| `409` | Conflict (duplicate slug, name uniqueness) |
-| `429` | Rate limited |
-| `500` | Unexpected server error |
-
-Error response shape:
+Each route file defines its own small `jsonResponse` (or `json`) helper; some features share one for their errors (`lib/features/quick-compare/workflows/quick-compare/quick-compare-http.ts`, `lib/modules/prompts/prompt-http.ts`). Every error body has the same shape:
 
 ```json
 { "error": "Human-readable message", "code": "MACHINE_CODE" }
 ```
 
----
+| Status | When |
+| --- | --- |
+| 200 / 201 | Read or update / created |
+| 202 | Work queued (benchmark run, Quick Compare); the body carries the run id |
+| 204 | Deleted, no body |
+| 400 | Bad input (`VALIDATION_ERROR`, `INVALID_BODY`) |
+| 401 | No session or key (`AUTH_REQUIRED`) |
+| 402 | Not enough credits (`INSUFFICIENT_CREDITS`) |
+| 403 | No membership, permission, plan limit or feature flag |
+| 404 | Not found inside this org |
+| 409 | Conflict (duplicate name, a run already active) |
+| 500 | Unexpected error |
 
-## Database Access
+## Database access
 
-- Use the MongoDB native driver (`mongodb` package). No ODM (no Mongoose).
-- Get database via `getMongoDb()` from `apps/control-plane/src/lib/db-config.ts`.
-- Use the repository pattern. One repository class per collection.
-- Repository constructor takes `Db` and `organizationId` (for tenant-scoped collections).
-- **Every query on a tenant-scoped collection must include `organizationId`.**
+- MongoDB native driver; get the `Db` with `getMongoDb()` from `lib/db-config.ts`. No ODM.
+- Each collection has a `*_COLLECTION` constant and a document type in its `*.schema.ts`.
+- One repository class per collection. Tenant repositories take `(db, orgId)` and put `organizationId` in every filter and insert (see `lib/modules/teams/team.repository.ts`).
+- Services take `(db, orgId)`, own business rules and throw domain errors (see `lib/modules/teams/team.service.ts`).
+- Schema changes and indexes go in a numbered migration in `lib/db/migrations/`, registered in its `index.ts`; seeds in `lib/db/seeds/`. Both must be safe to re-run.
+- Work longer than a request (model calls, refreshes) is a job: add a type and handler in `lib/modules/job-queue/job-handlers.ts`, and keep only ids in the payload.
 
-### Repository template
+## Audit logging
 
-```typescript
-import { type Db, ObjectId } from "mongodb";
-
-interface CreateTeamInput {
-  name: string;
-  slug: string;
-  description?: string;
-  createdBy: ObjectId;
-}
-
-export class TeamRepository {
-  constructor(private db: Db, private orgId: ObjectId) {}
-
-  async findAll() {
-    return this.db.collection("teams")
-      .find({ organizationId: this.orgId })
-      .toArray();
-  }
-
-  async findById(id: ObjectId) {
-    return this.db.collection("teams").findOne({
-      _id: id,
-      organizationId: this.orgId,
-    });
-  }
-
-  async create(input: CreateTeamInput) {
-    const doc = {
-      organizationId: this.orgId,
-      ...input,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    const result = await this.db.collection("teams").insertOne(doc);
-    return { _id: result.insertedId, ...doc };
-  }
-
-  async update(id: ObjectId, updates: Partial<CreateTeamInput>) {
-    return this.db.collection("teams").findOneAndUpdate(
-      { _id: id, organizationId: this.orgId },
-      { $set: { ...updates, updatedAt: new Date() } },
-      { returnDocument: "after" },
-    );
-  }
-
-  async delete(id: ObjectId) {
-    return this.db.collection("teams").deleteOne({
-      _id: id,
-      organizationId: this.orgId,
-    });
-  }
-}
-```
-
----
-
-## Service Layer
-
-Services contain business logic. They use repositories for data access and enforce business rules.
+State changes write an audit row through `AuditLogRepository` (`lib/modules/audit/audit.repository.ts`) with an entry from `createAuditEntry` (`lib/modules/audit/audit.helper.ts`), which fills in IP, user agent and a correlation id from the request headers. Add new action names to `AuditAction` in `lib/modules/audit/audit.schema.ts`.
 
 ```typescript
-import { type Db, ObjectId } from "mongodb";
-import { TeamRepository } from "./team.repository";
-
-export class TeamService {
-  private repo: TeamRepository;
-
-  constructor(private db: Db, orgId: ObjectId) {
-    this.repo = new TeamRepository(db, orgId);
-  }
-
-  async createTeam(input: { name: string; createdBy: ObjectId }) {
-    const slug = input.name.toLowerCase().replace(/\s+/g, "-");
-
-    const existing = await this.db.collection("teams").findOne({
-      organizationId: this.repo["orgId"],
-      slug,
-    });
-    if (existing) {
-      throw new Error("Team name already exists in this organization");
-    }
-
-    const team = await this.repo.create({ ...input, slug });
-
-    // Create team_admin membership for creator
-    await this.db.collection("memberships").insertOne({
-      userId: input.createdBy,
-      organizationId: this.repo["orgId"],
-      teamId: team._id,
-      roleId: await this.getTeamAdminRoleId(),
-      createdAt: new Date(),
-    });
-
-    return team;
-  }
-
-  private async getTeamAdminRoleId(): Promise<ObjectId> {
-    const role = await this.db.collection("roles").findOne({ name: "team_admin" });
-    if (!role) throw new Error("team_admin role not found");
-    return role._id;
-  }
-}
-```
-
----
-
-## Audit Logging
-
-Every state-changing API call must write an audit log entry. Use this pattern at the end of route handlers (or in audit middleware):
-
-```typescript
-await db.collection("auditLogs").insertOne({
-  organizationId: new ObjectId(orgId),
+await new AuditLogRepository(db).log(createAuditEntry({
+  organizationId: orgId,
   actor: { userId: new ObjectId(session.user.id), type: "user" },
-  action: "team.create",
-  resourceType: "team",
-  resourceId: newTeam._id,
-  before: null,
-  after: newTeam,
-  metadata: {
-    ip: request.headers.get("x-forwarded-for") || "unknown",
-    userAgent: request.headers.get("user-agent") || "unknown",
-  },
-  timestamp: new Date(),
-});
+  action: "webhook.create",
+  resourceType: "webhook",
+  resourceId: webhook._id,
+  after: { name: webhook.name, url: webhook.url },
+  headers: request.headers,
+}));
 ```
 
----
+Never put secrets, provider keys or dataset content in `before`/`after`. Audit rows are never updated; only the retention purge in the maintenance pass deletes them.
 
-## File Organization
+## File organization
 
 | What | Where |
 | --- | --- |
-| Marketing components | `apps/control-plane/src/marketing/components/*.astro`, `*.svelte` |
-| Marketing layouts | `apps/control-plane/src/marketing/layouts/*.astro` |
-| Marketing content | `apps/control-plane/src/marketing/content/**` |
-| Marketing pages | `apps/control-plane/src/pages/index.astro`, `apps/control-plane/src/pages/pricing.astro`, `apps/control-plane/src/pages/features.astro`, `apps/control-plane/src/pages/blog/` |
-| App components | `apps/control-plane/src/components/**/*.svelte` |
-| App feature components | `apps/control-plane/src/components/<feature>/*.svelte` |
-| Shared UI primitives | `apps/control-plane/src/components/ui/*.svelte` (used by both marketing and app) |
-| App pages | `apps/control-plane/src/pages/app/*.astro` |
-| API routes | `apps/control-plane/src/pages/api/**/*.ts` |
-| Module logic (services, repos) | `apps/control-plane/src/lib/modules/<module>/*.ts` |
-| Feature workflow logic | `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/*.ts` |
-| Middleware | `apps/control-plane/src/lib/middleware/*.ts` |
-| Shared utilities | `apps/control-plane/src/lib/*.ts` |
-| Type definitions | Co-located in module or in `apps/control-plane/src/lib/modules/<module>/<module>.schema.ts` |
-| Tests | `apps/control-plane/src/test/**/*.test.ts` |
-| CSS entry point | `apps/control-plane/src/styles/global.css` |
-| Theme tokens | `apps/control-plane/src/styles/theme.css` |
-| Base/reset styles | `apps/control-plane/src/styles/base.css` |
-| Shared component classes | `apps/control-plane/src/styles/components.css` |
-| Feature-scoped classes | `apps/control-plane/src/styles/features/<feature>.css` |
-| Marketing-scoped classes | `apps/control-plane/src/styles/features/marketing.css` |
+| App pages | `pages/app/` |
+| API routes | `pages/api/` |
+| Marketing pages, layouts, components, content | `pages/` (top level, `blog/`, `docs/`), `marketing/` |
+| App components | `components/<area>/` |
+| Components shared across areas | `components/shared/` |
+| Feature logic | `lib/features/<feature>/workflows/<workflow>/` |
+| Platform modules | `lib/modules/<module>/` (`*.schema.ts`, `*.repository.ts`, `*.service.ts`) |
+| Request checks | `lib/middleware/` |
+| Unit tests | Next to the code (`*.test.ts`) or under `test/` |
+| Browser tests | `test/e2e/` at the repo root (Playwright) |
 
-### Marketing vs App Import Rules
+Marketing code may import plain constants and pure helpers (for example plan prices from `lib/features/billing/workflows/accounts/plan-config.ts`) and a few shared Astro pieces. It must not import services, repositories, middleware or `db-config`. App code does not import from `marketing/`.
 
-Marketing pages and components are isolated from the application domain:
-
-| Layer | Can import from | Cannot import from |
-| --- | --- | --- |
-| Marketing components | `apps/control-plane/src/components/ui/`, `apps/control-plane/src/marketing/` | `apps/control-plane/src/components/app/`, `apps/control-plane/src/lib/modules/`, `apps/control-plane/src/lib/features/`, `apps/control-plane/src/lib/middleware/` |
-| App components | `apps/control-plane/src/components/`, `apps/control-plane/src/lib/` | `apps/control-plane/src/marketing/` |
-| Shared UI (`components/ui/`) | Nothing app-specific | `apps/control-plane/src/lib/modules/`, `apps/control-plane/src/lib/features/`, `apps/control-plane/src/marketing/` |
-
-Marketing pages should be static or SSR-rendered with minimal client JS. They use `MarketingLayout.astro`. App pages use `AppLayout.astro` with auth checks.
-
----
-
-## Naming Conventions
+## Naming
 
 | Thing | Convention | Example |
 | --- | --- | --- |
-| Files (TypeScript) | kebab-case | `team.repository.ts` |
-| Files (Svelte) | PascalCase | `TeamCard.svelte` |
-| Files (Astro) | kebab-case | `dashboard.astro` |
-| Classes | PascalCase | `TeamRepository` |
+| TypeScript files | kebab-case, role suffix | `team.repository.ts`, `quick-compare-job.ts` |
+| Svelte files | PascalCase | `MemberManager.svelte` |
+| Astro pages | kebab-case | `model-access.astro` |
+| Classes, interfaces | PascalCase | `TeamService`, `CreateTeamInput` |
 | Functions | camelCase | `createTeam` |
-| Interfaces | PascalCase | `CreateTeamInput` |
-| Constants | UPPER_SNAKE_CASE | `MAX_TEAMS_PER_ORG` |
-| Database collections | camelCase | `goldenDatasets` |
-| API routes | kebab-case paths | `/api/orgs/[orgId]/api-keys` |
-| Permissions | dot-separated | `team.create` |
-| CSS classes (shared) | BEM-inspired: block, block--modifier, block-element | `.btn--primary`, `.card-header` |
-| CSS classes (feature) | feature-prefixed | `.analyze-card`, `.dashboard-stat` |
-| CSS files (feature) | kebab-case | `analyze.css`, `dashboard.css` |
-
----
+| Constants | UPPER_SNAKE_CASE | `TEAMS_COLLECTION` |
+| Collections | camelCase | `goldenDatasets` |
+| API paths | kebab-case | `pages/api/orgs/[orgId]/api-keys/` |
+| Permissions | `area.action` | `team.create`, `quickCompare.run` |
+| Job types | snake_case | `benchmark_run` |
 
 ## Testing
 
-- Framework: Vitest with `jsdom` environment.
-- Component tests: `@testing-library/svelte`.
-- Test files: `apps/control-plane/src/test/**/*.test.ts` or co-located `*.test.ts`.
-- Use descriptive test names: `it("should return 403 when user lacks team.create permission")`.
-- Mock MongoDB with in-memory collections for unit tests.
-- Use real MongoDB (testcontainers or local) for integration tests.
+- Vitest (`vitest.config.ts` at the repo root), `node` environment. Run `pnpm test:run`.
+- DB tests start MongoMemoryServer through `apps/control-plane/src/test/helpers/mongodb.ts`.
+- Test names say the behavior: `it("returns 403 when the user lacks team.create")`.
+- For a route, cover the permission denial and tenant isolation (no data from another org).
+- Browser journeys are Playwright specs in `test/e2e/` (`pnpm test:e2e`).
+- Type check with `pnpm astro check`, as CI does.
 
----
+## Do not
 
-## What Not to Do
-
-- Never query a tenant-scoped collection without `organizationId`.
-- Never use Svelte 4 syntax (`$:`, `export let`, `writable()`).
-- Never store secrets in code, config files, or client bundles.
-- Never use `any` in type signatures.
-- Never import from a higher module layer into a lower one.
-- Never use an ODM (Mongoose) — use the native MongoDB driver.
-- Never write to `auditLogs` with update or delete operations — append only.
-- Never trust `organizationId` from the client without verifying membership.
-- Never hard-code color values — use theme tokens from `theme.css`.
-- Never duplicate `@apply` rules across Svelte `<style>` blocks — extract to shared CSS.
-- Never create per-component CSS files — use `components.css` or feature CSS files.
-- Never import from `apps/control-plane/src/lib/modules/`, `apps/control-plane/src/lib/features/`, or `apps/control-plane/src/components/app/` in marketing pages — marketing has no access to domain logic.
-- Never import from `apps/control-plane/src/marketing/` in app components — the app does not depend on marketing code.
+- Query a tenant-scoped collection without `organizationId`.
+- Trust an org id from the client without `resolveTenantContext`.
+- Call a model provider inside a web request, or put a provider key in a job payload.
+- Use Svelte 4 syntax, an ODM, or `any`.
+- Hard-code colors; use theme tokens.
+- Store secrets in code, config files or client bundles.
+- Gate a feature on a plan name. Plans differ by limits and credits; features use flags.

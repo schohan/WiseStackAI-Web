@@ -1,6 +1,6 @@
 # Job lifecycle
 
-Long-running work runs in worker processes, not in the web request. The web process checks a request, charges credits, saves the product record and queues a job in MongoDB (`jobQueue`). A worker claims the job with a lease, runs it, and writes progress and results back to the product record, which open pages receive over server-sent events. The queue is in [job-queue](../../apps/control-plane/src/lib/modules/job-queue/); each job type has a handler registered in [job-handlers.ts](../../apps/control-plane/src/lib/modules/job-queue/job-handlers.ts).
+Long-running work runs in worker processes, not in the web request. The web process checks a request, charges credits, saves the product record and queues a job in MongoDB (`jobQueue`). A worker claims the job with a lease, runs it, and writes progress and results back to the product record. Quick Compare pages receive those updates over server-sent events (`pages/api/orgs/[orgId]/quick-compare/[matchId]/events.ts`); other pages poll. The queue is in [job-queue](../../apps/control-plane/src/lib/modules/job-queue/); each job type has a handler registered in [job-handlers.ts](../../apps/control-plane/src/lib/modules/job-queue/job-handlers.ts).
 
 | Job type | Queued by | Handler |
 | --- | --- | --- |
@@ -8,6 +8,9 @@ Long-running work runs in worker processes, not in the web request. The web proc
 | `quick_prompt` | Quick Prompt | `apps/control-plane/src/lib/modules/quick-prompt/` |
 | `golden_synthesis` | Drafting cases or criteria | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/` |
 | `benchmark_run` | Starting a benchmark, drift re-checks | [benchmark-job.ts](../../apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) |
+| `registry_refresh` | A superadmin refresh (`pages/api/admin/ops/registry-refresh-jobs/`) or a due schedule in the maintenance pass | `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh-job.ts` |
+
+Jobs that can't run twice at once (a benchmark run, a registry refresh) carry an `activeKey`; a unique index stops a second active job for the same thing. Only one registry refresh runs at a time, with a single attempt. Failed jobs are retried with backoff up to `maxAttempts` (3 by default). Finished jobs are deleted after 7 days.
 
 A job holds only ids (plus a mock flag); the worker reads everything else, including provider credentials, from the database when it runs. No key is stored with a job.
 
@@ -34,14 +37,15 @@ sequenceDiagram
         Worker->>Mongo: Save the finished unit (checkpoint) and progress
     end
     Worker->>Mongo: Save results and traces, finish the job
-    Member->>Web: GET benchmark detail (or live updates)
+    Member->>Web: GET benchmark detail (the page polls)
 ```
 
 Each finished unit is saved in `benchmarkUnitCheckpoints`, so a job taken over after its worker stopped skips the units already done. A failed or cancelled run is refunded. Reading a run reconciles it with its job: a run whose job ended without recording it is failed and refunded. See the [benchmark runbook](../runbooks/08-benchmark-runs.md).
 
 ## Synthesis and Quick Compare
 
-- Golden synthesis reads uploaded documents from storage, drafts cases or criteria with the chosen model, and stops at `ready_for_review`. Committing the draft creates a golden dataset. See [golden synthesis](../features/golden-synthesis/README.md) and the [drafting runbook](../runbooks/07-datasets-and-drafting.md).
-- Quick Compare sends one prompt (and optional context or image) to each model and records each answer. See the [matcher workflow](../features/quick-compare/workflows/quick-compare/spec.md).
+- Golden synthesis reads uploaded documents from storage, drafts cases or criteria with the chosen model, and stops at `ready_for_review`. Committing the draft creates a golden dataset. Draft-only modes (`draft_criteria`, `draft_cases`) are edited in place and never committed. See [golden synthesis](../features/golden-synthesis.md) and the [drafting runbook](../runbooks/07-datasets-and-drafting.md).
+- Quick Compare sends one prompt (and optional context or image) to each model and records each answer. See [Quick Compare](../features/quick-compare.md).
+- A registry refresh reads the selected catalog sources through the platform provider connections, updates staged models and records the outcome in `registryRefreshJobs` and `registryRefreshOutcomes`. See [model ingestion](../features/model-ingestion.md).
 
-`INFERENCE_MODE=mock` runs every job type without calling a provider: Quick Compare and synthesis return sample output; benchmarks run the real scoring against a deterministic mock model. For operations and stuck jobs, see [operations](04-infrastructure.md).
+`INFERENCE_MODE=mock` runs every job type without calling a provider: Quick Compare, Quick Prompt and synthesis return sample output; benchmarks run the real scoring against a deterministic mock model. For operations and stuck jobs, see [operations](04-infrastructure.md).

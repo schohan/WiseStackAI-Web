@@ -28,13 +28,13 @@ Recorded where they bite, collected here:
 
 - Orgs can't be deleted; suspend them instead ([12](12-org-suspension-and-deletion.md)).
 - No UI or API sets per-org limit overrides ([09](09-billing-and-credits.md)).
-- Account deletion has no restore, and a sole org admin can delete their account ([11](11-user-offboarding.md)).
+- Only the user can restore a deleted account (no admin action), and a sole org admin can delete their account ([11](11-user-offboarding.md)).
 - Cancelling a benchmark doesn't always refund ([08](08-benchmark-runs.md)).
 
 ## Keeping them true
 
 - A change to a workflow updates its runbook in the same commit (see `AGENTS.md`).
-- `pnpm test:run` includes `apps/control-plane/src/test/docs/runbook-paths.test.ts`, which fails if any repository path a runbook cites in backticks (starting `apps/`, `docs/`, `deploy/`, `scripts/` or `test/`) no longer exists. Git-ignored paths, such as local `.env` files, are skipped because they never exist in CI or a fresh checkout.
+- `pnpm test:run` includes `apps/control-plane/src/test/docs/doc-paths.test.ts`, which fails if any path a living doc cites in backticks no longer exists. It checks paths from the repository root (`apps/`, `docs/`, `deploy/`, `scripts/`) and app source paths (`lib/`, `pages/`, `components/`, `runtime/`, `layouts/`, `marketing/`, read from `apps/control-plane/src`). Git-ignored paths, such as local `.env` files, are skipped because they never exist in CI or a fresh checkout.
 - New runbook: copy [_template.md](_template.md) and add a row above.
 
 ## Other docs

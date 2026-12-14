@@ -6,7 +6,7 @@
 2. Run `pnpm db:migrate` and `pnpm db:seed` against the local database. Supply `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` to the seed command if you need Platform Ops access.
 3. Run `pnpm dev:full` for the web app (`http://localhost:4321`) and a job worker, with mock inference. `pnpm dev:full:live` calls providers; set `LLM_OVERRIDE_URL` to send every call to a local OpenAI-compatible server instead. `pnpm dev` alone starts only the web app, and queued jobs wait until `pnpm dev:worker` runs.
 
-Useful checks are `pnpm test:run`, `pnpm exec tsc --noEmit -p apps/control-plane` and `pnpm build`. See [scripts](../../package.json) and the [web CI workflow](../../.github/workflows/web.yml).
+Useful checks are `pnpm test:run`, `pnpm astro check` and `pnpm build`. See [scripts](../../package.json) and the [web CI workflow](../../.github/workflows/web.yml).
 
 ## Deployment boundaries
 
@@ -31,5 +31,5 @@ flowchart TD
 
 - Platform Ops (`/app/admin/ops`) shows queued and running jobs, expired leases and failures in the last day under Workers. The Job queue tab lists every job with its attempts, worker, lease and last error, and links to the run. Each run's detail shows its worker job. Finished jobs are kept for 7 days.
 - Logs go to stdout as JSON lines. On the compose stack, read them with `deploy/ops logs <env> [web|worker|scheduler]`; on a managed platform, use its log viewer. `/app/admin/logs` shows them only in a single-host setup with `LOG_SINK=file`.
-- Use `/app/admin/jobs` for registry refresh scheduling (refreshes run in a worker and show in the Job queue) and [ingestion operations](../features/model-ingestion/ops.md) for staged catalog failures.
+- Use `/app/admin/jobs` for registry refresh scheduling (refreshes run in a worker and show in the Job queue) and [model ingestion](../features/model-ingestion.md) for staged catalog failures.
 - The [benchmark runbook](../runbooks/08-benchmark-runs.md) covers cancel, resume, refunds and the stale-run sweep.

@@ -14,7 +14,7 @@ flowchart LR
     UI["BenchmarkCreationWizard<br/>BenchmarkResultsDashboard<br/>criteria-checklist.ts"]
     API["/api/orgs/:orgId/benchmarks/:id/run"]
     SVC["BenchmarkService<br/>runs/benchmark.service.ts"]
-    DTT["dataset-task-types.ts<br/>criteriaList · criteriaDatasetProblem"]
+    DTT["lib/dataset-task-types.ts<br/>criteriaDatasetProblem"]
     BRIEF["decision-brief.ts"]
     UI --> API --> SVC
     SVC --> DTT
@@ -81,7 +81,7 @@ sequenceDiagram
   W->>DB: persistRunResults: per-case rows, per-model means, assignModelRanks
   W->>W: generateBenchmarkRecommendations
   W->>DB: provider costs, refund unused credits, finish the job
-  UI->>SVC: GET benchmark (live updates)
+  UI->>SVC: GET benchmark (polling)
   UI-->>User: ranked table, case details, criteria checklist
 ```
 
@@ -94,7 +94,7 @@ A run that fails before results are saved, or whose job ends without recording i
 | Prompt version | `prompt-choice.ts` | No prompt is pinned for the benchmark or project |
 | Field schema | `datasetScoringForRun` → `criteriaDatasetProblem` and the extraction check | Extraction dataset has no field schema |
 | Criteria | same | A research or custom dataset has no criteria while `rubric_score` is selected |
-| Case files | `samplesWithCaseFiles` / `case-file-run.ts` | A case references a file that is missing |
+| Case files | `caseFileRunProblem` (`case-file-run.ts`) | A case references a file that is missing, or cases have images and a chosen model cannot read them |
 | Judge | `assertJudgeAllowed` | The chosen judge model is outside the org's model access list or the project's compliance rules |
 | Credits | `deductRunCredits` | Not enough credits for records × models × runs |
 
@@ -164,7 +164,7 @@ The results page reads `evidence.metrics.rubric_score` with `criteriaChecklist()
 
 1. **Per case:** `RecordScore.scores` (deterministic + judge).
 2. **Per model:** `persistRunResults` takes the mean of each metric over the cases that have it. Routing metrics divide by the planned case count, so a model that failed cases is not rewarded.
-3. **Rank:** `assign_model_ranks` sorts by quality (high first), then cost (low first), then latency (low first). A judge model that is also a candidate gets rank 0 and is marked self-judged.
+3. **Rank:** `assignModelRanks` (`model-ranking.ts`) sorts by quality (high first), then cost (low first), then latency (low first). A judge model that is also a candidate gets rank 0 and is marked self-judged.
 
 ```mermaid
 flowchart TD
@@ -201,7 +201,7 @@ For routing benchmarks, budget and balanced only consider models that completed 
 
 ## 7. Which metrics are suggested
 
-The wizard pre-selects metrics from the dataset (`inferSuggestedMetrics`):
+The wizard pre-selects metrics from the dataset (`inferSuggestedMetrics` in `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/dataset-metrics.ts`):
 
 - Field extraction with a field schema → `field_accuracy`, `formatCompliance` (plus `line_item_f1` when a field is a list).
 - Research and custom datasets (task types with `criteria: true`) → `rubric_score`, plus `factual_correctness` when cases have a reference answer.

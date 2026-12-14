@@ -51,9 +51,9 @@ None.
 | --- | --- | --- |
 | "Cannot remove the last org_admin from the organization" | Safety check | Promote someone else first |
 | Removed user can still sign in | Removal is per org; their account still exists | Expected; they see no org. Delete the account if required |
-| Deleted user wants back in | No restore for `deletedAt` | Clear `users.deletedAt` in the database (gap: no admin action) |
+| Deleted user wants back in | They deleted their account | They sign in again and choose restore (`apps/control-plane/src/pages/api/account/restore.ts` clears `deletedAt`, audit `user.restore`). There is no admin action to restore someone else |
 | A sole owner deletes their account | Their org keeps running with no active admin | A superadmin assigns a new org admin (gap: not prevented) |
 
 ## Undo
 
-Reactivate or restore in Members. Account deletion has no in-app undo.
+Reactivate or restore in Members. A deleted user can restore their own account by signing in again (see the table above).

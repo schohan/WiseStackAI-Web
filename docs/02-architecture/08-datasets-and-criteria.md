@@ -1,6 +1,6 @@
 # Datasets, task types and criteria
 
-A dataset is a versioned list of test cases in a project. Its **task type** answers "What are you testing?" and decides how cases are reviewed and which metrics a benchmark suggests. This page covers task types, criteria (including how the app drafts them), images, and how datasets are synthesized.
+A dataset is a versioned list of test cases in a project. Its **task type** answers "What are you testing?" and decides how cases are reviewed and which metrics a benchmark suggests. This page covers task types, criteria (including how the app drafts them), images, and how cases are synthesized or drafted.
 
 How a benchmark scores these datasets is in [07-benchmark-scoring.md](07-benchmark-scoring.md).
 
@@ -76,7 +76,7 @@ sequenceDiagram
 
 Notes:
 
-- A criteria draft is never committed (`commitJob` rejects it) and is hidden from the drafts list (`listDrafts`).
+- A criteria draft is never committed (`commitJob` rejects it) and is hidden from the drafts list.
 - If the model drafts nothing, the job fails with a message asking for a more detailed description.
 - In mock inference mode, `mockCriteria` (`synthesis-prompts.ts`) turns each sentence of the description into "Meets this requirement: …" plus two generic criteria.
 
@@ -84,10 +84,10 @@ Notes:
 
 - A dataset is image-based when `hasImages` is set, or when any case has files.
 - The benchmark wizard then only offers models that accept image input (`needsImageInput`).
-- At run time the worker reads case files from storage (`CaseFileCache` in `features/benchmarks/workflows/runtime/case-files.ts`) and attaches them to the model's messages.
+- At run time the worker reads case files from storage (`CaseFileCache` in `lib/features/benchmarks/workflows/runtime/case-files.ts`) and attaches them to the model's messages.
 - Case review shows the image layout for any task type with files (field extraction keeps its own layout).
 - Save as test case (Quick Compare) sets `hasImages` when the case has files.
-- There is no image uploader for non-extraction datasets yet; images come from synthesis `from_images`, samples, or Quick Compare.
+- Only field extraction datasets have an image uploader (`components/datasets/DatasetImageBatch.svelte`, which runs `from_images`). Other datasets get images from sample datasets or from Quick Compare (save as test case).
 
 ## 4. Synthesizing cases
 
@@ -97,6 +97,13 @@ Notes:
 | `from_documents` | Uploaded documents | Draft cases | Per golden + per document, on commit |
 | `from_images` | Document images of a field extraction dataset | One extraction case per image, field values pre-filled by a vision model | Per golden + per image, on commit |
 | `draft_criteria` | A description of a good answer | Draft criteria | Free |
+| `draft_cases` | One example prompt (and optional shared context) | Up to 5 starter cases (the UI asks for 3) | Per drafted case, when the draft is ready |
+
+`draft_criteria` and `draft_cases` are draft-only modes (`DRAFT_ONLY_SYNTHESIS_MODES`): their output is edited in place and never committed, and they are hidden from the drafts list.
+
+**Draft cases.** In the "start from a prompt" path (`components/datasets/intake/PromptCaseBuilder.svelte`), the app queues a `draft_cases` job as soon as the form opens, if the org can afford it. The worker asks the platform model for input and expected-output pairs that follow the example prompt (`casePrompt`, `parseCases`); mock mode returns "Variation N of: …" placeholders (`mockCases`). When the draft is ready the service charges credits per drafted case. The user edits the cases, adds their own (up to 50), and saves them with the dataset form, which creates the dataset.
+
+The commit flow for the other modes:
 
 ```mermaid
 sequenceDiagram
@@ -125,8 +132,10 @@ sequenceDiagram
 | Concern | Files |
 |---|---|
 | Task types, criteria helpers | `apps/control-plane/src/lib/dataset-task-types.ts` |
-| Dataset model and persistence | `features/golden-datasets/.../golden-dataset.schema.ts`, `.repository.ts`, `.service.ts` |
-| Suggested metrics | `features/golden-datasets/workflows/datasets/dataset-metrics.ts` |
+| Dataset model and persistence | `lib/features/golden-datasets/workflows/datasets/` (`golden-dataset.schema.ts`, `.repository.ts`, `.service.ts`) |
+| Suggested metrics | `lib/features/golden-datasets/workflows/datasets/dataset-metrics.ts` |
 | Task settings UI | `components/datasets/TaskTypePicker.svelte`, `DatasetTaskSettings.svelte`, `CriteriaEditor.svelte` |
-| Synthesis (web) | `features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts`, `pages/api/orgs/[orgId]/datasets/synthesis-jobs/*` |
-| Synthesis (worker) | `features/golden-synthesis/workflows/synthesis/synthesis-job.ts`, `synthesis-runner.ts`, `synthesis-prompts.ts`, `image-prefill.ts` |
+| PII scan | `lib/features/golden-datasets/workflows/datasets/pii-scan.ts`, `pii-policy.ts` |
+| Synthesis (web) | `lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts`, `pages/api/orgs/[orgId]/datasets/synthesis-jobs/` |
+| Synthesis (worker) | `lib/features/golden-synthesis/workflows/synthesis/synthesis-job.ts`, `synthesis-runner.ts`, `synthesis-prompts.ts`, `image-prefill.ts` |
+| Drafting from the UI | `lib/datasets/case-authoring.ts` (`runDraftJob`: polls every 1 s, up to 120 s), `components/datasets/intake/PromptCaseBuilder.svelte`, `CriteriaEditor.svelte` |

@@ -24,7 +24,7 @@ Catalog comparisons, prompt comparisons, and dataset-backed benchmarks answer di
 ```mermaid
 flowchart LR
     User["Browser"] --> Web["Web · Astro and Svelte"]
-    Agent["External client"] -->|REST or MCP| Web
+    Agent["External client"] -->|REST, MCP or A2A| Web
     Web -->|Tenant records, catalog, queued jobs| Mongo[("MongoDB")]
     Worker["Worker · same image, ROLE=worker"] -->|Claims jobs, records results| Mongo
     Worker -->|Live inference| Models["Model providers"]

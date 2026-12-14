@@ -1,8 +1,13 @@
 # PRD 3.0 — Gap Review and Rollout Plan
 
+> **Status on 2026-12-13.** This review is kept as written; much of it is now built. Current status per story: [user-stories-by-module.md](user-stories-by-module.md); current gaps: [PRD v3 §2](product-requirements-document-v3.md#2-gaps).
+> - **Built since this review:** decision approval (proposed → approved / rejected / changes requested / withdrawn, approver settings, no self-approval by default) and comments (`pages/api/orgs/[orgId]/decisions/`); org audit export (`pages/api/orgs/[orgId]/audit/export.ts`); invite email and resend (`pages/api/orgs/[orgId]/invites/[inviteId]/resend.ts`); notification recipients, preferences and email; webhook retries in the maintenance pass ([`docs/03-modules/webhook.md`](../03-modules/webhook.md)); compliance enforcement in projects, Quick Compare, benchmarks and drift ([`docs/03-modules/compliance.md`](../03-modules/compliance.md)); personal-data scan for datasets and synthesis (`lib/features/golden-datasets/workflows/datasets/pii-scan.ts`); project owner; next-step checklist; account restore (`pages/api/account/restore.ts`); decision brief as Markdown or JSON.
+> - **Already built when this was written, now confirmed:** drift scanner ([`docs/features/drift.md`](../features/drift.md)), reports as JSON/CSV snapshots.
+> - **Still open:** org provider connections (G8), credit caps, PDF output, SSO/SAML, custom roles, CI gate, exceptions, templates, retention, quality score, delta report.
+>
 > **Note (2026-12-12):** Written when jobs ran in the Python execution plane, which was removed on 2026-12-11. Jobs now run in the TypeScript worker from the MongoDB `jobQueue` collection; the text below is kept as it was decided.
 
-**Date:** 2026-11-28 | **Reviews:** [`product-requirements-document-v3.md`](./product-requirements-document-v3.md) | **Basis:** code on `main` at `b6929ce`, plus `docs/03-modules/*`, `docs/features/*`, `docs/production-readiness.md`
+**Date:** 2026-11-28 | **Reviews:** [`product-requirements-document-v3.md`](./product-requirements-document-v3.md) | **Basis:** code on `main` at `b6929ce`, plus `docs/03-modules/`, `docs/features/`, `docs/production-readiness.md`
 
 This review has three parts. §1 checks the PRD's current-state claims against the code. §2 lists what the PRD is missing. §3 is a phased rollout plan.
 

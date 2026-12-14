@@ -13,7 +13,7 @@ Org admins generate reports (cost planning, decision audit, compliance conformit
 5. Maintenance: the image command `main.mjs maintenance` (`apps/control-plane/src/runtime/main.ts`) calls `runMaintenance` in `apps/control-plane/src/lib/modules/maintenance/maintenance.ts`. The `scheduler` service in `deploy/compose.yaml` runs it every `MAINTENANCE_INTERVAL_SECONDS` (300); on a managed platform, a scheduled task runs the same command. A lease in `maintenanceLease` (15 minutes, freed when the pass ends) lets only one pass run at a time, so overlapping schedules are safe. Each pass runs:
    - `runDueDriftScans` (see 13)
    - `reconcileStaleExecutionJobs` (stuck runs; see 08)
-   - `runDuePlatformJobs` (queues due registry refreshes; a worker runs them, see `docs/features/model-ingestion/ops.md`)
+   - `runDuePlatformJobs` (queues due registry refreshes; a worker runs them, see `docs/features/model-ingestion.md`)
    - `runDueWebhookDeliveries` (webhook retries)
    - `purgeExpiredCaseFiles`, `purgeExpiredAuditLogs` (retention)
    - `autoFillExamples`.

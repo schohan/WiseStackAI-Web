@@ -1,3 +1,150 @@
+# Docs review: match the code, cut duplication (2026-12-13)
+
+Status: built 2026-12-13, not committed. Review at the end of this section.
+
+## What the review found
+
+Four read-only reviews compared every living doc with the code. I re-checked the strongest claims myself.
+
+**Size.** About 21,500 lines of living Markdown in 260 files (not counting `archive/`, `plans/`, `chat-history/`, `research/` or `scratch/`).
+
+**Recurring errors:**
+- **Presets.** "Presets" and "workspaces" are still described as live; both are now projects.
+- **Plans and flags.**
+  - Plans are `free | starter | growth | business | enterprise` (`organization.schema.ts`), not Free/Team/Platform.
+  - Every feature flag is on for every plan except the release flag `enableDriftMonitoring`, so no feature is "Tier 2/3".
+- **Built work still listed as gaps:** org audit list/export, invite email and resend, the drift scanner, email notifications, webhooks, compliance policies, decision approval and comments, PII scan, limit enforcement, the system-config DELETE, and account restore.
+- **Routes that don't exist:**
+  - `/api/admin/impersonate`, `/api/models` writes, `/api/providers/:id`, `/api/config/flags`, `billing/usage` and `billing/plan`
+  - the old `/app/admin/*` and `/app/org/*` pages used in `e2e-test-scenarios.md`
+- **Paths from before the `lib/modules` → `lib/features` move.**
+- **LLM-facing errors that will produce wrong code:**
+  - `coding-standards.md` shows a `getSession` route template; real routes use `requireAuth`, `resolveTenantContext` and `requirePermission`.
+  - `system-context.md` and `system-summary.md` say registry refresh runs in the web process.
+- **Runbooks are mostly right, with these exceptions:**
+  - 13 says drift scans cost credits; `chargeDriftMonitorCredits` has no callers.
+  - 11 says deleted accounts can't be restored; `POST /api/account/restore` exists.
+  - 03 says every new org gets 1,000 credits; only free orgs do.
+  - 09 describes an `adjustment` grant; the admin grant is positive-only, with reason `admin_grant`.
+  - 02 cites a page that only redirects.
+
+**Duplication:**
+- **Ten features are documented two or three times.** `features/<f>/` (5–6 small files each) and `03-modules/<f>/` and sometimes `00-product/` cover the same features, and they contradict each other.
+- **Repeated product material:**
+  - Personas, release tiers and process roles are each written 4–5 times, and the problem statement 3 times.
+  - PRD 2.x and `requirement-summary.md` are superseded by the PRD v3 draft, yet three docs still point to 2.x.
+- **`file-index.md` is hand-kept and stale.** It misses all the runbooks; 70% of its links go to archive, research or chat files.
+
+**Not current docs at all:**
+- `04-marketing-website/` (3,047 lines): codegen prompt packs whose plans no longer match the built site.
+- `research/`: raw AI chat output.
+- `chat-history/`: Cursor transcripts from June.
+- `scratch/`: Feb brainstorms and an empty file.
+- Design brainstorms inside `03-modules/` (the Python runner design, scenario and UI-flow brainstorms, dataset examples).
+- `02-architecture/01-system-context.md` and `03-components.md`: pre-build designs. They describe a middleware chain, cache, PDF reports, Jira and SSO, none of which exist.
+
+## Target shape
+
+| Area | After |
+| --- | --- |
+| `docs/README.md` | ~40 lines: start here, docs map, where code lives. Replaces `file-index.md`. |
+| `00-llm-context/` | `system-summary.md` (fixed; absorbs `project-brief.md` and the useful 60 lines of `02-architecture/system-context.md`), `coding-standards.md` (real route template), `working-with-llms.md` (merges `prompt-templates.md` and `regeneration-guide.md`), `main-modules-summary.md` cut to an index table with no status column. |
+| `00-product/` | Product intent only: problem, personas, user stories (v3 stories merged in, status checked against the code), system use cases (plan and flag tables replaced by links to the code), e2e scenarios (real routes), PRD v3, golden synthesis, Platform Ops. Routes, permissions and env vars move out to the feature docs. |
+| `02-architecture/` | `02-containers`, `04-infrastructure`, `05-eval-pipeline`, `06-external-agent-access` (absorbs the ANS checklist), `07-benchmark-scoring`, `08-datasets-and-criteria`, `arch-diagram`, `code-navigation`. All fixed. |
+| `features/` | **One file per feature** (`features/<feature>.md`, 13 features plus a new `marketing-site.md`). Sections: purpose, workflows, access, data, config, ops, code map. Each absorbs its `03-modules` twin. Full per-route API tables are replaced by the route folder and the routes that matter. |
+| `03-modules/` | Platform modules only, **one file each**: admin, analysis, api-key, audit, auth, compliance, invite, membership, notification, organization, project, prompts, rbac (plus the generated permission inventory), recommendation-engine, report (from `reports-enterprise`), system-config, team, webhook, and the provider-connections design. `unimplemented-modules.md` is folded into these files and deleted. |
+| `runbooks/` | Same 13 pages, with the wrong claims fixed. |
+| `archive/` | Gains `00_-requirements/`, `04-marketing-website/`, `research/`, the design brainstorms and `00-prompts/structure-requirements.md`. |
+| Deleted | `chat-history/`, `scratch/`, `file-index.md`, `02-architecture/01-system-context.md`, `03-components.md`, the unreferenced `wisestack-arch.png` (1.5 MB), `00-prompts/Improve-doc.md`, `00-product/archive/purchase.md` (empty stub). |
+
+**Estimated result:** living docs go from ~21,500 lines in ~260 files to roughly **10–11,000 lines in ~75 files**. No current fact is lost: content moves to one home, and only wrong or duplicate text goes.
+
+## Build steps
+
+- [x] 1. Move and delete: archive and delete the items above with `git mv` / `git rm`, and fix every link they break.
+- [x] 2. Features: merge each `features/<f>/` folder and its `03-modules/<f>/` twin into `features/<f>.md`, fixing the wrong claims the reviews listed. Add `marketing-site.md`. Make the template one file and update `00-prompts/build-feature.md` to match.
+- [x] 3. Platform modules: one file per module. Rewrite admin, audit, compliance, invite, notification, rbac and recommendation-engine from the code; fix the rest.
+- [x] 4. Architecture and orientation:
+  - fix `05`–`08`
+  - rebuild `system-summary.md` and the route template in `coding-standards.md`
+  - merge the LLM prompt docs
+  - cut `main-modules-summary.md` and the README
+- [x] 5. Product docs:
+  - fix presets, workspaces and plan names
+  - merge the v3 stories into user stories with code-checked status
+  - fix the e2e scenario routes
+  - add a superseded note to the PRD v3 gap review
+- [x] 6. Runbooks: fix 02, 03, 09, 11 and 13, and the README "Known gaps".
+- [x] 7. Guardrail: extend `runbook-paths.test.ts` to check repository paths in all living docs (`features/`, `03-modules/`, `02-architecture/`, `00-llm-context/`), so moved code fails a test instead of drifting.
+- [x] 8. Verify:
+  - link check over `docs/`
+  - the full vitest run
+  - grep living docs for `preset`, `workspace`, `Team plan`, `Platform plan`, `execution plane`, `impersonate`
+  - spot-check 20 claims against the code
+  - write the review here
+
+## Decisions (defaults chosen; say if you want otherwise)
+
+1. **Delete `chat-history/` and `scratch/`**, don't archive them. They are transcripts and brainstorms, and git keeps them. `research/` is archived, since it may still hold ideas worth reading.
+2. **One file per feature, and features own their code facts.** A feature's routes, permissions, data and config live only in `features/<f>.md`. `03-modules/` keeps platform modules, and `00-product/` keeps intent and stories.
+3. **No full per-route API tables.** They were the most often wrong part. Each doc names its route folder and the routes that matter, and the extended path test catches moved files.
+4. **Code issues found are reported, not fixed here.** This is a docs change. These are listed for a separate decision:
+   - `chargeDriftMonitorCredits` is dead code.
+   - `benchmark.export` and `model.manage` permissions are defined but never enforced.
+   - `CompareView.svelte` is mounted by no page.
+   - `criteriaList` is implemented twice.
+   - `PLAN_PROJECT_LIMITS` has no `business` row.
+   - `FEATURE_OPENROUTER_QUICK_COMPARE` is in the env example but no code reads it.
+   - The `executionJobId` field name is a leftover.
+5. **Commit in about four commits** (move/delete, features + modules, orientation + product, runbooks + guardrail) so the review stays readable. Commit only when you say so.
+
+## Review (2026-12-13)
+
+**Result.** Living docs went from 21,474 lines in 209 Markdown files to 6,589 lines in 76. Every feature and platform module now has one file, written from the code.
+
+**Checks:**
+- Link check: 0 broken relative links in living docs.
+- `apps/control-plane/src/test/docs/doc-paths.test.ts` (renamed from `runbook-paths.test.ts`): passes for all 76 docs. It now checks every living doc, not just runbooks, and also resolves app paths (`lib/`, `pages/`, …) from `apps/control-plane/src`.
+- Full vitest run: 1,572 passed, 4 skipped. One suite failed once on an in-memory MongoDB port clash; on rerun it passed.
+- Stale-term grep: the hits that remain are the dated gap review (now bannered), real code names (provider-source presets, the pnpm workspace) and explicit "not built" notes.
+- About 25 claims spot-checked against the code, for example drift charges and channels, plan aliases, cancel refunds, webhook retries, A2A, MCP files, prompt versions and the registry-refresh POST.
+
+**Corrections made during the build:**
+- `business` is in the plan type but is an old id read as `growth`, so there are four live plans. I fixed the docs that said five.
+- Drift alerts are not emailed: email covers only the five decision events.
+- The registry-refresh POST is live, not retired.
+- Email verification is a no-op; only password reset sends email.
+
+**Code problems found (docs only here; none fixed):**
+- **Security and money:**
+  1. `pages/api/orgs/[orgId]/billing/mock-purchase.ts`, `mock-change-plan.ts` and auto top-off give credits or change the plan with no payment. They check only for an org admin and do not look at the environment or the Stripe config.
+  2. An org admin can turn `enableApiAccess` on for their own org. API-key checks read `org.featureFlags`, and anyone with `org.manage` can write that through `PUT /api/orgs/[orgId]`.
+  3. Accepting an invite does not check that the signed-in user's email matches the invite.
+  4. `requireAnyPermission`, `requireOrgAdmin` and routes that only call `resolveTenantContext` skip the API key's own permission checks.
+  5. `resolveTenantContext` lets deactivated members through. Permission checks still stop them.
+  6. `pages/api/orgs/[orgId]/datasets/files/[fileId].ts` checks only `dataset.read`, with no project or dataset access check.
+  7. `POST model-collections/[collectionId]/share` writes a share token but only checks read permission.
+- **Correctness:**
+  8. `cancelBenchmark` sets the run to cancelled before refunding. If the refund throws, the request returns 500 and no audit entry is written.
+  9. `GoldenSynthesisService.cancelJob` ignores the job's status.
+  10. The two seat checks disagree (`checkSeatLimit` vs `effectiveLimitsForOrg`).
+  11. The `invites.expiresAt` TTL index deletes accepted invites too.
+  12. Removing a member deletes all of that user's sessions, signing them out of every org.
+  13. `business` is normalized to `growth` everywhere except audit retention.
+  14. Drift add-on enable refuses Free plans, but `getDriftAccess` does not.
+  15. Project recommendations GET regenerates the set and writes audit rows.
+  16. The audit list reports `total` as `offset + page size`.
+  17. Assume-org writes no audit entry.
+- **Dead or misleading code:**
+  18. `chargeDriftMonitorCredits`, `resetMonthlyUsage`, the drift credit prices, and the `PLATFORM_DEFAULTS` settings that nothing reads (including `apiRateLimitPerMinute`).
+  19. `benchmark.export` gates only the decision brief, and `model.manage` / `model.browse` are never enforced.
+  20. Orphaned code: `CompareView.svelte` and the rest of `components/analysis/`, and `_tenant-detail-template.svelte`. `pages/api/admin/billing/spend.ts` duplicates another route.
+  21. Duplicates: two `criteriaList` implementations, and two effective-limits helpers.
+  22. `FEATURE_OPENROUTER_QUICK_COMPARE` now gates only live examples. Stale comments on `assignModelRanks` and on `draft_cases` ("costs no credits").
+  23. The login page has no "forgot password" link, though reset works.
+  24. Several e2e specs pass without asserting anything, and two e2e ids are duplicated.
+  25. `scripts/_tmp-invite-check.mts` is a leftover scratch file.
+
 # Full Playwright e2e suite green on `main` (2026-12-13)
 
 Status: done. Committed on `claude/beautiful-murdock-59edbe`, branched from `main` (9868c777). Not pushed.

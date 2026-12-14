@@ -64,4 +64,4 @@ Platform Ops (`/app/admin/ops`) shows the run and its queued job, and can cancel
 
 ## Undo
 
-Cancel a queued or running benchmark: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId].ts` (`cancelBenchmark`). It asks the job to stop, marks the run cancelled and refunds the outstanding charge at once. Completed runs can't be undone; archive them with `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/lifecycle.ts`.
+Cancel a queued or running benchmark: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId].ts` (`cancelBenchmark`). It asks the job to stop, marks the run cancelled and refunds in the same request: the smaller of the run's estimated cost and the charge not yet refunded. If the run's dataset or config is missing, the run is still marked cancelled but the refund throws and nothing is refunded. Only queued or running runs can be cancelled; others get `INVALID_STATE`. Completed runs can't be undone; archive them with `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/lifecycle.ts`.

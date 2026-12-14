@@ -1,177 +1,139 @@
 # User stories by module
 
-**Canonical product behavior** for WiseStackAI: one page of **user stories** grouped by capability. **SYS-1–SYS-12** (bootstrap, schema, RBAC, tenancy primitives) are specified in [system-use-cases.md](system-use-cases.md). **E2E scenario IDs (F-n)** live in [e2e-test-scenarios.md](e2e-test-scenarios.md).
+The one list of product stories and their status, checked against the code on 2026-12-13. Requirements for stories that are not built yet (and the workflows they serve) are in [product-requirements-document-v3.md](product-requirements-document-v3.md). System prerequisites (SYS-1 to SYS-12) are in [system-use-cases.md](system-use-cases.md). E2E scenarios (F-n) are in [e2e-test-scenarios.md](e2e-test-scenarios.md). Personas are in [personas.md](personas.md).
 
-**Tiers:** **T0** platform foundation · **T1** Team / MVP · **T2** Platform & FinOps + purchase (**UC-P.1–UC-P.5**) · **T3** enterprise governance.
+**Status:** **Built** · **Partial** (what is missing follows) · **Not built**.
 
----
+**ID ranges:** UC-0.x platform and admin, UC-1.x core product, UC-2.x cost and drift, UC-3.x governance, UC-P.x purchase. These were early release tiers (T0 to T3). They are delivery groupings only: every plan gets every feature, and only drift watch waits on a release flag (`enableDriftMonitoring`, off by default). Plans and flags: `lib/features/billing/workflows/accounts/plan-config.ts`, `lib/modules/organization/organization.schema.ts`.
 
-## Index
-
-| Area | § |
-| --- | --- |
-| System (SYS) | [1](#1-system-sys-1sys-12--t0) |
-| Tenant & platform admin | [2](#2-tenant--platform-admin-t0) |
-| Organization & teams | [3](#3-organization--teams-t0t1) |
-| Users & accounts | [4](#4-users--accounts-t1) |
-| Model registry & analysis | [5](#5-model-registry--analysis-t1) |
-| Projects & portfolios | [6](#6-projects--portfolios-t1t2) |
-| Golden datasets | [7](#7-golden-datasets-t1) |
-| Benchmarks & recommendations | [8](#8-benchmarks--recommendations-t1) |
-| Reports & decision history | [9](#9-reports--decision-history-t1) |
-| Billing & purchase | [10](#10-billing--purchase-t0t2) |
-| Cost, TCO, guardrails | [11](#11-cost-tco--guardrails-t2) |
-| Drift | [12](#12-drift-t2) |
-| Compliance & residency | [13](#13-compliance--residency-t3) |
-| Audit & exports | [14](#14-audit--exports-t3) |
-| SSO, RBAC, integrations | [15](#15-sso-rbac--integrations-t0t3) |
-| Superadmin support | [16](#16-superadmin-support-no-uc-id) |
-| Cross-cutting | [17](#17-cross-cutting) |
+Stories marked *(v3)* came from PRD v3 and are listed here once built or partly built.
 
 ---
 
-## 1. System (SYS-1–SYS-12 — T0)
+## 1. Platform and tenant admin
 
-See [system-use-cases.md](system-use-cases.md) for dependency order, collections/indexes, RBAC tables, and NFRs.
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-0.1 | As **Superadmin**, I create a customer org (plan, limits) and invite its Org Admin. | Built |
+| UC-0.5 | As **Superadmin**, I view and edit a tenant, suspend it (with reason) or reactivate it, and add credits; suspension blocks its users until reactivated. | Built |
+| UC-0.2 | As **Superadmin**, I maintain the global model registry (provider sources, scheduled refresh jobs, staged models). | Built |
+| UC-0.3 | As **Superadmin**, I monitor platform health and drill into issues. | Partial: health API, logs and Ops overview; no health dashboard page |
+| UC-0.6 | As **Superadmin**, I use Platform Ops to inspect and cancel jobs across tenants ([platform-ops.md](platform-ops.md)). | Built |
+| UC-0.4 | As **Superadmin**, I manage plans and billing across orgs. | Built (tenant Billing tab, admin spend) |
+| — | As **Superadmin**, I assume an organization to see the app as it does. | Built (not audit-logged; no user impersonation) |
+| — | As **Superadmin**, I manage other superadmin accounts. | Partial: list only |
 
----
+## 2. Organization, teams and members
 
-## 2. Tenant & platform admin (T0)
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-1.1 | As **Org Admin**, I complete onboarding, create teams and invite users with roles. | Built |
+| SYS-6 | As **Org Admin**, I create teams and add or remove team members. | Built; team invites cannot be declined |
+| SYS-7 | Invites use secure tokens, expire, and respect seat limits. | Built |
+| UC-0.10 *(v3)* | As **Org Admin**, invites are emailed, can be re-sent and revoked, and show send status. | Built |
+| UC-1.10 | As **Org Admin**, I change roles, deactivate, reactivate, remove and restore members; removal revokes sessions; the last Org Admin is protected. | Built |
+| UC-1.11 | As a **user**, I delete my account and can restore it at next sign-in while eligible. | Built |
 
-- **UC-0.1** — As **Superadmin**, I provision a customer org (tier, limits) and invite the Org Admin.
-- **UC-0.5** — As **Superadmin**, I view/edit a tenant, suspend (reason) or activate, add credits; suspend blocks org login until reactivated.
-- **UC-0.2** — As **Superadmin**, I maintain the global model registry for all tenants.
-- **UC-0.3** — As **Superadmin**, I monitor platform health and drill into issues.
-- **UC-0.6** — As **Superadmin**, I use **Platform Ops** (`/app/admin/ops`) to inspect cross-tenant eval runs, golden synthesis jobs, Quick Compare jobs, the worker job queue, and registry refresh jobs (detail, cancel, JSON payloads). See [platform-ops.md](platform-ops.md).
-- **UC-0.4** — As **Superadmin**, I manage billing and tiers across orgs.
+## 3. Model registry and comparison
 
----
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-1.2 | As **Engineer**, I find models from a scenario, then browse, search, sort and open model profiles in the registry. | Built |
+| UC-1.4 | As **Engineer**, I compare selected models on quality, cost, latency and fit. | Built (Compare, model collections) |
+| UC-1.16 *(v3)* | As a **first-time user**, the tools hand off to each other inside a project. | Partial: Quick Compare winner → benchmark shortlist; no journey strip, no Compare → shortlist |
 
-## 3. Organization & teams (T0–T1)
+## 4. Projects
 
-- **UC-1.1** — As **Org Admin**, I complete org profile, settings, create teams, invite users with roles.
-- **SYS-6 / teams** — As **Org Admin** (or permitted roles), I create teams; invitees accept or reject team invites; members can be removed from a team.
-- **SYS-8** — As **Engineer / admin**, I create projects (org-level or for a team); each owns its datasets, prompts, Quick Compares, and benchmarks.
-- **SYS-7** — Invites use secure tokens, expiry, and seat limits.
+| ID | Story | Status |
+| --- | --- | --- |
+| SYS-8 / UC-1.3 | As **Engineer**, I create a project for a use case and set its compliance requirements. Each Quick Compare and benchmark picks its own scenario; the project keeps one approved model per scenario. | Built |
+| UC-1.14 | As **Engineer**, I keep prompts in the project, set a default, and use them in Quick Compare, single-model tries and benchmarks ([`docs/03-modules/prompts.md`](../03-modules/prompts.md)). | Built |
+| UC-1.15 *(v3)* | As **Engineer**, the project overview shows the next step and a checklist of done and remaining steps. | Built |
+| UC-2.7 | As **Platform Lead**, I see projects across teams with projected cost and model overlap. | Built (Planning) |
 
----
+## 5. Golden datasets
 
-## 4. Users & accounts (T1)
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-1.6 | As **Engineer**, I add versioned golden datasets to a project by upload, sample copy or synthesis. | Built |
+| UC-1.12 | As **Engineer**, I draft goldens from documents or pasted text, review and edit them, then save a dataset (credits charged on save) or cancel ([golden-synthesis.md](golden-synthesis.md)). | Built |
+| UC-1.22 *(v3)* | As **Security Reviewer**, datasets and synthesis input are scanned for personal data and secrets; I can mask, exclude or acknowledge findings, and org policy can require a clean scan. | Built |
 
-- **UC-1.10** — As **Org Admin**, I invite users, assign roles/teams, deactivate, reactivate, soft-delete and restore members (sessions revoked on removal); protect last Org Admin; org users do not self-serve “leave org.”
-- **UC-1.11** — As a **user**, I soft-delete my account and restore on next login when eligible; invited org users usually do not see account delete.
+## 6. Benchmarks, recommendations and decisions
 
----
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-1.7 | As **Engineer**, I run a benchmark in the background on a project's shortlist, dataset and prompt version, follow its status, and read results and traces. | Built |
+| UC-1.5 | As **Engineer / Leader**, I get Performance, Budget and Balanced recommendations with reasons, and propose one. | Built |
+| UC-1.18 *(v3)* | As **Engineering Leader**, a proposed model is approved, rejected, sent back for changes or withdrawn; approval sets the approved model; the org chooses approvers, whether approval is required and whether self-approval is allowed. | Built |
+| UC-1.19 *(v3)* | As a **reviewer**, I comment on a decision in threads, @mention members and resolve threads. | Built |
+| UC-1.9 | As **Engineer / Leader**, I search decision history. | Built (per project on the Decide stage; org-wide API) |
+| UC-1.8 / UC-1.20 *(v3)* | As **Engineer / Leader**, I share benchmark results in the app, export them, and export a decision brief. | Partial: results export CSV/JSON, brief Markdown/JSON; no PDF |
+| UC-1.21 *(v3)* | As **Platform Lead**, runs show a credit estimate and spending stays within caps. | Partial: estimates and projected-cost guardrails; no credit caps per team or project |
+| — | As **Leader**, I see a dashboard of activity and decisions. | Partial: home dashboard; no portfolio view with approval and drift state |
 
-## 5. Model registry & analysis (T1)
+## 7. Billing and purchase
 
-- **UC-1.2** — As **AI/ML Engineer**, I discover models by starting from an application **scenario**; with limited input I get initial matches, and as I add more scenario detail the ranking and explanation improve. I can still browse/search/sort the registry and open profiles.
-- **UC-1.4** — As **Engineer**, I compare selected or scenario-matched models on performance, cost, latency, data quality, and scenario fit.
+| ID | Story | Status |
+| --- | --- | --- |
+| — | As **Org Admin**, I see plan, usage and limits, and upgrade. | Built |
+| UC-P.1–P.5 | Self-serve upgrade, credit balance and top-up (with auto top-off), drift add-on, payment method and invoices (Stripe portal), cancel or downgrade. | Built |
 
----
+## 8. Cost and guardrails
 
-## 6. Projects & portfolios (T1–T2)
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-2.1 | As **Finance / Leader**, I see projected cost by project and actual spend. | Partial: no breakdown by provider over time |
+| UC-2.2 | As **Finance / Engineer**, I model cost with workload profiles (volumes, token mix). | Built |
+| UC-2.3 | As **Platform Lead**, I set cost guardrails at org, team and project scope and handle overrides with a reason. | Built |
+| UC-2.14 *(v3)* | As **Finance**, I enter volumes and our negotiated prices. | Partial: workload profiles; no price overrides |
+| UC-2.6 | As **Finance**, I export a financial report. | Partial: cost-planning report as CSV/JSON |
 
-- **UC-1.3** — As **Engineer**, I create a **project** for an application need, set its compliance requirements, and get ranked matching models. Each benchmark and Quick Compare in the project picks its own scenario; the project keeps one approved model per scenario.
-- **UC-2.7** — As **Platform Lead / Engineer**, I work with portfolio-level projects, model-selection overlap, final model lists, and consolidation signals across teams.
+## 9. Drift
 
----
+All drift stories sit behind the `enableDriftMonitoring` release flag, which is off by default.
 
-## 7. Golden datasets (T1)
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-2.4 | As **Platform Lead**, I turn on a scheduled watch for a project's approved models with a canonical dataset. | Built |
+| UC-2.10 *(v3)* | The scanner finds price, capability, terms and deprecation changes and new matching models, and respects compliance policy. | Built; no quality-regression signal |
+| UC-2.5 | As **Engineer / Finance / Platform Lead**, I acknowledge, dismiss or re-evaluate an alert, or add a new model as a challenger. | Built |
+| UC-2.12 *(v3)* | The stored golden dataset is re-run on a schedule against the approved model and challengers. | Partial: functional re-check with challengers; no regression thresholds |
 
-- **UC-1.6** — As **Engineer**, I add versioned golden datasets by **file upload**, **sample-catalog copy**, or **golden synthesis** (team-owned), validated and shared with the team.
-- **UC-1.12** — As **Engineer**, I generate draft goldens from **documents** (PDF/txt/md/docx) or **pasted context groups**, set max goldens per context and expected-output options, review/edit drafts, then **commit** a dataset (credits charged on commit) or **cancel**. Feature-flagged (`FEATURE_GOLDEN_SYNTHESIS`). See [golden-synthesis.md](golden-synthesis.md).
+## 10. Compliance
 
----
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-3.1 / UC-3.10 *(v3)* | As **Platform Lead**, I set org compliance policies (HIPAA, GDPR, SOC 2) that filter models in projects, Quick Compare, benchmarks and drift. | Built; no team or template scope |
+| UC-3.5 | As **Platform Lead**, I restrict models by allowed and denied regions. | Built |
+| UC-3.2 | As **Platform Lead / Leader**, I see org compliance posture. | Built (Governance settings, compliance report) |
+| — | As **Org Admin**, I limit which model creators and hosts the org may use. | Built (Model access) |
 
-## 8. Benchmarks & recommendations (T1)
+## 11. Audit and reports
 
-- **UC-1.5** — As **Engineer / Leader**, I get **Performance / Budget / Balanced** recommendations with rationale for the scenario; I can promote one or more recommended models into the scenario's final model list, and overrides are logged.
-- **UC-1.7** — As **Engineer**, I run **async** benchmarks (MongoDB job queue and worker) on a benchmark's model shortlist inside a project; each benchmark picks its scenario, dataset, and prompt version from that project. I see status through completion, get reports, and may **approve a model** for the project and scenario (replacing the earlier approval) and link canonical dataset if missing. Traces when shipped.
-- **UC-1.14** — As **Engineer**, I keep **prompts** in the project (**Prompt** stage, `/app/projects/:id/prompt`), set a default prompt, and use them when I try one registry model, start a Quick Compare run, or choose the prompt version a benchmark runs. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md). Shipped.
-- **Leader** — Executive dashboard, approve/override with reasons, compliance summary widgets (T1 visibility; T3 compliance depth).
+| ID | Story | Status |
+| --- | --- | --- |
+| UC-3.4 / UC-3.12 *(v3)* | As **Leader / Platform Lead / Org Admin**, I search the org's append-only audit log and export it as CSV or JSON. | Built |
+| — | As **Superadmin**, I read audit entries across tenants. | Built |
+| UC-3.3 / UC-3.13 *(v3)* | As **Leader / Compliance Reviewer**, I generate cost-planning, decision-audit and compliance reports. | Partial: JSON/CSV snapshots; no PDF, no schedule |
 
----
+## 12. API keys and integrations
 
-## 9. Reports & decision history (T1)
+| ID | Story | Status |
+| --- | --- | --- |
+| SYS-11 | API keys (system or organization scope), hashed, shown once. | Built |
+| UC-3.8 / UC-3.14 *(v3)* | As **Org Admin**, I register signed webhooks (generic or Slack incoming) for drift, benchmark, decision and credit events, with delivery log, test send and retries. | Built; no Jira, no Slack app |
+| UC-2.11 *(v3)* | As an **owner or approver**, I get notifications in the app and by email, sent to the people involved, and can mute event types. | Partial: no Microsoft Teams |
+| UC-3.6 / UC-3.15 | Org SSO/SAML. | Not built |
+| UC-3.7 / UC-3.16 | Custom roles. | Not built |
 
-- **UC-1.8** — As **Engineer / Leader**, I share reports in-app and export PDF/CSV.
-- **UC-1.9** — As **Engineer / Leader**, I search decision history and project governance timelines when approved models exist.
+## 13. Cross-cutting
 
----
-
-## 10. Billing & purchase (T0–T2)
-
-- **UC-0.4** — Superadmin cross-org billing (see §2).
-- **Org Admin** — View plan, usage vs limits, upgrade path (T1/T2).
-- **UC-P.1–UC-P.5** — Self-serve upgrade, credits balance/use/top-up, drift add-on subscribe/cancel, payment method and invoices, cancel/downgrade (T2).
-
----
-
-## 11. Cost, TCO & guardrails (T2)
-
-- **UC-2.1** — As **Finance / Leader**, I view TCO by team, project, provider, model, time, with overspend signals.
-- **UC-2.2** — As **Finance / Engineer**, I simulate cost and scenarios (e.g. low/medium/high volume).
-- **UC-2.3** — As **Platform Lead**, I set org cost guardrails and handle override requests.
-- **UC-2.6** — As **Finance**, I export CFO-ready financial reports.
-- **Finance** — Budget-focused view of three-tier options and economic drift digests.
-
----
-
-## 12. Drift (T2)
-
-- **UC-2.4** — As **Platform Lead**, I configure drift types, thresholds, channels, escalation, and scheduled watches on each project's approved models (one per scenario) with canonical dataset. Watches also compare newly released models that match the same scenario so teams can reduce token cost without losing target metrics.
-- **UC-2.5** — As **Engineer / Finance / Platform Lead**, I triage alerts: acknowledge, re-evaluate (pre-filled when applicable), switch, or add a newly released scenario-matching model to the model selection/final list; workload drift compares baseline vs recent runs.
-
----
-
-## 13. Compliance & residency (T3)
-
-- **UC-3.1** — As **Platform Lead**, I set org compliance policies that filter models in projects/evals/recommendations.
-- **UC-3.5** — As **Platform Lead**, I enforce data residency with region allowlists.
-- **UC-3.2** — As **Platform Lead / Leader**, I view org compliance posture and flagged items.
-
----
-
-## 14. Audit & exports (T3)
-
-- **UC-3.3** — As **Leader / Platform Lead**, I generate audit-ready reports (decision, compliance, cost).
-- **UC-3.4** — As **Leader / Platform Lead / Org Admin**, I search an immutable governance audit trail.
-- **Superadmin** — Cross-tenant audit views for support.
-
----
-
-## 15. SSO, RBAC, integrations (T0–T3)
-
-- **SYS-11** — API keys (system/org), hashed storage, shown once (T0).
-- **UC-3.6** — Org SSO/SAML and IdP mapping (T3).
-- **UC-3.7** — Custom roles, SSO groups, approval workflows (T3).
-- **UC-3.8** — Slack, Jira, webhooks, event routing (T3).
-
----
-
-## 16. Superadmin support (no UC ID)
-
-- Assume role / impersonate with reason, banner, and audit.
-- Read-only tenant diagnostics.
-- Manage platform operator (Superadmin) accounts.
+- **Isolation:** every org route checks membership and every tenant query carries `organizationId`.
+- **Background work:** benchmarks, Quick Compare, quick prompts, synthesis and registry refresh run as jobs in the MongoDB job queue ([05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md)).
 
 ---
 
-## 17. Cross-cutting
+## Not built (requirements in PRD v3)
 
-- **Isolation:** API and UI enforce `organizationId`; users only see orgs they belong to.
-- **Eval stack:** web app + TypeScript worker sharing MongoDB; job lifecycle in [02-architecture/05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md).
-
----
-
-## ID → section
-
-| IDs | § |
-| --- | --- |
-| SYS-* | [1](#1-system-sys-1sys-12--t0) (detail in [system-use-cases.md](system-use-cases.md)) |
-| UC-0.* | [2](#2-tenant--platform-admin-t0) |
-| UC-1.* | [3](#3-organization--teams-t0t1)–[9](#9-reports--decision-history-t1) |
-| UC-P.* | [10](#10-billing--purchase-t0t2) |
-| UC-2.* | [11](#11-cost-tco--guardrails-t2)–[12](#12-drift-t2) |
-| UC-3.* | [13](#13-compliance--residency-t3)–[15](#15-sso-rbac--integrations-t0t3) |
+UC-0.8 and UC-0.9 organization provider connections; UC-1.17 project templates; UC-1.23 dataset retention; UC-1.24 dataset quality score; UC-2.13 delta report with Switch / Keep / Snooze; UC-2.15 savings proposals; UC-2.16 portfolio dashboard (beyond Planning); UC-2.17 CI gate; UC-3.11 policy exceptions; UC-3.15 SSO/SAML; UC-3.16 custom roles.

@@ -1,57 +1,41 @@
-# Feature folders
+# Features
 
-For a workflow-level overview, see the [application feature inventory](../application-features.md).
+A **feature** is a product capability you can explain in one sentence (benchmarks, billing, Quick Compare). A
+**platform module** is shared plumbing every feature uses (auth, RBAC, audit, organizations, invites, system config,
+job queue); those are documented in [`docs/03-modules/`](../03-modules/). For the user-facing tour, see the
+[application feature inventory](../application-features.md).
 
-Start here when the work is a product capability (model ingestion, benchmarks, billing) rather than a platform module (auth, RBAC, audit).
+## Where code lives
 
-A feature is one capability you can explain in one sentence. A workflow is one operator task inside that feature. A feature is **moved** only when its domain code lives under `apps/control-plane/src/lib/features/<feature>/` and this dossier matches that tree. Until then the dossier, if it exists, is a map onto the current `apps/control-plane/src/lib/modules/` folders.
+- Domain logic: `lib/features/<feature>/workflows/<workflow>/` (service, schema, repository, queue handler).
+- Routes: `pages/api/` (tenant routes under `pages/api/orgs/[orgId]/`, superadmin under `pages/api/admin/`). A route
+  parses input, checks access and calls the workflow.
+- Pages: `pages/app/`. Components: `components/`. Migrations: `lib/db/migrations/`.
+- Platform modules: `lib/modules/<module>/`.
 
-Copy [`_template/`](_template/) when you add a feature. Fill every file from the code you are documenting. Keep the headings.
+## Feature docs
 
-## Layers
+One file per feature, in the shape of [`_template.md`](_template.md).
 
-| Layer | What it is | Where it lives |
-| --- | --- | --- |
-| Platform | Auth, RBAC, audit, org/team/membership/invite, system config, middleware, db | `apps/control-plane/src/lib/modules/<module>/` and `apps/control-plane/src/lib/db/` |
-| Feature | A product capability | `docs/features/<feature>/` and, once moved, `apps/control-plane/src/lib/features/<feature>/` |
-| Workflow | One operator task inside that feature | `docs/features/<feature>/workflows/<workflow>/spec.md` and `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/` |
-
-Astro routes stay in `apps/control-plane/src/pages/`. Svelte components stay in `apps/control-plane/src/components/`. Numbered migrations stay in `apps/control-plane/src/lib/db/migrations/`. A route file parses the request, checks access, and calls the workflow.
-
-## Dossier
-
-| File | What it answers |
+| Feature | What it does |
 | --- | --- |
-| `README.md` | Purpose, non-goals, workflow table, neighbors |
-| `access.md` | Who can run the feature, and the check that enforces it |
-| `schema.md` | Collections this feature writes, and collections it only reads |
-| `config.md` | Env vars, flags, `systemConfig` keys |
-| `ops.md` | Trigger, schedule, cancel, where failures land |
-| `workflows/<name>/spec.md` | Trigger, actor, steps, invariants, API, code map |
+| [Benchmarks](benchmarks.md) | Runs a golden dataset against models, scores and ranks them, records the decision |
+| [Billing](billing.md) | Plans, Stripe subscription, credit balance and ledger, plan limits |
+| [Drift](drift.md) | Watches a project's approved model for catalog changes and raises alerts |
+| [FinOps](finops.md) | Cost projection from workload profiles, planning view, cost guardrails |
+| [Golden datasets](golden-datasets.md) | Versioned test datasets per project |
+| [Golden synthesis](golden-synthesis.md) | Drafts test cases and criteria from contexts, documents or images |
+| [Model collections](model-collections.md) | Named, shareable lists of catalog models |
+| [Model ingestion](model-ingestion.md) | Provider sources and registry refresh into staging |
+| [Model registry](model-registry.md) | Global catalog: staged rows, live inference models, promote |
+| [Model scoring](model-scoring.md) | Per-category model scores for ranking |
+| [Quick Compare](quick-compare.md) | One prompt against top models, judged, with a winner |
+| [Spend](spend.md) | Tenant credit spend, and provider cost for superadmins |
+| [Marketing site](marketing-site.md) | Public pages, pricing, docs, auth entry points |
 
-Update the spec in the same change as the code.
+## Rules
 
-## Move rules
-
-- Move one feature at a time.
-- Move a whole existing folder. Keep filenames.
-- Change import path strings only. Do not change function bodies, assertions, route handlers, component markup, or migration logic.
-- Do not leave a re-export at the old path.
-
-## Adoption queue
-
-| Order | Feature | Status | Code today |
-| --- | --- | --- | --- |
-| 1 | [Model ingestion](model-ingestion/README.md) | Moved | `apps/control-plane/src/lib/features/model-ingestion/` |
-| 2 | [Model registry](model-registry/README.md) | Moved | `apps/control-plane/src/lib/features/model-registry/workflows/catalog/` |
-| 3 | [Model scoring](model-scoring/README.md) | Moved | `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/` |
-| 4 | [Quick Compare](quick-compare/README.md) | Moved | `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/` |
-| 5 | [Model collections](model-collections/README.md) | Moved | `apps/control-plane/src/lib/features/model-collections/workflows/collections/` |
-| 6 | [Benchmarks](benchmarks/README.md) | Moved | `apps/control-plane/src/lib/features/benchmarks/workflows/runs/` |
-| 7 | [Golden datasets](golden-datasets/README.md), [golden synthesis](golden-synthesis/README.md) | Moved | `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/`, `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/` |
-| 8 | [Drift](drift/README.md) | Moved | `apps/control-plane/src/lib/features/drift/workflows/watch/` |
-| 9 | [FinOps](finops/README.md) | Moved | `apps/control-plane/src/lib/features/finops/workflows/portfolio/` |
-| 10 | [Billing](billing/README.md) | Moved | `apps/control-plane/src/lib/features/billing/workflows/accounts/` |
-| 11 | [Spend](spend/README.md) | Moved | `apps/control-plane/src/lib/features/spend/` |
-
-The queue above is moved. Each feature was a whole existing module folder. Staged promote stayed inside the model registry folder. Platform modules stay in `apps/control-plane/src/lib/modules/`.
+- Update a feature doc in the same change as its code. Cite only paths that exist (`apps/control-plane/src/test/docs/doc-paths.test.ts`).
+- New feature: copy `_template.md` to `<feature>.md` and add a row above.
+- Moving code into `lib/features/<feature>/`: move one whole folder at a time, keep filenames, change only import
+  paths, and leave no re-export at the old path.

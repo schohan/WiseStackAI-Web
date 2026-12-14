@@ -11,7 +11,7 @@ Browse the Model Registry, create a Project, then start a prompt-based Quick Com
 - [Initialize a database](#initialize-a-database)
 - [Deploy](#deploy)
 - [Documentation](#documentation)
-- [All documentation files](docs/file-index.md)
+- [Documentation map](docs/README.md)
 
 ## Get started
 
@@ -69,17 +69,17 @@ Neither staging nor production exists yet. The deployment playbooks bring up a n
 - [Local setup](SETUP.md) and [auth setup](README-AUTH.md) get a development checkout running.
 - [Application features](docs/application-features.md) maps workflows to current entry points and feature docs.
 - [Documentation overview](docs/README.md) links architecture, feature dossiers, and module references, and says what to read first.
-- [All documentation files](docs/file-index.md) lists every document by topic, including archives, research and plans.
+- [Documentation map](docs/README.md) lists the living docs by area; old designs and research are in `docs/archive/`.
 
 **Architecture and code**
 
 - [Code navigation](docs/02-architecture/code-navigation.md) maps routes, components, and domain code.
 - [Runtime containers](docs/02-architecture/02-containers.md), [job lifecycle](docs/02-architecture/05-eval-pipeline.md), [benchmark scoring](docs/02-architecture/07-benchmark-scoring.md), and [datasets and criteria](docs/02-architecture/08-datasets-and-criteria.md).
-- [Feature dossiers](docs/features/README.md) and [platform modules](docs/03-modules/) describe each capability. [Unimplemented modules](docs/03-modules/unimplemented-modules.md) lists the gaps.
+- [Features](docs/features/README.md) and [platform modules](docs/03-modules/) have one doc each; each ends with what is not built.
 
 **Product**
 
-- [Product requirements](docs/00_-requirements/product-requirements-document.md), [user stories](docs/00-product/user-stories-by-module.md), [system use cases](docs/00-product/system-use-cases.md), and [Platform Ops](docs/00-product/platform-ops.md).
+- [Product requirements](docs/00-product/product-requirements-document-v3.md), [user stories](docs/00-product/user-stories-by-module.md), [system use cases](docs/00-product/system-use-cases.md), and [Platform Ops](docs/00-product/platform-ops.md).
 
 **Operations and release**
 

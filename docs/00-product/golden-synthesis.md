@@ -1,168 +1,79 @@
-# Golden synthesis — product requirements
+# Golden synthesis — product intent
 
-**Status:** Implemented (feature-flagged)  
-**Tier:** 1 (Team / MVP)  
-**Use cases:** [UC-1.12](user-stories-by-module.md), extends [UC-1.6](user-stories-by-module.md)  
-**Module:** [`docs/03-modules/golden-synthesis/`](../03-modules/golden-synthesis/module-context.md)  
-**Ops view:** [`platform-ops.md`](platform-ops.md) (`/app/admin/ops#synthesis`)
+**Stories:** UC-1.12, extends UC-1.6 ([user-stories-by-module.md](user-stories-by-module.md)) · **How it works (routes, permissions, flag, job):** [`docs/features/golden-synthesis.md`](../features/golden-synthesis.md) · **Operator view:** [platform-ops.md](platform-ops.md)
 
-Golden synthesis is a **third way to create a golden dataset**. Instead of uploading finished JSON/CSV rows or copying a sample catalog, an engineer supplies source text and the platform generates **draft** input / expected-output rows for review. Committed drafts become a normal golden dataset used by custom benchmarks (UC-1.7).
+Golden synthesis is the third way to create a golden dataset. Instead of uploading finished rows or copying a sample, an engineer gives source text and the platform drafts input and expected-output rows. A person reviews the drafts; only saved drafts become a dataset, which then works like any other in benchmarks.
 
 ---
 
 ## Problem
 
-Teams often have domain documents (PDFs, FAQs, product copy) but not a labeled test set. Building goldens by hand is slow and blocks benchmarks. Synthesis turns existing context into reviewable draft goldens so benchmarks can start sooner, while a human still decides what is saved.
+Teams often have domain documents (PDFs, FAQs, policies) but no labeled test set. Writing goldens by hand is slow and holds up benchmarks. Synthesis turns what the team already has into reviewable drafts, while a human still decides what is kept.
 
 ---
 
-## Personas and permissions
+## Who uses it
 
 | Persona | What they do |
 | --- | --- |
-| **AI/ML Engineer** (primary) | Upload documents or paste contexts, start a job, review drafts, commit or cancel |
-| **Superadmin** | Monitor jobs across tenants on Platform Ops; inspect payloads; cancel stuck jobs |
-
-Tenant APIs require `dataset.create` (start, upload, commit, cancel) or `dataset.read` (poll status). Superadmin ops routes require the `superadmin` role.
-
-Gated by `FEATURE_GOLDEN_SYNTHESIS` (`true` / `1`). In non-production the flag defaults **on**; in production it must be set explicitly.
+| **AI/ML Engineer** | Gives documents or pasted text, starts a draft, reviews and edits rows, saves or cancels |
+| **Superadmin** | Watches jobs across tenants in Platform Ops and cancels stuck ones |
 
 ---
 
-## Dataset intake paths (all of UC-1.6 / UC-1.12)
+## Ways to add a dataset
 
-On a project's Datasets tab (`/app/projects/:id/datasets`), dataset creation supports:
+All on a project's Datasets stage.
 
-| Path | When to use | Result |
+| Path | When | Result |
 | --- | --- | --- |
-| **Upload file** | Engineer already has labeled rows (JSON/CSV) | Dataset created immediately |
-| **From sample catalog** | Copy a platform sample into the org | Dataset created immediately (org copy) |
-| **From documents** | Engineer has PDF, txt, md, or docx files | Synthesis job → draft rows → review → commit |
-| **From contexts** | Engineer can paste themed text chunks | Same synthesis pipeline as documents |
+| Upload | The team has labeled rows (JSON or CSV) | Dataset created at once |
+| Sample | Start from a platform sample | An org copy created at once |
+| From documents | The team has PDF, txt, md or docx files | Drafts → review → save |
+| From contexts | The team can paste themed chunks of text | Drafts → review → save |
 
-Both synthesis paths feed the same worker job. Use contexts when the text is already in hand; use documents when files need parsing.
-
----
-
-## User-facing features
-
-### From documents
-
-1. Fill dataset metadata (name, optional description). The dataset belongs to the current project.
-2. Upload one or more files (`.pdf`, `.txt`, `.md`, `.docx`). Each file becomes one **context** after parse.
-3. Set synthesis options, then **Generate Goldens**.
-4. Wait until the job is `ready_for_review`.
-5. Review, edit, or drop draft rows; save to create the dataset.
-
-### From contexts
-
-**Context groups** are themed sets of text chunks (background knowledge, docs, FAQs). Each group can produce up to **max goldens per context** draft rows.
-
-- Add a group per topic.
-- Paste text; separate chunks inside a group with a line containing only `---`.
-- Same options, generate, review, and commit flow as documents.
-
-### Synthesis options
-
-| Option | Default | Constraint | Meaning |
-| --- | --- | --- | --- |
-| Max goldens per context | 2 | Integer 1–20 | Draft Q&A rows per document or context group |
-| Generate expected outputs | true | Boolean | Include ground-truth answers on each draft row |
-
-UI also treats jobs as **single-turn**. Estimated credits scale with context/document count × max goldens, plus a per-document parse cost (see [Credits](#credits)).
-
-### Review and commit
-
-When generation finishes, the engineer reviews each draft row (input, expected output, optional context / source file / criteria). They may edit or remove rows. Saving:
-
-1. Requires at least one sample and job status `ready_for_review`.
-2. Deducts **credits charged** (if any) with reason `golden_synthesis`.
-3. Creates a golden dataset via the dataset module.
-4. Marks the job `committed` and stores `resultDatasetId`.
-
-Drafts are **not** a dataset until commit. The committed dataset is otherwise identical to an uploaded one and can be used in benchmarks.
-
-### Cancel
-
-The engineer (or a Superadmin from Platform Ops) can cancel an in-flight job. Status becomes `cancelled`. No dataset is created; credits are not deducted.
+The same drafting engine also pre-fills field values from document images (field-extraction datasets), drafts pass/fail criteria from a plain description of a good answer, and drafts a few starter cases from one example prompt. See [datasets, task types and criteria](../02-architecture/08-datasets-and-criteria.md).
 
 ---
 
-## Job lifecycle
+## The flow
 
-Collection: `goldenSynthesisJobs`. Successful generation ends at `ready_for_review` (not `completed`). `committed` exists only after the user saves.
+1. Name the dataset (it belongs to the current project).
+2. Add documents (one context per file) or context groups (chunks separated by a line containing only `---`).
+3. Choose how many drafts per context (default 2, up to 20) and whether to draft expected outputs (default on). The estimated credit cost shows.
+4. Generate. Pasted text is scanned for personal data first; if the org requires a clean scan, text with findings is refused.
+5. When drafts are ready, review each row (input, expected output, source): edit, drop or keep.
+6. Save to create the dataset, or cancel. Cancelling creates nothing and charges nothing.
+
+Drafts are single-turn only.
+
+---
+
+## Job states
 
 ```
 queued → parsing (documents) → generating → ready_for_review → committed
-                              ↘ failed
-                              ↘ cancelled
+                                          ↘ failed
+                                          ↘ cancelled
 ```
 
-| Status | Meaning | Active? |
-| --- | --- | --- |
-| `queued` | Job accepted; waiting for a worker | Yes |
-| `parsing` | Source documents being read | Yes |
-| `generating` | Draft goldens being produced | Yes |
-| `ready_for_review` | Drafts available; human review | No |
-| `failed` | Generation failed (`errorMessage` set) | No |
-| `cancelled` | User or ops cancelled | No |
-| `committed` | Drafts saved as a golden dataset | No |
-
-Provider today: **`deepeval`**. Modes: **`from_contexts`** | **`from_documents`** | **`from_images`** (vision model pre-fills field values for each document image of a field extraction dataset) | **`draft_criteria`** (turns a description of a good answer into 3–10 pass/fail criteria for a dataset; no cases, no credits, never committed). See [datasets, task types and criteria](../02-architecture/08-datasets-and-criteria.md).
+A finished draft stops at `ready_for_review`; `committed` exists only after the user saves.
 
 ---
 
 ## Credits
 
-Internal currency (see billing credit-cost table):
-
 | Unit | Credits |
 | --- | --- |
-| Per synthesized golden (on successful generation) | 2 |
-| Per source document parsed | 1 |
+| Each drafted golden | 2 |
+| Each source document parsed | 1 |
 
-- **Estimated** at job create: `(contextCount × maxGoldensPerContext × 2) + (documentCount × 1)`.
-- **Charged** when drafts are ready: `(draftCount × 2) + (documentCount × 1)`.
-- **Deducted** from the org balance on **commit**, not at start. Failed or cancelled jobs do not deduct.
+The estimate uses the requested maximum; the charge uses the drafts actually produced. Credits are taken from the org balance when the user saves, never at start, and not for failed or cancelled jobs. Values: `lib/features/billing/workflows/accounts/credit-costs.ts`.
 
 ---
 
-## Web app and worker
+## Not built
 
-| Process | Role |
-| --- | --- |
-| **Web** (`ROLE=web`) | Auth, tenancy, credits, the `goldenSynthesisJobs` record, document storage, review/commit, audit. Creating a job queues a `golden_synthesis` job in `jobQueue`. |
-| **Worker** (`ROLE=worker`) | Claims the job, extracts text from PDF and DOCX documents, generates drafts and writes them to the synthesis job. `INFERENCE_MODE=mock` returns sample drafts without calling a model. |
-
-Both read and write the same MongoDB, so jobs survive a restart of either process. A job whose worker dies is taken over by another worker when its lease expires.
-
----
-
-## Audit
-
-| Action | When |
-| --- | --- |
-| `dataset.document.uploaded` | Source file stored |
-| `dataset.synthesis.started` | Job created and dispatched |
-| `dataset.synthesis.committed` | Dataset created from drafts |
-| `dataset.synthesis.cancelled` | Job cancelled |
-
----
-
-## UI and APIs (product surface)
-
-| Surface | Location |
-| --- | --- |
-| Tenant UI | `/app/projects/:id/datasets` — From documents / From contexts / review |
-| Tenant APIs | `POST /api/orgs/:orgId/datasets/documents`; `POST/GET/DELETE .../synthesis-jobs`; `POST .../synthesis-jobs/:id/commit` |
-| Superadmin UI | `/app/admin/ops#synthesis` |
-| Superadmin APIs | `/api/admin/ops/synthesis-jobs`, `/api/admin/ops/queue-jobs` |
-
----
-
-## Out of scope (current)
-
-- Providers other than DeepEval.
-- Multi-turn conversation goldens (`singleTurn` is always true).
-- Charging credits at job start (charge is on commit).
-- Tenant-facing job history list (engineers stay in the intake flow; Superadmins use Platform Ops).
+- Multi-turn conversation goldens.
+- A tenant-facing list of past synthesis jobs (engineers stay in the dataset flow; superadmins use Platform Ops).
+- Charging at start.

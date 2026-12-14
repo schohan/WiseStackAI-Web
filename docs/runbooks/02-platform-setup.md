@@ -6,8 +6,8 @@ A superadmin connects model providers, checks the default models every org start
 
 ## Code path
 
-1. Provider connections: `apps/control-plane/src/pages/app/admin/providers.astro` → `apps/control-plane/src/pages/api/admin/provider-connections/index.ts`. A model is callable only if an active connection covers it (OpenRouter covers any `vendor/model` id).
-2. Model catalog refresh: `/app/admin/jobs` schedules registry refreshes. See `docs/features/model-ingestion/ops.md`.
+1. Provider connections: `/app/admin/registry?tab=sources` (`apps/control-plane/src/pages/app/admin/registry.astro`; the old `/app/admin/providers` page redirects there) → `apps/control-plane/src/pages/api/admin/provider-connections/index.ts`. A model is callable only if an active connection covers it (OpenRouter covers any `vendor/model` id).
+2. Model catalog refresh: `/app/admin/jobs` schedules registry refreshes. See `docs/features/model-ingestion.md`.
 3. Default models: `apps/control-plane/src/pages/app/admin/platform-models.astro` → `apps/control-plane/src/pages/api/admin/platform-models/index.ts` → `apps/control-plane/src/lib/modules/platform-models/platform-models.ts`.
    - Resolution order in `resolvePlatformModel`: org choice → superadmin choice → `SYNTHESIS_INFERENCE_ID` (Text only) → stored default → none.
    - `pickDefaultModel` picks the default the first time it is needed: a preferred cheap model, else the cheapest paid model that suits the input. It is stored under `platformModels.defaults.<useCase>`.

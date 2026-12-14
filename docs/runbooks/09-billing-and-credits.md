@@ -13,7 +13,7 @@ Every paid action spends credits from one balance per org. Credits come from the
 2. Costs: `apps/control-plane/src/lib/features/billing/workflows/accounts/credit-costs.ts`. Plans and limits: `apps/control-plane/src/lib/features/billing/workflows/accounts/plan-config.ts` and `apps/control-plane/src/lib/features/billing/workflows/accounts/plan-tiers.ts`.
 3. Effective limits are plan defaults plus any per-org override on the billing account: `effectiveOrgLimits` in `apps/control-plane/src/lib/features/billing/workflows/accounts/org-limits.ts`. Projects and datasets check these.
 4. Org UI: `apps/control-plane/src/pages/app/settings/billing.astro` → `apps/control-plane/src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
-5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `apps/control-plane/src/pages/api/webhooks/stripe.ts`, and `apps/control-plane/src/lib/features/billing/workflows/accounts/stripe.ts` handles `checkout.session.completed` and `customer.subscription.*`.
+5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `apps/control-plane/src/pages/api/webhooks/stripe.ts`, and `apps/control-plane/src/lib/features/billing/workflows/accounts/stripe.ts` handles `checkout.session.completed`, `customer.subscription.*`, `invoice.paid` and `invoice.payment_failed`.
 6. Superadmin grant: `apps/control-plane/src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount}`; ledger reason `admin_grant`).
 7. Development without Stripe: `apps/control-plane/src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts`.
 8. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
@@ -26,7 +26,7 @@ Every paid action spends credits from one balance per org. Credits come from the
 | `creditUsageRecords` | `amount` (negative = spend), `reason`, `createdAt`; the source of truth |
 | `billingCommerceEvents` | What Stripe reported |
 
-Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, `refund`, `adjustment`, `benchmark_run`, `quick_compare`, `quick_prompt`, `golden_synthesis`, `drift_monitor`, `quality_analysis`, `safety_analysis`, `storage_overage`, `archive`.
+Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, `refund`, `adjustment`, `benchmark_run`, `quick_compare`, `quick_prompt`, `golden_synthesis`, `drift_monitor`, `quality_analysis`, `safety_analysis`, `storage_overage`, `archive`. Nothing writes `drift_monitor`, `quality_analysis` or `safety_analysis` today (drift scans are free; see 13).
 
 ## Settings
 
@@ -60,4 +60,4 @@ db.creditUsageRecords.aggregate([{$match: {organizationId: O}}, {$group: {_id: n
 
 ## Undo
 
-A wrong charge or grant: add an `adjustment` the other way (via the admin grant for credits back). Never edit `creditBalance` without a matching ledger row.
+Credits charged by mistake: give them back with the admin grant (`apps/control-plane/src/pages/api/admin/billing/[orgId]/credits.ts`; positive whole numbers only, ledger reason `admin_grant`, put the reason in the note). There is no API to take credits away: a grant made by mistake needs a manual `adjustment` ledger row and a matching `creditBalance` change. Never edit `creditBalance` without a matching ledger row.

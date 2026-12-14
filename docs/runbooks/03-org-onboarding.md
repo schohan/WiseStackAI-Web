@@ -2,7 +2,7 @@
 
 ## What and when
 
-An org is created in one of two ways. Self-serve: a signed-in user with no org goes through onboarding. Provisioned: a superadmin creates a tenant for an owner's email. Either way the org gets a billing account with 1,000 free credits, a "General" team and an org admin.
+An org is created in one of two ways. Self-serve: a signed-in user with no org goes through onboarding. Provisioned: a superadmin creates a tenant for an owner's email. Either way the org gets a billing account, a "General" team and an org admin. Only a `free` org starts with 1,000 credits; a provisioned org on a paid plan starts at 0.
 
 ## Code path
 
@@ -22,7 +22,7 @@ An org is created in one of two ways. Self-serve: a signed-in user with no org g
 | Collection or key | Notes |
 | --- | --- |
 | `organizations` | `plan` (`free` for self-serve), `status` |
-| `billingAccounts`, `creditUsageRecords` | Balance 1,000; ledger reason `plan_allowance` |
+| `billingAccounts`, `creditUsageRecords` | Balance 1,000 for a free org (0 otherwise); ledger reason `plan_allowance` |
 | `teams`, `memberships` | "General" team; owner as `org_admin` and `team_admin` |
 | `invites` | Only when the owner has no account yet |
 | `systemConfig` (org scope) | `aiDefaults.*`, `platformModels.*` |
