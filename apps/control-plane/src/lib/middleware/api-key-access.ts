@@ -1,7 +1,8 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../modules/audit/audit.repository";
 import { createAuditEntry } from "../modules/audit/audit.helper";
-import { ORGANIZATIONS_COLLECTION } from "../modules/organization/organization.schema";
+import { SystemConfigService } from "../modules/system-config/system-config.service";
+import { ConfigNotFoundError } from "../modules/system-config/system-config.schema";
 import type { PermissionKey } from "../modules/rbac/rbac.schema";
 import type { ApiKeyAuthSession } from "./auth";
 
@@ -10,6 +11,26 @@ function errorResponse(error: string, code: string, status: number): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+/**
+ * enableApiAccess as the platform resolves it (plan default, superadmin release and org overrides).
+ * Never `organizations.featureFlags`, which is only a copy made when the org was created.
+ */
+async function apiAccessDisabled(db: Db, session: ApiKeyAuthSession): Promise<Response | null> {
+  const enabled = await new SystemConfigService(db)
+    .isFeatureEnabled(new ObjectId(session.apiKey.organizationId), "enableApiAccess")
+    .catch((err: unknown) => {
+      // A key whose org is gone has no access.
+      if (err instanceof ConfigNotFoundError) return false;
+      throw err;
+    });
+  if (enabled) return null;
+  return errorResponse(
+    "API access is not enabled for this organization",
+    "API_ACCESS_DISABLED",
+    403,
+  );
 }
 
 /**
@@ -31,16 +52,8 @@ export async function assertApiKeyGrant(
     );
   }
 
-  const org = await db.collection(ORGANIZATIONS_COLLECTION).findOne({
-    _id: new ObjectId(session.apiKey.organizationId),
-  });
-  if (org?.featureFlags?.enableApiAccess !== true) {
-    return errorResponse(
-      "API access is not enabled for this organization",
-      "API_ACCESS_DISABLED",
-      403,
-    );
-  }
+  const disabled = await apiAccessDisabled(db, session);
+  if (disabled) return disabled;
 
   if (!session.apiKey.permissions.includes(permission)) {
     return errorResponse(
@@ -58,16 +71,8 @@ export async function assertApiAccessEnabled(
   db: Db,
   session: ApiKeyAuthSession,
 ): Promise<Response | null> {
-  const org = await db.collection(ORGANIZATIONS_COLLECTION).findOne({
-    _id: new ObjectId(session.apiKey.organizationId),
-  });
-  if (org?.featureFlags?.enableApiAccess !== true) {
-    return errorResponse(
-      "API access is not enabled for this organization",
-      "API_ACCESS_DISABLED",
-      403,
-    );
-  }
+  const disabled = await apiAccessDisabled(db, session);
+  if (disabled) return disabled;
   return null;
 }
 

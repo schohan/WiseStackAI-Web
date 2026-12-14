@@ -90,6 +90,14 @@ export class InviteExpiredError extends Error {
   }
 }
 
+/** The signed-in account's email is not the address the invite was sent to. */
+export class InviteEmailMismatchError extends Error {
+  constructor() {
+    super("This invite was sent to a different email address. Sign in with that address to accept it.");
+    this.name = "InviteEmailMismatchError";
+  }
+}
+
 export class InviteAlreadyAcceptedError extends Error {
   constructor(token: string) {
     super(`Invite token "${token}" has already been accepted`);

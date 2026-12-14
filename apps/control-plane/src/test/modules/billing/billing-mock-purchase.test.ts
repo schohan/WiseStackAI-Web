@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import { type Db, ObjectId } from "mongodb";
 import {
   setupTestDb,
@@ -10,6 +10,8 @@ import {
   CREDIT_USAGE_RECORDS_COLLECTION,
 } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { BILLING_COMMERCE_EVENTS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/commerce-event.schema.js";
+import { BillingRepository } from "../../../lib/features/billing/workflows/accounts/billing.repository.js";
+import { mockPayments } from "../../../lib/config.js";
 
 let db: Db;
 let testOrgId: ObjectId;
@@ -44,6 +46,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await teardownTestDb();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 beforeEach(async () => {
@@ -155,5 +161,93 @@ describe("POST /api/orgs/:orgId/billing/mock-purchase", () => {
     } as unknown as import("astro").APIContext);
 
     expect(res.status).toBe(403);
+  });
+});
+
+async function insertAccount(creditBalance: number, extra: Record<string, unknown> = {}) {
+  await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+    organizationId: testOrgId,
+    plan: "free",
+    limits: {},
+    usage: {},
+    creditBalance,
+    status: "active",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...extra,
+  });
+}
+
+function jsonRequest(method: string, body: unknown) {
+  return {
+    params: { orgId: testOrgId.toString() },
+    request: new Request("http://localhost", {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  } as unknown as import("astro").APIContext;
+}
+
+describe("simulated payments switch (BILLING_MOCK_PAYMENTS)", () => {
+  it("is on outside production and off in production unless set", () => {
+    vi.stubEnv("MODE", "development");
+    expect(mockPayments.enabled).toBe(true);
+    vi.stubEnv("MODE", "production");
+    expect(mockPayments.enabled).toBe(false);
+    vi.stubEnv("BILLING_MOCK_PAYMENTS", "true");
+    expect(mockPayments.enabled).toBe(true);
+    vi.stubEnv("MODE", "development");
+    vi.stubEnv("BILLING_MOCK_PAYMENTS", "false");
+    expect(mockPayments.enabled).toBe(false);
+  });
+
+  it("refuses a mock purchase and adds no credits when off", async () => {
+    vi.stubEnv("BILLING_MOCK_PAYMENTS", "false");
+    await insertAccount(10);
+    const { POST } = await import("../../../pages/api/orgs/[orgId]/billing/mock-purchase.js");
+    const res = await POST(jsonRequest("POST", { packId: "120k" }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("MOCK_PAYMENTS_DISABLED");
+    const account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: testOrgId });
+    expect(account?.creditBalance).toBe(10);
+    expect(await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).countDocuments()).toBe(0);
+  });
+
+  it("refuses a mock plan change and leaves the plan as it was when off", async () => {
+    vi.stubEnv("BILLING_MOCK_PAYMENTS", "false");
+    await insertAccount(10);
+    const { POST } = await import("../../../pages/api/orgs/[orgId]/billing/mock-change-plan.js");
+    const res = await POST(jsonRequest("POST", { plan: "growth" }));
+    expect(res.status).toBe(403);
+    const account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: testOrgId });
+    expect(account?.plan).toBe("free");
+  });
+
+  it("refuses to turn auto top-off on when off, but still lets it be turned off", async () => {
+    vi.stubEnv("BILLING_MOCK_PAYMENTS", "false");
+    await insertAccount(10, { autoTopOff: { enabled: true, threshold: 100, packId: "20k" } });
+    const { PUT } = await import("../../../pages/api/orgs/[orgId]/billing/auto-top-off.js");
+    const on = await PUT(jsonRequest("PUT", { enabled: true, threshold: 100, packId: "20k" }));
+    expect(on.status).toBe(403);
+    const off = await PUT(jsonRequest("PUT", { enabled: false }));
+    expect(off.status).toBe(200);
+    const account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: testOrgId });
+    expect(account?.autoTopOff?.enabled).toBe(false);
+  });
+
+  it("does not run a saved auto top-off when off, and does when on", async () => {
+    await insertAccount(150, { autoTopOff: { enabled: true, threshold: 100, packId: "20k" } });
+    const repo = new BillingRepository(db, testOrgId);
+
+    vi.stubEnv("BILLING_MOCK_PAYMENTS", "false");
+    expect(await repo.deductCredits(60, "quick_compare")).toBe(90);
+    let account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: testOrgId });
+    expect(account?.creditBalance).toBe(90);
+
+    vi.stubEnv("BILLING_MOCK_PAYMENTS", "true");
+    await repo.deductCredits(10, "quick_compare");
+    account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: testOrgId });
+    expect(account?.creditBalance).toBe(80 + 20_000);
   });
 });

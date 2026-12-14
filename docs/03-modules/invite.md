@@ -12,7 +12,7 @@ Bring people into an organization by email: create an invite, email the link, an
 - Email: the create route then calls `deliverInvite`, which sends `sendInvitationEmail` (`lib/shared/email/invitation-email.ts`) through `sendEmail`. It only really sends when `USE_REAL_EMAIL_SERVICE` is on (and `RESEND_API_KEY` is set); otherwise the email is printed to the server console. The outcome (`sent`, `not_sent`, `failed`, with a reason and `lastSentAt`) is stored on the invite as `delivery` and shown on the members page. The invite exists either way.
 - Resend (`resendInvite`): issues a new token and a fresh 7-day expiry, emails it again, and audits `invite.resend`. The old link stops working.
 - Revoke deletes the invite (`invite.revoke`).
-- Accept: `acceptInvite` checks the token, that it is not accepted or expired, creates the membership through `MembershipRepository`, adds the default team membership for org-scoped roles, marks the invite accepted and audits `member.accept`. Create is audited as `member.invite`.
+- Accept: `acceptInvite` checks the token, that it is not accepted or expired, and that the signed-in user's email is the invited address (case-insensitive; otherwise 403 `INVITE_EMAIL_MISMATCH`). It then creates the membership through `MembershipRepository`, adds the default team membership for org-scoped roles, marks the invite accepted and audits `member.accept`. Create is audited as `member.invite`.
 - Invite page `pages/invites/[token].astro`:
   - signed out with a valid invite: redirects to `/register?email=...&invite=...`;
   - signed in: `components/invites/AcceptInvite.svelte` accepts automatically on load, then goes to `/app`;
@@ -26,9 +26,9 @@ Bring people into an organization by email: create an invite, email the link, an
 | --- | --- |
 | Org invite routes | `requirePermission(..., "member.invite")` |
 | `GET /api/invites/[token]` | Public; returns public invite details |
-| `POST /api/invites/[token]` | `requireAuth`; any signed-in user holding the token |
+| `POST /api/invites/[token]` | `requireAuth`; the signed-in user's email must match the invite |
 
-Accept does not compare the signed-in user's email with the invite email; the token is the credential.
+The token alone is not enough: someone else signed in with the link gets `INVITE_EMAIL_MISMATCH`.
 
 ## Data
 

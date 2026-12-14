@@ -22,6 +22,7 @@ import {
   AlreadyMemberError,
   SeatLimitError,
   InvalidRoleScopeError,
+  InviteEmailMismatchError,
 } from "./invite.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -103,6 +104,14 @@ export class InviteService {
 
     if (invite.expiresAt < new Date()) {
       throw new InviteExpiredError(token);
+    }
+
+    // The link is a bearer token: only the account it was sent to may use it.
+    const user = await this.db
+      .collection<{ email?: string }>(AUTH_COLLECTIONS.users)
+      .findOne({ _id: userId }, { projection: { email: 1 } });
+    if (normalizeEmail(user?.email) !== normalizeEmail(invite.email)) {
+      throw new InviteEmailMismatchError();
     }
 
     const role = await this.db
@@ -326,4 +335,8 @@ export class InviteService {
     }
   }
 
+}
+
+function normalizeEmail(email: string | undefined | null): string {
+  return (email ?? "").trim().toLowerCase();
 }

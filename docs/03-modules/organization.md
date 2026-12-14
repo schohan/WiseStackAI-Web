@@ -55,8 +55,8 @@ Data is kept. Steps and checks: [runbook 12](../runbooks/12-org-suspension-and-d
 - Legacy plan ids `team` and `platform` are normalized on read (`normalizeOrganizationPlan`).
 - Plan limits live in `lib/features/billing/workflows/accounts/plan-config.ts`. Feature flags are
   resolved by the [system-config module](system-config.md). The org document's own `featureFlags`
-  (copied from the plan defaults at creation) is read only by the API key check for
-  `enableApiAccess` (`lib/middleware/api-key-access.ts`).
+  (copied from the plan defaults at creation) is not read for access decisions. Tenants can't
+  change flags: `PUT /api/orgs/[orgId]` refuses `featureFlags`; superadmins override them per org.
 - Audit retention: `resolveAuditLogRetentionWeeks` uses the operational override, else the plan
   default, with a 52-week floor on Enterprise.
 

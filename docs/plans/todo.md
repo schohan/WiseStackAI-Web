@@ -117,12 +117,12 @@ Four read-only reviews compared every living doc with the code. I re-checked the
 
 **Code problems found (docs only here; none fixed):**
 - **Security and money:**
-  1. `pages/api/orgs/[orgId]/billing/mock-purchase.ts`, `mock-change-plan.ts` and auto top-off give credits or change the plan with no payment. They check only for an org admin and do not look at the environment or the Stripe config.
-  2. An org admin can turn `enableApiAccess` on for their own org. API-key checks read `org.featureFlags`, and anyone with `org.manage` can write that through `PUT /api/orgs/[orgId]`.
-  3. Accepting an invite does not check that the signed-in user's email matches the invite.
+  1. **Fixed 2026-12-14** (`BILLING_MOCK_PAYMENTS`, off in production): `pages/api/orgs/[orgId]/billing/mock-purchase.ts`, `mock-change-plan.ts` and auto top-off give credits or change the plan with no payment. They check only for an org admin and do not look at the environment or the Stripe config.
+  2. **Fixed 2026-12-14** (key checks read `SystemConfigService`; tenant PUT refuses `featureFlags`): an org admin could turn `enableApiAccess` on for their own org. API-key checks read `org.featureFlags`, and anyone with `org.manage` can write that through `PUT /api/orgs/[orgId]`.
+  3. **Fixed 2026-12-14** (`INVITE_EMAIL_MISMATCH`): accepting an invite did not check that the signed-in user's email matches the invite.
   4. `requireAnyPermission`, `requireOrgAdmin` and routes that only call `resolveTenantContext` skip the API key's own permission checks.
   5. `resolveTenantContext` lets deactivated members through. Permission checks still stop them.
-  6. `pages/api/orgs/[orgId]/datasets/files/[fileId].ts` checks only `dataset.read`, with no project or dataset access check.
+  6. **Fixed 2026-12-14** (`case-file-access.ts`: uploader, or access to a project using the file): `pages/api/orgs/[orgId]/datasets/files/[fileId].ts` checked only `dataset.read`, with no project or dataset access check.
   7. `POST model-collections/[collectionId]/share` writes a share token but only checks read permission.
 - **Correctness:**
   8. `cancelBenchmark` sets the run to cancelled before refunding. If the refund throws, the request returns 500 and no audit entry is written.

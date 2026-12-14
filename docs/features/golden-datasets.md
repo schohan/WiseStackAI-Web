@@ -49,7 +49,8 @@ Trigger: `POST datasets` (`dataset.create`) with a project, name, format (`json 
 Trigger: `POST datasets/files` (`dataset.create`, multipart, size capped by file storage). `CaseFileService`
 (`lib/features/golden-datasets/workflows/case-files/case-files.ts`) stores the bytes in file storage and a record in
 `datasetSourceDocuments`. Cases reference files by id; `GET datasets/files/[fileId]` (`dataset.read`) streams one
-back. Benchmarks send case files to the model (`lib/features/benchmarks/workflows/runtime/case-files.ts`).
+back to the uploader, or to a member who can see a project that uses the file (a dataset case, Quick Compare or
+image synthesis job; `case-file-access.ts`). Anyone else gets 404, so files in a private project stay private. Benchmarks send case files to the model (`lib/features/benchmarks/workflows/runtime/case-files.ts`).
 
 ### PII scan
 
@@ -111,6 +112,7 @@ No dataset env var or flag. Count limits come from `effectiveOrgLimits`
 | `lib/features/golden-datasets/workflows/datasets/dataset-access.ts` | Project-scoped access checks |
 | `lib/features/golden-datasets/workflows/datasets/sample-catalog/` | Built-in sample datasets |
 | `lib/features/golden-datasets/workflows/case-files/case-files.ts` | Case file upload and read |
+| `lib/features/golden-datasets/workflows/case-files/case-file-access.ts` | Who may see a case file |
 | `lib/dataset-task-types.ts` | Task types and criteria helpers |
 | `components/datasets/` | Task settings, criteria editor, pickers |
 | `pages/api/orgs/[orgId]/datasets/` | Routes |

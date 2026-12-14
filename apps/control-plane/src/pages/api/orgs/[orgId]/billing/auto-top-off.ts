@@ -14,6 +14,8 @@ import { BillingService } from "../../../../../lib/features/billing/workflows/ac
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { getMockCreditPackById } from "../../../../../lib/features/billing/workflows/accounts/mock-credit-packs";
 
+import { mockPaymentsDisabledResponse } from "../../../../../lib/features/billing/workflows/accounts/mock-payments";
+
 export const prerender = false;
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -52,6 +54,9 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   const packId = typeof body.packId === "string" ? body.packId.trim() : "";
 
   if (enabled) {
+    // Top-off adds a mock pack with no payment; turning it off is always allowed.
+    const mockOff = mockPaymentsDisabledResponse();
+    if (mockOff) return mockOff;
     if (!packId || !getMockCreditPackById(packId)) {
       return jsonResponse(
         { error: "Select a valid credit pack", code: "INVALID_PACK" },

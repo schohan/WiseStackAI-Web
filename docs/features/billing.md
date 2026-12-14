@@ -63,15 +63,19 @@ Trigger: another feature calls `BillingRepository.deductCredits` / `addCredits`.
 - Credit prices are in `credit-costs.ts`. Storage over the plan allowance is charged by
   `tryChargeStorageOverage` (`storage-overage.ts`), called from golden datasets.
 - Auto top-off: when a deduct leaves the balance at or below the configured threshold, the repository adds the
-  configured pack's credits (`tryAutoTopOff`). Settings are saved with `PUT billing/auto-top-off`.
+  configured pack's credits (`tryAutoTopOff`). Settings are saved with `PUT billing/auto-top-off`. The pack is
+  added with no payment, so top-off runs (and can be turned on) only where simulated payments are on; turning it
+  off always works.
 
 ### Admin grant and mock purchases
 
 - `POST /api/admin/billing/[orgId]/credits` (superadmin) adds a positive integer amount with reason
   `admin_grant` and writes a commerce event. `GET .../commerce-events` lists the commercial history.
 - `POST billing/mock-purchase` and `POST billing/mock-change-plan` (org admin) simulate a pack purchase or plan
-  change without Stripe, for development and demos. The server does not check whether Stripe is configured, and
-  the billing page shows the mock forms to anyone with `billing.manage` (`pages/app/settings/billing.astro`).
+  change without payment, for development and demos. They run only when simulated payments are on
+  (`BILLING_MOCK_PAYMENTS`, see Config); otherwise they return 403 `MOCK_PAYMENTS_DISABLED` and the billing page
+  (`pages/app/settings/billing.astro`) hides the mock forms and auto top-off. There is no Stripe checkout page
+  yet, so with simulated payments off, plans and credits change only through a superadmin.
 
 ### Drift add-on
 
@@ -120,6 +124,7 @@ Env vars, read in `apps/control-plane/src/lib/config.ts`:
 | `STRIPE_PRICE_STARTER_MONTHLY`, `STRIPE_PRICE_GROWTH_MONTHLY`, `STRIPE_PRICE_BUSINESS_MONTHLY` | That plan cannot be bought self-serve (legacy `STRIPE_PRICE_TEAM_MONTHLY` / `STRIPE_PRICE_PLATFORM_MONTHLY` still read) |
 | `STRIPE_PRICE_CREDITS_20K`, `STRIPE_PRICE_CREDITS_120K`, `STRIPE_PRICE_CREDITS_300K` | That pack is not offered (legacy `_100` / `_500` / `_2000` names still read) |
 | `STRIPE_PRICE_DRIFT_ADDON_MONTHLY` | Drift add-on checkout is unavailable |
+| `BILLING_MOCK_PAYMENTS` | Simulated purchases, plan changes and auto top-off are on outside production and off in production (`mockPayments` in `lib/config.ts`, checked by `lib/features/billing/workflows/accounts/mock-payments.ts`). `true` turns them on in production; use it only on a demo deployment |
 
 Credit packs are defined in `stripe.ts` (20k, 120k, 300k credits); mock packs mirror them in `mock-credit-packs.ts`.
 

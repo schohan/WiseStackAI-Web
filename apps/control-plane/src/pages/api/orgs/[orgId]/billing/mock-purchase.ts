@@ -14,6 +14,8 @@ import { BillingService } from "../../../../../lib/features/billing/workflows/ac
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { getMockCreditPackById } from "../../../../../lib/features/billing/workflows/accounts/mock-credit-packs";
 
+import { mockPaymentsDisabledResponse } from "../../../../../lib/features/billing/workflows/accounts/mock-payments";
+
 export const prerender = false;
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -34,6 +36,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   const adminCheck = await requireOrgAdmin(db, session.user.id, orgId);
   if (adminCheck instanceof Response) return adminCheck;
+
+  const mockOff = mockPaymentsDisabledResponse();
+  if (mockOff) return mockOff;
 
   let body: { packId?: string };
   try {

@@ -9,6 +9,7 @@ import {
 import { API_KEYS_COLLECTION } from "../../lib/modules/api-key/api-key.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../lib/modules/organization/organization.schema.js";
 import { AUDIT_LOGS_COLLECTION } from "../../lib/modules/audit/audit.schema.js";
+import { SYSTEM_CONFIG_COLLECTION } from "../../lib/modules/system-config/system-config.schema.js";
 import { withRequestContext } from "../../lib/request-context.js";
 
 const mockGetSession = vi.fn();
@@ -128,6 +129,7 @@ beforeEach(async () => {
   await db.collection(ORGANIZATIONS_COLLECTION).deleteMany({});
   await db.collection(API_KEYS_COLLECTION).deleteMany({});
   await db.collection(AUDIT_LOGS_COLLECTION).deleteMany({});
+  await db.collection(SYSTEM_CONFIG_COLLECTION).deleteMany({});
   await seedOrg(orgA, true);
   await seedOrg(orgB, true);
 });
@@ -209,10 +211,19 @@ describe("machine API key access", () => {
     expect(((await (result as Response).json()) as { code: string }).code).toBe("INSUFFICIENT_PERMISSION");
   });
 
-  it("rejects keys when API access is disabled", async () => {
+  it("rejects keys when API access is disabled for the org, whatever organizations.featureFlags says", async () => {
+    // A superadmin override turns it off; the org document's own copy still says true.
+    await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
+      key: "enableApiAccess",
+      value: false,
+      scope: "org",
+      scopeId: orgA.toString(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     await db.collection(ORGANIZATIONS_COLLECTION).updateOne(
       { _id: orgA },
-      { $set: { "featureFlags.enableApiAccess": false } },
+      { $set: { "featureFlags.enableApiAccess": true } },
     );
     const raw = rawKey("noflag");
     await insertKey({ raw, orgId: orgA, permissions: ["billing.view"] });

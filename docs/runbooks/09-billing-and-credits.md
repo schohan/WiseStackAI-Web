@@ -15,7 +15,7 @@ Every paid action spends credits from one balance per org. Credits come from the
 4. Org UI: `apps/control-plane/src/pages/app/settings/billing.astro` → `apps/control-plane/src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
 5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `apps/control-plane/src/pages/api/webhooks/stripe.ts`, and `apps/control-plane/src/lib/features/billing/workflows/accounts/stripe.ts` handles `checkout.session.completed`, `customer.subscription.*`, `invoice.paid` and `invoice.payment_failed`.
 6. Superadmin grant: `apps/control-plane/src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount}`; ledger reason `admin_grant`).
-7. Development without Stripe: `apps/control-plane/src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts`.
+7. Simulated payments: `apps/control-plane/src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a mock pack. All three run only when `BILLING_MOCK_PAYMENTS` allows it (on outside production, off in production unless set to `true`; `apps/control-plane/src/lib/features/billing/workflows/accounts/mock-payments.ts`).
 8. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
 
 ## Data
@@ -55,6 +55,8 @@ db.creditUsageRecords.aggregate([{$match: {organizationId: O}}, {$group: {_id: n
 | "Insufficient credits…" | Balance below the cost | Top up, or a superadmin grants credits |
 | Paid, but the plan didn't change | Webhook rejected (wrong `STRIPE_WEBHOOK_SECRET`) | Fix the secret; resend the event from Stripe |
 | "Stripe is not configured" | No `STRIPE_SECRET_KEY` | Set it, or use the mock purchase in development |
+| 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off (the default in production) | Expected in production. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
+| Auto top-off never fires | Simulated payments are off | As above |
 | A member gets 403 on the balance | Lacks `billing.view` | Expected; dataset creators see it in the drafting panel |
 | Need a custom limit for one org | There is no UI or API for overrides | Set `billingAccounts.limits.<key>` in the database (gap) |
 

@@ -14,6 +14,7 @@ import {
   InviteNotFoundError,
   InviteExpiredError,
   InviteAlreadyAcceptedError,
+  InviteEmailMismatchError,
 } from "../../../lib/modules/invites/invite.schema.js";
 import type { InviteDocument } from "../../../lib/modules/invites/invite.schema.js";
 
@@ -163,6 +164,31 @@ describe("InviteService.acceptInvite()", () => {
     headers: new Headers(),
     actorId: USER_ID,
   };
+
+  beforeEach(async () => {
+    // The signed-in user is the address the invite went to (makeInvite's default), in another case.
+    await db.collection("users").insertOne({ _id: USER_ID, email: "Invitee@Example.com", name: "Invitee" });
+  });
+
+  it("refuses a user whose email is not the invited address, and adds no membership", async () => {
+    await db.collection("roles").insertOne(makeRole({ name: "org_admin" }));
+    await db.collection(INVITES_COLLECTION).insertOne(makeInvite({ token: "other-email", email: "someone-else@example.com" }));
+
+    const service = new InviteService(db, ORG_ID);
+    await expect(service.acceptInvite("other-email", USER_ID, ctx)).rejects.toThrow(InviteEmailMismatchError);
+
+    expect(await db.collection("memberships").countDocuments({ userId: USER_ID })).toBe(0);
+    const invite = await db.collection(INVITES_COLLECTION).findOne({ token: "other-email" });
+    expect(invite!.acceptedAt).toBeNull();
+  });
+
+  it("refuses when the signed-in user has no account record", async () => {
+    await db.collection("roles").insertOne(makeRole({ name: "org_admin" }));
+    await db.collection(INVITES_COLLECTION).insertOne(makeInvite({ token: "no-user" }));
+
+    const service = new InviteService(db, ORG_ID);
+    await expect(service.acceptInvite("no-user", new ObjectId(), ctx)).rejects.toThrow(InviteEmailMismatchError);
+  });
 
   it("should throw InviteNotFoundError for unknown token", async () => {
     const service = new InviteService(db, ORG_ID);

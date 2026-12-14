@@ -15,6 +15,7 @@ import {
   type CreditUsageHistoryFilters,
 } from "./billing.schema";
 import { FREE_SEED_CREDITS } from "./plan-config";
+import { mockPaymentsEnabled } from "./mock-payments";
 import { getMockCreditPackById } from "./mock-credit-packs";
 
 function normalizeBillingLimits(
@@ -333,6 +334,8 @@ export class BillingRepository {
     const account = await this.findByOrg();
     const topOff = account?.autoTopOff;
     if (!topOff?.enabled || currentBalance > topOff.threshold) return;
+    // Auto top-off adds a mock pack with no payment, so it runs only where mock payments are on.
+    if (!mockPaymentsEnabled()) return;
 
     const pack = getMockCreditPackById(topOff.packId);
     if (!pack) return;

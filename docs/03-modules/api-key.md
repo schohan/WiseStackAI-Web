@@ -22,7 +22,7 @@ Managing keys:
 Using a key (`Authorization: Bearer wsk_...`):
 
 1. `lib/middleware/auth.ts`: `requireAuth` tries the cookie session first, then the bearer token. It hashes the token, looks up an `active`, unexpired key, rejects suspended orgs, updates `lastUsedAt`, and returns a session for the key's creator, with an `apiKey` block (id, org, permissions, scope).
-2. `lib/middleware/api-key-access.ts`: `assertApiKeyGrant` checks the request's org matches the key's org (`ORG_MISMATCH`), the org has `enableApiAccess` (`API_ACCESS_DISABLED`), and the key carries the permission (`KEY_PERMISSION_DENIED`). `assertApiAccessEnabled` checks the flag only; the MCP route (`pages/api/mcp.ts`) and A2A tasks (`lib/a2a/tasks.ts`) use it.
+2. `lib/middleware/api-key-access.ts`: `assertApiKeyGrant` checks the request's org matches the key's org (`ORG_MISMATCH`), the org has `enableApiAccess` as `SystemConfigService` resolves it, so a superadmin override applies (`API_ACCESS_DISABLED`), and the key carries the permission (`KEY_PERMISSION_DENIED`). `assertApiAccessEnabled` checks the flag only; the MCP route (`pages/api/mcp.ts`) and A2A tasks (`lib/a2a/tasks.ts`) use it.
 3. `lib/middleware/rbac.ts`: `requirePermission` and `requireMachineAccess` run the grant check, then the creator's current role, then write `apikey.use`. So a key never exceeds what its creator can do today.
 
 `requireAnyPermission` does not run the key grant check; routes that use it see only the creator's role.

@@ -13,12 +13,15 @@
 		orgId: string;
 		canPurchaseCredits?: boolean;
 		canManageBilling?: boolean;
+		/** Simulated purchases, plan changes and auto top-off are allowed on this deployment. */
+		mockPayments?: boolean;
 	}
 
 	let {
 		orgId,
 		canPurchaseCredits = false,
 		canManageBilling = false,
+		mockPayments = false,
 	}: Props = $props();
 
 	interface BillingSnapshot {
@@ -252,7 +255,7 @@
 			</div>
 		</section>
 
-		{#if canManageBilling}
+		{#if canManageBilling && mockPayments}
 			<section class="card">
 				<div class="card-header">
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Auto top-off</h2>
@@ -314,9 +317,17 @@
 			</section>
 		{/if}
 
-		{#if canPurchaseCredits}
+		{#if canPurchaseCredits && mockPayments}
 			<MockCreditPurchaseForm {orgId} onPurchased={loadAll} />
 			<MockPlanChangeForm {orgId} currentPlan={billing.plan} onPlanChanged={loadAll} />
+		{:else if canPurchaseCredits}
+			<section class="card">
+				<div class="card-body">
+					<p class="text-sm text-slate-500 dark:text-slate-400">
+						Buying credits and changing plans online isn't available yet. Contact support to change your plan or add credits.
+					</p>
+				</div>
+			</section>
 		{:else}
 			<section class="card">
 				<div class="card-body">

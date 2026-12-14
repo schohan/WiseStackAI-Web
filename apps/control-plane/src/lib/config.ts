@@ -67,6 +67,22 @@ export const databaseEnv = {
   DATABASE_AUTH_SOURCE: getEnv("DATABASE_AUTH_SOURCE"),
 } as const;
 
+// ─── Simulated payments (mock credit packs and plan changes) ──────────────
+
+export const mockPayments = {
+  /**
+   * BILLING_MOCK_PAYMENTS: allow simulated credit purchases, plan changes and auto top-off,
+   * which add credits or change the plan with no payment. Default on outside production and
+   * off in production; set `true` only on a demo deployment.
+   */
+  get enabled(): boolean {
+    const raw = getEnv("BILLING_MOCK_PAYMENTS")?.trim().toLowerCase();
+    if (raw === "true" || raw === "1") return true;
+    if (raw === "false" || raw === "0") return false;
+    return (getEnv("MODE") ?? getEnv("NODE_ENV")) !== "production";
+  },
+} as const;
+
 // ─── Stripe (billing, subscriptions, webhooks) ────────────────────────────
 
 export const stripe = {

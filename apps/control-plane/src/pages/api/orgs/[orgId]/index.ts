@@ -85,10 +85,11 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     input.settings = body.settings as UpdateOrganizationInput["settings"];
   }
   if (body.featureFlags !== undefined) {
-    if (typeof body.featureFlags !== "object" || body.featureFlags === null) {
-      return jsonResponse({ error: "featureFlags must be an object", code: "VALIDATION_ERROR" }, 400);
-    }
-    input.featureFlags = body.featureFlags as Record<string, boolean>;
+    // Feature flags are platform settings: superadmins change them in Admin → Tenants.
+    return jsonResponse(
+      { error: "featureFlags can't be changed here", code: "VALIDATION_ERROR" },
+      400,
+    );
   }
 
   if (Object.keys(input).length === 0) {

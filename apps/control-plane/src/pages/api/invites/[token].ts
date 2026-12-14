@@ -7,6 +7,7 @@ import {
   InviteNotFoundError,
   InviteExpiredError,
   InviteAlreadyAcceptedError,
+  InviteEmailMismatchError,
 } from "../../../lib/modules/invites/invite.schema";
 
 export const prerender = false;
@@ -84,6 +85,12 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       return jsonResponse(
         { error: err.message, code: "INVITE_EXPIRED" },
         410,
+      );
+    }
+    if (err instanceof InviteEmailMismatchError) {
+      return jsonResponse(
+        { error: err.message, code: "INVITE_EMAIL_MISMATCH" },
+        403,
       );
     }
     if (err instanceof InviteAlreadyAcceptedError) {

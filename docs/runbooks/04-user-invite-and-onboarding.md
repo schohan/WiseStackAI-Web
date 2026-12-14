@@ -13,7 +13,7 @@ An org admin invites people by email with a role. The invitee opens the link, si
    - The email goes out through `apps/control-plane/src/lib/shared/email/invitation-email.ts`; the outcome is stored as `delivery` on the invite.
 3. The invitee opens `apps/control-plane/src/pages/invites/[token].astro`.
 4. New account: sign-up is allowed only with the invite token (`enforcePendingInviteOnSignup` in `apps/control-plane/src/lib/modules/invites/signup-guard.ts`). Anyone else signing up with that email is blocked while the invite is pending.
-5. `InviteService.acceptInvite` checks expiry, then creates the membership with the invited role.
+5. `InviteService.acceptInvite` checks expiry and that the signed-in user's email matches the invite, then creates the membership with the invited role.
 6. Resend: `apps/control-plane/src/pages/api/orgs/[orgId]/invites/[inviteId]/resend.ts` → `resendInvite` issues a new token and a new 7-day expiry. Revoke: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/invites/[inviteId].ts`.
 
 ## Data
@@ -45,6 +45,7 @@ Email transport settings (see `apps/control-plane/src/lib/shared/email/`). Email
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | "Invite expired" | Older than 7 days | Resend (new token) |
+| "This invite was sent to a different email address" (403 `INVITE_EMAIL_MISMATCH`) | They are signed in with another account | Sign out and sign in (or sign up) with the invited address |
 | Sign-up is blocked for this email | A pending invite exists, and they didn't come through its link | They open the invite link |
 | Invite fails with a seat-limit error | The plan's seat limit is reached | Raise the plan or a per-org override (see 09) |
 | The new member sees "no access" | They joined, but their role lacks the permission | See [roles and access](05-roles-and-access.md) |
