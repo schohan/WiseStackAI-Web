@@ -1,8 +1,8 @@
 import { email as emailConfig } from "../../config";
 
 /**
- * The one place emails leave the app. Sends through Resend when USE_REAL_EMAIL_SERVICE is on,
- * otherwise prints to the server console. Never throws: callers record the outcome instead.
+ * The one place emails leave the app. Sends through the Resend API (or a Resend-compatible server set via
+ * EMAIL_API_URL) when USE_REAL_EMAIL_SERVICE is on, otherwise prints to the server console. Never throws: callers record the outcome instead.
  */
 
 export type EmailOutcome =
@@ -28,14 +28,15 @@ export async function sendEmail(message: OutgoingEmail, fetchImpl: Fetch = fetch
     return { status: "not_sent", reason: "Email sending is off in this environment (USE_REAL_EMAIL_SERVICE)." };
   }
   const apiKey = emailConfig.resendApiKey;
-  if (!apiKey) {
+  // A custom EMAIL_API_URL (local mail server) may not need a key; real Resend always does.
+  if (!apiKey && !emailConfig.usesCustomApiUrl) {
     console.warn(`[email:${message.label}] USE_REAL_EMAIL_SERVICE is on but RESEND_API_KEY is not set.`);
     return { status: "failed", reason: "The email service isn't configured." };
   }
   try {
-    const res = await fetchImpl("https://api.resend.com/emails", {
+    const res = await fetchImpl(`${emailConfig.apiUrl}/emails`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
       body: JSON.stringify({ from: emailConfig.from, to: [message.to], subject: message.subject, html: message.html }),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };

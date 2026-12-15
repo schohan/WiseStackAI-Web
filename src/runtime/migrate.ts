@@ -3,16 +3,17 @@ import { getDatabaseConfig } from "../lib/db-config";
 import { runMigrations } from "../lib/db/migration-runner";
 import { ALL_MIGRATIONS } from "../lib/db/migrations";
 import { applySeeds } from "../lib/db/seeds";
+import { isDeployEnv, normalizeNodeEnv } from "../lib/shared/node-env";
 
 /**
  * Guards against migrating the wrong database. Applies when ENVIRONMENT is staging or production
- * (set by the deploy tooling): the database must be `wisestack_<ENVIRONMENT>`, named in the URL's
- * path, and with DB_MODE=atlas (the default) an Atlas `mongodb+srv://…mongodb.net` URL.
- * Returns the problems found; empty means go ahead.
+ * (set by the deploy tooling; "stage" / "prod" count too): the database must be
+ * `wisestack_<canonical>`, named in the URL's path, and with DB_MODE=atlas (the default) an Atlas
+ * `mongodb+srv://…mongodb.net` URL. Returns the problems found; empty means go ahead.
  */
 export function databaseTargetProblems(env: NodeJS.ProcessEnv): string[] {
-  const environment = env.ENVIRONMENT ?? "";
-  if (environment !== "staging" && environment !== "production") return [];
+  if (!isDeployEnv(env.ENVIRONMENT)) return [];
+  const environment = normalizeNodeEnv(env.ENVIRONMENT); // staging | production
   const problems: string[] = [];
   const expected = `wisestack_${environment}`;
   const mode = env.DB_MODE || "atlas";

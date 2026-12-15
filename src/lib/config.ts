@@ -6,6 +6,8 @@
  * Supports both process.env (Node, Astro SSR, CLI scripts) and import.meta.env (Vite/Astro client).
  */
 
+import { isProductionEnv } from "./shared/node-env";
+
 function getEnv(key: string): string | undefined {
   if (typeof process !== "undefined" && process.env?.[key] !== undefined) {
     return process.env[key];
@@ -18,8 +20,8 @@ function getEnv(key: string): string | undefined {
 
 // ─── Mode ─────────────────────────────────────────────────────────────────
 
-export const isProduction =
-  (getEnv("MODE") ?? getEnv("NODE_ENV")) === "production";
+/** MODE wins over NODE_ENV. Short forms count too: dev/prod/stage/test (see shared/node-env). */
+export const isProduction = isProductionEnv(getEnv("MODE") ?? getEnv("NODE_ENV"));
 
 // ─── Auth (server) ─────────────────────────────────────────────────────────
 
@@ -79,7 +81,7 @@ export const mockPayments = {
     const raw = getEnv("BILLING_MOCK_PAYMENTS")?.trim().toLowerCase();
     if (raw === "true" || raw === "1") return true;
     if (raw === "false" || raw === "0") return false;
-    return (getEnv("MODE") ?? getEnv("NODE_ENV")) !== "production";
+    return !isProductionEnv(getEnv("MODE") ?? getEnv("NODE_ENV"));
   },
 } as const;
 
@@ -155,9 +157,20 @@ export const email = {
     const v = getEnv("USE_REAL_EMAIL_SERVICE");
     return v === "true" || v === "1";
   },
-  /** Optional. Required when useRealEmailService is true to send via Resend. */
+  /** Optional. Required to send via Resend itself; optional when EMAIL_API_URL points at a Resend-compatible server. */
   get resendApiKey(): string | undefined {
     return getEnv("RESEND_API_KEY");
+  },
+  /**
+   * Base URL of a Resend-compatible API (we POST to `<url>/emails`). Defaults to Resend.
+   * Point it at a self-hosted server (e.g. maildotnull) for local development and testing.
+   */
+  get apiUrl(): string {
+    return (getEnv("EMAIL_API_URL")?.trim() || "https://api.resend.com").replace(/\/+$/, "");
+  },
+  /** True when EMAIL_API_URL overrides the real Resend endpoint. */
+  get usesCustomApiUrl(): boolean {
+    return this.apiUrl !== "https://api.resend.com";
   },
   /** Sender shown on every email. Use a domain verified with Resend in production. */
   get from(): string {

@@ -44,4 +44,23 @@ describe("sendEmail", () => {
     });
     expect((await sendEmail(message, down as unknown as typeof fetch)).status).toBe("failed");
   });
+
+  it("posts to Resend by default", async () => {
+    vi.stubEnv("USE_REAL_EMAIL_SERVICE", "true");
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("EMAIL_API_URL", "");
+    const ok = vi.fn(async (_url: string, _init?: RequestInit) => new Response("{}", { status: 200 }));
+    await sendEmail(message, ok as unknown as typeof fetch);
+    expect(ok.mock.calls[0][0]).toBe("https://api.resend.com/emails");
+  });
+
+  it("posts to EMAIL_API_URL and works without an API key", async () => {
+    vi.stubEnv("USE_REAL_EMAIL_SERVICE", "true");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("EMAIL_API_URL", "http://localhost:3030/");
+    const ok = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ id: "m1" }), { status: 200 }));
+    expect(await sendEmail(message, ok as unknown as typeof fetch)).toEqual({ status: "sent", providerId: "m1" });
+    expect(ok.mock.calls[0][0]).toBe("http://localhost:3030/emails");
+    expect(ok.mock.calls[0][1]?.headers).not.toHaveProperty("Authorization");
+  });
 });

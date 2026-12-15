@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # deploy/ops: one tool to run WiseStackAI, for the developer and the sysadmin alike.
 # Every command takes an environment: `local` (this laptop) or `staging` / `production`
-# (run on that environment's host, as the deploy user). `deploy/ops help` lists the commands.
+# (short forms `stage` / `prod` work too; run on that environment's host, as the deploy user).
+# `deploy/ops help` lists the commands.
 set -euo pipefail
 
 OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$OPS_DIR/.." && pwd)"
 VPS_DIR="$OPS_DIR/vps"
+# shellcheck source=vps/normalize-environment.sh
+. "$VPS_DIR/normalize-environment.sh"
 
 usage() {
   cat <<'EOF'
-Usage: deploy/ops <command> <env> [args]      env: local | staging | production
+Usage: deploy/ops <command> <env> [args]      env: local | staging|stage | production|prod
 
 Run and stop
   up local                        Build the image from this checkout, then run the whole stack
@@ -58,8 +61,8 @@ confirm() { # confirm <question>: yes/no on a terminal; OPS_YES=1 answers yes.
 
 # load_env <env>: settings for that environment (deploy/vps/env.sh), plus IMAGE and COMPOSE_FILE.
 load_env() {
-  ENVIRONMENT="$1"
-  case "$ENVIRONMENT" in local|staging|production) ;; *) die "Unknown environment '$ENVIRONMENT' (local, staging or production)." ;; esac
+  ENVIRONMENT="$(normalize_environment "$1")"
+  case "$ENVIRONMENT" in local|staging|production) ;; *) die "Unknown environment '$1' (local, staging|stage or production|prod)." ;; esac
   # shellcheck source=vps/env.sh
   . "$VPS_DIR/env.sh"
   if [ "$ENVIRONMENT" = local ]; then

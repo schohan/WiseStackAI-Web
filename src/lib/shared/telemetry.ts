@@ -5,6 +5,7 @@ import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { MongoDBInstrumentation } from '@opentelemetry/instrumentation-mongodb';
 import { NetInstrumentation } from '@opentelemetry/instrumentation-net';
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
+import { isDevelopmentEnv } from './node-env';
 
 let started = false;
 
@@ -22,7 +23,7 @@ const spanLimits: tracing.SpanLimits = {
 };
 
 /** Off in dev unless OTEL_ENABLED=true; on in prod unless OTEL_ENABLED=false. */
-const isDev = import.meta.env?.DEV ?? process.env.NODE_ENV === 'development';
+const isDev = import.meta.env?.DEV ?? isDevelopmentEnv(process.env.NODE_ENV);
 const telemetryEnabled =
   process.env.OTEL_ENABLED === 'true' || (!isDev && process.env.OTEL_ENABLED !== 'false');
 

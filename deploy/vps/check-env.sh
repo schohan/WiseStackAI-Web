@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Read-only preflight for one environment on this host. Run it before the first release and
 # whenever something changed; release.sh runs it too.
-#   check-env.sh <staging|production>        (usually: deploy/ops check <env>)
+#   check-env.sh <staging|stage|production|prod>        (usually: deploy/ops check <env>)
 # Checks the config files, host resources, required software, ports 80/443, outbound network,
 # the site name, object storage settings, and the database (connect, database name, write
 # access). Changes nothing. The image checks its own settings again at startup (check-env).
 # Exit status: 0 when there are no failures (warnings allowed), 1 otherwise.
 set -uo pipefail
 
-ENVIRONMENT="${1:-}"
-case "$ENVIRONMENT" in staging|production) ;; *) echo "Usage: $0 staging|production" >&2; exit 1 ;; esac
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=normalize-environment.sh
+. "$SCRIPT_DIR/normalize-environment.sh"
+ENVIRONMENT="$(normalize_environment "${1:-}")"
+case "$ENVIRONMENT" in staging|production) ;; *) echo "Usage: $0 staging|stage|production|prod" >&2; exit 1 ;; esac
 # shellcheck source=env.sh
 . "$SCRIPT_DIR/env.sh"
 

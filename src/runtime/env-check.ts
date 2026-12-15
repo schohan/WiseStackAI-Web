@@ -3,6 +3,8 @@
  * a missing or wrong setting fails at once with the names, not later on the first request or job.
  * `main.mjs check-env` runs it alone.
  */
+import { isDeployEnv, isProductionEnv } from "../lib/shared/node-env";
+
 export type RuntimeCommand = "web" | "worker" | "all" | "migrate" | "maintenance";
 
 export interface EnvCheckResult {
@@ -11,8 +13,6 @@ export interface EnvCheckResult {
   /** Settings that are set but wrong, as sentences. */
   problems: string[];
 }
-
-const DEPLOY_ENVIRONMENTS = new Set(["staging", "production"]);
 
 function has(env: NodeJS.ProcessEnv, name: string): boolean {
   return (env[name] ?? "").trim() !== "";
@@ -24,7 +24,7 @@ export function checkEnv(env: NodeJS.ProcessEnv, command: RuntimeCommand): EnvCh
   const need = (name: string) => {
     if (!has(env, name)) missing.push(name);
   };
-  const production = env.NODE_ENV === "production";
+  const production = isProductionEnv(env.NODE_ENV);
   const serves = command === "web" || command === "all";
   const runsJobs = command === "worker" || command === "all";
 
@@ -61,7 +61,7 @@ export function checkEnv(env: NodeJS.ProcessEnv, command: RuntimeCommand): EnvCh
     problems.push(`ROLE must be web, worker or all (got "${env.ROLE}").`);
   }
 
-  if (command === "migrate" && DEPLOY_ENVIRONMENTS.has(env.ENVIRONMENT ?? "")) {
+  if (command === "migrate" && isDeployEnv(env.ENVIRONMENT)) {
     need("SUPERADMIN_EMAIL");
     need("SUPERADMIN_PASSWORD");
   }

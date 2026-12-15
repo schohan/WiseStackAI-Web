@@ -1,6 +1,7 @@
 import { MongoClient, type Db } from "mongodb";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { databaseEnv } from "./config";
+import { isTestEnv } from "./shared/node-env";
 
 interface DatabaseConfig {
   provider: "mongodb";
@@ -83,7 +84,7 @@ export function getDatabaseConfig(): DatabaseConfig {
 function isAutoConnectDisabled(): boolean {
   return (
     process.env.VITEST === "true" ||
-    process.env.NODE_ENV === "test" ||
+    isTestEnv(process.env.NODE_ENV) ||
     process.env.SKIP_MONGO_AUTO_CONNECT === "true"
   );
 }

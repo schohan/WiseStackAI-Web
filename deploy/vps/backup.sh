@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Back up one environment: the database (mongodump) and the uploads bucket (S3 sync).
-#   backup.sh <local|staging|production>        (usually: deploy/ops backup <env>)
+#   backup.sh <local|staging|stage|production|prod>        (usually: deploy/ops backup <env>)
 # Writes $BACKUP_DIR/<env>/<UTC timestamp>/{control.archive.gz,storage/} and keeps the newest
 # $BACKUP_KEEP. Copies stay on this host: sync $BACKUP_DIR off-host (rclone, restic, provider
 # snapshots). Restore: deploy/ops restore <env> <backup folder>.
 set -euo pipefail
 
-ENVIRONMENT="${1:-}"
-case "$ENVIRONMENT" in local|staging|production) ;; *) echo "Usage: $0 local|staging|production" >&2; exit 1 ;; esac
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=normalize-environment.sh
+. "$SCRIPT_DIR/normalize-environment.sh"
+ENVIRONMENT="$(normalize_environment "${1:-}")"
+case "$ENVIRONMENT" in local|staging|production) ;; *) echo "Usage: $0 local|staging|stage|production|prod" >&2; exit 1 ;; esac
 # shellcheck source=env.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+. "$SCRIPT_DIR/env.sh"
 BACKUP_KEEP="${BACKUP_KEEP:-14}"
 MONGO_TOOLS_IMAGE="${MONGO_TOOLS_IMAGE:-mongo:7}"
 AWS_CLI_IMAGE="${AWS_CLI_IMAGE:-amazon/aws-cli:2.43.7}"

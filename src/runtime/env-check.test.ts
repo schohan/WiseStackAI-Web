@@ -17,6 +17,12 @@ describe("checkEnv", () => {
     expect(checkEnv(base, "web")).toEqual({ missing: [], problems: [] });
   });
 
+  it("treats NODE_ENV=prod like production", () => {
+    const result = checkEnv({ NODE_ENV: "prod" } as NodeJS.ProcessEnv, "web");
+    expect(result.missing).toContain("BETTER_AUTH_SECRET");
+    expect(checkEnv({ NODE_ENV: "dev" } as NodeJS.ProcessEnv, "web").missing).not.toContain("BETTER_AUTH_SECRET");
+  });
+
   it("names every missing setting at once", () => {
     const result = checkEnv({ NODE_ENV: "production", FILE_STORAGE_PROVIDER: "s3" } as NodeJS.ProcessEnv, "web");
     expect(result.missing).toEqual([
@@ -59,6 +65,10 @@ describe("checkEnv", () => {
       "SUPERADMIN_EMAIL",
       "SUPERADMIN_PASSWORD",
     ]);
+    expect(checkEnv({ ...base, ENVIRONMENT: "stage" }, "migrate").missing).toEqual([
+      "SUPERADMIN_EMAIL",
+      "SUPERADMIN_PASSWORD",
+    ]);
     expect(checkEnv(base, "migrate").missing).toEqual([]);
   });
 });
@@ -68,11 +78,15 @@ describe("databaseTargetProblems", () => {
 
   it("accepts the environment's own Atlas database", () => {
     expect(databaseTargetProblems({ ENVIRONMENT: "staging", DATABASE_URL: atlas } as NodeJS.ProcessEnv)).toEqual([]);
+    expect(databaseTargetProblems({ ENVIRONMENT: "stage", DATABASE_URL: atlas } as NodeJS.ProcessEnv)).toEqual([]);
   });
 
   it("refuses production settings pointed at the staging database", () => {
     const problems = databaseTargetProblems({ ENVIRONMENT: "production", DATABASE_URL: atlas } as NodeJS.ProcessEnv);
     expect(problems.join(" ")).toContain("wisestack_production");
+    expect(
+      databaseTargetProblems({ ENVIRONMENT: "prod", DATABASE_URL: atlas } as NodeJS.ProcessEnv).join(" "),
+    ).toContain("wisestack_production");
   });
 
   it("refuses a non-Atlas URL unless DB_MODE says so", () => {
@@ -83,5 +97,6 @@ describe("databaseTargetProblems", () => {
 
   it("checks nothing outside a deployed environment", () => {
     expect(databaseTargetProblems({ DATABASE_URL: "mongodb://localhost/anything" } as NodeJS.ProcessEnv)).toEqual([]);
+    expect(databaseTargetProblems({ ENVIRONMENT: "test", DATABASE_URL: "mongodb://localhost/x" } as NodeJS.ProcessEnv)).toEqual([]);
   });
 });
