@@ -38,7 +38,8 @@ Database
 
 On a server (settings in ~/wisestack/<env>/config/)
   provision <env> [deploy-user]   One-time host setup (run with sudo).
-  check <env>                     Read-only preflight of config, host, network and database.
+  check <env>                     Read-only preflight of config, host, network and database
+                                  (on a laptop: the settings files only; up runs it too).
   release <env> <git-ref>         Build, back up, migrate, start, verify; rolls back on failure.
   rollback <env>                  Start the previous release (asks first; no database changes).
 
@@ -270,6 +271,11 @@ cmd_up() {
   move_old_local_settings
   [ -f "$OPS_DIR/.local/$env/deploy.env" ] || cmd_init "$env"
   load_env "$env"
+  say "Checking $CONFIG_DIR"
+  "$VPS_DIR/check-env.sh" "$env" --settings >/dev/null || {
+    "$VPS_DIR/check-env.sh" "$env" --settings | grep -E 'FAIL|WARN' >&2
+    die "Fix the settings above in $CONFIG_DIR, then rerun deploy/ops up $env (every setting: deploy/vps/env/control.env.example)."
+  }
   build_image "$ref"
   say "Setting up the database"
   run_db_init
@@ -445,7 +451,14 @@ cmd_rollback() {
   "$VPS_DIR/release.sh" "$env" --rollback
 }
 
-cmd_check() { server_only "$1" check; "$VPS_DIR/check-env.sh" "$1"; }
+# cmd_check <env>: the full preflight on a server; on a laptop only the settings files.
+cmd_check() {
+  local env; env="$(env_arg "$1")"
+  case "$(environment_config_dir "$env" "$REPO_DIR")" in
+    "$OPS_DIR/.local/"*) "$VPS_DIR/check-env.sh" "$env" --settings ;;
+    *) "$VPS_DIR/check-env.sh" "$env" ;;
+  esac
+}
 
 cmd_provision() {
   is_environment "$(normalize_environment "$1")" || die "Unknown environment ($ENVIRONMENT_NAMES)."

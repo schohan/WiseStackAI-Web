@@ -35,7 +35,7 @@ Compare web and worker when a job behaves differently from the page that started
 
 **The files** behind them: `deploy/.local/<env>/` on a laptop, `~/wisestack/<env>/config/` on a server. `deploy/ops status <env>` prints the environment's address, database mode, storage mode and replica counts.
 
-**Apply a file change:** on a server, `deploy/vps/release.sh <env> --compose up -d --wait` recreates the containers with the new settings. On a laptop, `deploy/ops up <env>`. `PUBLIC_BETTER_AUTH_URL` (from `SITE_DOMAIN` and `TLS_MODE`) is built into the image, so changing those needs a new release (`deploy/ops release <env> <same-ref>`).
+**Apply a file change:** on a server, `deploy/vps/release.sh <env> --compose up -d --wait` recreates the containers with the new settings. On a laptop, `deploy/ops up <env>`, which first checks the files (`deploy/ops check <env>` alone) and stops naming any setting that doesn't fit the environment's `DB_MODE` or `STORAGE_MODE`. `PUBLIC_BETTER_AUTH_URL` (from `SITE_DOMAIN` and `TLS_MODE`) is built into the image, so changing those needs a new release (`deploy/ops release <env> <same-ref>`).
 
 ## Cloud Run
 

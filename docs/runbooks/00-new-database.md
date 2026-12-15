@@ -109,7 +109,7 @@ The database itself is created on the first write.
 
 ## 4. Write the settings
 
-- **Laptop, with deploy/ops:** `deploy/ops init <env> --db host` (or `--db atlas`, or `--db container`). It writes `deploy/.local/<env>/` with fresh secrets and a superadmin login. Put your URL in `DATABASE_URL` in that folder's `control.env`.
+- **Laptop, with deploy/ops:** `deploy/ops init <env> --db host` (or `--db atlas`, or `--db container`). It writes `deploy/.local/<env>/` with fresh secrets and a superadmin login. Put your URL in `DATABASE_URL` in that folder's `control.env`. `deploy/ops up` runs `init` with the default, `--db container`; to change the mode later, edit `DB_MODE` in `deploy.env` **and** `DATABASE_URL` in `control.env` together (`mongo:27017` for `container`, `host.docker.internal:27017` for `host`). `deploy/ops db init` stops with a clear message when they disagree.
 - **Laptop, `pnpm dev` only:** put `DATABASE_URL` and the settings from [laptop setup](../../SETUP.md) in the root `.env` (dev) or `.env.e2e` (test).
 - **Server:** copy the templates in `deploy/vps/env/` into `~/wisestack/<env>/config/` as the [VPS playbook](../../deploy/vps/README.md#5-write-the-environment-config) describes, and set `DB_MODE` and `DATABASE_URL`.
 
@@ -143,6 +143,7 @@ A count above zero means the migrations ran. Then sign in as the superadmin: `de
 | `DATABASE_URL must name the database wisestack_staging in its path` | The URL's path names another database, or none. Put `/wisestack_<env>` before the `?`. |
 | `DATABASE_URL must be an Atlas mongodb+srv:// URL (DB_MODE=atlas)` | The database isn't on Atlas: set `DB_MODE=host` (or `container`) in `deploy.env`. |
 | `runs inside its Docker stack (DB_MODE=container)` from `initdb` | That database is only reachable from its stack: run `deploy/ops db init <env>`. |
+| `points at the in-stack container 'mongo'` from `initdb`, or `getaddrinfo ENOTFOUND mongo` | `DB_MODE` is `host` (or `atlas`) but `DATABASE_URL` still names the stack's `mongo` container, usually because the settings were written with `--db container` and only `DB_MODE` was changed. Set `DATABASE_URL=mongodb://host.docker.internal:27017/wisestack_<env>`, or set `DB_MODE=container`. |
 | `connect ECONNREFUSED 127.0.0.1:27017` | `mongod` isn't running, or listens elsewhere. |
 | `Authentication failed` | Wrong user or password, `authSource=admin` missing, or an unencoded reserved character in the password. |
 | Containers time out reaching `host.docker.internal:27017` (Linux) | `mongod` doesn't listen on the Docker bridge, or `ufw` blocks it: see [section 2](#let-the-docker-stack-reach-it). |

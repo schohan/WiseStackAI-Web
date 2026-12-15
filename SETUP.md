@@ -51,7 +51,7 @@ deploy/ops up staging       # http://staging.localhost:8082
 deploy/ops up production    # http://production.localhost:8083
 ```
 
-The first `up` of an environment runs `deploy/ops init <env>`, which writes its settings to `deploy/.local/<env>/` (git-ignored): `deploy.env`, `control.env` and `bootstrap.env`, which holds the superadmin login. They follow the same templates as a server's (`deploy/vps/env/`), so a laptop copy of staging fails the same way staging would.
+The first `up` of an environment runs `deploy/ops init <env>`, which writes its settings to `deploy/.local/<env>/` (git-ignored): `deploy.env`, `control.env` and `bootstrap.env`, which holds the superadmin login. They follow the same templates as a server's (`deploy/vps/env/`), so a laptop copy of staging fails the same way staging would. Before it builds, `up` checks those files against each other (`DB_MODE` and `DATABASE_URL`, `STORAGE_MODE` and the S3 settings) and stops with a list of what to fix; `deploy/ops check <env>` runs the same check alone. When you edit `control.env`, keep the storage block `init` wrote (`FILE_STORAGE_PROVIDER=s3`, bucket, endpoint `http://storage:8333`, keys): web and worker run in separate containers and refuse `local`, and the in-stack storage takes its login from the keys.
 
 | | dev, test | staging, production |
 | --- | --- | --- |

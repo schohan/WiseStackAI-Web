@@ -2,6 +2,8 @@
 # Read-only preflight for one environment on this host. Run it before the first release and
 # whenever something changed; release.sh runs it too.
 #   check-env.sh <dev|test|staging|production>        (usually: deploy/ops check <env>)
+#   check-env.sh <env> --settings   only the config files and settings: no host, network or
+#                                   database probes (deploy/ops up and check run this on a laptop)
 # Checks the config files, host resources, required software, ports 80/443, outbound network,
 # the site name, object storage settings, and the database (connect, database name, write
 # access). Changes nothing. The image checks its own settings again at startup (check-env).
@@ -12,7 +14,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=environment.sh
 . "$SCRIPT_DIR/environment.sh"
 ENVIRONMENT="$(normalize_environment "${1:-}")"
-is_environment "$ENVIRONMENT" || { echo "Usage: $0 <env>   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
+is_environment "$ENVIRONMENT" || { echo "Usage: $0 <env> [--settings]   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
+SETTINGS_ONLY=0
+[ "${2:-}" != --settings ] || SETTINGS_ONLY=1
 # shellcheck source=env.sh
 . "$SCRIPT_DIR/env.sh"
 
@@ -48,7 +52,7 @@ for file in deploy.env control.env bootstrap.env; do
     pass "$file present, mode 600"
   fi
 done
-[ -n "${REPO_URL:-}" ] && pass "REPO_URL set" || fail "Set REPO_URL in deploy.env"
+if [ "$ON_LAPTOP" = 0 ]; then [ -n "${REPO_URL:-}" ] && pass "REPO_URL set" || fail "Set REPO_URL in deploy.env"; fi
 
 missing=""
 for key in DATABASE_URL BETTER_AUTH_SECRET PROVIDER_CREDENTIALS_KEY FILE_STORAGE_S3_BUCKET; do
@@ -74,7 +78,9 @@ missing=""
 for key in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
   [ -n "$(env_value control.env "$key")" ] || missing="$missing $key"
 done
-[ -z "$missing" ] && pass "control.env has storage credentials" || warn "control.env has no$missing; fine only with an IAM role on the host"
+if [ -z "$missing" ]; then pass "control.env has storage credentials"
+elif [ "$STORAGE_MODE" = container ]; then fail "control.env has no$missing; the in-stack storage uses them as its login (any values: openssl rand -hex 20)"
+else warn "control.env has no$missing; fine only with an IAM role on the host"; fi
 S3_ENDPOINT="$(env_value control.env FILE_STORAGE_S3_ENDPOINT)"
 if [ "$STORAGE_MODE" = container ]; then
   [ "$S3_ENDPOINT" = "http://storage:8333" ] && pass "storage runs in the stack (http://storage:8333)" \
@@ -102,12 +108,21 @@ if [ -n "$CP_URL" ]; then
       if [ "${host%%:*}" = mongo ]; then pass "DATABASE_URL points at the local mongo container"
       else warn "DATABASE_URL host is $host; with DB_MODE=container it is normally mongo:27017"; fi ;;
     host)
-      if [ "${host%%:*}" = host.docker.internal ]; then pass "DATABASE_URL points at this host's mongod"
+      h="${host##*@}"; h="${h%%:*}"
+      if [ "$h" = host.docker.internal ]; then pass "DATABASE_URL points at this host's mongod"
+      elif [ "$h" = localhost ] || [ "$h" = 127.0.0.1 ]; then fail "DATABASE_URL host is $h, which inside a container is the container itself: use host.docker.internal:27017 (scripts/initdb maps it back to 127.0.0.1)"
+      elif [ "$h" = mongo ]; then fail "DATABASE_URL points at the in-stack mongo container, but DB_MODE=host: use host.docker.internal:27017, or set DB_MODE=container"
       else warn "DATABASE_URL host is $host; with DB_MODE=host it is normally host.docker.internal:27017"; fi ;;
   esac
 fi
 if [ "$ENVIRONMENT" = production ] && [ "$DB_MODE" != atlas ]; then warn "production with DB_MODE=$DB_MODE: no managed backups or failover"; fi
 if [ "$ENVIRONMENT" = production ] && [ "$TLS_MODE" != acme ]; then warn "production with TLS_MODE=$TLS_MODE"; fi
+
+if [ "$SETTINGS_ONLY" = 1 ]; then
+  printf '\n%s failure(s), %s warning(s) in the settings.\n' "$FAILS" "$WARNS"
+  [ "$FAILS" -eq 0 ]
+  exit
+fi
 
 # ---------------------------------------------------------------------------
 section "Host"
