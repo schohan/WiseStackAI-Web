@@ -184,24 +184,34 @@ cmd_init() {
   ( umask 077; mkdir -p "$dir"
     cat > "$dir/deploy.env" <<EOF
 # deploy/ops $env stack on this laptop. Change it, then rerun deploy/ops up $env.
-# Reference: deploy/vps/env/deploy.env.example
+# Every setting, with its values: deploy/vps/env/deploy.env.example
 SITE_DOMAIN=$domain
+# local: plain HTTP on HTTP_PORT (laptops). Servers use acme, internal or off.
 TLS_MODE=local
 HTTP_PORT=$((8080 + slot))
 HTTPS_PORT=$((8443 + slot))
-# container: MongoDB inside the stack. host: mongod on this machine. atlas: MongoDB Atlas.
+# Where MongoDB runs. container: inside this stack. host: mongod on this machine. atlas: MongoDB Atlas.
+# DATABASE_URL in control.env must match.
 DB_MODE=$db
+# Where uploads go. container: SeaweedFS inside this stack. external: an S3-compatible service.
 STORAGE_MODE=container
+# Copies of each role, 1 or more; deploy/ops scale $env web=N worker=N changes them.
 WEB_REPLICAS=1
 WORKER_REPLICAS=1
+# Back up before migrating on release: 1 yes, 0 no (releases are for servers).
 BACKUP_BEFORE_RELEASE=0
 EOF
     cat > "$dir/control.env" <<EOF
-# The app's settings for $env on this laptop. Reference: deploy/vps/env/control.env.example
+# The app's settings for $env on this laptop. Every setting, with its values and defaults:
+# deploy/vps/env/control.env.example. Comments only on their own lines: text after a value is part of it.
 # Database setup: docs/runbooks/00-new-database.md. Containers reach this machine as host.docker.internal.
+# The database name in the path must be wisestack_$env.
 DATABASE_URL=$url
+# Secrets made for this laptop. Changing BETTER_AUTH_SECRET signs everyone out; changing
+# PROVIDER_CREDENTIALS_KEY loses saved provider keys.
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 PROVIDER_CREDENTIALS_KEY=$(openssl rand -base64 32)
+# Uploads. s3: any S3-compatible store, here SeaweedFS in the stack. local: bare pnpm dev only.
 FILE_STORAGE_PROVIDER=s3
 FILE_STORAGE_S3_BUCKET=uploads
 FILE_STORAGE_S3_ENDPOINT=http://storage:8333
@@ -210,9 +220,12 @@ AWS_ACCESS_KEY_ID=local$(openssl rand -hex 4)
 AWS_SECRET_ACCESS_KEY=$(openssl rand -hex 20)
 # mock: sample output, no provider calls. live: real models (add OPENROUTER_API_KEY or provider connections).
 INFERENCE_MODE=$inference
+# Simulated purchases. true or 1: on. false or 0: off. Unset: off in a container.
 $mock_payments
 EOF
     cat > "$dir/bootstrap.env" <<EOF
+# First superadmin, created when the database is set up. To change the password later: edit it here,
+# then deploy/ops reset-password $env. Reference: deploy/vps/env/bootstrap.env.example
 SUPERADMIN_EMAIL=admin@$env.wisestack.test
 SUPERADMIN_NAME=Superadmin ($env)
 SUPERADMIN_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)
