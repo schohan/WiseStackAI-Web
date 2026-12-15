@@ -1,6 +1,10 @@
 ---
 import Layout from "../layouts/Layout.astro";
 
+// Rendered on demand: a prerendered 404 makes the server fetch /404.html from the request's
+// public origin, which a container often cannot resolve (e.g. test.localhost).
+export const prerender = false;
+
 Astro.response.status = 404;
 ---
 <Layout title="Page not found — WiseStackAI">
