@@ -58,6 +58,10 @@ Change
   backup <env>                    Database dump and bucket copy into the env's backup folder.
   restore <env> <backup-folder>   Stop the app, replace the database and bucket with a backup,
                                   start it again (asks first).
+  tenant <env> <org-id> [--delete]
+                                  Count one organization's records in the database; --delete
+                                  removes them for good (org must be suspended; asks first).
+                                  Uploads and Stripe are separate: docs/playbooks/07-suspend-or-delete-a-tenant.md
 
 Managed platforms
   image build <tag> [public-url]  Build the image (public-url: the site's address, for sign-in).
@@ -391,6 +395,24 @@ cmd_restore() {
   [ "$status" -eq 0 ] || die "Restore failed (exit $status); the app was started again on the data as it is now."
 }
 
+cmd_tenant() {
+  local env="$1" org="${2:-}" mode="${3:-}"
+  [[ "$org" =~ ^[0-9a-f]{24}$ ]] || die "Usage: deploy/ops tenant <env> <org-id> [--delete] (the 24-character id from Platform Ops > Tenants)"
+  [ -z "$mode" ] || [ "$mode" = --delete ] || die "tenant takes only --delete after the org id."
+  load_env "$env"
+  local url delete=""; url="$(env_value control.env DATABASE_URL)"
+  read -r -a net <<<"$(stack_net_args)"
+  if [ "$mode" = --delete ]; then
+    say "Back up first (deploy/ops backup $ENVIRONMENT): only a restore brings deleted data back."
+    confirm "Delete organization $org and all its records from $ENVIRONMENT for good?"
+    delete=yes
+  fi
+  # The URL travels as an environment variable, so it never appears on a command line.
+  URI="$url" ORG_ID="$org" DELETE="$delete" docker run --rm -e URI -e ORG_ID -e DELETE ${net[@]+"${net[@]}"} \
+    -v "$REPO_DIR/scripts/tenant-data.js:/tenant-data.js:ro" --entrypoint sh mongo:7 \
+    -c 'exec mongosh --quiet "$URI" /tenant-data.js'
+}
+
 cmd_release() {
   local env="$1" ref="${2:-}"
   server_only "$env" release
@@ -440,7 +462,7 @@ case "$command" in
   help|-h|--help) usage ;;
   image) cmd_image "$@" ;;
   db) cmd_db "$@" ;;
-  init|up|down|status|logs|scale|migrate|maintenance|reset-password|shell|smoke|backup|restore|release|rollback|check|provision)
+  init|up|down|status|logs|scale|migrate|maintenance|reset-password|shell|smoke|backup|restore|tenant|release|rollback|check|provision)
     [ $# -gt 0 ] || die "deploy/ops $command needs an environment ($ENVIRONMENT_NAMES)."
     "cmd_${command//-/_}" "$@" ;;
   *) usage >&2; die "Unknown command '$command'." ;;

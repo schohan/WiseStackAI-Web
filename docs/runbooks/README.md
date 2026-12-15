@@ -42,4 +42,5 @@ Recorded where they bite, collected here:
 
 - Architecture and the stuck-job triage chart: `docs/02-architecture/04-infrastructure.md`
 - Laptop setup: `SETUP.md`. Deployment: `deploy/README.md`
+- Superadmin playbooks (set up, operate, support): `docs/playbooks/README.md`
 - Per-feature operations notes: `docs/features/*/ops.md`

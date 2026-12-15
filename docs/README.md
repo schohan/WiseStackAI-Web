@@ -4,6 +4,7 @@
 
 - [System summary](00-llm-context/system-summary.md): what the product does, how it runs, the data model and the hard rules. Then [coding standards](00-llm-context/coding-standards.md).
 - [PRD v3](00-product/product-requirements-document-v3.md): the current requirements.
+- [Superadmin playbooks](playbooks/README.md): install and operate the app, task by task: environments, settings, tracing, logs, mock or live, backups, tenants, invoices.
 - [Runbooks](runbooks/README.md): one page per operational workflow, with its code path, how to test it and how to debug it.
 
 ## Docs map
@@ -17,6 +18,7 @@
 | [02-architecture/](02-architecture/) | [Diagrams](02-architecture/arch-diagram.md), [containers](02-architecture/02-containers.md), [operations](02-architecture/04-infrastructure.md), [job lifecycle](02-architecture/05-eval-pipeline.md), [external agent access](02-architecture/06-external-agent-access.md), [benchmark scoring](02-architecture/07-benchmark-scoring.md), [datasets and criteria](02-architecture/08-datasets-and-criteria.md), [code navigation](02-architecture/code-navigation.md) |
 | [features/](features/README.md) | One page per product feature (`lib/features/`) |
 | [03-modules/](03-modules/) | One page per platform module (`lib/modules/`), plus the generated [permission and flag inventory](03-modules/rbac/permission-and-flag-inventory.md) |
+| [playbooks/](playbooks/README.md) | Superadmin tasks: set up and operate an environment |
 | [runbooks/](runbooks/README.md) | Operational workflows, numbered |
 | [plans/](plans/) | Current plan, lessons learned |
 | [archive/](archive/) | Old requirements, prompts, research and design notes. Not maintained; do not edit |

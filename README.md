@@ -10,6 +10,7 @@ Browse the Model Registry, create a Project, then start a prompt-based Quick Com
 - [Where code lives](#where-code-lives)
 - [Environments and databases](#environments-and-databases)
 - [Deploy](#deploy)
+- [Operate it: superadmin playbooks](docs/playbooks/README.md)
 - [Documentation](#documentation)
 - [Documentation map](docs/README.md)
 
@@ -65,6 +66,7 @@ Neither staging nor production exists yet. The deployment playbooks bring up a n
 - [Existing LAN server](deploy/vps/README.md#existing-lan-server) covers staging on your own network, with a local MongoDB and LAN HTTPS.
 - [Run without containers](deploy/README.md#run-without-containers) lists the settings and the manual Node steps.
 - Before a production cutover, run the [staging acceptance checklist](docs/release/staging-acceptance.md), and keep the [runbooks](docs/runbooks/README.md) at hand.
+- [Superadmin playbooks](docs/playbooks/README.md) are step-by-step tasks for installing and running it: [set up an environment](docs/playbooks/01-set-up-an-environment.md), [read a running environment's settings](docs/playbooks/02-read-settings.md), [trace a user request](docs/playbooks/03-trace-a-request.md), [configure logs](docs/playbooks/04-logs.md), [switch between mock and live](docs/playbooks/05-mock-or-live.md), [back up and restore](docs/playbooks/06-backups-and-restore.md), [suspend or delete a tenant](docs/playbooks/07-suspend-or-delete-a-tenant.md) and [invoice a customer](docs/playbooks/08-invoices.md).
 
 ## Documentation
 
@@ -87,6 +89,7 @@ Neither staging nor production exists yet. The deployment playbooks bring up a n
 
 **Operations and release**
 
+- [Superadmin playbooks](docs/playbooks/README.md): set up, operate and support an environment, task by task.
 - [Production readiness](docs/production-readiness.md) records release gates and verification results.
 - [Local development and operations](docs/02-architecture/04-infrastructure.md) covers running the services and stuck-job triage.
 - Deployment docs are listed under [Deploy](#deploy).

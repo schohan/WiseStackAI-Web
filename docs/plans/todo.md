@@ -1,3 +1,36 @@
+# Superadmin playbooks (2026-12-15)
+
+Status: done 2026-12-15, not committed. Commands in 02, 03, 04, 06 and 07 were run against the laptop
+dev/test/staging stacks: settings listing with secrets hidden, `check-env`, request id and job id log search,
+`ops backup` and `ops restore` (a change made after the backup was gone after restore), and `ops tenant`
+(count, refused while active, deleted once suspended, bad id refused). Doc-path test and link and anchor checks
+pass. Not run: Cloud Run / Fargate steps, Splunk, Stripe Dashboard steps (no accounts here).
+
+`docs/playbooks/`: task-by-task instructions for the people who install and run WiseStackAI. They link to
+runbooks and deploy docs for detail instead of repeating them, and say plainly where something is not built.
+
+- [x] README index, linked from the root README, docs/README.md and the runbooks index
+- [x] 01 Set up an environment: laptop, shared dev server, prod-like staging/test, production (VPS or Cloud Run/Fargate)
+- [x] 02 Read a running environment's settings
+- [x] 03 Trace a user request (x-request-id, logs, job queue, audit log)
+- [x] 04 Logs: stdout, rotating files, Splunk HEC, shippers
+- [x] 05 Mock or live: inference, payments, email, storage
+- [x] 06 Backups and restore
+- [x] 07 Suspend a tenant; delete its data: new `deploy/ops tenant <env> <org-id> [--delete]` running
+      `scripts/tenant-data.js` (database only; uploads and Stripe by hand). Runbook 12 and deploy/README updated.
+- [x] 08 Invoices (Stripe Dashboard; the app makes none)
+
+Gaps found (not fixed here):
+- No org deletion in the app: `ops tenant` covers the database; uploads, Stripe customer and an audit entry
+  that outlives the org are manual.
+- No invoice generation in the app. Dashboard invoices don't add credits: the `invoice.paid` credit path
+  only fires for `billing_reason: "one_time"`, which Stripe doesn't send for Dashboard invoices.
+- No access log: a request that logs nothing leaves no line with its request id. Jobs don't store the
+  request id that queued them. Some API routes use console.error without the request id.
+- OpenTelemetry starts in production with a console exporter only; spans go nowhere useful.
+- LOG_SINK=file fails in the image (/app not writable by node), and Platform Ops > Logs sees one replica's file.
+- No redacted "show settings" command (playbook 02 gives a sed filter instead).
+
 # Environments: one naming scheme, laptop stacks for any env, guarded database setup (2026-12-15)
 
 Status: done 2026-12-15, not committed. dev, test and staging ran side by side and passed `ops smoke`; staging used a mongod outside Docker, set up by `ops db init` (scripts/initdb, no Docker). The guard refused a production config aimed at wisestack_staging, via ops and via `pnpm db:migrate`. Unit tests, astro check, link check pass. Not run: shellcheck (not installed here; CI runs it). Old `wisestack-local_*` volumes left in place.

@@ -2,7 +2,7 @@
 
 ## What and when
 
-A superadmin suspends an org (for non-payment or abuse) or reactivates it. Suspension cuts the org off at once: its members, API keys and agents can't use it, and its scheduled drift scans stop. Data is kept. There is no org deletion yet (see Gaps). Superadmin only.
+A superadmin suspends an org (for non-payment or abuse) or reactivates it. Suspension cuts the org off at once: its members, API keys and agents can't use it, and its scheduled drift scans stop. Data is kept. There is no org deletion in the app yet (see Gaps). Superadmin only.
 
 ## What suspension blocks
 
@@ -60,7 +60,7 @@ None.
 
 ## Gaps
 
-- **No org deletion.** No route, service method or script deletes an org or its data. To retire an org, suspend it.
+- **No org deletion in the app.** No route or service method deletes an org. `deploy/ops tenant <env> <org-id> [--delete]` ([scripts/tenant-data.js](../../scripts/tenant-data.js)) counts or deletes a suspended org's database records; uploads and the Stripe customer are removed by hand. Steps: [playbook 07](../playbooks/07-suspend-or-delete-a-tenant.md).
 
 ## Undo
 
