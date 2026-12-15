@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepare an Ubuntu 22.04/24.04 or Debian 12 host for one WiseStackAI environment.
-# Run once as root:  sudo [FIREWALL=0] bash provision.sh staging|stage|production|prod [deploy-user]
+# Run once as root:  sudo [FIREWALL=0] bash provision.sh <env> [deploy-user]   (env: dev, test, staging or production)
 # Safe to rerun. Installs Docker Engine + Compose plugin from Docker's apt repo when Docker
 # is missing, adds swap for the image build, creates the deploy user and the restricted
 # folder /home/<deploy-user>/wisestack (config, releases and backups; see env.sh).
@@ -10,11 +10,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=normalize-environment.sh
-. "$SCRIPT_DIR/normalize-environment.sh"
+# shellcheck source=environment.sh
+. "$SCRIPT_DIR/environment.sh"
 ENVIRONMENT="$(normalize_environment "${1:-}")"
 DEPLOY_USER="${2:-wisestack}"
-case "$ENVIRONMENT" in staging|production) ;; *) echo "Usage: $0 staging|stage|production|prod [deploy-user]" >&2; exit 1 ;; esac
+is_environment "$ENVIRONMENT" || { echo "Usage: $0 <env> [deploy-user]   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "Run as root." >&2; exit 1; }
 . /etc/os-release
 case "$ID" in ubuntu|debian) ;; *) echo "Unsupported OS: $ID (use Ubuntu or Debian)." >&2; exit 1 ;; esac

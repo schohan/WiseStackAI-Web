@@ -4,6 +4,7 @@ One page per workflow, for engineers who operate and debug the app. Each page ha
 
 | # | Workflow | Who starts it | Entry point |
 | --- | --- | --- | --- |
+| [00](00-new-database.md) | Create an environment's database (any env, with or without Docker) | Engineer, sysadmin | `deploy/ops db init <env>`, `pnpm initdb <env>` |
 | [01](01-local-setup-and-first-boot.md) | Local setup and first boot | Engineer | `pnpm initdb`, `pnpm dev:full` |
 | [02](02-platform-setup.md) | Providers, default models, feature flags | Superadmin | `/app/admin/providers`, `/app/admin/platform-models` |
 | [03](03-org-onboarding.md) | Org onboarding | New user or superadmin | `/app/onboarding`, `/app/admin/tenants` |
@@ -40,5 +41,5 @@ Recorded where they bite, collected here:
 ## Other docs
 
 - Architecture and the stuck-job triage chart: `docs/02-architecture/04-infrastructure.md`
-- Deployment: `deploy/README.md`
+- Laptop setup: `SETUP.md`. Deployment: `deploy/README.md`
 - Per-feature operations notes: `docs/features/*/ops.md`

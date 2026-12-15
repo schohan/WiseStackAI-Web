@@ -80,7 +80,7 @@
 	let requestFromUrl = $state(false);
 
 	const levels = ["trace", "debug", "info", "warn", "error", "fatal"];
-	const services = ["control-plane"];
+	const services = ["wisestack"];
 	const columns: { key: SortKey; label: string }[] = [
 		{ key: "time", label: "Time" },
 		{ key: "level", label: "Level" },

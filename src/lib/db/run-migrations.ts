@@ -6,9 +6,11 @@
 import "../load-env.js";
 import { MongoClient } from "mongodb";
 import { getDatabaseConfig } from "../db-config.js";
+import { assertDatabaseTarget } from "./database-target.js";
 import { runMigrations } from "./migration-runner.js";
 import { ALL_MIGRATIONS } from "./migrations/index.js";
 async function main(): Promise<void> {
+  assertDatabaseTarget(process.env, "run-migrations");
   const config = getDatabaseConfig();
   const dbName = config.database ?? "wisestackai";
 

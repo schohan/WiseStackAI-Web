@@ -2,11 +2,11 @@
 
 ## What and when
 
-An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB on a laptop, or initializes a new environment's database. No app permission is needed; superadmin access comes from the seed.
+An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB on a laptop, or initializes a new environment's database. No app permission is needed; superadmin access comes from the seed. [Laptop setup](../../SETUP.md) has the step-by-step version; [create an environment's database](00-new-database.md) covers every place MongoDB can run.
 
 ## Code path
 
-1. `scripts/initdb` loads the control plane's env file for the target from the repository root (`dev` → `.env`, `e2e` → `.env.e2e`, `staging` → `.env.staging`, `prod` → `.env.production`), then runs migrations and seeds. Both are idempotent and record what already ran.
+1. `scripts/initdb <env>` (or `deploy/ops db init <env>`) loads the environment's settings: its settings folder (`deploy/.local/<env>/` or `~/wisestack/<env>/config/`) unless that database is inside Docker, else the root file (`dev` → `.env`, `test` → `.env.e2e`, `staging` → `.env.staging`, `production` → `.env.production`). It sets `ENVIRONMENT`, then runs migrations and seeds. Both are idempotent and record what already ran; for staging and production, `src/lib/db/database-target.ts` first checks the database is `wisestack_<env>`.
 2. `src/lib/db/run-migrations.ts` applies `src/lib/db/migrations/` (schema and indexes).
 3. `src/lib/db/run-seeds.ts` applies `src/lib/db/seeds/` in order: roles and permissions (`001-rbac.ts`), the superadmin (`002-superadmin.ts`), system config, billing tiers, scenarios, provider presets and feature flags.
 4. Start the web app and a worker (see Settings). One codebase runs both: `ROLE=web`, `ROLE=worker` or `ROLE=all` (`src/runtime/main.ts`).
@@ -37,7 +37,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 ## Test it
 
 - Unit: `pnpm test:run`.
-- E2E: copy `.env.e2e.example` to `.env.e2e` (git-ignored) and fill it in, then `pnpm initdb:e2e`, then `pnpm dev:e2e` (web and worker load `.env.e2e`), then `pnpm test:e2e smoke.spec.ts`.
+- E2E: copy `.env.e2e.example` to `.env.e2e` (git-ignored) and fill it in, then `pnpm initdb test`, then `pnpm dev:e2e` (web and worker load `.env.e2e`), then `pnpm test:e2e smoke.spec.ts`.
 - Manual: open `http://localhost:4321`, sign in as the superadmin, run a Quick Compare, and check that `/app/admin/ops` shows no jobs waiting under Workers.
 
 ## Debug it

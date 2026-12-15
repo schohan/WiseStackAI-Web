@@ -1,32 +1,49 @@
 #!/usr/bin/env bash
 # deploy/ops: one tool to run WiseStackAI, for the developer and the sysadmin alike.
-# Every command takes an environment: `local` (this laptop) or `staging` / `production`
-# (short forms `stage` / `prod` work too; run on that environment's host, as the deploy user).
+# Every command takes an environment: dev, test, staging or production (aliases local, e2e, stage,
+# prod). On a laptop each one runs side by side from this checkout (settings in deploy/.local/<env>/);
+# on a server, run it as the deploy user (settings in ~/wisestack/<env>/config/).
 # `deploy/ops help` lists the commands.
 set -euo pipefail
 
 OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$OPS_DIR/.." && pwd)"
 VPS_DIR="$OPS_DIR/vps"
-# shellcheck source=vps/normalize-environment.sh
-. "$VPS_DIR/normalize-environment.sh"
+# shellcheck source=vps/environment.sh
+. "$VPS_DIR/environment.sh"
 
 usage() {
   cat <<'EOF'
-Usage: deploy/ops <command> <env> [args]      env: local | staging|stage | production|prod
+Usage: deploy/ops <command> <env> [args]
+  env: dev (local) | test (e2e) | staging (stage) | production (prod)
 
-Run and stop
-  up local                        Build the image from this checkout, then run the whole stack
-                                  (gateway, web, worker, scheduler, MongoDB, SeaweedFS) at
-                                  http://localhost:8080. First run creates deploy/.local/.
-  down local [--volumes]          Stop the local stack. --volumes also deletes its data.
-  provision <env> [deploy-user]   One-time host setup on a VPS (run with sudo).
+On a laptop (any env, side by side; settings in deploy/.local/<env>/)
+  init <env> [--db container|host|atlas] [--live]
+                                  Write the env's settings with fresh secrets. --db picks where
+                                  MongoDB runs (default container: inside the stack); --live calls
+                                  real providers (default mock).
+  up <env> [--ref <git-ref>]      Build the image from this checkout (or from a commit), set up the
+                                  database and run the stack. Runs init first if needed.
+                                    dev         http://localhost:8080
+                                    test        http://test.localhost:8081
+                                    staging     http://staging.localhost:8082
+                                    production  http://production.localhost:8083
+  down <env> [--volumes]          Stop the env's stack. --volumes also deletes its data.
+
+Database
+  db init <env>                   Create or update the env's database: migrations, seeds and the
+                                  first superadmin. Inside the stack (DB_MODE=container) it runs in
+                                  a container; otherwise on this machine with Node, no Docker.
+                                  Staging and production must use a database named wisestack_<env>.
+
+On a server (settings in ~/wisestack/<env>/config/)
+  provision <env> [deploy-user]   One-time host setup (run with sudo).
   check <env>                     Read-only preflight of config, host, network and database.
   release <env> <git-ref>         Build, back up, migrate, start, verify; rolls back on failure.
   rollback <env>                  Start the previous release (asks first; no database changes).
 
 Look
-  status <env>                    Releases, containers, replica counts and health.
+  status <env>                    Containers, replica counts and health.
   logs <env> [web|worker|scheduler|gateway] [--since 10m]
                                   Logs (JSON on stdout) of one role, or all; follows on a terminal.
   shell <env> [mongo]             A shell in a web container, or mongosh on the env's database.
@@ -35,7 +52,7 @@ Look
 
 Change
   scale <env> web=N worker=N      Set replica counts (kept in deploy.env) and apply them.
-  migrate <env>                   Run migrations and seeds now (release does this itself).
+  migrate <env>                   Run migrations and seeds in the stack now (up and release do this).
   maintenance <env>               Run one maintenance pass now (the scheduler runs it every 5 min).
   reset-password <env>            Set the superadmin's password to SUPERADMIN_PASSWORD in bootstrap.env.
   backup <env>                    Database dump and bucket copy into the env's backup folder.
@@ -62,11 +79,12 @@ confirm() { # confirm <question>: yes/no on a terminal; OPS_YES=1 answers yes.
 # load_env <env>: settings for that environment (deploy/vps/env.sh), plus IMAGE and COMPOSE_FILE.
 load_env() {
   ENVIRONMENT="$(normalize_environment "$1")"
-  case "$ENVIRONMENT" in local|staging|production) ;; *) die "Unknown environment '$1' (local, staging|stage or production|prod)." ;; esac
+  is_environment "$ENVIRONMENT" || die "Unknown environment '$1' ($ENVIRONMENT_NAMES)."
+  move_old_local_settings
   # shellcheck source=vps/env.sh
   . "$VPS_DIR/env.sh"
-  if [ "$ENVIRONMENT" = local ]; then
-    IMAGE="wisestack:local"
+  if [ "$ON_LAPTOP" = 1 ]; then
+    IMAGE="wisestack:$ENVIRONMENT"
     COMPOSE_FILE="$OPS_DIR/compose.yaml"
   else
     local current
@@ -92,28 +110,92 @@ set_deploy_value() {
   fi
 }
 
-# ---- local ----------------------------------------------------------------
+# ---- laptop ----------------------------------------------------------------
 
-# init_local: deploy/.local/ with fresh secrets, once. Test values for this laptop only.
-init_local() {
+# Before 2026-12-15 the one laptop stack ("local") kept its files in deploy/.local/ itself.
+move_old_local_settings() {
   local dir="$OPS_DIR/.local"
-  [ -f "$dir/deploy.env" ] && return 0
-  say "Creating $dir (local settings and fresh secrets; git-ignored)"
+  if [ ! -f "$dir/deploy.env" ] || [ -e "$dir/dev" ]; then return 0; fi
+  say "Moving the old local settings in $dir to $dir/dev (the local stack is now 'dev')"
+  mkdir -p "$dir/dev"
+  local f
+  for f in deploy.env control.env bootstrap.env backups; do
+    if [ -e "$dir/$f" ]; then mv "$dir/$f" "$dir/dev/"; fi
+  done
+  say "Its old containers and volumes are named wisestack-local. Remove them with:"
+  say "  docker compose -p wisestack-local down --volumes"
+}
+
+# laptop_only <env> <command>: refuse on a server, where the env's settings live in ~/wisestack.
+laptop_only() {
+  local config
+  config="$(environment_config_dir "$1" "$REPO_DIR")"
+  case "$config" in
+    "$OPS_DIR/.local/"*) ;;
+    *) die "$2 is for a laptop; this host keeps $1 in $config. Use deploy/ops release $1 <git-ref>." ;;
+  esac
+}
+
+# env_arg <name>: the canonical environment name, or stop.
+env_arg() {
+  local env
+  env="$(normalize_environment "$1")"
+  is_environment "$env" || die "Unknown environment '$1' ($ENVIRONMENT_NAMES)."
+  printf '%s\n' "$env"
+}
+
+# env_slot <env>: 0..3, so each environment gets its own ports.
+env_slot() { case "$1" in dev) echo 0 ;; test) echo 1 ;; staging) echo 2 ;; production) echo 3 ;; esac; }
+
+# cmd_init <env> [--db container|host|atlas] [--live]: deploy/.local/<env>/ with fresh secrets.
+cmd_init() {
+  local env
+  env="$(env_arg "$1")"; shift
+  laptop_only "$env" init
+  move_old_local_settings
+  local db=container inference=mock
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --db) db="${2:-}"; shift; [ $# -eq 0 ] || shift ;;
+      --live) inference=live; shift ;;
+      *) die "Unknown option '$1' (--db container|host|atlas, --live)." ;;
+    esac
+  done
+  case "$db" in container|host|atlas) ;; *) die "--db takes container, host or atlas." ;; esac
+  local dir="$OPS_DIR/.local/$env"
+  [ ! -f "$dir/deploy.env" ] || die "$dir already exists. Edit its files, or delete the folder to start over."
+
+  local slot domain url mock_payments=""
+  slot="$(env_slot "$env")"
+  if [ "$env" = dev ]; then domain=localhost; else domain="$env.localhost"; fi
+  case "$db" in
+    container) url="mongodb://mongo:27017/wisestack_$env" ;;
+    host) url="mongodb://host.docker.internal:27017/wisestack_$env" ;;
+    atlas) url="mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/wisestack_$env?retryWrites=true&w=majority" ;;
+  esac
+  # dev and test may simulate payments; staging and production behave as they would on a server.
+  case "$env" in dev|test) mock_payments="BILLING_MOCK_PAYMENTS=true" ;; esac
+
+  say "Creating $dir (settings and fresh secrets for this laptop; git-ignored)"
   ( umask 077; mkdir -p "$dir"
-    cat > "$dir/deploy.env" <<'EOF'
-# deploy/ops local stack. Change and rerun `deploy/ops up local`.
-SITE_DOMAIN=localhost
+    cat > "$dir/deploy.env" <<EOF
+# deploy/ops $env stack on this laptop. Change it, then rerun deploy/ops up $env.
+# Reference: deploy/vps/env/deploy.env.example
+SITE_DOMAIN=$domain
 TLS_MODE=local
-HTTP_PORT=8080
-HTTPS_PORT=8443
-DB_MODE=container
+HTTP_PORT=$((8080 + slot))
+HTTPS_PORT=$((8443 + slot))
+# container: MongoDB inside the stack. host: mongod on this machine. atlas: MongoDB Atlas.
+DB_MODE=$db
 STORAGE_MODE=container
 WEB_REPLICAS=1
 WORKER_REPLICAS=1
 BACKUP_BEFORE_RELEASE=0
 EOF
     cat > "$dir/control.env" <<EOF
-DATABASE_URL=mongodb://mongo:27017/wisestack_local
+# The app's settings for $env on this laptop. Reference: deploy/vps/env/control.env.example
+# Database setup: docs/runbooks/00-new-database.md. Containers reach this machine as host.docker.internal.
+DATABASE_URL=$url
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 PROVIDER_CREDENTIALS_KEY=$(openssl rand -base64 32)
 FILE_STORAGE_PROVIDER=s3
@@ -122,53 +204,115 @@ FILE_STORAGE_S3_ENDPOINT=http://storage:8333
 AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=local$(openssl rand -hex 4)
 AWS_SECRET_ACCESS_KEY=$(openssl rand -hex 20)
-# mock: sample output, no provider calls. Set live (and provider keys) to call real models.
-INFERENCE_MODE=mock
+# mock: sample output, no provider calls. live: real models (add OPENROUTER_API_KEY or provider connections).
+INFERENCE_MODE=$inference
+$mock_payments
 EOF
     cat > "$dir/bootstrap.env" <<EOF
-SUPERADMIN_EMAIL=admin@wisestack.test
-SUPERADMIN_NAME=Local Admin
+SUPERADMIN_EMAIL=admin@$env.wisestack.test
+SUPERADMIN_NAME=Superadmin ($env)
 SUPERADMIN_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)
 EOF
   )
   say "Superadmin login is in $dir/bootstrap.env"
+  case "$db" in
+    host) say "DB_MODE=host: start mongod on this machine first (docs/runbooks/00-new-database.md). If it requires a login, put the user and password in DATABASE_URL." ;;
+    atlas) say "DB_MODE=atlas: put your Atlas connection string in $dir/control.env (DATABASE_URL), keeping the database name wisestack_$env." ;;
+  esac
+  say "Next: deploy/ops up $env"
+}
+
+# build_image [git-ref]: the env's image from this checkout, or from a commit exported to a temp folder.
+build_image() {
+  local ref="${1:-}" context="$REPO_DIR" tmp="" status=0
+  if [ -n "$ref" ]; then
+    git -C "$REPO_DIR" rev-parse --verify --quiet "$ref^{commit}" >/dev/null || die "Unknown git ref '$ref'."
+    tmp="$(mktemp -d)"
+    git -C "$REPO_DIR" archive "$ref" | tar -x -C "$tmp"
+    context="$tmp"
+    say "Building $IMAGE from $ref for $PUBLIC_URL"
+  else
+    say "Building $IMAGE from $REPO_DIR for $PUBLIC_URL"
+  fi
+  docker build -q -f "$context/Dockerfile" --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" \
+    -t "$IMAGE" "$context" >/dev/null || status=$?
+  if [ -n "$tmp" ]; then rm -rf "$tmp"; fi
+  [ "$status" -eq 0 ] || die "Image build failed."
 }
 
 cmd_up() {
-  [ "${1:-}" = local ] || die "up runs the local stack only: deploy/ops up local. Use release for staging and production."
-  init_local
-  load_env local
-  say "Building $IMAGE from $REPO_DIR (PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL)"
-  docker build -q -f "$REPO_DIR/Dockerfile" --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" \
-    -t "$IMAGE" "$REPO_DIR" >/dev/null
-  say "Migrating"
-  compose --profile tools run --rm migrate
+  local env ref=""
+  env="$(env_arg "$1")"; shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --ref) ref="${2:-}"; [ -n "$ref" ] || die "--ref needs a git ref."; shift 2 ;;
+      *) die "Unknown option '$1' (--ref <git-ref>)." ;;
+    esac
+  done
+  laptop_only "$env" up
+  move_old_local_settings
+  [ -f "$OPS_DIR/.local/$env/deploy.env" ] || cmd_init "$env"
+  load_env "$env"
+  build_image "$ref"
+  say "Setting up the database"
+  run_db_init
   say "Starting web x$WEB_REPLICAS, worker x$WORKER_REPLICAS"
   compose up -d --remove-orphans --wait --wait-timeout 180
   say "Up: $PUBLIC_URL (login in $CONFIG_DIR/bootstrap.env)"
 }
 
 cmd_down() {
-  [ "${1:-}" = local ] || die "down stops the local stack only: deploy/ops down local."
-  load_env local
+  local env
+  env="$(env_arg "$1")"
+  laptop_only "$env" down
+  load_env "$env"
   if [ "${2:-}" = --volumes ]; then
-    confirm "Delete the local stack's database, uploads and certificates?"
+    confirm "Delete $env's in-stack database, uploads and certificates?"
     compose --profile tools down --volumes --remove-orphans
   else
     compose --profile tools down --remove-orphans
   fi
 }
 
+# ---- database ---------------------------------------------------------------
+
+# run_db_init: migrations and seeds for the loaded env. In a container when MongoDB is in the
+# stack; otherwise on this machine with Node (scripts/initdb reads the same settings files).
+run_db_init() {
+  if [ "$DB_MODE" = container ]; then
+    compose --profile tools run --rm migrate
+  else
+    "$REPO_DIR/scripts/initdb" "$ENVIRONMENT"
+  fi
+}
+
+cmd_db() {
+  [ "${1:-}" = init ] && [ $# -ge 2 ] || die "Usage: deploy/ops db init <env>"
+  load_env "$2"
+  if [ "$DB_MODE" = container ]; then
+    if [ "$ON_LAPTOP" = 1 ] && ! docker image inspect "$IMAGE" >/dev/null 2>&1; then build_image; fi
+    say "Setting up $ENVIRONMENT's database inside the stack"
+  else
+    say "Setting up $ENVIRONMENT's database ($DB_MODE) from this machine"
+  fi
+  run_db_init
+}
+
 # ---- any environment ------------------------------------------------------
 
-remote_only() { [ "$1" != local ] || die "$2 is for staging and production."; }
+server_only() {
+  local env config; env="$(normalize_environment "$1")"
+  is_environment "$env" || die "Unknown environment ($ENVIRONMENT_NAMES)."
+  config="$(environment_config_dir "$env" "$REPO_DIR")"
+  case "$config" in "$OPS_DIR/.local/"*) die "$2 runs on a server (~/wisestack/$env/config/). On a laptop: deploy/ops up $env." ;; esac
+}
 
 cmd_status() {
   load_env "$1"
   echo "environment: $ENVIRONMENT  url: $PUBLIC_URL  db: $DB_MODE  storage: $STORAGE_MODE  tls: $TLS_MODE"
   echo "image:       $IMAGE"
   echo "replicas:    web $WEB_REPLICAS, worker $WORKER_REPLICAS"
-  [ "$ENVIRONMENT" = local ] || echo "previous:    $(cat "$BASE_DIR/previous" 2>/dev/null || echo none)"
+  [ "$ON_LAPTOP" = 1 ] || echo "previous:    $(cat "$BASE_DIR/previous" 2>/dev/null || echo none)"
   compose ps --format 'table {{.Service}}\t{{.Name}}\t{{.Status}}'
   local curl_args=(-fsS --max-time 10)
   [ "$TLS_MODE" = acme ] || [ "$TLS_MODE" = local ] || curl_args+=(-k --resolve "$SITE_DOMAIN:443:127.0.0.1" --resolve "$SITE_DOMAIN:80:127.0.0.1")
@@ -249,7 +393,7 @@ cmd_restore() {
 
 cmd_release() {
   local env="$1" ref="${2:-}"
-  remote_only "$env" release
+  server_only "$env" release
   [ -n "$ref" ] || die "Usage: deploy/ops release <env> <git-ref>"
   say "Releasing $ref to $env: preflight, build, back up, migrate, start, verify (rolls back on failure)"
   "$VPS_DIR/release.sh" "$env" "$ref"
@@ -257,7 +401,7 @@ cmd_release() {
 
 cmd_rollback() {
   local env="$1"
-  remote_only "$env" rollback
+  server_only "$env" rollback
   load_env "$env"
   local previous; previous="$(cat "$BASE_DIR/previous" 2>/dev/null || true)"
   [ -n "$previous" ] || die "No previous release to roll back to."
@@ -266,10 +410,10 @@ cmd_rollback() {
   "$VPS_DIR/release.sh" "$env" --rollback
 }
 
-cmd_check() { remote_only "$1" check; "$VPS_DIR/check-env.sh" "$1"; }
+cmd_check() { server_only "$1" check; "$VPS_DIR/check-env.sh" "$1"; }
 
 cmd_provision() {
-  remote_only "$1" provision
+  is_environment "$(normalize_environment "$1")" || die "Unknown environment ($ENVIRONMENT_NAMES)."
   [ "$(id -u)" -eq 0 ] || die "Run with sudo: sudo deploy/ops provision $1 [deploy-user]"
   bash "$VPS_DIR/provision.sh" "$@"
 }
@@ -295,8 +439,9 @@ command="${1:-help}"
 case "$command" in
   help|-h|--help) usage ;;
   image) cmd_image "$@" ;;
-  up|down|status|logs|scale|migrate|maintenance|reset-password|shell|smoke|backup|restore|release|rollback|check|provision)
-    [ $# -gt 0 ] || die "deploy/ops $command needs an environment (local, staging or production)."
+  db) cmd_db "$@" ;;
+  init|up|down|status|logs|scale|migrate|maintenance|reset-password|shell|smoke|backup|restore|release|rollback|check|provision)
+    [ $# -gt 0 ] || die "deploy/ops $command needs an environment ($ENVIRONMENT_NAMES)."
     "cmd_${command//-/_}" "$@" ;;
   *) usage >&2; die "Unknown command '$command'." ;;
 esac

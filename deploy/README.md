@@ -1,6 +1,6 @@
 # Deploy WiseStackAI
 
-One Docker image, one ops script. The image runs unchanged on a laptop, a LAN server, a VPS with Docker Compose, or a managed container platform (AWS Fargate, Google Cloud Run). No hosting provider is chosen yet; staging and production don't exist yet, so the first run of these playbooks *is* the initial setup.
+One Docker image, one ops script, four environments: `dev`, `test`, `staging` and `production`. The image runs unchanged on a laptop, a LAN server, a VPS with Docker Compose, or a managed container platform (AWS Fargate, Google Cloud Run), and any environment can run on any of them. No hosting provider is chosen yet; staging and production don't exist yet, so the first run of these playbooks *is* the initial setup.
 
 ## Contents
 
@@ -11,6 +11,7 @@ One Docker image, one ops script. The image runs unchanged on a laptop, a LAN se
 - [Managed platforms](#managed-platforms)
 - [Scaling](#scaling)
 - [Database setup and migrations](#database-setup-and-migrations)
+- [Run without containers](#run-without-containers)
 - [Files in this folder](#files-in-this-folder)
 - [Related docs](#related-docs)
 
@@ -29,18 +30,20 @@ flowchart LR
 ```
 
 - **One image**, `Dockerfile`. The same image runs every role and every one-off command.
-- **MongoDB** holds one database per environment, `wisestack_<env>`, including the job queue and the maintenance lease. Atlas is the default and the production choice; a LAN server can run MongoDB in the stack (`DB_MODE`).
+- **MongoDB** holds one database per environment, `wisestack_<env>`, including the job queue and the maintenance lease. Atlas is the default and the production choice; MongoDB can also run outside Docker on the host, or inside the stack (`DB_MODE`). See [create an environment's database](../docs/runbooks/00-new-database.md).
 - **Uploads** live in S3-compatible object storage shared by web and worker: AWS S3, Cloudflare R2, GCS through its S3 API, or SeaweedFS in the stack (`STORAGE_MODE=container`). No container keeps state on its disk.
 - **Only web is public.** Workers and the scheduler listen on no port.
 - **Staging and production are fully separate**: hosts or services, databases, buckets, secrets and domains. Never copy a secret between them.
 
 ## deploy/ops
 
-One script for the developer and the sysadmin. Every command takes `local` (this laptop) or an environment name (`staging`, `production`, run on that environment's host). `deploy/ops help` prints this list.
+One script for the developer and the sysadmin. Every command takes an environment: `dev`, `test`, `staging` or `production` (aliases `local`, `e2e`, `stage`, `prod`). On a laptop, each environment's settings live in `deploy/.local/<env>/` and all four can run side by side; on a server they live in `~/wisestack/<env>/config/` ([vps/environment.sh](vps/environment.sh) finds them). `deploy/ops help` prints this list.
 
 | Command | Does |
 | --- | --- |
-| `ops up local` / `ops down local [--volumes]` | Build the image from the checkout and run the whole stack at http://localhost:8080 (web, worker, scheduler, MongoDB, SeaweedFS, mock inference). The first run creates `deploy/.local/` with fresh secrets and a superadmin login. |
+| `ops init <env> [--db container\|host\|atlas] [--live]` | Laptop: write the environment's settings to `deploy/.local/<env>/` with fresh secrets and a superadmin login. `--db` picks where MongoDB runs (default: inside the stack); `--live` calls real providers (default: mock). |
+| `ops up <env> [--ref <git-ref>]` / `ops down <env> [--volumes]` | Laptop: build the image from the checkout (or a commit), set up the database and run the whole stack (gateway, web, worker, scheduler, MongoDB, SeaweedFS). dev is at http://localhost:8080, test at http://test.localhost:8081, staging at http://staging.localhost:8082, production at http://production.localhost:8083. `up` runs `init` first if needed. See [laptop setup](../SETUP.md#3-run-an-environment-as-a-server-does-deployops). |
+| `ops db init <env>` | Create or update the database: migrations, seeds, first superadmin. In a container when MongoDB is in the stack, otherwise on this machine with Node ([scripts/initdb](../scripts/initdb)). |
 | `ops check <env>` | Read-only preflight: config files, host, ports, network, storage settings, database ([vps/check-env.sh](vps/check-env.sh)) |
 | `ops provision <env> [user]` | One-time VPS setup, with sudo ([vps/provision.sh](vps/provision.sh)) |
 | `ops release <env> <git-ref>` | Preflight, build, back up, migrate, start, verify; rolls back on failure ([vps/release.sh](vps/release.sh)) |
@@ -77,7 +80,7 @@ What any platform needs from the image:
 
 | Option | Status | Use it when |
 | --- | --- | --- |
-| [Laptop](#deployops): `ops up local` | **Ready.** | Try a release build, scale tests, demos. `pnpm dev:full` stays the fast inner loop. |
+| [Laptop](../SETUP.md): `ops up <env>` | **Ready.** | Any environment as a server runs it, side by side: release builds, scale tests, demos, rehearsing a staging or production change. `pnpm dev:full` stays the fast inner loop. |
 | [Rented VPS with Docker Compose](vps/README.md) | **Ready.** | One environment per VPS (2 vCPU / 4 GB is comfortable; 2 GB works with the swap that `provision.sh` adds). |
 | [Existing LAN server](vps/README.md#existing-lan-server) | **Ready.** | Staging on a server on your network that already runs Docker: `DB_MODE=container`, `STORAGE_MODE=container`, `TLS_MODE=internal` (or `off`), `FIREWALL=0`. |
 | [Managed containers](#managed-platforms) (AWS Fargate, Google Cloud Run) | Not set up; no provider chosen | Rolling deploys and no host to patch. `ops image build` and `ops image push` hand the image over. |
@@ -106,13 +109,61 @@ Nothing in either role is held per process: sessions, job state, leases, cancel 
 
 ## Database setup and migrations
 
-There is no data to carry over, so a new environment starts from an empty database:
+There is no data to carry over, so a new environment starts from an empty database. [Create an environment's database](../docs/runbooks/00-new-database.md) covers every place MongoDB can run, with and without Docker.
 
-1. `migrate` checks that `DATABASE_URL` points at the right database (`wisestack_staging` or `wisestack_production`, on an Atlas host when `DB_MODE=atlas`), then applies migrations and seeds.
-2. On an empty database, the 44 migrations create the schema and indexes, and the seeds create the superadmin (from `bootstrap.env`), RBAC, system config, billing tiers and benchmark scenarios. A second run changes nothing.
+1. `migrate` (and `ops db init`, `pnpm initdb`) checks that `DATABASE_URL` points at the right database (`wisestack_staging` or `wisestack_production`, on an Atlas host when `DB_MODE=atlas`), then applies migrations and seeds.
+2. On an empty database, the migrations create the schema and indexes, and the seeds create the superadmin (from `bootstrap.env`), RBAC, system config, billing tiers and benchmark scenarios. A second run changes nothing.
 3. Each later release runs the same command; only pending migrations and seeds apply.
 
 Migrations are forward-only. The VPS playbook's [rollback section](vps/README.md#roll-back) explains when rolling back the image is enough and when you need to restore the database.
+
+## Run without containers
+
+The image is the supported path, but the app is one Node program and runs without Docker on any host with Node.js 24 and pnpm 10.
+
+**Database.** Create it and the first superadmin as [create an environment's database](../docs/runbooks/00-new-database.md) describes: `pnpm initdb <env>` from a checkout, with the environment's settings in `~/wisestack/<env>/config/` or a root `.env.<env>` file.
+
+**Settings.** The same variables as in a container ([control.env.example](vps/env/control.env.example)), in a restricted file (mode 600) such as `~/wisestack/production/config/control.env`, or from your platform's secret store:
+
+- Always: `DATABASE_URL`, `BETTER_AUTH_URL` (the public HTTPS origin, such as `https://app.example.com`) and `BETTER_AUTH_SECRET` (`openssl rand -hex 32`; never reuse it across environments).
+- Saved provider connections: `PROVIDER_CREDENTIALS_KEY` (`openssl rand -base64 32`). The worker reads the saved credentials for each model call; no key is stored with a queued job.
+- Uploads: `FILE_STORAGE_PROVIDER=s3`, `FILE_STORAGE_S3_BUCKET` and the access keys (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`), or the host's IAM role. For Cloudflare R2, GCS (HMAC keys) or a self-hosted store, also set `FILE_STORAGE_S3_ENDPOINT`; path-style addressing is then on by default (`FILE_STORAGE_S3_FORCE_PATH_STYLE`). Web stores files and the worker reads them, so both use the same bucket. Local-disk storage (`FILE_STORAGE_PROVIDER=local`) is for development and `ROLE=all`; web and worker refuse it in production.
+- Golden synthesis: `FEATURE_GOLDEN_SYNTHESIS=true`, and either a platform model chosen in Platform Ops or `SYNTHESIS_INFERENCE_ID` as the fallback.
+
+**Processes.** `ROLE` picks what a process runs: `web` (pages and API, the default), `worker` (queued jobs) or `all` (both). Run one or more of each from the same build and settings; any number share one database.
+
+- `WORKER_CONCURRENCY` is how many jobs one worker runs at once (default 4).
+- Quick Compare, Quick Prompt, golden synthesis, benchmarks and drift re-checks run in the worker. `INFERENCE_MODE` is `live` (call providers; the default in production) or `mock` (sample output, no calls; the default elsewhere). A built release always counts as production; set `INFERENCE_MODE=mock` to run one without calling providers. In mock mode benchmarks still run the real scoring, against a deterministic mock model.
+- Live calls use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. `OPENROUTER_TIMEOUT_MS` (default 60000) bounds one call and `OPENROUTER_CHAT_URL` overrides the endpoint.
+- `LLM_OVERRIDE_URL` (development only, refused in production) sends every model call to one local OpenAI-compatible server and turns live mode on. `LLM_OVERRIDE_TIMEOUT_MS` defaults to 600000.
+
+**Build and start.** Build with the public origin baked into the browser bundle (`PUBLIC_BETTER_AUTH_URL`, the same as `BETTER_AUTH_URL`), then keep only the runtime packages:
+
+```bash
+pnpm install --frozen-lockfile
+PUBLIC_BETTER_AUTH_URL=https://app.example.com pnpm build
+pnpm install --frozen-lockfile --prod
+```
+
+Start from the repository root; `dist/runtime/main.mjs` starts the web server, a worker or both:
+
+```bash
+NODE_ENV=production ROLE=web HOST=127.0.0.1 PORT=4321 \
+  node --env-file=$HOME/wisestack/production/config/control.env dist/runtime/main.mjs
+NODE_ENV=production ROLE=worker \
+  node --env-file=$HOME/wisestack/production/config/control.env dist/runtime/main.mjs
+```
+
+Run both under a service manager that restarts them and collects stdout. A job whose worker stops is taken over by another once its lease runs out. Put an HTTPS reverse proxy in front of web that keeps the public host and forwards the scheme; bind Node to a private interface when the proxy runs elsewhere.
+
+**Every release:** `node dist/runtime/main.mjs migrate` (or `pnpm initdb <env>`) applies pending migrations and seeds before the new build starts.
+
+**Scheduled work** (drift scans, webhook retries, registry refreshes, stale-job reconcile, file and audit retention): run `node dist/runtime/main.mjs maintenance` every 5 minutes from a systemd timer, cron or the platform's scheduler. A database lease stops two passes from overlapping.
+
+**Settings check.** Every process checks its settings at start and exits naming what is missing; `main.mjs check-env web` (or `worker`, `migrate`, `maintenance`) runs the check alone.
+
+**Verify.** `curl -fsS http://127.0.0.1:4321/api/readyz`, then sign in as the superadmin and run a mock benchmark: it completes only if a worker takes jobs. Platform Ops (`/app/admin/ops`) lists queued and running jobs under Workers.
+
 
 ## Files in this folder
 
@@ -125,6 +176,7 @@ Migrations are forward-only. The VPS playbook's [rollback section](vps/README.md
 | [vps/README.md](vps/README.md) | VPS playbook: provision, configure, first release, later releases, backups, restore, rollback |
 | [vps/provision.sh](vps/provision.sh) | One-time host setup (Docker, firewall unless `FIREWALL=0`, swap, deploy user, config directory) |
 | [vps/check-env.sh](vps/check-env.sh) | Read-only preflight |
+| [vps/environment.sh](vps/environment.sh) | Environment names and aliases, and where each environment's settings live |
 | [vps/env.sh](vps/env.sh) | Shared loader: finds the environment's folders, reads `deploy.env`, derives URLs, profiles and replica counts |
 | [vps/release.sh](vps/release.sh) | Build a git ref, back up, migrate, start, verify, auto-rollback |
 | [vps/backup.sh](vps/backup.sh) / [vps/restore.sh](vps/restore.sh) | Database dump and bucket copy, and their restore |
@@ -132,7 +184,8 @@ Migrations are forward-only. The VPS playbook's [rollback section](vps/README.md
 
 ## Related docs
 
-- [Deployment reference](../DeploymentGuide.md): every setting, and running without containers.
+- [Laptop setup](../SETUP.md): the tools, `pnpm dev:full`, and any environment on a laptop.
+- [Create an environment's database](../docs/runbooks/00-new-database.md): MongoDB on the host, on Atlas or in the stack.
 - [Runbooks](../docs/runbooks/README.md): benchmark runs and stuck jobs (08), maintenance (10), and every other workflow.
 - [Staging acceptance checklist](../docs/release/staging-acceptance.md): run it before the first production cutover.
 - [Production readiness](../docs/production-readiness.md): release gates and open items.

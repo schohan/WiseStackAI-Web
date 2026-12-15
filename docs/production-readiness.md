@@ -4,7 +4,7 @@ What is in place for a first release, and what is still open. Use it with the [f
 
 ## In place
 
-- **CI** (`.github/workflows/web.yml`): `pnpm astro check`, `pnpm build` and `pnpm test:run`; a Playwright smoke job (health probes, sign-in, login hydration) against a fresh MongoDB with the app in `ROLE=all`; shellcheck and `docker compose config` for `deploy/`; and a stack job that runs `deploy/ops up local` with two web and two worker replicas, a mock Quick Compare through the gateway, and a maintenance pass.
+- **CI** (`.github/workflows/web.yml`): `pnpm astro check`, `pnpm build` and `pnpm test:run`; a Playwright smoke job (health probes, sign-in, login hydration) against a fresh MongoDB with the app in `ROLE=all`; shellcheck and `docker compose config` for `deploy/`; and a stack job that runs `deploy/ops up dev` with two web and two worker replicas, a mock Quick Compare through the gateway, and a maintenance pass.
 - **Probes:** `GET /api/healthz` (liveness, touches nothing) and `GET /api/readyz` (pings MongoDB, 503 when it can't). Neither needs a session.
 - **Runtime:** one image, `ROLE=web|worker`, a scheduler running `main.mjs maintenance` under a database lease, the MongoDB job queue and S3-compatible storage. See [deploy/README.md](../deploy/README.md) and [containers](02-architecture/02-containers.md).
 - **Scale-out, checked on the local compose stack** (two web, two workers): a killed worker's benchmark was resumed by the other worker after its lease ran out; a cancel sent through the gateway stopped a run on another container in about 2 s; stopping a web replica left the gateway answering; backup and restore round-tripped the database and the bucket.

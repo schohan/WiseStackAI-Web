@@ -6,9 +6,11 @@
 import "../load-env.js";
 import { MongoClient } from "mongodb";
 import { getDatabaseConfig } from "../db-config.js";
+import { assertDatabaseTarget } from "./database-target.js";
 import { applySeeds } from "./seeds/index.js";
 
 async function main(): Promise<void> {
+  assertDatabaseTarget(process.env, "run-seeds");
   const config = getDatabaseConfig();
   const dbName = config.database ?? "wisestackai";
 

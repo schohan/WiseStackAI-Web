@@ -8,18 +8,19 @@ Browse the Model Registry, create a Project, then start a prompt-based Quick Com
 
 - [Get started](#get-started)
 - [Where code lives](#where-code-lives)
-- [Initialize a database](#initialize-a-database)
+- [Environments and databases](#environments-and-databases)
 - [Deploy](#deploy)
 - [Documentation](#documentation)
 - [Documentation map](docs/README.md)
 
 ## Get started
 
-1. Install Node.js (at least 20.19.0 for the MongoDB driver), pnpm, and a local MongoDB instance.
-2. Follow [local setup](SETUP.md) to configure auth, then initialize your database as described below.
-3. Run `pnpm dev:full` to start the web app on `http://localhost:4321` and a job worker. See [local development and operations](docs/02-architecture/04-infrastructure.md).
+Follow [laptop setup](SETUP.md). In short: install Node.js 24, pnpm, Docker and (for `pnpm dev`) MongoDB 7, run `pnpm install`, then either:
 
-The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It serves the web UI and APIs and owns tenant data, access, billing, and run records. A worker process (`ROLE=worker`, or `ROLE=all`) from the same image runs the jobs (Quick Compare, Quick Prompt, drafting, benchmarks) from a MongoDB queue and calls the model providers.
+- `pnpm initdb dev` and `pnpm dev:full` for the web app on http://localhost:4321 and a job worker, with hot reload; or
+- `deploy/ops up dev` (or `test`, `staging`, `production`) to run that environment's whole stack in Docker, the way a server runs it.
+
+WiseStackAI is one app built with Astro, Svelte 5, Tailwind, Better Auth and MongoDB. The web process serves the UI and API and owns tenant data, access, billing and run records. A worker process (`ROLE=worker`, or `ROLE=all`) from the same build runs the jobs (Quick Compare, Quick Prompt, drafting, benchmarks) from a MongoDB queue and calls the model providers.
 
 ## Where code lives
 
@@ -34,45 +35,42 @@ One app, one `package.json`, run from the repository root:
 
 To trace a benchmark, start with the [benchmark API route](src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/runs/index.ts). It calls the [benchmark workflow](src/lib/features/benchmarks/workflows/runs/benchmark.service.ts), which queues a job. A worker runs it with the [job handler](src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) and the [benchmark runtime](src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts).
 
-## Initialize a database
+## Environments and databases
 
-1. Run `pnpm install` from the repository root and make sure MongoDB is reachable.
-2. Configure the environment file for your target using the development example below. Use a database URL with the intended database name in its path, or set `DATABASE_NAME` separately if the URL has no database name. Set a unique bootstrap password for each environment and keep real credentials out of version control.
-3. Run the matching command from the repository root.
+| Environment | Database | Laptop (`deploy/ops up <env>`) | Server |
+| --- | --- | --- | --- |
+| `dev` (alias `local`) | `wisestack_dev` | http://localhost:8080; `pnpm dev` uses http://localhost:4321 | any host |
+| `test` (alias `e2e`) | `wisestack_test` | http://test.localhost:8081 | any host |
+| `staging` (alias `stage`) | `wisestack_staging` | http://staging.localhost:8082 | its own host |
+| `production` (alias `prod`) | `wisestack_production` | http://production.localhost:8083 | its own host |
 
-The env files live at the repository root (`.env`, `.env.e2e`).
+Each environment's settings live in `deploy/.local/<env>/` on a laptop and `~/wisestack/<env>/config/` on a server; `pnpm dev` reads the root `.env` (and `pnpm dev:e2e` reads `.env.e2e`). Templates with every setting are in `deploy/vps/env/`.
 
-- Development uses `.env` with `pnpm initdb`.
-- Staging uses `.env.staging` with `pnpm initdb:staging`.
-- Production uses `.env.production` with `pnpm initdb:prod`.
-- End-to-end tests use `.env.e2e` with `pnpm initdb:e2e`. It is git-ignored: copy `.env.e2e.example` to create it.
+To create a database, on your machine outside Docker, on a server, on Atlas or inside a stack, follow [create an environment's database](docs/runbooks/00-new-database.md). It ends with one command:
 
 ```bash
-DATABASE_URL='mongodb://localhost:27017/wisestackai'
-SUPERADMIN_EMAIL='admin@example.com'
-SUPERADMIN_NAME='Platform Admin' # Optional
-SUPERADMIN_PASSWORD='replace-with-a-unique-password'
+deploy/ops db init <env>      # or, without Docker: pnpm initdb <env>
 ```
 
-The command runs migrations, then seeds the bootstrap superadmin, roles, and billing defaults. No providers or models are seeded: connect a provider and ingest its models from the admin registry. Each database records completed migrations and seeds, so you can rerun the command to apply pending steps. Changing seed files or bootstrap values does not update records from a completed seed.
+It runs the migrations, then seeds the superadmin, roles, system configuration and billing tiers. No providers or models are seeded: connect a provider and ingest its models from the admin registry. Rerunning it applies only what is new. For staging and production it refuses a database not named `wisestack_<env>`.
 
-- Edit [test-users.json](scripts/seed-data/test-users.json) to customize the optional fixture organizations and accounts. An organization's optional `plan` sets its billing plan (default `free`, which caps seats at 3); the first organization is on `starter` so the end-to-end invite tests have seats to invite into. After initialization, run `pnpm db:seed-test-users:dev` or `pnpm db:seed-test-users:test` to load them into development or the end-to-end database. The fixture password is public and intended for disposable databases.
+Edit [test-users.json](scripts/seed-data/test-users.json) to customize the optional fixture organizations and accounts. An organization's optional `plan` sets its billing plan (default `free`, which caps seats at 3); the first organization is on `starter` so the end-to-end invite tests have seats to invite into. Run `pnpm db:seed-test-users:dev` or `pnpm db:seed-test-users:test` to load them into the database in `.env` or `.env.e2e`. The fixture password is public and intended for disposable databases.
 
 ## Deploy
 
-Neither staging nor production exists yet. The deployment playbooks bring up a new environment from nothing. Each environment runs one image as two kinds of container, web and worker, behind HTTPS, plus MongoDB Atlas.
+Neither staging nor production exists yet. The deployment playbooks bring up a new environment from nothing. Each environment runs one image as web and worker containers, behind HTTPS, plus MongoDB (Atlas for production).
 
 - [Deployment overview](deploy/README.md) covers the shape of an environment, hosting options (a VPS with Docker Compose now; any container host later; Cloudflare in front), and how the database is initialized.
-- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. Every step runs through [`deploy/ops`](deploy/ops); `deploy/ops up local` runs the same stack on your machine.
+- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. Every step runs through [`deploy/ops`](deploy/ops); `deploy/ops up <env>` runs the same stack on your machine.
 - [Existing LAN server](deploy/vps/README.md#existing-lan-server) covers staging on your own network, with a local MongoDB and LAN HTTPS.
-- [Deployment reference](DeploymentGuide.md) lists every setting and the manual (non-container) steps.
+- [Run without containers](deploy/README.md#run-without-containers) lists the settings and the manual Node steps.
 - Before a production cutover, run the [staging acceptance checklist](docs/release/staging-acceptance.md), and keep the [runbooks](docs/runbooks/README.md) at hand.
 
 ## Documentation
 
 **Start here**
 
-- [Local setup](SETUP.md) and [auth setup](README-AUTH.md) get a development checkout running.
+- [Laptop setup](SETUP.md), [create an environment's database](docs/runbooks/00-new-database.md) and [sign-in setup](docs/auth-setup.md) get a laptop running.
 - [Application features](docs/application-features.md) maps workflows to current entry points and feature docs.
 - [Documentation overview](docs/README.md) links architecture, feature dossiers, and module references, and says what to read first.
 - [Documentation map](docs/README.md) lists the living docs by area; old designs and research are in `docs/archive/`.

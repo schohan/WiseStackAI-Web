@@ -1,28 +1,33 @@
-# Sourced by deploy/ops, release.sh, check-env.sh and backup.sh after ENVIRONMENT is set.
-# Finds the environment's folders, loads deploy.env and derives the settings compose.yaml needs.
+# Sourced by deploy/ops, release.sh, check-env.sh and backup.sh after ENVIRONMENT is set (one of dev,
+# test, staging, production; see environment.sh). Finds the environment's folders, loads deploy.env and
+# derives the settings compose.yaml needs.
 # shellcheck shell=bash
-
-# staging / production: everything lives in one folder in the deploy user's home (WISESTACK_HOME,
-# default ~/wisestack). Snap Docker can only reach non-hidden paths under /home, so keep it there.
-#   ~/wisestack/<env>/config/*.env            deploy, control, bootstrap (mode 700)
+#
+# A server keeps everything in one folder in the deploy user's home (WISESTACK_HOME, default
+# ~/wisestack). Snap Docker can only reach non-hidden paths under /home, so keep it there.
+#   ~/wisestack/<env>/config/*.env             deploy, control, bootstrap (mode 700)
 #   ~/wisestack/<env>/{repo,releases,current}  git mirror, exported releases, live release
 #   ~/wisestack/backups/<env>/                 backups
-# local: deploy/.local/ in this checkout (git-ignored), created by `deploy/ops up local`.
+# A laptop keeps it in this checkout: deploy/.local/<env>/ (git-ignored), with backups in backups/.
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [ "$ENVIRONMENT" = local ]; then
-  CONFIG_DIR="${CONFIG_DIR:-$DEPLOY_DIR/.local}"
-  BASE_DIR="$CONFIG_DIR"
-  DEFAULT_BACKUP_DIR="$CONFIG_DIR/backups"
-else
-  WISESTACK_HOME="${WISESTACK_HOME:-$HOME/wisestack}"
-  CONFIG_DIR="${CONFIG_DIR:-$WISESTACK_HOME/$ENVIRONMENT/config}"
-  BASE_DIR="${BASE_DIR:-$WISESTACK_HOME/$ENVIRONMENT}"
-  DEFAULT_BACKUP_DIR="$WISESTACK_HOME/backups"
-fi
+# shellcheck source=environment.sh
+. "$DEPLOY_DIR/vps/environment.sh"
+CONFIG_DIR="$(environment_config_dir "$ENVIRONMENT" "$(dirname "$DEPLOY_DIR")")"
+case "$CONFIG_DIR" in
+  "$DEPLOY_DIR/.local/"*)
+    ON_LAPTOP=1
+    BASE_DIR="$CONFIG_DIR"
+    DEFAULT_BACKUP_DIR="$CONFIG_DIR/backups" ;;
+  *)
+    ON_LAPTOP=0
+    WISESTACK_HOME="${WISESTACK_HOME:-$HOME/wisestack}"
+    BASE_DIR="${BASE_DIR:-$WISESTACK_HOME/$ENVIRONMENT}"
+    DEFAULT_BACKUP_DIR="$WISESTACK_HOME/backups" ;;
+esac
 
 if [ ! -f "$CONFIG_DIR/deploy.env" ]; then
-  if [ "$ENVIRONMENT" = local ]; then
-    echo "Missing $CONFIG_DIR/deploy.env: run deploy/ops up local." >&2
+  if [ "$ON_LAPTOP" = 1 ]; then
+    echo "Missing $CONFIG_DIR/deploy.env: run deploy/ops init $ENVIRONMENT." >&2
   else
     echo "Missing $CONFIG_DIR/deploy.env (run provision.sh, then copy deploy/vps/env/deploy.env.example there)." >&2
   fi
@@ -65,7 +70,7 @@ if [ "$DB_MODE" = container ]; then PROFILE_ARGS+=(--profile localdb); fi
 if [ "$STORAGE_MODE" = container ]; then PROFILE_ARGS+=(--profile localstorage); fi
 
 COMPOSE_PROJECT="wisestack-$ENVIRONMENT"
-export ENVIRONMENT CONFIG_DIR BASE_DIR BACKUP_DIR SITE_DOMAIN DB_MODE STORAGE_MODE TLS_MODE PUBLIC_URL \
+export ENVIRONMENT ON_LAPTOP CONFIG_DIR BASE_DIR BACKUP_DIR SITE_DOMAIN DB_MODE STORAGE_MODE TLS_MODE PUBLIC_URL \
   SITE_ADDRESS CADDY_TLS WEB_REPLICAS WORKER_REPLICAS HTTP_PORT HTTPS_PORT
 
 # env_value <file> <KEY>: value of KEY in a raw env file under CONFIG_DIR.

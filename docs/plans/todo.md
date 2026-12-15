@@ -1,3 +1,25 @@
+# Environments: one naming scheme, laptop stacks for any env, guarded database setup (2026-12-15)
+
+Status: done 2026-12-15, not committed. dev, test and staging ran side by side and passed `ops smoke`; staging used a mongod outside Docker, set up by `ops db init` (scripts/initdb, no Docker). The guard refused a production config aimed at wisestack_staging, via ops and via `pnpm db:migrate`. Unit tests, astro check, link check pass. Not run: shellcheck (not installed here; CI runs it). Old `wisestack-local_*` volumes left in place.
+
+- [x] Names: dev, test, staging, production (aliases local→dev, e2e→test, stage→staging, prod→production).
+      Database `wisestack_<env>`. Config: `deploy/.local/<env>/` on a laptop, `~/wisestack/<env>/config/` on a server.
+- [x] `deploy/ops init <env> [--db container|host|atlas] [--live]`, `up <env> [--ref <git-ref>]`, `down <env>`
+      for any env on a laptop; per-env host and port (dev localhost:8080, test.localhost:8081,
+      staging.localhost:8082, production.localhost:8083). Old `deploy/.local/*.env` moves to `deploy/.local/dev/`.
+- [x] `deploy/ops db init <env>`: container DB → migrate in the stack; host/Atlas → `scripts/initdb <env>` on this
+      machine (no Docker). `pnpm db:migrate` runs the same wisestack_<env> guard as the image's `migrate`.
+      `scripts/initdb` reads the env's config folder, falling back to the root `.env*` files.
+- [x] Docs: new `docs/runbooks/00-new-database.md`; SETUP.md becomes laptop setup; DeploymentGuide.md merged into
+      deploy/README.md; README-AUTH.md → docs/auth-setup.md; README env table; VPS playbook points at the DB guide.
+- [x] Wording: drop control/execution-plane mentions; log service `control-plane` → `wisestack`.
+- [x] Verify: dev, test, staging side by side; `db init` against a mongod outside Docker; unit tests, astro check,
+      doc paths, link check.
+
+Kept as is: `pnpm dev` still reads the root `.env` (a container env's DATABASE_URL names `mongo` or
+`host.docker.internal`, which the host can't use), and the code's fallback database name `wisestackai`
+(changing it would hide existing dev data).
+
 # Flatten the repo: one app at the root, one package.json (2026-12-14)
 
 Status: done 2026-12-14. Unit 1589/1589, astro check 0 errors, build, Docker image (1.03 GB → 839 MB, prod packages only) + local stack smoke PASS, e2e 37 passed, 2 skipped via `pnpm exec playwright` after aligning @playwright/test to ^1.66.0.

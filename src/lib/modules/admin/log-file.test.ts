@@ -18,8 +18,8 @@ afterEach(() => {
   }
 });
 
-function source(directory: string, fileName = "control-plane.log"): LogSource {
-  return { label: "control-plane", directory, fileName };
+function source(directory: string, fileName = "wisestack.log"): LogSource {
+  return { label: "wisestack", directory, fileName };
 }
 
 function writeLines(directory: string, fileName: string, lines: unknown[]): void {
@@ -30,11 +30,11 @@ function writeLines(directory: string, fileName: string, lines: unknown[]): void
 describe("queryLogFiles", () => {
   it("reads pino and structlog lines and filters by tenant, user, action, and time", () => {
     const directory = tempDir();
-    writeLines(directory, "control-plane.log", [
+    writeLines(directory, "wisestack.log", [
       {
         level: 30,
         time: Date.parse("2026-11-06T12:00:00Z"),
-        service: "control-plane",
+        service: "wisestack",
         orgId: "org-a",
         userId: "user-a",
         workflow: "synthesis",
@@ -80,7 +80,7 @@ describe("queryLogFiles", () => {
       "submitting synthesis job",
       "workflow_started",
     ]);
-    expect(tenant.entries[0]?.service).toBe("control-plane");
+    expect(tenant.entries[0]?.service).toBe("wisestack");
     expect(tenant.entries[0]?.step).toBe("service.createJob");
 
     const user = queryLogFiles({ sources: [source(directory)], user: "user-b" });
@@ -108,10 +108,10 @@ describe("queryLogFiles", () => {
 
   it("shows the benchmark provider detail when searching by run id", () => {
     const directory = tempDir();
-    writeLines(directory, "control-plane.log", [{
+    writeLines(directory, "wisestack.log", [{
       level: 50,
       time: 1,
-      service: "control-plane",
+      service: "wisestack",
       msg: "benchmark run failed",
       detail: "Provider request failed (404): ZDR violation",
       jobId: "run-1",
@@ -125,11 +125,11 @@ describe("queryLogFiles", () => {
 
   it("finds a worker call by the request id and shows its params", () => {
     const directory = tempDir();
-    writeLines(directory, "control-plane.log", [
+    writeLines(directory, "wisestack.log", [
       {
         level: 30,
         time: 1,
-        service: "control-plane",
+        service: "wisestack",
         action: "outbound request",
         msg: "POST /evals/run requestId=trace-1",
         requestId: "trace-1",
@@ -153,7 +153,7 @@ describe("queryLogFiles", () => {
 
   it("filters to one request id and keeps job lines that have no request id", () => {
     const directory = tempDir();
-    writeLines(directory, "control-plane.log", [
+    writeLines(directory, "wisestack.log", [
       {
         level: 30,
         time: 1,
@@ -207,7 +207,7 @@ describe("queryLogFiles", () => {
 
   it("sorts by tenant, user, action, and level, keeping blanks last", () => {
     const directory = tempDir();
-    writeLines(directory, "control-plane.log", [
+    writeLines(directory, "wisestack.log", [
       { level: 30, time: 300, orgId: "b", userId: "u2", msg: "beta" },
       { level: 50, time: 200, orgId: "a", userId: "u1", msg: "alpha" },
       { level: 40, time: 100, msg: "plain" },
@@ -231,7 +231,7 @@ describe("queryLogFiles", () => {
 
   it("redacts secret fields and token-shaped text", () => {
     const directory = tempDir();
-    writeLines(directory, "control-plane.log", [
+    writeLines(directory, "wisestack.log", [
       {
         level: 30,
         time: 1,
@@ -254,15 +254,15 @@ describe("queryLogFiles", () => {
     const older = JSON.stringify({ level: 30, time: 1, msg: "older" });
     const mid = JSON.stringify({ level: 30, time: 2, msg: "mid" });
     const newer = JSON.stringify({ level: 30, time: 3, msg: "newer" });
-    fs.writeFileSync(path.join(directory, "control-plane.log.1"), `${older}\n`);
-    fs.writeFileSync(path.join(directory, "control-plane.log"), `${mid}\n${newer}\n`);
+    fs.writeFileSync(path.join(directory, "wisestack.log.1"), `${older}\n`);
+    fs.writeFileSync(path.join(directory, "wisestack.log"), `${mid}\n${newer}\n`);
     const now = Date.now();
-    fs.utimesSync(path.join(directory, "control-plane.log"), now / 1000, now / 1000);
-    fs.utimesSync(path.join(directory, "control-plane.log.1"), (now - 60_000) / 1000, (now - 60_000) / 1000);
+    fs.utimesSync(path.join(directory, "wisestack.log"), now / 1000, now / 1000);
+    fs.utimesSync(path.join(directory, "wisestack.log.1"), (now - 60_000) / 1000, (now - 60_000) / 1000);
 
     const all = queryLogFiles({ sources: [source(directory)], sort: "time", order: "asc" });
     expect(all.entries.map((entry) => entry.action)).toEqual(["older", "mid", "newer"]);
-    expect(all.files).toEqual(["control-plane.log", "control-plane.log.1"]);
+    expect(all.files).toEqual(["wisestack.log", "wisestack.log.1"]);
 
     const tail = queryLogFiles({
       sources: [source(directory)],
@@ -280,7 +280,7 @@ describe("queryLogFiles", () => {
       path.join(outside, "secret.log"),
       `${JSON.stringify({ msg: "hidden", token: "super-secret" })}\n`,
     );
-    fs.symlinkSync(path.join(outside, "secret.log"), path.join(directory, "control-plane.log"));
+    fs.symlinkSync(path.join(outside, "secret.log"), path.join(directory, "wisestack.log"));
     const result = queryLogFiles({ sources: [source(directory)] });
     expect(result.entries).toEqual([]);
     expect(result.files).toEqual([]);
@@ -290,14 +290,14 @@ describe("queryLogFiles", () => {
   it("ignores a file name that leaves the directory", () => {
     const directory = tempDir();
     const result = queryLogFiles({
-      sources: [source(directory, "../control-plane.log")],
+      sources: [source(directory, "../wisestack.log")],
     });
     expect(result.entries).toEqual([]);
   });
 
   it("matches a user id supplied by an email lookup", () => {
     const directory = tempDir();
-    writeLines(directory, "control-plane.log", [
+    writeLines(directory, "wisestack.log", [
       { level: 30, time: 1, userId: "abc", msg: "one" },
       { level: 30, time: 2, userId: "xyz", msg: "two" },
     ]);
@@ -311,13 +311,13 @@ describe("queryLogFiles", () => {
 });
 
 describe("logSourcesFromEnv", () => {
-  it("defaults to the control-plane file", () => {
-    expect(logSourcesFromEnv({})).toEqual([{ label: "control-plane", directory: "./logs", fileName: "control-plane.log" }]);
+  it("defaults to the wisestack file", () => {
+    expect(logSourcesFromEnv({})).toEqual([{ label: "wisestack", directory: "./logs", fileName: "wisestack.log" }]);
   });
 
   it("follows LOG_DIR and LOG_FILE_NAME", () => {
     expect(logSourcesFromEnv({ LOG_DIR: "/var/log/wisestack", LOG_FILE_NAME: "web.log" })).toEqual([
-      { label: "control-plane", directory: "/var/log/wisestack", fileName: "web.log" },
+      { label: "wisestack", directory: "/var/log/wisestack", fileName: "web.log" },
     ]);
   });
 });
@@ -325,29 +325,29 @@ describe("logSourcesFromEnv", () => {
 describe("a shared log directory", () => {
   it("returns lines from both files", () => {
     const directory = tempDir();
-    writeLines(directory, "control-plane.log", [
-      { level: "info", time: "2026-11-06T12:00:00.000Z", service: "control-plane", event: "outbound request" },
+    writeLines(directory, "wisestack.log", [
+      { level: "info", time: "2026-11-06T12:00:00.000Z", service: "wisestack", event: "outbound request" },
     ]);
     writeLines(directory, "worker.log", [
       { level: "info", time: "2026-11-06T12:00:01.000Z", service: "worker", event: "workflow_started" },
     ]);
     const result = queryLogFiles({
       sources: [
-        { label: "control-plane", directory, fileName: "control-plane.log" },
+        { label: "wisestack", directory, fileName: "wisestack.log" },
         { label: "worker", directory, fileName: "worker.log" },
       ],
       sort: "time",
       order: "asc",
     });
-    expect(result.entries.map((entry) => entry.service)).toEqual(["control-plane", "worker"]);
-    expect(result.files.sort()).toEqual(["control-plane.log", "worker.log"]);
+    expect(result.entries.map((entry) => entry.service)).toEqual(["wisestack", "worker"]);
+    expect(result.files.sort()).toEqual(["wisestack.log", "worker.log"]);
     expect(result.directories).toEqual([fs.realpathSync(directory)]);
   });
 });
 
 describe("logDirectoryNotice", () => {
   it("stays quiet when a file was read", () => {
-    expect(logDirectoryNotice({ files: ["control-plane.log"], directories: ["/logs"] }, {})).toBeNull();
+    expect(logDirectoryNotice({ files: ["wisestack.log"], directories: ["/logs"] }, {})).toBeNull();
   });
 
   it("says file logging is off when neither sink writes files", () => {

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build, migrate and start one WiseStackAI environment on this host.
 #
-#   release.sh <staging|stage|production|prod> <git-ref>   preflight (check-env.sh), build <git-ref>, back up, migrate + seed, start, verify
-#   release.sh <staging|stage|production|prod> --rollback  start the previous release's images (no DB changes)
-#   release.sh <staging|stage|production|prod> --status    show current/previous release and container state
-#   release.sh <staging|stage|production|prod> --compose <args>  docker compose against the current release (logs, ps, run, restart)
+#   release.sh <dev|test|staging|production> <git-ref>   preflight (check-env.sh), build <git-ref>, back up, migrate + seed, start, verify
+#   release.sh <dev|test|staging|production> --rollback  start the previous release's images (no DB changes)
+#   release.sh <dev|test|staging|production> --status    show current/previous release and container state
+#   release.sh <dev|test|staging|production> --compose <args>  docker compose against the current release (logs, ps, run, restart)
 #
 # Usually run through deploy/ops (release, rollback, status). Run as the deploy user (member of the
 # docker group). Reads <config>/{deploy,control,bootstrap}.env.
@@ -14,11 +14,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=normalize-environment.sh
-. "$SCRIPT_DIR/normalize-environment.sh"
+# shellcheck source=environment.sh
+. "$SCRIPT_DIR/environment.sh"
 ENVIRONMENT="$(normalize_environment "${1:-}")"
 ACTION="${2:-}"
-case "$ENVIRONMENT" in staging|production) ;; *) sed -n '2,11p' "$0" >&2; exit 1 ;; esac
+is_environment "$ENVIRONMENT" || { sed -n '2,11p' "$0" >&2; exit 1; }
 [ -n "$ACTION" ] || { sed -n '2,11p' "$0" >&2; exit 1; }
 
 log() { printf '[release %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }

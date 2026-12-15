@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Restore one environment from a backup.sh folder: the database (mongorestore --drop) and the
 # uploads bucket. Replaces what is there now.
-#   restore.sh <local|staging|stage|production|prod> <backup folder>   (usually: deploy/ops restore <env> <folder>)
+#   restore.sh <dev|test|staging|production> <backup folder>   (usually: deploy/ops restore <env> <folder>)
 # Run it through deploy/ops restore, which stops web, worker and scheduler around it.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=normalize-environment.sh
-. "$SCRIPT_DIR/normalize-environment.sh"
+# shellcheck source=environment.sh
+. "$SCRIPT_DIR/environment.sh"
 ENVIRONMENT="$(normalize_environment "${1:-}")"
 SRC="${2:-}"
-case "$ENVIRONMENT" in local|staging|production) ;; *) echo "Usage: $0 local|staging|stage|production|prod <backup folder>" >&2; exit 1 ;; esac
+is_environment "$ENVIRONMENT" || { echo "Usage: $0 <env> <backup folder>   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
 [ -f "$SRC/control.archive.gz" ] || { echo "No control.archive.gz in '$SRC'." >&2; exit 1; }
 SRC="$(cd "$SRC" && pwd)"
 # shellcheck source=env.sh

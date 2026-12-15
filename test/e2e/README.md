@@ -5,7 +5,7 @@ Tests are derived from [docs/00-product/e2e-test-scenarios.md](../../docs/00-pro
 ## Setup
 
 1. Install browsers (once): `pnpm exec playwright install chromium`
-2. Copy `.env.e2e.example` to `.env.e2e` (git-ignored) and fill in the logins and secrets.
+2. Copy `.env.e2e.example` to `.env.e2e` (git-ignored), fill in the logins and secrets, then create the test database: `pnpm initdb test`.
 3. Start the app against the e2e config: `pnpm dev:e2e` (loads `.env.e2e`, default http://localhost:4321)
 4. Optional: set `PLAYWRIGHT_BASE_URL` and auth in `.env.e2e` (Playwright loads it):
    - `PLAYWRIGHT_BASE_URL=http://localhost:4321`

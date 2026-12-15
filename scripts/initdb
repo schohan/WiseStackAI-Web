@@ -1,75 +1,86 @@
 #!/usr/bin/env bash
 #
-# Idempotent database initialization: run migrations (schema + indexes) then seeds
-# (superadmin user, RBAC, system config, billing tiers, model registry, etc.).
-# Safe to run multiple times — migrations and seeds track applied versions and skip
-# already-applied steps.
+# Create or update one environment's database from this machine, with Node (no Docker):
+# migrations (schema and indexes), then seeds (superadmin, RBAC, system config, billing tiers,
+# scenarios). Safe to rerun: applied steps are recorded and skipped.
 #
-# Usage: from repo root:
-#   ./scripts/initdb [env]
-#   or: pnpm run initdb [env]
-#   or: pnpm run initdb:dev   (dev)
-#   or: pnpm run initdb:e2e  (e2e/test)
-#   or: pnpm run initdb:staging
-#   or: pnpm run initdb:prod
+#   scripts/initdb [env]        env: dev (default, also local), test (also e2e), staging (stage),
+#   pnpm initdb <env>                production (prod)
+#   deploy/ops db init <env>    the same, and in a container when the database is inside the stack
 #
-# Database configuration per environment (env file is loaded and exported before
-# running migrations and seeds; db-config reads DATABASE_* from process.env):
+# Settings, the first found:
+#   1. the environment's settings folder (deploy/vps/environment.sh): control.env and bootstrap.env
+#      in deploy/.local/<env>/ on a laptop or ~/wisestack/<env>/config/ on a server, unless its
+#      database is inside a Docker stack (DB_MODE=container). A DATABASE_URL that names
+#      host.docker.internal (how containers reach this machine) is used as 127.0.0.1.
+#   2. a file at the repository root, which `pnpm dev` also reads: dev → .env, test → .env.e2e,
+#      staging → .env.staging, production → .env.production.
 #
-#   dev   → .env           (default app / local dev database)
-#   e2e   → .env.e2e       (e2e/test database, e.g. wisestackai-test)
-#   test  → .env.e2e       (same as e2e)
-#   staging → .env.staging
-#   prod    → .env.production
-#
-set -e
+# For staging and production the database must be wisestack_<env> (src/lib/db/database-target.ts),
+# on Atlas unless deploy.env (or the file) sets DB_MODE=host or container.
+# See docs/runbooks/00-new-database.md.
+set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
+# shellcheck source=../deploy/vps/environment.sh
+. "$REPO_ROOT/deploy/vps/environment.sh"
 
-# ─── Database / env configuration per environment ─────────────────────────
-ENV_NAME="${1:-dev}"
+ENV_NAME="$(normalize_environment "${1:-dev}")"
+is_environment "$ENV_NAME" || { echo "[initdb] Unknown environment '${1:-}' ($ENVIRONMENT_NAMES)." >&2; exit 1; }
+
+CONFIG_DIR="$(environment_config_dir "$ENV_NAME" "$REPO_ROOT")"
+# Only the chosen settings count: nothing from the shell or another file may change the target.
+unset DATABASE_URL DATABASE_NAME DATABASE_HOST DATABASE_PORT DATABASE_USER DATABASE_PASSWORD DB_MODE
+
 case "$ENV_NAME" in
-  dev)
-    ENV_FILE=".env"
-    ;;
-  e2e|test)
-    ENV_FILE=".env.e2e"
-    ;;
-  staging)
-    ENV_FILE=".env.staging"
-    ;;
-  prod)
-    ENV_FILE=".env.production"
-    ;;
-  *)
-    echo "[initdb] Unknown environment: $ENV_NAME. Use: dev, e2e, test, staging, or prod." >&2
-    exit 1
-    ;;
+  dev) ENV_FILE=".env" ;;
+  test) ENV_FILE=".env.e2e" ;;
+  staging) ENV_FILE=".env.staging" ;;
+  production) ENV_FILE=".env.production" ;;
 esac
-
-if [ ! -f "$ENV_FILE" ]; then
-  echo "[initdb] Env file not found: $ENV_FILE" >&2
+FOLDER_DB_MODE=""
+if [ -f "$CONFIG_DIR/control.env" ]; then
+  FOLDER_DB_MODE="$(grep -E '^DB_MODE=' "$CONFIG_DIR/deploy.env" 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+fi
+# A database inside a Docker stack is only reachable from that stack; the root file (pnpm dev's
+# settings) is then the one this machine can use.
+if [ "$FOLDER_DB_MODE" = container ] && [ ! -f "$ENV_FILE" ]; then
+  echo "[initdb] $ENV_NAME's database runs inside its Docker stack (DB_MODE=container): use deploy/ops db init $ENV_NAME." >&2
   exit 1
 fi
 
-echo "[initdb] Environment: $ENV_NAME (loading $ENV_FILE)"
-if [[ "$ENV_NAME" == staging || "$ENV_NAME" == prod ]]; then
-  unset DATABASE_URL DATABASE_NAME
+if [ -f "$CONFIG_DIR/control.env" ] && [ "$FOLDER_DB_MODE" != container ]; then
+  DB_MODE="$FOLDER_DB_MODE"
+  echo "[initdb] Environment: $ENV_NAME (settings in $CONFIG_DIR)"
+  read_env_file "$CONFIG_DIR/control.env"
+  if [ -f "$CONFIG_DIR/bootstrap.env" ]; then read_env_file "$CONFIG_DIR/bootstrap.env"; fi
+  DATABASE_URL="${DATABASE_URL:-}"
+  DATABASE_URL="${DATABASE_URL//host.docker.internal/127.0.0.1}"
+  export DATABASE_URL DB_MODE="${DB_MODE:-atlas}"
+  # The app's own .env loader (src/lib/load-env.ts) must add nothing to these settings.
+  export DOTENV_CONFIG_PATH=/dev/null
+else
+  if [ ! -f "$ENV_FILE" ]; then
+    echo "[initdb] No settings for $ENV_NAME: neither $CONFIG_DIR/control.env nor $ENV_FILE." >&2
+    echo "[initdb] Create them with deploy/ops init $ENV_NAME --db host (or --db atlas); see docs/runbooks/00-new-database.md." >&2
+    exit 1
+  fi
+  echo "[initdb] Environment: $ENV_NAME (settings in $ENV_FILE)"
+  set -a
+  # shellcheck source=/dev/null
+  . "./$ENV_FILE"
+  set +a
+  export DOTENV_CONFIG_PATH="$REPO_ROOT/$ENV_FILE"
 fi
-set -a
-# shellcheck source=/dev/null
-. "./$ENV_FILE"
-set +a
-export DOTENV_CONFIG_PATH="$REPO_ROOT/$ENV_FILE"
+export ENVIRONMENT="$ENV_NAME"
 
-if [[ "$ENV_NAME" == staging || "$ENV_NAME" == prod ]] && [[ -z "${DATABASE_URL:-}" ]]; then
-  echo "[initdb] Set DATABASE_URL in $ENV_FILE." >&2
-  exit 1
+# dev and test fall back to mongodb://localhost:27017 (src/lib/db-config.ts); staging and production never do.
+if [ "$ENV_NAME" = staging ] || [ "$ENV_NAME" = production ]; then
+  [ -n "${DATABASE_URL:-}" ] || { echo "[initdb] Set DATABASE_URL for $ENV_NAME." >&2; exit 1; }
 fi
 
-echo "[initdb] Initializing MongoDB (migrations + seeds) …"
-pnpm db:migrate
-pnpm db:seed
+echo "[initdb] Migrations and seeds …"
+pnpm --silent db:migrate
+pnpm --silent db:seed
 echo "[initdb] Done."

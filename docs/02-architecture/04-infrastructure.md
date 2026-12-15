@@ -2,9 +2,10 @@
 
 ## Run locally
 
-1. Install the workspace dependencies with `pnpm install`. Configure local MongoDB with `DATABASE_URL`, and set `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` for the local app. See [auth setup](../../README-AUTH.md) and [database configuration](../../src/lib/db-config.ts).
-2. Run `pnpm db:migrate` and `pnpm db:seed` against the local database. Supply `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` to the seed command if you need Platform Ops access.
-3. Run `pnpm dev:full` for the web app (`http://localhost:4321`) and a job worker, with mock inference. `pnpm dev:full:live` calls providers; set `LLM_OVERRIDE_URL` to send every call to a local OpenAI-compatible server instead. `pnpm dev` alone starts only the web app, and queued jobs wait until `pnpm dev:worker` runs.
+[Laptop setup](../../SETUP.md) has the steps. In short:
+
+1. `pnpm install`, then create the database with `pnpm initdb dev` (settings in the root `.env`; see [create an environment's database](../runbooks/00-new-database.md) and [sign-in setup](../auth-setup.md)).
+2. Run `pnpm dev:full` for the web app (`http://localhost:4321`) and a job worker, with mock inference. `pnpm dev:full:live` calls providers; set `LLM_OVERRIDE_URL` to send every call to a local OpenAI-compatible server instead. `pnpm dev` alone starts only the web app, and queued jobs wait until `pnpm dev:worker` runs.
 
 Useful checks are `pnpm test:run`, `pnpm astro check` and `pnpm build`. See [scripts](../../package.json) and the [web CI workflow](../../.github/workflows/web.yml).
 
@@ -12,7 +13,7 @@ Useful checks are `pnpm test:run`, `pnpm astro check` and `pnpm build`. See [scr
 
 `pnpm build` produces one Node build; `dist/runtime/main.mjs` runs it as `ROLE=web`, `worker` or `all`. The [Dockerfile](../../Dockerfile) packages it as one image. Web and workers share one MongoDB database, which holds the job queue, and one S3-compatible bucket for uploads. Any number of web replicas can serve requests; sign-in rate limits, live updates and cancel go through MongoDB. A scheduled `main.mjs maintenance` pass (under a database lease) does the periodic work. Run any number of workers: they claim jobs with leases, and a job whose worker stops is taken over once its lease expires. Live inference needs provider connections (or `OPENROUTER_API_KEY`) and `PROVIDER_CREDENTIALS_KEY`.
 
-To run the whole stack on your machine (gateway, two roles, scheduler, MongoDB, S3 storage), run `deploy/ops up local`. To stand up staging or production, follow the [deployment playbooks](../../deploy/README.md). See [production readiness](../production-readiness.md) for the release gates and cutover checks, and the [runbooks](../runbooks/README.md) for each workflow.
+To run the whole stack on your machine (gateway, two roles, scheduler, MongoDB, S3 storage), run `deploy/ops up <env>` (see [laptop setup](../../SETUP.md)). To stand up staging or production, follow the [deployment playbooks](../../deploy/README.md). See [production readiness](../production-readiness.md) for the release gates and cutover checks, and the [runbooks](../runbooks/README.md) for each workflow.
 
 ## Triage a stuck job
 

@@ -8,7 +8,7 @@ describe("readLogConfig", () => {
     expect(config.level).toBe("info");
     expect(config.file.maxBytes).toBe(10_485_760);
     expect(config.file.backupCount).toBe(10);
-    expect(config.file.fileName).toBe("control-plane.log");
+    expect(config.file.fileName).toBe("wisestack.log");
   });
 
   it("accepts file rotation settings", () => {
@@ -50,7 +50,7 @@ describe("readLogConfig", () => {
       SPLUNK_HEC_URL: "https://splunk.example:8088/services/collector/event",
       SPLUNK_HEC_TOKEN: "hec-token",
       SPLUNK_HEC_INDEX: "wisestack",
-      SPLUNK_HEC_SOURCE: "control-plane",
+      SPLUNK_HEC_SOURCE: "wisestack",
     });
     expect(config.splunk.token).toBe("hec-token");
     expect(config.splunk.index).toBe("wisestack");

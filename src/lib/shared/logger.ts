@@ -27,7 +27,7 @@ const REDACT_PATHS = [
 function loggerOptions(level: string): LoggerOptions {
   return {
     level,
-    base: { service: "control-plane" },
+    base: { service: "wisestack" },
     redact: { paths: REDACT_PATHS, censor: "[redacted]" },
     formatters: {
       log(object) {

@@ -27,7 +27,7 @@ describe("RotatingLogFile", () => {
     const directory = tempDir();
     const stream = new RotatingLogFile({
       directory,
-      fileName: "control-plane.log",
+      fileName: "wisestack.log",
       maxBytes: 50,
       backupCount: 2,
     });
@@ -37,9 +37,9 @@ describe("RotatingLogFile", () => {
     }
     const names = fs.readdirSync(directory).sort();
     expect(names).toEqual([
-      "control-plane.log",
-      "control-plane.log.1",
-      "control-plane.log.2",
+      "wisestack.log",
+      "wisestack.log.1",
+      "wisestack.log.2",
     ]);
     for (const name of names) {
       expect(fs.statSync(path.join(directory, name)).size).toBeLessThanOrEqual(50);
@@ -55,7 +55,7 @@ describe("workflow file logs", () => {
       level: "info",
       file: {
         directory,
-        fileName: "control-plane.log",
+        fileName: "wisestack.log",
         maxBytes: 1_000_000,
         backupCount: 2,
       },
@@ -63,7 +63,7 @@ describe("workflow file logs", () => {
         url: "https://splunk.example/services/collector/event",
         token: "unused",
         index: "main",
-        source: "control-plane",
+        source: "wisestack",
         sourcetype: "wisestack:workflow",
       },
     };
@@ -79,7 +79,7 @@ describe("workflow file logs", () => {
       "workflow_started",
     );
     await new Promise((resolve) => setTimeout(resolve, 30));
-    const text = fs.readFileSync(path.join(directory, "control-plane.log"), "utf8");
+    const text = fs.readFileSync(path.join(directory, "wisestack.log"), "utf8");
     const row = JSON.parse(text) as {
       workflow: string;
       orgId: string;
@@ -94,7 +94,7 @@ describe("workflow file logs", () => {
     expect(row.orgId).toBe("org_1");
     expect(row.userId).toBe("user_1");
     expect(row.jobId).toBe("job_1");
-    expect(row.service).toBe("control-plane");
+    expect(row.service).toBe("wisestack");
     expect(row.api_key).toBe("[redacted]");
     expect(text).not.toContain("sk-live");
   });
@@ -106,7 +106,7 @@ describe("workflow file logs", () => {
       level: "info",
       file: {
         directory,
-        fileName: "control-plane.log",
+        fileName: "wisestack.log",
         maxBytes: 1_000_000,
         backupCount: 2,
       },
@@ -114,7 +114,7 @@ describe("workflow file logs", () => {
         url: "https://splunk.example/services/collector/event",
         token: "unused",
         index: "main",
-        source: "control-plane",
+        source: "wisestack",
         sourcetype: "wisestack:workflow",
       },
     };
@@ -134,7 +134,7 @@ describe("workflow file logs", () => {
     }, "browser-id");
     await new Promise((resolve) => setTimeout(resolve, 30));
     const lines = fs
-      .readFileSync(path.join(directory, "control-plane.log"), "utf8")
+      .readFileSync(path.join(directory, "wisestack.log"), "utf8")
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line) as { requestId?: string; params?: { run_id?: string }; msg: string });
@@ -154,7 +154,7 @@ describe("SplunkLogStream", () => {
         url: "https://splunk.example:8088/services/collector/event",
         token: "super-secret-token",
         index: "wisestack",
-        source: "control-plane",
+        source: "wisestack",
         sourcetype: "wisestack:workflow",
       },
       async (_url, init) => {
@@ -181,7 +181,7 @@ describe("SplunkLogStream", () => {
       event: { workflow: string; orgId: string; jobId: string };
     };
     expect(payload.index).toBe("wisestack");
-    expect(payload.source).toBe("control-plane");
+    expect(payload.source).toBe("wisestack");
     expect(payload.sourcetype).toBe("wisestack:workflow");
     expect(payload.event.workflow).toBe("quick_compare");
     expect(payload.event.orgId).toBe("org_2");

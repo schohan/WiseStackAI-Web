@@ -1,19 +1,21 @@
 # VPS playbook
 
-Bring up one WiseStackAI environment (staging or production) on a rented Linux VPS with Docker Compose, MongoDB Atlas and an S3-compatible bucket. Every step goes through `deploy/ops` (see [deploy/README.md](../README.md) for the stack's shape and the container contract). The same steps work on a dedicated VM, and on an existing server on your local network with a local MongoDB (see [Existing LAN server](#existing-lan-server)). Do staging first, pass the [staging acceptance checklist](../../docs/release/staging-acceptance.md), then repeat for production on a **separate** host.
+Bring up one WiseStackAI environment on a rented Linux VPS with Docker Compose, MongoDB and an S3-compatible bucket. The environment is `staging` or `production` (aliases `stage`, `prod`), or `dev` or `test` for a shared development or QA server. Every step goes through `deploy/ops` (see [deploy/README.md](../README.md) for the stack's shape and the container contract). The same steps work on a dedicated VM, and on an existing server on your local network with a local MongoDB (see [Existing LAN server](#existing-lan-server)). Do staging first, pass the [staging acceptance checklist](../../docs/release/staging-acceptance.md), then repeat for production on a **separate** host.
+
+**Rehearse on a laptop first.** `deploy/ops up staging` (or `production`) runs the same image, compose file and settings templates on your machine, with no VPS, no root and no DNS. See [laptop setup](../../SETUP.md#3-run-an-environment-as-a-server-does-deployops). What a laptop can't rehearse is this page's host steps: provisioning, DNS, Let's Encrypt and the firewall.
 
 Three settings in `deploy.env` decide the shape:
 
 | Setting | Values | Default |
 | --- | --- | --- |
-| `DB_MODE` | `atlas` (MongoDB Atlas), `container` (a `mongo:7` container in the stack), `host` (a `mongod` installed on the server) | `atlas` |
+| `DB_MODE` | `atlas` (MongoDB Atlas), `container` (a `mongo:7` container in the stack), `host` (a `mongod` outside Docker: on the server, or another server you run). See [create an environment's database](../../docs/runbooks/00-new-database.md). | `atlas` |
 | `STORAGE_MODE` | `external` (AWS S3, Cloudflare R2, GCS with HMAC keys), `container` (SeaweedFS in the stack, for LAN staging) | `external` |
 | `TLS_MODE` | `acme` (Let's Encrypt, public DNS), `internal` (Caddy's own CA, for a LAN), `off` (plain HTTP, trusted networks only) | `acme` |
 
 ## Contents
 
 1. [Before you start](#1-before-you-start)
-2. [Set up Atlas](#2-set-up-atlas)
+2. [Set up the database](#2-set-up-the-database)
 3. [Provision the host](#3-provision-the-host)
 4. [Point DNS at the host](#4-point-dns-at-the-host)
 5. [Write the environment config](#5-write-the-environment-config)
@@ -39,19 +41,11 @@ You need:
 
 One environment runs per host, because the gateway owns ports 80 and 443.
 
-## 2. Set up Atlas
+## 2. Set up the database
 
-Do this once per environment. Use a separate Atlas project per environment so access lists and users can't overlap.
+Create the environment's database and its user before the first release, as [create an environment's database](../../docs/runbooks/00-new-database.md) describes: [Atlas](../../docs/runbooks/00-new-database.md#3-mongodb-atlas) for staging and production, or [MongoDB outside Docker](../../docs/runbooks/00-new-database.md#2-mongodb-outside-docker) on this or another server. The database is `wisestack_<env>`, the user has `readWrite` on it only, and the server's public IPv4 (printed by `provision.sh`) is the only address in Atlas's access list.
 
-1. **Cluster.** Staging can use Flex or M0. For production, use M10 or larger, which includes continuous cloud backup and point-in-time restore. M0 has no backups.
-2. **Database user** (Database Access, password auth). Create one user, for example `wisestack-<env>-control`, and in "Specific privileges" grant `readWrite` on `wisestack_<env>` only.
-
-   Use generated passwords and percent-encode any reserved characters in the connection string.
-3. **Network access.** Add the VPS public IPv4 as a `/32`. `provision.sh` prints it. Don't add `0.0.0.0/0`.
-4. **Connection string.** Copy the `mongodb+srv://...mongodb.net/` string and put the database name in the path:
-   - `mongodb+srv://wisestack-staging-control:PW@cluster0.abcde.mongodb.net/wisestack_staging?retryWrites=true&w=majority`
-
-The database is created on first write. The migrate step refuses to run unless the URL names `wisestack_<env>` on an `*.mongodb.net` host. This stops a staging config from migrating the production database.
+The migrate step refuses to run unless the URL names `wisestack_<env>`, and with `DB_MODE=atlas` an `*.mongodb.net` host. This stops a staging config from migrating the production database.
 
 ## 3. Provision the host
 
@@ -114,7 +108,7 @@ Generate each secret with `openssl rand -hex 32` (`openssl rand -base64 32` for 
 
 Store `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` in your password manager too. Losing them logs everyone out or loses saved provider keys. `control.env` uses Docker's raw format: `KEY=value`, with no quotes and no `export`.
 
-Each app container checks its own settings when it starts and exits with a list of what is missing. For the full list of optional settings (features, email, social sign-in, Stripe, storage endpoints, logging), see the [deployment reference](../../DeploymentGuide.md) and [production readiness](../../docs/production-readiness.md#environment-variables-to-set-at-deploy).
+Each app container checks its own settings when it starts and exits with a list of what is missing. For the optional settings (features, email, social sign-in, Stripe, storage endpoints, logging), see [control.env.example](env/control.env.example), [run without containers](../README.md#run-without-containers), [sign-in setup](../../docs/auth-setup.md) and [production readiness](../../docs/production-readiness.md#environment-variables-to-set-at-deploy).
 
 ## 6. First release
 
@@ -214,7 +208,7 @@ To load a production backup into staging, add `--nsFrom 'wisestack_production.*'
 
 Use this for a staging server on your own network that already runs Docker. The same commands apply, with four differences: no firewall changes, a local MongoDB, storage in the stack, and HTTPS from Caddy's own certificate authority.
 
-To try the whole stack on your own machine first, without a server, run `deploy/ops up local` (see [deploy/README.md](../README.md)).
+To try the whole stack on your own machine first, without a server, run `deploy/ops up staging` (see [laptop setup](../../SETUP.md#3-run-an-environment-as-a-server-does-deployops)).
 
 **1. Prepare the host.** Run the provisioning script with the firewall left alone, so other services on the server stay reachable. You can deploy as your own account:
 
@@ -239,11 +233,7 @@ An existing Docker is kept as is: no config change, no restart. The script still
   - `DATABASE_URL=mongodb://mongo:27017/wisestack_staging`
 
   `ops backup` and `ops restore` work with it. Removing that volume deletes the data.
-- **`DB_MODE=host`.** Use this if you install MongoDB on the server itself (MongoDB 7 from MongoDB's apt repository). The containers reach it as `host.docker.internal`, which is the Docker bridge address, usually `172.17.0.1`. To make that work:
-  - in `/etc/mongod.conf`, set `net.bindIp: 127.0.0.1,172.17.0.1` and `security.authorization: enabled`, then restart `mongod`;
-  - create a user with `readWrite` on `wisestack_staging`;
-  - if `ufw` is active, allow Docker networks to reach the port: `ufw allow from 172.16.0.0/12 to any port 27017 proto tcp`;
-  - use URLs like `mongodb://USER:PW@host.docker.internal:27017/wisestack_staging?authSource=admin`.
+- **`DB_MODE=host`.** Use this if you install MongoDB on the server itself, for example to back it up with your own tools. Follow [MongoDB outside Docker](../../docs/runbooks/00-new-database.md#2-mongodb-outside-docker), including [letting the Docker stack reach it](../../docs/runbooks/00-new-database.md#let-the-docker-stack-reach-it). URLs look like `mongodb://USER:PW@host.docker.internal:27017/wisestack_staging?authSource=admin`.
 
 A single MongoDB server (no replica set) is fine. The app uses no transactions.
 

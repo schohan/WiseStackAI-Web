@@ -2,7 +2,7 @@
 #   acme      staging.example.com             Let's Encrypt (public DNS, ports 80/443 open to the internet)
 #   internal  staging.lan + "tls internal"    Caddy's own CA (trust its root certificate on each client)
 #   off       http://staging.lan              plain HTTP, private networks only
-#   local     :80                             `deploy/ops up local` (plain HTTP on localhost)
+#   local     :80                             `deploy/ops up <env>` on a laptop (plain HTTP on localhost)
 {
 	# Clients opening https://<IP> send no SNI; without this Caddy can't choose a certificate.
 	default_sni {$DEFAULT_SNI}

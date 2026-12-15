@@ -129,7 +129,7 @@ type FileRef = {
 /** The log file every process writes: web and worker share one file in one directory. */
 export function logSourcesFromEnv(env: NodeJS.ProcessEnv = process.env): LogSource[] {
   const control = readLogConfig(env, false);
-  return [{ label: "control-plane", directory: control.file.directory, fileName: control.file.fileName }];
+  return [{ label: "wisestack", directory: control.file.directory, fileName: control.file.fileName }];
 }
 
 /** Shown when the logs page has no lines to list. */

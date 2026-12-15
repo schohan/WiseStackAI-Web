@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read-only preflight for one environment on this host. Run it before the first release and
 # whenever something changed; release.sh runs it too.
-#   check-env.sh <staging|stage|production|prod>        (usually: deploy/ops check <env>)
+#   check-env.sh <dev|test|staging|production>        (usually: deploy/ops check <env>)
 # Checks the config files, host resources, required software, ports 80/443, outbound network,
 # the site name, object storage settings, and the database (connect, database name, write
 # access). Changes nothing. The image checks its own settings again at startup (check-env).
@@ -9,10 +9,10 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=normalize-environment.sh
-. "$SCRIPT_DIR/normalize-environment.sh"
+# shellcheck source=environment.sh
+. "$SCRIPT_DIR/environment.sh"
 ENVIRONMENT="$(normalize_environment "${1:-}")"
-case "$ENVIRONMENT" in staging|production) ;; *) echo "Usage: $0 staging|stage|production|prod" >&2; exit 1 ;; esac
+is_environment "$ENVIRONMENT" || { echo "Usage: $0 <env>   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
 # shellcheck source=env.sh
 . "$SCRIPT_DIR/env.sh"
 
@@ -61,10 +61,10 @@ for key in SUPERADMIN_EMAIL SUPERADMIN_PASSWORD; do
 done
 [ -z "$missing" ] && pass "bootstrap.env has the superadmin login" || fail "bootstrap.env is missing:$missing"
 
-[ "$(env_value control.env INFERENCE_MODE)" != "mock" ] && pass "INFERENCE_MODE is not mock" || fail "control.env sets INFERENCE_MODE=mock; jobs would call no provider"
+if [ "$(env_value control.env INFERENCE_MODE)" != "mock" ]; then pass "INFERENCE_MODE is not mock"
+else case "$ENVIRONMENT" in dev|test) info "INFERENCE_MODE=mock: jobs call no provider" ;; *) fail "control.env sets INFERENCE_MODE=mock; jobs would call no provider" ;; esac; fi
 [ -z "$(env_value control.env BETTER_AUTH_URL)" ] || warn "control.env sets BETTER_AUTH_URL; compose.yaml sets the right value, remove it"
 [ -z "$(env_value control.env ROLE)" ] || warn "control.env sets ROLE; compose.yaml sets it per service (web, worker), remove it"
-[ ! -f "$CONFIG_DIR/execution.env" ] || warn "execution.env is no longer read; the Python execution plane is gone. Delete it"
 [ -z "$(env_value control.env MAINTENANCE_WORKER_SECRET)" ] || warn "control.env sets MAINTENANCE_WORKER_SECRET; maintenance runs in the stack now, remove it"
 
 # Object storage: web stores uploads and the worker reads them, so both use the same bucket.

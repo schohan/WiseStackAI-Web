@@ -2,7 +2,7 @@ import type { ObjectId } from "mongodb";
 import type { GoldenDatasetSample } from "./golden-dataset.schema";
 
 /**
- * A rule-based scan for personal data and secrets in test cases. It runs in the control plane
+ * A rule-based scan for personal data and secrets in test cases. It runs in the app
  * whenever a dataset version is stored. Findings record what was found and where (type, case
  * id, field, count), never the matched text, so the scan result itself never holds personal data.
  * Masking replaces each match with a token such as `[EMAIL]`.

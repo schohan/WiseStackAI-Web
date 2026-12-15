@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Back up one environment: the database (mongodump) and the uploads bucket (S3 sync).
-#   backup.sh <local|staging|stage|production|prod>        (usually: deploy/ops backup <env>)
+#   backup.sh <dev|test|staging|production>        (usually: deploy/ops backup <env>)
 # Writes $BACKUP_DIR/<env>/<UTC timestamp>/{control.archive.gz,storage/} and keeps the newest
 # $BACKUP_KEEP. Copies stay on this host: sync $BACKUP_DIR off-host (rclone, restic, provider
 # snapshots). Restore: deploy/ops restore <env> <backup folder>.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=normalize-environment.sh
-. "$SCRIPT_DIR/normalize-environment.sh"
+# shellcheck source=environment.sh
+. "$SCRIPT_DIR/environment.sh"
 ENVIRONMENT="$(normalize_environment "${1:-}")"
-case "$ENVIRONMENT" in local|staging|production) ;; *) echo "Usage: $0 local|staging|stage|production|prod" >&2; exit 1 ;; esac
+is_environment "$ENVIRONMENT" || { echo "Usage: $0 <env>   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
 # shellcheck source=env.sh
 . "$SCRIPT_DIR/env.sh"
 BACKUP_KEEP="${BACKUP_KEEP:-14}"

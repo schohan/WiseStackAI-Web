@@ -84,7 +84,7 @@ export function readLogConfig(
     url: (env.SPLUNK_HEC_URL ?? "").trim(),
     token: (env.SPLUNK_HEC_TOKEN ?? "").trim(),
     index: (env.SPLUNK_HEC_INDEX ?? "main").trim() || "main",
-    source: (env.SPLUNK_HEC_SOURCE ?? "control-plane").trim() || "control-plane",
+    source: (env.SPLUNK_HEC_SOURCE ?? "wisestack").trim() || "wisestack",
     sourcetype: (env.SPLUNK_HEC_SOURCETYPE ?? "wisestack:workflow").trim() || "wisestack:workflow",
   };
   if (sink === "splunk") {
@@ -100,7 +100,7 @@ export function readLogConfig(
     level: (env.LOG_LEVEL ?? "").trim() || (isProd ? "info" : "debug"),
     file: {
       directory: (env.LOG_DIR ?? "./logs").trim() || "./logs",
-      fileName: fileName(env.LOG_FILE_NAME, "control-plane.log"),
+      fileName: fileName(env.LOG_FILE_NAME, "wisestack.log"),
       maxBytes: parseLogMaxBytes(env.LOG_FILE_MAX_BYTES, 10 * MB, "LOG_FILE_MAX_BYTES"),
       backupCount: positiveInt(env.LOG_FILE_BACKUP_COUNT, 10, "LOG_FILE_BACKUP_COUNT"),
     },

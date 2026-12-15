@@ -1,4 +1,4 @@
-# One WiseStackAI environment on one Docker host: a laptop (`deploy/ops up local`), a LAN server
+# One WiseStackAI environment on one Docker host: a laptop (`deploy/ops up <env>`), a LAN server
 # or a VPS (`deploy/ops release <env>`). deploy/ops sets every ${VAR} below; don't run it by hand.
 #
 #   gateway      Caddy: TLS and load balancing across web replicas. The only published ports.
