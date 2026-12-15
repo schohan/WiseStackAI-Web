@@ -7,7 +7,7 @@ import {
   checkFixture,
   publishZone,
   renderZone,
-} from "../../../../../scripts/dns/zone-lib.ts";
+} from "../../../scripts/dns/zone-lib.ts";
 
 const env = {
   AGENT_HOST: "example.com",

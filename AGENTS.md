@@ -45,7 +45,7 @@
 
 ## Runbooks
 - `docs/runbooks/` has one page per operational workflow. A change to a workflow's code path, data, settings or failure modes updates its runbook in the same commit.
-- `apps/control-plane/src/test/docs/doc-paths.test.ts` fails if a living doc (anything in `docs/` outside `archive/` and `plans/`) cites a file that no longer exists.
+- `src/test/docs/doc-paths.test.ts` fails if a living doc (anything in `docs/` outside `archive/` and `plans/`) cites a file that no longer exists.
 
 ## Core Principles
 - **Simplicity First**: Make every change as simple as possible. Impact minimal code.

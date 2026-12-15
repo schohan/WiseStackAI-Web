@@ -1,6 +1,6 @@
 # Features and modules index
 
-One row per feature or module: what it does, its doc, and its code. Code paths are under `apps/control-plane/src/`. Routes are under `pages/api/` (tenant routes in `pages/api/orgs/[orgId]/`, superadmin routes in `pages/api/admin/`).
+One row per feature or module: what it does, its doc, and its code. Code paths are under `src/`. Routes are under `pages/api/` (tenant routes in `pages/api/orgs/[orgId]/`, superadmin routes in `pages/api/admin/`).
 
 ## Product features (`lib/features/`)
 

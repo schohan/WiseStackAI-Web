@@ -115,7 +115,7 @@ the billing account):
 
 ## Config and flags
 
-Env vars, read in `apps/control-plane/src/lib/config.ts`:
+Env vars, read in `src/lib/config.ts`:
 
 | Key | Effect when unset |
 | --- | --- |

@@ -6,7 +6,7 @@ How a benchmark scores these datasets is in [07-benchmark-scoring.md](07-benchma
 
 ## 1. Task types
 
-Defined in `apps/control-plane/src/lib/dataset-task-types.ts`.
+Defined in `src/lib/dataset-task-types.ts`.
 
 | Task type | Typical use | Needs | Suggested metrics |
 |---|---|---|---|
@@ -131,7 +131,7 @@ sequenceDiagram
 
 | Concern | Files |
 |---|---|
-| Task types, criteria helpers | `apps/control-plane/src/lib/dataset-task-types.ts` |
+| Task types, criteria helpers | `src/lib/dataset-task-types.ts` |
 | Dataset model and persistence | `lib/features/golden-datasets/workflows/datasets/` (`golden-dataset.schema.ts`, `.repository.ts`, `.service.ts`) |
 | Suggested metrics | `lib/features/golden-datasets/workflows/datasets/dataset-metrics.ts` |
 | Task settings UI | `components/datasets/TaskTypePicker.svelte`, `DatasetTaskSettings.svelte`, `CriteriaEditor.svelte` |

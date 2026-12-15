@@ -86,7 +86,7 @@ Invariants:
 
 | Key | Effect |
 | --- | --- |
-| `FEATURE_GOLDEN_SYNTHESIS` (env) | In production synthesis is off unless `true` or `1`; elsewhere on. Off returns 403 `FEATURE_DISABLED`. Read in `apps/control-plane/src/lib/config.ts` (`features.goldenSynthesis`). |
+| `FEATURE_GOLDEN_SYNTHESIS` (env) | In production synthesis is off unless `true` or `1`; elsewhere on. Off returns 403 `FEATURE_DISABLED`. Read in `src/lib/config.ts` (`features.goldenSynthesis`). |
 | `platformModels.goldenSynthesis` (system config) | Model for text synthesis; falls back to `SYNTHESIS_INFERENCE_ID`, then an automatic default (`lib/modules/platform-models/platform-models.ts`). |
 | `platformModels.imageSynthesis` | Vision model for `from_images`. |
 | `INFERENCE_MODE` | `mock` returns sample drafts and calls no model. Defaults to `live` in production or when `LLM_OVERRIDE_URL` is set, `mock` otherwise. |

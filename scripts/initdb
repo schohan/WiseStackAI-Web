@@ -16,11 +16,11 @@
 # Database configuration per environment (env file is loaded and exported before
 # running migrations and seeds; db-config reads DATABASE_* from process.env):
 #
-#   dev   → apps/control-plane/.env           (default app / local dev database)
-#   e2e   → apps/control-plane/.env.e2e       (e2e/test database, e.g. wisestackai-test)
-#   test  → apps/control-plane/.env.e2e       (same as e2e)
-#   staging → apps/control-plane/.env.staging
-#   prod    → apps/control-plane/.env.production
+#   dev   → .env           (default app / local dev database)
+#   e2e   → .env.e2e       (e2e/test database, e.g. wisestackai-test)
+#   test  → .env.e2e       (same as e2e)
+#   staging → .env.staging
+#   prod    → .env.production
 #
 set -e
 
@@ -32,16 +32,16 @@ cd "$REPO_ROOT"
 ENV_NAME="${1:-dev}"
 case "$ENV_NAME" in
   dev)
-    ENV_FILE="apps/control-plane/.env"
+    ENV_FILE=".env"
     ;;
   e2e|test)
-    ENV_FILE="apps/control-plane/.env.e2e"
+    ENV_FILE=".env.e2e"
     ;;
   staging)
-    ENV_FILE="apps/control-plane/.env.staging"
+    ENV_FILE=".env.staging"
     ;;
   prod)
-    ENV_FILE="apps/control-plane/.env.production"
+    ENV_FILE=".env.production"
     ;;
   *)
     echo "[initdb] Unknown environment: $ENV_NAME. Use: dev, e2e, test, staging, or prod." >&2

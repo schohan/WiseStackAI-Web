@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Start the web app (Astro dev server) and the job worker using apps/control-plane/.env.e2e
-# instead of apps/control-plane/.env.
+# Start the web app (Astro dev server) and the job worker using .env.e2e
+# instead of .env.
 #
 # Usage: from repo root:
 #   ./scripts/dev-e2e
@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
-ENV_FILE="apps/control-plane/.env.e2e"
+ENV_FILE=".env.e2e"
 if [ ! -f "$ENV_FILE" ]; then
   echo "[dev-e2e] No $ENV_FILE found. Copy $ENV_FILE.example to it and fill it in." >&2
   exit 1

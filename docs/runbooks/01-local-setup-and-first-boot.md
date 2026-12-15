@@ -6,10 +6,10 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 
 ## Code path
 
-1. `scripts/initdb` loads the control plane's env file for the target from `apps/control-plane/` (`dev` → `.env`, `e2e` → `.env.e2e`, `staging` → `.env.staging`, `prod` → `.env.production`), then runs migrations and seeds. Both are idempotent and record what already ran.
-2. `apps/control-plane/src/lib/db/run-migrations.ts` applies `apps/control-plane/src/lib/db/migrations/` (schema and indexes).
-3. `apps/control-plane/src/lib/db/run-seeds.ts` applies `apps/control-plane/src/lib/db/seeds/` in order: roles and permissions (`001-rbac.ts`), the superadmin (`002-superadmin.ts`), system config, billing tiers, scenarios, provider presets and feature flags.
-4. Start the web app and a worker (see Settings). One codebase runs both: `ROLE=web`, `ROLE=worker` or `ROLE=all` (`apps/control-plane/src/runtime/main.ts`).
+1. `scripts/initdb` loads the control plane's env file for the target from the repository root (`dev` → `.env`, `e2e` → `.env.e2e`, `staging` → `.env.staging`, `prod` → `.env.production`), then runs migrations and seeds. Both are idempotent and record what already ran.
+2. `src/lib/db/run-migrations.ts` applies `src/lib/db/migrations/` (schema and indexes).
+3. `src/lib/db/run-seeds.ts` applies `src/lib/db/seeds/` in order: roles and permissions (`001-rbac.ts`), the superadmin (`002-superadmin.ts`), system config, billing tiers, scenarios, provider presets and feature flags.
+4. Start the web app and a worker (see Settings). One codebase runs both: `ROLE=web`, `ROLE=worker` or `ROLE=all` (`src/runtime/main.ts`).
 5. Sign in as the superadmin, then do [platform setup](02-platform-setup.md). Until a provider connection exists, nothing that calls a model works.
 
 ## Data
@@ -23,7 +23,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 
 ## Settings
 
-- `apps/control-plane/.env`, loaded by the Astro config and `apps/control-plane/src/lib/load-env.ts`, for both processes: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`.
+- `.env`, loaded by the Astro config and `src/lib/load-env.ts`, for both processes: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`.
 - `INFERENCE_MODE`: `mock` (the default in development: sample answers, real scoring, no provider calls) or `live`. `LLM_OVERRIDE_URL` sends every model call to one local OpenAI-compatible server (Ollama, vLLM, LM Studio) and makes `live` the default.
 - Which processes to run:
 
@@ -37,7 +37,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 ## Test it
 
 - Unit: `pnpm test:run`.
-- E2E: copy `apps/control-plane/.env.e2e.example` to `apps/control-plane/.env.e2e` (git-ignored) and fill it in, then `pnpm initdb:e2e`, then `pnpm dev:e2e` (web and worker load `apps/control-plane/.env.e2e`), then `pnpm test:e2e smoke.spec.ts`.
+- E2E: copy `.env.e2e.example` to `.env.e2e` (git-ignored) and fill it in, then `pnpm initdb:e2e`, then `pnpm dev:e2e` (web and worker load `.env.e2e`), then `pnpm test:e2e smoke.spec.ts`.
 - Manual: open `http://localhost:4321`, sign in as the superadmin, run a Quick Compare, and check that `/app/admin/ops` shows no jobs waiting under Workers.
 
 ## Debug it

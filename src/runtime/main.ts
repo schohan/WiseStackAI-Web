@@ -1,5 +1,5 @@
 /**
- * Process entry point for the container image (`node apps/control-plane/dist/runtime/main.mjs`).
+ * Process entry point for the container image (`node dist/runtime/main.mjs`).
  *
  *   (no command)   the long-running process ROLE picks:
  *                    web     the Astro server (pages and API) on $PORT

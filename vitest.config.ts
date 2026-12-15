@@ -4,11 +4,11 @@ import { resolve } from 'path';
 export default defineConfig({
   test: {
     // Playwright owns test/e2e/.
-    include: ['apps/control-plane/src/**/*.test.{ts,js,tsx,jsx}'],
+    include: ['src/**/*.test.{ts,js,tsx,jsx}'],
     exclude: ['**/node_modules/**', '**/dist/**', 'test/e2e/**'],
     globals: true,
     environment: 'node',
-    setupFiles: ['./apps/control-plane/src/test/setup.ts'],
+    setupFiles: ['./src/test/setup.ts'],
     // DB + seed tests (MongoMemoryServer, runBothSeeds) often need > 5s
     testTimeout: 15_000,
     // Each DB test file starts its own MongoMemoryServer in beforeAll. In a full parallel run,
@@ -30,7 +30,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': resolve(__dirname, './apps/control-plane/src'),
+      '@': resolve(__dirname, './src'),
     },
   },
 });

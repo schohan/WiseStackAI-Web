@@ -136,7 +136,7 @@ cmd_up() {
   init_local
   load_env local
   say "Building $IMAGE from $REPO_DIR (PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL)"
-  docker build -q -f "$REPO_DIR/apps/control-plane/Dockerfile" --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" \
+  docker build -q -f "$REPO_DIR/Dockerfile" --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" \
     -t "$IMAGE" "$REPO_DIR" >/dev/null
   say "Migrating"
   compose --profile tools run --rm migrate
@@ -224,7 +224,7 @@ cmd_smoke() {
   say "Smoke test on $ENVIRONMENT: sign in, start a mock Quick Compare, wait for the worker"
   # Runs in a web container: it has the app's settings and packages and reaches the gateway.
   SUPERADMIN_EMAIL="$(env_value bootstrap.env SUPERADMIN_EMAIL)" SUPERADMIN_PASSWORD="$(env_value bootstrap.env SUPERADMIN_PASSWORD)" \
-    compose exec -T -w /app/apps/control-plane -e SUPERADMIN_EMAIL -e SUPERADMIN_PASSWORD web \
+    compose exec -T -w /app -e SUPERADMIN_EMAIL -e SUPERADMIN_PASSWORD web \
     node --input-type=module - < "$OPS_DIR/smoke.mjs"
 }
 
@@ -279,7 +279,7 @@ cmd_image() {
       local url="${3:-${PUBLIC_BETTER_AUTH_URL:-}}"
       [ -n "$url" ] || die "Give the site's public URL: deploy/ops image build <tag> https://app.example.com"
       say "Building $tag for $url"
-      docker build -f "$REPO_DIR/apps/control-plane/Dockerfile" --build-arg "PUBLIC_BETTER_AUTH_URL=$url" -t "$tag" "$REPO_DIR" ;;
+      docker build -f "$REPO_DIR/Dockerfile" --build-arg "PUBLIC_BETTER_AUTH_URL=$url" -t "$tag" "$REPO_DIR" ;;
     push)
       say "Pushing $tag"
       docker push "$tag" ;;

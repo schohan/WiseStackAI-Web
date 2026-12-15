@@ -10,7 +10,7 @@ usage() {
 	echo "  web       pages and API (pnpm dev)" >&2
 	echo "  worker    background jobs: Quick Compare, Quick Prompt, drafting, benchmarks" >&2
 	echo "  both      web + worker" >&2
-	echo "  -live     call providers; set LLM_OVERRIDE_URL in apps/control-plane/.env for a local model" >&2
+	echo "  -live     call providers; set LLM_OVERRIDE_URL in .env for a local model" >&2
 }
 
 target=""

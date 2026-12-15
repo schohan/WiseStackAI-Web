@@ -1,6 +1,6 @@
 # End-to-end test scenarios
 
-Scenarios labeled **F-n**, each tied to stories in [user-stories-by-module.md](user-stories-by-module.md) and personas in [personas.md](personas.md). The Playwright specs live in `test/e2e/` at the repo root (config: `playwright.config.ts`; setup and commands: `test/e2e/README.md`). Pages are under `apps/control-plane/src/pages/app/`.
+Scenarios labeled **F-n**, each tied to stories in [user-stories-by-module.md](user-stories-by-module.md) and personas in [personas.md](personas.md). The Playwright specs live in `test/e2e/` at the repo root (config: `playwright.config.ts`; setup and commands: `test/e2e/README.md`). Pages are under `src/pages/app/`.
 
 The app has no org id in page URLs: the active org comes from the session (or the superadmin's assumed org). Org APIs are under `pages/api/orgs/[orgId]/`.
 

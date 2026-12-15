@@ -1,14 +1,14 @@
 # Job lifecycle
 
-Long-running work runs in worker processes, not in the web request. The web process checks a request, charges credits, saves the product record and queues a job in MongoDB (`jobQueue`). A worker claims the job with a lease, runs it, and writes progress and results back to the product record. Quick Compare pages receive those updates over server-sent events (`pages/api/orgs/[orgId]/quick-compare/[matchId]/events.ts`); other pages poll. The queue is in [job-queue](../../apps/control-plane/src/lib/modules/job-queue/); each job type has a handler registered in [job-handlers.ts](../../apps/control-plane/src/lib/modules/job-queue/job-handlers.ts).
+Long-running work runs in worker processes, not in the web request. The web process checks a request, charges credits, saves the product record and queues a job in MongoDB (`jobQueue`). A worker claims the job with a lease, runs it, and writes progress and results back to the product record. Quick Compare pages receive those updates over server-sent events (`pages/api/orgs/[orgId]/quick-compare/[matchId]/events.ts`); other pages poll. The queue is in [job-queue](../../src/lib/modules/job-queue/); each job type has a handler registered in [job-handlers.ts](../../src/lib/modules/job-queue/job-handlers.ts).
 
 | Job type | Queued by | Handler |
 | --- | --- | --- |
-| `quick_compare` | Quick Compare run or rerun | `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/` |
-| `quick_prompt` | Quick Prompt | `apps/control-plane/src/lib/modules/quick-prompt/` |
-| `golden_synthesis` | Drafting cases or criteria | `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/` |
-| `benchmark_run` | Starting a benchmark, drift re-checks | [benchmark-job.ts](../../apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) |
-| `registry_refresh` | A superadmin refresh (`pages/api/admin/ops/registry-refresh-jobs/`) or a due schedule in the maintenance pass | `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh-job.ts` |
+| `quick_compare` | Quick Compare run or rerun | `src/lib/features/quick-compare/workflows/quick-compare/` |
+| `quick_prompt` | Quick Prompt | `src/lib/modules/quick-prompt/` |
+| `golden_synthesis` | Drafting cases or criteria | `src/lib/features/golden-synthesis/workflows/synthesis/` |
+| `benchmark_run` | Starting a benchmark, drift re-checks | [benchmark-job.ts](../../src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) |
+| `registry_refresh` | A superadmin refresh (`pages/api/admin/ops/registry-refresh-jobs/`) or a due schedule in the maintenance pass | `src/lib/features/model-ingestion/workflows/job-management/registry-refresh-job.ts` |
 
 Jobs that can't run twice at once (a benchmark run, a registry refresh) carry an `activeKey`; a unique index stops a second active job for the same thing. Only one registry refresh runs at a time, with a single attempt. Failed jobs are retried with backoff up to `maxAttempts` (3 by default). Finished jobs are deleted after 7 days.
 

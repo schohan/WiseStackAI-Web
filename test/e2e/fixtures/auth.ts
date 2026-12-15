@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Credentials for E2E. Uses same env as app when available (SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD from apps/control-plane/.env.e2e),
+ * Credentials for E2E. Uses same env as app when available (SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD from .env.e2e),
  * or E2E_* overrides, or defaults (must match seeded users in DB).
  */
 export const auth = {

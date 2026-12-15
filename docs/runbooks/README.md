@@ -34,7 +34,7 @@ Recorded where they bite, collected here:
 ## Keeping them true
 
 - A change to a workflow updates its runbook in the same commit (see `AGENTS.md`).
-- `pnpm test:run` includes `apps/control-plane/src/test/docs/doc-paths.test.ts`, which fails if any path a living doc cites in backticks no longer exists. It checks paths from the repository root (`apps/`, `docs/`, `deploy/`, `scripts/`) and app source paths (`lib/`, `pages/`, `components/`, `runtime/`, `layouts/`, `marketing/`, read from `apps/control-plane/src`). Git-ignored paths, such as local `.env` files, are skipped because they never exist in CI or a fresh checkout.
+- `pnpm test:run` includes `src/test/docs/doc-paths.test.ts`, which fails if any path a living doc cites in backticks no longer exists. It checks paths from the repository root (`src/`, `public/`, `docs/`, `deploy/`, `scripts/`, `test/`) and app source paths (`lib/`, `pages/`, `components/`, `runtime/`, `layouts/`, `marketing/`, read from `src/`). Git-ignored paths, such as local `.env` files, are skipped because they never exist in CI or a fresh checkout.
 - New runbook: copy [_template.md](_template.md) and add a row above.
 
 ## Other docs

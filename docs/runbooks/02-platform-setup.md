@@ -6,13 +6,13 @@ A superadmin connects model providers, checks the default models every org start
 
 ## Code path
 
-1. Provider connections: `/app/admin/registry?tab=sources` (`apps/control-plane/src/pages/app/admin/registry.astro`; the old `/app/admin/providers` page redirects there) → `apps/control-plane/src/pages/api/admin/provider-connections/index.ts`. A model is callable only if an active connection covers it (OpenRouter covers any `vendor/model` id).
+1. Provider connections: `/app/admin/registry?tab=sources` (`src/pages/app/admin/registry.astro`; the old `/app/admin/providers` page redirects there) → `src/pages/api/admin/provider-connections/index.ts`. A model is callable only if an active connection covers it (OpenRouter covers any `vendor/model` id).
 2. Model catalog refresh: `/app/admin/jobs` schedules registry refreshes. See `docs/features/model-ingestion.md`.
-3. Default models: `apps/control-plane/src/pages/app/admin/platform-models.astro` → `apps/control-plane/src/pages/api/admin/platform-models/index.ts` → `apps/control-plane/src/lib/modules/platform-models/platform-models.ts`.
+3. Default models: `src/pages/app/admin/platform-models.astro` → `src/pages/api/admin/platform-models/index.ts` → `src/lib/modules/platform-models/platform-models.ts`.
    - Resolution order in `resolvePlatformModel`: org choice → superadmin choice → `SYNTHESIS_INFERENCE_ID` (Text only) → stored default → none.
    - `pickDefaultModel` picks the default the first time it is needed: a preferred cheap model, else the cheapest paid model that suits the input. It is stored under `platformModels.defaults.<useCase>`.
    - Image and Audio / video accept only chat models that read that input (`modelServesModality`).
-4. Feature flags: `apps/control-plane/src/pages/app/admin/features.astro` → `apps/control-plane/src/pages/api/admin/features/index.ts` → `SystemConfigService.isFeatureEnabled` in `apps/control-plane/src/lib/modules/system-config/system-config.service.ts`.
+4. Feature flags: `src/pages/app/admin/features.astro` → `src/pages/api/admin/features/index.ts` → `SystemConfigService.isFeatureEnabled` in `src/lib/modules/system-config/system-config.service.ts`.
 
 ## Data
 
@@ -29,7 +29,7 @@ A superadmin connects model providers, checks the default models every org start
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/test/modules/platform-models`.
+- Unit: `npx vitest run src/test/modules/platform-models`.
 - E2E: `pnpm test:e2e superadmin.spec.ts`.
 - Manual: on Admin → Default models, Text shows a model with source "Default". Search "gemini" on the Image row; only image-reading models appear. Choose one, then "Reset to default".
 

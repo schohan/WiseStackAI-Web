@@ -6,23 +6,23 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
 
 ## Code path
 
-1. Entry points: the benchmark wizard's dataset step (`apps/control-plane/src/lib/features/benchmarks/ui/BenchmarkDatasetPicker.svelte`) or the project's Datasets page (`apps/control-plane/src/pages/app/projects/[projectId]/datasets.astro`).
-2. Draft from a prompt: `apps/control-plane/src/components/datasets/intake/PromptCaseBuilder.svelte`.
-   - It first reads `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/generation-credits.ts` (balance and how much can be spent), then drafts 3 cases.
-   - Save rules: `apps/control-plane/src/lib/datasets/case-authoring.ts`.
-3. Drafting and generating: `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/index.ts` → `GoldenSynthesisService.createJob` in `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts`:
+1. Entry points: the benchmark wizard's dataset step (`src/lib/features/benchmarks/ui/BenchmarkDatasetPicker.svelte`) or the project's Datasets page (`src/pages/app/projects/[projectId]/datasets.astro`).
+2. Draft from a prompt: `src/components/datasets/intake/PromptCaseBuilder.svelte`.
+   - It first reads `src/pages/api/orgs/[orgId]/datasets/generation-credits.ts` (balance and how much can be spent), then drafts 3 cases.
+   - Save rules: `src/lib/datasets/case-authoring.ts`.
+3. Drafting and generating: `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/index.ts` → `GoldenSynthesisService.createJob` in `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts`:
    - picks the model with `resolvePlatformModel` (by input type, org first; see 02)
-   - checks the estimate against the per-generation cap, the monthly budget and the balance (`assertGenerationAffordable` in `apps/control-plane/src/lib/modules/ai-defaults/ai-defaults.ts`)
+   - checks the estimate against the per-generation cap, the monthly budget and the balance (`assertGenerationAffordable` in `src/lib/modules/ai-defaults/ai-defaults.ts`)
    - queues a `golden_synthesis` job in the `jobQueue` collection. The queued job holds only the synthesis job's id; the worker reads the rest from the synthesis job.
-4. A worker (`ROLE=worker` or `ROLE=all`) runs `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-job.ts`:
-   - `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-runner.ts` runs the mode: criteria and case drafts, image pre-fill, or goldens from pasted contexts or uploaded documents. Prompts and reply parsers are in `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/synthesis-prompts.ts`; document Q&A chunking and distractors in `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/qa-cases.ts`.
-   - Uploaded documents are read from storage; PDF and DOCX text comes from `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/document-text.ts`.
+4. A worker (`ROLE=worker` or `ROLE=all`) runs `src/lib/features/golden-synthesis/workflows/synthesis/synthesis-job.ts`:
+   - `src/lib/features/golden-synthesis/workflows/synthesis/synthesis-runner.ts` runs the mode: criteria and case drafts, image pre-fill, or goldens from pasted contexts or uploaded documents. Prompts and reply parsers are in `src/lib/features/golden-synthesis/workflows/synthesis/synthesis-prompts.ts`; document Q&A chunking and distractors in `src/lib/features/golden-synthesis/workflows/synthesis/qa-cases.ts`.
+   - Uploaded documents are read from storage; PDF and DOCX text comes from `src/lib/features/golden-synthesis/workflows/synthesis/document-text.ts`.
    - Each model call is tried up to 3 times on a bad reply, a 429 or a 5xx.
    - `recordResult` stores the drafts. The page polls the job; a job that has gone quiet with no queued job left is failed (`reconcileWithJob`).
    - Drafted cases are charged 2 credits each, once, when they are ready (`claimReadyForReview`).
    - Generated datasets are charged on commit: 2 credits a case plus 1 a document.
    - Both charges use ledger reason `golden_synthesis` and can trigger the 80% budget warning (`warnIfNearBudget`).
-5. Save: `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/index.ts` → `GoldenDatasetService` in `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/golden-dataset.service.ts`. The dataset count is checked against `maxGoldenDatasets` (unlimited unless a billing override sets it). Personal data is scanned on save.
+5. Save: `src/pages/api/orgs/[orgId]/datasets/index.ts` → `GoldenDatasetService` in `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.service.ts`. The dataset count is checked against `maxGoldenDatasets` (unlimited unless a billing override sets it). Personal data is scanned on save.
 
 ## Data
 
@@ -41,7 +41,7 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/lib/features/golden-synthesis apps/control-plane/src/test/modules/golden-synthesis apps/control-plane/src/lib/datasets apps/control-plane/src/test/modules/golden-datasets apps/control-plane/src/test/modules/ai-defaults`.
+- Unit: `npx vitest run src/lib/features/golden-synthesis src/test/modules/golden-synthesis src/lib/datasets src/test/modules/golden-datasets src/test/modules/ai-defaults`.
 - Manual: from a Quick Compare, create a benchmark, go to the Dataset step, and choose "Create cases from this prompt". Expect 3 drafted cases and "6 credits · N left"; then save.
 
 ## Debug it

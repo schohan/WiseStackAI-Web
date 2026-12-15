@@ -9,7 +9,7 @@ What is in place for a first release, and what is still open. Use it with the [f
 - **Runtime:** one image, `ROLE=web|worker`, a scheduler running `main.mjs maintenance` under a database lease, the MongoDB job queue and S3-compatible storage. See [deploy/README.md](../deploy/README.md) and [containers](02-architecture/02-containers.md).
 - **Scale-out, checked on the local compose stack** (two web, two workers): a killed worker's benchmark was resumed by the other worker after its lease ran out; a cancel sent through the gateway stopped a run on another container in about 2 s; stopping a web replica left the gateway answering; backup and restore round-tripped the database and the bucket.
 - **VPS playbook** ([deploy/vps/README.md](../deploy/vps/README.md)): provisioning, migrations and seeds on release, backups, and automatic rollback on a failed release. A full release cycle was rehearsed locally with local MongoDB standing in for Atlas.
-- **Startup checks:** `main.mjs check-env` and every command check the settings for their role (`apps/control-plane/src/runtime/env-check.ts`). Production refuses `FILE_STORAGE_PROVIDER=local` for web and worker, and `LLM_OVERRIDE_URL`. Renamed variables (`FEATURE_OPENROUTER_MODEL_MATCHER`, `FEATURE_OPENROUTER_TRIALS` → `FEATURE_OPENROUTER_QUICK_COMPARE`) stop startup (`apps/control-plane/src/lib/legacy-env.ts`).
+- **Startup checks:** `main.mjs check-env` and every command check the settings for their role (`src/runtime/env-check.ts`). Production refuses `FILE_STORAGE_PROVIDER=local` for web and worker, and `LLM_OVERRIDE_URL`. Renamed variables (`FEATURE_OPENROUTER_MODEL_MATCHER`, `FEATURE_OPENROUTER_TRIALS` → `FEATURE_OPENROUTER_QUICK_COMPARE`) stop startup (`src/lib/legacy-env.ts`).
 - **Provider keys** are platform provider connections, encrypted with `PROVIDER_CREDENTIALS_KEY` and resolved per call in the worker. See [provider connections](03-modules/provider-connections.md).
 
 ## Open before the first production cutover
@@ -31,4 +31,4 @@ File storage (case images, Quick Compare attachments, generation sources):
 - For R2, GCS (HMAC keys), SeaweedFS or another S3-compatible store, set `FILE_STORAGE_S3_ENDPOINT` (path-style addressing, `FILE_STORAGE_S3_FORCE_PATH_STYLE`). On AWS S3 objects are encrypted with AES256; other stores use their default encryption.
 - Each org's "Uploaded case files" retention setting decides how long files are kept; the maintenance pass deletes expired ones.
 
-The full list of settings per role is in `apps/control-plane/src/runtime/env-check.ts` and [deploy/README.md](../deploy/README.md).
+The full list of settings per role is in `src/runtime/env-check.ts` and [deploy/README.md](../deploy/README.md).

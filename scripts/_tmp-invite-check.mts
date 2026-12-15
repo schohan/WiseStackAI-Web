@@ -2,7 +2,7 @@ import { config } from "dotenv";
 
 config();
 
-const { getMongoDb } = await import("../apps/control-plane/src/lib/db-config.ts");
+const { getMongoDb } = await import("../src/lib/db-config.ts");
 
 const db = getMongoDb();
 const email = "pending-guard-check@wisestackai.com";

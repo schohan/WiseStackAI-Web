@@ -41,7 +41,7 @@ For tests, name the behaviors and edge cases, and ask for a permission-denied ca
 | A new code pattern | [coding-standards.md](coding-standards.md) |
 | Permissions or flags | Run `pnpm docs:inventory` (`scripts/permission-inventory.ts`) to regenerate the inventory; do not edit it by hand |
 
-`apps/control-plane/src/test/docs/doc-paths.test.ts` fails when a living doc cites a file in backticks that no longer exists.
+`src/test/docs/doc-paths.test.ts` fails when a living doc cites a file in backticks that no longer exists.
 
 ## Avoid
 

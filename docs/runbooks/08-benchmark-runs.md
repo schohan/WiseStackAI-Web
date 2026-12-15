@@ -6,18 +6,18 @@ A member scores shortlisted models on a dataset. The run costs credits up front 
 
 ## Code path
 
-1. Wizard: `apps/control-plane/src/pages/app/projects/[projectId]/benchmark/new.astro` → `apps/control-plane/src/lib/features/benchmarks/ui/BenchmarkCreationWizard.svelte`. The steps are Scenario, Models, Dataset (see 07) and Run.
-2. Estimate: `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/estimate.ts`.
-3. Run: `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/run.ts` → `BenchmarkService.runBenchmark` in `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts`:
-   - checks state, personal data, prompt slots, the judge and case files, then deducts credits; costs are in `apps/control-plane/src/lib/features/billing/workflows/accounts/credit-costs.ts`
-   - queues a `benchmark_run` job (`apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.schema.ts`). The job holds only ids and the mock flag; no provider key is stored with it. A second run of the same benchmark while one is queued gets 409.
-4. A worker runs the job: `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.ts`.
-   - `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-run-input.ts` rebuilds the run from the database (cases, models, prices, judge, prompt).
-   - `apps/control-plane/src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts` runs every case × model × run, with tools, retrieval and judge metrics. Credentials are resolved per call in `apps/control-plane/src/lib/features/benchmarks/workflows/runtime/model-client.ts`.
+1. Wizard: `src/pages/app/projects/[projectId]/benchmark/new.astro` → `src/lib/features/benchmarks/ui/BenchmarkCreationWizard.svelte`. The steps are Scenario, Models, Dataset (see 07) and Run.
+2. Estimate: `src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/estimate.ts`.
+3. Run: `src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/run.ts` → `BenchmarkService.runBenchmark` in `src/lib/features/benchmarks/workflows/runs/benchmark.service.ts`:
+   - checks state, personal data, prompt slots, the judge and case files, then deducts credits; costs are in `src/lib/features/billing/workflows/accounts/credit-costs.ts`
+   - queues a `benchmark_run` job (`src/lib/features/benchmarks/workflows/runs/benchmark-job.schema.ts`). The job holds only ids and the mock flag; no provider key is stored with it. A second run of the same benchmark while one is queued gets 409.
+4. A worker runs the job: `src/lib/features/benchmarks/workflows/runs/benchmark-job.ts`.
+   - `src/lib/features/benchmarks/workflows/runs/benchmark-run-input.ts` rebuilds the run from the database (cases, models, prices, judge, prompt).
+   - `src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts` runs every case × model × run, with tools, retrieval and judge metrics. Credentials are resolved per call in `src/lib/features/benchmarks/workflows/runtime/model-client.ts`.
    - Each finished unit is saved in `benchmarkUnitCheckpoints`, so a job retried after a lost worker skips finished units.
    - Results go through `recordRunResults` → `persistRunResults`; a failure goes through `recordRunFailure`, a cancel through `recordRunCancelled`. Both refund.
 5. Reading a run (`getBenchmark`) calls `reconcileWithJob`: a run whose job ended without recording it is failed (or cancelled) and refunded.
-6. Stale jobs: the maintenance command (see 10) calls `reconcileStaleExecutionJobs` in `apps/control-plane/src/lib/features/operations/reconcile-stale-jobs.ts`.
+6. Stale jobs: the maintenance command (see 10) calls `reconcileStaleExecutionJobs` in `src/lib/features/operations/reconcile-stale-jobs.ts`.
 7. After the run: recommendation, approval (`approve-model.ts`), drift watch (see 13).
 
 ## Data
@@ -36,7 +36,7 @@ A member scores shortlisted models on a dataset. The run costs credits up front 
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/lib/features/benchmarks apps/control-plane/src/test/modules/benchmark-runtime apps/control-plane/src/lib/features/operations`.
+- Unit: `npx vitest run src/lib/features/benchmarks src/test/modules/benchmark-runtime src/lib/features/operations`.
 - E2E: `pnpm test:e2e aiml-engineer.spec.ts engineering-leader.spec.ts`.
 - Manual: with a worker running in mock mode, start a benchmark with 1 model and a 4-case dataset. Expect "completed" within a minute and the estimated credits charged.
 
@@ -64,4 +64,4 @@ Platform Ops (`/app/admin/ops`) shows the run and its queued job, and can cancel
 
 ## Undo
 
-Cancel a queued or running benchmark: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId].ts` (`cancelBenchmark`). It asks the job to stop, marks the run cancelled and refunds in the same request: the smaller of the run's estimated cost and the charge not yet refunded. If the run's dataset or config is missing, the run is still marked cancelled but the refund throws and nothing is refunded. Only queued or running runs can be cancelled; others get `INVALID_STATE`. Completed runs can't be undone; archive them with `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/lifecycle.ts`.
+Cancel a queued or running benchmark: DELETE on `src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId].ts` (`cancelBenchmark`). It asks the job to stop, marks the run cancelled and refunds in the same request: the smaller of the run's estimated cost and the charge not yet refunded. If the run's dataset or config is missing, the run is still marked cancelled but the refund throws and nothing is refunded. Only queued or running runs can be cancelled; others get `INVALID_STATE`. Completed runs can't be undone; archive them with `src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/lifecycle.ts`.

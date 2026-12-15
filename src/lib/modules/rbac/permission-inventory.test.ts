@@ -5,7 +5,7 @@ import { PERMISSION_INVENTORY_PATH, renderPermissionInventory } from "./permissi
 
 describe("permission and flag inventory", () => {
   it("matches the code; run `pnpm docs:inventory` after changing permissions, roles or flags", () => {
-    const committed = readFileSync(resolve(__dirname, "../../../../../..", PERMISSION_INVENTORY_PATH), "utf8");
+    const committed = readFileSync(resolve(__dirname, "../../../..", PERMISSION_INVENTORY_PATH), "utf8");
     expect(committed).toBe(renderPermissionInventory());
   });
 

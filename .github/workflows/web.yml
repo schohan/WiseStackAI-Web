@@ -85,7 +85,7 @@ jobs:
           pnpm exec tsx scripts/seed-test-users.ts
       - name: Start the app (web and worker in one process)
         run: |
-          ROLE=all INFERENCE_MODE=mock nohup node apps/control-plane/dist/runtime/main.mjs > app.log 2>&1 &
+          ROLE=all INFERENCE_MODE=mock nohup node dist/runtime/main.mjs > app.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://localhost:4321/api/readyz && exit 0
             sleep 2

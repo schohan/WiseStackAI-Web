@@ -18,7 +18,7 @@ Three ways to compare models, each answering a different question:
 
 ## Architecture
 
-One TypeScript app, `apps/control-plane/`, built into one image. `ROLE` picks the process (`runtime/main.ts`):
+One TypeScript app (source in `src/`, at the repository root), built into one image. `ROLE` picks the process (`runtime/main.ts`):
 
 - **web** (`ROLE=web`): Astro SSR pages and API routes. Owns auth, RBAC, tenant data and billing. Never calls a model inside a request; it charges credits, saves the record and queues a job.
 - **worker** (`ROLE=worker`): claims jobs from the MongoDB `jobQueue` collection (`lib/modules/job-queue/`) with a lease and runs them. Serves no HTTP.
@@ -48,18 +48,18 @@ See the [runtime diagram](../02-architecture/arch-diagram.md#runtime), [containe
 | --- | --- |
 | Framework | Astro 5 (SSR, Node adapter) |
 | UI | Svelte 5, runes only |
-| Styling | Tailwind CSS 4 (`@tailwindcss/vite`, tokens in `apps/control-plane/src/styles/theme.css`) |
+| Styling | Tailwind CSS 4 (`@tailwindcss/vite`, tokens in `src/styles/theme.css`) |
 | Auth | Better Auth 1.x: email/password, plus Google, GitHub and X when their client ids are set |
 | Database | MongoDB, native driver 7.x, no ODM |
 | Tests | Vitest 4 (node environment, MongoMemoryServer for DB tests), Playwright for `test/e2e/` |
 | Language | TypeScript 5, strict |
-| Runtime | Node.js 22 (`apps/control-plane/Dockerfile`), pnpm |
+| Runtime | Node.js 22 (`Dockerfile`), pnpm |
 
 Settings are read in `lib/config.ts` and `lib/db-config.ts`; `runtime/env-check.ts` lists what each role needs. Core ones: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ROLE`, `INFERENCE_MODE`, `PROVIDER_CREDENTIALS_KEY`, `OPENROUTER_API_KEY`, `FILE_STORAGE_PROVIDER` (`s3` when deployed), `STRIPE_SECRET_KEY`. Old names are refused at startup (`lib/legacy-env.ts`).
 
 ## Where code lives
 
-| Path (under `apps/control-plane/src/`) | What |
+| Path (under `src/`) | What |
 | --- | --- |
 | `pages/app/` | Authenticated app pages (`AppLayout.astro`) |
 | `pages/api/` | API routes. Tenant routes are under `pages/api/orgs/[orgId]/` |

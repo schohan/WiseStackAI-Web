@@ -152,7 +152,7 @@ if [ ! -f "$SRC/.export-complete" ]; then
 fi
 
 log "Building the image"
-docker build -q -f "$SRC/apps/control-plane/Dockerfile" \
+docker build -q -f "$SRC/Dockerfile" \
   --build-arg "PUBLIC_BETTER_AUTH_URL=$PUBLIC_URL" -t "$(image_for "$RELEASE")" "$SRC" >/dev/null
 
 PREVIOUS="$(current_release)"

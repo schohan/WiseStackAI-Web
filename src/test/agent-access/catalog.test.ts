@@ -76,7 +76,7 @@ describe("discovery documents", () => {
 });
 
 describe("guide markdown", () => {
-  const dir = join(process.cwd(), "apps/control-plane/src/marketing/content/docs");
+  const dir = join(process.cwd(), "src/marketing/content/docs");
 
   function frontmatter(file: string): { draft?: boolean; title?: string } {
     const text = readFileSync(join(dir, file), "utf8");

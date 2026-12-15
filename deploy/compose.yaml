@@ -79,7 +79,7 @@ services:
     <<: *app
     # tini forwards SIGTERM to the shell, which then stops between runs.
     init: true
-    entrypoint: ["sh", "-c", "while :; do node apps/control-plane/dist/runtime/main.mjs maintenance; sleep \"$${MAINTENANCE_INTERVAL_SECONDS:-300}\"; done"]
+    entrypoint: ["sh", "-c", "while :; do node dist/runtime/main.mjs maintenance; sleep \"$${MAINTENANCE_INTERVAL_SECONDS:-300}\"; done"]
     environment:
       ROLE: worker
       BETTER_AUTH_URL: ${PUBLIC_URL}
@@ -145,7 +145,7 @@ services:
   storage-bucket:
     profiles: [localstorage]
     image: ${IMAGE}
-    working_dir: /app/apps/control-plane
+    working_dir: /app
     env_file:
       - path: ${CONFIG_DIR}/control.env
         format: raw

@@ -91,7 +91,7 @@ None. Spend has no env var, flag or system-config key.
 - Cancelling a benchmark or match refunds credits and does not delete the provider bill.
 - Failures: a failed report query returns `INTERNAL_ERROR` and writes nothing. A failed provider-cost upsert
   leaves the credit charge in place; the next completion with the same `sourceKey` replaces it.
-- Backfills: `apps/control-plane/src/lib/db/backfill-credit-spend.ts` (historical eval and model-match scope) and
+- Backfills: `src/lib/db/backfill-credit-spend.ts` (historical eval and model-match scope) and
   migration `030-spend-member-and-provider-cost` (one-time provider dollars).
 
 ## Code map

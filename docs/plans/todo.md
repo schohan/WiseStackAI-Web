@@ -1,3 +1,21 @@
+# Flatten the repo: one app at the root, one package.json (2026-12-14)
+
+Status: done 2026-12-14. Unit 1589/1589, astro check 0 errors, build, Docker image (1.03 GB → 839 MB, prod packages only) + local stack smoke PASS, e2e 37 passed, 2 skipped via `pnpm exec playwright` after aligning @playwright/test to ^1.66.0.
+
+Why: apps/control-plane is the only app. Two package.json files repeat six packages, every root
+script points into the subfolder, and the Docker runtime stage ships dev tools (no prod-only install).
+
+- [x] Move `apps/control-plane/{src,public,config,astro.config.mjs,svelte.config.js,vite.runtime.config.ts}`
+      to the root; `Dockerfile` to the root; drop the app README (the root README covers it).
+      Local, git-ignored `.env` files move with `mv` (not read).
+- [x] One `package.json`: runtime packages in `dependencies`, build and test tools in
+      `devDependencies`; delete `pnpm-workspace.yaml`; one `tsconfig.json`.
+- [x] Rewrite `apps/control-plane/` paths in scripts, deploy, CI, configs, tests and living docs.
+- [x] Dockerfile runtime stage installs `--prod` only.
+- [x] Delete the empty tracked files `tsx` and `vigorous-visual@0.0.1`.
+- [x] Verify: unit tests, `astro check`, build, Docker build + boot with prod-only packages,
+      e2e suite, doc-path test.
+
 # Signed-in navigation (2026-12-14)
 
 - [x] Inspect the dashboard header and account dropdown in the signed-in browser, and trace each control's behavior and access rules.

@@ -20,7 +20,7 @@ and log-in. Every page renders on the server (`prerender = false`). It is not a 
 | `/login`, `/register`, `/reset-password` | `pages/*.astro` | Auth entry points (below) |
 | `/invites/[token]` | `pages/invites/[token].astro` | Invite landing |
 
-Content collections are defined in `apps/control-plane/src/content.config.ts` (`blog`, `docs`). Header links live in `marketing/nav.ts`;
+Content collections are defined in `src/content.config.ts` (`blog`, `docs`). Header links live in `marketing/nav.ts`;
 footer links in `marketing/components/Footer.astro`. Public pages use `marketing/layouts/MarketingLayout.astro`
 (docs use `DocsLayout.astro`); the auth pages use the plain `layouts/Layout.astro`.
 

@@ -28,7 +28,7 @@ flowchart LR
     W --> Obj
 ```
 
-- **One image**, `apps/control-plane/Dockerfile`. The same image runs every role and every one-off command.
+- **One image**, `Dockerfile`. The same image runs every role and every one-off command.
 - **MongoDB** holds one database per environment, `wisestack_<env>`, including the job queue and the maintenance lease. Atlas is the default and the production choice; a LAN server can run MongoDB in the stack (`DB_MODE`).
 - **Uploads** live in S3-compatible object storage shared by web and worker: AWS S3, Cloudflare R2, GCS through its S3 API, or SeaweedFS in the stack (`STORAGE_MODE=container`). No container keeps state on its disk.
 - **Only web is public.** Workers and the scheduler listen on no port.
@@ -63,7 +63,7 @@ What any platform needs from the image:
 
 | | |
 | --- | --- |
-| **Entry point** | `node apps/control-plane/dist/runtime/main.mjs` (the image's `ENTRYPOINT`). With no argument it starts the long-running process for `ROLE`: `web`, `worker`, or `all` (both in one process). |
+| **Entry point** | `node dist/runtime/main.mjs` (the image's `ENTRYPOINT`). With no argument it starts the long-running process for `ROLE`: `web`, `worker`, or `all` (both in one process). |
 | **One-off commands** | `migrate` checks the database target, then applies migrations and seeds. `maintenance` runs one maintenance pass. `reset-password` sets the superadmin's password from `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD`. `check-env [command]` checks the settings only. Each exits when done. |
 | **Settings** | Environment variables only ([vps/env/control.env.example](vps/env/control.env.example)). Every command checks its settings first and exits 1 naming any that are missing or wrong. |
 | **Port** | `web` listens on `$PORT` (default 4321). |

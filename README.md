@@ -23,10 +23,16 @@ The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It s
 
 ## Where code lives
 
-- [Control Plane](apps/control-plane/README.md) serves the UI and product API, and its worker runs the jobs.
-- [Playwright](test/e2e/README.md) covers product journeys.
+One app, one `package.json`, run from the repository root:
 
-To trace a benchmark, start with the [benchmark API route](apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/runs/index.ts). It calls the [benchmark workflow](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts), which queues a job. A worker runs it with the [job handler](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) and the [benchmark runtime](apps/control-plane/src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts).
+- [`src/pages/`](src/pages/): Astro pages and API routes.
+- [`src/lib/features/`](src/lib/features/): product workflows; [`src/lib/modules/`](src/lib/modules/): platform modules, including the job queue and worker.
+- [`src/components/`](src/components/): Svelte UI. [`src/runtime/main.ts`](src/runtime/main.ts): the process entry (`ROLE=web|worker|all`, `migrate`, `maintenance`).
+- [`src/test/`](src/test/) and tests beside the code: unit and integration tests (Vitest). [`test/e2e/`](test/e2e/README.md): product journeys (Playwright).
+- [`public/`](public/), [`config/`](config/): static files and provider-source presets. [`scripts/`](scripts/): database and DNS tools. [`deploy/`](deploy/README.md): image, stack and VPS playbook. [`Dockerfile`](Dockerfile): the one image.
+- Packages: `dependencies` are what the running app loads (the only ones in the image); `devDependencies` are build and test tools.
+
+To trace a benchmark, start with the [benchmark API route](src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/runs/index.ts). It calls the [benchmark workflow](src/lib/features/benchmarks/workflows/runs/benchmark.service.ts), which queues a job. A worker runs it with the [job handler](src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) and the [benchmark runtime](src/lib/features/benchmarks/workflows/runtime/benchmark-runtime.ts).
 
 ## Initialize a database
 
@@ -34,12 +40,12 @@ To trace a benchmark, start with the [benchmark API route](apps/control-plane/sr
 2. Configure the environment file for your target using the development example below. Use a database URL with the intended database name in its path, or set `DATABASE_NAME` separately if the URL has no database name. Set a unique bootstrap password for each environment and keep real credentials out of version control.
 3. Run the matching command from the repository root.
 
-The env files live in `apps/control-plane/`.
+The env files live at the repository root (`.env`, `.env.e2e`).
 
-- Development uses `apps/control-plane/.env` with `pnpm initdb`.
-- Staging uses `apps/control-plane/.env.staging` with `pnpm initdb:staging`.
-- Production uses `apps/control-plane/.env.production` with `pnpm initdb:prod`.
-- End-to-end tests use `apps/control-plane/.env.e2e` with `pnpm initdb:e2e`. It is git-ignored: copy `apps/control-plane/.env.e2e.example` to create it.
+- Development uses `.env` with `pnpm initdb`.
+- Staging uses `.env.staging` with `pnpm initdb:staging`.
+- Production uses `.env.production` with `pnpm initdb:prod`.
+- End-to-end tests use `.env.e2e` with `pnpm initdb:e2e`. It is git-ignored: copy `.env.e2e.example` to create it.
 
 ```bash
 DATABASE_URL='mongodb://localhost:27017/wisestackai'

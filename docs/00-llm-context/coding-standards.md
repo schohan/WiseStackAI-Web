@@ -1,6 +1,6 @@
 # WiseStackAI — Coding Standards
 
-Attach this file to any prompt that writes or changes application code. Paths below are under `apps/control-plane/src/` unless they start with `apps/`. When this page and the code disagree, copy the code and fix this page.
+Attach this file to any prompt that writes or changes application code. Paths below are under `src/` unless they start with `apps/`. When this page and the code disagree, copy the code and fix this page.
 
 ## TypeScript
 
@@ -55,11 +55,11 @@ Tailwind 4 through `@tailwindcss/vite`. No `tailwind.config`; tokens are in `@th
 
 | File | Holds |
 | --- | --- |
-| `apps/control-plane/src/styles/global.css` | Entry point: Tailwind, the class-based `dark` variant, then theme, base, components, marketing |
-| `apps/control-plane/src/styles/theme.css` | Tokens: `brand-*`, `success`, `warning`, `danger`, `info`, fonts, `radius-card`, `radius-button`, `radius-badge`, `shadow-card`, `shadow-elevated` |
-| `apps/control-plane/src/styles/base.css` | Element defaults |
-| `apps/control-plane/src/styles/components.css` | Shared classes: `.btn--primary`, `.btn--secondary`, `.badge--success`, `.modal-panel`, `.form-input`, `.table`, `.page-header`, … |
-| `apps/control-plane/src/styles/features/` | Feature classes. `benchmarks.css` is imported by the benchmark results component; `marketing.css` by `global.css` |
+| `src/styles/global.css` | Entry point: Tailwind, the class-based `dark` variant, then theme, base, components, marketing |
+| `src/styles/theme.css` | Tokens: `brand-*`, `success`, `warning`, `danger`, `info`, fonts, `radius-card`, `radius-button`, `radius-badge`, `shadow-card`, `shadow-elevated` |
+| `src/styles/base.css` | Element defaults |
+| `src/styles/components.css` | Shared classes: `.btn--primary`, `.btn--secondary`, `.badge--success`, `.modal-panel`, `.form-input`, `.table`, `.page-header`, … |
+| `src/styles/features/` | Feature classes. `benchmarks.css` is imported by the benchmark results component; `marketing.css` by `global.css` |
 
 Order of preference: Tailwind utilities for one-off layout → a shared class in `components.css` → a feature file → a scoped Svelte `<style>` block for something truly unique.
 
@@ -250,7 +250,7 @@ Marketing code may import plain constants and pure helpers (for example plan pri
 ## Testing
 
 - Vitest (`vitest.config.ts` at the repo root), `node` environment. Run `pnpm test:run`.
-- DB tests start MongoMemoryServer through `apps/control-plane/src/test/helpers/mongodb.ts`.
+- DB tests start MongoMemoryServer through `src/test/helpers/mongodb.ts`.
 - Test names say the behavior: `it("returns 403 when the user lacks team.create")`.
 - For a route, cover the permission denial and tenant isolation (no data from another org).
 - Browser journeys are Playwright specs in `test/e2e/` (`pnpm test:e2e`).

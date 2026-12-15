@@ -63,13 +63,13 @@ pnpm install --frozen-lockfile
 PUBLIC_BETTER_AUTH_URL=https://app.example.com pnpm build
 ```
 
-Start the process from the repo root. Keep `apps/control-plane/dist` (it holds `server`, `client` and `runtime`) and the installed workspace dependencies together with the release. `dist/runtime/main.mjs` starts the Astro server, the job worker or both, depending on `ROLE`.
+Start the process from the repo root. Keep `dist` (it holds `server`, `client` and `runtime`) and the installed workspace dependencies together with the release. `dist/runtime/main.mjs` starts the Astro server, the job worker or both, depending on `ROLE`.
 
 ```bash
 NODE_ENV=production ROLE=web HOST=127.0.0.1 PORT=4321 \
-  node --env-file=$HOME/wisestack/production/config/control.env apps/control-plane/dist/runtime/main.mjs
+  node --env-file=$HOME/wisestack/production/config/control.env dist/runtime/main.mjs
 NODE_ENV=production ROLE=worker \
-  node --env-file=$HOME/wisestack/production/config/control.env apps/control-plane/dist/runtime/main.mjs
+  node --env-file=$HOME/wisestack/production/config/control.env dist/runtime/main.mjs
 ```
 
 Run both commands under your service manager, which restarts them after failures and collects stdout logs. Run as many workers as you need; they share the queue, and a job whose worker stops is taken over by another after its lease runs out. For this same-host setup, configure your HTTPS reverse proxy to serve the public origin and forward traffic to `127.0.0.1:4321`, preserving the public host and forwarding the HTTPS scheme. When the proxy or load balancer runs elsewhere, bind Node to a private interface reachable by the proxy.
@@ -83,8 +83,8 @@ curl -fsS https://app.example.com/api/auth/get-session
 
 Open the public login page, sign in with the seeded superadmin, run a benchmark and confirm it completes; that proves a worker is taking jobs. Platform Ops (`/app/admin/ops`) shows queued and running jobs under Workers. For live verification, configure credentials for the models used by that job.
 
-On later releases, run `node apps/control-plane/dist/runtime/main.mjs migrate` (or `pnpm initdb:prod` from a checkout) for pending migrations and seeds before starting the new build. On the VPS, `deploy/ops release` does this for you.
+On later releases, run `node dist/runtime/main.mjs migrate` (or `pnpm initdb:prod` from a checkout) for pending migrations and seeds before starting the new build. On the VPS, `deploy/ops release` does this for you.
 
-Scheduled work (drift scans, webhook retries, registry refresh jobs, stale-job reconcile, file and audit retention) runs in a maintenance pass: `node apps/control-plane/dist/runtime/main.mjs maintenance` runs one and exits. Schedule it every 5 minutes (a systemd timer, cron, or the platform's scheduled task); the compose stack's `scheduler` service already does. A lease in the database stops two passes from overlapping, so a schedule on several hosts is safe.
+Scheduled work (drift scans, webhook retries, registry refresh jobs, stale-job reconcile, file and audit retention) runs in a maintenance pass: `node dist/runtime/main.mjs maintenance` runs one and exits. Schedule it every 5 minutes (a systemd timer, cron, or the platform's scheduled task); the compose stack's `scheduler` service already does. A lease in the database stops two passes from overlapping, so a schedule on several hosts is safe.
 
 Every process checks its settings when it starts and exits with the names of any that are missing. `main.mjs check-env web` (or `worker`, `migrate`, `maintenance`) runs that check alone.

@@ -7,7 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import svelte from '@astrojs/svelte';
 import node from '@astrojs/node';
 
-// The control plane's settings live beside this file: apps/control-plane/.env.
+// The app's settings live beside this file: .env at the repository root.
 // scripts/dev-test and scripts/dev-e2e point DOTENV_CONFIG_PATH at a test file instead.
 const appDir = fileURLToPath(new URL('./', import.meta.url));
 config({

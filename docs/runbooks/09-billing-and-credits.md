@@ -8,16 +8,16 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 
 ## Code path
 
-1. One ledger: `BillingService` in `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.service.ts`.
+1. One ledger: `BillingService` in `src/lib/features/billing/workflows/accounts/billing.service.ts`.
    - `deductCredits` lowers the balance atomically, only if enough is left; otherwise it throws `InsufficientCreditsError`.
    - `addCredits` adds credits.
    - Every change writes one `creditUsageRecords` row.
-2. Costs: `apps/control-plane/src/lib/features/billing/workflows/accounts/credit-costs.ts`. Plans and limits: `apps/control-plane/src/lib/features/billing/workflows/accounts/plan-config.ts` and `apps/control-plane/src/lib/features/billing/workflows/accounts/plan-tiers.ts`.
-3. Effective limits are plan defaults plus any per-org override on the billing account: `effectiveOrgLimits` in `apps/control-plane/src/lib/features/billing/workflows/accounts/org-limits.ts`. Projects and datasets check these.
-4. Org UI: `apps/control-plane/src/pages/app/settings/billing.astro` → `apps/control-plane/src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
-5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `apps/control-plane/src/pages/api/webhooks/stripe.ts`, and `apps/control-plane/src/lib/features/billing/workflows/accounts/stripe.ts` handles `checkout.session.completed`, `customer.subscription.*`, `invoice.paid` and `invoice.payment_failed`.
-6. Superadmin grant: `apps/control-plane/src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount}`; ledger reason `admin_grant`).
-7. Simulated payments: `apps/control-plane/src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a mock pack. All three run only when `BILLING_MOCK_PAYMENTS` allows it (on outside production, off in production unless set to `true`; `apps/control-plane/src/lib/features/billing/workflows/accounts/mock-payments.ts`).
+2. Costs: `src/lib/features/billing/workflows/accounts/credit-costs.ts`. Plans and limits: `src/lib/features/billing/workflows/accounts/plan-config.ts` and `src/lib/features/billing/workflows/accounts/plan-tiers.ts`.
+3. Effective limits are plan defaults plus any per-org override on the billing account: `effectiveOrgLimits` in `src/lib/features/billing/workflows/accounts/org-limits.ts`. Projects and datasets check these.
+4. Org UI: `src/pages/app/settings/billing.astro` → `src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
+5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe.ts` handles `checkout.session.completed`, `customer.subscription.*`, `invoice.paid` and `invoice.payment_failed`.
+6. Superadmin grant: `src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount}`; ledger reason `admin_grant`).
+7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a mock pack. All three run only when `BILLING_MOCK_PAYMENTS` allows it (on outside production, off in production unless set to `true`; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
 8. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
 
 ## Data
@@ -36,7 +36,7 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/test/modules/billing apps/control-plane/src/lib/features/billing`.
+- Unit: `npx vitest run src/test/modules/billing src/lib/features/billing`.
 - E2E: `pnpm test:e2e purchase-upgrade.spec.ts finance-user.spec.ts`.
 - Manual: as an org admin, buy a pack with mock purchase, then check that `creditUsageRecords` has a `top_up` row and the balance went up by the same amount.
 
@@ -64,4 +64,4 @@ db.creditUsageRecords.aggregate([{$match: {organizationId: O}}, {$group: {_id: n
 
 ## Undo
 
-Credits charged by mistake: give them back with the admin grant (`apps/control-plane/src/pages/api/admin/billing/[orgId]/credits.ts`; positive whole numbers only, ledger reason `admin_grant`, put the reason in the note). There is no API to take credits away: a grant made by mistake needs a manual `adjustment` ledger row and a matching `creditBalance` change. Never edit `creditBalance` without a matching ledger row.
+Credits charged by mistake: give them back with the admin grant (`src/pages/api/admin/billing/[orgId]/credits.ts`; positive whole numbers only, ledger reason `admin_grant`, put the reason in the note). There is no API to take credits away: a grant made by mistake needs a manual `adjustment` ledger row and a matching `creditBalance` change. Never edit `creditBalance` without a matching ledger row.

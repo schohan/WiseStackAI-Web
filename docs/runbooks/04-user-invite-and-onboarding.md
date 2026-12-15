@@ -6,15 +6,15 @@ An org admin invites people by email with a role. The invitee opens the link, si
 
 ## Code path
 
-1. UI: the onboarding Invite step, or `apps/control-plane/src/pages/app/members.astro`.
-2. `apps/control-plane/src/pages/api/orgs/[orgId]/invites/index.ts` (POST) → `InviteService.createInvite` in `apps/control-plane/src/lib/modules/invites/invite.service.ts`.
+1. UI: the onboarding Invite step, or `src/pages/app/members.astro`.
+2. `src/pages/api/orgs/[orgId]/invites/index.ts` (POST) → `InviteService.createInvite` in `src/lib/modules/invites/invite.service.ts`.
    - The seat limit is checked first. A seat is a person: active members plus pending, unexpired invites.
-   - The invite gets a random token and expires in 7 days (`INVITE_EXPIRY_MS` in `apps/control-plane/src/lib/modules/invites/invite.repository.ts`).
-   - The email goes out through `apps/control-plane/src/lib/shared/email/invitation-email.ts`; the outcome is stored as `delivery` on the invite.
-3. The invitee opens `apps/control-plane/src/pages/invites/[token].astro`.
-4. New account: sign-up is allowed only with the invite token (`enforcePendingInviteOnSignup` in `apps/control-plane/src/lib/modules/invites/signup-guard.ts`). Anyone else signing up with that email is blocked while the invite is pending.
+   - The invite gets a random token and expires in 7 days (`INVITE_EXPIRY_MS` in `src/lib/modules/invites/invite.repository.ts`).
+   - The email goes out through `src/lib/shared/email/invitation-email.ts`; the outcome is stored as `delivery` on the invite.
+3. The invitee opens `src/pages/invites/[token].astro`.
+4. New account: sign-up is allowed only with the invite token (`enforcePendingInviteOnSignup` in `src/lib/modules/invites/signup-guard.ts`). Anyone else signing up with that email is blocked while the invite is pending.
 5. `InviteService.acceptInvite` checks expiry and that the signed-in user's email matches the invite, then creates the membership with the invited role.
-6. Resend: `apps/control-plane/src/pages/api/orgs/[orgId]/invites/[inviteId]/resend.ts` → `resendInvite` issues a new token and a new 7-day expiry. Revoke: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/invites/[inviteId].ts`.
+6. Resend: `src/pages/api/orgs/[orgId]/invites/[inviteId]/resend.ts` → `resendInvite` issues a new token and a new 7-day expiry. Revoke: DELETE on `src/pages/api/orgs/[orgId]/invites/[inviteId].ts`.
 
 ## Data
 
@@ -27,11 +27,11 @@ An org admin invites people by email with a role. The invitee opens the link, si
 
 ## Settings
 
-Email transport settings (see `apps/control-plane/src/lib/shared/email/`). Email verification on sign-up is off (`apps/control-plane/src/lib/auth.ts`).
+Email transport settings (see `src/lib/shared/email/`). Email verification on sign-up is off (`src/lib/auth.ts`).
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/test/modules/invites`.
+- Unit: `npx vitest run src/test/modules/invites`.
 - E2E: `pnpm test:e2e org-admin.spec.ts`.
 - Manual: invite `you+test@example.test` from Members, copy the link from `db.invites.findOne({email: "you+test@example.test"}).token` as `/invites/<token>`, sign up in a private window, and check that Members lists the new person.
 

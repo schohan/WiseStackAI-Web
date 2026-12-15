@@ -35,7 +35,7 @@ One file per feature, in the shape of [`_template.md`](_template.md).
 
 ## Rules
 
-- Update a feature doc in the same change as its code. Cite only paths that exist (`apps/control-plane/src/test/docs/doc-paths.test.ts`).
+- Update a feature doc in the same change as its code. Cite only paths that exist (`src/test/docs/doc-paths.test.ts`).
 - New feature: copy `_template.md` to `<feature>.md` and add a row above.
 - Moving code into `lib/features/<feature>/`: move one whole folder at a time, keep filenames, change only import
   paths, and leave no re-export at the old path.

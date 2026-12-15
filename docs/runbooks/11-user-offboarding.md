@@ -12,12 +12,12 @@ There are three levels, from lightest to strongest:
 
 ## Code path
 
-1. UI: `apps/control-plane/src/pages/app/members.astro`.
-2. Deactivate: `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId]/deactivate.ts` → `MembershipService.deactivateMember` in `apps/control-plane/src/lib/modules/membership/membership.service.ts`. Reactivate: `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId]/reactivate.ts`.
-3. Remove: DELETE on `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId].ts` → `removeUserFromOrg` (every membership the user has in the org), then all of the user's sessions are deleted. Restore: `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId]/restore.ts` (needs `member.manage`).
+1. UI: `src/pages/app/members.astro`.
+2. Deactivate: `src/pages/api/orgs/[orgId]/members/[memberId]/deactivate.ts` → `MembershipService.deactivateMember` in `src/lib/modules/membership/membership.service.ts`. Reactivate: `src/pages/api/orgs/[orgId]/members/[memberId]/reactivate.ts`.
+3. Remove: DELETE on `src/pages/api/orgs/[orgId]/members/[memberId].ts` → `removeUserFromOrg` (every membership the user has in the org), then all of the user's sessions are deleted. Restore: `src/pages/api/orgs/[orgId]/members/[memberId]/restore.ts` (needs `member.manage`).
 4. Each of these refuses to remove the last org admin (`LastOrgAdminError`).
-5. Projects: when someone has no active membership left in the org, `reassignProjectsOfDepartedMember` in `apps/control-plane/src/lib/modules/projects/project-owner.ts` moves their projects to another owner.
-6. Delete account: `apps/control-plane/src/pages/api/account/delete.ts` sets `users.deletedAt` and deletes all sessions. `requireAuth` in `apps/control-plane/src/lib/middleware/auth.ts` then refuses that user. Nothing is hard-deleted; data stays for audit.
+5. Projects: when someone has no active membership left in the org, `reassignProjectsOfDepartedMember` in `src/lib/modules/projects/project-owner.ts` moves their projects to another owner.
+6. Delete account: `src/pages/api/account/delete.ts` sets `users.deletedAt` and deletes all sessions. `requireAuth` in `src/lib/middleware/auth.ts` then refuses that user. Nothing is hard-deleted; data stays for audit.
 
 ## Data
 
@@ -35,7 +35,7 @@ None.
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/test/modules/projects/project-owner.test.ts apps/control-plane/src/test/modules/auth`.
+- Unit: `npx vitest run src/test/modules/projects/project-owner.test.ts src/test/modules/auth`.
 - E2E: `pnpm test:e2e org-admin.spec.ts`.
 - Manual: invite a test user (see 04), deactivate them, and check that their next request gets a 403; reactivate. Then remove and restore.
 
@@ -51,7 +51,7 @@ None.
 | --- | --- | --- |
 | "Cannot remove the last org_admin from the organization" | Safety check | Promote someone else first |
 | Removed user can still sign in | Removal is per org; their account still exists | Expected; they see no org. Delete the account if required |
-| Deleted user wants back in | They deleted their account | They sign in again and choose restore (`apps/control-plane/src/pages/api/account/restore.ts` clears `deletedAt`, audit `user.restore`). There is no admin action to restore someone else |
+| Deleted user wants back in | They deleted their account | They sign in again and choose restore (`src/pages/api/account/restore.ts` clears `deletedAt`, audit `user.restore`). There is no admin action to restore someone else |
 | A sole owner deletes their account | Their org keeps running with no active admin | A superadmin assigns a new org admin (gap: not prevented) |
 
 ## Undo

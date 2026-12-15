@@ -46,7 +46,7 @@ and omit a section that would be empty. Target 80–200 lines.
 - Config and flags: env, flag and `systemConfig` keys and the behavior when unset.
 - Operations: schedule, cancel, where failures land, and the runbook.
 - Code map: key files and route folders. Every path in backticks must exist
-  (`apps/control-plane/src/test/docs/doc-paths.test.ts` checks this).
+  (`src/test/docs/doc-paths.test.ts` checks this).
 - Not built: one line per idea the code does not do yet. Never describe unbuilt work as real.
 
 Name the route folder and only the routes a reader needs, with method and permission. No full route tables.

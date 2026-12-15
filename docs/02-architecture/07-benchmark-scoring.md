@@ -6,7 +6,7 @@ For how a run is queued and taken by a worker (leases, checkpoints, takeover), s
 
 ## 1. Modules
 
-Everything below runs in the app's own code. The web process queues the run; a worker runs it. Paths are under `apps/control-plane/src/lib/features/benchmarks/workflows/`.
+Everything below runs in the app's own code. The web process queues the run; a worker runs it. Paths are under `src/lib/features/benchmarks/workflows/`.
 
 ```mermaid
 flowchart LR
@@ -201,7 +201,7 @@ For routing benchmarks, budget and balanced only consider models that completed 
 
 ## 7. Which metrics are suggested
 
-The wizard pre-selects metrics from the dataset (`inferSuggestedMetrics` in `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/dataset-metrics.ts`):
+The wizard pre-selects metrics from the dataset (`inferSuggestedMetrics` in `src/lib/features/golden-datasets/workflows/datasets/dataset-metrics.ts`):
 
 - Field extraction with a field schema → `field_accuracy`, `formatCompliance` (plus `line_item_f1` when a field is a list).
 - Research and custom datasets (task types with `criteria: true`) → `rubric_score`, plus `factual_correctness` when cases have a reference answer.
@@ -214,7 +214,7 @@ A dataset marked **includes images** (`hasImages`), or any case with files, limi
 
 ## Code map
 
-Paths are under `apps/control-plane/src/lib/features/benchmarks/`.
+Paths are under `src/lib/features/benchmarks/`.
 
 | Concern | Code |
 |---|---|

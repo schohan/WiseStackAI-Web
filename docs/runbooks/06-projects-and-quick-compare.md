@@ -6,14 +6,14 @@ A member creates a project (one per application scenario), then runs a Quick Com
 
 ## Code path
 
-1. Project: `apps/control-plane/src/pages/api/orgs/[orgId]/projects/index.ts` → `ProjectService` in `apps/control-plane/src/lib/modules/projects/project.service.ts`. `checkProjectLimit` reads the effective plan limits from `apps/control-plane/src/lib/features/billing/workflows/accounts/org-limits.ts`.
-2. Quick Compare UI: `apps/control-plane/src/pages/app/projects/[projectId]/shortlist/new.astro`. The cost estimate comes from `apps/control-plane/src/pages/api/orgs/[orgId]/quick-compare/estimate.ts`.
-3. Run: `apps/control-plane/src/pages/api/orgs/[orgId]/quick-compare/index.ts` (POST) → `QuickCompareService.createAndRun` in `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/quick-compare.service.ts`:
+1. Project: `src/pages/api/orgs/[orgId]/projects/index.ts` → `ProjectService` in `src/lib/modules/projects/project.service.ts`. `checkProjectLimit` reads the effective plan limits from `src/lib/features/billing/workflows/accounts/org-limits.ts`.
+2. Quick Compare UI: `src/pages/app/projects/[projectId]/shortlist/new.astro`. The cost estimate comes from `src/pages/api/orgs/[orgId]/quick-compare/estimate.ts`.
+3. Run: `src/pages/api/orgs/[orgId]/quick-compare/index.ts` (POST) → `QuickCompareService.createAndRun` in `src/lib/features/quick-compare/workflows/quick-compare/quick-compare.service.ts`:
    - `assertEnabled` checks the feature flag
    - deducts the estimated credits (ledger reason `quick_compare`)
    - queues a `quick_compare` job in the `jobQueue` collection (`enqueueRun`).
-4. A worker process (`ROLE=worker` or `ROLE=all`, see `apps/control-plane/src/runtime/main.ts`) claims the job and runs `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/quick-compare-job.ts`:
-   - calls each model through `apps/control-plane/src/lib/modules/model-run/model-run.ts` (4 at once, 3 tries on 429 or 5xx), with the mock caller or the live one (`apps/control-plane/src/lib/modules/inference/chat-completion.ts`);
+4. A worker process (`ROLE=worker` or `ROLE=all`, see `src/runtime/main.ts`) claims the job and runs `src/lib/features/quick-compare/workflows/quick-compare/quick-compare-job.ts`:
+   - calls each model through `src/lib/modules/model-run/model-run.ts` (4 at once, 3 tries on 429 or 5xx), with the mock caller or the live one (`src/lib/modules/inference/chat-completion.ts`);
    - writes progress and the result with `recordRunUpdate`. Open pages update through live updates.
    - A page read of a match that has gone quiet runs `reconcileWithJob`, which fails and refunds it if its job is gone.
 5. A failed or cancelled run refunds its credits (`refundCreditsIfNeeded`). Quick Prompt (one model, from the model page) runs the same way as a `quick_prompt` job.
@@ -34,7 +34,7 @@ Quick Compare feature flag (Admin → Feature flags). `INFERENCE_MODE=live` for 
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/test/modules/quick-compare apps/control-plane/src/test/modules/billing/quick-compare-credits.test.ts apps/control-plane/src/test/modules/projects`.
+- Unit: `npx vitest run src/test/modules/quick-compare src/test/modules/billing/quick-compare-credits.test.ts src/test/modules/projects`.
 - E2E: `pnpm test:e2e aiml-engineer.spec.ts`.
 - Manual: in a project, New Quick Compare, prompt "What is the capital of Australia? Answer with the city name only.", add GPT-4o-mini, run it. Expect "Canberra" and the balance down by 1.
 

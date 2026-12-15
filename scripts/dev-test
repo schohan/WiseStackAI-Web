@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Start the application (Astro dev server and job worker) using test config: connect to the
-# test database and use test env vars (auth, stripe, etc.). Uses apps/control-plane/.env.test
-# if present, otherwise apps/control-plane/.env.e2e.
+# test database and use test env vars (auth, stripe, etc.). Uses .env.test
+# if present, otherwise .env.e2e.
 #
 # Usage: from repo root:
 #   ./scripts/dev-test
@@ -14,12 +14,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
-if [ -f "apps/control-plane/.env.test" ]; then
-  ENV_FILE="apps/control-plane/.env.test"
-elif [ -f "apps/control-plane/.env.e2e" ]; then
-  ENV_FILE="apps/control-plane/.env.e2e"
+if [ -f ".env.test" ]; then
+  ENV_FILE=".env.test"
+elif [ -f ".env.e2e" ]; then
+  ENV_FILE=".env.e2e"
 else
-  echo "[dev-test] No apps/control-plane/.env.test or apps/control-plane/.env.e2e found." >&2
+  echo "[dev-test] No .env.test or .env.e2e found." >&2
   exit 1
 fi
 

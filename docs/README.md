@@ -23,15 +23,15 @@
 
 ## Where code lives
 
-- One app: `apps/control-plane/`. It runs as web, worker and scheduler from one image (`apps/control-plane/src/runtime/main.ts`).
-- Pages and API routes: `apps/control-plane/src/pages/`. Request checks: `apps/control-plane/src/lib/middleware/`.
-- Product features: `apps/control-plane/src/lib/features/`. Platform modules: `apps/control-plane/src/lib/modules/`. The [index](00-llm-context/main-modules-summary.md) maps each to its doc.
-- Background jobs: `apps/control-plane/src/lib/modules/job-queue/`.
+- One app, at the repository root (`src/`). It runs as web, worker and scheduler from one image (`src/runtime/main.ts`).
+- Pages and API routes: `src/pages/`. Request checks: `src/lib/middleware/`.
+- Product features: `src/lib/features/`. Platform modules: `src/lib/modules/`. The [index](00-llm-context/main-modules-summary.md) maps each to its doc.
+- Background jobs: `src/lib/modules/job-queue/`.
 - Deployment: `deploy/` ([deploy/README.md](../deploy/README.md)). Browser tests: `test/e2e/`.
 
 ## Keeping docs true
 
 - A change to a workflow's code path, data, settings or failure modes updates its runbook and its feature or module doc in the same commit.
 - When a doc and the code disagree, the code wins: fix the doc.
-- Cite code paths in backticks. `apps/control-plane/src/test/docs/doc-paths.test.ts` fails when a cited file no longer exists.
+- Cite code paths in backticks. `src/test/docs/doc-paths.test.ts` fails when a cited file no longer exists.
 - The permission and flag inventory is generated (`pnpm docs:inventory`); do not edit it by hand.

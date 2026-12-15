@@ -29,7 +29,7 @@ An organization is the tenant. Every org-scoped record carries `organizationId`,
 Status is `active`, `suspended` or `deactivated`; `deactivated` is treated like `suspended`
 (`BLOCKED_ORG_STATUSES` in `lib/modules/organization/org-suspension.ts`). It is enforced in three places:
 
-- `guardSuspendedOrgs`, run by `apps/control-plane/src/middleware.ts` before every route:
+- `guardSuspendedOrgs`, run by `src/middleware.ts` before every route:
   `/api/orgs/<id>/...` answers 403 `ORG_SUSPENDED` (superadmins pass), and an `/app` user whose
   every org is suspended is sent to `/app/suspended`.
 - `requireAuth` in `lib/middleware/auth.ts` refuses API keys of a suspended org.

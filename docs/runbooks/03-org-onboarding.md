@@ -6,16 +6,16 @@ An org is created in one of two ways. Self-serve: a signed-in user with no org g
 
 ## Code path
 
-1. Self-serve entry: `apps/control-plane/src/pages/app/onboarding.astro`. It sends superadmins and users who already have an org to `/app`.
-2. `apps/control-plane/src/components/onboarding/OnboardingWizard.svelte` has 4 steps: Organization, AI defaults, Invite, Get started.
-3. Step 1 posts to `apps/control-plane/src/pages/api/orgs/index.ts`, which calls `OrganizationService.createOrganization` in `apps/control-plane/src/lib/modules/organization/organization.service.ts`:
+1. Self-serve entry: `src/pages/app/onboarding.astro`. It sends superadmins and users who already have an org to `/app`.
+2. `src/components/onboarding/OnboardingWizard.svelte` has 4 steps: Organization, AI defaults, Invite, Get started.
+3. Step 1 posts to `src/pages/api/orgs/index.ts`, which calls `OrganizationService.createOrganization` in `src/lib/modules/organization/organization.service.ts`:
    - rejects a duplicate slug (`SlugConflictError`)
    - creates the org, then `createBillingAccount` (plan allowance in the ledger), then `createDefaultTeam`
    - if the owner's email has an account: the owner gets org admin and team admin memberships; otherwise an owner invite is sent instead
    - writes the `org.create` audit entry.
-4. Step 2: `apps/control-plane/src/components/settings/AiDefaultsForm.svelte` → `apps/control-plane/src/pages/api/orgs/[orgId]/ai-defaults.ts` → `apps/control-plane/src/lib/modules/ai-defaults/ai-defaults.ts`. "Use these defaults" saves the 200-credit cap per generation. Picking a model saves an org choice.
+4. Step 2: `src/components/settings/AiDefaultsForm.svelte` → `src/pages/api/orgs/[orgId]/ai-defaults.ts` → `src/lib/modules/ai-defaults/ai-defaults.ts`. "Use these defaults" saves the 200-credit cap per generation. Picking a model saves an org choice.
 5. Step 3: invites; see [user invite and onboarding](04-user-invite-and-onboarding.md).
-6. Provisioned path: `apps/control-plane/src/pages/app/admin/tenants.astro` → `apps/control-plane/src/pages/api/admin/organizations/index.ts` (POST), which calls the same `createOrganization`.
+6. Provisioned path: `src/pages/app/admin/tenants.astro` → `src/pages/api/admin/organizations/index.ts` (POST), which calls the same `createOrganization`.
 
 ## Data
 
@@ -30,11 +30,11 @@ An org is created in one of two ways. Self-serve: a signed-in user with no org g
 
 ## Settings
 
-Free credits: `FREE_SEED_CREDITS` in `apps/control-plane/src/lib/features/billing/workflows/accounts/plan-config.ts`. Plan limits come from the same folder (`org-limits.ts`).
+Free credits: `FREE_SEED_CREDITS` in `src/lib/features/billing/workflows/accounts/plan-config.ts`. Plan limits come from the same folder (`org-limits.ts`).
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/test/modules/ai-defaults apps/control-plane/src/test/modules/admin`.
+- Unit: `npx vitest run src/test/modules/ai-defaults src/test/modules/admin`.
 - E2E: `pnpm test:e2e org-admin.spec.ts superadmin.spec.ts`.
 - Manual: register a throwaway user at `/register`, finish the 4 steps, then run `db.billingAccounts.findOne({organizationId: <id>})` and expect `creditBalance: 1000`.
 - There is no unit test for `createOrganization` itself. Add one before changing it.

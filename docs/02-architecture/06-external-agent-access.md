@@ -43,7 +43,7 @@ Superadmin actions (`pages/api/admin/`) are not in the catalog, the agent card o
 
 | Path | Role |
 | --- | --- |
-| `lib/agent-access/catalog.ts` | The capability list: id, summary, permission, inputs, results, errors, MCP tool name, REST method and path. `apps/control-plane/src/test/agent-access/catalog.test.ts` checks every entry has a permission, an example and a REST path. |
+| `lib/agent-access/catalog.ts` | The capability list: id, summary, permission, inputs, results, errors, MCP tool name, REST method and path. `src/test/agent-access/catalog.test.ts` checks every entry has a permission, an example and a REST path. |
 | `lib/agent-access/capability-document.ts` | The agent card and the capability document; the `Link` header added in `middleware.ts` |
 | `lib/mcp/server.ts` | Registers one MCP tool per catalog entry (stateless Streamable HTTP, `@modelcontextprotocol/sdk`) and checks each call |
 | `lib/mcp/execute-tool.ts` | Runs a tool by calling the service (`ModelScoringService`, `AnalysisService`, `QuickCompareService`, `BenchmarkService`, `BillingService`, `CreditSpendService`, Stripe portal) |

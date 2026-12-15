@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 /**
  * Loads the control plane's settings for command-line scripts (migrations, seeds, resets):
- * apps/control-plane/.env, or the file named by DOTENV_CONFIG_PATH (scripts/initdb and
+ * .env at the repository root, or the file named by DOTENV_CONFIG_PATH (scripts/initdb and
  * scripts/dev-test set it per environment). Values already in the environment win.
  * Import it first: `import "<relative path>/lib/load-env";`.
  */

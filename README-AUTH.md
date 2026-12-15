@@ -67,7 +67,7 @@ X_CLIENT_SECRET=your-x-client-secret
 
 ### 3. Database Configuration
 
-The database configuration is externalized to `apps/control-plane/src/lib/db-config.ts` and uses MongoDB for all environments.
+The database configuration is externalized to `src/lib/db-config.ts` and uses MongoDB for all environments.
 
 #### Development (Default - Local MongoDB)
 No configuration needed! MongoDB on `localhost:27017` is used by default for development. Make sure you have MongoDB running locally.
@@ -110,7 +110,7 @@ DATABASE_AUTH_SOURCE=admin  # Optional: authentication database
 - **Development**: Defaults to `mongodb://localhost:27017/auth`
 - **Other environments**: Configure via environment variables
 
-See `apps/control-plane/src/lib/db-config.ts` for implementation details.
+See `src/lib/db-config.ts` for implementation details.
 
 ### 4. Running the Application
 
@@ -132,7 +132,7 @@ The login modal (`LoginModal.svelte`) is already integrated with better-auth. Us
 - Sign in with GitHub
 - Sign in with X (Twitter)
 
-The authentication state is managed by better-auth and can be accessed using the `authClient` from `apps/control-plane/src/lib/auth-client.ts`.
+The authentication state is managed by better-auth and can be accessed using the `authClient` from `src/lib/auth-client.ts`.
 
 ## Production Considerations
 

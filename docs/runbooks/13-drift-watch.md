@@ -6,11 +6,11 @@ After a model is approved, drift watch re-checks it on a daily or weekly schedul
 
 ## Code path
 
-1. Turn on: `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/drift-watch.ts`. Org settings: `apps/control-plane/src/pages/api/orgs/[orgId]/drift/config.ts`; access check: `apps/control-plane/src/pages/api/orgs/[orgId]/drift/access.ts`.
-2. Schedule: the maintenance command (see 10) calls `runDueDriftScans` in `apps/control-plane/src/lib/features/drift/workflows/watch/drift-scheduler.ts`. It scans orgs whose `schedule` is `daily` (last scan over 24 hours ago) or `weekly` (over 7 days ago).
-3. Scan: `apps/control-plane/src/lib/features/drift/workflows/watch/drift-scanner.ts` compares the approved model's current registry entry (pricing, status, capabilities, compliance data) with the stored snapshot in `driftWatchSnapshots`, and looks for new models that meet the project's requirements. Functional re-checks run through `apps/control-plane/src/lib/features/drift/workflows/watch/drift-functional-runner.ts`, which queues a benchmark run (see 08) and reads it back with `reconcileWithJob`. Service logic: `apps/control-plane/src/lib/features/drift/workflows/watch/drift.service.ts`.
-4. Charges: registry scans cost nothing. A functional re-check is an ordinary benchmark run and is charged like one (see 08). It is skipped when its estimate is above the drift config's `maxCreditsPerRun`. Turning a watch on needs a minimum credit balance (`DRIFT_MONITOR_MIN_CREDITS` in `apps/control-plane/src/lib/features/drift/workflows/watch/drift-access.ts`).
-5. Alerts: `apps/control-plane/src/pages/api/orgs/[orgId]/drift/alerts/index.ts`; acknowledge or resolve one with `apps/control-plane/src/pages/api/orgs/[orgId]/drift/alerts/[alertId].ts`. Alerts also go out as in-app notifications (when the drift config's `notifyInApp` is on) and as `drift.alert.*` webhooks. They are not emailed.
+1. Turn on: `src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/drift-watch.ts`. Org settings: `src/pages/api/orgs/[orgId]/drift/config.ts`; access check: `src/pages/api/orgs/[orgId]/drift/access.ts`.
+2. Schedule: the maintenance command (see 10) calls `runDueDriftScans` in `src/lib/features/drift/workflows/watch/drift-scheduler.ts`. It scans orgs whose `schedule` is `daily` (last scan over 24 hours ago) or `weekly` (over 7 days ago).
+3. Scan: `src/lib/features/drift/workflows/watch/drift-scanner.ts` compares the approved model's current registry entry (pricing, status, capabilities, compliance data) with the stored snapshot in `driftWatchSnapshots`, and looks for new models that meet the project's requirements. Functional re-checks run through `src/lib/features/drift/workflows/watch/drift-functional-runner.ts`, which queues a benchmark run (see 08) and reads it back with `reconcileWithJob`. Service logic: `src/lib/features/drift/workflows/watch/drift.service.ts`.
+4. Charges: registry scans cost nothing. A functional re-check is an ordinary benchmark run and is charged like one (see 08). It is skipped when its estimate is above the drift config's `maxCreditsPerRun`. Turning a watch on needs a minimum credit balance (`DRIFT_MONITOR_MIN_CREDITS` in `src/lib/features/drift/workflows/watch/drift-access.ts`).
+5. Alerts: `src/pages/api/orgs/[orgId]/drift/alerts/index.ts`; acknowledge or resolve one with `src/pages/api/orgs/[orgId]/drift/alerts/[alertId].ts`. Alerts also go out as in-app notifications (when the drift config's `notifyInApp` is on) and as `drift.alert.*` webhooks. They are not emailed.
 
 ## Data
 
@@ -27,7 +27,7 @@ A running scheduler, which runs maintenance (without it, no scans run; see 10). 
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/test/modules/drift apps/control-plane/src/lib/features/drift`.
+- Unit: `npx vitest run src/test/modules/drift src/lib/features/drift`.
 - Manual: turn on drift watch for a completed benchmark, set `lastScheduledScanAt` back two days in `driftConfigs`, then call maintenance (see 10). Expect a new `lastScheduledScanAt`, and an alert if the model's registry entry changed (for example, edit its pricing first). A functional re-check also queues a benchmark run in `jobQueue`.
 
 ## Debug it

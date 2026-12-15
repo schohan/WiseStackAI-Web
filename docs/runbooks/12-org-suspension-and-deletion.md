@@ -19,14 +19,14 @@ Status `deactivated` is treated the same as `suspended`.
 
 ## Code path
 
-1. UI: `apps/control-plane/src/pages/app/admin/tenants.astro`.
-2. Suspend: `apps/control-plane/src/pages/api/admin/organizations/[orgId]/suspend.ts` → `OrganizationService.suspendOrganization` in `apps/control-plane/src/lib/modules/organization/organization.service.ts`. It sets `status: "suspended"` and writes the `org.suspend` audit entry. Activate: `apps/control-plane/src/pages/api/admin/organizations/[orgId]/activate.ts` → `activateOrganization`.
-3. Enforcement lives in `apps/control-plane/src/lib/modules/organization/org-suspension.ts`:
-   - `guardSuspendedOrgs` runs before every route from `apps/control-plane/src/middleware.ts`. For active orgs it costs one indexed lookup.
-   - `chooseOrgMembership` picks the org the app opens, preferring one that isn't suspended. `getAppUserContext` in `apps/control-plane/src/lib/app-user-context.ts` uses it too.
-   - API keys: `requireAuth` in `apps/control-plane/src/lib/middleware/auth.ts` refuses keys of a suspended org.
-   - Drift: `runDueDriftScans` in `apps/control-plane/src/lib/features/drift/workflows/watch/drift-scheduler.ts` skips them.
-4. The page members see: `apps/control-plane/src/pages/app/suspended.astro`.
+1. UI: `src/pages/app/admin/tenants.astro`.
+2. Suspend: `src/pages/api/admin/organizations/[orgId]/suspend.ts` → `OrganizationService.suspendOrganization` in `src/lib/modules/organization/organization.service.ts`. It sets `status: "suspended"` and writes the `org.suspend` audit entry. Activate: `src/pages/api/admin/organizations/[orgId]/activate.ts` → `activateOrganization`.
+3. Enforcement lives in `src/lib/modules/organization/org-suspension.ts`:
+   - `guardSuspendedOrgs` runs before every route from `src/middleware.ts`. For active orgs it costs one indexed lookup.
+   - `chooseOrgMembership` picks the org the app opens, preferring one that isn't suspended. `getAppUserContext` in `src/lib/app-user-context.ts` uses it too.
+   - API keys: `requireAuth` in `src/lib/middleware/auth.ts` refuses keys of a suspended org.
+   - Drift: `runDueDriftScans` in `src/lib/features/drift/workflows/watch/drift-scheduler.ts` skips them.
+4. The page members see: `src/pages/app/suspended.astro`.
 
 ## Data
 
@@ -41,7 +41,7 @@ None.
 
 ## Test it
 
-- Unit: `npx vitest run apps/control-plane/src/test/modules/organization apps/control-plane/src/test/agent-access`.
+- Unit: `npx vitest run src/test/modules/organization src/test/agent-access`.
 - E2E: `pnpm test:e2e superadmin.spec.ts` (E2E-F2-002 suspends and activates).
 - Manual: suspend a throwaway org on Tenants. As its member, any `/app` page shows "<org> is suspended", and `fetch('/api/orgs/<id>/projects')` returns 403 `ORG_SUSPENDED`. Activate it; `/app/suspended` sends them back to the dashboard.
 
