@@ -61,7 +61,7 @@ Change
   tenant <env> <org-id> [--delete]
                                   Count one organization's records in the database; --delete
                                   removes them for good (org must be suspended; asks first).
-                                  Uploads and Stripe are separate: docs/playbooks/07-suspend-or-delete-a-tenant.md
+                                  Uploads and Stripe are separate: docs/runbooks/12-org-suspension-and-deletion.md
 
 Managed platforms
   image build <tag> [public-url]  Build the image (public-url: the site's address, for sign-in).

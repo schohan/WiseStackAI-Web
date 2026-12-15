@@ -1,4 +1,4 @@
-# Playbook 06: Back up and restore
+# Runbook: Back up and restore
 
 An environment's data lives in three places, and a usable backup needs all three:
 

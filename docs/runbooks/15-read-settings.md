@@ -1,4 +1,4 @@
-# Playbook 02: Read a running environment's settings
+# Runbook: Read a running environment's settings
 
 The app reads its settings only from environment variables, once, when a process starts. When something behaves unexpectedly, check what the **running** process has, not what the file says: a changed file does nothing until the containers are recreated.
 

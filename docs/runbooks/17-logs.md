@@ -1,4 +1,4 @@
-# Playbook 04: Configure logs
+# Runbook: Configure logs
 
 Web, worker and scheduler write JSON lines: one object per event, with `level`, `time`, `service` and `msg`, plus fields such as `requestId`, `jobId`, `orgId`, `workflow` and `step`. Values under keys such as `password`, `secret`, `token`, `apiKey` and `authorization` are written as `[redacted]`.
 
@@ -53,4 +53,4 @@ On Cloud Run and Fargate, the platform already collects stdout: route it onward 
 deploy/ops logs <env> scheduler --since 10m | grep 'maintenance done'   # the scheduler writes it every 5 minutes
 ```
 
-Then find the same line in your external tool. Search for a `requestId` from a recent response's `x-request-id` header ([playbook 03](03-trace-a-request.md)).
+Then find the same line in your external tool. Search for a `requestId` from a recent response's `x-request-id` header ([runbook 16](16-trace-a-request.md)).

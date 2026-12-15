@@ -1,6 +1,6 @@
-# Playbook 03: Trace a user request
+# Runbook: Trace a user request
 
-A user reports that something failed. This playbook finds out what happened to their request: in web, in the job queue if it started a job, and in the worker that ran it.
+A user reports that something failed. This runbook finds out what happened to their request: in web, in the job queue if it started a job, and in the worker that ran it.
 
 ## What there is to follow
 
@@ -32,7 +32,7 @@ deploy/ops logs staging web --since 2h | grep -iE 'error|<org-id>'    # around i
 
 `deploy/ops logs` interleaves every replica of a role, so you don't need to know which web container served the request. Log lines are JSON; add `| jq .` (or `| grep -o '{.*}' | jq .`) to read them.
 
-- **Splunk** ([playbook 04](04-logs.md)): search `requestId="<request-id>"`, then widen to `orgId="<org-id>"` around the same time.
+- **Splunk** ([runbook 17](17-logs.md)): search `requestId="<request-id>"`, then widen to `orgId="<org-id>"` around the same time.
 - **Log files** (`LOG_SINK=file`): Platform Ops → Logs (`/app/admin/logs?requestId=<request-id>`) filters by request ID and also shows the worker lines of jobs that request started, as long as they're in the same file.
 - **Cloud Run / Fargate:** Cloud Logging query `jsonPayload.requestId="<request-id>"`; CloudWatch Logs Insights `filter requestId = "<request-id>"`.
 
@@ -54,7 +54,7 @@ Then follow the job in the worker logs:
 deploy/ops logs staging worker --since 2h | grep '<job-id>'
 ```
 
-`status` is `queued`, `running`, `completed`, `failed` or `cancelled`. A job stuck in `running` whose `leaseExpiresAt` has passed is picked up by another worker; for a job that stays stuck, follow the [stuck-job triage](../02-architecture/04-infrastructure.md#triage-a-stuck-job) and the [benchmark runbook](../runbooks/08-benchmark-runs.md).
+`status` is `queued`, `running`, `completed`, `failed` or `cancelled`. A job stuck in `running` whose `leaseExpiresAt` has passed is picked up by another worker; for a job that stays stuck, follow the [stuck-job triage](../02-architecture/04-infrastructure.md#triage-a-stuck-job) and the [benchmark runbook](08-benchmark-runs.md).
 
 ## 4. See what changed
 
@@ -63,7 +63,7 @@ db.auditLogs.find({ organizationId: "<org-id>", timestamp: { $gte: ISODate("2026
   .sort({ timestamp: -1 }).limit(50)
 ```
 
-This shows role changes, suspensions, billing changes and other administrative actions, with the actor. A 403 often traces back to a role change here ([roles and access](../runbooks/05-roles-and-access.md)).
+This shows role changes, suspensions, billing changes and other administrative actions, with the actor. A 403 often traces back to a role change here ([roles and access](05-roles-and-access.md)).
 
 ## 5. Reproduce it as the user
 
@@ -73,10 +73,10 @@ In Platform Ops → Tenants, **Assume** (on the organization's row or its tenant
 
 | What you find | Meaning |
 | --- | --- |
-| 503 `DB_UNAVAILABLE` | Web can't reach MongoDB: `deploy/ops status`, then the database ([database runbook](../runbooks/00-new-database.md#failure-modes)) |
-| 403 `ORG_SUSPENDED` | The organization is suspended ([playbook 07](07-suspend-or-delete-a-tenant.md)) |
-| 403 with a permission name | The user's role lacks it ([runbook 05](../runbooks/05-roles-and-access.md)) |
-| 402, or `INSUFFICIENT_CREDITS` | Out of credits ([billing runbook](../runbooks/09-billing-and-credits.md)) |
+| 503 `DB_UNAVAILABLE` | Web can't reach MongoDB: `deploy/ops status`, then the database ([database runbook](00-new-database.md#failure-modes)) |
+| 403 `ORG_SUSPENDED` | The organization is suspended ([runbook 12](12-org-suspension-and-deletion.md)) |
+| 403 with a permission name | The user's role lacks it ([runbook 05](05-roles-and-access.md)) |
+| 402, or `INSUFFICIENT_CREDITS` | Out of credits ([billing runbook](09-billing-and-credits.md)) |
 | Job `failed`, `lastError` names a provider | The provider refused or timed out: check the provider connection in Platform Ops → Providers |
 | Job never leaves `queued` | No worker is running, or none takes that job type: `deploy/ops status`, `deploy/ops logs <env> worker` |
 

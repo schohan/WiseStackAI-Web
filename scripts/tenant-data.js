@@ -1,5 +1,5 @@
 // Lists, or deletes for good, everything one organization (tenant) has in the database.
-// Docs: docs/playbooks/07-suspend-or-delete-a-tenant.md.
+// Docs: docs/runbooks/12-org-suspension-and-deletion.md.
 // Run it through deploy/ops, which reaches the environment's database the way the app does:
 //
 //   deploy/ops tenant <env> <org-id>             count only
@@ -9,7 +9,7 @@
 //
 // It deletes every document whose organizationId (or orgId) is the org, its queued jobs, its
 // org-level settings, the org itself, and the accounts of users who belong to no other org.
-// Uploads in the bucket, Stripe records and backups are not touched: see the playbook.
+// Uploads in the bucket, Stripe records and backups are not touched: see the runbook.
 
 if (!process.env.ORG_ID) throw new Error("Set ORG_ID to the organization's id.");
 const ORG = ObjectId(process.env.ORG_ID);

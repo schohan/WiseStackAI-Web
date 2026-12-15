@@ -1,10 +1,37 @@
 # Runbooks
 
-One page per workflow, for engineers who operate and debug the app. Each page has the same sections: what and when, code path, data, settings, test it, debug it, failure modes and undo. Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than repeat them.
+How to run WiseStackAI and how each of its workflows works, one page each. There are two kinds:
+
+- **Run the platform** (14–19, plus 00): tasks for superadmins and the engineers who operate an environment, step by step.
+- **Workflows** (01–13): one product workflow each, for engineers who debug it: what and when, code path, data, settings, test it, debug it, failure modes and undo. Some also hold the superadmin steps for that workflow, such as deleting a tenant (12) or invoicing a customer (09).
+
+Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than repeat them.
+
+## Run the platform
+
+| # | Task | Use it to |
+| --- | --- | --- |
+| [14](14-set-up-an-environment.md) | Set up an environment | Stand up a laptop, a shared dev server, a production-like test or staging server, or production on a VPS or Cloud Run / Fargate |
+| [00](00-new-database.md) | Create an environment's database | Set up MongoDB for any environment, with or without Docker (`deploy/ops db init <env>`) |
+| [15](15-read-settings.md) | Read a running environment's settings | See which settings a running web or worker actually has, without exposing secrets |
+| [16](16-trace-a-request.md) | Trace a user request | Follow one user's failing request through web, the job queue and the worker |
+| [17](17-logs.md) | Configure logs | Send logs to stdout, rotating files, Splunk or a log shipper; set the level |
+| [18](18-mock-or-live.md) | Switch between mock and live | Turn real model calls, payments, email and storage on or off per environment |
+| [19](19-backups-and-restore.md) | Back up and restore | Schedule backups, copy them off the host, restore, and rehearse it |
+| [12](12-org-suspension-and-deletion.md) | Suspend a tenant or delete its data | Cut an organization off at once, or remove its data for good (`deploy/ops tenant`) |
+| [09](09-billing-and-credits.md#invoice-a-customer) | Invoice a customer | Bill a customer through Stripe, including enterprise contracts; set their plan and credits |
+
+### Before you start
+
+- **Environments.** There are four: `dev`, `test`, `staging` and `production`. Every command takes one, as in `deploy/ops status staging`. On a laptop all four can run side by side; on a server, one environment per host.
+- **Where commands run.** `deploy/ops` runs on the machine that hosts the environment: your laptop for a laptop stack, or the server as its deploy user (for example `~/wisestack/staging/current/deploy/ops`). Managed platforms (Cloud Run, Fargate) use the platform's own tools; each page says what to use there.
+- **Your superadmin login** comes from the environment's `bootstrap.env` when its database is first set up. Change the password after the first sign-in. Platform Ops is at `/app/admin/ops`.
+- **Secrets.** Several commands can print secrets. Run them only on a terminal you control, and never paste their output into a ticket or chat.
+
+## Workflows
 
 | # | Workflow | Who starts it | Entry point |
 | --- | --- | --- | --- |
-| [00](00-new-database.md) | Create an environment's database (any env, with or without Docker) | Engineer, sysadmin | `deploy/ops db init <env>`, `pnpm initdb <env>` |
 | [01](01-local-setup-and-first-boot.md) | Local setup and first boot | Engineer | `pnpm initdb`, `pnpm dev:full` |
 | [02](02-platform-setup.md) | Providers, default models, feature flags | Superadmin | `/app/admin/providers`, `/app/admin/platform-models` |
 | [03](03-org-onboarding.md) | Org onboarding | New user or superadmin | `/app/onboarding`, `/app/admin/tenants` |
@@ -16,7 +43,7 @@ One page per workflow, for engineers who operate and debug the app. Each page ha
 | [09](09-billing-and-credits.md) | Billing and credits | Org admin, Stripe | `/app/settings/billing` |
 | [10](10-reporting-and-maintenance.md) | Reports, spend, scheduled maintenance | Org admin, scheduler | `/app/settings/reports`, `main.mjs maintenance` |
 | [11](11-user-offboarding.md) | Deactivate, remove or delete a user | Org admin or user | `/app/members` |
-| [12](12-org-suspension-and-deletion.md) | Suspend an org (deletion is a gap) | Superadmin | `/app/admin/tenants` |
+| [12](12-org-suspension-and-deletion.md) | Suspend an org; delete its data | Superadmin | `/app/admin/tenants` |
 | [13](13-drift-watch.md) | Drift watch | Member, scheduler | Benchmark → Drift watch |
 
 ## Commands in these pages
@@ -27,7 +54,9 @@ The `curl` checks and `db.` queries in these pages are written for a local stack
 
 Recorded where they bite, collected here:
 
-- Orgs can't be deleted; suspend them instead ([12](12-org-suspension-and-deletion.md)).
+- Org deletion is a manual procedure: `deploy/ops tenant` removes the database records; uploads and Stripe are by hand ([12](12-org-suspension-and-deletion.md)).
+- The app makes no invoices; Dashboard invoices don't add credits ([09](09-billing-and-credits.md#invoice-a-customer)).
+- A request leaves no log line with its ID unless the code handling it logs something; traces aren't exported ([16](16-trace-a-request.md)).
 - No UI or API sets per-org limit overrides ([09](09-billing-and-credits.md)).
 - Only the user can restore a deleted account (no admin action), and a sole org admin can delete their account ([11](11-user-offboarding.md)).
 - Cancelling a benchmark doesn't always refund ([08](08-benchmark-runs.md)).
@@ -36,11 +65,10 @@ Recorded where they bite, collected here:
 
 - A change to a workflow updates its runbook in the same commit (see `AGENTS.md`).
 - `pnpm test:run` includes `src/test/docs/doc-paths.test.ts`, which fails if any path a living doc cites in backticks no longer exists. It checks paths from the repository root (`src/`, `public/`, `docs/`, `deploy/`, `scripts/`, `test/`) and app source paths (`lib/`, `pages/`, `components/`, `runtime/`, `layouts/`, `marketing/`, read from `src/`). Git-ignored paths, such as local `.env` files, are skipped because they never exist in CI or a fresh checkout.
-- New runbook: copy [_template.md](_template.md) and add a row above.
+- New runbook: copy [_template.md](_template.md) for a workflow or [_task-template.md](_task-template.md) for an operator task, and add a row to the matching table.
 
 ## Other docs
 
 - Architecture and the stuck-job triage chart: `docs/02-architecture/04-infrastructure.md`
 - Laptop setup: `SETUP.md`. Deployment: `deploy/README.md`
-- Superadmin playbooks (set up, operate, support): `docs/playbooks/README.md`
 - Per-feature operations notes: `docs/features/*/ops.md`

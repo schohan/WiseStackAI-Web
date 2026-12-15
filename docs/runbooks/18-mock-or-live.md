@@ -1,4 +1,4 @@
-# Playbook 05: Switch between mock and live
+# Runbook: Switch between mock and live
 
 Four things can run for real or be simulated, each with its own setting. They're independent: a staging server can call real models but take no real payments.
 
@@ -9,7 +9,7 @@ Four things can run for real or be simulated, each with its own setting. They're
 | **Email** (invites, password reset, notifications) | Written to the log as `[email:… (console only)]`, nothing sent | Sent through Resend or a Resend-compatible API | `USE_REAL_EMAIL_SERVICE=true` with `RESEND_API_KEY` (and optional `EMAIL_API_URL`), `EMAIL_FROM` |
 | **Uploads** | SeaweedFS inside the stack (`STORAGE_MODE=container`), or local disk under `pnpm dev` | AWS S3, Cloudflare R2 or GCS | `STORAGE_MODE` in `deploy.env`; `FILE_STORAGE_*` in `control.env` |
 
-Defaults when unset: in a built image (every container), model calls are **live**, payments are **real** (off without Stripe keys) and email is **simulated**. Under `pnpm dev`, model calls and payments are simulated. [Playbook 02](02-read-settings.md#defaults-when-a-setting-is-missing) shows how to check what a running environment has.
+Defaults when unset: in a built image (every container), model calls are **live**, payments are **real** (off without Stripe keys) and email is **simulated**. Under `pnpm dev`, model calls and payments are simulated. [runbook 15](15-read-settings.md#defaults-when-a-setting-is-missing) shows how to check what a running environment has.
 
 ## Recommended per environment
 
@@ -43,7 +43,7 @@ Jobs already queued keep the mode they started with: a benchmark records mock or
 - **Stripe test mode:** leave `BILLING_MOCK_PAYMENTS` unset; set `STRIPE_SECRET_KEY=sk_test_…`, `STRIPE_WEBHOOK_SECRET` from a webhook endpoint created in **test** mode at `https://<domain>/api/webhooks/stripe`, and the test-mode price ids (`STRIPE_PRICE_STARTER_MONTHLY`, `STRIPE_PRICE_GROWTH_MONTHLY`, `STRIPE_PRICE_CREDITS_20K`, …; full list in the [billing feature doc](../features/billing.md)).
 - **Stripe live mode:** the same keys from Stripe's live mode. Test and live mode have different keys, webhook secrets and price ids: change them all together.
 
-With simulated payments off, the app has no self-serve checkout page yet, so plans and credits change through a superadmin ([playbook 08](08-invoices.md)).
+With simulated payments off, the app has no self-serve checkout page yet, so plans and credits change through a superadmin ([runbook 09](09-billing-and-credits.md#invoice-a-customer)).
 
 ## Switch email
 

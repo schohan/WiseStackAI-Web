@@ -44,7 +44,8 @@
 6. **Capture Lessons**: Update 'docs/plans/lessons.md' after corrections
 
 ## Runbooks
-- `docs/runbooks/` has one page per operational workflow. A change to a workflow's code path, data, settings or failure modes updates its runbook in the same commit.
+- `docs/runbooks/` is the one home for operations docs: superadmin tasks ("Run the platform": setting up, settings, tracing, logs, mock or live, backups) and one page per product workflow. Don't start a second operations folder; add a page here from `_template.md` (workflow) or `_task-template.md` (operator task).
+- A change to a workflow's code path, data, settings or failure modes, or to an ops command a task uses, updates its runbook in the same commit.
 - `src/test/docs/doc-paths.test.ts` fails if a living doc (anything in `docs/` outside `archive/` and `plans/`) cites a file that no longer exists.
 
 ## Core Principles

@@ -1,4 +1,4 @@
-# Playbook 01: Set up an environment
+# Runbook: Set up an environment
 
 Every environment runs the same image as three kinds of process (web, worker, scheduler) against one MongoDB database and one S3-compatible bucket. What changes between a laptop and production is where they run and a handful of settings.
 
@@ -14,7 +14,7 @@ Every environment runs the same image as three kinds of process (web, worker, sc
 
 ## Settings that differ by environment
 
-Every environment has the same three files (templates in `deploy/vps/env/`): `deploy.env` (how the stack runs), `control.env` (the app's settings) and `bootstrap.env` (the first superadmin). These are the settings to decide per environment; the [mock or live playbook](05-mock-or-live.md) explains each switch.
+Every environment has the same three files (templates in `deploy/vps/env/`): `deploy.env` (how the stack runs), `control.env` (the app's settings) and `bootstrap.env` (the first superadmin). These are the settings to decide per environment; the [mock or live playbook](18-mock-or-live.md) explains each switch.
 
 | Setting | dev | test | staging | production |
 | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ pnpm install
 deploy/ops up staging          # or dev, test, production; all four can run at once
 ```
 
-`deploy/ops up` writes the environment's settings to `deploy/.local/<env>/` the first time, builds the image from your checkout, sets up the database and starts the stack. For a database outside Docker, run `deploy/ops init <env> --db host` (or `--db atlas`) first and follow [create an environment's database](../runbooks/00-new-database.md). To try a release before it ships: `deploy/ops up staging --ref <tag>`.
+`deploy/ops up` writes the environment's settings to `deploy/.local/<env>/` the first time, builds the image from your checkout, sets up the database and starts the stack. For a database outside Docker, run `deploy/ops init <env> --db host` (or `--db atlas`) first and follow [create an environment's database](00-new-database.md). To try a release before it ships: `deploy/ops up staging --ref <tag>`.
 
 ## B. Shared dev server
 
@@ -58,7 +58,7 @@ The point of staging is to catch what production would hit, so build it the way 
 1. Follow the [VPS playbook](../../deploy/vps/README.md) end to end on a **separate** host with `staging` (or `test`): Atlas in its own Atlas project, its own bucket and access key, Let's Encrypt on a real subdomain.
 2. Use test credentials wherever money or customers are involved: Stripe **test** keys and a test webhook endpoint, a sending domain for email that reaches only your team, and provider keys with a spending cap.
 3. Release the exact commit you mean to ship: `deploy/ops release staging <tag>`.
-4. Work through the [staging acceptance checklist](../release/staging-acceptance.md), including a backup and restore rehearsal ([playbook 06](06-backups-and-restore.md)).
+4. Work through the [staging acceptance checklist](../release/staging-acceptance.md), including a backup and restore rehearsal ([runbook 19](19-backups-and-restore.md)).
 
 To rehearse a staging change before touching the server, run `deploy/ops up staging --ref <tag>` on a laptop: same image, same templates.
 
@@ -70,8 +70,8 @@ Same [VPS playbook](../../deploy/vps/README.md), with `production`, and these on
 - **Atlas:** M10 or larger (continuous backup and point-in-time restore), its own project, the VPS address as the only entry in its access list.
 - **Releases:** only tags or commits that passed staging: `deploy/ops release production <tag>`.
 - **Live keys:** Stripe live keys and the production webhook (`https://<domain>/api/webhooks/stripe`), email through a verified domain, provider keys with alerts on spend.
-- **Backups:** a daily `deploy/ops backup production` plus a copy off the host ([playbook 06](06-backups-and-restore.md)).
-- **Watch it:** an external uptime check on `https://<domain>/api/readyz`, and logs shipped off the host ([playbook 04](04-logs.md)).
+- **Backups:** a daily `deploy/ops backup production` plus a copy off the host ([runbook 19](19-backups-and-restore.md)).
+- **Watch it:** an external uptime check on `https://<domain>/api/readyz`, and logs shipped off the host ([runbook 17](17-logs.md)).
 - **Store** `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` in your password manager: losing them signs everyone out or loses saved provider keys.
 
 ## E. Production on Cloud Run or Fargate
@@ -103,5 +103,5 @@ Not yet run for real: this maps the [container contract](../../deploy/README.md#
 ## After any setup
 
 - `deploy/ops status <env>` shows every container healthy and `readyz` ok (on a platform: its health checks).
-- Sign in as the superadmin, then do [platform setup](../runbooks/02-platform-setup.md): connect a provider, ingest models, pick default models.
+- Sign in as the superadmin, then do [platform setup](02-platform-setup.md): connect a provider, ingest models, pick default models.
 - `deploy/ops smoke <env>` runs one mock Quick Compare through the gateway, web and worker (mock environments only; it adds test data).

@@ -2,7 +2,7 @@
 
 ## What and when
 
-An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB on a laptop, or initializes a new environment's database. No app permission is needed; superadmin access comes from the seed. [Laptop setup](../../SETUP.md) has the step-by-step version; [create an environment's database](00-new-database.md) covers every place MongoDB can run.
+An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB on a laptop, or initializes a new environment's database. No app permission is needed; superadmin access comes from the seed. [Laptop setup](../../SETUP.md) has the step-by-step version; [set up an environment](14-set-up-an-environment.md) covers servers and managed platforms, and [create an environment's database](00-new-database.md) every place MongoDB can run. This page is what happens underneath.
 
 ## Code path
 

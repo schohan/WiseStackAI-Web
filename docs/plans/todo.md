@@ -1,3 +1,10 @@
+# One operations folder: playbooks folded into runbooks (2026-12-15)
+
+Status: done 2026-12-15, not committed. `docs/playbooks/` is gone. Tenant deletion is in runbook 12, invoicing is
+a section of runbook 09, and the other six are runbooks 14-19. The runbooks index has "Run the platform" and
+"Workflows" tables; `_task-template.md` is the shape for operator tasks; `AGENTS.md` says runbooks is the one
+operations folder. Doc-path test, link and anchor checks pass.
+
 # Superadmin playbooks (2026-12-15)
 
 Status: done 2026-12-15, not committed. Commands in 02, 03, 04, 06 and 07 were run against the laptop

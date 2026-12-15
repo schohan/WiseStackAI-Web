@@ -55,7 +55,7 @@ One script for the developer and the sysadmin. Every command takes an environmen
 | `ops reset-password <env>` | Set the superadmin's password to `SUPERADMIN_PASSWORD` from `bootstrap.env` |
 | `ops smoke <env>` | One mock Quick Compare through gateway, web and worker (mock stacks only; adds test data) |
 | `ops backup <env>` / `ops restore <env> <folder>` | Database dump and bucket copy; restore asks first, and stops web, worker and scheduler while it runs ([vps/backup.sh](vps/backup.sh), [vps/restore.sh](vps/restore.sh)) |
-| `ops tenant <env> <org-id> [--delete]` | Count one organization's database records, or delete them for good once it is suspended (asks first; [scripts/tenant-data.js](../scripts/tenant-data.js), [playbook 07](../docs/playbooks/07-suspend-or-delete-a-tenant.md)) |
+| `ops tenant <env> <org-id> [--delete]` | Count one organization's database records, or delete them for good once it is suspended (asks first; [scripts/tenant-data.js](../scripts/tenant-data.js), [runbook 12](../docs/runbooks/12-org-suspension-and-deletion.md#delete-a-tenants-data-for-good)) |
 | `ops shell <env> [mongo]` | A shell in a web container, or `mongosh` on the env's database |
 | `ops image build <tag> <public-url>` / `ops image push <tag>` | Build and push the image for a managed platform |
 
