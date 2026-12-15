@@ -1,6 +1,8 @@
 <script lang="ts">
 	import CreditSpendRanking from "./CreditSpendRanking.svelte";
 	import { assumeOrgAndOpenApp } from "../../lib/assume-org-api";
+	import { CUSTOMER_PLANS } from "../../lib/features/billing/workflows/accounts/plan-config";
+	import type { OrganizationPlan } from "../../lib/modules/organization/organization.schema";
 
 	/** Shows an "Assume" action on each row. The tenants page passes the viewer's superadmin flag. */
 	let { canAssume = false }: { canAssume?: boolean } = $props();
@@ -17,7 +19,8 @@
 	}
 
 	const LIMIT = 20;
-	const PLANS = ["free", "team", "platform", "enterprise"] as const;
+	/** Same list the create endpoint validates against. */
+	const PLANS = CUSTOMER_PLANS;
 
 	let organizations = $state<OrgSummary[]>([]);
 	let total = $state(0);
@@ -43,7 +46,7 @@
 	let createOpen = $state(false);
 	let createName = $state("");
 	let createSlug = $state("");
-	let createPlan = $state<"free" | "team" | "platform" | "enterprise">("free");
+	let createPlan = $state<OrganizationPlan>("free");
 	let createOwnerEmail = $state("");
 	let createSubmitting = $state(false);
 	let createError = $state<string | null>(null);
