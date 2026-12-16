@@ -50,7 +50,8 @@ None.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | "Cannot remove the last org_admin from the organization" | Safety check | Promote someone else first |
-| Removed user can still sign in | Removal is per org; their account still exists | Expected; they see no org. Delete the account if required |
+| Removed user can still sign in | Removal is per org; their account still exists | Expected; they land on the no-access page. Delete the account if required |
+| A removed user is invited back | They keep their account | The invite link takes them to sign-in; the no-access page also lists the invite with Join. Accepting brings their old membership row back with the new role |
 | Deleted user wants back in | They deleted their account | They sign in again and choose restore (`src/pages/api/account/restore.ts` clears `deletedAt`, audit `user.restore`). There is no admin action to restore someone else |
 | A sole owner deletes their account | Their org keeps running with no active admin | A superadmin assigns a new org admin (gap: not prevented) |
 

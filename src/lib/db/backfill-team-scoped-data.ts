@@ -1,6 +1,11 @@
 import type { Db, ObjectId } from "mongodb";
 import { MEMBERSHIP_STATUS } from "../modules/membership/membership.schema.js";
 
+/** Memberships that grant access. Missing status counts as active. */
+const ACTIVE_MEMBERSHIP = {
+	$or: [{ status: MEMBERSHIP_STATUS.active }, { status: { $exists: false } }],
+};
+
 export const MISSING_TEAM_ID_FILTER = {
 	$or: [{ teamId: null }, { teamId: { $exists: false } }],
 };
@@ -37,33 +42,29 @@ export async function ensureDefaultTeamMembership(
 
 	const { teamId: generalTeamId } = await ensureGeneralTeam(db, orgId);
 
+	// Only rows that grant access count: a removed member who rejoins gets General again.
 	const anyTeamMembership = await db.collection("memberships").findOne({
 		userId,
 		organizationId: orgId,
 		teamId: { $ne: null },
+		...ACTIVE_MEMBERSHIP,
 	});
 	if (anyTeamMembership) return false;
-
-	const existingOnGeneral = await db.collection("memberships").findOne({
-		userId,
-		organizationId: orgId,
-		teamId: generalTeamId,
-	});
-	if (existingOnGeneral) return false;
 
 	const teamRole = await db.collection("roles").findOne({ name: teamRoleName });
 	if (!teamRole) return false;
 
+	// Upsert on the unique (user, org, team) key: brings back an old General row instead of a duplicate.
 	const now = new Date();
-	await db.collection("memberships").insertOne({
-		userId,
-		organizationId: orgId,
-		teamId: generalTeamId,
-		roleId: teamRole._id,
-		status: MEMBERSHIP_STATUS.active,
-		createdAt: now,
-		updatedAt: now,
-	});
+	await db.collection("memberships").updateOne(
+		{ userId, organizationId: orgId, teamId: generalTeamId },
+		{
+			$set: { roleId: teamRole._id, status: MEMBERSHIP_STATUS.active, updatedAt: now },
+			$unset: { deletedAt: "", deactivatedAt: "" },
+			$setOnInsert: { createdAt: now },
+		},
+		{ upsert: true },
+	);
 	return true;
 }
 

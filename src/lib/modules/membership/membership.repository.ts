@@ -293,6 +293,26 @@ export class MembershipRepository {
     return { _id: result.insertedId, ...doc } as MembershipDocument;
   }
 
+  /**
+   * Makes this membership active with this role. Creates it, or brings back the person's
+   * removed or deactivated row for the same org and team (a member invited again).
+   */
+  async activate(input: CreateMembershipInput): Promise<MembershipDocument> {
+    const now = new Date();
+    const doc = await this.db
+      .collection(MEMBERSHIPS_COLLECTION)
+      .findOneAndUpdate(
+        { organizationId: this.orgId, userId: input.userId, teamId: input.teamId ?? null },
+        {
+          $set: { roleId: input.roleId, status: MEMBERSHIP_STATUS.active, updatedAt: now },
+          $unset: { deletedAt: "", deactivatedAt: "" },
+          $setOnInsert: { createdAt: now },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
+    return doc as unknown as MembershipDocument;
+  }
+
   async updateRole(
     membershipId: ObjectId,
     newRoleId: ObjectId,

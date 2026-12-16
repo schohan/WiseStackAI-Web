@@ -4,7 +4,7 @@ import Layout from "../../layouts/Layout.astro";
 import AcceptInvite from "../../components/invites/AcceptInvite.svelte";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
-import { InviteService } from "../../lib/modules/invites/invite.service";
+import { InviteService, signedOutInviteDestination } from "../../lib/modules/invites/invite.service";
 
 export const prerender = false;
 
@@ -20,12 +20,10 @@ const details = await inviteService.getInviteByToken(token);
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 const isAuthenticated = !!session;
 
-// Valid invite and not authenticated → redirect to register with email and invite
+// Valid invite and not authenticated → sign in if the invitee already has an account
+// (for example a removed member invited again), otherwise sign up.
 if (details && !details.expired && !details.accepted && !isAuthenticated) {
-  const registerUrl = new URL("/register", Astro.url.origin);
-  registerUrl.searchParams.set("email", details.email);
-  registerUrl.searchParams.set("invite", token);
-  return Astro.redirect(registerUrl.toString());
+  return Astro.redirect(await signedOutInviteDestination(db, token, details.email, Astro.url.origin));
 }
 
 // Otherwise render (invalid/expired/accepted error, or authenticated accept UI)

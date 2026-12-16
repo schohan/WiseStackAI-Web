@@ -5,12 +5,14 @@
 	interface Props {
 		/** After successful login, redirect here (e.g. /invites/[token] for invite flow). */
 		redirectUrl?: string;
+		/** Pre-fill email (e.g. an invitee who already has an account). */
+		prefillEmail?: string;
 	}
-	let { redirectUrl = "" }: Props = $props();
+	let { redirectUrl = "", prefillEmail = "" }: Props = $props();
 
 	const callbackUrl = redirectUrl && redirectUrl.startsWith("/") ? redirectUrl : "/app";
 
-	let email = $state("");
+	let email = $state(prefillEmail);
 	let password = $state("");
 	let error = $state<string | null>(null);
 	let loading = $state(false);
@@ -79,7 +81,9 @@
 		</a>
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Welcome back</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mt-2">
-			Sign in to your account to continue
+			{callbackUrl.startsWith("/invites/")
+				? "You already have an account. Sign in to accept your invite."
+				: "Sign in to your account to continue"}
 		</p>
 	</div>
 

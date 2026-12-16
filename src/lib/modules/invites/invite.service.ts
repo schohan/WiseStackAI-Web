@@ -4,7 +4,7 @@ import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { MembershipRepository } from "../membership/membership.repository";
-import { InviteRepository } from "./invite.repository";
+import { InviteRepository, findActiveInvitesByEmail } from "./invite.repository";
 import { effectiveLimitsForOrg, limitReached } from "../../features/billing/workflows/accounts/effective-limits";
 import { authPublicBaseURL, auth } from "../../config";
 import { sendInvitationEmail } from "../../shared/email/invitation-email";
@@ -124,8 +124,9 @@ export class InviteService {
       );
     }
 
+    // activate, not create: a removed member invited again still has their old rows.
     const membershipRepo = new MembershipRepository(this.db, invite.organizationId);
-    await membershipRepo.create({
+    await membershipRepo.activate({
       userId,
       roleId: role._id,
       teamId: invite.teamId ?? null,
@@ -345,4 +346,68 @@ export class InviteService {
 
 function normalizeEmail(email: string | undefined | null): string {
   return (email ?? "").trim().toLowerCase();
+}
+
+/**
+ * True when an account already uses this email (a removed member keeps theirs),
+ * so an invite link should sign them in, not sign them up.
+ */
+export async function accountExistsForEmail(db: Db, email: string): Promise<boolean> {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return false;
+  const user = await db
+    .collection(AUTH_COLLECTIONS.users)
+    .findOne({ email: normalized }, { projection: { _id: 1 } });
+  return user !== null;
+}
+
+export interface PendingInviteSummary {
+  token: string;
+  role: InviteRole;
+  organizationName: string;
+}
+
+/** The pending, unexpired invites for this email, with organization names, newest first. */
+export async function pendingInvitesForEmail(
+  db: Db,
+  email: string,
+): Promise<PendingInviteSummary[]> {
+  const invites = await findActiveInvitesByEmail(db, email);
+  if (invites.length === 0) return [];
+
+  const orgs = await db
+    .collection("organizations")
+    .find(
+      { _id: { $in: invites.map((invite) => invite.organizationId) } },
+      { projection: { name: 1 } },
+    )
+    .toArray();
+  const names = new Map(orgs.map((org) => [org._id.toString(), org.name as string]));
+
+  return invites
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .map((invite) => ({
+      token: invite.token,
+      role: invite.role,
+      organizationName: names.get(invite.organizationId.toString()) ?? "Unknown",
+    }));
+}
+
+/** Where a signed-out visitor with a live invite link goes: sign-in if the account exists, else sign-up. */
+export async function signedOutInviteDestination(
+  db: Db,
+  token: string,
+  email: string,
+  origin: string,
+): Promise<string> {
+  if (await accountExistsForEmail(db, email)) {
+    const login = new URL("/login", origin);
+    login.searchParams.set("redirect", `/invites/${token}`);
+    login.searchParams.set("email", email);
+    return login.toString();
+  }
+  const register = new URL("/register", origin);
+  register.searchParams.set("email", email);
+  register.searchParams.set("invite", token);
+  return register.toString();
 }

@@ -14,7 +14,7 @@ Bring people into an organization by email: create an invite, email the link, an
 - Revoke deletes the invite (`invite.revoke`).
 - Accept: `acceptInvite` checks the token, that it is not accepted or expired, and that the signed-in user's email is the invited address (case-insensitive; otherwise 403 `INVITE_EMAIL_MISMATCH`). It then creates the membership through `MembershipRepository`, adds the default team membership for org-scoped roles, marks the invite accepted and audits `member.accept`. Create is audited as `member.invite`.
 - Invite page `pages/invites/[token].astro`:
-  - signed out with a valid invite: redirects to `/register?email=...&invite=...`;
+  - signed out with a valid invite: redirects to `/login?redirect=/invites/[token]&email=...` when an account already uses the email (a removed member invited again), otherwise to `/register?email=...&invite=...`;
   - signed in: `components/invites/AcceptInvite.svelte` accepts automatically on load, then goes to `/app`;
   - otherwise shows "not found", "expired" or "already accepted".
 - Register (`src/marketing/components/RegisterForm.svelte`) sends the token in the `x-invite-token` header, then accepts the invite after sign-up. Existing users use `/login?redirect=/invites/[token]`.

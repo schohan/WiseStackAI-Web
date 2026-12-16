@@ -4,7 +4,7 @@ import RegisterForm from "../marketing/components/RegisterForm.svelte";
 import { ObjectId } from "mongodb";
 import { getAuth } from "../lib/auth";
 import { getMongoDb } from "../lib/db-config";
-import { InviteService } from "../lib/modules/invites/invite.service";
+import { InviteService, accountExistsForEmail, signedOutInviteDestination } from "../lib/modules/invites/invite.service";
 
 export const prerender = false;
 
@@ -17,9 +17,14 @@ let prefillEmail = Astro.url.searchParams.get("email") ?? undefined;
 // An invite is tied to its email: take the address from the invite itself, never the URL.
 // A dead invite goes back to the invite page, which explains why.
 if (inviteToken) {
-  const details = await new InviteService(getMongoDb(), new ObjectId()).getInviteByToken(inviteToken);
+  const db = getMongoDb();
+  const details = await new InviteService(db, new ObjectId()).getInviteByToken(inviteToken);
   if (!details || details.expired || details.accepted) {
     return Astro.redirect(`/invites/${encodeURIComponent(inviteToken)}`);
+  }
+  // The invitee already has an account (e.g. a removed member invited again): sign in instead.
+  if (await accountExistsForEmail(db, details.email)) {
+    return Astro.redirect(await signedOutInviteDestination(db, inviteToken, details.email, Astro.url.origin));
   }
   prefillEmail = details.email;
 }

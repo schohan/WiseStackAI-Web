@@ -12,6 +12,7 @@ if (session) {
   return Astro.redirect("/app");
 }
 const redirectUrl = Astro.url.searchParams.get("redirect") ?? undefined;
+const prefillEmail = Astro.url.searchParams.get("email") ?? undefined;
 const deletedAccount = Astro.url.searchParams.get("deleted") === "1";
 ---
 <Layout title="Log In">
@@ -21,6 +22,6 @@ const deletedAccount = Astro.url.searchParams.get("deleted") === "1";
 				Your account has been deleted. You can sign up again if needed.
 			</div>
 		)}
-		<LoginForm client:load redirectUrl={redirectUrl} />
+		<LoginForm client:load {redirectUrl} {prefillEmail} />
 	</div>
 </Layout>

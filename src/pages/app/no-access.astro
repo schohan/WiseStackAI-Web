@@ -4,6 +4,8 @@ import { getAppUserContext } from "../../lib/app-user-context";
 import { teamPropsFromContext } from "../../lib/app-layout-props";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
+import { pendingInvitesForEmail } from "../../lib/modules/invites/invite.service";
+import { formatRoleName } from "../../lib/format-role-name";
 
 export const prerender = false;
 
@@ -14,6 +16,8 @@ const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (ctx.isSuperadmin || ctx.orgId) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+// A removed member who was invited again lands here: offer the invite, not a new organization.
+const invites = await pendingInvitesForEmail(db, session.user?.email ?? "");
 ---
 <AppLayout title="No access — WiseStackAI" userEmail={session.user?.email} hideAppNav={true}
 	{...teamLayout}>
@@ -22,13 +26,34 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 			<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-3">
 				You don't have access to any organization
 			</h1>
-			<p class="text-slate-600 dark:text-slate-400 mb-4">
-				Set up your organization to get started, or sign out if you were removed from an organization and need to use a different account.
-			</p>
+			{invites.length > 0 ? (
+				<>
+					<p class="text-slate-600 dark:text-slate-400 mb-4">
+						You have a pending invite. Join to get access again.
+					</p>
+					<ul class="mb-4 divide-y divide-amber-200 dark:divide-amber-800" data-testid="no-access-invites">
+						{invites.map((invite) => (
+							<li class="flex items-center justify-between gap-3 py-2">
+								<span class="text-slate-900 dark:text-white">
+									<strong>{invite.organizationName}</strong>
+									<span class="text-slate-600 dark:text-slate-400"> as {formatRoleName(invite.role)}</span>
+								</span>
+								<a href={`/invites/${invite.token}`} class="btn btn--primary">Join</a>
+							</li>
+						))}
+					</ul>
+				</>
+			) : (
+				<p class="text-slate-600 dark:text-slate-400 mb-4">
+					Set up your organization to get started, or sign out if you were removed from an organization and need to use a different account.
+				</p>
+			)}
 			<div class="flex flex-wrap gap-3">
-				<a href="/app/onboarding" class="btn btn--primary">
-					Set up your organization
-				</a>
+				{invites.length === 0 && (
+					<a href="/app/onboarding" class="btn btn--primary">
+						Set up your organization
+					</a>
+				)}
 				<form id="no-access-sign-out" method="post" class="inline">
 					<button type="submit" class="btn btn--secondary">
 						Sign out

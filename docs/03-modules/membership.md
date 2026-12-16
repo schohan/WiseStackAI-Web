@@ -13,6 +13,7 @@ Who belongs to which organization and team, with which role. RBAC reads membersh
 - Deactivate and reactivate: a reversible suspension of one membership (`member.deactivate`, `member.reactivate`).
 - Remove (`DELETE /members/[memberId]`): `removeUserFromOrg` soft-deletes all of the user's memberships in the org, org and team (`member.remove_user`), then deletes all of the user's sessions. The last `org_admin` cannot be removed.
 - Restore: brings back one soft-deleted membership (`member.restore`), after a seat check.
+- Rejoin: accepting an invite calls `MembershipRepository.activate`, which upserts on the unique `(userId, organizationId, teamId)` key. A removed member invited again gets their old row back, active with the invited role.
 - When a member has no active membership left, their projects are reassigned (`reassignProjectsOfDepartedMember`, `lib/modules/projects/project-owner.ts`).
 - Set password: an org admin can set a member's password or email them a reset link (`mode: set | link`). It refuses OAuth-only members, the caller's own account (use `POST /api/user/password`) and, for non-superadmins, a superadmin's account.
 - Seat limits: adding an org-level membership or restoring one checks `maxSeats` (`-1` is unlimited). Seat limits come from billing per plan; see `lib/features/billing/workflows/accounts/plan-config.ts`. Invite creation also counts pending invites as seats.

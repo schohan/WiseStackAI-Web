@@ -9,7 +9,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ObjectId, type Db, MongoClient } from "mongodb";
 import { applySeeds } from "../../../lib/db/seeds/index.js";
-import { InviteService } from "../../../lib/modules/invites/invite.service.js";
+import {
+  InviteService,
+  accountExistsForEmail,
+  pendingInvitesForEmail,
+  signedOutInviteDestination,
+} from "../../../lib/modules/invites/invite.service.js";
+import { MembershipService } from "../../../lib/modules/membership/membership.service.js";
 import { INVITE_LINK_INVALID_MESSAGE, INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE, INVITE_TOKEN_HEADER, INVITES_COLLECTION, PENDING_INVITE_SIGNUP_MESSAGE } from "../../../lib/modules/invites/invite.schema.js";
 import { InviteExpiredError } from "../../../lib/modules/invites/invite.schema.js";
 import { AUTH_COLLECTIONS } from "../../../lib/modules/auth/auth.schema.js";
@@ -108,6 +114,43 @@ describe("invite → sign up → accept → member", () => {
     await expect(signUp("intruder@example.com", invite.token)).rejects.toThrow(INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE);
     expect(await db.collection(AUTH_COLLECTIONS.users).countDocuments({ email: "intruder@example.com" })).toBe(0);
     expect(await db.collection(INVITES_COLLECTION).findOne({ _id: invite._id })).toMatchObject({ acceptedAt: null });
+  });
+
+  it("lets a removed member join again through a new invite, back on the General team", async () => {
+    const service = new InviteService(db, ORG_ID);
+    const first = await service.createInvite({ email: "again@example.com", role: "org_member", invitedBy: ADMIN_ID }, adminCtx());
+    const userId = new ObjectId((await signUp("again@example.com", first.token)).user.id);
+    await service.acceptInvite(first.token, userId, { headers: new Headers(), actorId: userId });
+
+    await new MembershipService(db, ORG_ID).removeUserFromOrg(userId, adminCtx());
+    expect(await db.collection("memberships").countDocuments({ userId, status: "active" })).toBe(0);
+
+    // Invited again: the account exists, so the link signs them in, and the dead-end page lists the invite.
+    const second = await service.createInvite({ email: "again@example.com", role: "viewer", invitedBy: ADMIN_ID }, adminCtx());
+    expect(await accountExistsForEmail(db, "Again@Example.com")).toBe(true);
+    const destination = new URL(await signedOutInviteDestination(db, second.token, "again@example.com", "http://app.test"));
+    expect(destination.pathname).toBe("/login");
+    expect(destination.searchParams.get("redirect")).toBe(`/invites/${second.token}`);
+    expect(await pendingInvitesForEmail(db, "again@example.com")).toEqual([
+      { token: second.token, role: "viewer", organizationName: "Workflow Org" },
+    ]);
+
+    await service.acceptInvite(second.token, userId, { headers: new Headers(), actorId: userId });
+
+    const viewer = await db.collection("roles").findOne({ name: "viewer" });
+    const rows = await db.collection("memberships").find({ userId, organizationId: ORG_ID }).toArray();
+    const orgRow = rows.find((row) => row.teamId === null);
+    expect(orgRow).toMatchObject({ status: "active", roleId: viewer!._id });
+    expect(orgRow).not.toHaveProperty("deletedAt");
+    expect(rows.filter((row) => row.teamId !== null && row.status === "active")).toHaveLength(1);
+    expect(rows).toHaveLength(2);
+  });
+
+  it("sends a new address from the invite link to sign-up", async () => {
+    const invite = await new InviteService(db, ORG_ID).createInvite({ email: "fresh@example.com", role: "org_member", invitedBy: ADMIN_ID }, adminCtx());
+    const destination = new URL(await signedOutInviteDestination(db, invite.token, "fresh@example.com", "http://app.test"));
+    expect(destination.pathname).toBe("/register");
+    expect(destination.searchParams.get("invite")).toBe(invite.token);
   });
 
   it("refuses an expired invite and adds no membership", async () => {
