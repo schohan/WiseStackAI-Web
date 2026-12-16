@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 import { GoldenDatasetService } from "./golden-dataset.service";
 import {
   DatasetNameConflictError,
@@ -26,7 +26,7 @@ function sample(id: string, reviewed?: boolean): GoldenDatasetSample {
 }
 
 describe("labelling a case", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -35,10 +35,10 @@ describe("labelling a case", () => {
   const ctx = { actorId: new ObjectId(), headers: new Headers() };
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("label-case");
+    db = client.db(testDbName("label-case"));
     const now = new Date();
     await db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
       _id: datasetId,

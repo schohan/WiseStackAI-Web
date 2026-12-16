@@ -112,7 +112,14 @@ if [ -n "$CP_URL" ]; then
       if [ "$h" = host.docker.internal ]; then pass "DATABASE_URL points at this host's mongod"
       elif [ "$h" = localhost ] || [ "$h" = 127.0.0.1 ]; then fail "DATABASE_URL host is $h, which inside a container is the container itself: use host.docker.internal:27017 (scripts/initdb maps it back to 127.0.0.1)"
       elif [ "$h" = mongo ]; then fail "DATABASE_URL points at the in-stack mongo container, but DB_MODE=host: use host.docker.internal:27017, or set DB_MODE=container"
-      else warn "DATABASE_URL host is $host; with DB_MODE=host it is normally host.docker.internal:27017"; fi ;;
+      else warn "DATABASE_URL host is $host; with DB_MODE=host it is normally host.docker.internal:27017"; fi
+      # The replica set names its member as mongod sees itself (localhost:27017); without this the
+      # driver follows that name, which inside a container is the container itself.
+      case "$CP_URL" in
+        *directConnection=true*) pass "DATABASE_URL connects directly (directConnection=true)" ;;
+        *\?*) fail "DATABASE_URL needs directConnection=true with DB_MODE=host: add &directConnection=true to it" ;;
+        *) fail "DATABASE_URL needs directConnection=true with DB_MODE=host: add ?directConnection=true to it" ;;
+      esac ;;
   esac
 fi
 if [ "$ENVIRONMENT" = production ] && [ "$DB_MODE" != atlas ]; then warn "production with DB_MODE=$DB_MODE: no managed backups or failover"; fi

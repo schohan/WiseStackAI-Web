@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 
 const deleted: string[] = [];
 vi.mock("../../../../modules/file-storage", () => ({
@@ -14,15 +14,15 @@ vi.mock("../../../../modules/file-storage", () => ({
 const { CaseFileService, detectCaseFileType, purgeExpiredCaseFiles } = await import("./case-files");
 
 describe("case files", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("case-files");
+    db = client.db(testDbName("case-files"));
   }, 60_000);
 
   afterAll(async () => {

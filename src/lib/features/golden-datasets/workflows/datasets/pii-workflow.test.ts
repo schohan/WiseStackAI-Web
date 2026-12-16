@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 
 vi.mock("../../../../config", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../../../config")>();
@@ -27,7 +27,7 @@ const PII_CASE = {
 const CLEAN_CASE = { ...PII_CASE, id: "c2", input: { prompt: "Summarise the refund policy" } };
 
 describe("PII scanning of datasets", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -35,10 +35,10 @@ describe("PII scanning of datasets", () => {
   const projectId = new ObjectId();
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("pii-workflow");
+    db = client.db(testDbName("pii-workflow"));
   }, 60_000);
 
   afterAll(async () => {

@@ -15,7 +15,8 @@ Rules for every environment:
 
 - **One database per environment**, named as above. For staging and production, `migrate` refuses any other name, so a staging config can't touch the production database. Older dev and test databases with other names keep working.
 - **One database user per environment**, with `readWrite` on that database only. Never share a user, a password or a server between staging and production.
-- MongoDB 7 is what the Docker stack runs and what CI tests. A single server is enough (no replica set). Sign-up uses transactions only when the server runs them: at connect, the app asks the server (`hello`) and turns them on for a replica set or mongos, such as Atlas, and off for a standalone server, whatever `NODE_ENV` says. The web log's `[mongodb] Connected successfully (...)` line says which.
+- **A replica set, never a standalone server.** Sign-up and other auth steps use transactions, which only a replica set (or mongos) runs. One node is enough. Atlas always is one; the stack's `mongo` container (`DB_MODE=container`) and CI start as one; a `mongod` you run yourself needs [the one-time setup in section 2](#make-it-a-replica-set). The app, `migrate` and `pnpm db:migrate` refuse a standalone server with a message that links here.
+- MongoDB 7 is what the Docker stack runs and what CI and the tests use.
 
 ## 1. Choose where MongoDB runs
 
@@ -48,13 +49,31 @@ sudo apt-get install -y mongodb-org
 sudo systemctl enable --now mongod
 ```
 
-Check that it answers:
+### Make it a replica set
+
+Once per `mongod`. It keeps the data that's already there.
+
+1. Add to the config file (`/opt/homebrew/etc/mongod.conf` with Homebrew on Apple silicon, `/usr/local/etc/mongod.conf` on Intel, `/etc/mongod.conf` on Linux):
+
+   ```yaml
+   replication:
+     replSetName: rs0
+   ```
+
+2. Restart it: `brew services restart mongodb-community@7.0`, or `sudo systemctl restart mongod`.
+3. Start the set, naming the member as this machine sees itself:
+
+   ```bash
+   mongosh --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] })'
+   ```
+
+Check it, after a few seconds (`scripts/mongostart` does this too):
 
 ```bash
-mongosh --quiet --eval 'db.runCommand({ ping: 1 })'
+mongosh --quiet --eval 'db.hello().setName + " primary: " + db.hello().isWritablePrimary'
 ```
 
-That is all `dev` and `test` need on a laptop: `mongodb://127.0.0.1:27017/wisestack_dev` works with no user.
+`rs0 primary: true` is right. That is all `dev` and `test` need on a laptop: `mongodb://127.0.0.1:27017/wisestack_dev` works with no user.
 
 ### Add a login (servers, and laptop copies of staging or production)
 
@@ -89,6 +108,8 @@ That is all `dev` and `test` need on a laptop: `mongodb://127.0.0.1:27017/wisest
 ### Let the Docker stack reach it
 
 Containers reach the machine they run on as `host.docker.internal`, so a stack's `control.env` uses that name where your own tools use `127.0.0.1`. `deploy/ops init --db host` writes it that way, and `scripts/initdb` swaps it back when it runs on the machine.
+
+The stack's URL also ends in `?directConnection=true` (`&directConnection=true` after other options). The replica set names its member `localhost:27017`; without that option the driver would follow that name, which inside a container is the container itself. `deploy/ops check` fails a `DB_MODE=host` URL without it.
 
 - **macOS and Windows (Docker Desktop):** nothing else to do.
 - **Linux:** `host.docker.internal` is the Docker bridge address, usually `172.17.0.1`, and `mongod` listens only on `127.0.0.1` by default. In the config file set `net.bindIp: 127.0.0.1,172.17.0.1`, keep `authorization: enabled`, restart `mongod`, and if `ufw` is active allow the Docker networks: `sudo ufw allow from 172.16.0.0/12 to any port 27017 proto tcp`.
@@ -143,7 +164,10 @@ A count above zero means the migrations ran. Then sign in as the superadmin: `de
 | `DATABASE_URL must name the database wisestack_staging in its path` | The URL's path names another database, or none. Put `/wisestack_<env>` before the `?`. |
 | `DATABASE_URL must be an Atlas mongodb+srv:// URL (DB_MODE=atlas)` | The database isn't on Atlas: set `DB_MODE=host` (or `container`) in `deploy.env`. |
 | `runs inside its Docker stack (DB_MODE=container)` from `initdb` | That database is only reachable from its stack: run `deploy/ops db init <env>`. |
-| `points at the in-stack container 'mongo'` from `initdb`, or `getaddrinfo ENOTFOUND mongo` | `DB_MODE` is `host` (or `atlas`) but `DATABASE_URL` still names the stack's `mongo` container, usually because the settings were written with `--db container` and only `DB_MODE` was changed. Set `DATABASE_URL=mongodb://host.docker.internal:27017/wisestack_<env>`, or set `DB_MODE=container`. |
+| `points at the in-stack container 'mongo'` from `initdb`, or `getaddrinfo ENOTFOUND mongo` | `DB_MODE` is `host` (or `atlas`) but `DATABASE_URL` still names the stack's `mongo` container, usually because the settings were written with `--db container` and only `DB_MODE` was changed. Set `DATABASE_URL=mongodb://host.docker.internal:27017/wisestack_<env>?directConnection=true`, or set `DB_MODE=container`. |
+| `MongoDB is a standalone server, but WiseStackAI needs a replica set` (app log, `migrate`, `pnpm db:migrate`) | The `mongod` was never made a replica set: [make it one](#make-it-a-replica-set). The app stops trying to connect until it restarts. |
+| `Transaction numbers are only allowed on a replica set member or mongos` | A build from before 2026-12-16 on a standalone server. Make the server a replica set, then rebuild. |
+| `DATABASE_URL needs directConnection=true with DB_MODE=host` from `deploy/ops check`, or containers time out reaching `localhost:27017` | Add `?directConnection=true` (or `&directConnection=true`) to `DATABASE_URL`: see [letting the stack reach it](#let-the-docker-stack-reach-it). |
 | `connect ECONNREFUSED 127.0.0.1:27017` | `mongod` isn't running, or listens elsewhere. |
 | `Authentication failed` | Wrong user or password, `authSource=admin` missing, or an unencoded reserved character in the password. |
 | Containers time out reaching `host.docker.internal:27017` (Linux) | `mongod` doesn't listen on the Docker bridge, or `ufw` blocks it: see [section 2](#let-the-docker-stack-reach-it). |

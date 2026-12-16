@@ -5,7 +5,7 @@
 
 import "../load-env.js";
 import { MongoClient } from "mongodb";
-import { getDatabaseConfig } from "../db-config.js";
+import { getDatabaseConfig, requireReplicaSet } from "../db-config.js";
 import { assertDatabaseTarget } from "./database-target.js";
 import { runMigrations } from "./migration-runner.js";
 import { ALL_MIGRATIONS } from "./migrations/index.js";
@@ -21,6 +21,8 @@ async function main(): Promise<void> {
   try {
     await client.connect();
     const db = client.db(dbName);
+    // Before any change: the app refuses a standalone server, so set-up stops here too.
+    requireReplicaSet(await db.command({ hello: 1 }));
     await runMigrations(db, ALL_MIGRATIONS);
   } finally {
     await client.close();

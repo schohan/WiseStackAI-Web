@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../test/helpers/mongodb";
 import { creatorListFromPolicies, migration039ModelAccessFromPolicies } from "./039-model-access-from-policies";
 
 const same = (value: string) => value;
@@ -22,15 +22,15 @@ describe("creatorListFromPolicies", () => {
 });
 
 describe("migration 039", () => {
-	let server: MongoMemoryServer;
+	let server: TestMongo;
 	let client: MongoClient;
 	let db: Db;
 
 	beforeAll(async () => {
-		server = await MongoMemoryServer.create();
+		server = await startTestMongo();
 		client = new MongoClient(server.getUri());
 		await client.connect();
-		db = client.db("model-access-migration");
+		db = client.db(testDbName("model-access-migration"));
 	}, 60_000);
 
 	afterAll(async () => {

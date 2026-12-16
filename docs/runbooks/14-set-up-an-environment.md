@@ -45,7 +45,7 @@ One Linux server (Ubuntu 22.04/24.04 or Debian 12) that the team shares for `dev
 1. **Provision.** On a LAN server that already runs other things: `sudo FIREWALL=0 bash provision.sh dev <user>`. On a fresh VPS: `sudo bash provision.sh dev`.
 2. **Settings** in `~/wisestack/dev/config/`:
    - `deploy.env`: `DB_MODE=container` (or `host`), `STORAGE_MODE=container`, and `TLS_MODE=internal` on a LAN (`acme` on a VPS with a public name). `SITE_DOMAIN` is a name everyone's machine resolves to the server.
-   - `control.env`: `DATABASE_URL=mongodb://mongo:27017/wisestack_dev` for the in-stack database, `INFERENCE_MODE=mock`, `BILLING_MOCK_PAYMENTS=true`, and fresh secrets.
+   - `control.env`: `DATABASE_URL=mongodb://mongo:27017/wisestack_dev?directConnection=true` for the in-stack database, `INFERENCE_MODE=mock`, `BILLING_MOCK_PAYMENTS=true`, and fresh secrets.
 3. **Release** whatever the team is testing: `deploy/ops release dev main`, or any branch, tag or commit the server can fetch. With `TLS_MODE=internal`, give each teammate Caddy's root certificate ([how](../../deploy/vps/README.md#existing-lan-server)).
 4. **Test data:** `pnpm db:seed-test-users:dev` from a checkout, or sign in as the superadmin and create orgs.
 

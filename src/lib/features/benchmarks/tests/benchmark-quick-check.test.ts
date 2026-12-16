@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../test/helpers/mongodb";
 import { GoldenDatasetService } from "../../golden-datasets/workflows/datasets/golden-dataset.service";
 import { BenchmarkService } from "../workflows/runs/benchmark.service";
 import { BenchmarkInvalidStateError } from "../workflows/runs/benchmark.schema";
@@ -19,7 +19,7 @@ const testCase = (index: number) => ({
 });
 
 describe("Quick check and project scenarios", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -28,10 +28,10 @@ describe("Quick check and project scenarios", () => {
   const projectId = new ObjectId();
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("quick-check");
+    db = client.db(testDbName("quick-check"));
   }, 60_000);
 
   afterAll(async () => {

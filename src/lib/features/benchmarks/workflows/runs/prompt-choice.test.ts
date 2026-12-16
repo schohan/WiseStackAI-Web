@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 import { BenchmarkService } from "./benchmark.service";
 import { BenchmarkPromptChoiceError, readPromptChoice, samePromptChoice } from "./prompt-choice";
 import type { BenchmarkDocument, BenchmarkPromptChoice } from "./benchmark.schema";
@@ -30,7 +30,7 @@ describe("readPromptChoice", () => {
 });
 
 describe("benchmark prompt choice", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -74,10 +74,10 @@ describe("benchmark prompt choice", () => {
     }).resolvePromptSnapshot(source, trigger);
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("benchmark-prompt-choice");
+    db = client.db(testDbName("benchmark-prompt-choice"));
   }, 60_000);
 
   afterAll(async () => {

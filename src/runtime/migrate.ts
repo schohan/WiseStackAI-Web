@@ -1,5 +1,5 @@
 import { MongoClient } from "mongodb";
-import { getDatabaseConfig } from "../lib/db-config";
+import { getDatabaseConfig, requireReplicaSet } from "../lib/db-config";
 import { runMigrations } from "../lib/db/migration-runner";
 import { ALL_MIGRATIONS } from "../lib/db/migrations";
 import { applySeeds } from "../lib/db/seeds";
@@ -16,15 +16,18 @@ export async function migrate(env: NodeJS.ProcessEnv = process.env): Promise<voi
   const dbName = config.database ?? "wisestackai";
   const client = new MongoClient(config.url, { serverSelectionTimeoutMS: 8000 });
   try {
+    let hello: { setName?: unknown; msg?: unknown };
     try {
-      await client.db(dbName).command({ ping: 1 });
+      hello = await client.db(dbName).command({ hello: 1 });
     } catch (error) {
       throw new Error(
         `[migrate] Could not reach ${dbName}: ${error instanceof Error ? error.message : String(error)}. ` +
           "Check the credentials and the database's IP access list.",
       );
     }
-    console.log(`[migrate] ${dbName} reachable`);
+    // Before any change: the app refuses a standalone server, so a deploy onto one stops here.
+    requireReplicaSet(hello);
+    console.log(`[migrate] ${dbName} reachable (replica set)`);
     const db = client.db(dbName);
     await runMigrations(db, ALL_MIGRATIONS);
     await applySeeds(db);

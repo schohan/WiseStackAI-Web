@@ -159,6 +159,8 @@ describe("JobWorker", () => {
 
     expect(await repo().requestCancel(job._id)).toBe("cancel_requested");
     await waitFor(jobStatus(job), (j) => j?.status === "cancelled", 1_000);
+    // onEnd runs just after the status is written.
+    await waitFor(async () => ends, (e) => e.length === 1);
     expect(ends).toEqual(["cancelled"]);
   });
 
@@ -175,6 +177,7 @@ describe("JobWorker", () => {
     const job = await repo().enqueue({ type: "t", payload: {} });
     const done = await waitFor(jobStatus(job), (j) => j?.status === "failed");
     expect(done).toMatchObject({ lastError: "provider exploded", attempts: 1 });
+    await waitFor(async () => ends, (e) => e.length === 1);
     expect(ends).toEqual([["failed", "provider exploded"]]);
   });
 
@@ -209,7 +212,8 @@ describe("JobWorker", () => {
 
     const second = startWorker({ t: { run: async () => {} } });
     await waitFor(jobStatus(job), (j) => j?.status === "completed");
-    expect(second.activeCount).toBe(0);
+    // The worker frees its slot just after writing the status.
+    await waitFor(async () => second.activeCount, (n) => n === 0);
   });
 
   it("closes a job abandoned by a dead worker and tells the handler", async () => {

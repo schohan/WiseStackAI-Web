@@ -7,7 +7,7 @@
 #   scheduler    runs the `maintenance` command every MAINTENANCE_INTERVAL_SECONDS
 #   migrate      one-off (profile tools): check the database target, migrations, seeds
 #   maintenance  one-off (profile tools): one maintenance pass
-#   mongo        profile localdb: MongoDB in this stack (DB_MODE=container)
+#   mongo        profile localdb: MongoDB in this stack, a one-node replica set (DB_MODE=container)
 #   storage      profile localstorage: S3-compatible storage in this stack (STORAGE_MODE=container)
 #
 # Every app service runs the same image with settings from ${CONFIG_DIR}/control.env.
@@ -109,15 +109,25 @@ services:
       BETTER_AUTH_URL: ${PUBLIC_URL}
 
   # DB_MODE=container: reachable only on this stack's network as mongo:27017; no published
-  # ports, so it runs without auth.
+  # ports, so it runs without auth. A one-node replica set (rs0), as the app requires: the
+  # healthcheck initiates it on first start (an existing standalone volume converts in place) and
+  # is healthy once it has a primary, so app services never connect to it before then.
   mongo:
     profiles: [localdb]
     image: mongo:7
     restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
     volumes:
       - mongo-data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          try { rs.status() } catch (e) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongo:27017" }] }) }
+          db.hello().isWritablePrimary || quit(1)
       interval: 10s
       timeout: 5s
       retries: 12

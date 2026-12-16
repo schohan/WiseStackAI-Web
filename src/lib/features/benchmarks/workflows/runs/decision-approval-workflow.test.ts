@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 
 const modelId = new ObjectId().toString();
 vi.mock("../../../model-registry/workflows/catalog/inference-registry.service", () => ({
@@ -22,7 +22,7 @@ const { getApprovalSettings, parseApprovalSettings, saveApprovalSettings, DEFAUL
 const REASON = "Internal summarising tool, low risk; deadline before a dataset exists.";
 
 describe("decision approval workflow", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -35,10 +35,10 @@ describe("decision approval workflow", () => {
   const outsider = new ObjectId();
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("decision-approval-workflow");
+    db = client.db(testDbName("decision-approval-workflow"));
   }, 60_000);
 
   afterAll(async () => {

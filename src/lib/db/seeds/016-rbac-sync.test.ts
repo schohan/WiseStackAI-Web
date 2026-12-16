@@ -1,19 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../test/helpers/mongodb";
 import { seed016RbacSync } from "./016-rbac-sync";
 import { PERMISSION_DEFINITIONS, ROLE_DEFINITIONS } from "../../modules/rbac/rbac.schema";
 
 describe("RBAC sync from rbac.schema.ts (run on every db:seed)", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("rbac-sync");
+    db = client.db(testDbName("rbac-sync"));
     vi.spyOn(console, "log").mockImplementation(() => undefined);
   }, 60_000);
 

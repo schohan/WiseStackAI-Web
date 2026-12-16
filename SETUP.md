@@ -7,7 +7,7 @@ Set up a new laptop (macOS or Linux; Windows through WSL 2) to work on WiseStack
 - Git, and access to this repository.
 - Node.js 24 (`.nvmrc`; with nvm: `nvm install && nvm use`) and pnpm 10 (`corepack enable`).
 - Docker Desktop, or Docker Engine with the Compose plugin 2.30 or newer, for the Docker stacks.
-- MongoDB 7, only if you run the app or a database outside Docker: see [create an environment's database](docs/runbooks/00-new-database.md#2-mongodb-outside-docker).
+- MongoDB 7, only if you run the app or a database outside Docker, set up once as a one-node replica set: see [create an environment's database](docs/runbooks/00-new-database.md#2-mongodb-outside-docker).
 
 ```bash
 git clone git@github.com:OWNER/wisestackai-web.git
@@ -19,7 +19,7 @@ pnpm install
 
 The fast loop, with hot reload. It runs the web app at http://localhost:4321 and a job worker, with MongoDB on your machine.
 
-1. Start MongoDB on your machine ([how](docs/runbooks/00-new-database.md#2-mongodb-outside-docker)).
+1. Start MongoDB on your machine as a replica set ([how](docs/runbooks/00-new-database.md#make-it-a-replica-set); `scripts/mongostart` starts it and checks).
 2. Create `.env` at the repository root (git-ignored):
 
    ```bash

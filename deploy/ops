@@ -174,8 +174,8 @@ cmd_init() {
   slot="$(env_slot "$env")"
   if [ "$env" = dev ]; then domain=localhost; else domain="$env.localhost"; fi
   case "$db" in
-    container) url="mongodb://mongo:27017/wisestack_$env" ;;
-    host) url="mongodb://host.docker.internal:27017/wisestack_$env" ;;
+    container) url="mongodb://mongo:27017/wisestack_$env?directConnection=true" ;;
+    host) url="mongodb://host.docker.internal:27017/wisestack_$env?directConnection=true" ;;
     atlas) url="mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/wisestack_$env?retryWrites=true&w=majority" ;;
   esac
   # dev and test may simulate payments; staging and production behave as they would on a server.
@@ -234,7 +234,7 @@ EOF
   )
   say "Superadmin login is in $dir/bootstrap.env"
   case "$db" in
-    host) say "DB_MODE=host: start mongod on this machine first (docs/runbooks/00-new-database.md). If it requires a login, put the user and password in DATABASE_URL." ;;
+    host) say "DB_MODE=host: start mongod on this machine first, as a one-node replica set (docs/runbooks/00-new-database.md). If it requires a login, put the user and password in DATABASE_URL." ;;
     atlas) say "DB_MODE=atlas: put your Atlas connection string in $dir/control.env (DATABASE_URL), keeping the database name wisestack_$env." ;;
   esac
   say "Next: deploy/ops up $env"

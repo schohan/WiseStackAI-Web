@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { helloSupportsTransactions } from "./db-config";
+import { requireReplicaSet, StandaloneMongoError } from "./db-config";
 
-describe("helloSupportsTransactions", () => {
-  it("is on for a replica set member (Atlas, a single-node replica set)", () => {
-    expect(helloSupportsTransactions({ setName: "atlas-abc-shard-0", isWritablePrimary: true } as never)).toBe(true);
+describe("requireReplicaSet", () => {
+  it("accepts a replica set member (Atlas, a one-node replica set)", () => {
+    expect(() => requireReplicaSet({ setName: "rs0" })).not.toThrow();
   });
 
-  it("is on for a mongos router", () => {
-    expect(helloSupportsTransactions({ msg: "isdbgrid" })).toBe(true);
+  it("accepts a mongos router", () => {
+    expect(() => requireReplicaSet({ msg: "isdbgrid" })).not.toThrow();
   });
 
-  it("is off for a standalone mongod, whatever NODE_ENV says", () => {
-    expect(helloSupportsTransactions({ isWritablePrimary: true } as never)).toBe(false);
+  it("refuses a standalone mongod and names the runbook", () => {
+    expect(() => requireReplicaSet({})).toThrow(StandaloneMongoError);
+    expect(() => requireReplicaSet({})).toThrow(/docs\/runbooks\/00-new-database\.md/);
   });
 });

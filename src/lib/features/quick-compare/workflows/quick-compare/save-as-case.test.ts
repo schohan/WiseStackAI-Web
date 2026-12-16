@@ -1,5 +1,5 @@
 import { MongoClient, ObjectId, type Db } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
 import type { QuickCompareDocument } from "./quick-compare.schema";
@@ -60,7 +60,7 @@ describe("saveCaseTarget", () => {
 });
 
 describe("saveQuickCompareAsCase", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -82,10 +82,10 @@ describe("saveQuickCompareAsCase", () => {
   }
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("save-as-case");
+    db = client.db(testDbName("save-as-case"));
     await db.collection("projects").insertOne({
       _id: projectId,
       organizationId: orgId,

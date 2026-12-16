@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { GoldenDatasetService } from "./golden-dataset.service";
 import { requireDatasetAccess } from "./dataset-access";
@@ -18,7 +18,7 @@ const SAMPLE: GoldenDatasetSample = {
 };
 
 describe("datasets belong to one project", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -27,10 +27,10 @@ describe("datasets belong to one project", () => {
   const ctx = { actorId: owner, headers: new Headers() };
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("dataset-project-scope");
+    db = client.db(testDbName("dataset-project-scope"));
   }, 60_000);
 
   afterAll(async () => {

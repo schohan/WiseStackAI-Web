@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 
 const modelId = new ObjectId().toString();
 vi.mock("../../../model-registry/workflows/catalog/inference-registry.service", () => ({
@@ -51,7 +51,7 @@ describe("shortlistedModel", () => {
 });
 
 describe("approving a model without a benchmark", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -63,10 +63,10 @@ describe("approving a model without a benchmark", () => {
   const approver = { actorId: new ObjectId(), headers: new Headers() };
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("decision-without-benchmark");
+    db = client.db(testDbName("decision-without-benchmark"));
     const now = new Date();
     await db.collection("projects").insertOne({ _id: projectId, organizationId: orgId, teamId, name: "Support bot", createdAt: now, updatedAt: now });
     // The approver holds benchmark.approve through an org-level role; the proposer doesn't.

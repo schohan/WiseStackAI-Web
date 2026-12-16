@@ -9,10 +9,11 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     setupFiles: ['./src/test/setup.ts'],
-    // DB + seed tests (MongoMemoryServer, runBothSeeds) often need > 5s
+    // One in-memory replica set for the whole run; each file uses a database of its own on it.
+    globalSetup: ['./src/test/global-mongo.ts'],
+    // DB + seed tests (runBothSeeds) often need > 5s
     testTimeout: 15_000,
-    // Each DB test file starts its own MongoMemoryServer in beforeAll. In a full parallel run,
-    // starting mongod can take longer than the 10s default, which made setup hooks flaky.
+    // Setup hooks that seed a database can take longer than the 10s default in a full parallel run.
     hookTimeout: 60_000,
     coverage: {
       provider: 'v8',

@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../helpers/mongodb";
 import { ReportService } from "../../../lib/modules/report/report.service.js";
 import { REPORT_SNAPSHOTS_COLLECTION } from "../../../lib/modules/report/report.schema.js";
 import { PROJECTS_COLLECTION } from "../../../lib/modules/projects/project.schema.js";
 
 describe("Audit-Ready Reports", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
   });
@@ -21,7 +21,7 @@ describe("Audit-Ready Reports", () => {
   });
 
   it("persists an immutable decision-audit snapshot and serializes JSON/CSV", async () => {
-    const db = client.db("reports");
+    const db = client.db(testDbName("reports"));
     const orgId = new ObjectId();
     const actorId = new ObjectId();
     await db.collection("auditLogs").insertOne({
@@ -45,7 +45,7 @@ describe("Audit-Ready Reports", () => {
   });
 
   it("keeps report reads tenant scoped", async () => {
-    const db = client.db("tenant-scope");
+    const db = client.db(testDbName("tenant-scope"));
     const firstOrg = new ObjectId();
     const secondOrg = new ObjectId();
     const actorId = new ObjectId();
@@ -56,7 +56,7 @@ describe("Audit-Ready Reports", () => {
   });
 
   it("exports conformity findings when an approved model is missing from the registry", async () => {
-    const db = client.db("conformity-report");
+    const db = client.db(testDbName("conformity-report"));
     const orgId = new ObjectId();
     const modelId = String(new ObjectId());
     await db.collection("benchmarks").insertOne({
@@ -74,7 +74,7 @@ describe("Audit-Ready Reports", () => {
   });
 
   it("exports cost planning for an unpriced project and excludes archived projects", async () => {
-    const db = client.db("cost-planning-report");
+    const db = client.db(testDbName("cost-planning-report"));
     const orgId = new ObjectId();
     const projectId = new ObjectId();
     await db.collection("organizations").insertOne({ _id: orgId, plan: "enterprise", featureFlags: {} });

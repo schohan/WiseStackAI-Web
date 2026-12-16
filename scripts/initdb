@@ -60,7 +60,7 @@ if [ -f "$CONFIG_DIR/control.env" ] && [ "$FOLDER_DB_MODE" != container ]; then
   case "$DATABASE_URL" in
     mongodb://mongo:*|mongodb://mongo/*|mongodb://*@mongo:*|mongodb://*@mongo/*)
       echo "[initdb] DATABASE_URL in $CONFIG_DIR/control.env points at the in-stack container 'mongo', but deploy.env sets DB_MODE=${DB_MODE:-atlas}." >&2
-      echo "[initdb] For mongod on this machine use mongodb://host.docker.internal:27017/wisestack_$ENV_NAME; or set DB_MODE=container. See docs/runbooks/00-new-database.md." >&2
+      echo "[initdb] For mongod on this machine use mongodb://host.docker.internal:27017/wisestack_$ENV_NAME?directConnection=true; or set DB_MODE=container. See docs/runbooks/00-new-database.md." >&2
       exit 1 ;;
   esac
   DATABASE_URL="${DATABASE_URL//host.docker.internal/127.0.0.1}"

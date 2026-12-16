@@ -39,20 +39,10 @@ jobs:
     # Move to ubuntu-latest once @playwright/test supports the newer image.
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    services:
-      mongo:
-        image: mongo:7.0
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping: 1})'"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       # CI-only values for a throwaway database. Not secrets.
       NODE_ENV: production
-      DATABASE_URL: mongodb://localhost:27017/wisestackai-ci
+      DATABASE_URL: mongodb://localhost:27017/wisestackai-ci?directConnection=true
       BETTER_AUTH_URL: http://localhost:4321
       PUBLIC_BETTER_AUTH_URL: http://localhost:4321
       BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-else
@@ -65,6 +55,17 @@ jobs:
       PORT: "4321"
     steps:
       - uses: actions/checkout@v4
+      # The app needs a replica set, and a `services:` container can't be given --replSet.
+      - name: Start MongoDB (one-node replica set)
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval '
+              try { rs.status() } catch (e) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] }) }
+              db.hello().isWritablePrimary || quit(1)' >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "MongoDB did not become primary"; docker logs mongo | tail -50; exit 1
       - uses: pnpm/action-setup@v4
         with:
           version: 10.33.0

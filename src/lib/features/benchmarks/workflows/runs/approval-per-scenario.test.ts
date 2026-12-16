@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 
 const modelA = new ObjectId().toString();
 const modelB = new ObjectId().toString();
@@ -64,7 +64,7 @@ describe("splitCurrentApproval", () => {
 });
 
 describe("approval per project and scenario", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -78,10 +78,10 @@ describe("approval per project and scenario", () => {
   const approver = { actorId: new ObjectId(), headers: new Headers() };
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("approval-per-scenario");
+    db = client.db(testDbName("approval-per-scenario"));
   }, 60_000);
 
   afterAll(async () => {

@@ -230,10 +230,10 @@ An existing Docker is kept as is: no config change, no restart. The script still
 **2. Choose the database.**
 
 - **`DB_MODE=container` (recommended).** The stack runs its own `mongo:7` with data in the `wisestack-staging_mongo-data` volume. Nothing is installed on the server, no port is published, and it is reachable only from this stack's containers, so it runs without authentication. Use these URLs:
-  - `DATABASE_URL=mongodb://mongo:27017/wisestack_staging`
+  - `DATABASE_URL=mongodb://mongo:27017/wisestack_staging?directConnection=true`
 
   `ops backup` and `ops restore` work with it. Removing that volume deletes the data.
-- **`DB_MODE=host`.** Use this if you install MongoDB on the server itself, for example to back it up with your own tools. Follow [MongoDB outside Docker](../../docs/runbooks/00-new-database.md#2-mongodb-outside-docker), including [letting the Docker stack reach it](../../docs/runbooks/00-new-database.md#let-the-docker-stack-reach-it). URLs look like `mongodb://USER:PW@host.docker.internal:27017/wisestack_staging?authSource=admin`.
+- **`DB_MODE=host`.** Use this if you install MongoDB on the server itself, for example to back it up with your own tools. Follow [MongoDB outside Docker](../../docs/runbooks/00-new-database.md#2-mongodb-outside-docker), including [letting the Docker stack reach it](../../docs/runbooks/00-new-database.md#let-the-docker-stack-reach-it). Run it as a one-node replica set (the app refuses a standalone server). URLs look like `mongodb://USER:PW@host.docker.internal:27017/wisestack_staging?authSource=admin&directConnection=true`.
 
 A single MongoDB server (no replica set) is fine. The app uses no transactions.
 

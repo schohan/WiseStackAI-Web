@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 
 vi.mock("../../../../config", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../../../config")>();
@@ -16,7 +16,7 @@ const { runQueuedJobs } = await import("../../../../../test/helpers/job-queue");
 
 describe("case drafts", () => {
   const queuedJobs = () => db.collection<{ type: string; status: string; payload: { synthesisJobId: string } }>("jobQueue").find().toArray();
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
@@ -33,10 +33,10 @@ describe("case drafts", () => {
   };
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("case-draft");
+    db = client.db(testDbName("case-draft"));
   }, 60_000);
 
   afterAll(async () => {

@@ -1,3 +1,107 @@
+# MongoDB as a single-node replica set everywhere (2026-12-16)
+
+Status: steps 1-6 and 8 done 2026-12-16 (committed); step 7 (signup regression tests) next.
+Verified: full suite 1609/1609 on one shared in-memory replica set (about 37 s, against 26 s on standalone
+servers; four sets were no faster). The laptop's Homebrew mongod was converted in place (data kept, config
+backed up as mongod.conf.bak-20261216). `pnpm db:migrate` refuses a standalone server; `deploy/ops check`
+flags a host URL without directConnection=true; the compose mongo comes up as rs0; invite signup on the test
+stack returns 200 with transactions on. The CI MongoDB step was run locally (primary, transaction commits).
+Not verified: the dev and staging stacks. Both stop at older settings checks (dev's database is
+wisestack_local; staging has INFERENCE_MODE=mock), and staging points at a standalone mongod on port 27118
+that another session started. Three job-queue tests had a race (reading `onEnd` / `activeCount` before the
+worker set them) that the slower replica set exposed; they now wait for it.
+
+**Goal:** every MongoDB the app talks to is a replica set (Atlas already is), so transactions always work
+and signup has one code path to test. Use plain `mongo:7` with `--replSet rs0`, not the Atlas Local image.
+A standalone server becomes a clear error with the fix, not a silent switch.
+
+**Why:** on 2026-12-16 invite signup failed on the test stack (standalone laptop `mongod`, `NODE_ENV=production`).
+Commit 86f12eab made transactions follow the server; this removes the standalone case instead.
+
+## Key facts that shape the plan
+
+- **Converting keeps data.** A standalone `mongod` restarted with a replica set name and `rs.initiate()`
+  becomes a one-node replica set over the same data files. No fresh volume and no reseed.
+- **Connection strings need `directConnection=true` for host mode.** The laptop's replica set advertises
+  its member as `localhost:27017`. A container that connects through `host.docker.internal` would otherwise
+  follow that name and reach itself. With `directConnection=true` the driver stays on the address it was
+  given, and transactions still work. Container mode doesn't strictly need it (the member is
+  `mongo:27017`), but we use one URL shape for both. Atlas `mongodb+srv://` URLs must not carry it.
+- **GitHub Actions `services:` can't pass `--replSet`** (no `command:` for service containers). CI starts
+  MongoDB with `docker run` in a step instead.
+
+## Steps
+
+### 1. Compose (`deploy/compose.yaml`, `DB_MODE=container`)
+- [x] `mongo` service: `command: ["--replSet", "rs0", "--bind_ip_all"]`.
+- [x] Healthcheck initiates once and is then a no-op:
+      `try { rs.status().ok } catch (e) { rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]}).ok }`.
+      App services already wait for `service_healthy`, so nothing connects before the set has a primary.
+- [x] Existing `mongo-data` volumes (dev, local production) convert in place on the next `deploy/ops up`.
+
+### 2. Laptop and server `mongod` (`DB_MODE=host`, `pnpm dev`)
+- [x] `scripts/mongostart`: after starting Homebrew `mongod`, if `hello` has no `setName`, print the
+      one-time steps (add `replication.replSetName: rs0` to `mongod.conf`, restart, `rs.initiate()`). It
+      doesn't edit the config by itself.
+- [x] Runbook 00 §2 (MongoDB outside Docker): the same steps for macOS (Homebrew) and Linux (`/etc/mongod.conf`).
+
+### 3. Connection strings
+- [x] `deploy/ops init`: write `...?directConnection=true` for `--db host` and `--db container`.
+- [x] `deploy/vps/check-env.sh`: for `DB_MODE=host|container`, fail when `DATABASE_URL` lacks
+      `directConnection=true`, and print the corrected line. This catches the existing `test` and `staging`
+      laptop settings.
+- [x] Settings templates (`control.env.example`, `.env*.example`): update the example URLs.
+
+### 4. App: require a replica set
+- [x] `db-config.ts`: keep the `hello` check, but treat a standalone server as an error, not a switch.
+      `[mongodb] standalone server: WiseStackAI needs a replica set (see docs/runbooks/00-new-database.md)`.
+      Stop retrying on this error: it's a configuration problem, so retrying every 60 s for an hour doesn't help.
+- [x] `migrate` (run by `deploy/ops up`, `db init` and `release`) and `pnpm db:migrate` (laptop `db init`): the same check first, so a bad server
+      stops the deploy before any container starts.
+- [x] `auth.ts`: always pass the client (transactions always on). Remove `mongoSupportsTransactions`.
+- [x] Tests for the check: replica set → passes, mongos → passes, standalone → refuses with the runbook link.
+
+### 5. Tests on a replica set
+- [x] `src/test/helpers/mongodb.ts`: `MongoMemoryReplSet.create({ replSet: { count: 1 } })`.
+- [x] Move the 17 files that create their own `MongoMemoryServer` onto the helper.
+- [x] Measure the full `pnpm test:run` time before and after. If replica sets slow it down noticeably,
+      start one set in a Vitest `globalSetup` and give each file its own database name.
+- [x] CI unit-test job: nothing to change (it uses the memory server).
+
+### 6. CI (`.github/workflows/web.yml`)
+- [x] Playwright smoke job: replace the `mongo:7.0` service with a step that runs
+      `docker run -d -p 27017:27017 mongo:7.0 --replSet rs0`, initiates, and waits for a primary.
+      `DATABASE_URL` gains `?directConnection=true`.
+- [x] Docker stack smoke job: nothing to change (it uses compose, step 1).
+
+### 7. Signup regression tests (the reason for this work)
+- [ ] Vitest: one test of the whole invite workflow. Create an invite, sign up with `x-invite-token`,
+      accept, then check the user, account, membership and accepted invite. Negative cases: no token for a
+      pending invite's email → refused; expired invite → refused.
+- [ ] `deploy/ops smoke`: add an invite signup through the gateway. CI's stack job then exercises the real
+      image and the real replica set on every push.
+
+### 8. Docs (same commit as the code)
+- [x] Runbook 00: "A single server is enough" becomes "a single-node replica set". Add the conversion steps
+      and a failure-mode row for the new error.
+- [x] Runbook 01 (local setup), 14 (set up an environment): the replica set step.
+- [x] Runbook 04: update the "Transaction numbers..." row to point at the new error and fix.
+- [x] `deploy/compose.yaml` header comment, `deploy/vps/README.md` DB_MODE section.
+
+### 9. Verify
+- [x] `pnpm test:run` green, and the time compared with today's.
+- [ ] Laptop `mongod` converted; `test` and `staging` stacks (host) and `dev` (container) brought up with
+      `deploy/ops up`. Existing data is still there; invite signup works on each.
+- [x] A standalone server is refused: a temporary standalone `mongod` on another port fails `migrate`
+      with the runbook message.
+- [ ] `deploy/ops smoke dev` passes with the new signup step.
+
+## Decisions (defaults chosen; say if you want otherwise)
+- Replica set name `rs0`; MongoDB stays on 7.0.
+- `mongostart` prints the conversion steps but doesn't edit `mongod.conf` by itself.
+- One commit for steps 1-6 and 8. Step 7 (new tests) in a second commit, so the switch and the new coverage
+  can be reviewed apart.
+
 # One operations folder: playbooks folded into runbooks (2026-12-15)
 
 Status: done 2026-12-15, not committed. `docs/playbooks/` is gone. Tenant deletion is in runbook 12, invoicing is

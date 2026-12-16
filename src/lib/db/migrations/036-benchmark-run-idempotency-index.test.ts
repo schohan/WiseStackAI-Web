@@ -1,20 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestMongo, testDbName, type TestMongo } from "../../../test/helpers/mongodb";
 import { migration032BenchmarkGovernance } from "./032-benchmark-governance";
 import { BENCHMARK_RUN_IDEMPOTENCY_INDEX, migration036BenchmarkRunIdempotencyIndex } from "./036-benchmark-run-idempotency-index";
 
 describe("benchmark run idempotency index", () => {
-  let server: MongoMemoryServer;
+  let server: TestMongo;
   let client: MongoClient;
   let db: Db;
   const orgId = new ObjectId();
 
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = await startTestMongo();
     client = new MongoClient(server.getUri());
     await client.connect();
-    db = client.db("idempotency-index");
+    db = client.db(testDbName("idempotency-index"));
     await migration032BenchmarkGovernance.up(db);
   }, 60_000);
 

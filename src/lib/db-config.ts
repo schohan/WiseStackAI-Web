@@ -100,20 +100,27 @@ let mongoGivenUp = false;
 let mongoAttemptCount = 0;
 let mongoConnectLoopPromise: Promise<void> | null = null;
 let mongoConnectInFlight = false;
-let mongoTransactions = false;
+let mongoGiveUpError: Error | null = null;
 
-/**
- * True when a `hello` reply comes from a replica set member or a mongos router, the only servers
- * that run transactions. A standalone mongod (a laptop install, the stack's `mongo` container)
- * refuses them with "Transaction numbers are only allowed on a replica set member or mongos".
- */
-export function helloSupportsTransactions(hello: { setName?: unknown; msg?: unknown }): boolean {
-  return typeof hello.setName === "string" || hello.msg === "isdbgrid";
+/** Thrown for a standalone mongod: a settings problem, so it is not retried. */
+export class StandaloneMongoError extends Error {
+  constructor() {
+    super(
+      "MongoDB is a standalone server, but WiseStackAI needs a replica set (one node is enough) for " +
+        "transactions. Start mongod with a replica set name and run rs.initiate() once: " +
+        "docs/runbooks/00-new-database.md.",
+    );
+    this.name = "StandaloneMongoError";
+  }
 }
 
-/** Whether the connected server runs transactions. False until a connection succeeds. */
-export function mongoSupportsTransactions(): boolean {
-  return mongoTransactions;
+/**
+ * Throws StandaloneMongoError unless a `hello` reply comes from a replica set member or a mongos
+ * router, the only servers that run transactions. Atlas is always one of them.
+ */
+export function requireReplicaSet(hello: { setName?: unknown; msg?: unknown }): void {
+  if (typeof hello.setName === "string" || hello.msg === "isdbgrid") return;
+  throw new StandaloneMongoError();
 }
 
 type ConnectionWaiter = {
@@ -128,6 +135,17 @@ function notifyMongoConnected(): void {
   for (const waiter of mongoConnectionWaiters.splice(0)) {
     waiter.resolve();
   }
+}
+
+function giveUp(error: Error): void {
+  mongoGivenUp = true;
+  mongoGiveUpError = error;
+  notifyMongoGivenUp(error);
+}
+
+/** Why connecting stopped: the setup problem, or the retries running out. */
+function givenUpError(): Error {
+  return mongoGiveUpError ?? new Error(`MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`);
 }
 
 function notifyMongoGivenUp(error: Error): void {
@@ -157,7 +175,6 @@ async function closeMongoClient(): Promise<void> {
   mongoClient = null;
   mongoDb = null;
   mongoConnected = false;
-  mongoTransactions = false;
   await resetDerivedMongoState();
 }
 
@@ -181,21 +198,23 @@ async function attemptMongoConnect(): Promise<boolean> {
     await client.connect();
 
     const db = client.db(config.database ?? "wisestackai");
-    const hello = await db.command({ hello: 1 });
+    requireReplicaSet(await db.command({ hello: 1 }));
 
     mongoClient = client;
     mongoDb = db;
     mongoAttemptCount = 0;
-    mongoTransactions = helloSupportsTransactions(hello);
-    // Auth built before this point assumed no transactions; rebuild it for this server.
-    await resetDerivedMongoState();
     notifyMongoConnected();
 
-    console.log(
-      `[mongodb] Connected successfully (${mongoTransactions ? "transactions on" : "standalone server: transactions off"})`,
-    );
+    console.log("[mongodb] Connected successfully");
     return true;
   } catch (error) {
+    if (error instanceof StandaloneMongoError) {
+      // Retrying can't fix the server's setup: stop here and say how to fix it.
+      console.error(`[mongodb] ${error.message}`);
+      await closeMongoClient();
+      giveUp(error);
+      return false;
+    }
     mongoAttemptCount += 1;
     const message = error instanceof Error ? error.message : String(error);
     console.warn(
@@ -216,12 +235,11 @@ async function runMongoConnectLoop(): Promise<void> {
     }
 
     if (mongoAttemptCount >= MONGO_MAX_RETRY_ATTEMPTS) {
-      mongoGivenUp = true;
       const error = new Error(
         `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
       );
       console.error(`[mongodb] ${error.message}`);
-      notifyMongoGivenUp(error);
+      giveUp(error);
       return;
     }
 
@@ -254,9 +272,7 @@ export async function ensureMongoConnected(): Promise<void> {
   }
 
   if (mongoGivenUp) {
-    throw new Error(
-      `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
-    );
+    throw givenUpError();
   }
 
   if (!mongoConnectInFlight) {
@@ -265,9 +281,7 @@ export async function ensureMongoConnected(): Promise<void> {
       return;
     }
     if (mongoGivenUp) {
-      throw new Error(
-        `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
-      );
+      throw givenUpError();
     }
   }
 
@@ -285,9 +299,7 @@ export async function ensureMongoConnected(): Promise<void> {
 
     if (mongoGivenUp) {
       reject(
-        new Error(
-          `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
-        ),
+        givenUpError(),
       );
       return;
     }
@@ -314,6 +326,7 @@ export function handleMongoConnectionError(error: unknown): boolean {
   }
 
   mongoGivenUp = false;
+  mongoGiveUpError = null;
   mongoAttemptCount = 0;
   void closeMongoClient().then(() => {
     startMongoConnection();
