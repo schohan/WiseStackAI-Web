@@ -8,7 +8,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 
 1. `pnpm initdb <env>` loads the settings `pnpm dev` uses: the root file (`dev` → `.env`, `test` → `.env.e2e`, `staging` → `.env.staging`, `production` → `.env.production`), or the env's settings folder when there is none. `deploy/ops db init <env>` (and `up`) loads the Docker stack's settings folder (`deploy/.local/<env>/` or `~/wisestack/<env>/config/`). So `pnpm dev` and the stack each get their own database and superadmin. It sets `ENVIRONMENT`, then runs migrations and seeds. Both are idempotent and record what already ran; for staging and production, `src/lib/db/database-target.ts` first checks the database is `wisestack_<env>`.
 2. `src/lib/db/run-migrations.ts` applies `src/lib/db/migrations/` (schema and indexes).
-3. `src/lib/db/run-seeds.ts` applies `src/lib/db/seeds/` in order: roles and permissions (`001-rbac.ts`), the superadmin (`002-superadmin.ts`), system config, billing tiers, scenarios, provider presets and feature flags.
+3. `src/lib/db/run-seeds.ts` applies `src/lib/db/seeds/` in order: roles and permissions (`001-rbac.ts`), the superadmin (`002-superadmin.ts`), the Default organization with its General team, which the superadmin joins as team admin so the dashboard and projects work at first sign-in (`006-superadmin-default-org.ts`), system config, billing tiers, scenarios, provider presets and feature flags.
 4. Start the web app and a worker (see Settings). One codebase runs both: `ROLE=web`, `ROLE=worker` or `ROLE=all` (`src/runtime/main.ts`).
 5. Sign in as the superadmin, then do [platform setup](02-platform-setup.md). Until a provider connection exists, nothing that calls a model works.
 
@@ -20,6 +20,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 | `roles`, `permissions`, `rolePermissions` | `001-rbac.ts`, `016-rbac-sync.ts` | Re-synced on every seed run |
 | `users` (Better Auth) | `002-superadmin.ts` | Uses `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` |
 | `systemConfig` | `003-system-config.ts`, `020`, `025` | Global feature flags and settings |
+| `organizations`, `teams`, `memberships` | `006-superadmin-default-org.ts`, `026` | Default org, its General team, superadmin as org admin and team admin; `026` adds the team to databases seeded before it |
 
 ## Settings
 

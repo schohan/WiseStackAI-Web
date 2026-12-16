@@ -19,6 +19,7 @@ import { seed022BackfillBillingAccounts } from "./022-backfill-billing-accounts.
 import { seed023BenchmarkApproveRbac } from "./023-benchmark-approve-rbac.js";
 import { seed024ProviderSourcePresets } from "./024-provider-source-presets.js";
 import { seed025FeaturesOnByDefault } from "./025-features-on-by-default.js";
+import { seed026SuperadminDefaultTeam } from "./026-superadmin-default-team.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -39,6 +40,7 @@ export const ALL_SEEDS: Seed[] = [
   seed023BenchmarkApproveRbac,
   seed024ProviderSourcePresets,
   seed025FeaturesOnByDefault,
+  seed026SuperadminDefaultTeam,
 ];
 
 /** Applies pending seeds, then re-syncs the catalogs that always follow the code. */

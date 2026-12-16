@@ -5,6 +5,7 @@ import { AUTH_COLLECTIONS } from "../../modules/auth/auth.schema.js";
 import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository.js";
 import { OrganizationRepository } from "../../modules/organization/organization.repository.js";
 import { normalizeOrganizationPlan } from "../../modules/organization/organization.schema.js";
+import { ensureDefaultTeamMembership } from "../backfill-team-scoped-data.js";
 
 const DEFAULT_ORG_SLUG = "default";
 
@@ -74,19 +75,32 @@ export const seed006SuperadminDefaultOrg: Seed = {
     });
     if (existingMembership) {
       console.log("  – Superadmin already has membership in default org.");
-      return;
+    } else {
+      const now = new Date();
+      await membershipsCollection.insertOne({
+        userId,
+        organizationId: defaultOrg._id,
+        teamId: null,
+        roleId: orgAdminRole._id,
+        createdAt: now,
+        updatedAt: now,
+      });
+      console.log("  ✓ Added superadmin to default organization");
     }
 
-    const now = new Date();
-    await membershipsCollection.insertOne({
+    // Workflow screens (dashboard, projects) need an active team, so give the
+    // superadmin team_admin on the Default org's General team, creating it if needed.
+    const addedToTeam = await ensureDefaultTeamMembership(
+      db,
+      defaultOrg._id,
       userId,
-      organizationId: defaultOrg._id,
-      teamId: null,
-      roleId: orgAdminRole._id,
-      createdAt: now,
-      updatedAt: now,
-    });
-    console.log("  ✓ Added superadmin to default organization");
+      "org_admin",
+    );
+    console.log(
+      addedToTeam
+        ? "  ✓ Added superadmin to the default organization's General team"
+        : "  – Superadmin already belongs to a team in default org.",
+    );
 
     console.log("[seed-006] Superadmin default org seed complete.");
   },
