@@ -3,12 +3,15 @@
 	import { INVITE_TOKEN_HEADER } from "../../lib/modules/invites/invite.schema";
 
 	interface Props {
-		/** Pre-fill email (e.g. from invite link). */
+		/** Pre-fill email. With an invite token this is the invited address and cannot be changed. */
 		prefillEmail?: string;
 		/** Invite token; after successful registration, accept invite then redirect. */
 		inviteToken?: string;
 	}
 	let { prefillEmail = "", inviteToken = "" }: Props = $props();
+
+	/** An invite is tied to one email, so the field is locked in invite mode. */
+	const emailLocked = !!inviteToken && !!prefillEmail;
 
 	let name = $state("");
 	let email = $state(prefillEmail);
@@ -175,8 +178,19 @@
 				placeholder="jane@company.com"
 				required
 				autocomplete="email"
+				readonly={emailLocked}
+				aria-readonly={emailLocked}
+				aria-describedby={emailLocked ? "register-email-locked" : undefined}
+				class:bg-slate-100={emailLocked}
+				class:dark:bg-gray-800={emailLocked}
+				class:cursor-not-allowed={emailLocked}
 				aria-invalid={error !== null}
 			/>
+			{#if emailLocked}
+				<p id="register-email-locked" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+					This invite was sent to this address, so your account uses it.
+				</p>
+			{/if}
 		</div>
 		<div class="form-group mb-4">
 			<label class="form-label" for="register-password">Password</label>

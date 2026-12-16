@@ -12,6 +12,14 @@ export const INVITE_TOKEN_HEADER = "x-invite-token";
 export const PENDING_INVITE_SIGNUP_MESSAGE =
   "You have a pending invite for this email. Open the invite link your admin shared to join that organization.";
 
+/** Shown when signup through an invite link uses an email other than the invited one. */
+export const INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE =
+  "This invite is for a different email address. Sign up with the address the invite was sent to.";
+
+/** Shown when signup carries an invite token that is unknown, expired or already used. */
+export const INVITE_LINK_INVALID_MESSAGE =
+  "This invite link is no longer valid. Ask your admin for a new one.";
+
 // ── Role types ───────────────────────────────────────────────────────
 
 export type InviteRole = Exclude<RoleName, "superadmin">;

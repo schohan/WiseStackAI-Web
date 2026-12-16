@@ -18,7 +18,7 @@ Bring people into an organization by email: create an invite, email the link, an
   - signed in: `components/invites/AcceptInvite.svelte` accepts automatically on load, then goes to `/app`;
   - otherwise shows "not found", "expired" or "already accepted".
 - Register (`src/marketing/components/RegisterForm.svelte`) sends the token in the `x-invite-token` header, then accepts the invite after sign-up. Existing users use `/login?redirect=/invites/[token]`.
-- Sign-up guard: `enforcePendingInviteOnSignup` (`lib/modules/invites/signup-guard.ts`, run from a Better Auth hook in `lib/auth.ts`) refuses a new account for an email with a pending invite unless the request carries that invite's token. This stops an invited person from creating a separate org by accident.
+- Sign-up guard: `enforcePendingInviteOnSignup` (`lib/modules/invites/signup-guard.ts`, run from a Better Auth hook in `lib/auth.ts`) ties an invite to its email. A sign-up that carries an invite token must use that invite's email and the invite must be pending; otherwise it is refused. A sign-up without a token is refused for an email with a pending invite. This stops anyone with the link from signing up under another address, and an invited person from creating a separate org by accident. `/register` reads the email from the invite, not the `email` query parameter, and the form shows it read-only.
 
 ## Access
 

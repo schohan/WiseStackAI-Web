@@ -153,3 +153,15 @@ export async function findActiveInvitesByEmail(
     })
     .toArray();
 }
+
+/** The pending, unexpired invite with this token, if any. */
+export async function findActiveInviteByToken(
+  db: Db,
+  token: string,
+): Promise<InviteDocument | null> {
+  return db.collection<InviteDocument>(INVITES_COLLECTION).findOne({
+    token,
+    acceptedAt: null,
+    expiresAt: { $gt: new Date() },
+  });
+}

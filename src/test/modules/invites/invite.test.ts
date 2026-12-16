@@ -8,6 +8,8 @@ import {
   INVITES_COLLECTION,
   INVITE_TOKEN_HEADER,
   PENDING_INVITE_SIGNUP_MESSAGE,
+  INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE,
+  INVITE_LINK_INVALID_MESSAGE,
 } from "../../../lib/modules/invites/invite.schema.js";
 import { enforcePendingInviteOnSignup } from "../../../lib/modules/invites/signup-guard.js";
 import {
@@ -365,6 +367,68 @@ describe("enforcePendingInviteOnSignup()", () => {
       headers: new Headers({ [INVITE_TOKEN_HEADER]: "matching-token" }),
     });
     expect(result.user.email).toBe("linked@example.com");
+  });
+
+  it("rejects signup through an invite link with a different email, and creates no user", async () => {
+    await db.collection(INVITES_COLLECTION).insertOne(
+      makeInvite({ email: "invited@example.com", token: "tied-token" }),
+    );
+
+    await expect(
+      guardedAuth().api.signUpEmail({
+        body: {
+          email: "someone.else@example.com",
+          password: "TestPass!123",
+          name: "Someone Else",
+        },
+        headers: new Headers({ [INVITE_TOKEN_HEADER]: "tied-token" }),
+      }),
+    ).rejects.toThrow(INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE);
+
+    expect(
+      await db.collection("users").findOne({ email: "someone.else@example.com" }),
+    ).toBeNull();
+  });
+
+  it("matches the invited email case-insensitively", async () => {
+    await db.collection(INVITES_COLLECTION).insertOne(
+      makeInvite({ email: "case@example.com", token: "case-token" }),
+    );
+
+    const result = await guardedAuth().api.signUpEmail({
+      body: { email: "Case@Example.com", password: "TestPass!123", name: "Case" },
+      headers: new Headers({ [INVITE_TOKEN_HEADER]: "case-token" }),
+    });
+    expect(result.user.email).toBe("case@example.com");
+  });
+
+  it("rejects signup with an unknown, expired or accepted invite token", async () => {
+    await db.collection(INVITES_COLLECTION).insertMany([
+      makeInvite({
+        email: "old@example.com",
+        token: "old-token",
+        expiresAt: new Date(Date.now() - 60_000),
+      }),
+      makeInvite({
+        email: "used@example.com",
+        token: "used-token",
+        acceptedAt: new Date(),
+      }),
+    ]);
+
+    const auth = guardedAuth();
+    for (const [email, token] of [
+      ["nobody@example.com", "no-such-token"],
+      ["old@example.com", "old-token"],
+      ["used@example.com", "used-token"],
+    ]) {
+      await expect(
+        auth.api.signUpEmail({
+          body: { email, password: "TestPass!123", name: "X" },
+          headers: new Headers({ [INVITE_TOKEN_HEADER]: token }),
+        }),
+      ).rejects.toThrow(INVITE_LINK_INVALID_MESSAGE);
+    }
   });
 
   it("allows signup when the invite is expired or already accepted", async () => {

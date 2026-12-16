@@ -13,7 +13,7 @@ Sign-up, sign-in, sessions, password reset and social login, through Better Auth
 - Change own password: `POST /api/user/password` (current password required). Org admins can set a member's password; see [membership](./membership.md).
 - Email verification is wired to a no-op (`lib/shared/email/mock-email-verification.service.ts`) and is not sent on sign-up.
 - All email goes through `sendEmail` (`lib/shared/email/send-email.ts`): Resend when `USE_REAL_EMAIL_SERVICE` is on, else printed to the server console.
-- Sign-up invite guard: a `user.create` hook (`enforcePendingInviteOnSignup`, `lib/modules/invites/signup-guard.ts`) blocks sign-up for an email with a pending invite unless the sign-up carries that invite's token. See [invite](./invite.md).
+- Sign-up invite guard: a `user.create` hook (`enforcePendingInviteOnSignup`, `lib/modules/invites/signup-guard.ts`) blocks sign-up for an email with a pending invite unless the sign-up carries that invite's token, and blocks a sign-up whose invite token belongs to another email or a dead invite. See [invite](./invite.md).
 - Sign-in rate limits are counted in the `rateLimits` collection, so all web replicas share one count.
 - Extra user fields: `timezone`, `locale`, `theme`, `deletedAt`.
 - Account delete and restore: `POST /api/account/delete` soft-deletes (sets `deletedAt`, revokes sessions). `requireAuth` rejects a deleted user. `POST /api/account/restore` clears it.

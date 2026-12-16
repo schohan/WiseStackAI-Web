@@ -13,7 +13,7 @@ An org admin invites people by email with a role. The invitee opens the link, si
    - The email goes out through `src/lib/shared/email/invitation-email.ts`; the outcome is stored as `delivery` on the invite.
    - Wording: an `org_admin` invite from a superadmin reads as a tenant invite ("Your workspace is ready") and names no sender; any other invite names the inviter, the team if any, and the access in plain words, never the role slug. Every email uses the shared layout in `src/lib/shared/email/layout.ts`.
 3. The invitee opens `src/pages/invites/[token].astro`.
-4. New account: sign-up is allowed only with the invite token (`enforcePendingInviteOnSignup` in `src/lib/modules/invites/signup-guard.ts`). Anyone else signing up with that email is blocked while the invite is pending.
+4. New account: `src/pages/register.astro` takes the email from the invite (not the URL) and the form locks the field. The server enforces it too (`enforcePendingInviteOnSignup` in `src/lib/modules/invites/signup-guard.ts`): a sign-up carrying an invite token must use that invite's email, and the invite must still be pending. Anyone signing up with the invited email without the link is blocked while the invite is pending.
 5. `InviteService.acceptInvite` checks expiry and that the signed-in user's email matches the invite, then creates the membership with the invited role.
 6. Resend: `src/pages/api/orgs/[orgId]/invites/[inviteId]/resend.ts` → `resendInvite` issues a new token and a new 7-day expiry. Revoke: DELETE on `src/pages/api/orgs/[orgId]/invites/[inviteId].ts`.
 
@@ -49,6 +49,8 @@ Email transport settings (see `src/lib/shared/email/`). Email verification on si
 | "Invite expired" | Older than 7 days | Resend (new token) |
 | "This invite was sent to a different email address" (403 `INVITE_EMAIL_MISMATCH`) | They are signed in with another account | Sign out and sign in (or sign up) with the invited address |
 | Sign-up is blocked for this email | A pending invite exists, and they didn't come through its link | They open the invite link |
+| "This invite is for a different email address" on sign-up | The sign-up used the invite link with another email (the form locks it, so a hand-made request) | Sign up with the invited address, or the admin invites the other address |
+| "This invite link is no longer valid" on sign-up | The token is unknown, expired, revoked or already used | Resend the invite |
 | Invite fails with a seat-limit error | The plan's seat limit is reached | Raise the plan or a per-org override (see 09) |
 | Creating the account fails; the web log shows `Transaction numbers are only allowed on a replica set member or mongos`, or `MongoDB is a standalone server` | The database is a standalone `mongod`; sign-up needs a replica set | [Make it a replica set](00-new-database.md#make-it-a-replica-set), then restart the stack |
 | The new member sees "no access" | They joined, but their role lacks the permission | See [roles and access](05-roles-and-access.md) |

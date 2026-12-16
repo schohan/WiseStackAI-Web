@@ -10,7 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { ObjectId, type Db, MongoClient } from "mongodb";
 import { applySeeds } from "../../../lib/db/seeds/index.js";
 import { InviteService } from "../../../lib/modules/invites/invite.service.js";
-import { INVITE_TOKEN_HEADER, INVITES_COLLECTION, PENDING_INVITE_SIGNUP_MESSAGE } from "../../../lib/modules/invites/invite.schema.js";
+import { INVITE_LINK_INVALID_MESSAGE, INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE, INVITE_TOKEN_HEADER, INVITES_COLLECTION, PENDING_INVITE_SIGNUP_MESSAGE } from "../../../lib/modules/invites/invite.schema.js";
 import { InviteExpiredError } from "../../../lib/modules/invites/invite.schema.js";
 import { AUTH_COLLECTIONS } from "../../../lib/modules/auth/auth.schema.js";
 
@@ -98,8 +98,16 @@ describe("invite → sign up → accept → member", () => {
     await new InviteService(db, ORG_ID).createInvite({ email: "guarded@example.com", role: "org_member", invitedBy: ADMIN_ID }, adminCtx());
 
     await expect(signUp("guarded@example.com")).rejects.toThrow(PENDING_INVITE_SIGNUP_MESSAGE);
-    await expect(signUp("guarded@example.com", "not-the-token")).rejects.toThrow(PENDING_INVITE_SIGNUP_MESSAGE);
+    await expect(signUp("guarded@example.com", "not-the-token")).rejects.toThrow(INVITE_LINK_INVALID_MESSAGE);
     expect(await db.collection(AUTH_COLLECTIONS.users).countDocuments({ email: "guarded@example.com" })).toBe(0);
+  });
+
+  it("refuses a sign-up through the invite link with a different email", async () => {
+    const invite = await new InviteService(db, ORG_ID).createInvite({ email: "tied@example.com", role: "org_member", invitedBy: ADMIN_ID }, adminCtx());
+
+    await expect(signUp("intruder@example.com", invite.token)).rejects.toThrow(INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE);
+    expect(await db.collection(AUTH_COLLECTIONS.users).countDocuments({ email: "intruder@example.com" })).toBe(0);
+    expect(await db.collection(INVITES_COLLECTION).findOne({ _id: invite._id })).toMatchObject({ acceptedAt: null });
   });
 
   it("refuses an expired invite and adds no membership", async () => {

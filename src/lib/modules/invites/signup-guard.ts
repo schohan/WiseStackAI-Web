@@ -1,10 +1,15 @@
 import type { Db } from "mongodb";
 import { APIError } from "better-auth/api";
 import {
+  INVITE_LINK_INVALID_MESSAGE,
+  INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE,
   INVITE_TOKEN_HEADER,
   PENDING_INVITE_SIGNUP_MESSAGE,
 } from "./invite.schema";
-import { findActiveInvitesByEmail } from "./invite.repository";
+import {
+  findActiveInviteByToken,
+  findActiveInvitesByEmail,
+} from "./invite.repository";
 
 interface HeaderSource {
   get(name: string): string | null;
@@ -31,20 +36,37 @@ export function inviteTokenFromSignupContext(
   return headerValue(context.headers) ?? headerValue(context.request?.headers);
 }
 
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 /**
- * Blocks a new account when this email has a pending invite, unless the
- * request carries that invite's token (the visitor opened the invite link).
+ * An invite is tied to one email address.
+ * - Signup through an invite link (the request carries its token) must use
+ *   the invited email, and the invite must still be pending.
+ * - Signup without the link is blocked while this email has a pending invite.
  */
 export async function enforcePendingInviteOnSignup(
   db: Db,
   email: string,
   context: SignupInviteContext | null,
 ): Promise<void> {
+  const token = inviteTokenFromSignupContext(context);
+  if (token) {
+    const invite = await findActiveInviteByToken(db, token);
+    if (!invite) {
+      throw new APIError("FORBIDDEN", { message: INVITE_LINK_INVALID_MESSAGE });
+    }
+    if (normalizeEmail(invite.email) !== normalizeEmail(email)) {
+      throw new APIError("FORBIDDEN", {
+        message: INVITE_SIGNUP_EMAIL_MISMATCH_MESSAGE,
+      });
+    }
+    return;
+  }
+
   const pending = await findActiveInvitesByEmail(db, email);
   if (pending.length === 0) return;
-
-  const token = inviteTokenFromSignupContext(context);
-  if (token && pending.some((invite) => invite.token === token)) return;
 
   throw new APIError("FORBIDDEN", {
     message: PENDING_INVITE_SIGNUP_MESSAGE,
