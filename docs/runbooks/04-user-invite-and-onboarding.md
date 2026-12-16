@@ -48,6 +48,7 @@ Email transport settings (see `src/lib/shared/email/`). Email verification on si
 | "This invite was sent to a different email address" (403 `INVITE_EMAIL_MISMATCH`) | They are signed in with another account | Sign out and sign in (or sign up) with the invited address |
 | Sign-up is blocked for this email | A pending invite exists, and they didn't come through its link | They open the invite link |
 | Invite fails with a seat-limit error | The plan's seat limit is reached | Raise the plan or a per-org override (see 09) |
+| Creating the account fails; the web log shows `Transaction numbers are only allowed on a replica set member or mongos` | A build from before 2026-12-16 turned on auth transactions whenever `NODE_ENV=production`, which every container sets, even on a standalone MongoDB (`DB_MODE=host` or `container`) | Rebuild from current code (`deploy/ops up <env>`); transactions now follow what the server supports (see [00](00-new-database.md)) |
 | The new member sees "no access" | They joined, but their role lacks the permission | See [roles and access](05-roles-and-access.md) |
 
 ## Undo

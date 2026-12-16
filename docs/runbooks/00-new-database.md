@@ -15,7 +15,7 @@ Rules for every environment:
 
 - **One database per environment**, named as above. For staging and production, `migrate` refuses any other name, so a staging config can't touch the production database. Older dev and test databases with other names keep working.
 - **One database user per environment**, with `readWrite` on that database only. Never share a user, a password or a server between staging and production.
-- MongoDB 7 is what the Docker stack runs and what CI tests. A single server is enough (no replica set); the app uses no transactions.
+- MongoDB 7 is what the Docker stack runs and what CI tests. A single server is enough (no replica set). Sign-up uses transactions only when the server runs them: at connect, the app asks the server (`hello`) and turns them on for a replica set or mongos, such as Atlas, and off for a standalone server, whatever `NODE_ENV` says. The web log's `[mongodb] Connected successfully (...)` line says which.
 
 ## 1. Choose where MongoDB runs
 

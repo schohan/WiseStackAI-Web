@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { getMongoDb, getMongoClient } from "./db-config";
+import { getMongoDb, getMongoClient, mongoSupportsTransactions } from "./db-config";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { auth as authConfig, isProduction } from "./config";
 import { mockEmailVerificationService } from "./shared/email/mock-email-verification.service";
@@ -20,9 +20,9 @@ export function resetAuthInstance(): void {
 }
 
 /**
- * MongoDB transactions require a replica set or mongos. We enable them only
- * in production (where a replica set is expected). In dev we omit the client
- * so auth works on standalone MongoDB.
+ * MongoDB transactions require a replica set or mongos, so the adapter gets the client (which turns
+ * them on) only when the connected server reports one. Atlas always does; a standalone mongod, as in
+ * a laptop stack with DB_MODE=host or container, does not, whatever NODE_ENV says.
  * @see https://www.better-auth.com/docs/adapters/mongo
  */
 export function getAuth(): ReturnType<typeof betterAuth> {
@@ -42,7 +42,7 @@ export function getAuth(): ReturnType<typeof betterAuth> {
     secret: authConfig.secret,
     trustedOrigins: getTrustedOrigins(),
     database: mongodbAdapter(db, {
-      ...(isProduction ? { client } : {}),
+      ...(mongoSupportsTransactions() ? { client } : {}),
       usePlural: true,
     }),
     // Sign-in rate limits are counted in MongoDB (collection `rateLimits`), so every web replica

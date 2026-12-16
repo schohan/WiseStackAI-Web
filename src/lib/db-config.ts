@@ -100,6 +100,21 @@ let mongoGivenUp = false;
 let mongoAttemptCount = 0;
 let mongoConnectLoopPromise: Promise<void> | null = null;
 let mongoConnectInFlight = false;
+let mongoTransactions = false;
+
+/**
+ * True when a `hello` reply comes from a replica set member or a mongos router, the only servers
+ * that run transactions. A standalone mongod (a laptop install, the stack's `mongo` container)
+ * refuses them with "Transaction numbers are only allowed on a replica set member or mongos".
+ */
+export function helloSupportsTransactions(hello: { setName?: unknown; msg?: unknown }): boolean {
+  return typeof hello.setName === "string" || hello.msg === "isdbgrid";
+}
+
+/** Whether the connected server runs transactions. False until a connection succeeds. */
+export function mongoSupportsTransactions(): boolean {
+  return mongoTransactions;
+}
 
 type ConnectionWaiter = {
   resolve: () => void;
@@ -142,6 +157,7 @@ async function closeMongoClient(): Promise<void> {
   mongoClient = null;
   mongoDb = null;
   mongoConnected = false;
+  mongoTransactions = false;
   await resetDerivedMongoState();
 }
 
@@ -165,14 +181,19 @@ async function attemptMongoConnect(): Promise<boolean> {
     await client.connect();
 
     const db = client.db(config.database ?? "wisestackai");
-    await db.command({ ping: 1 });
+    const hello = await db.command({ hello: 1 });
 
     mongoClient = client;
     mongoDb = db;
     mongoAttemptCount = 0;
+    mongoTransactions = helloSupportsTransactions(hello);
+    // Auth built before this point assumed no transactions; rebuild it for this server.
+    await resetDerivedMongoState();
     notifyMongoConnected();
 
-    console.log("[mongodb] Connected successfully");
+    console.log(
+      `[mongodb] Connected successfully (${mongoTransactions ? "transactions on" : "standalone server: transactions off"})`,
+    );
     return true;
   } catch (error) {
     mongoAttemptCount += 1;
