@@ -14,6 +14,7 @@ vi.mock("../../../lib/shared/email/send-email.js", async (importOriginal) => ({
 
 const { InviteService } = await import("../../../lib/modules/invites/invite.service.js");
 const { InviteAlreadyAcceptedError } = await import("../../../lib/modules/invites/invite.schema.js");
+const { OrganizationService } = await import("../../../lib/modules/organization/organization.service.js");
 const { NotificationService } = await import("../../../lib/modules/notification/notification.service.js");
 const { setMutedEventTypes } = await import("../../../lib/modules/notification/notification-preferences.js");
 
@@ -63,6 +64,43 @@ describe("invite delivery", () => {
     expect(delivered.delivery).toMatchObject({ status: "failed", reason: "The email service refused the message (403).", attempts: 1 });
     expect(sent[0]).toMatchObject({ to: "new@acme.test", label: "invite" });
     expect(sent[0].html).toContain("/invites/old-token");
+  });
+
+  it("words a colleague's invite with their name and the access, never the role slug", async () => {
+    await new InviteService(getTestDb(), orgId).deliverInvite((await invite()) as never);
+    expect(sent[0].subject).toBe("Ada Admin invited you to join Acme on WiseStack AI");
+    expect(sent[0].html).toContain("as a member.");
+    expect(sent[0].html).not.toContain("org_member");
+  });
+
+  it("words a superadmin's org_admin invite as a tenant invite, without naming the superadmin", async () => {
+    const db = getTestDb();
+    const roleId = new ObjectId();
+    await db.collection("roles").insertOne({ _id: roleId, name: "superadmin" });
+    await db.collection("memberships").insertOne({ userId: admin, roleId, organizationId: null });
+    const doc = await invite("owner@acme.test");
+    await db.collection("invites").updateOne({ _id: doc._id }, { $set: { role: "org_admin" } });
+    await new InviteService(db, orgId).deliverInvite({ ...doc, role: "org_admin" } as never);
+    expect(sent[0].subject).toBe("Your Acme workspace on WiseStack AI is ready");
+    expect(sent[0].html).toContain("named its administrator");
+    expect(sent[0].html).not.toContain("Ada Admin");
+    expect(sent[0].html).not.toContain("org_admin");
+  });
+
+  it("emails the owner invite when a superadmin creates a tenant for someone without an account", async () => {
+    const db = getTestDb();
+    const roleId = new ObjectId();
+    await db.collection("roles").insertOne({ _id: roleId, name: "superadmin" });
+    await db.collection("memberships").insertOne({ userId: admin, roleId, organizationId: null });
+    const org = await new OrganizationService(db).createOrganization(
+      { name: "Globex", slug: "globex", plan: "growth", ownerEmail: "owner@globex.test" },
+      ctx,
+    );
+    const stored = await db.collection("invites").findOne({ organizationId: org._id, email: "owner@globex.test" });
+    expect(stored?.delivery).toMatchObject({ status: "sent", attempts: 1 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: "owner@globex.test", subject: "Your Globex workspace on WiseStack AI is ready" });
+    expect(sent[0].html).toContain(`/invites/${stored?.token}`);
   });
 
   it("resends with a new link and a fresh expiry, and logs it", async () => {

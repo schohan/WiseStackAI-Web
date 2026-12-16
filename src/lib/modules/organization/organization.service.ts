@@ -3,6 +3,7 @@ import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { InviteRepository } from "../invites/invite.repository";
+import { InviteService } from "../invites/invite.service";
 import {
   DEFAULT_FEATURE_FLAGS,
   type CreateOrganizationInput,
@@ -265,12 +266,13 @@ export class OrganizationService {
     email: string,
     invitedBy: ObjectId,
   ): Promise<void> {
-    const inviteRepo = new InviteRepository(this.db, orgId);
-    await inviteRepo.create({
+    const invite = await new InviteRepository(this.db, orgId).create({
       email,
       role: "org_admin",
       invitedBy,
     });
+    // Emails the link and records the outcome; a failed send leaves the invite to resend from Members.
+    await new InviteService(this.db, orgId).deliverInvite(invite);
   }
 }
 

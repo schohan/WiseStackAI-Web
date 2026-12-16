@@ -8,6 +8,7 @@ import { InviteRepository } from "./invite.repository";
 import { effectiveLimitsForOrg, limitReached } from "../../features/billing/workflows/accounts/effective-limits";
 import { authPublicBaseURL, auth } from "../../config";
 import { sendInvitationEmail } from "../../shared/email/invitation-email";
+import { isSuperadminUser } from "../organization/org-suspension";
 import {
   ORG_SCOPED_ROLES,
   TEAM_SCOPED_ROLES,
@@ -169,16 +170,21 @@ export class InviteService {
   /** Emails the invite link and records whether it went out, so the members page can show it. */
   async deliverInvite(invite: InviteDocument): Promise<InviteDocument> {
     const baseUrl = (authPublicBaseURL ?? auth.baseURL).replace(/\/$/, "");
-    const [org, inviter] = await Promise.all([
+    const [org, inviter, team, fromPlatform] = await Promise.all([
       this.db.collection("organizations").findOne({ _id: this.orgId }, { projection: { name: 1 } }),
       this.db.collection(AUTH_COLLECTIONS.users).findOne({ _id: invite.invitedBy }, { projection: { name: 1 } }),
+      invite.teamId ? this.db.collection("teams").findOne({ _id: invite.teamId }, { projection: { name: 1 } }) : null,
+      // A superadmin's invite comes from the platform, not a colleague: it doesn't name them.
+      isSuperadminUser(this.db, invite.invitedBy),
     ]);
     const outcome = await sendInvitationEmail({
       to: invite.email,
       organizationName: (org?.name as string) ?? "your organization",
+      kind: fromPlatform && invite.role === "org_admin" ? "owner" : "member",
       role: invite.role,
       inviteUrl: `${baseUrl}/invites/${invite.token}`,
-      inviterName: (inviter?.name as string | undefined) ?? undefined,
+      inviterName: fromPlatform ? undefined : (inviter?.name as string | undefined) || undefined,
+      teamName: (team?.name as string | undefined) || undefined,
       expiresAt: invite.expiresAt,
     });
     const updated = await this.repo.recordDelivery(invite._id, {

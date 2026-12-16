@@ -11,7 +11,7 @@ An org is created in one of two ways. Self-serve: a signed-in user with no org g
 3. Step 1 posts to `src/pages/api/orgs/index.ts`, which calls `OrganizationService.createOrganization` in `src/lib/modules/organization/organization.service.ts`:
    - rejects a duplicate slug (`SlugConflictError`)
    - creates the org, then `createBillingAccount` (plan allowance in the ledger), then `createDefaultTeam`
-   - if the owner's email has an account: the owner gets org admin and team admin memberships; otherwise an owner invite is sent instead
+   - if the owner's email has an account: the owner gets org admin and team admin memberships; otherwise an owner invite is created and emailed (`InviteService.deliverInvite`; the outcome is stored as `delivery` on the invite)
    - writes the `org.create` audit entry.
 4. Step 2: `src/components/settings/AiDefaultsForm.svelte` → `src/pages/api/orgs/[orgId]/ai-defaults.ts` → `src/lib/modules/ai-defaults/ai-defaults.ts`. "Use these defaults" saves the 200-credit cap per generation. Picking a model saves an org choice.
 5. Step 3: invites; see [user invite and onboarding](04-user-invite-and-onboarding.md).
@@ -51,6 +51,7 @@ Free credits: `FREE_SEED_CREDITS` in `src/lib/features/billing/workflows/account
 | --- | --- | --- |
 | "Organization slug already exists" | Another org has the same name | Use another name |
 | The owner can't see the org (provisioned path) | The owner had no account, so an invite was sent | They accept the invite (see 04) |
+| The owner got no invite email (provisioned path) | Email is off in this environment, or the send failed: see `delivery` on the invite | Resend it from the org's Members page, or share the link by hand (see 04) |
 | Onboarding sends the user to `/app` | They already have an org, or are a superadmin | Expected |
 | The AI defaults step can't choose models | No provider connection | See [platform setup](02-platform-setup.md) |
 

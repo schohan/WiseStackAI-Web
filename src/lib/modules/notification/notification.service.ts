@@ -2,7 +2,8 @@ import { type Db, ObjectId } from "mongodb";
 import { WebhookService } from "../webhook/webhook.service";
 import type { WebhookEventType } from "../webhook/webhook.schema";
 import { EMAIL_EVENT_TYPES, unmutedRecipients } from "./notification-preferences";
-import { escapeHtml, sendEmail } from "../../shared/email/send-email";
+import { sendEmail } from "../../shared/email/send-email";
+import { renderEmail } from "../../shared/email/layout";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { authPublicBaseURL, auth } from "../../config";
 
@@ -87,12 +88,23 @@ export class NotificationService {
 			.toArray();
 		const base = (authPublicBaseURL ?? auth.baseURL).replace(/\/$/, "");
 		const link = input.href.startsWith("http") ? input.href : `${base}${input.href}`;
-		const html = `<p>${escapeHtml(input.message)}</p><p><a href="${escapeHtml(link)}">Open in WiseStack AI</a></p>`;
 		await Promise.allSettled(
 			users
 				.filter((user) => typeof user.email === "string" && user.email.includes("@"))
 				.map((user) =>
-					sendEmail({ to: user.email!, subject: input.title, html, label: "notification", consoleDetails: { link } }),
+					sendEmail({
+						to: user.email!,
+						subject: input.title,
+						...renderEmail({
+							preheader: input.message,
+							heading: input.title,
+							paragraphs: [input.message],
+							action: { label: "View in WiseStack AI", url: link },
+							footer: `This notification was sent to ${user.email}. To choose which updates you receive by email, go to Settings in WiseStack AI.`,
+						}),
+						label: "notification",
+						consoleDetails: { link },
+					}),
 				),
 		);
 	}

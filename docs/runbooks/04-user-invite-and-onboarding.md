@@ -11,6 +11,7 @@ An org admin invites people by email with a role. The invitee opens the link, si
    - The seat limit is checked first. A seat is a person: active members plus pending, unexpired invites.
    - The invite gets a random token and expires in 7 days (`INVITE_EXPIRY_MS` in `src/lib/modules/invites/invite.repository.ts`).
    - The email goes out through `src/lib/shared/email/invitation-email.ts`; the outcome is stored as `delivery` on the invite.
+   - Wording: an `org_admin` invite from a superadmin reads as a tenant invite ("Your workspace is ready") and names no sender; any other invite names the inviter, the team if any, and the access in plain words, never the role slug. Every email uses the shared layout in `src/lib/shared/email/layout.ts`.
 3. The invitee opens `src/pages/invites/[token].astro`.
 4. New account: sign-up is allowed only with the invite token (`enforcePendingInviteOnSignup` in `src/lib/modules/invites/signup-guard.ts`). Anyone else signing up with that email is blocked while the invite is pending.
 5. `InviteService.acceptInvite` checks expiry and that the signed-in user's email matches the invite, then creates the membership with the invited role.

@@ -14,6 +14,8 @@ export interface OutgoingEmail {
   to: string;
   subject: string;
   html: string;
+  /** Plain-text part, for clients that don't show HTML. */
+  text?: string;
   /** Short label for logs, e.g. "invite". */
   label: string;
   /** Printed only in console mode (local development), e.g. the link the email carries. */
@@ -37,7 +39,7 @@ export async function sendEmail(message: OutgoingEmail, fetchImpl: Fetch = fetch
     const res = await fetchImpl(`${emailConfig.apiUrl}/emails`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-      body: JSON.stringify({ from: emailConfig.from, to: [message.to], subject: message.subject, html: message.html }),
+      body: JSON.stringify({ from: emailConfig.from, to: [message.to], subject: message.subject, html: message.html, ...(message.text ? { text: message.text } : {}) }),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     if (!res.ok) {
