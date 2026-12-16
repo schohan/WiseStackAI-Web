@@ -48,7 +48,8 @@ Look
   logs <env> [web|worker|scheduler|gateway] [--since 10m]
                                   Logs (JSON on stdout) of one role, or all; follows on a terminal.
   shell <env> [mongo]             A shell in a web container, or mongosh on the env's database.
-  smoke <env>                     One mock Quick Compare through gateway, web and worker
+  smoke <env>                     One mock Quick Compare through gateway, web and worker, and one
+                                  invite sign-up (removed after)
                                   (INFERENCE_MODE=mock stacks only; adds test data).
 
 Change
@@ -391,7 +392,7 @@ cmd_shell() {
 
 cmd_smoke() {
   load_env "$1"
-  say "Smoke test on $ENVIRONMENT: sign in, start a mock Quick Compare, wait for the worker"
+  say "Smoke test on $ENVIRONMENT: sign in, a mock Quick Compare through the worker, an invite sign-up"
   # Runs in a web container: it has the app's settings and packages and reaches the gateway.
   SUPERADMIN_EMAIL="$(env_value bootstrap.env SUPERADMIN_EMAIL)" SUPERADMIN_PASSWORD="$(env_value bootstrap.env SUPERADMIN_PASSWORD)" \
     compose exec -T -w /app -e SUPERADMIN_EMAIL -e SUPERADMIN_PASSWORD web \

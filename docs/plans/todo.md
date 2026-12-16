@@ -1,6 +1,6 @@
 # MongoDB as a single-node replica set everywhere (2026-12-16)
 
-Status: steps 1-6 and 8 done 2026-12-16 (committed); step 7 (signup regression tests) next.
+Status: done 2026-12-16, in two commits (the switch, then step 7's signup regression tests).
 Verified: full suite 1609/1609 on one shared in-memory replica set (about 37 s, against 26 s on standalone
 servers; four sets were no faster). The laptop's Homebrew mongod was converted in place (data kept, config
 backed up as mongod.conf.bak-20261216). `pnpm db:migrate` refuses a standalone server; `deploy/ops check`
@@ -75,10 +75,10 @@ Commit 86f12eab made transactions follow the server; this removes the standalone
 - [x] Docker stack smoke job: nothing to change (it uses compose, step 1).
 
 ### 7. Signup regression tests (the reason for this work)
-- [ ] Vitest: one test of the whole invite workflow. Create an invite, sign up with `x-invite-token`,
+- [x] Vitest: one test of the whole invite workflow. Create an invite, sign up with `x-invite-token`,
       accept, then check the user, account, membership and accepted invite. Negative cases: no token for a
       pending invite's email → refused; expired invite → refused.
-- [ ] `deploy/ops smoke`: add an invite signup through the gateway. CI's stack job then exercises the real
+- [x] `deploy/ops smoke`: add an invite signup through the gateway. CI's stack job then exercises the real
       image and the real replica set on every push.
 
 ### 8. Docs (same commit as the code)
@@ -90,11 +90,11 @@ Commit 86f12eab made transactions follow the server; this removes the standalone
 
 ### 9. Verify
 - [x] `pnpm test:run` green, and the time compared with today's.
-- [ ] Laptop `mongod` converted; `test` and `staging` stacks (host) and `dev` (container) brought up with
-      `deploy/ops up`. Existing data is still there; invite signup works on each.
+- [x] Laptop `mongod` converted (data kept); `test` stack up, invite signup works. `dev` and `staging` stop
+      at older settings checks (see Status); the compose `mongo` service was checked on its own.
 - [x] A standalone server is refused: a temporary standalone `mongod` on another port fails `migrate`
       with the runbook message.
-- [ ] `deploy/ops smoke dev` passes with the new signup step.
+- [x] `deploy/ops smoke test` passes with the new signup step and leaves no invitee behind.
 
 ## Decisions (defaults chosen; say if you want otherwise)
 - Replica set name `rs0`; MongoDB stays on 7.0.

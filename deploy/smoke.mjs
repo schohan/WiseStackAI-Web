@@ -1,8 +1,10 @@
-// Stack smoke test: one mock Quick Compare through the gateway, a web replica and a worker.
+// Stack smoke test through the gateway, a web replica and a worker, on the stack's real database.
 // Runs inside a web container (deploy/ops smoke local), which has the app's settings and packages:
 //   1. sign in as the superadmin (bootstrap.env) through the gateway
 //   2. give the superadmin's org one test model, credits and a project (written to MongoDB)
 //   3. start a Quick Compare over HTTP, then wait for the worker to complete it
+//   4. invite a new address, sign it up through the invite and accept it: sign-up writes in a
+//      transaction, so this fails on a database that can't run them. The invitee is removed after.
 // Exit 0 on success. Only for stacks with INFERENCE_MODE=mock: it adds test data.
 import { MongoClient, ObjectId } from "mongodb";
 
@@ -21,14 +23,16 @@ const password = process.env.SUPERADMIN_PASSWORD;
 if (!email || !password) fail("SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD are needed.");
 
 const cookies = new Map();
-const cookieHeader = () => [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
-async function api(method, path, body) {
+const cookieHeader = (jar) => [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+// `jar` is whose session the request runs in: the superadmin's by default.
+async function api(method, path, body, { jar = cookies, headers = {} } = {}) {
   const response = await fetch(`${BASE}${path}`, {
     method,
     headers: {
       "content-type": "application/json",
       origin: ORIGIN,
-      ...(cookies.size ? { cookie: cookieHeader() } : {}),
+      ...(jar.size ? { cookie: cookieHeader(jar) } : {}),
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
@@ -37,7 +41,7 @@ async function api(method, path, body) {
   for (const line of setCookies) {
     const [pair] = line.split(";");
     const at = pair.indexOf("=");
-    cookies.set(pair.slice(0, at), pair.slice(at + 1));
+    jar.set(pair.slice(0, at), pair.slice(at + 1));
   }
   const text = await response.text();
   let json;
@@ -139,6 +143,44 @@ try {
 
   const job = await db.collection("jobQueue").findOne({ type: "quick_compare", "payload.trialId": String(matchId) });
   step(`Quick Compare ${matchId} completed by worker ${job?.leaseOwner ?? "(lease cleared)"} (job ${job?.status ?? "?"})`);
+
+  const inviteeEmail = `smoke-${Date.now()}@smoke.test`;
+  step(`invite ${inviteeEmail}, sign up through the invite, accept`);
+  let inviteError;
+  try {
+    const invited = await api("POST", `/api/orgs/${orgId}/invites`, { email: inviteeEmail, role: "org_member" });
+    if (invited.status !== 201) throw new Error(`invite returned ${invited.status}: ${JSON.stringify(invited.json)}`);
+    // The token reaches people by email; read it from the database instead.
+    const invite = await db.collection("invites").findOne({ email: inviteeEmail, acceptedAt: null });
+    if (!invite?.token) throw new Error("the invite was not stored");
+
+    const invitee = new Map();
+    const signedUp = await api(
+      "POST",
+      "/api/auth/sign-up/email",
+      { email: inviteeEmail, password: `Smoke-${new ObjectId()}`, name: "Smoke Invitee" },
+      { jar: invitee, headers: { "x-invite-token": invite.token } },
+    );
+    if (signedUp.status !== 200 || invitee.size === 0) throw new Error(`sign-up returned ${signedUp.status}: ${JSON.stringify(signedUp.json)}`);
+
+    const accepted = await api("POST", `/api/invites/${invite.token}`, undefined, { jar: invitee });
+    if (accepted.status !== 200) throw new Error(`accept returned ${accepted.status}: ${JSON.stringify(accepted.json)}`);
+    const userId = new ObjectId(String(signedUp.json?.user?.id));
+    const member = await db.collection("memberships").findOne({ userId, organizationId: orgId, status: "active" });
+    if (!member) throw new Error("the invitee has no active membership");
+    step("invitee signed up and joined");
+  } catch (error) {
+    inviteError = error;
+  } finally {
+    // Leave no member behind: repeated runs would otherwise use up the org's seats.
+    const user = await db.collection("users").findOne({ email: inviteeEmail });
+    if (user) {
+      for (const name of ["memberships", "sessions", "accounts"]) await db.collection(name).deleteMany({ userId: user._id });
+      await db.collection("users").deleteOne({ _id: user._id });
+    }
+    await db.collection("invites").deleteMany({ email: inviteeEmail });
+  }
+  if (inviteError) fail(inviteError.message);
   step("PASS");
 } finally {
   await client.close();

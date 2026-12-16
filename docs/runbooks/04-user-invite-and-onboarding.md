@@ -31,7 +31,8 @@ Email transport settings (see `src/lib/shared/email/`). Email verification on si
 
 ## Test it
 
-- Unit: `npx vitest run src/test/modules/invites`.
+- Unit: `npx vitest run src/test/modules/invites`. `invite-signup-workflow.test.ts` runs the whole path (invite, sign-up through the link, accept, membership) through the app's own auth setup on a replica set.
+- Stack: `deploy/ops smoke <env>` (mock stacks) signs a new address up through an invite via the gateway and removes it after; CI runs it on every push.
 - E2E: `pnpm test:e2e org-admin.spec.ts`.
 - Manual: invite `you+test@example.test` from Members, copy the link from `db.invites.findOne({email: "you+test@example.test"}).token` as `/invites/<token>`, sign up in a private window, and check that Members lists the new person.
 

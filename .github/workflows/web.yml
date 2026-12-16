@@ -124,7 +124,7 @@ jobs:
         run: |
           deploy/ops up dev
           deploy/ops scale dev web=2 worker=2
-      - name: Mock Quick Compare through gateway, web and worker
+      - name: Mock Quick Compare through gateway, web and worker; invite sign-up
         run: deploy/ops smoke dev
       - name: One maintenance pass
         run: deploy/ops maintenance dev
