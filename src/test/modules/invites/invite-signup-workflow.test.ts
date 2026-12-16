@@ -78,7 +78,7 @@ beforeEach(async () => {
 
 describe("invite → sign up → accept → member", () => {
   it("turns an invite into an account and an active membership", async () => {
-    const invite = await new InviteService(db, ORG_ID).createInvite({ email: "New.Person@Example.com", role: "org_member" }, adminCtx());
+    const invite = await new InviteService(db, ORG_ID).createInvite({ email: "New.Person@Example.com", role: "org_member", invitedBy: ADMIN_ID }, adminCtx());
 
     const signedUp = await signUp("new.person@example.com", invite.token);
     const userId = new ObjectId(signedUp.user.id);
@@ -95,7 +95,7 @@ describe("invite → sign up → accept → member", () => {
   });
 
   it("refuses to sign up a pending invite's address without the invite's token", async () => {
-    await new InviteService(db, ORG_ID).createInvite({ email: "guarded@example.com", role: "org_member" }, adminCtx());
+    await new InviteService(db, ORG_ID).createInvite({ email: "guarded@example.com", role: "org_member", invitedBy: ADMIN_ID }, adminCtx());
 
     await expect(signUp("guarded@example.com")).rejects.toThrow(PENDING_INVITE_SIGNUP_MESSAGE);
     await expect(signUp("guarded@example.com", "not-the-token")).rejects.toThrow(PENDING_INVITE_SIGNUP_MESSAGE);
@@ -103,7 +103,7 @@ describe("invite → sign up → accept → member", () => {
   });
 
   it("refuses an expired invite and adds no membership", async () => {
-    const invite = await new InviteService(db, ORG_ID).createInvite({ email: "late@example.com", role: "org_member" }, adminCtx());
+    const invite = await new InviteService(db, ORG_ID).createInvite({ email: "late@example.com", role: "org_member", invitedBy: ADMIN_ID }, adminCtx());
     await db.collection(INVITES_COLLECTION).updateOne({ _id: invite._id }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
 
     // An expired invite no longer guards its address, so the account can be made; joining can't.

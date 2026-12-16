@@ -24,6 +24,16 @@ export const isDevelopmentEnv = (raw: string | undefined | null): boolean => nor
 export const isStagingEnv = (raw: string | undefined | null): boolean => normalizeNodeEnv(raw) === "staging";
 export const isTestEnv = (raw: string | undefined | null): boolean => normalizeNodeEnv(raw) === "test";
 
+/**
+ * Whether LLM_OVERRIDE_URL (one local model server for every call) may be used: always outside a
+ * production build (pnpm dev), and in a built image only when ENVIRONMENT is dev or test. Staging,
+ * production and a container that names no environment call real providers.
+ */
+export function llmOverrideAllowed(nodeEnv: string | undefined | null, environment: string | undefined | null): boolean {
+  if (!isProductionEnv(nodeEnv)) return true;
+  return isDevelopmentEnv(environment) || isTestEnv(environment);
+}
+
 /** Deployed environments that need Atlas / seed guards (staging and production). */
 export const isDeployEnv = (raw: string | undefined | null): boolean => {
   const name = normalizeNodeEnv(raw);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  llmOverrideAllowed,
   isDeployEnv,
   isDevelopmentEnv,
   isProductionEnv,
@@ -32,5 +33,19 @@ describe("node-env", () => {
     expect(isDeployEnv("prod")).toBe(true);
     expect(isDeployEnv("dev")).toBe(false);
     expect(isDeployEnv("test")).toBe(false);
+  });
+});
+
+describe("llmOverrideAllowed", () => {
+  it("allows any non-production build, and dev or test images", () => {
+    expect(llmOverrideAllowed("development", undefined)).toBe(true);
+    expect(llmOverrideAllowed("production", "dev")).toBe(true);
+    expect(llmOverrideAllowed("production", "test")).toBe(true);
+  });
+
+  it("refuses staging, production and an image that names no environment", () => {
+    expect(llmOverrideAllowed("production", "staging")).toBe(false);
+    expect(llmOverrideAllowed("production", "production")).toBe(false);
+    expect(llmOverrideAllowed("production", undefined)).toBe(false);
   });
 });

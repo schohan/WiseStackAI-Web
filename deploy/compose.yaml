@@ -52,6 +52,7 @@ services:
     environment:
       ROLE: web
       BETTER_AUTH_URL: ${PUBLIC_URL:?set PUBLIC_URL}
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
     deploy:
       replicas: ${WEB_REPLICAS:-1}
     healthcheck:
@@ -69,6 +70,7 @@ services:
     environment:
       ROLE: worker
       BETTER_AUTH_URL: ${PUBLIC_URL}
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
     deploy:
       replicas: ${WORKER_REPLICAS:-1}
     # No port: healthy while its process runs. On SIGTERM it finishes or hands back its jobs
@@ -83,6 +85,7 @@ services:
     environment:
       ROLE: worker
       BETTER_AUTH_URL: ${PUBLIC_URL}
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
     stop_grace_period: 5s
 
   migrate:
@@ -107,6 +110,7 @@ services:
     environment:
       ROLE: worker
       BETTER_AUTH_URL: ${PUBLIC_URL}
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
 
   # DB_MODE=container: reachable only on this stack's network as mongo:27017; no published
   # ports, so it runs without auth. A one-node replica set (rs0), as the app requires: the

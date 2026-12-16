@@ -6,7 +6,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 
 ## Code path
 
-1. `scripts/initdb <env>` (or `deploy/ops db init <env>`) loads the environment's settings: its settings folder (`deploy/.local/<env>/` or `~/wisestack/<env>/config/`) unless that database is inside Docker, else the root file (`dev` → `.env`, `test` → `.env.e2e`, `staging` → `.env.staging`, `production` → `.env.production`). It sets `ENVIRONMENT`, then runs migrations and seeds. Both are idempotent and record what already ran; for staging and production, `src/lib/db/database-target.ts` first checks the database is `wisestack_<env>`.
+1. `pnpm initdb <env>` loads the settings `pnpm dev` uses: the root file (`dev` → `.env`, `test` → `.env.e2e`, `staging` → `.env.staging`, `production` → `.env.production`), or the env's settings folder when there is none. `deploy/ops db init <env>` (and `up`) loads the Docker stack's settings folder (`deploy/.local/<env>/` or `~/wisestack/<env>/config/`). So `pnpm dev` and the stack each get their own database and superadmin. It sets `ENVIRONMENT`, then runs migrations and seeds. Both are idempotent and record what already ran; for staging and production, `src/lib/db/database-target.ts` first checks the database is `wisestack_<env>`.
 2. `src/lib/db/run-migrations.ts` applies `src/lib/db/migrations/` (schema and indexes).
 3. `src/lib/db/run-seeds.ts` applies `src/lib/db/seeds/` in order: roles and permissions (`001-rbac.ts`), the superadmin (`002-superadmin.ts`), system config, billing tiers, scenarios, provider presets and feature flags.
 4. Start the web app and a worker (see Settings). One codebase runs both: `ROLE=web`, `ROLE=worker` or `ROLE=all` (`src/runtime/main.ts`).
@@ -53,7 +53,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 | --- | --- | --- |
 | Runs stay "queued" | No worker is running | `pnpm dev:full`, or `pnpm dev:worker` next to `pnpm dev` |
 | Every answer is sample text | `INFERENCE_MODE` is `mock` | `pnpm dev:full:live`, or set `INFERENCE_MODE=live` |
-| Can't sign in as superadmin | The seed ran without `SUPERADMIN_*` set | Set them and run `pnpm initdb` again |
+| Can't sign in as superadmin | The seed ran without `SUPERADMIN_*` set, or into another database than the one you sign in to: `pnpm initdb` sets up `.env`'s, `deploy/ops db init` the stack's | Sign in with the login of the database the app uses (`.env` for `pnpm dev`, `deploy/.local/<env>/bootstrap.env` for a stack), or set it and rerun the matching command |
 | Drafting says "No model is available…" | No provider connection yet | Do [platform setup](02-platform-setup.md) |
 
 ## Undo

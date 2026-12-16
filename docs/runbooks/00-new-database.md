@@ -24,8 +24,8 @@ Rules for every environment:
 
 | `DB_MODE` | MongoDB runs | Setup | Good for |
 | --- | --- | --- | --- |
-| `container` (laptop default) | In the environment's Docker stack, data in the `wisestack-<env>_mongo-data` volume | None: `deploy/ops up` starts it | Any env on a laptop; a LAN server |
-| `host` | Outside Docker: on this machine, or on another server you run | [Section 2](#2-mongodb-outside-docker) | `pnpm dev`; a laptop copy of staging or production with a database you can open with your own tools; a server with its own `mongod` |
+| `host` (laptop default) | Outside Docker: on this machine, or on another server you run | [Section 2](#2-mongodb-outside-docker) | Every env on a laptop, and `pnpm dev`: one `mongod`, a database per env; a server with its own `mongod` |
+| `container` | In the environment's Docker stack, data in the `wisestack-<env>_mongo-data` volume | None: `deploy/ops up` starts it | A LAN server with no `mongod` of its own. On a laptop it starts one MongoDB per running env, so the laptop uses `host` instead. |
 | `atlas` (server default) | MongoDB Atlas | [Section 3](#3-mongodb-atlas) | Staging and production |
 
 With `DB_MODE=atlas`, staging and production also require an Atlas URL (`mongodb+srv://…mongodb.net`). `host` checks only the database name.
@@ -130,7 +130,7 @@ The database itself is created on the first write.
 
 ## 4. Write the settings
 
-- **Laptop, with deploy/ops:** `deploy/ops init <env> --db host` (or `--db atlas`, or `--db container`). It writes `deploy/.local/<env>/` with fresh secrets and a superadmin login. Put your URL in `DATABASE_URL` in that folder's `control.env`. `deploy/ops up` runs `init` with the default, `--db container`; to change the mode later, edit `DB_MODE` in `deploy.env` **and** `DATABASE_URL` in `control.env` together (`mongo:27017` for `container`, `host.docker.internal:27017` for `host`). `deploy/ops db init` stops with a clear message when they disagree.
+- **Laptop, with deploy/ops:** `deploy/ops init <env> --db host` (or `--db atlas`, or `--db container`). It writes `deploy/.local/<env>/` with fresh secrets and a superadmin login. Put your URL in `DATABASE_URL` in that folder's `control.env`. `deploy/ops up` runs `init` with the default, `--db host`: every env on the laptop uses its one `mongod`, each in its own `wisestack_<env>` database. To change the mode later, edit `DB_MODE` in `deploy.env` **and** `DATABASE_URL` in `control.env` together (`mongo:27017` for `container`, `host.docker.internal:27017` for `host`, both with `?directConnection=true`). `deploy/ops db init` stops with a clear message when they disagree.
 - **Laptop, `pnpm dev` only:** put `DATABASE_URL` and the settings from [laptop setup](../../SETUP.md) in the root `.env` (dev) or `.env.e2e` (test).
 - **Server:** copy the templates in `deploy/vps/env/` into `~/wisestack/<env>/config/` as the [VPS playbook](../../deploy/vps/README.md#5-write-the-environment-config) describes, and set `DB_MODE` and `DATABASE_URL`.
 
@@ -143,11 +143,11 @@ deploy/ops db init <env>
 ```
 
 - With `DB_MODE=container` it runs the image's `migrate` command in the stack, building the image first if needed.
-- Otherwise it runs `scripts/initdb <env>` on this machine with Node, without Docker. `pnpm initdb <env>` does the same; both need `pnpm install` first.
+- Otherwise it runs `scripts/initdb <env>` on this machine with Node, without Docker, on the stack's settings. `pnpm initdb <env>` is the same script for `pnpm dev`'s settings; both need `pnpm install` first.
 
 Either way, it checks the target (the database name, and Atlas when `DB_MODE=atlas`), applies the migrations (collections and indexes), then the seeds: roles and permissions, the superadmin and its organization, system configuration, billing tiers and benchmark scenarios. Applied steps are recorded in `_migrations` and `_seeds`, so a rerun applies only what is new. `deploy/ops up` and `deploy/ops release` run the same step themselves.
 
-`scripts/initdb` reads the first of: the environment's settings folder (unless its database is inside Docker), then the root file (`.env`, `.env.e2e`, `.env.staging` or `.env.production`).
+`scripts/initdb` reads the caller's settings: from `deploy/ops`, the environment's settings folder; as `pnpm initdb`, the root file `pnpm dev` reads (`.env`, `.env.e2e`, `.env.staging` or `.env.production`), or the folder when there is no root file.
 
 ## Test it
 

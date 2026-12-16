@@ -20,8 +20,9 @@ Usage: deploy/ops <command> <env> [args]
 On a laptop (any env, side by side; settings in deploy/.local/<env>/)
   init <env> [--db container|host|atlas] [--live]
                                   Write the env's settings with fresh secrets. --db picks where
-                                  MongoDB runs (default container: inside the stack); --live calls
-                                  real providers (default mock).
+                                  MongoDB runs (default host: this laptop's mongod, one server for
+                                  every env, each in its own database); --live calls real providers
+                                  (default mock).
   up <env> [--ref <git-ref>]      Build the image from this checkout (or from a commit), set up the
                                   database and run the stack. Runs init first if needed.
                                     dev         http://localhost:8080
@@ -159,7 +160,8 @@ cmd_init() {
   env="$(env_arg "$1")"; shift
   laptop_only "$env" init
   move_old_local_settings
-  local db=container inference=mock
+  # host: every env on this laptop shares one mongod (a database each), rather than a mongod per stack.
+  local db=host inference=mock
   while [ $# -gt 0 ]; do
     case "$1" in
       --db) db="${2:-}"; shift; [ $# -eq 0 ] || shift ;;
@@ -306,7 +308,8 @@ run_db_init() {
   if [ "$DB_MODE" = container ]; then
     compose --profile tools run --rm migrate
   else
-    "$REPO_DIR/scripts/initdb" "$ENVIRONMENT"
+    # The stack's settings folder, never pnpm dev's root .env.
+    INITDB_SETTINGS=folder "$REPO_DIR/scripts/initdb" "$ENVIRONMENT"
   fi
 }
 

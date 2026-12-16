@@ -35,7 +35,7 @@ Never run production in mock: customers would get sample answers presented as re
 
 Jobs already queued keep the mode they started with: a benchmark records mock or live when it is queued. `deploy/ops check <env>` fails on staging and production while they are in mock.
 
-**A local model instead of a provider** (development only): set `LLM_OVERRIDE_URL` to an OpenAI-compatible server (Ollama, vLLM, LM Studio). Every model call goes there, and live mode turns on. The app refuses this setting in a built image.
+**A local model instead of a provider** (`pnpm dev`, and the `dev` and `test` stacks): set `LLM_OVERRIDE_URL` to an OpenAI-compatible server (Ollama, vLLM, LM Studio): for Ollama, its `/v1` path, not `/api`. Every model call goes there. Unset `INFERENCE_MODE` then defaults to live; the laptop `dev` and `test` settings keep `INFERENCE_MODE=mock` with the URL in place, so switching to real calls is one line (`live`) and `deploy/ops up <env>`. A built image refuses it unless `ENVIRONMENT` is `dev` or `test`, so staging and production always call real providers. A container must reach the server: check with `docker run --rm curlimages/curl -s <url>/models`.
 
 ## Switch payments
 

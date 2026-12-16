@@ -60,6 +60,17 @@ describe("checkEnv", () => {
     expect(result.problems).toHaveLength(3);
   });
 
+  it("allows LLM_OVERRIDE_URL in the dev and test stacks only", () => {
+    const override = { ...base, LLM_OVERRIDE_URL: "http://100.64.0.1:11434/v1" };
+    expect(checkEnv({ ...override, ENVIRONMENT: "dev" }, "worker").problems).toEqual([]);
+    expect(checkEnv({ ...override, ENVIRONMENT: "test" }, "web").problems).toEqual([]);
+    for (const environment of ["staging", "production", undefined]) {
+      expect(checkEnv({ ...override, ENVIRONMENT: environment }, "worker").problems).toEqual([
+        "LLM_OVERRIDE_URL is for development and the dev and test environments only; unset it.",
+      ]);
+    }
+  });
+
   it("needs the superadmin login to migrate a deployed environment", () => {
     expect(checkEnv({ ...base, ENVIRONMENT: "staging" }, "migrate").missing).toEqual([
       "SUPERADMIN_EMAIL",

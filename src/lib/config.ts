@@ -6,7 +6,7 @@
  * Supports both process.env (Node, Astro SSR, CLI scripts) and import.meta.env (Vite/Astro client).
  */
 
-import { isProductionEnv } from "./shared/node-env";
+import { isProductionEnv, llmOverrideAllowed } from "./shared/node-env";
 
 function getEnv(key: string): string | undefined {
   if (typeof process !== "undefined" && process.env?.[key] !== undefined) {
@@ -234,12 +234,14 @@ export const inference = {
   },
   /**
    * LLM_OVERRIDE_URL sends every model call to one OpenAI-compatible server (Ollama, vLLM,
-   * LM Studio) instead of each model's provider. Development only: refused in production.
+   * LM Studio) instead of each model's provider. For pnpm dev and the dev and test stacks only.
    */
   get overrideUrl(): string | undefined {
     const url = getEnv("LLM_OVERRIDE_URL")?.trim();
     if (!url) return undefined;
-    if (isProduction) throw new Error("LLM_OVERRIDE_URL is for development and must not be set in production");
+    if (!llmOverrideAllowed(getEnv("MODE") ?? getEnv("NODE_ENV"), getEnv("ENVIRONMENT"))) {
+      throw new Error("LLM_OVERRIDE_URL is for development and the dev and test environments; unset it");
+    }
     return url;
   },
   /** Timeout for calls to LLM_OVERRIDE_URL. Local models are slow; default 600000. */

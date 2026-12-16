@@ -41,7 +41,7 @@ One script for the developer and the sysadmin. Every command takes an environmen
 
 | Command | Does |
 | --- | --- |
-| `ops init <env> [--db container\|host\|atlas] [--live]` | Laptop: write the environment's settings to `deploy/.local/<env>/` with fresh secrets and a superadmin login. `--db` picks where MongoDB runs (default: inside the stack); `--live` calls real providers (default: mock). |
+| `ops init <env> [--db container\|host\|atlas] [--live]` | Laptop: write the environment's settings to `deploy/.local/<env>/` with fresh secrets and a superadmin login. `--db` picks where MongoDB runs (default: this laptop's `mongod`, shared by every env, a database each); `--live` calls real providers (default: mock). |
 | `ops up <env> [--ref <git-ref>]` / `ops down <env> [--volumes]` | Laptop: build the image from the checkout (or a commit), set up the database and run the whole stack (gateway, web, worker, scheduler, MongoDB, SeaweedFS). dev is at http://localhost:8080, test at http://test.localhost:8081, staging at http://staging.localhost:8082, production at http://production.localhost:8083. `up` runs `init` first if needed. See [laptop setup](../SETUP.md#3-run-an-environment-as-a-server-does-deployops). |
 | `ops db init <env>` | Create or update the database: migrations, seeds, first superadmin. In a container when MongoDB is in the stack, otherwise on this machine with Node ([scripts/initdb](../scripts/initdb)). Setting up MongoDB itself, and `DB_MODE` with its matching `DATABASE_URL`: [create an environment's database](../docs/runbooks/00-new-database.md). |
 | `ops check <env>` | Read-only preflight: config files, host, ports, network, storage settings, database ([vps/check-env.sh](vps/check-env.sh)). On a laptop, the settings files only; `ops up` runs that first and stops on a failure. |
@@ -136,7 +136,7 @@ The image is the supported path, but the app is one Node program and runs withou
 - `WORKER_CONCURRENCY` is how many jobs one worker runs at once (default 4).
 - Quick Compare, Quick Prompt, golden synthesis, benchmarks and drift re-checks run in the worker. `INFERENCE_MODE` is `live` (call providers; the default in production) or `mock` (sample output, no calls; the default elsewhere). A built release always counts as production; set `INFERENCE_MODE=mock` to run one without calling providers. In mock mode benchmarks still run the real scoring, against a deterministic mock model.
 - Live calls use the org's provider connections, or `OPENROUTER_API_KEY` for OpenRouter models. `OPENROUTER_TIMEOUT_MS` (default 60000) bounds one call and `OPENROUTER_CHAT_URL` overrides the endpoint.
-- `LLM_OVERRIDE_URL` (development only, refused in production) sends every model call to one local OpenAI-compatible server and turns live mode on. `LLM_OVERRIDE_TIMEOUT_MS` defaults to 600000.
+- `LLM_OVERRIDE_URL` (`pnpm dev` and the `dev` and `test` environments only; refused when `ENVIRONMENT` is anything else) sends every model call to one local OpenAI-compatible server and turns live mode on. `LLM_OVERRIDE_TIMEOUT_MS` defaults to 600000.
 
 **Build and start.** Build with the public origin baked into the browser bundle (`PUBLIC_BETTER_AUTH_URL`, the same as `BETTER_AUTH_URL`), then keep only the runtime packages:
 

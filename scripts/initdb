@@ -8,13 +8,16 @@
 #   pnpm initdb <env>                production (prod)
 #   deploy/ops db init <env>    the same, and in a container when the database is inside the stack
 #
-# Settings, the first found:
-#   1. the environment's settings folder (deploy/vps/environment.sh): control.env and bootstrap.env
-#      in deploy/.local/<env>/ on a laptop or ~/wisestack/<env>/config/ on a server, unless its
-#      database is inside a Docker stack (DB_MODE=container). A DATABASE_URL that names
-#      host.docker.internal (how containers reach this machine) is used as 127.0.0.1.
-#   2. a file at the repository root, which `pnpm dev` also reads: dev → .env, test → .env.e2e,
-#      staging → .env.staging, production → .env.production.
+# Settings: the ones the caller runs the app with.
+#   pnpm initdb <env>       what `pnpm dev` uses: the file at the repository root (dev → .env,
+#                           test → .env.e2e, staging → .env.staging, production → .env.production);
+#                           without one, the environment's settings folder.
+#   deploy/ops db init/up   the stack's settings folder (deploy/vps/environment.sh): control.env and
+#                           bootstrap.env in deploy/.local/<env>/ on a laptop or ~/wisestack/<env>/config/
+#                           on a server (deploy/ops sets INITDB_SETTINGS=folder). A DATABASE_URL that
+#                           names host.docker.internal (how containers reach this machine) is used as
+#                           127.0.0.1.
+# So `pnpm dev` and the env's Docker stack can each have their own database and superadmin login.
 #
 # For staging and production the database must be wisestack_<env> (src/lib/db/database-target.ts),
 # on Atlas unless deploy.env (or the file) sets DB_MODE=host or container.
@@ -43,14 +46,25 @@ FOLDER_DB_MODE=""
 if [ -f "$CONFIG_DIR/control.env" ]; then
   FOLDER_DB_MODE="$(grep -E '^DB_MODE=' "$CONFIG_DIR/deploy.env" 2>/dev/null | tail -1 | cut -d= -f2- || true)"
 fi
-# A database inside a Docker stack is only reachable from that stack; the root file (pnpm dev's
-# settings) is then the one this machine can use.
-if [ "$FOLDER_DB_MODE" = container ] && [ ! -f "$ENV_FILE" ]; then
+if [ "${INITDB_SETTINGS:-}" = folder ]; then
+  [ -f "$CONFIG_DIR/control.env" ] || { echo "[initdb] No $CONFIG_DIR/control.env: run deploy/ops init $ENV_NAME." >&2; exit 1; }
+  USE_FOLDER=1
+elif [ -f "$ENV_FILE" ]; then
+  USE_FOLDER=0
+elif [ -f "$CONFIG_DIR/control.env" ]; then
+  USE_FOLDER=1
+else
+  echo "[initdb] No settings for $ENV_NAME: neither $ENV_FILE nor $CONFIG_DIR/control.env." >&2
+  echo "[initdb] For pnpm dev, create $ENV_FILE (SETUP.md); for the Docker stack, deploy/ops init $ENV_NAME. See docs/runbooks/00-new-database.md." >&2
+  exit 1
+fi
+# A database inside a Docker stack is only reachable from that stack.
+if [ "$USE_FOLDER" = 1 ] && [ "$FOLDER_DB_MODE" = container ]; then
   echo "[initdb] $ENV_NAME's database runs inside its Docker stack (DB_MODE=container): use deploy/ops db init $ENV_NAME." >&2
   exit 1
 fi
 
-if [ -f "$CONFIG_DIR/control.env" ] && [ "$FOLDER_DB_MODE" != container ]; then
+if [ "$USE_FOLDER" = 1 ]; then
   DB_MODE="$FOLDER_DB_MODE"
   echo "[initdb] Environment: $ENV_NAME (settings in $CONFIG_DIR)"
   read_env_file "$CONFIG_DIR/control.env"
@@ -68,12 +82,7 @@ if [ -f "$CONFIG_DIR/control.env" ] && [ "$FOLDER_DB_MODE" != container ]; then
   # The app's own .env loader (src/lib/load-env.ts) must add nothing to these settings.
   export DOTENV_CONFIG_PATH=/dev/null
 else
-  if [ ! -f "$ENV_FILE" ]; then
-    echo "[initdb] No settings for $ENV_NAME: neither $CONFIG_DIR/control.env nor $ENV_FILE." >&2
-    echo "[initdb] Create them with deploy/ops init $ENV_NAME --db host (or --db atlas); see docs/runbooks/00-new-database.md." >&2
-    exit 1
-  fi
-  echo "[initdb] Environment: $ENV_NAME (settings in $ENV_FILE)"
+  echo "[initdb] Environment: $ENV_NAME (settings in $ENV_FILE, as pnpm dev uses; the $ENV_NAME stack's own: deploy/ops db init $ENV_NAME)"
   set -a
   # shellcheck source=/dev/null
   . "./$ENV_FILE"

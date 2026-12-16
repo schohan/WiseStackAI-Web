@@ -3,7 +3,7 @@
  * a missing or wrong setting fails at once with the names, not later on the first request or job.
  * `main.mjs check-env` runs it alone.
  */
-import { isDeployEnv, isProductionEnv } from "../lib/shared/node-env";
+import { isDeployEnv, isProductionEnv, llmOverrideAllowed } from "../lib/shared/node-env";
 
 export type RuntimeCommand = "web" | "worker" | "all" | "migrate" | "maintenance";
 
@@ -41,8 +41,8 @@ export function checkEnv(env: NodeJS.ProcessEnv, command: RuntimeCommand): EnvCh
   if (inference && inference !== "live" && inference !== "mock") {
     problems.push(`INFERENCE_MODE must be live or mock (got "${env.INFERENCE_MODE}").`);
   }
-  if (production && has(env, "LLM_OVERRIDE_URL") && (serves || runsJobs)) {
-    problems.push("LLM_OVERRIDE_URL is for local development only; unset it.");
+  if (has(env, "LLM_OVERRIDE_URL") && (serves || runsJobs) && !llmOverrideAllowed(env.NODE_ENV, env.ENVIRONMENT)) {
+    problems.push("LLM_OVERRIDE_URL is for development and the dev and test environments only; unset it.");
   }
 
   const storage = (env.FILE_STORAGE_PROVIDER ?? "local").trim().toLowerCase();
