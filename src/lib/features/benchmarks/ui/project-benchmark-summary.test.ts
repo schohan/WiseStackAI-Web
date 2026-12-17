@@ -74,6 +74,18 @@ describe("toProjectBenchmarkViewModel", () => {
 		expect(view.attentionLabel).toBe("Review recommendation");
 	});
 
+	it("says a run's submitted model is awaiting approval, not waiting for review", () => {
+		const [latest, ...rest] = definition.runs!;
+		const view = toProjectBenchmarkViewModel("ws-1", {
+			...definition,
+			runs: [
+				{ ...latest!, status: "completed", recommendation: { modelId: "m1", tier: "performance", status: "proposed", proposedAt: "2026-12-17T10:00:00Z", proposedBy: "u1" } },
+				...rest,
+			],
+		});
+		expect(view.attentionLabel).toBe("Awaiting approval");
+	});
+
 	it("keeps an unfinished draft on setup", () => {
 		const view = toProjectBenchmarkViewModel("ws-1", {
 			...definition,

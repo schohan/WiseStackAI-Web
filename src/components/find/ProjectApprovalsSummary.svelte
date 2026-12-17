@@ -7,6 +7,7 @@
 	import RecommendationApprovalPanel from "../../lib/features/benchmarks/ui/RecommendationApprovalPanel.svelte";
 	import { FIND_ROUTES, type ProjectBenchmark } from "../../lib/find";
 	import { getBenchmarkProgress } from "../../lib/find/project-progress";
+	import { pendingProposal } from "../../lib/find/pending-proposal";
 	import {
 		approvedModelModelLabel,
 		approvedModelTierLabel,
@@ -41,20 +42,19 @@
 	const active = $derived(benchmarks);
 	const approved = $derived(active.filter((benchmark) => benchmark.approvedModel));
 	const byScenario = $derived(groupApprovalsByScenario(active));
+	/** Each benchmark with a proposal waiting for a decision, on the benchmark or on one of its runs. */
 	const pending = $derived(
-		active.filter(
-			(benchmark) =>
-				!benchmark.approvedModel &&
-				(benchmark.recommendation?.status === "proposed" || benchmark.recommendation?.status === "changes_requested"),
-		),
+		active.flatMap((benchmark) => {
+			const waiting = pendingProposal(benchmark);
+			return waiting ? [{ benchmark, ...waiting }] : [];
+		}),
 	);
 	const ready = $derived(
 		active.filter(
 			(benchmark) =>
 				benchmark.kind !== "decision" &&
 				!benchmark.approvedModel &&
-				benchmark.recommendation?.status !== "proposed" &&
-				benchmark.recommendation?.status !== "changes_requested" &&
+				!pendingProposal(benchmark) &&
 				getBenchmarkProgress(benchmark).stage === "evaluated",
 		),
 	);
@@ -121,6 +121,9 @@
 	</div>
 	<div class="flex flex-wrap items-center gap-3">
 	{#if benchmark.approvedModel?.withoutBenchmark}
+		<a href={FIND_ROUTES.projectBenchmarkResults(projectId, benchmark._id)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
+			View approval
+		</a>
 		<a href={FIND_ROUTES.projectQuickCompareDetail(projectId, benchmark.approvedModel.withoutBenchmark.quickCompareId)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
 			View comparison
 		</a>
@@ -192,17 +195,17 @@
 					<section aria-labelledby="decide-pending" class="card p-4">
 						<h3 id="decide-pending" class="text-sm font-semibold text-slate-900 dark:text-white">In review</h3>
 						<ul class="mt-2 divide-y divide-slate-100 dark:divide-gray-800">
-							{#each pending as benchmark (benchmark._id)}
-								{#if benchmark.kind === "decision" && benchmark.recommendation}
+							{#each pending as { benchmark, proposal, runId } (benchmark._id)}
+								{#if benchmark.kind === "decision"}
 									<li class="py-3">
 										<RecommendationApprovalPanel
 											{orgId}
 											benchmarkId={benchmark._id}
-											proposal={benchmark.recommendation}
-											modelName={modelLabel(benchmark, benchmark.recommendation.modelId)}
+											{proposal}
+											modelName={modelLabel(benchmark, proposal.modelId)}
 											tierLabel={approvedModelTierLabel("manual")}
-											quickCompareHref={benchmark.recommendation.withoutBenchmark
-												? FIND_ROUTES.projectQuickCompareDetail(projectId, benchmark.recommendation.withoutBenchmark.quickCompareId)
+											quickCompareHref={proposal.withoutBenchmark
+												? FIND_ROUTES.projectQuickCompareDetail(projectId, proposal.withoutBenchmark.quickCompareId)
 												: undefined}
 											onreviewed={() => void load()}
 										/>
@@ -211,15 +214,18 @@
 								<li class="flex flex-wrap items-center justify-between gap-3 py-3">
 									<div class="min-w-0">
 										<p class="text-sm font-medium text-slate-900 dark:text-white">
-											{approvedModelTierLabel(benchmark.recommendation?.tier)} recommendation from {benchmark.name}
+											{approvedModelTierLabel(proposal.tier)} recommendation from {benchmark.name}
 										</p>
 										<p class="text-xs text-slate-500 dark:text-slate-400">Scenario: {scenarioLabel(benchmark.scenarioId)}</p>
 										<p class="text-xs text-slate-500 dark:text-slate-400">
-											{benchmark.recommendation?.status === "changes_requested" ? "Changes requested" : "Submitted"}
-											{formatProjectHomeDate(benchmark.recommendation?.reviewedAt ?? benchmark.recommendation?.proposedAt ?? "")}
+											{proposal.status === "changes_requested" ? "Changes requested" : "Submitted"}
+											{formatProjectHomeDate(proposal.reviewedAt ?? proposal.proposedAt)}
 										</p>
 									</div>
-									<a href={FIND_ROUTES.projectBenchmarkResults(projectId, benchmark._id)} class="btn btn--secondary text-sm">Review</a>
+									<a
+										href={runId ? FIND_ROUTES.projectBenchmarkRunResults(projectId, benchmark._id, runId) : FIND_ROUTES.projectBenchmarkResults(projectId, benchmark._id)}
+										class="btn btn--secondary text-sm"
+									>Review</a>
 								</li>
 								{/if}
 							{/each}

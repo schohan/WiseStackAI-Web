@@ -456,7 +456,14 @@
 	async function persistDraftAndModels() {
 		const name = benchmarkName.trim() || defaultBenchmarkName(projectName);
 		benchmarkName = name;
-		if (!modelsLoaded) throw new Error("Load the model catalog before continuing.");
+		// A draft resumed on the Scenario step (its models came from a comparison) hasn't loaded the catalog yet.
+		if (!modelsLoaded) {
+			await loadModels();
+			if (!modelsLoaded) throw new Error("Could not load the model catalog. Try again.");
+			if (unavailableModelIds.length) {
+				throw new Error("Some shortlisted models are no longer available. Check the Models step.");
+			}
+		}
 		if (selectedModelIds.size === 0) throw new Error("Select at least one model.");
 
 		if (!scenarioId) throw new Error("Choose a scenario.");

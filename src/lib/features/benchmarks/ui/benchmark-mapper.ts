@@ -126,6 +126,7 @@ export function benchmarkRunRecordToProjectRun(
 				? [{ modelId: String(snapshot.modelId), displayName: snapshot.displayName.trim() }] : [])
 			: undefined,
 		approvedModel: mapApprovedModel(raw.approvedModel),
+		recommendation: mapRecommendation(raw.recommendation),
 		promptSnapshot: mapPromptSnapshot(raw.promptSnapshot),
 		errorMessage: raw.errorMessage ? String(raw.errorMessage) : undefined,
 		runTrigger: raw.runTrigger ? String(raw.runTrigger) : undefined,

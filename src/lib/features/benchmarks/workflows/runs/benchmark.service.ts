@@ -1598,9 +1598,7 @@ export class BenchmarkService {
         recipients,
         mandatoryRecipients: status === "proposed" ? uniqueIds(approvers, [proposal.proposedBy]) : [],
         href: benchmark.projectId
-          ? noBenchmark
-            ? `/app/projects/${benchmark.projectId}/benchmark`
-            : `/app/projects/${benchmark.projectId}/benchmark/${benchmark._id}`
+          ? `/app/projects/${benchmark.projectId}/benchmark/${benchmark._id}`
           : `/app/benchmarks/${benchmark._id}`,
         data: {
           benchmarkId: benchmark._id.toString(),

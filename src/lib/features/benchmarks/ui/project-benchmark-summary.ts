@@ -1,3 +1,4 @@
+import { pendingProposal } from "../../../find/pending-proposal";
 import {
 	BENCHMARK_INTERNAL_FAILURE_MESSAGE,
 	isInsufficientCreditsFailure,
@@ -241,6 +242,8 @@ function getAttentionLabel(benchmark: ProjectBenchmark): string | null {
 	if (activeRun) return "Run in progress";
 	if (benchmark.status === "draft" && modelIds.length === 0) return "Needs model shortlist";
 	if (benchmark.status === "draft" && !benchmark.datasetId) return "Ready for dataset";
+	const waiting = pendingProposal(benchmark);
+	if (waiting) return waiting.proposal.status === "changes_requested" ? "Changes requested" : "Awaiting approval";
 	const completed = latestCompletedRun(benchmark.runs);
 	if (completed && !benchmark.approvedModel) {
 		return "Review recommendation";

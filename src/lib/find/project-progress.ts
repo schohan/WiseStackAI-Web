@@ -1,5 +1,6 @@
 import { FIND_ROUTES, resumeBenchmarkCandidatesHref } from "./routes";
 import { formatBenchmarkCount } from "./project-stats";
+import { pendingProposal } from "./pending-proposal";
 import {
 	JOURNEY_STEPS,
 	type JourneyStepId,
@@ -35,7 +36,7 @@ export function getBenchmarkProgress(benchmark: ProjectBenchmark): ProjectProgre
 	if (benchmark.approvedModel) {
 		return progressWithJourneyLabel("saved");
 	}
-	if (benchmark.recommendation?.status === "proposed") {
+	if (pendingProposal(benchmark)) {
 		return progressWithJourneyLabel("proposed");
 	}
 	if (benchmark.status === "draft") {

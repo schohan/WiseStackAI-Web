@@ -1437,6 +1437,7 @@
 					<BenchmarkDecisionRecord
 						{orgId}
 						{benchmarkId}
+						showComments={!visibleProposal}
 						version={`${benchmark.recommendation?.status ?? ""}:${benchmark.recommendation?.reviewedAt ?? ""}:${benchmark.approvedModel?.acceptedAt ?? ""}`}
 					/>
 				{/if}

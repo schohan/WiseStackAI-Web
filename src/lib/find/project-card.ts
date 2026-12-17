@@ -2,6 +2,7 @@
  * What a project card on the Projects page shows: what the project holds, what is happening now, and at
  * most one hint for the simplest next thing (compare models, then choose one). No required journey.
  */
+import { pendingProposal } from "./pending-proposal";
 import { FIND_ROUTES } from "./routes";
 import { isArchivedProject } from "./project-stats";
 import type { Project, ProjectBenchmark } from "./types";
@@ -87,7 +88,7 @@ export function buildProjectCardView(
 				Date.parse(b.approvedModel!.acceptedAt) - Date.parse(a.approvedModel!.acceptedAt),
 		)[0];
 	const awaitingApproval =
-		!approved && benchmarks.some((benchmark) => benchmark.recommendation?.status === "proposed");
+		!approved && benchmarks.some((benchmark) => pendingProposal(benchmark) !== null);
 	const driftWatchOn = Boolean(approved?.driftWatch?.enabled);
 	const comparisonCount = quickCompares?.total ?? 0;
 	const choiceCount = quickCompares?.withChoice ?? 0;

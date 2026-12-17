@@ -286,9 +286,7 @@ export class DecisionCommentService {
         severity: "info",
         recipients: mentions,
         href: decision.projectId
-          ? decision.kind === "decision"
-            ? `/app/projects/${decision.projectId}/benchmark`
-            : `/app/projects/${decision.projectId}/benchmark/${decision._id}`
+          ? `/app/projects/${decision.projectId}/benchmark/${decision._id}`
           : `/app/benchmarks/${decision._id}`,
         data: { benchmarkId: decision._id.toString(), commentId: comment._id.toString() },
         webhookIdempotencyKey: `decision-comment:${comment._id}:${comment.updatedAt.getTime()}`,

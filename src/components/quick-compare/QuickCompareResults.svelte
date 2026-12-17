@@ -866,7 +866,8 @@
 			const draft = await createDraftBenchmark(orgId, {
 				projectId: projectId,
 				teamId: activeTeamId,
-				name: trial.name?.trim() || matchDisplayTitle(trial.prompt),
+				// Named after what the model is for, when the comparison has a named choice.
+				name: trial.choice?.name.trim() || trial.name?.trim() || matchDisplayTitle(trial.prompt),
 				// A comparison on General leaves the scenario for the wizard's first step.
 				scenarioId: trial.scenarioId ?? undefined,
 				sourceMatchId: trial._id,
@@ -1657,7 +1658,12 @@
 								</div>
 								{#if savedWinner && trial.choice && canCreateBenchmarkDraft}
 									<div class="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-gray-700">
-										{@render benchmarkAction("Benchmark this choice", "Test the chosen model against the others on a labeled dataset. You pick the dataset next.")}
+										{@render benchmarkAction(
+											"Benchmark this choice",
+											trial.scenarioId
+												? "Test the chosen model against the others on a labeled dataset. You pick the dataset next."
+												: "Test the chosen model against the others on a labeled dataset. You pick a scenario and a dataset next.",
+										)}
 										{#if approval}
 											<p class="text-sm text-slate-700 dark:text-slate-300" role="status">
 												{approval.status === "approved"

@@ -2,6 +2,7 @@
 	import { tick } from "svelte";
 	import FindModelsProjectLayout from "../../../../components/find/FindModelsProjectLayout.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
+	import DecisionWithoutBenchmarkView from "./DecisionWithoutBenchmarkView.svelte";
 	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
 	import {
 		FIND_ROUTES,
@@ -499,6 +500,9 @@
 			<p role="alert">{error}</p>
 			<button type="button" class="btn btn--secondary mt-3 text-sm" onclick={load}>Retry</button>
 		</div>
+	{:else if definition && definition.kind === "decision"}
+		<h1 class="mb-5 wrap-anywhere text-2xl font-semibold">{definition.name}</h1>
+		<DecisionWithoutBenchmarkView {orgId} {projectId} decision={definition} onchanged={() => void load()} />
 	{:else if definition}
 		{@const description = benchmarkDescription(definition.description)}
 		<header class="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">

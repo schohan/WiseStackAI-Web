@@ -11,9 +11,11 @@
 		benchmarkId: string;
 		/** Changes when the decision does (submitted, reviewed, approved), to read it again. */
 		version: string;
+		/** False while the review panel on the same page already shows the discussion. */
+		showComments?: boolean;
 	}
 
-	let { orgId, benchmarkId, version }: Props = $props();
+	let { orgId, benchmarkId, version, showComments = true }: Props = $props();
 
 	let events = $state<TimelineEvent[]>([]);
 	let error = $state<string | null>(null);
@@ -50,6 +52,10 @@
 		{:else if events.length > 0}
 			<DecisionTimeline {events} />
 		{/if}
-		<DecisionComments {orgId} {benchmarkId} />
+		{#if showComments}
+			<DecisionComments {orgId} {benchmarkId} />
+		{:else}
+			<p class="text-sm text-slate-600 dark:text-slate-400">The discussion is in the review panel above.</p>
+		{/if}
 	</div>
 </details>

@@ -264,6 +264,28 @@ No repository test covers the new `withChoice` count. Admin, billing and marketi
 - **Not seen in the browser:** the steps strip and decision record on a run's results page. Org 1 has no benchmark runs (and no datasets), so this rests on the unit tests and type check.
 - **Left as it was:** a decision's own page (`/benchmark/<id>` for an approval without a benchmark) still shows the generic setup ("Add a dataset…", "Run this benchmark first"). Nothing links there now; approvals link to the comparison instead.
 
+### Phase 5 loose ends (2026-12-17)
+- [x] An approval made without a benchmark gets its own page at `/benchmark/<id>`: model, comparison, reason, status, the review panel while it waits, its decision record, and the watch panel once approved. No setup or run history.
+- [x] Decision notifications and the approvals list link to that page instead of the Benchmarks list.
+- [x] Run a mock benchmark in Org 1 through the UI (small dataset, two models) and check the run results page: steps, recommendations, submit for approval, decision record, approvals on the Benchmarks page.
+- [x] Fix what the run turns up; tests; runbook 08; review here.
+
+**Review (2026-12-17):**
+- **Built:** `DecisionWithoutBenchmarkView.svelte` replaces the setup and run history on a decision's page. While the decision waits it shows only the review panel; after it, a summary (model, comparison, reason, status, review note). The watch panel and decision record sit below. Decision notifications now always link to the benchmark's page, and the approvals list adds "View approval".
+- **Found by the run and fixed:**
+  - A proposal made from run results never reached the approvals list. It stays on the run, while the list, project progress, project cards and "Needs attention" read the benchmark. This bug predates Phase 5: the old Approvals page had the same logic. The client run mapping now carries `recommendation`. New `pendingProposal` (4 tests) reads the benchmark and its runs, and drives all four places. "In review" links to the run's results, and the list says "Awaiting approval" (1 new test).
+  - The benchmark wizard refused to leave the Scenario step ("Load the model catalog before continuing") when its models came from a comparison. A resumed draft with no scenario never loaded the catalog. `persistDraftAndModels` now loads it when needed.
+  - A draft from a comparison was named after the prompt; it now takes the choice's name. The "Benchmark this choice" hint says when a scenario comes first (a comparison on General).
+  - Two comment boxes appeared while a proposal waited (review panel and decision record). The record now points to the panel instead.
+- **Checks:** vitest: 956 tests in `src/lib`, `src/components`, the docs test, and the drift and quick-compare modules all pass. tsc is clean. svelte-check holds at 58 errors (none new).
+- **Browser (admin):**
+  - Added the Chat Assistant sample dataset (task "Answer questions"; its sample email kept with a reason). "Benchmark this choice", then the Chat Assistant scenario, ran a 12-case mock benchmark on 2 models.
+  - Results page: the steps went from Review to "Approve · Waiting for an approver" on submit, and the decision record listed every event through the submission.
+  - Benchmarks page: the proposal is under In review with a working Review link; the list says "Awaiting approval".
+  - Repeating "Benchmark this choice" went straight to Dataset after the scenario, named "Outage apology emails". I deleted that second test draft; the pane can't answer the discard confirmation.
+- **Left in the dev data:** the Chat Assistant sample dataset, the benchmark "Write a short apology email for a two-hour outage." with run #1 waiting for approval, and the earlier approval without a benchmark, also waiting. Approving either needs a second approver.
+- **Not checked live:** approving, and the decision page after approval. Both need a second approver account.
+
 ## Decisions (2026-12-17, with the user)
 1. **Name:** the named pick is a **model choice** ("Choose this model", "Model choices").
 2. **One model choice per comparison**; changing it keeps the earlier ones in `choiceHistory`.

@@ -148,6 +148,8 @@ export interface ProjectBenchmarkRun {
 	datasetVersion?: number;
 	modelSnapshots?: { modelId: string; displayName: string }[];
 	approvedModel?: ProjectBenchmark["approvedModel"];
+	/** Model submitted for approval from this run's results. It stays here; only an approval is copied to the benchmark. */
+	recommendation?: ProjectRecommendation;
 	/** Project prompt version this run sent. */
 	promptSnapshot?: { templateId: string; version: number; name: string };
 	/** User-facing reason when status is failed. */
