@@ -45,7 +45,7 @@ export class SaveAsCaseConflictError extends SaveAsCaseError {
 
 /** The test case a Quick Compare becomes: its prompt, attached file and reference answer. */
 export function quickCompareCase(
-  trial: Pick<QuickCompareDocument, "_id" | "prompt" | "attachment" | "runs">,
+  trial: Pick<QuickCompareDocument, "_id" | "prompt" | "attachments" | "runs">,
   reference: string,
   taskType: SaveAsCaseTaskType,
 ): GoldenDatasetSample {
@@ -70,7 +70,9 @@ export function quickCompareCase(
     metadata: { quickCompareId: trial._id.toString() },
     tags: ["quick-compare"],
     ...(taskType === "question_answering" ? { reference: answer } : {}),
-    ...(trial.attachment ? { files: [trial.attachment] } : {}),
+    ...(trial.attachments?.length
+      ? { files: trial.attachments.map(({ fileId, name, mimeType }) => ({ fileId, name, mimeType })) }
+      : {}),
   };
 }
 

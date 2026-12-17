@@ -2,13 +2,18 @@
 
 ## What and when
 
-A member creates a project (one per application scenario), then runs a Quick Compare: one prompt sent to several models side by side. Quick Compare costs credits per model and is the usual way into a benchmark. Needs project and Quick Compare permissions in the org or team.
+A member creates a project (one per application scenario), then compares models: one prompt sent to several models side by side. The UI calls a Quick Compare a **comparison** ("Compare models"), and the model a member picks from it a **model choice**; code, collections and the API keep the `quickCompare` names. It costs credits per model and is the usual way into a benchmark. Needs project and Quick Compare permissions in the org or team.
 
 ## Code path
 
 1. Project: `src/pages/api/orgs/[orgId]/projects/index.ts` → `ProjectService` in `src/lib/modules/projects/project.service.ts`. `checkProjectLimit` reads the effective plan limits from `src/lib/features/billing/workflows/accounts/org-limits.ts`.
-   - The Projects page (`/app/projects`) shows one card per project. The list API adds each owner's name. Quick Compare counts come in one request from `src/pages/api/orgs/[orgId]/quick-compare/summary.ts` (`QuickCompareService.summarizeByProjects`; empty when the feature is off). `src/lib/find/project-card.ts` builds each card from the same checklist as the project page, so their progress agrees.
-2. Quick Compare UI: `src/pages/app/projects/[projectId]/shortlist/new.astro`. The cost estimate comes from `src/pages/api/orgs/[orgId]/quick-compare/estimate.ts`.
+   - The Projects page (`/app/projects`) shows one card per project. The list API adds each owner's name. Comparison counts (total, running, with a model choice) come in one request from `src/pages/api/orgs/[orgId]/quick-compare/summary.ts` (`QuickCompareService.summarizeByProjects`; empty when the feature is off). `src/lib/find/project-card.ts` builds each card: counts, status, and at most one hint ("Compare models", then "Choose a model").
+   - A project page has four tabs, simplest first (`src/lib/find/project-tabs.ts`, `src/components/find/ProjectTabs.svelte`): **Comparisons** (the project home, `/app/projects/<id>`), **Watches** (`/watches`), **Benchmarks** (advanced: `/benchmark`, which also shows the project's approvals and decision history, and `/datasets`) and **Settings** (`/settings`, Prompts at `/prompts`). No tab is locked behind another; a tab the viewer can't use shows the reason.
+   - Each project page checks the project on the server (`src/lib/find/project-page-guard.ts`) and answers 404 with "Project not found" when it is missing or hidden from the viewer.
+   - Retired URLs redirect (301) with `legacyProjectStageHref` in `src/lib/find/routes.ts`: `/shortlist` → the project home, `/shortlist/<id>` → `/compare/<id>`, `/prompt` → `/prompts`, `/monitor` → `/watches`, `/decide` → `/benchmark`.
+2. Compare models UI: one screen (`src/components/quick-compare/QuickCompareWizard.svelte`) with the prompt, optional attachments, then the models. It opens at `src/pages/app/projects/[projectId]/compare/new.astro`, and on the project home itself while the project has no comparisons. Results are at `compare/[matchId].astro`. The cost estimate comes from `src/pages/api/orgs/[orgId]/quick-compare/estimate.ts`.
+   - Attachments: images or PDF pages (`src/components/quick-compare/AttachmentsInput.svelte`), uploaded one by one to the case-file API. Attaching any file shows only models that read images. The count and total size are limited by system configuration (see Settings); the browser checks them before uploading, and `resolveAttachments` in the service checks them again before charging.
+   - Model choice: "Choose a model" on the results page asks for a **name** (required, up to 80 characters) and an optional note. `POST quick-compare/<id>/winner` refuses a missing name (400). Choosing again keeps the earlier choice in `choiceHistory`. The project home shows each comparison's choice name and can filter to "With a model choice". Under the choice, **Watch for changes** turns on a drift watch that re-asks the chosen model this prompt on the drift schedule (see 13); the Watches tab lists these watches under "Model choices". The same panel can watch for new models (free): a matching model added to the registry raises an alert, and **Compare** opens `/compare/new?from=<comparison>&models=<chosen>,<new>`, where the composer copies that comparison's prompt, context, files and scenario and selects both models (the `prefill` prop of `QuickCompareWizard.svelte`). A draft saved earlier is only replaced after the member confirms.
 3. Run: `src/pages/api/orgs/[orgId]/quick-compare/index.ts` (POST) → `QuickCompareService.createAndRun` in `src/lib/features/quick-compare/workflows/quick-compare/quick-compare.service.ts`:
    - `assertEnabled` checks the feature flag
    - deducts the estimated credits (ledger reason `quick_compare`)
@@ -18,26 +23,28 @@ A member creates a project (one per application scenario), then runs a Quick Com
    - writes progress and the result with `recordRunUpdate`. Open pages update through live updates.
    - A page read of a match that has gone quiet runs `reconcileWithJob`, which fails and refunds it if its job is gone.
 5. A failed or cancelled run refunds its credits (`refundCreditsIfNeeded`). Quick Prompt (one model, from the model page) runs the same way as a `quick_prompt` job.
-6. Next: "Create benchmark" on the results page starts a benchmark from this prompt (see 08).
+6. Next, under the model choice on the results page (needs `benchmark.run` and benchmarks turned on):
+   - **Benchmark this choice** starts a draft benchmark with this prompt and these models (`sourceMatchId`; see 08). Without a choice, "Create benchmark" under "Use these results" does the same.
+   - **Approve this choice** (`src/components/find/ApproveChoice.svelte`) submits the chosen model for approval without a benchmark, with a written reason (at least 20 characters): `POST /api/orgs/<org>/projects/<project>/decision-without-benchmark`, which creates a `kind: "decision"` benchmark. A 409 `COST_GUARDRAIL_WARNING` asks for an override reason. Once submitted, the section shows whether it waits for approval, has changes requested or is approved; approvers review it on the Benchmarks page.
 
 ## Data
 
 | Collection | Notes |
 | --- | --- |
 | `projects` | `ownerId`, `teamId`, `visibility` |
-| `quickCompares` | `status`, `executionJobId`, `creditsCharged`, per-model responses |
+| `quickCompares` | `status`, `executionJobId`, `creditsCharged`, per-model responses; `attachments[]` (also on each of `runs[]`); `winnerInferenceId` with `choice {name, note, chosenBy, chosenAt}` and `choiceHistory[]`. Migration 045 turned the old single `attachment` into a list and named older winners after the comparison or its prompt |
 | `creditUsageRecords` | `quick_compare` charge, and a refund if it failed |
 | `jobQueue` | `type: "quick_compare"`, `status`, `attempts`, `lastError`, `payload` (the run as queued). Finished jobs are deleted after 7 days |
 
 ## Settings
 
-Quick Compare feature flag (Admin → Feature flags). `INFERENCE_MODE=live` for real calls (the default in production, or when `LLM_OVERRIDE_URL` is set; `mock` otherwise). `OPENROUTER_API_KEY`, `OPENROUTER_TIMEOUT_MS` (default 60000). In development, `LLM_OVERRIDE_URL` sends every call to a local OpenAI-compatible server. A worker must be running: `pnpm dev:worker`, or `ROLE=all`.
+Quick Compare feature flag (Admin → Feature flags). Attachment limits, per org, tier or globally (superadmin `PUT /api/admin/config/<key>`): `maxQuickCompareAttachments` (default 10 files) and `maxQuickCompareAttachmentsTotalMb` (default 100 MB in all). Each file must also fit `fileStorage.maxFileSizeBytes`. `INFERENCE_MODE=live` for real calls (the default in production, or when `LLM_OVERRIDE_URL` is set; `mock` otherwise). `OPENROUTER_API_KEY`, `OPENROUTER_TIMEOUT_MS` (default 60000). In development, `LLM_OVERRIDE_URL` sends every call to a local OpenAI-compatible server. A worker must be running: `pnpm dev:worker`, or `ROLE=all`.
 
 ## Test it
 
-- Unit: `npx vitest run src/test/modules/quick-compare src/test/modules/billing/quick-compare-credits.test.ts src/test/modules/projects`.
+- Unit: `npx vitest run src/test/modules/quick-compare src/test/modules/billing/quick-compare-credits.test.ts src/test/modules/projects src/lib/quick-compare-rules.test.ts src/lib/db/migrations/045-quick-compare-attachments-and-choice.test.ts`.
 - E2E: `pnpm test:e2e aiml-engineer.spec.ts`.
-- Manual: in a project, New Quick Compare, prompt "What is the capital of Australia? Answer with the city name only.", add GPT-4o-mini, run it. Expect "Canberra" and the balance down by 1.
+- Manual: in a project, Compare models, prompt "What is the capital of Australia? Answer with the city name only.", add GPT-4o-mini, run it. Expect "Canberra" and the balance down by 1.
 
 ## Debug it
 
@@ -54,6 +61,8 @@ Quick Compare feature flag (Admin → Feature flags). `INFERENCE_MODE=live` for 
 | "Insufficient credits" | Balance below the estimate | Top up (see 09) |
 | Every response is mock text | `INFERENCE_MODE` is `mock` (the default outside production) | Set `INFERENCE_MODE=live` and restart the worker |
 | Stays "queued" | No worker is running | Start one; the job runs when it does |
+| "Attach up to N files…" or "Attachments can add up to N MB…" | Past the system's attachment limits | Remove files, or raise `maxQuickCompareAttachments` / `maxQuickCompareAttachmentsTotalMb` for the org |
+| "Name this choice…" | A model choice was saved without a name | Enter a name in the dialog |
 | Stays "running" | The worker died mid-run | Another worker takes the job when its lease expires (60 s); otherwise reconcile (see 08) |
 
 ## Undo

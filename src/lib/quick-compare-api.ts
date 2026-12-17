@@ -44,9 +44,26 @@ export interface QuickCompareJudgment {
   createdBy?: string;
 }
 
+/** An image or PDF page sent with the prompt. */
+export interface QuickCompareAttachment {
+  fileId: string;
+  name: string;
+  mimeType: string;
+  sizeBytes?: number;
+}
+
+/** The model a member chose from a comparison, under the name they gave it. */
+export interface QuickCompareChoice {
+  name: string;
+  note?: string;
+  chosenBy?: string;
+  chosenAt: string;
+}
+
 export interface QuickCompareRun {
   id: string;
   prompt: string;
+  attachments?: QuickCompareAttachment[];
   models: QuickCompareSnapshotModel[];
   outputs: QuickCompareOutput[];
   status: string;
@@ -66,8 +83,8 @@ export interface QuickCompareRecord {
   name?: string;
   prompt: string;
   context?: string;
-  /** Image or PDF page sent with the prompt. */
-  attachment?: { fileId: string; name: string; mimeType: string };
+  /** Images or PDF pages sent with the prompt. */
+  attachments?: QuickCompareAttachment[];
   promptTemplateId?: string;
   /** Prompt version the text came from. */
   promptTemplateVersion?: number;
@@ -88,6 +105,8 @@ export interface QuickCompareRecord {
   winnerInferenceId?: string;
   winnerRunId?: string;
   winnerModelId?: string;
+  choice?: QuickCompareChoice;
+  choiceHistory?: Array<QuickCompareChoice & { inferenceId: string; runId?: string; replacedAt: string }>;
   creditsEstimated: number;
   creditsCharged: number;
   errorMessage?: string;
@@ -119,6 +138,8 @@ export interface QuickCompareProjectSummary {
   completed: number;
   /** Queued or running now. */
   running: number;
+  /** Comparisons with a model chosen. */
+  withChoice: number;
   lastUpdatedAt: string;
 }
 
@@ -166,8 +187,8 @@ export async function createQuickCompare(
     name?: string;
     prompt: string;
     context?: string;
-    /** Image or PDF page sent with the prompt. */
-    attachmentFileId?: string;
+    /** Images or PDF pages sent with the prompt. */
+    attachmentFileIds?: string[];
     promptTemplateId?: string;
     /** Version the prompt text came from, e.g. the project pin. */
     promptTemplateVersion?: number;
@@ -208,8 +229,8 @@ export async function createQuickCompare(
 export async function rerunQuickCompare(
   orgId: string,
   trialId: string,
-  /** attachmentFileId: a file id replaces the attachment, null removes it, omitted keeps it. */
-  input: { prompt: string; inferenceIds?: string[]; attachmentFileId?: string | null },
+  /** attachmentFileIds: a list replaces the files, null removes them, omitted keeps them. */
+  input: { prompt: string; inferenceIds?: string[]; attachmentFileIds?: string[] | null },
 ): Promise<QuickCompareRecord> {
   const res = await fetch(`/api/orgs/${orgId}/quick-compare/${trialId}/rerun`, {
     method: "POST",
@@ -293,6 +314,7 @@ export async function setQuickCompareWinner(
   orgId: string,
   trialId: string,
   inferenceId: string,
+  choice: { name: string; note?: string },
   benchmarkId?: string,
   runId?: string,
 ): Promise<{
@@ -304,7 +326,7 @@ export async function setQuickCompareWinner(
   const res = await fetch(`/api/orgs/${orgId}/quick-compare/${trialId}/winner`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ inferenceId, benchmarkId, runId }),
+    body: JSON.stringify({ inferenceId, name: choice.name, note: choice.note, benchmarkId, runId }),
   });
   const data = (await res.json().catch(() => ({}))) as {
     trial?: QuickCompareRecord;
@@ -314,7 +336,7 @@ export async function setQuickCompareWinner(
     error?: string;
   };
   if (!res.ok || !data.trial) {
-    throw new Error(data.error ?? "Failed to set winner");
+    throw new Error(data.error ?? "Could not save the model choice");
   }
   return {
     trial: data.trial,

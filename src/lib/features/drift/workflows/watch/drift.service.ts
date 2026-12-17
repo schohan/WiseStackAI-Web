@@ -77,7 +77,7 @@ export class DriftService {
 			action: "drift.alert.challenger_add",
 			resourceType: "drift_alert",
 			resourceId: id,
-			after: { alternativeModelId: alert.alternativeModelId, benchmarkId: alert.benchmarkId.toString() },
+			after: { alternativeModelId: alert.alternativeModelId, benchmarkId: alert.benchmarkId?.toString() },
 			headers: ctx.headers,
 		}));
 		await this.publishLifecycle(updated, "drift.alert.challenger_added");

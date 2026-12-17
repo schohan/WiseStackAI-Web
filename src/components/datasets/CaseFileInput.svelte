@@ -4,6 +4,7 @@
 		fileId: string;
 		name: string;
 		mimeType: string;
+		sizeBytes?: number;
 	}
 </script>
 
@@ -44,7 +45,7 @@
 			const res = await fetch(`/api/orgs/${orgId}/datasets/files`, { method: "POST", body: form });
 			const data = (await res.json().catch(() => ({}))) as Partial<AttachedFile> & { error?: string };
 			if (!res.ok || !data.fileId || !data.mimeType) throw new Error(data.error ?? "Upload failed");
-			onchange({ fileId: data.fileId, name: data.name ?? file.name, mimeType: data.mimeType });
+			onchange({ fileId: data.fileId, name: data.name ?? file.name, mimeType: data.mimeType, sizeBytes: data.sizeBytes ?? file.size });
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Upload failed";
 		} finally {

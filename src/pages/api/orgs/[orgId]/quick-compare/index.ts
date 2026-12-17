@@ -4,6 +4,7 @@ import { resolveTeamIdForRequest } from "../../../../../lib/middleware";
 import {
   jsonResponse,
   parseObjectId,
+  readAttachmentFileIds,
   trialErrorResponse,
   trialService,
   withQuickCompareAuth,
@@ -129,7 +130,7 @@ export async function POST(context: APIContext): Promise<Response> {
         promptTemplateVersion,
         promptVariables,
         context: contextText,
-        attachmentFileId: typeof body.attachmentFileId === "string" && body.attachmentFileId ? body.attachmentFileId : undefined,
+        attachmentFileIds: readAttachmentFileIds(body) ?? undefined,
         mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,
         workloadProfile:
           body.workloadProfile && typeof body.workloadProfile === "object"

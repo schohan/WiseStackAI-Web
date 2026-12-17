@@ -9,7 +9,7 @@
 
 	interface Props {
 		orgId: string;
-		/** The Quick Compare's project; cases are saved to its datasets. */
+		/** The comparison's project; cases are saved to its datasets. */
 		projectId: string;
 		matchId: string;
 		/** Prefills the expected answer, usually the preferred model's output. */
@@ -171,7 +171,7 @@
 		<div>
 			<label class="form-label" for="save-case-answer">Expected answer</label>
 			<p class="text-xs text-slate-500 dark:text-slate-400">
-				{taskType === "field_extraction" ? "A JSON object of fields, e.g. {\"total\": \"$12.50\"}. Correct it before saving." : "Starts from the preferred output. Correct it before saving."}
+				{taskType === "field_extraction" ? "A JSON object of fields, e.g. {\"total\": \"$12.50\"}. Correct it before saving." : "Starts from the chosen model's output. Correct it before saving."}
 			</p>
 			<textarea id="save-case-answer" class="form-input mt-1 w-full font-mono text-sm" rows="4" bind:value={answer}></textarea>
 		</div>

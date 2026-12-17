@@ -20,9 +20,13 @@ export const GOLDEN_SYNTHESIS_USE_CASE = "goldenSynthesis";
 export const GOLDEN_SYNTHESIS_CONFIG_KEY = "platformModels.goldenSynthesis";
 export const IMAGE_SYNTHESIS_USE_CASE = "imageSynthesis";
 export const AUDIO_VIDEO_USE_CASE = "audioVideoSynthesis";
+export const DRIFT_SIMILARITY_USE_CASE = "driftSimilarity";
 
-/** What a use case's model must read. Every platform use case writes text. */
-export type PlatformModelModality = "text" | "image" | "audio_video";
+/**
+ * What a use case's model must do. `embedding` returns vectors; every other use case writes text,
+ * and `image` and `audio_video` also read that input.
+ */
+export type PlatformModelModality = "text" | "image" | "audio_video" | "embedding";
 
 /**
  * One default model per input modality. `configKey` holds the superadmin's choice (global scope) and
@@ -60,6 +64,17 @@ export const PLATFORM_MODEL_USE_CASES = [
     description: "For datasets built from audio or video. No feature uses it yet; the choice is kept for when one does.",
     envKey: null,
     inUse: false,
+  },
+  {
+    id: DRIFT_SIMILARITY_USE_CASE,
+    configKey: "platformModels.driftSimilarity",
+    defaultKey: "platformModels.defaults.driftSimilarity",
+    modality: "embedding",
+    label: "Similarity",
+    description:
+      "Embeds a watched model choice's answers, so drift checks can tell when an answer changed. Needs an embedding model. The platform pays for these calls.",
+    envKey: null,
+    inUse: true,
   },
 ] as const;
 
@@ -185,6 +200,7 @@ function modelFacts(doc: InferenceModelDocument): { capabilities: string[]; inpu
  */
 export function modelServesModality(doc: InferenceModelDocument, modality: PlatformModelModality, strict = false): boolean {
   const { capabilities, inputModalities } = modelFacts(doc);
+  if (modality === "embedding") return capabilities.includes("embedding") || capabilities.includes("embeddings");
   const known = capabilities.length > 0 || inputModalities.length > 0;
   const writesText = capabilities.includes("text-to-text") || capabilities.includes("chat") || (!strict && !known);
   if (!writesText) return false;
@@ -203,6 +219,7 @@ export const PREFERRED_DEFAULT_MODELS: Record<PlatformModelModality, readonly st
   text: ["openai/gpt-4o-mini", "openai/gpt-4.1-mini", "google/gemini-2.0-flash-001", "anthropic/claude-3.5-haiku"],
   image: ["openai/gpt-4o-mini", "openai/gpt-4.1-mini", "google/gemini-2.0-flash-001", "anthropic/claude-3.5-haiku"],
   audio_video: ["google/gemini-2.0-flash-001", "openai/gpt-4o-audio-preview"],
+  embedding: ["openai/text-embedding-3-small", "openai/text-embedding-ada-002", "google/gemini-embedding-001"],
 };
 
 const SYSTEM_ACTOR_ID = new ObjectId("000000000000000000000000");
@@ -363,7 +380,13 @@ async function validatedModel(db: Db, useCase: PlatformModelUseCase, inferenceId
   if (!doc || !eligible || eligible.inferenceId !== id) {
     throw new ConfigValidationError("Unknown inference model");
   }
-  // Every use case writes test cases, so a model that only transcribes or makes images can't serve one.
+  if (useCase.modality === "embedding") {
+    if (!modelServesModality(doc, "embedding")) {
+      throw new ConfigValidationError("This is not an embedding model. Choose one marked Embedding.");
+    }
+    return id;
+  }
+  // Every other use case writes test cases, so a model that only transcribes or makes images can't serve one.
   if (!modelServesModality(doc, "text")) {
     throw new ConfigValidationError("This model does not write text, so it can't draft test cases. Choose a chat model.");
   }

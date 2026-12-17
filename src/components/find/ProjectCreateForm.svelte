@@ -140,6 +140,6 @@
 	<p class="text-xs text-slate-500 dark:text-slate-400">
 		{collectionId
 			? "After you create it, a new benchmark opens with the collection's models."
-			: "After you create it, start a Quick Compare or a benchmark from the project home."}
+			: "After you create it, compare models on your prompt from the project home."}
 	</p>
 </form>

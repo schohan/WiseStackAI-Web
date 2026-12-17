@@ -1,0 +1,9 @@
+---
+/** Retired URL: `/shortlist` and `/shortlist/<id|new>` redirect (301) to the comparisons. */
+import { legacyProjectStageHref } from "../../../../../lib/find/routes";
+
+export const prerender = false;
+
+const { projectId = "", rest = "" } = Astro.params;
+return Astro.redirect(legacyProjectStageHref(projectId, "shortlist", rest, Astro.url.search) ?? "/app/projects", 301);
+---

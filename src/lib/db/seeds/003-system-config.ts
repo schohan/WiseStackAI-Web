@@ -79,6 +79,20 @@ function buildPlatformDefaultEntries(): ConfigEntry[] {
       scope: "global",
       description: "Maintenance window cron schedule (empty = no scheduled maintenance)",
     },
+    {
+      key: "maxQuickCompareAttachments",
+      value: PLATFORM_DEFAULTS.maxQuickCompareAttachments,
+      valueType: "number",
+      scope: "global",
+      description: "Most files one comparison can attach",
+    },
+    {
+      key: "maxQuickCompareAttachmentsTotalMb",
+      value: PLATFORM_DEFAULTS.maxQuickCompareAttachmentsTotalMb,
+      valueType: "number",
+      scope: "global",
+      description: "Total size, in MB, of the files one comparison can attach",
+    },
   ];
 }
 

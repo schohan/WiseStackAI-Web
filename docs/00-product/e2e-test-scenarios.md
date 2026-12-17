@@ -43,7 +43,7 @@ Background jobs (benchmarks, Quick Compare, synthesis) need a running worker; us
 
 | ID | Story | Page | Scenario | Spec |
 | --- | --- | --- | --- | --- |
-| E2E-F8-001 | UC-1.5, 1.8, 1.9, 1.18 | `/app`, `/app/projects/[projectId]/decide` | The dashboard loads. On a project's Decide stage, open a proposed decision, comment, then approve, reject or request changes with a reason. Decision history shows the change; the brief exports as Markdown or JSON. | `test/e2e/engineering-leader.spec.ts` (visits `/app/recommendations`, which does not exist) |
+| E2E-F8-001 | UC-1.5, 1.8, 1.9, 1.18 | `/app`, `/app/projects/[projectId]/benchmark` | The dashboard loads. Under Approvals on a project's Benchmarks page, open a proposed decision, comment, then approve, reject or request changes with a reason. Decision history shows the change; the brief exports as Markdown or JSON. | `test/e2e/engineering-leader.spec.ts` (visits `/app/recommendations`, which does not exist) |
 
 ---
 
@@ -55,7 +55,7 @@ Background jobs (benchmarks, Quick Compare, synthesis) need a running worker; us
 | E2E-F10-001 | UC-1.3 | `/app/projects`, `/app/projects/new` | Create a project (name, description). Its overview `/app/projects/[projectId]` opens. The project has no scenario of its own. | `test/e2e/aiml-engineer.spec.ts` (as F10-001 and F10-002) |
 | E2E-F10-002 | UC-1.3 | `/app/projects/[projectId]/settings` | Rename the project and set compliance; delete it. Delete is refused while a benchmark is queued, running or monitoring. | none |
 | E2E-F11-001 | UC-1.4 | `/app/compare` | Pick 2 or more models; compare quality, cost and latency; change sort. | `test/e2e/aiml-engineer.spec.ts` |
-| E2E-F12-001 | UC-1.5 | `/app/projects/[projectId]/benchmark/[benchmarkId]`, `.../decide` | A finished benchmark shows Performance, Budget and Balanced with reasons. Propose one; once approved it is the project's approved model for that scenario. | `test/e2e/aiml-engineer.spec.ts` (visits `/app/recommendations`, which does not exist) |
+| E2E-F12-001 | UC-1.5 | `/app/projects/[projectId]/benchmark/[benchmarkId]`, `/app/projects/[projectId]/benchmark` | A finished benchmark shows Performance, Budget and Balanced with reasons. Propose one; once approved it is the project's approved model for that scenario. | `test/e2e/aiml-engineer.spec.ts` (visits `/app/recommendations`, which does not exist) |
 | E2E-F13-001 | UC-1.6 | `/app/projects/[projectId]/datasets` | Upload a CSV or JSON dataset; the row count shows and the dataset is selectable in a benchmark. | `test/e2e/aiml-engineer.spec.ts` (visits `/app/datasets`, which does not exist) |
 | E2E-F13-002 | UC-1.6 | same | An invalid file shows an error and creates nothing; a new version shows in the version list. | `test/e2e/aiml-engineer.spec.ts` (same problem) |
 | E2E-F13-003 | UC-1.6 | same | Copy a sample dataset; the copy belongs to the org and editing it leaves the sample unchanged. | none |
@@ -64,7 +64,7 @@ Background jobs (benchmarks, Quick Compare, synthesis) need a running worker; us
 | E2E-F13-PII | UC-1.22 | same | A dataset with an email address shows findings; mask, exclude or acknowledge them. With "require clean scan" on (`/app/settings/governance`), a benchmark refuses the dataset until it is clean. | none |
 | E2E-F14-001 | UC-1.7 | `/app/projects/[projectId]/benchmark/new`, `.../benchmark/[benchmarkId]/runs/[runId]` | Pick scenario, models, dataset and prompt version; see a credit estimate; start. Status goes queued → running → completed (or failed or cancelled). Results show per-model scores. | `test/e2e/aiml-engineer.spec.ts` |
 | E2E-F15-001 | UC-1.8 | `/app/projects/[projectId]/benchmark/[benchmarkId]` | Share the benchmark; export results as CSV or JSON. There is no PDF export. | `test/e2e/aiml-engineer.spec.ts` |
-| E2E-F16-001 | UC-1.9 | `/app/projects/[projectId]/decide` | Decision history lists decisions with model, scenario, who decided and why; filters narrow it; an entry opens its detail. | `test/e2e/aiml-engineer.spec.ts` |
+| E2E-F16-001 | UC-1.9 | `/app/projects/[projectId]/benchmark` | Decision history (under Approvals) lists decisions with model, scenario, who decided and why; filters narrow it; an entry opens its detail. | `test/e2e/aiml-engineer.spec.ts` |
 
 ---
 
@@ -72,7 +72,7 @@ Background jobs (benchmarks, Quick Compare, synthesis) need a running worker; us
 
 | ID | Story | Page | Scenario | Spec |
 | --- | --- | --- | --- | --- |
-| E2E-F17-001 | UC-1.9, 2.4, 3.1 | `/app/projects/[projectId]/decide`, `.../monitor`, `/app/settings/governance` | Read decisions across projects; open drift watch on the Monitor stage (needs the drift release flag); add a compliance policy and see models filtered. | `test/e2e/platform-lead.spec.ts` (visits `/app/recommendations`, which does not exist) |
+| E2E-F17-001 | UC-1.9, 2.4, 3.1 | `/app/projects/[projectId]/benchmark`, `.../watches`, `/app/settings/governance` | Read decisions across projects; open drift watch on the Watches tab (needs the drift release flag); add a compliance policy and see models filtered. | `test/e2e/platform-lead.spec.ts` (visits `/app/recommendations`, which does not exist) |
 
 ---
 

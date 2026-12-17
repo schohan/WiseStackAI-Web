@@ -34,12 +34,13 @@ export function quickCompareJobHandler(db: Db): JobHandler<QuickCompareJobPayloa
         throw new Error("Mock Quick Compare failed");
       }
 
+      const attachmentIds = payload.attachmentFileIds ?? [];
       const spec: ModelRunSpec = {
         prompt: payload.prompt,
         ...(payload.context ? { context: payload.context } : {}),
         models: payload.models,
-        ...(payload.attachmentFileId
-          ? { attachments: [await imagePart(db, payload.organizationId, payload.attachmentFileId)] }
+        ...(attachmentIds.length > 0
+          ? { attachments: await Promise.all(attachmentIds.map((id) => imagePart(db, payload.organizationId, id))) }
           : {}),
       };
       const caller = payload.mockScenario ? createMockCaller(payload.mockScenario) : createLiveCaller(db);
@@ -66,9 +67,9 @@ export function quickCompareJobHandler(db: Db): JobHandler<QuickCompareJobPayloa
   };
 }
 
-/** The attached file as an image part, read straight from storage. */
+/** An attached file as an image part, read straight from storage. */
 async function imagePart(db: Db, organizationId: string, fileId: string) {
   const file = await new CaseFileService(db, new ObjectId(organizationId)).read(fileId);
-  if (!file) throw new Error("The attached file is no longer kept. Attach it again.");
+  if (!file) throw new Error("An attached file is no longer kept. Attach it again.");
   return { type: "image_url", image_url: { url: `data:${file.mimeType};base64,${file.data.toString("base64")}` } };
 }

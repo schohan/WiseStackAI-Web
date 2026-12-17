@@ -1,14 +1,11 @@
 <script lang="ts">
-	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
-	import ProjectStageBar from "./ProjectStageBar.svelte";
-	import ProjectTabPanel from "./ProjectTabPanel.svelte";
-	import StageLockedNotice from "./StageLockedNotice.svelte";
+	/**
+	 * What the project has approved and what waits for a decision, across its benchmarks and its
+	 * models approved without one. Sits at the top of the Benchmarks page (the Approvals page folded in).
+	 */
 	import DecisionHistory from "../decisions/DecisionHistory.svelte";
-	import DecideWithoutBenchmark from "./DecideWithoutBenchmark.svelte";
 	import RecommendationApprovalPanel from "../../lib/features/benchmarks/ui/RecommendationApprovalPanel.svelte";
-	import { FIND_ROUTES, type Project, type ProjectBenchmark } from "../../lib/find";
-	import { fetchProject } from "../../lib/find/project-api";
-	import { buildProjectStages } from "../../lib/find/project-stages";
+	import { FIND_ROUTES, type ProjectBenchmark } from "../../lib/find";
 	import { getBenchmarkProgress } from "../../lib/find/project-progress";
 	import {
 		approvedModelModelLabel,
@@ -18,7 +15,6 @@
 	} from "../../lib/find/project-home";
 	import { scenarioLabel } from "../../lib/find/scenario-label";
 	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
-	import { listProjectQuickCompares, type QuickCompareRecord } from "../../lib/quick-compare-api";
 
 	interface Team {
 		_id: string;
@@ -31,25 +27,18 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		teams: Team[];
-		showQuickCompare: boolean;
-		showBenchmarks: boolean;
 		/** Shows "Download brief" (needs benchmark.export). */
 		canExportBrief?: boolean;
 	}
 
-	let { orgId, projectId, activeTeamId, activeTeamName, teams, showQuickCompare, showBenchmarks, canExportBrief = false }: Props = $props();
+	let { orgId, projectId, activeTeamId, activeTeamName, teams, canExportBrief = false }: Props = $props();
 
-	let project = $state<Project | null>(null);
 	let benchmarks = $state<ProjectBenchmark[]>([]);
-	let quickCompares = $state<QuickCompareRecord[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	const stage = $derived(
-		buildProjectStages(projectId, { quickCompare: showQuickCompare, benchmarks: showBenchmarks }, benchmarks, quickCompares)
-			.find((item) => item.id === "decide"),
-	);
-	const active = $derived(benchmarks.filter((benchmark) => !benchmark.archivedAt));
+	// The list leaves archived benchmarks out.
+	const active = $derived(benchmarks);
 	const approved = $derived(active.filter((benchmark) => benchmark.approvedModel));
 	const byScenario = $derived(groupApprovalsByScenario(active));
 	const pending = $derived(
@@ -71,19 +60,11 @@
 	);
 
 	async function load() {
-		loading = true;
 		error = null;
 		try {
-			const [{ project: ws }, b, q] = await Promise.all([
-				fetchProject(orgId, projectId),
-				showBenchmarks ? listProjectBenchmarks(orgId, projectId) : Promise.resolve([]),
-				showQuickCompare ? listProjectQuickCompares(orgId, projectId) : Promise.resolve([]),
-			]);
-			project = ws;
-			benchmarks = b;
-			quickCompares = q;
+			benchmarks = await listProjectBenchmarks(orgId, projectId);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load decisions";
+			error = err instanceof Error ? err.message : "Failed to load approvals";
 		} finally {
 			loading = false;
 		}
@@ -141,7 +122,7 @@
 	<div class="flex flex-wrap items-center gap-3">
 	{#if benchmark.approvedModel?.withoutBenchmark}
 		<a href={FIND_ROUTES.projectQuickCompareDetail(projectId, benchmark.approvedModel.withoutBenchmark.quickCompareId)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
-			View Quick Compare
+			View comparison
 		</a>
 	{:else}
 		<a href={FIND_ROUTES.projectBenchmarkResults(projectId, benchmark._id)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
@@ -157,35 +138,16 @@
 </li>
 {/snippet}
 
-<FindModelsProjectLayout
-	{orgId}
-	{projectId}
-	{activeTeamId}
-	{activeTeamName}
-	projectName={project?.name}
-	projectDescription={project?.description}
-	chrome="overview"
->
-	<ProjectStageBar {orgId} {projectId} current="decide" {showQuickCompare} {showBenchmarks} {benchmarks} {quickCompares} hasPinnedPrompt={project ? Boolean(project.pinnedPrompt) : undefined} />
-	<ProjectTabPanel>
-		<div class="space-y-6">
-			<div>
-				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Decide</h2>
-				<p class="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-					Pick the model to ship, get it approved, and keep a record of who decided what.
-				</p>
-			</div>
 
-			{#if loading}
-				<p role="status" class="text-sm text-slate-500">Loading decisions…</p>
-			{:else if error}
-				<div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-					{error}
-					<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
-				</div>
-			{:else if stage && stage.state !== "open"}
-				<StageLockedNotice {stage} />
-			{:else}
+{#if loading}
+	<p role="status" class="text-sm text-slate-500">Loading approvals…</p>
+{:else if error}
+	<div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+		{error}
+		<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
+	</div>
+{:else}
+	<div class="space-y-4">
 				<section aria-labelledby="decide-approved" class="card p-4">
 					<h3 id="decide-approved" class="text-sm font-semibold text-slate-900 dark:text-white">Approved model per scenario</h3>
 					<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Each scenario has one approved model. Approving another for the same scenario replaces it, and the earlier one stays in its history.</p>
@@ -282,21 +244,12 @@
 					</section>
 				{/if}
 
-				{#if approved.length === 0 && pending.length === 0 && ready.length === 0}
-					<p class="text-sm text-slate-600 dark:text-slate-300">
-						Run a benchmark to get recommendations you can approve.
-						<a href={FIND_ROUTES.projectBenchmarks(projectId)} class="font-medium text-brand-700 hover:underline dark:text-brand-300">Go to Benchmark</a>
-					</p>
-				{/if}
 
-				{#if pending.length === 0}
-					<DecideWithoutBenchmark {orgId} {projectId} {quickCompares} onsubmitted={() => void load()} />
-				{/if}
-
-				<section aria-label="Decision history">
-					<DecisionHistory {orgId} {teams} {activeTeamId} {activeTeamName} projectFilterId={projectId} embedded {canExportBrief} />
-				</section>
-			{/if}
-		</div>
-	</ProjectTabPanel>
-</FindModelsProjectLayout>
+		<details class="card p-4">
+			<summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">Decision history</summary>
+			<div class="mt-3">
+				<DecisionHistory {orgId} {teams} {activeTeamId} {activeTeamName} projectFilterId={projectId} embedded {canExportBrief} />
+			</div>
+		</details>
+	</div>
+{/if}

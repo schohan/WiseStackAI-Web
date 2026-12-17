@@ -2,6 +2,8 @@ import { type Db, ObjectId } from "mongodb";
 import { publishJobUpdate } from "../../../../modules/live-updates/job-update-bus";
 import {
   QUICK_COMPARES_COLLECTION,
+  type QuickCompareChoice,
+  type QuickCompareChoiceRecord,
   type QuickCompareDocument,
   type QuickCompareRun,
   type QuickCompareSnapshotModel,
@@ -13,6 +15,8 @@ export interface QuickCompareProjectSummary {
   completed: number;
   /** Queued or running now. */
   running: number;
+  /** Comparisons with a model chosen. */
+  withChoice: number;
   lastUpdatedAt: string;
 }
 
@@ -63,7 +67,7 @@ export class QuickCompareRepository {
     projectIds: ObjectId[],
   ): Promise<Map<string, QuickCompareProjectSummary>> {
     const rows = await this.col()
-      .aggregate<{ _id: ObjectId; total: number; completed: number; running: number; lastUpdatedAt: Date }>([
+      .aggregate<{ _id: ObjectId; total: number; completed: number; running: number; withChoice: number; lastUpdatedAt: Date }>([
         {
           $match: {
             organizationId: this.orgId,
@@ -77,6 +81,7 @@ export class QuickCompareRepository {
             total: { $sum: 1 },
             completed: { $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] } },
             running: { $sum: { $cond: [{ $in: ["$status", ["queued", "running"]] }, 1, 0] } },
+            withChoice: { $sum: { $cond: [{ $ifNull: ["$winnerInferenceId", false] }, 1, 0] } },
             lastUpdatedAt: { $max: "$updatedAt" },
           },
         },
@@ -89,6 +94,7 @@ export class QuickCompareRepository {
           total: row.total,
           completed: row.completed,
           running: row.running,
+          withChoice: row.withChoice,
           lastUpdatedAt: row.lastUpdatedAt.toISOString(),
         },
       ]),
@@ -128,8 +134,8 @@ export class QuickCompareRepository {
       creditsEstimated: number;
       creditsCharged: number;
       models: QuickCompareSnapshotModel[];
-      /** Attachment for the new run. Omitted removes the file. */
-      attachment?: QuickCompareDocument["attachment"];
+      /** Files for the new run. Empty removes them. */
+      attachments: NonNullable<QuickCompareDocument["attachments"]>;
       currentRunId: string;
       archivedRun: QuickCompareRun;
       winnerRunId?: string;
@@ -148,7 +154,7 @@ export class QuickCompareRepository {
             ? { promptTemplateEdited: patch.promptTemplateEdited }
             : {}),
           models: patch.models,
-          ...(patch.attachment ? { attachment: patch.attachment } : {}),
+          ...(patch.attachments.length > 0 ? { attachments: patch.attachments } : {}),
           currentRunId: patch.currentRunId,
           ...(patch.winnerRunId ? { winnerRunId: patch.winnerRunId } : {}),
           status: "queued",
@@ -167,12 +173,48 @@ export class QuickCompareRepository {
           archivedAt: "",
           // The new run's job id is set once it is queued.
           executionJobId: "",
-          ...(patch.attachment ? {} : { attachment: "" }),
+          ...(patch.attachments.length > 0 ? {} : { attachments: "" }),
         },
       },
       { returnDocument: "after" },
     );
     if (updated) publishJobUpdate("quick_compare", id.toString());
+    return updated;
+  }
+
+  /** Records the winner under its name; the choice it replaces goes to `choiceHistory`. */
+  async setChoice(
+    id: ObjectId,
+    input: {
+      winnerInferenceId: string;
+      winnerModelId?: string;
+      winnerRunId?: string;
+      choice: QuickCompareChoice;
+      previous: QuickCompareChoiceRecord | null;
+    },
+  ): Promise<QuickCompareDocument | null> {
+    const updated = await this.col().findOneAndUpdate(
+      { _id: id, organizationId: this.orgId },
+      {
+        $set: {
+          winnerInferenceId: input.winnerInferenceId,
+          ...(input.winnerModelId ? { winnerModelId: input.winnerModelId } : {}),
+          ...(input.winnerRunId ? { winnerRunId: input.winnerRunId } : {}),
+          choice: input.choice,
+          updatedAt: new Date(),
+        },
+        ...(input.winnerModelId && input.winnerRunId
+          ? {}
+          : {
+              $unset: {
+                ...(input.winnerModelId ? {} : { winnerModelId: "" }),
+                ...(input.winnerRunId ? {} : { winnerRunId: "" }),
+              },
+            }),
+        ...(input.previous ? { $push: { choiceHistory: input.previous } } : {}),
+      },
+      { returnDocument: "after" },
+    );
     return updated;
   }
 

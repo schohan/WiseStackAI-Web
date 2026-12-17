@@ -123,3 +123,10 @@ export async function quickCompareView(
 ): Promise<Record<string, unknown>> {
   return withPromptProvenance(auth.db, auth.orgId, auth.session.user.id, headers, serializeQuickCompare(trial));
 }
+
+/** `attachmentFileIds` from a request body. null removes every file; undefined means the field was absent. */
+export function readAttachmentFileIds(body: Record<string, unknown>): string[] | null | undefined {
+  if (body.attachmentFileIds === null) return null;
+  if (!Array.isArray(body.attachmentFileIds)) return undefined;
+  return body.attachmentFileIds.filter((id): id is string => typeof id === "string").map((id) => id.trim()).filter(Boolean);
+}

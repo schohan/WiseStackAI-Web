@@ -1,13 +1,16 @@
 <script lang="ts">
-	import ProjectWorkCard from "../find/ProjectWorkCard.svelte";
-	import ProjectWorkList from "../find/ProjectWorkList.svelte";
-	import ProjectWorkOutcome from "../find/ProjectWorkOutcome.svelte";
+	import ProjectWorkCard from "./ProjectWorkCard.svelte";
+	import ProjectWorkList from "./ProjectWorkList.svelte";
+	import ProjectWorkOutcome from "./ProjectWorkOutcome.svelte";
 	import { benchmarkStatusClass } from "../../lib/features/benchmarks/ui/project-benchmark-summary";
-	import ProjectStageBar from "../find/ProjectStageBar.svelte";
+	import ProjectTabs from "./ProjectTabs.svelte";
 	import { isArchivedProject } from "../../lib/find/project-stats";
-	import FindModelsProjectLayout from "../find/FindModelsProjectLayout.svelte";
-	import ProjectTabPanel from "../find/ProjectTabPanel.svelte";
-	import QuickCompareExchangeDrawer from "./QuickCompareExchangeDrawer.svelte";
+	import { NO_ACCESS_REASON } from "../../lib/find/project-tabs";
+	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
+	import ProjectTabPanel from "./ProjectTabPanel.svelte";
+	import QuickCompareExchangeDrawer from "../quick-compare/QuickCompareExchangeDrawer.svelte";
+	import QuickCompareWizard from "../quick-compare/QuickCompareWizard.svelte";
+	import type { AttachmentLimits } from "../../lib/quick-compare-rules";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchProject } from "../../lib/find/project-api";
 	import {
@@ -26,8 +29,12 @@
 		projectId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
+		showQuickCompare: boolean;
 		showBenchmarks: boolean;
 		canRunQuickCompare?: boolean;
+		/** For the composer an empty project shows in place of the list. */
+		userId: string;
+		attachmentLimits: AttachmentLimits;
 	}
 
 	interface MatchWinner {
@@ -46,12 +53,19 @@
 		projectId,
 		activeTeamId,
 		activeTeamName,
+		showQuickCompare,
 		showBenchmarks,
 		canRunQuickCompare = false,
+		userId,
+		attachmentLimits,
 	}: Props = $props();
 
 	let project = $state<Project | null>(null);
 	let trials = $state<QuickCompareRecord[]>([]);
+	/** Show only comparisons with a model choice. */
+	let onlyChosen = $state(false);
+	const chosenCount = $derived(trials.filter((trial) => trial.winnerInferenceId).length);
+	const visibleTrials = $derived(onlyChosen && chosenCount > 0 ? trials.filter((trial) => trial.winnerInferenceId) : trials);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
@@ -83,14 +97,14 @@
 		try {
 			const [{ project: ws }, list] = await Promise.all([
 				fetchProject(orgId, projectId),
-				listProjectQuickCompares(orgId, projectId, { archived }),
+				showQuickCompare ? listProjectQuickCompares(orgId, projectId, { archived }) : Promise.resolve([]),
 			]);
 			if (seq !== loadSeq) return;
 			project = ws;
 			trials = list;
 		} catch (err) {
 			if (seq !== loadSeq) return;
-			error = err instanceof Error ? err.message : "Failed to load Quick Compares";
+			error = err instanceof Error ? err.message : "Failed to load comparisons";
 		} finally {
 			if (seq === loadSeq) loading = false;
 		}
@@ -129,7 +143,7 @@
 			await setQuickCompareArchived(orgId, trial._id, view !== "archived");
 			await load(view === "archived", true);
 		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not update this Quick Compare";
+			actionError = err instanceof Error ? err.message : "Could not update this comparison";
 		} finally {
 			actingId = null;
 		}
@@ -139,8 +153,8 @@
 		if (!canRunQuickCompare || actingId) return;
 		const running = trial.status === "queued" || trial.status === "running";
 		const message = running
-			? "Delete this Quick Compare? The run will be cancelled and the Quick Compare will be permanently removed."
-			: "Delete this Quick Compare? This permanently removes the prompt, outputs, and saved preference.";
+			? "Delete this comparison? The run will be cancelled and the comparison will be permanently removed."
+			: "Delete this comparison? This permanently removes the prompt, outputs, and model choice.";
 		if (!confirm(message)) return;
 		actingId = trial._id;
 		actionError = null;
@@ -149,7 +163,7 @@
 			await deleteQuickCompare(orgId, trial._id);
 			await load(view === "archived", true);
 		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not delete this Quick Compare";
+			actionError = err instanceof Error ? err.message : "Could not delete this comparison";
 		} finally {
 			actingId = null;
 		}
@@ -259,13 +273,15 @@
 		!loading && !error && project && !isArchivedProject(project) &&
 		canRunQuickCompare && view === "active",
 	);
+	/** An empty project opens on the composer: the first thing to do is compare models. */
+	const showComposer = $derived(Boolean(canCreate) && trials.length === 0 && !actionError);
 </script>
 
 <svelte:window onclick={closeMenuFromWindow} onkeydown={closeMenuOnEscape} />
 
 {#snippet createAction()}
 	{#if canCreate}
-		<a href={FIND_ROUTES.projectQuickCompareNew(projectId)} class="btn btn--primary text-sm">New Quick Compare</a>
+		<a href={FIND_ROUTES.projectQuickCompareNew(projectId)} class="btn btn--primary text-sm">Compare models</a>
 	{/if}
 {/snippet}
 
@@ -277,32 +293,75 @@
 	projectName={project?.name}
 	projectDescription={project?.description}
 	chrome="overview"
+	headerActions={trials.length > 0 ? createAction : undefined}
 >
-	<ProjectStageBar {orgId} {projectId} current="shortlist" {showBenchmarks} showQuickCompare={true} hasPinnedPrompt={project ? Boolean(project.pinnedPrompt) : undefined} actions={createAction} />
+	<ProjectTabs {projectId} current="overview" {showQuickCompare} {showBenchmarks} />
 	<ProjectTabPanel>
+		{#if !showQuickCompare}
+			<div class="rounded-xl border border-slate-200 p-6 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
+				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Comparing models isn't turned on for you</h2>
+				<p class="mt-1">{NO_ACCESS_REASON}</p>
+				{#if showBenchmarks}
+					<a class="link mt-3 inline-block" href={FIND_ROUTES.projectBenchmarks(projectId)}>Open Benchmarks</a>
+				{/if}
+			</div>
+		{:else if showComposer}
+			<QuickCompareWizard
+				embedded
+				{userId}
+				{orgId}
+				{projectId}
+				{activeTeamId}
+				{activeTeamName}
+				canRunQuickCompare
+				{attachmentLimits}
+			/>
+			<p class="mt-6 text-xs text-slate-500 dark:text-slate-400">
+				{#if showBenchmarks}
+					Already have a set of test prompts with expected answers?
+					<a class="link" href={FIND_ROUTES.projectBenchmarks(projectId)}>Run a benchmark</a> (advanced).
+				{/if}
+				<button type="button" class="link" onclick={() => setView("archived")}>Show archived comparisons</button>
+			</p>
+		{:else}
 		<ProjectWorkList
-			title="Quick Compares"
+			title="Comparisons"
 			{view}
 			onViewChange={setView}
 			{loading}
 			{error}
 			onRetry={() => load(view === "archived")}
 			empty={trials.length === 0 && !actionError}
-			emptyTitle={view === "archived" ? "No archived Quick Compares" : "No Quick Compares yet"}
-			emptyDescription={view === "active" ? "Compare model responses to a prompt." : undefined}
+			emptyTitle={view === "archived" ? "No archived comparisons" : "Compare models on your prompt"}
+			emptyDescription={view === "active"
+				? "Send one prompt, with optional files, to several models and read their answers side by side. Choose the best model, then watch it for changes."
+				: undefined}
 		>
 			{#snippet emptyAction()}
-				{#if canCreate}<a href={FIND_ROUTES.projectQuickCompareNew(projectId)} class="btn btn--secondary text-sm">New Quick Compare</a>{/if}
+				{#if canCreate}<a href={FIND_ROUTES.projectQuickCompareNew(projectId)} class="btn btn--primary text-sm">Compare models</a>{/if}
+				{#if view === "active" && showBenchmarks}
+					<p class="mt-4 text-xs text-slate-500 dark:text-slate-400">
+						Already have a set of test prompts with expected answers?
+						<a class="link" href={FIND_ROUTES.projectBenchmarks(projectId)}>Run a benchmark</a> (advanced).
+					</p>
+				{/if}
 			{/snippet}
 
 			{#if actionError}
 				<p role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">{actionError}</p>
 			{/if}
 
+			{#if chosenCount > 0 && (chosenCount < trials.length || onlyChosen)}
+				<div class="mb-3 inline-flex rounded-lg border border-slate-200 p-0.5 text-sm dark:border-gray-700" role="group" aria-label="Filter comparisons">
+					<button type="button" class="rounded-md px-3 py-1 {onlyChosen ? 'text-slate-600 dark:text-slate-300' : 'bg-slate-100 font-medium dark:bg-gray-800'}" aria-pressed={!onlyChosen} onclick={() => (onlyChosen = false)}>All ({trials.length})</button>
+					<button type="button" class="rounded-md px-3 py-1 {onlyChosen ? 'bg-slate-100 font-medium dark:bg-gray-800' : 'text-slate-600 dark:text-slate-300'}" aria-pressed={onlyChosen} onclick={() => (onlyChosen = true)}>With a model choice ({chosenCount})</button>
+				</div>
+			{/if}
+
 			<ul class="space-y-3">
-				{#each trials as trial (trial._id)}
+				{#each visibleTrials as trial (trial._id)}
 					{@const winner = matchWinner(trial)}
-					{@const prompt = trial.prompt.trim() || "Untitled Quick Compare"}
+					{@const prompt = trial.prompt.trim() || "Untitled comparison"}
 					{@const menuOpen = openMenuId === trial._id}
 					{@const inProgress = trial.status === "queued" || trial.status === "running"}
 					{@const runCount = (trial.runs?.length ?? 0) + 1}
@@ -310,7 +369,7 @@
 						<ProjectWorkCard
 							title={trial.name?.trim() || prompt}
 							href={matchHref(trial._id)}
-							actionLabel={trial.status === "completed" ? "View results" : inProgress ? "View progress" : "View Quick Compare"}
+							actionLabel={trial.status === "completed" ? "View results" : inProgress ? "View progress" : "View comparison"}
 							statusLabel={statusLabel(trial.status)}
 							statusClass={benchmarkStatusClass(trial.status)}
 							updatedAt={trial.updatedAt ?? trial.completedAt ?? trial.createdAt}
@@ -367,9 +426,9 @@
 						{#snippet matchBody()}
 							{#if winner}
 								<ProjectWorkOutcome
-									label="Saved preference"
-									text={winner.name}
-									detail={[winner.provider, `From run ${winner.runNumber}`].filter(Boolean).join(" · ")}
+									label="Model choice"
+									text={trial.choice?.name ?? winner.name}
+									detail={[trial.choice ? winner.name : null, winner.provider, `From run ${winner.runNumber}`].filter(Boolean).join(" · ")}
 									accent
 								>
 									{#snippet action()}
@@ -381,10 +440,10 @@
 									{/snippet}
 								</ProjectWorkOutcome>
 							{:else if trial.status === "completed"}
-								<ProjectWorkOutcome label="Selection" text="No preference saved">
+								<ProjectWorkOutcome label="Model choice" text="No model chosen yet">
 									{#snippet action()}
 										{#if canRunQuickCompare}
-											<a href={`${matchHref(trial._id)}#best-match-title`} class="text-xs font-medium text-primary hover:underline">Save a preference</a>
+											<a href={`${matchHref(trial._id)}#best-match-title`} class="text-xs font-medium text-primary hover:underline">Choose a model</a>
 										{/if}
 									{/snippet}
 								</ProjectWorkOutcome>
@@ -406,6 +465,7 @@
 				{/each}
 			</ul>
 		</ProjectWorkList>
+		{/if}
 	</ProjectTabPanel>
 </FindModelsProjectLayout>
 

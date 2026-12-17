@@ -19,6 +19,9 @@ A member scores shortlisted models on a dataset. The run costs credits up front 
 5. Reading a run (`getBenchmark`) calls `reconcileWithJob`: a run whose job ended without recording it is failed (or cancelled) and refunded.
 6. Stale jobs: the maintenance command (see 10) calls `reconcileStaleExecutionJobs` in `src/lib/features/operations/reconcile-stale-jobs.ts`.
 7. After the run: recommendation, approval (`approve-model.ts`), drift watch (see 13).
+   - The results page (`src/lib/features/benchmarks/ui/BenchmarkResultsDashboard.svelte`) shows the benchmark's steps, Dataset → Models → Run → Review → Approve (`benchmark-steps.ts`, `BenchmarkSteps.svelte`), and, once a model is submitted, a collapsed **Decision record**: its timeline and comments (`BenchmarkDecisionRecord.svelte`, from `GET /api/orgs/<org>/decisions/<benchmark>`).
+   - Approvals have no page of their own: the Benchmarks page (`src/components/find/ProjectLibraryPage.svelte`) opens with `ProjectApprovalsSummary.svelte`, which shows the approved model per scenario, what is in review, what is ready to decide, and the project's decision history. `/app/projects/<id>/decide` redirects there, and decision notifications link to the benchmark (or to the Benchmarks page for an approval without a benchmark).
+   - A benchmark can also start from a comparison's model choice ("Benchmark this choice", see 06).
 
 ## Data
 

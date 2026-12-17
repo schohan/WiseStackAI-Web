@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { quickComparePromptReturnPath } from "./quick-compare-prompt-return";
 
 const projectId = "ws1";
-const expected = "/app/projects/ws1/shortlist/new";
+const expected = "/app/projects/ws1/compare/new";
 
 describe("quickComparePromptReturnPath", () => {
 	it("accepts this project's new-match path", () => {
@@ -12,9 +12,9 @@ describe("quickComparePromptReturnPath", () => {
 
 	it("rejects other paths and absolute urls", () => {
 		expect(quickComparePromptReturnPath(projectId, "/app/projects/ws1/prompts")).toBeNull();
-		expect(quickComparePromptReturnPath(projectId, "/app/projects/other/shortlist/new")).toBeNull();
-		expect(quickComparePromptReturnPath(projectId, "https://evil.example/app/projects/ws1/shortlist/new")).toBeNull();
-		expect(quickComparePromptReturnPath(projectId, "//evil.example/app/projects/ws1/shortlist/new")).toBeNull();
+		expect(quickComparePromptReturnPath(projectId, "/app/projects/other/compare/new")).toBeNull();
+		expect(quickComparePromptReturnPath(projectId, "https://evil.example/app/projects/ws1/compare/new")).toBeNull();
+		expect(quickComparePromptReturnPath(projectId, "//evil.example/app/projects/ws1/compare/new")).toBeNull();
 		expect(quickComparePromptReturnPath(projectId, null)).toBeNull();
 	});
 });

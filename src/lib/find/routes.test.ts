@@ -4,6 +4,7 @@ import {
 	benchmarksHref,
 	isProjectsPath,
 	legacyProjectPreviewHref,
+	legacyProjectStageHref,
 	projectSectionFromPath,
 	projectTargetFromPath,
 } from "./routes";
@@ -18,9 +19,31 @@ describe("FIND_ROUTES", () => {
 	it("puts prompts inside the project", () => {
 		expect(FIND_ROUTES.prompt("ws1", "p1")).toBe("/app/projects/ws1/prompts/p1");
 		expect(FIND_ROUTES.promptNew("ws1")).toBe("/app/projects/ws1/prompts/new");
-		expect(FIND_ROUTES.promptNew("ws1", { returnTo: "/app/projects/ws1/shortlist/new" })).toBe(
-			"/app/projects/ws1/prompts/new?returnTo=%2Fapp%2Fprojects%2Fws1%2Fshortlist%2Fnew",
+		expect(FIND_ROUTES.promptNew("ws1", { returnTo: "/app/projects/ws1/compare/new" })).toBe(
+			"/app/projects/ws1/prompts/new?returnTo=%2Fapp%2Fprojects%2Fws1%2Fcompare%2Fnew",
 		);
+	});
+
+	it("puts comparisons on the project home and under /compare", () => {
+		expect(FIND_ROUTES.projectQuickCompare("ws1")).toBe("/app/projects/ws1");
+		expect(FIND_ROUTES.projectQuickCompareNew("ws1")).toBe("/app/projects/ws1/compare/new");
+		expect(FIND_ROUTES.projectQuickCompareDetail("ws1", "m1")).toBe("/app/projects/ws1/compare/m1");
+		expect(FIND_ROUTES.projectWatches("ws1")).toBe("/app/projects/ws1/watches");
+		expect(FIND_ROUTES.projectPrompts("ws1")).toBe("/app/projects/ws1/prompts");
+	});
+
+	it("sends retired stage URLs to where they moved, keeping the query", () => {
+		expect(legacyProjectStageHref("ws1", "shortlist")).toBe("/app/projects/ws1");
+		expect(legacyProjectStageHref("ws1", "shortlist", "", "?view=archived")).toBe("/app/projects/ws1?view=archived");
+		expect(legacyProjectStageHref("ws1", "shortlist", "new", "?scenarioId=DOC_QA")).toBe(
+			"/app/projects/ws1/compare/new?scenarioId=DOC_QA",
+		);
+		expect(legacyProjectStageHref("ws1", "shortlist", "m1/")).toBe("/app/projects/ws1/compare/m1");
+		expect(legacyProjectStageHref("ws1", "monitor")).toBe("/app/projects/ws1/watches");
+		expect(legacyProjectStageHref("ws1", "prompt")).toBe("/app/projects/ws1/prompts");
+		expect(legacyProjectStageHref("a/b", "monitor")).toBe("/app/projects/a%2Fb/watches");
+		expect(legacyProjectStageHref("ws1", "decide")).toBe("/app/projects/ws1/benchmark");
+		expect(legacyProjectStageHref("ws1", "benchmark")).toBeNull();
 	});
 
 	it("builds the hub filter URL", () => {
@@ -36,6 +59,9 @@ describe("FIND_ROUTES", () => {
 		expect(href("project=ws1&tab=benchmark")).toBe("/app/projects/ws1/benchmark");
 		expect(href("project=ws1&tab=settings")).toBe("/app/projects/ws1/settings");
 		expect(href("project=ws1&tab=overview")).toBe("/app/projects/ws1");
+		expect(href("project=ws1&tab=shortlist")).toBe("/app/projects/ws1");
+		expect(href("project=ws1&tab=monitor")).toBe("/app/projects/ws1/watches");
+		expect(href("project=ws1&tab=prompt")).toBe("/app/projects/ws1/prompts");
 		expect(href("project=ws1&tab=nope")).toBe("/app/projects/ws1");
 		expect(href("project=a/b")).toBe("/app/projects/a%2Fb");
 		expect(href("filter=archived")).toBeNull();
@@ -68,19 +94,17 @@ describe("path matchers", () => {
 });
 
 describe("projectSectionFromPath", () => {
-	it("maps project routes onto stages", () => {
-		expect(projectSectionFromPath("/app/projects/ws1")).toBe("overview");
-		expect(projectSectionFromPath("/app/projects/ws1/prompt")).toBe("prompt");
-		expect(projectSectionFromPath("/app/projects/ws1/shortlist")).toBe("shortlist");
-		expect(projectSectionFromPath("/app/projects/ws1/shortlist/m1")).toBe("shortlist");
-		expect(projectSectionFromPath("/app/projects/ws1/benchmark")).toBe("benchmark");
-		expect(projectSectionFromPath("/app/projects/ws1/benchmark/ev1/runs/r1")).toBe("benchmark");
-		expect(projectSectionFromPath("/app/projects/ws1/benchmark/new")).toBe("benchmark");
-		expect(projectSectionFromPath("/app/projects/ws1/decide")).toBe("decide");
-		expect(projectSectionFromPath("/app/projects/ws1/monitor/")).toBe("monitor");
+	it("maps project routes onto the four tabs", () => {
+		expect(projectSectionFromPath("/app/projects/ws1")).toBe("comparisons");
+		expect(projectSectionFromPath("/app/projects/ws1/compare/new")).toBe("comparisons");
+		expect(projectSectionFromPath("/app/projects/ws1/compare/m1")).toBe("comparisons");
+		expect(projectSectionFromPath("/app/projects/ws1/watches/")).toBe("watches");
+		expect(projectSectionFromPath("/app/projects/ws1/benchmark")).toBe("benchmarks");
+		expect(projectSectionFromPath("/app/projects/ws1/benchmark/ev1/runs/r1")).toBe("benchmarks");
+		expect(projectSectionFromPath("/app/projects/ws1/datasets")).toBe("benchmarks");
 		expect(projectSectionFromPath("/app/projects/ws1/settings")).toBe("settings");
-		expect(projectSectionFromPath("/app/projects/ws1/datasets")).toBe("datasets");
-		expect(projectSectionFromPath("/app/projects/ws1/prompts/p1")).toBe("prompt");
+		expect(projectSectionFromPath("/app/projects/ws1/prompts")).toBe("settings");
+		expect(projectSectionFromPath("/app/projects/ws1/prompts/p1")).toBe("settings");
 	});
 });
 
@@ -93,12 +117,9 @@ describe("projectTargetFromPath", () => {
 			benchmarkId: "ev1",
 		});
 		expect(projectTargetFromPath("/app/projects/ws1/benchmark/new")).toEqual({});
-		expect(projectTargetFromPath("/app/projects/ws1/shortlist")).toEqual({
-			library: "shortlist",
-		});
-		expect(projectTargetFromPath("/app/projects/ws1/shortlist/m1")).toEqual({
+		expect(projectTargetFromPath("/app/projects/ws1/compare/m1")).toEqual({
 			matchId: "m1",
 		});
-		expect(projectTargetFromPath("/app/projects/ws1/shortlist/new")).toEqual({});
+		expect(projectTargetFromPath("/app/projects/ws1/compare/new")).toEqual({});
 	});
 });

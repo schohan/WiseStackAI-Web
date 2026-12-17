@@ -844,8 +844,8 @@
 				selectedModelIds = new Set(modelIds);
 				preselectNote =
 					source === "winners"
-						? "Shortlisted the winners of this project's Quick Compares. Add or remove models as you need."
-						: "Shortlisted the models from this project's latest Quick Compare. Add or remove models as you need.";
+						? "Shortlisted the models chosen in this project's comparisons. Add or remove models as you need."
+						: "Shortlisted the models from this project's latest comparison. Add or remove models as you need.";
 			})
 			.catch(() => undefined);
 	});
@@ -927,7 +927,7 @@
 	{/if}
 
 	{#if currentStep === "models" && sourceMatch?.unavailableModels?.length}
-		<p role="status" class="mb-3 text-sm text-amber-700 dark:text-amber-300">Choose replacements for unavailable Quick Compare models: {sourceMatch.unavailableModels.join(", ")}.</p>
+		<p role="status" class="mb-3 text-sm text-amber-700 dark:text-amber-300">Choose replacements for unavailable models from the comparison: {sourceMatch.unavailableModels.join(", ")}.</p>
 	{/if}
 	{#if currentStep === "models" && preselectNote}
 		<p role="status" class="mb-3 text-sm text-slate-600 dark:text-slate-300">{preselectNote}</p>

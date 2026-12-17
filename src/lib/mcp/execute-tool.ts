@@ -229,14 +229,15 @@ export async function executeTool(
       case "set_quick_compare_winner": {
         const matchId = asString(args.matchId);
         const inferenceId = asString(args.inferenceId);
-        if (!matchId || !inferenceId) {
-          return fail("VALIDATION_ERROR", "matchId and inferenceId are required");
+        const name = asString(args.name);
+        if (!matchId || !inferenceId || !name) {
+          return fail("VALIDATION_ERROR", "matchId, inferenceId and name are required");
         }
         const id = oid(matchId, "matchId");
         if (!(id instanceof ObjectId)) return id;
         const result = await services.matcher.setWinner(
           id,
-          { inferenceId, benchmarkId: asString(args.benchmarkId) },
+          { inferenceId, name, note: asString(args.note), benchmarkId: asString(args.benchmarkId) },
           ctx,
         );
         return { ok: true, data: result };

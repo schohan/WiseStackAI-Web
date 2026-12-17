@@ -799,7 +799,7 @@
 		{#if layout === "workflow"}
 			<div class="flex items-center justify-between gap-3">
 				<p class="text-sm text-slate-600 dark:text-slate-300">
-					Open a collection and add its models to this Quick Compare.
+					Open a collection and add its models to this comparison.
 				</p>
 				{#if collectionCount != null && collectionCount > 0}
 					<a
@@ -907,23 +907,17 @@
 {/snippet}
 
 {#if quickCompareCreation}
-	<div class="space-y-4">
-		<MatchFlowNav steps={flowSteps} current={activeStep} label="Quick Compare steps"
-			onselect={(id) => setStep(id === "models" ? "models" : "prompt")} />
-		<div class:hidden={activeStep !== "prompt"}>
-			{#if leading}
-				{@render leading()}
-			{/if}
-		</div>
-		<div class:hidden={activeStep !== "models"} class="space-y-4">
-			<div class="flex flex-wrap items-start justify-between gap-2">
-				<div class="min-w-0 flex-1">
-					<h3 id="quick-compare-models-heading" tabindex="-1" class="text-lg font-semibold">Choose models</h3>
-					{#if promptPreview.trim()}
-						<p class="mt-1 truncate text-sm text-slate-600 dark:text-slate-400">{promptPreview}</p>
-					{/if}
-				</div>
-				<button type="button" class="btn btn--ghost btn--sm shrink-0" onclick={() => setStep("prompt")}>Back to prompt</button>
+	<!-- One screen: the prompt (leading), then the models to send it to. -->
+	<div class="space-y-6">
+		{#if leading}
+			{@render leading()}
+		{/if}
+		<div class="space-y-4">
+			<div class="min-w-0">
+				<h3 id="quick-compare-models-heading" tabindex="-1" class="text-lg font-semibold">Choose models</h3>
+				<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+					{requireImageInput ? "Showing models that read images, since files are attached." : "Pick two or more to compare. Filter by what the models can do."}
+				</p>
 			</div>
 			<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6">
 				<section aria-label="Find models" class="min-w-0 space-y-3">

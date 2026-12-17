@@ -75,13 +75,13 @@
 		if (pathname === base || pathname === `${base}/`) return null;
 		if (pathname.endsWith("/benchmark/new")) return "New benchmark";
 		if (pathname.includes("/benchmark/")) return "Results";
-		if (pathname.endsWith("/benchmark")) return "Benchmark";
-		if (pathname.endsWith("/shortlist/new")) return "New Quick Compare";
-		if (pathname.includes("/shortlist/")) return "Quick Compare results";
-		if (pathname.endsWith("/shortlist")) return "Shortlist";
-		if (pathname.endsWith("/prompt")) return "Prompt";
-		if (pathname.endsWith("/decide")) return "Decide";
-		if (pathname.endsWith("/monitor")) return "Monitor";
+		if (pathname.endsWith("/benchmark")) return "Benchmarks";
+		if (pathname.endsWith("/compare/new")) return "Compare models";
+		if (pathname.includes("/compare/")) return "Comparison";
+		if (pathname.endsWith("/prompts")) return "Prompts";
+		if (pathname.endsWith("/watches")) return "Watches";
+		if (pathname.endsWith("/datasets")) return "Datasets";
+		if (pathname.endsWith("/settings")) return "Settings";
 		return null;
 	});
 
@@ -111,10 +111,10 @@
 
 	const pageSubtitle = $derived(
 		mode === "new"
-			? "A project is one scenario. Run Quick Compares and benchmarks here, then approve the model you choose."
+			? "A project is one use case. Compare models on your prompts here, choose one, then watch it or benchmark it."
 			: mode === "project"
 				? (projectDescription?.trim() ||
-					"Run a Quick Compare across models, or benchmark them on a labeled dataset.")
+					"Compare models on your prompts, choose one, and watch it for changes.")
 				: activeTeamName
 					? `${activeTeamName} · each project tests models for one scenario.`
 					: "Each project tests models for one scenario.",

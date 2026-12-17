@@ -170,4 +170,23 @@ describe("platform model resolver", () => {
     expect(await resolvePlatformModel(db, "audioVideoSynthesis")).toMatchObject({ source: "settings", inferenceId: "amazon/nova-2-lite-v1" });
     expect((await clearPlatformModel(db, "audioVideoSynthesis", ctx)).source).toBe("unset");
   });
+
+  it("takes only embedding models for similarity, and picks a preferred one by itself", async () => {
+    expect((await resolvePlatformModel(db, "driftSimilarity")).inferenceId).toBeNull();
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertMany([
+      { id: "openai/text-embedding-3-small", name: "Text Embedding 3 Small", status: "active", capabilities: ["Embedding"] },
+      { id: "acme/embed-lite", name: "Embed Lite", status: "active", capabilities: ["Embedding"] },
+    ]);
+    expect(await resolvePlatformModel(db, "driftSimilarity")).toMatchObject({
+      source: "default",
+      inferenceId: "openai/text-embedding-3-small",
+    });
+    expect((await searchEligibleModels(db, "embed", "embedding")).map((row) => row.inferenceId).sort()).toEqual([
+      "acme/embed-lite",
+      "openai/text-embedding-3-small",
+    ]);
+    await expect(setPlatformModel(db, "driftSimilarity", "openai/gpt-4o-mini", ctx)).rejects.toThrow(/not an embedding model/);
+    await setPlatformModel(db, "driftSimilarity", "acme/embed-lite", ctx);
+    expect(await resolvePlatformModel(db, "driftSimilarity")).toMatchObject({ source: "settings", inferenceId: "acme/embed-lite" });
+  });
 });

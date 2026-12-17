@@ -144,16 +144,16 @@
 	const driftEmptyMessage = $derived.by(() => {
 		if (!definition || definition.approvedModel || completedRun) return undefined;
 		if (definition.status === "draft") {
-			return "Finish setup and run this benchmark. You can turn on drift monitoring after you save a model from the results.";
+			return "Finish setup and run this benchmark. Once a model from its results is approved, you can watch it for changes.";
 		}
-		return "Run this benchmark first. Drift monitoring compares later runs to a model you save from the results.";
+		return "Run this benchmark first. Once a model from its results is approved, you can watch it for changes.";
 	});
 
 	const driftNextAction = $derived.by(() => {
 		if (!definition || definition.status === "archived" || definition.approvedModel) return undefined;
 		if (completedRun) {
 			return {
-				label: "Review results and save a model",
+				label: "Review results and approve a model",
 				href: FIND_ROUTES.projectBenchmarkRunResults(
 					projectId,
 					definitionId,

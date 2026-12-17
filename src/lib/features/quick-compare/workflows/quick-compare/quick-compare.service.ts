@@ -1,6 +1,7 @@
 import { assertModelsMeetOrgAccess, hostRoutingFor, modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
 import { CaseFileService } from "../../../golden-datasets/workflows/case-files/case-files";
-import { modelsThatCannotReadImages } from "./quick-compare-attachment";
+import { modelsThatCannotReadImages, resolveAttachmentLimits } from "./quick-compare-attachment";
+import { attachmentLimitProblem, choiceNameProblem, choiceNoteProblem, CHOICE_NAME_MAX, CHOICE_NOTE_MAX } from "../../../../quick-compare-rules";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
@@ -70,6 +71,7 @@ import {
   type QuickCompareJudgmentStars,
   type QuickCompareOutput,
   type QuickCompareRun,
+  type QuickCompareAttachment,
   type QuickCompareSnapshotModel,
   type SetQuickCompareWinnerInput,
   type QuickCompareShortlistStatus,
@@ -358,7 +360,7 @@ export class QuickCompareService {
       by: "inferenceId",
       ids: resolvedModels.map((model) => model.inferenceId),
     });
-    const attachment = await this.resolveAttachment(input.attachmentFileId, resolvedModels);
+    const attachments = await this.resolveAttachments(input.attachmentFileIds, resolvedModels);
     const creditsEstimated = estimateQuickCompareCredits(resolvedModels.length);
     const now = new Date();
 
@@ -377,7 +379,7 @@ export class QuickCompareService {
       ...(input.name?.trim() ? { name: input.name.trim().slice(0, 100) } : {}),
       prompt,
       context: input.context?.trim() || undefined,
-      ...(attachment ? { attachment } : {}),
+      ...(attachments.length > 0 ? { attachments } : {}),
       ...(binding.promptTemplateId
         ? {
             promptTemplateId: binding.promptTemplateId,
@@ -574,17 +576,19 @@ export class QuickCompareService {
       by: "inferenceId",
       ids: nextModels.map((model) => model.inferenceId),
     });
-    const nextAttachment = await this.resolveAttachment(
-      input.attachmentFileId === undefined ? trial.attachment?.fileId : (input.attachmentFileId ?? undefined),
+    const previousAttachments = trial.attachments ?? [];
+    const nextAttachments = await this.resolveAttachments(
+      input.attachmentFileIds === undefined
+        ? previousAttachments.map((file) => file.fileId)
+        : (input.attachmentFileIds ?? []),
       nextModels,
     );
     const modelsChanged = nextModels !== trial.models;
     const previousModels = trial.models;
-    const previousAttachment = trial.attachment;
     const previousRoutes = trial.billingRoutes;
     const previousRunner = trial.runner;
     trial.models = nextModels;
-    trial.attachment = nextAttachment;
+    trial.attachments = nextAttachments;
 
     const winnerPinnedToCurrent =
       Boolean(trial.winnerInferenceId) &&
@@ -604,7 +608,7 @@ export class QuickCompareService {
         );
       } catch (err) {
         trial.models = previousModels;
-        trial.attachment = previousAttachment;
+        trial.attachments = previousAttachments;
         if (trial.status !== "completed") {
           await this.markTrialFailed(trial._id, {
             errorMessage: err instanceof Error ? err.message : "Insufficient credits",
@@ -622,7 +626,7 @@ export class QuickCompareService {
       mockScenario = await this.prepareRun(trial, input.mockScenario);
     } catch (err) {
       trial.models = previousModels;
-      trial.attachment = previousAttachment;
+      trial.attachments = previousAttachments;
       trial.billingRoutes = previousRoutes;
       trial.runner = previousRunner;
       if (modelsChanged) {
@@ -645,14 +649,14 @@ export class QuickCompareService {
       creditsEstimated,
       creditsCharged: creditsEstimated,
       models: nextModels,
-      ...(nextAttachment ? { attachment: nextAttachment } : {}),
+      attachments: nextAttachments,
       currentRunId: nextRunId,
       archivedRun,
       ...(winnerPinnedToCurrent ? { winnerRunId: archivedRun.id } : {}),
     });
     if (!queued) {
       trial.models = previousModels;
-      trial.attachment = previousAttachment;
+      trial.attachments = previousAttachments;
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       throw new QuickCompareInvalidStateError("This match is already running");
     }
@@ -677,7 +681,8 @@ export class QuickCompareService {
           previousStatus: trial.status,
           promptChanged: prompt !== archivedRun.prompt.trim(),
           modelsChanged,
-          attachmentChanged: nextAttachment?.fileId !== previousAttachment?.fileId,
+          attachmentsChanged:
+            nextAttachments.map((file) => file.fileId).join() !== previousAttachments.map((file) => file.fileId).join(),
           modelCount: nextModels.length,
           creditsEstimated,
         },
@@ -788,7 +793,7 @@ export class QuickCompareService {
     return {
       id: trial.currentRunId ?? new ObjectId().toString(),
       prompt: trial.prompt,
-      ...(trial.attachment ? { attachment: { ...trial.attachment } } : {}),
+      ...(trial.attachments?.length ? { attachments: trial.attachments.map((file) => ({ ...file })) } : {}),
       models: trial.models.map((model) => ({ ...model })),
       outputs: trial.outputs.map((output) => ({ ...output })),
       status: trial.status,
@@ -1146,6 +1151,10 @@ export class QuickCompareService {
 
     const inferenceId = input.inferenceId.trim();
     const located = this.locateWinnerRun(trial, inferenceId, input.runId);
+    const name = input.name.trim();
+    const note = input.note?.trim() ?? "";
+    const nameProblem = choiceNameProblem(name) ?? choiceNoteProblem(note);
+    if (nameProblem) throw new QuickCompareInvalidStateError(nameProblem);
 
     const resolved = await this.registry.resolveCatalogModelIds([inferenceId]);
     const winnerModelId = resolved.byInferenceId[inferenceId] ?? null;
@@ -1171,10 +1180,27 @@ export class QuickCompareService {
       }
     }
 
-    const updated = await this.repo.update(trialId, {
+    const now = new Date();
+    const previous = trial.winnerInferenceId && trial.choice
+      ? {
+          ...trial.choice,
+          inferenceId: trial.winnerInferenceId,
+          ...(trial.winnerRunId ? { runId: trial.winnerRunId } : {}),
+          ...(trial.winnerModelId ? { modelId: trial.winnerModelId } : {}),
+          replacedAt: now,
+        }
+      : null;
+    const updated = await this.repo.setChoice(trialId, {
       winnerInferenceId: inferenceId,
       winnerModelId: winnerModelId ?? undefined,
-      ...(located.runId ? { winnerRunId: located.runId } : {}),
+      winnerRunId: located.runId,
+      choice: {
+        name: name.slice(0, CHOICE_NAME_MAX),
+        ...(note ? { note: note.slice(0, CHOICE_NOTE_MAX) } : {}),
+        chosenBy: ctx.actorId,
+        chosenAt: now,
+      },
+      previous,
     });
 
     await this.auditRepo.log(
@@ -1185,6 +1211,7 @@ export class QuickCompareService {
         resourceType: "quickCompare",
         resourceId: trialId,
         after: {
+          choiceName: name,
           winnerInferenceId: inferenceId,
           winnerRunId: located.runId,
           winnerModelId,
@@ -1347,7 +1374,7 @@ export class QuickCompareService {
       runId,
       prompt,
       ...(trial.context ? { context: trial.context } : {}),
-      ...(trial.attachment ? { attachmentFileId: trial.attachment.fileId } : {}),
+      ...(trial.attachments?.length ? { attachmentFileIds: trial.attachments.map((file) => file.fileId) } : {}),
       ...(mockScenario ? { mockScenario } : {}),
       models: trial.models.map((model) => ({
         inferenceId: model.inferenceId,
@@ -1382,22 +1409,41 @@ export class QuickCompareService {
     }
   }
 
-  /** The attached file, checked to exist and to go only to models that read images. */
-  private async resolveAttachment(
-    fileId: string | undefined,
+  /**
+   * The attached files, checked to exist, to fit the system's count and total size limits, and to go
+   * only to models that read images. Repeated ids count once.
+   */
+  private async resolveAttachments(
+    fileIds: string[] | undefined,
     models: QuickCompareSnapshotModel[],
-  ): Promise<QuickCompareDocument["attachment"]> {
-    if (!fileId) return undefined;
-    const file = await new CaseFileService(this.db, this.orgId).find(fileId);
-    if (!file) throw new QuickCompareInvalidStateError("The attached file was not found or is no longer kept.");
+  ): Promise<QuickCompareAttachment[]> {
+    const ids = [...new Set((fileIds ?? []).filter(Boolean))];
+    if (ids.length === 0) return [];
+    const limits = await resolveAttachmentLimits(this.db, this.orgId);
+    // Count first, so a long list is refused before any file is looked up.
+    const tooMany = attachmentLimitProblem(ids.map(() => ({})), limits);
+    if (tooMany) throw new QuickCompareInvalidStateError(tooMany);
+    const service = new CaseFileService(this.db, this.orgId);
+    const files = await Promise.all(ids.map((id) => service.find(id)));
+    if (files.some((file) => !file)) {
+      throw new QuickCompareInvalidStateError("An attached file was not found or is no longer kept. Attach it again.");
+    }
+    const attachments = files.map((file, index) => ({
+      fileId: ids[index],
+      name: file!.originalName,
+      mimeType: file!.mimeType,
+      sizeBytes: file!.sizeBytes,
+    }));
+    const tooLarge = attachmentLimitProblem(attachments, limits);
+    if (tooLarge) throw new QuickCompareInvalidStateError(tooLarge);
     const blind = await modelsThatCannotReadImages(this.db, models.map((model) => model.inferenceId));
     if (blind.length > 0) {
       const names = models.filter((model) => blind.includes(model.inferenceId)).map((model) => model.displayName);
       throw new QuickCompareInvalidStateError(
-        `${names.join(", ")} can't read images. Pick models marked "Reads images" to compare on an attached file.`,
+        `${names.join(", ")} can't read images. Pick models marked "Reads images" to compare on attached files.`,
       );
     }
-    return { fileId, name: file.originalName, mimeType: file.mimeType };
+    return attachments;
   }
 
   private async refundCreditsIfNeeded(

@@ -1,14 +1,14 @@
 ---
 import AppLayout from "../../../../layouts/AppLayout.astro";
-import ProjectAllItemsPage from "../../../../components/find/ProjectAllItemsPage.svelte";
+import ProjectComparisonsPage from "../../../../components/find/ProjectComparisonsPage.svelte";
+import ProjectNotFound from "../../../../components/find/ProjectNotFound.astro";
+import { canOpenProjectPage } from "../../../../lib/find/project-page-guard";
+import { getProjectStageAccess } from "../../../../lib/find/project-stage-access";
 import { getAppUserContext } from "../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../lib/app-layout-props";
 import { getAuth } from "../../../../lib/auth";
 import { getMongoDb } from "../../../../lib/db-config";
-import { isBenchmarksEnabled } from "../../../../lib/features/benchmarks/workflows/runs/benchmark-access";
-import { quickCompareOpenForViewer } from "../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-access";
-import { SystemConfigService } from "../../../../lib/modules/system-config/system-config.service";
-import { canReadQuickCompare, canRunBenchmarks, canRunQuickCompare, hasPermission } from "../../../../lib/permissions";
+import { resolveAttachmentLimits } from "../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-attachment";
 
 export const prerender = false;
 
@@ -22,27 +22,29 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const projectId = Astro.params.projectId;
 if (!projectId) return Astro.redirect("/app/projects");
+const projectFound = await canOpenProjectPage(db, ctx.membership.organizationId, session.user.id, projectId);
+if (!projectFound) Astro.response.status = 404;
 
-const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
-const orgId = ctx.membership.organizationId;
-const quickCompareEnabled = quickCompareOpenForViewer(
-	await new SystemConfigService(db).isFeatureEnabled(orgId, "enableQuickCompare"),
-);
-const showQuickCompare = quickCompareEnabled && canReadQuickCompare(permCtx);
-const showBenchmarks =
-	(await isBenchmarksEnabled(db, orgId)) && hasPermission(permCtx, "benchmark.read");
+const access = await getProjectStageAccess(db, ctx.membership.organizationId, {
+	permissionKeys: ctx.permissionKeys,
+	isSuperadmin: ctx.isSuperadmin,
+});
+const attachmentLimits = await resolveAttachmentLimits(db, ctx.membership.organizationId);
 ---
-<AppLayout projectShell title="Project — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout projectShell={projectFound} title="Project — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<ProjectAllItemsPage
-		client:load
-		orgId={ctx.orgId}
-		{projectId}
-		activeTeamId={ctx.activeTeamId}
-		activeTeamName={ctx.activeTeamName}
-		{showBenchmarks}
-		{showQuickCompare}
-		canRunBenchmarks={showBenchmarks && canRunBenchmarks(permCtx)}
-		canRunQuickCompare={showQuickCompare && canRunQuickCompare(permCtx)}
-	/>
+	{projectFound ? (
+		<ProjectComparisonsPage
+			client:load
+			orgId={ctx.orgId}
+			{projectId}
+			activeTeamId={ctx.activeTeamId}
+			activeTeamName={ctx.activeTeamName}
+			showQuickCompare={access.showQuickCompare}
+			showBenchmarks={access.showBenchmarks}
+			canRunQuickCompare={access.canRunQuickCompare}
+			userId={session.user.id}
+			{attachmentLimits}
+		/>
+	) : <ProjectNotFound />}
 </AppLayout>

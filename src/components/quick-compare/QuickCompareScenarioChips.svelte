@@ -3,7 +3,7 @@
 
 	interface Props {
 		scenarios: BenchmarkScenarioSummary[];
-		/** Scenarios this project's Quick Compares used, newest first. Shown as chips after General. */
+		/** Scenarios this project's comparisons used, newest first. Shown as chips after General. */
 		recentIds: string[];
 		/** Null means General. */
 		selectedId: string | null;

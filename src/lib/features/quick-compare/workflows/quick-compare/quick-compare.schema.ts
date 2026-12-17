@@ -80,12 +80,36 @@ export interface QuickCompareJudgment {
   createdBy?: ObjectId;
 }
 
+/** An image or PDF page sent with the prompt (a case file). */
+export interface QuickCompareAttachment {
+  fileId: string;
+  name: string;
+  mimeType: string;
+  sizeBytes?: number;
+}
+
+/** The model a member picked from a comparison, under a name they gave it. */
+export interface QuickCompareChoice {
+  name: string;
+  note?: string;
+  chosenBy?: ObjectId;
+  chosenAt: Date;
+}
+
+/** An earlier choice, kept when the member chose again. */
+export interface QuickCompareChoiceRecord extends QuickCompareChoice {
+  inferenceId: string;
+  runId?: string;
+  modelId?: string;
+  replacedAt: Date;
+}
+
 /** One finished attempt. The document's own models and outputs are the latest run. */
 export interface QuickCompareRun {
   id: string;
   prompt: string;
-  /** File sent with this run's prompt, when there was one. */
-  attachment?: { fileId: string; name: string; mimeType: string };
+  /** Files sent with this run's prompt. */
+  attachments?: QuickCompareAttachment[];
   models: QuickCompareSnapshotModel[];
   outputs: QuickCompareOutput[];
   status: "completed" | "failed" | "cancelled";
@@ -109,8 +133,8 @@ export interface QuickCompareDocument {
   name?: string;
   prompt: string;
   context?: string;
-  /** An image or PDF page sent with the prompt. Only models that read images run. */
-  attachment?: { fileId: string; name: string; mimeType: string };
+  /** Images or PDF pages sent with the prompt. Only models that read images run. */
+  attachments?: QuickCompareAttachment[];
   promptTemplateId?: ObjectId;
   promptTemplateEdited?: boolean;
   /** Prompt version the text came from (the project pin when it started from there). */
@@ -136,6 +160,10 @@ export interface QuickCompareDocument {
   /** Run that produced the winner. Omitted on older matches means the latest run. */
   winnerRunId?: string;
   winnerModelId?: string;
+  /** Name and note for the winner. Every winner has one (migration 045 named older ones). */
+  choice?: QuickCompareChoice;
+  /** Earlier choices, oldest first. */
+  choiceHistory?: QuickCompareChoiceRecord[];
   creditsEstimated: number;
   creditsCharged: number;
   /** Upstream connection used for each model when this match was dispatched. */
@@ -158,8 +186,8 @@ export interface RerunQuickCompareInput {
   prompt: string;
   /** When set, the next run uses these models. Omitted reruns keep the current models. */
   inferenceIds?: string[];
-  /** A case file to send with the next run. null removes the attachment; omitted keeps it. */
-  attachmentFileId?: string | null;
+  /** Case files to send with the next run. null or [] removes them; omitted keeps them. */
+  attachmentFileIds?: string[] | null;
   /** Mock scenario the worker plays instead of calling models. Omitted: the live path. */
   mockScenario?: string;
 }
@@ -177,8 +205,8 @@ export interface CreateQuickCompareInput {
   name?: string;
   prompt: string;
   context?: string;
-  /** A case file (see CaseFileService) to send with the prompt. */
-  attachmentFileId?: string;
+  /** Case files (see CaseFileService) to send with the prompt. */
+  attachmentFileIds?: string[];
   promptTemplateId?: string;
   promptTemplateVersion?: number;
   promptVariables?: Record<string, string>;
@@ -191,6 +219,9 @@ export type QuickCompareShortlistStatus = "appended" | "winner_recorded" | "unre
 
 export interface SetQuickCompareWinnerInput {
   inferenceId: string;
+  /** What the member calls this choice, e.g. "Support apology email". Required. */
+  name: string;
+  note?: string;
   /** Finished run to take the winner from. Omitted means the latest run. */
   runId?: string;
   benchmarkId?: string;

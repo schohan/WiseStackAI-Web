@@ -7,6 +7,7 @@ import {
   trialService,
   withQuickCompareAuth,
 } from "../../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-http";
+import { choiceNameProblem } from "../../../../../../lib/quick-compare-rules";
 import { serializeQuickCompare } from "../../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.service";
 
 export const prerender = false;
@@ -34,6 +35,13 @@ export async function POST(context: APIContext): Promise<Response> {
     );
   }
 
+  const name = typeof body.name === "string" ? body.name : "";
+  const nameProblem = choiceNameProblem(name);
+  if (nameProblem) {
+    return jsonResponse({ error: nameProblem, code: "VALIDATION_ERROR" }, 400);
+  }
+  const note = typeof body.note === "string" ? body.note : undefined;
+
   const benchmarkId =
     typeof body.benchmarkId === "string" && body.benchmarkId.trim()
       ? body.benchmarkId.trim()
@@ -45,7 +53,7 @@ export async function POST(context: APIContext): Promise<Response> {
     const service = trialService(auth.db, auth.orgId, auth);
     const result = await service.setWinner(
       trialId,
-      { inferenceId, benchmarkId, runId },
+      { inferenceId, name, note, benchmarkId, runId },
       {
         headers: context.request.headers,
         actorId: new ObjectId(auth.session.user.id),

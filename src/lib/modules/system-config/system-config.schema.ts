@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import { DEFAULT_ATTACHMENT_LIMITS } from "../../quick-compare-rules";
 import {
   DEFAULT_FEATURE_FLAGS as ORGANIZATION_PLAN_FLAGS,
   type OrganizationPlan,
@@ -209,6 +210,10 @@ export const PLATFORM_DEFAULTS = {
   maxGoldenDatasetSizeMb: 100,
   apiRateLimitPerMinute: 60,
   maintenanceWindowCron: "",
+  /** Files one comparison (Quick Compare) can send with its prompt. */
+  maxQuickCompareAttachments: DEFAULT_ATTACHMENT_LIMITS.maxFiles,
+  /** Total size of those files, in MB. */
+  maxQuickCompareAttachmentsTotalMb: DEFAULT_ATTACHMENT_LIMITS.maxTotalBytes / (1024 * 1024),
 } as const;
 
 export type PlatformDefaultKey = keyof typeof PLATFORM_DEFAULTS;

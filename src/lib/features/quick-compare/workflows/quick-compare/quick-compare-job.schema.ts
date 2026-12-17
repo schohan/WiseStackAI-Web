@@ -17,8 +17,8 @@ export interface QuickCompareJobPayload {
   prompt: string;
   context?: string;
   models: ModelRunModel[];
-  /** A case file sent with the prompt to every model (an image). */
-  attachmentFileId?: string;
+  /** Case files sent with the prompt to every model (images or PDF pages). */
+  attachmentFileIds?: string[];
   /** Set for a mock run: the scenario to play. Absent: call the providers. */
   mockScenario?: string;
 }

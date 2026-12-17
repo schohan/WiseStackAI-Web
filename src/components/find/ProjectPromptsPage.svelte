@@ -1,6 +1,6 @@
 <script lang="ts">
 	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
-	import ProjectStageBar from "./ProjectStageBar.svelte";
+	import ProjectTabs from "./ProjectTabs.svelte";
 	import ProjectTabPanel from "./ProjectTabPanel.svelte";
 	import { FIND_ROUTES, type Project } from "../../lib/find";
 	import { fetchProject, pinProjectPrompt, unpinProjectPrompt } from "../../lib/find/project-api";
@@ -103,7 +103,7 @@
 	}
 
 	async function unpin() {
-		if (busy || !confirm("Clear the default prompt? New benchmarks and Quick Compares will start without a prompt. Existing benchmarks keep theirs.")) {
+		if (busy || !confirm("Clear the default prompt? New benchmarks and comparisons will start without a prompt. Existing benchmarks keep theirs.")) {
 			return;
 		}
 		busy = true;
@@ -147,22 +147,14 @@
 	projectDescription={project?.description}
 	chrome="overview"
 >
-	<ProjectStageBar
-		{orgId}
-		{projectId}
-		current="prompt"
-		{showQuickCompare}
-		{showBenchmarks}
-		hasPinnedPrompt={Boolean(project?.pinnedPrompt)}
-		{actions}
-	/>
+	<ProjectTabs {projectId} current="prompts" {showQuickCompare} {showBenchmarks} {actions} />
 	<ProjectTabPanel>
 		<section aria-labelledby="prompt-stage-title" class="space-y-4">
 			<div>
-				<h2 id="prompt-stage-title" class="text-base font-semibold text-slate-900 dark:text-white">Prompt</h2>
+				<h2 id="prompt-stage-title" class="text-base font-semibold text-slate-900 dark:text-white">Prompts</h2>
 				<p class="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-					Set the prompt your app will send as the project's default. New benchmarks and Quick Compares start with
-					it; each one can pick another prompt or version. An approval records the version it was tested on, so what
+					Save the prompts this project uses. Optionally make one the default: new comparisons and benchmarks
+					start with it, and each one can pick another prompt or version. An approval records the version it was tested on, so what
 					you approve is what ships.
 				</p>
 			</div>
@@ -206,7 +198,7 @@
 						</p>
 						{#if pinned.currentVersion > pinned.version}
 							<div class="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-								<span>Version {pinned.currentVersion} of this prompt exists. New benchmarks and Quick Compares still start with v{pinned.version}.</span>
+								<span>Version {pinned.currentVersion} of this prompt exists. New benchmarks and comparisons still start with v{pinned.version}.</span>
 								{#if canPinPrompt}
 									<button
 										type="button"
@@ -216,7 +208,7 @@
 											pin(
 												pinned!.templateId,
 												pinned!.currentVersion,
-												`Make v${pinned!.currentVersion} the default? New benchmarks and Quick Compares will start with it. Existing benchmarks keep their version.`,
+												`Make v${pinned!.currentVersion} the default? New benchmarks and comparisons will start with it. Existing benchmarks keep their version.`,
 											)}
 									>
 										Make v{pinned.currentVersion} the default
@@ -271,7 +263,7 @@
 											pin(
 												prompt.id,
 												prompt.version,
-												project?.pinnedPrompt ? `Make "${prompt.name}" the default instead? New benchmarks and Quick Compares will start with it.` : undefined,
+												project?.pinnedPrompt ? `Make "${prompt.name}" the default instead? New benchmarks and comparisons will start with it.` : undefined,
 											)}
 									>
 										Set as default

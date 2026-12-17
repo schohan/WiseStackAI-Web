@@ -211,7 +211,7 @@ export const CAPABILITIES: readonly Capability[] = [
   entry({
     id: "set-quick-compare-winner",
     group: "Quick Compare",
-    summary: "Record the winning model on a completed match and write it onto the project shortlist.",
+    summary: "Record the chosen model on a completed match, under a name, and write it onto the project shortlist.",
     permission: "quickCompare.run",
     completion: "sync",
     mcpTool: "set_quick_compare_winner",
@@ -219,6 +219,8 @@ export const CAPABILITIES: readonly Capability[] = [
     inputs: [
       { name: "matchId", type: "string", required: true, description: "Completed match id." },
       { name: "inferenceId", type: "string", required: true, description: "Winning inference model id." },
+      { name: "name", type: "string", required: true, description: "What the choice is for, e.g. \"Support apology emails\" (up to 80 characters)." },
+      { name: "note", type: "string", required: false, description: "Why this model (up to 500 characters)." },
       { name: "benchmarkId", type: "string", required: false, description: "Optional benchmark to attach." },
     ],
     resultFields: [
@@ -226,8 +228,8 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "shortlistStatus", type: "string", required: true, description: "How the shortlist was updated." },
     ],
     errors: ["VALIDATION_ERROR", "NOT_FOUND"],
-    exampleArgs: { matchId: "match_123", inferenceId: "acme/alpha" },
-    curlBody: { inferenceId: "acme/alpha" },
+    exampleArgs: { matchId: "match_123", inferenceId: "acme/alpha", name: "Support apology emails" },
+    curlBody: { inferenceId: "acme/alpha", name: "Support apology emails" },
   }),
   entry({
     id: "estimate-benchmark",

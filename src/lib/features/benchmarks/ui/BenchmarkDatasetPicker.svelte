@@ -121,7 +121,7 @@
 <div class="min-w-0 space-y-4">
 	{#if matchPrompt}
 		<details class="card p-4" open={!selectedDatasetId}>
-			<summary class="cursor-pointer font-semibold">Prompt from the Quick Compare</summary>
+			<summary class="cursor-pointer font-semibold">Prompt from the comparison</summary>
 			<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Choose a dataset below{canCreate ? ", or turn this prompt into test cases" : ""}.</p>
 			<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{matchPrompt.prompt}</pre>
 			{#if matchPrompt.context}
@@ -189,7 +189,7 @@
 						{/if}
 					</p>
 					{#if datasets.length === 0 && canCreate && matchPrompt}
-						<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Start from your Quick Compare prompt. A few more cases are drafted for you.</p>
+						<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Start from your comparison prompt. A few more cases are drafted for you.</p>
 						<button type="button" class="btn btn--primary" onclick={startFromMatch}>Create cases from this prompt</button>
 					{:else if datasets.length === 0 && canCreate}
 						<p class="text-xs text-slate-500 dark:text-slate-400">Use Add dataset to get started.</p>

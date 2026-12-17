@@ -9,6 +9,8 @@ import { quickPromptJobHandler } from "../quick-prompt/quick-prompt-job";
 import { QUICK_PROMPT_JOB } from "../quick-prompt/quick-prompt-job.schema";
 import { registryRefreshJobHandler } from "../../features/model-ingestion/workflows/job-management/registry-refresh-job";
 import { REGISTRY_REFRESH_JOB } from "../../features/model-ingestion/workflows/job-management/registry-refresh-job.schema";
+import { promptCheckJobHandler } from "../../features/drift/workflows/prompt-check/prompt-check-job";
+import { DRIFT_PROMPT_CHECK_JOB } from "../../features/drift/workflows/prompt-check/prompt-watch.schema";
 import type { JobHandler } from "./job-worker";
 
 /**
@@ -21,5 +23,6 @@ export function createJobHandlers(db: Db): Map<string, JobHandler> {
     [GOLDEN_SYNTHESIS_JOB, goldenSynthesisJobHandler(db)],
     [BENCHMARK_RUN_JOB, benchmarkRunJobHandler(db)],
     [REGISTRY_REFRESH_JOB, registryRefreshJobHandler(db)],
+    [DRIFT_PROMPT_CHECK_JOB, promptCheckJobHandler(db)],
   ]);
 }

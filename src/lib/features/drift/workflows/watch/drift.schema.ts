@@ -12,7 +12,12 @@ export type DriftAlertType =
 	| "capability"
 	| "deprecation"
 	| "terms"
-	| "new_model";
+	| "new_model"
+	/** A comparison's chosen model answered its prompt differently from the baseline. */
+	| "output_changed";
+
+/** What an alert watches: an approved benchmark model, or a comparison's model choice. */
+export type DriftAlertSource = "benchmark" | "comparison";
 
 export type DriftAlertStatus =
 	| "new"
@@ -41,16 +46,35 @@ export interface DriftAlertDocument {
 	_id: ObjectId;
 	organizationId: ObjectId;
 	type: DriftAlertType;
+	/** Absent on alerts stored before comparison watches (migration 046 sets `benchmark`). */
+	source?: DriftAlertSource;
 	projectId?: ObjectId;
 	/** Scenario of the watched approval (absent = General). */
 	scenarioId?: string;
 	currentModelId?: string;
 	alternativeModelId?: string;
-	benchmarkId: ObjectId;
-	teamId: ObjectId;
+	/** Set for benchmark alerts. */
+	benchmarkId?: ObjectId;
+	/** Set for comparison alerts. */
+	quickCompareId?: ObjectId;
+	promptWatchId?: ObjectId;
+	teamId?: ObjectId | null;
 	message: string;
 	dedupeKey: string;
-	priceSnapshots: {
+	/** A comparison watch's baseline answer and the answer that differed from it. */
+	outputComparison?: {
+		choiceName: string;
+		baselineText: string;
+		latestText: string;
+		similarity: number;
+		threshold: number;
+		embeddingModel: string;
+		checkId: string;
+	};
+	/** New registry models a model choice's watch found in one scan. */
+	newModels?: Array<{ inferenceId: string; displayName: string; price: number | null }>;
+	/** Registry prices. Absent on comparison alerts. */
+	priceSnapshots?: {
 		baseline?: DriftPriceSnapshot;
 		current: DriftPriceSnapshot;
 		alternative?: DriftPriceSnapshot;

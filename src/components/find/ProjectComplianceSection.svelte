@@ -78,7 +78,7 @@
 <section class="card p-5" aria-labelledby="project-compliance-title">
 	<h2 id="project-compliance-title" class="text-base font-semibold text-slate-900 dark:text-white mb-1">Compliance</h2>
 	<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-		Models in this project must meet these. Benchmarks and Quick Compares only offer models that do, and a run with
+		Models in this project must meet these. Comparisons and benchmarks only offer models that do, and a run with
 		any other model is refused. Models with no listed certification are treated as not meeting it.
 	</p>
 	<form class="space-y-4" onsubmit={save}>

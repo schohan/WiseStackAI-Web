@@ -1,0 +1,157 @@
+/** Browser calls for drift watches on a comparison's model choice. */
+
+export type PromptCheckStatus = "queued" | "running" | "same" | "changed" | "failed" | "skipped";
+
+export interface PromptWatchView {
+  id: string;
+  projectId: string;
+  quickCompareId: string;
+  choiceName: string;
+  model: { inferenceId: string; displayName: string; providerSlug: string };
+  baseline: { text: string; capturedAt: string; source: "comparison" | "check"; embeddingModel?: string };
+  similarityThreshold: number;
+  enabled: boolean;
+  lastCheck: {
+    id: string;
+    status: PromptCheckStatus;
+    trigger: "manual" | "scheduled";
+    queuedAt: string;
+    finishedAt: string | null;
+    creditsCharged: number;
+    text: string | null;
+    similarity: number | null;
+    errorMessage: string | null;
+    refunded: boolean;
+    /** Set once this check's answer became the baseline. */
+    acceptedAt: string | null;
+  } | null;
+  newModels: {
+    enabled: boolean;
+    since: string;
+    lastScanAt: string | null;
+    found: FoundNewModelView[];
+  } | null;
+  openAlert: {
+    id: string;
+    status: string;
+    message: string;
+    detectedAt: string;
+    outputComparison: { baselineText: string; latestText: string; similarity: number; threshold: number } | null;
+  } | null;
+  updatedAt: string;
+}
+
+export interface FoundNewModelView {
+  inferenceId: string;
+  displayName: string;
+  providerSlug: string;
+  price: number | null;
+  chosenPrice: number | null;
+  foundAt: string;
+}
+
+export interface PromptWatchAccess {
+  featureEnabled: boolean;
+  canView: boolean;
+  canConfigure: boolean;
+  creditsPerCheck: number;
+}
+
+/** Why the watch can't be read: drift monitoring is off, or the member may not see drift data. */
+export class PromptWatchUnavailableError extends Error {
+  constructor(message: string, readonly code: "FEATURE_DISABLED" | "FORBIDDEN") {
+    super(message);
+    this.name = "PromptWatchUnavailableError";
+  }
+}
+
+async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
+  if (res.status === 403) {
+    // Drift monitoring off for the org, or no permission for drift data (any other 403 code).
+    const code = data.code === "FEATURE_DISABLED" ? "FEATURE_DISABLED" : "FORBIDDEN";
+    throw new PromptWatchUnavailableError(data.error ?? "Drift watches aren't available", code);
+  }
+  if (!res.ok) throw new Error(data.error ?? "Request failed");
+  return data;
+}
+
+const base = (orgId: string, matchId: string) => `/api/orgs/${orgId}/quick-compare/${matchId}/watch`;
+const json = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export function fetchComparisonWatch(orgId: string, matchId: string) {
+  return call<{ watch: PromptWatchView | null; access: PromptWatchAccess }>(base(orgId, matchId));
+}
+
+export function setComparisonWatch(orgId: string, matchId: string, input: { enabled: boolean; similarityThreshold?: number }) {
+  return call<{ watch: PromptWatchView; access: PromptWatchAccess }>(base(orgId, matchId), { ...json(input), method: "PUT" });
+}
+
+export function setNewModelWatch(orgId: string, matchId: string, on: boolean) {
+  return call<{ watch: PromptWatchView; access: PromptWatchAccess }>(base(orgId, matchId), { ...json({ newModels: on }), method: "PUT" });
+}
+
+export function dismissNewModel(orgId: string, matchId: string, inferenceId: string) {
+  return call<{ watch: PromptWatchView; access: PromptWatchAccess }>(`${base(orgId, matchId)}/dismiss-model`, json({ inferenceId }));
+}
+
+export function checkComparisonWatch(orgId: string, matchId: string, input: { mockScenario?: string } = {}) {
+  return call<{ watch: PromptWatchView; access: PromptWatchAccess }>(`${base(orgId, matchId)}/check`, json(input));
+}
+
+export function acceptComparisonWatch(orgId: string, matchId: string) {
+  return call<{ watch: PromptWatchView; access: PromptWatchAccess }>(`${base(orgId, matchId)}/accept`, json({}));
+}
+
+export function listProjectPromptWatches(orgId: string, projectId: string) {
+  return call<{ watches: PromptWatchView[]; access: PromptWatchAccess }>(`/api/orgs/${orgId}/projects/${projectId}/prompt-watches`);
+}
+
+/** One line on what the last check found, for a status chip. */
+export function lastCheckLabel(watch: PromptWatchView): string {
+  const check = watch.lastCheck;
+  if (!watch.enabled) return "Off";
+  if (!check) return "Not checked yet";
+  switch (check.status) {
+    case "queued":
+      return "Check queued";
+    case "running":
+      return "Checking…";
+    case "same":
+      return "No change";
+    case "changed":
+      return check.acceptedAt ? "New baseline accepted" : "Answer changed";
+    case "skipped":
+      return "Check skipped";
+    case "failed":
+      return "Check failed";
+  }
+}
+
+export function checkInFlight(watch: PromptWatchView | null): boolean {
+  return watch?.lastCheck?.status === "queued" || watch?.lastCheck?.status === "running";
+}
+
+/** One line on the new model watch, for a status chip. */
+export function newModelsLabel(watch: PromptWatchView | null): string {
+  const part = watch?.newModels;
+  if (!part?.enabled) return "Off";
+  if (part.found.length > 0) return `${part.found.length} new ${part.found.length === 1 ? "model" : "models"}`;
+  return part.lastScanAt ? "Nothing new" : "Watching";
+}
+
+/** A price per 1K tokens (input plus output), or "no price". */
+export function formatPricePer1k(price: number | null): string {
+  if (price === null) return "no price";
+  return `$${price < 0.01 ? price.toFixed(4) : price.toFixed(3)} / 1K tokens`;
+}
+
+/** Query for the composer: the comparison to copy and the models to select, chosen model first. */
+export function compareNewModelQuery(watch: PromptWatchView, inferenceId: string): Record<string, string> {
+  return { from: watch.quickCompareId, models: [watch.model.inferenceId, inferenceId].join(",") };
+}

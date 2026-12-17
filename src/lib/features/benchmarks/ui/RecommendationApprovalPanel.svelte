@@ -133,7 +133,7 @@
 			<p class="font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
 			<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-slate-800 dark:text-slate-100">{proposal.withoutBenchmark.reason}</p>
 			{#if quickCompareHref}
-				<a class="link mt-2 inline-block" href={quickCompareHref}>See the Quick Compare it was picked from</a>
+				<a class="link mt-2 inline-block" href={quickCompareHref}>See the comparison it was picked from</a>
 			{/if}
 		</div>
 	{:else if proposal.reason}

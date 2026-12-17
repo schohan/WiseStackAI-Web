@@ -1,37 +1,41 @@
 <script lang="ts">
-	/** Submits a Quick Compare model for approval without running a benchmark. */
+	/**
+	 * "Approve this choice": submits a comparison's chosen model for approval without running a
+	 * benchmark. Shown under Model choice on the comparison's results page.
+	 */
 	import { decisionCandidates, reasonProblem, NO_BENCHMARK_REASON_MIN } from "./decide-without-benchmark";
 	import type { QuickCompareRecord } from "../../lib/quick-compare-api";
 
 	interface Props {
 		orgId: string;
 		projectId: string;
-		quickCompares: QuickCompareRecord[];
+		/** The comparison whose model choice is submitted. */
+		quickCompare: QuickCompareRecord;
 		onsubmitted: () => void;
 	}
 
-	let { orgId, projectId, quickCompares, onsubmitted }: Props = $props();
+	let { orgId, projectId, quickCompare, onsubmitted }: Props = $props();
 	const formId = $props.id();
 
-	const candidates = $derived(decisionCandidates(quickCompares));
+	/** The chosen model of this comparison, when it has one and finished. */
+	const candidate = $derived(decisionCandidates([quickCompare]).find((item) => item.winner) ?? null);
+	const modelName = $derived(
+		[...quickCompare.models, ...(quickCompare.runs ?? []).flatMap((run) => run.models)]
+			.find((model) => model.inferenceId === candidate?.inferenceId)?.displayName ?? "",
+	);
 
 	let open = $state(false);
-	let choice = $state("");
 	let reason = $state("");
 	let overrideReason = $state("");
 	let guardrailWarnings = $state<string[] | null>(null);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
-	$effect(() => {
-		if (!choice && candidates.length > 0) choice = candidates[0].key;
-	});
 
 	async function submit() {
-		const candidate = candidates.find((item) => item.key === choice);
 		const problem = reasonProblem(reason);
 		if (!candidate) {
-			error = "Pick a model.";
+			error = "Choose a model for this comparison first.";
 			return;
 		}
 		if (problem) {
@@ -77,26 +81,19 @@
 
 {#if !open}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-		<button type="button" class="btn btn--secondary text-sm" disabled={candidates.length === 0} onclick={() => (open = true)}>
-			Approve without a benchmark
+		<button type="button" class="btn btn--secondary btn--sm" disabled={!candidate} onclick={() => (open = true)}>
+			Approve this choice
 		</button>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
-			{candidates.length === 0
-				? "Finish a Quick Compare first: the model must come from one."
-				: "Pick a Quick Compare model and say why no benchmark was run. Approvers see your reason in place of results."}
+			{candidate
+				? "Submit the chosen model for approval without a benchmark. Approvers see your reason in place of results."
+				: "Choose a model, then you can submit it for approval."}
 		</p>
 	</div>
 {:else}
 	<section class="card space-y-4 p-4" aria-labelledby="{formId}-title">
-		<h3 id="{formId}-title" class="text-sm font-semibold text-slate-900 dark:text-white">Approve without a benchmark</h3>
-		<div>
-			<label class="form-label" for="{formId}-model">Model</label>
-			<select id="{formId}-model" class="form-input mt-1 w-full" bind:value={choice} disabled={busy}>
-				{#each candidates as candidate (candidate.key)}
-					<option value={candidate.key}>{candidate.label}</option>
-				{/each}
-			</select>
-		</div>
+		<h3 id="{formId}-title" class="text-sm font-semibold text-slate-900 dark:text-white">Approve this choice</h3>
+		<p class="wrap-anywhere text-sm text-slate-700 dark:text-slate-300">{modelName}{quickCompare.choice ? ` · ${quickCompare.choice.name}` : ""}</p>
 		<div>
 			<label class="form-label" for="{formId}-reason">Why no benchmark?</label>
 			<p class="text-xs text-slate-500 dark:text-slate-400">

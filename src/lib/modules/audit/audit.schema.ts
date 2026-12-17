@@ -140,6 +140,10 @@ export const AUDIT_ACTIONS = [
   "drift.alert.acknowledge",
   "drift.alert.dismiss",
   "drift.alert.challenger_add",
+  "drift.prompt_watch.enable",
+  "drift.prompt_watch.disable",
+  "drift.prompt_watch.accept",
+  "drift.prompt_watch.dismiss_model",
   "drift.alert.re_evaluate",
 
   // Outbound webhooks

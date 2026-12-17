@@ -326,9 +326,9 @@ describe("model trial async flow", () => {
         categoryId: "text-generation",
         prompt: "Describe this image.",
         inferenceIds: ids,
-        attachmentFileId: fileId.toString(),
+        attachmentFileIds: [fileId.toString()],
       }, ctx);
-      expect(created.attachment?.fileId).toBe(fileId.toString());
+      expect(created.attachments?.map((file) => file.fileId)).toEqual([fileId.toString()]);
       expect((await waitForStatus(svc, created._id, "completed"))?.outputs).toHaveLength(2);
       await expect(svc.rerun(created._id, {
         prompt: "Describe this image again.",
@@ -342,23 +342,69 @@ describe("model trial async flow", () => {
       const textOnly = await svc.rerun(created._id, {
         prompt: "Describe a sunset.",
         inferenceIds: ["acme/alpha"],
-        attachmentFileId: null,
+        attachmentFileIds: null,
       }, ctx);
-      expect(textOnly.attachment).toBeUndefined();
-      expect(textOnly.runs?.at(-1)?.attachment?.fileId).toBe(fileId.toString());
+      expect(textOnly.attachments).toBeUndefined();
+      expect(textOnly.runs?.at(-1)?.attachments?.[0]?.fileId).toBe(fileId.toString());
       await waitForStatus(svc, created._id, "completed");
 
       // Attaching again on a later rerun restores the file for the next run.
       const reattached = await svc.rerun(created._id, {
         prompt: "Describe this image.",
         inferenceIds: ids,
-        attachmentFileId: fileId.toString(),
+        attachmentFileIds: [fileId.toString()],
       }, ctx);
-      expect(reattached.attachment?.fileId).toBe(fileId.toString());
-      expect(reattached.runs?.at(-1)?.attachment).toBeUndefined();
+      expect(reattached.attachments?.[0]?.fileId).toBe(fileId.toString());
+      expect(reattached.runs?.at(-1)?.attachments).toBeUndefined();
     } finally {
       fileReads.mockRestore();
     }
+  });
+
+  it("refuses attachments past the system's count and total size limits, before charging", async () => {
+    await seedOrgAndBilling(100);
+    const ids = ["acme/eye-1", "acme/eye-2"];
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertMany(
+      ids.map((id) => inferenceDoc({ id, name: id, capabilities: ["Chat", "Vision"] })),
+    );
+    await db.collection(SYSTEM_CONFIG_COLLECTION).insertMany([
+      { key: "maxQuickCompareAttachments", value: 2, valueType: "number", scope: "global" },
+      { key: "maxQuickCompareAttachmentsTotalMb", value: 1, valueType: "number", scope: "global" },
+    ]);
+    const files = [700_000, 400_000, 10].map((sizeBytes, index) => ({
+      _id: new ObjectId(),
+      organizationId: orgId,
+      purpose: "case_file",
+      status: "uploaded",
+      originalName: `page-${index}.png`,
+      mimeType: "image/png",
+      sizeBytes,
+    }));
+    await db.collection(DATASET_SOURCE_DOCUMENTS_COLLECTION).insertMany(files);
+    const svc = service();
+    const base = { projectId: projectId.toString(), categoryId: "text-generation", prompt: "Read these.", inferenceIds: ids };
+
+    await expect(
+      svc.createAndRun({ ...base, attachmentFileIds: files.map((file) => file._id.toString()) }, ctx),
+    ).rejects.toThrow("Attach up to 2 files. Remove 1 to continue.");
+    await expect(
+      svc.createAndRun({ ...base, attachmentFileIds: [files[0]._id.toString(), files[1]._id.toString()] }, ctx),
+    ).rejects.toThrow("Attachments can add up to 1 MB; these come to 1.0 MB.");
+    const billing = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(100);
+
+    vi.spyOn(CaseFileService.prototype, "read").mockResolvedValue({
+      data: Buffer.from("png-bytes"),
+      mimeType: "image/png",
+      name: "page.png",
+    });
+    const created = await svc.createAndRun(
+      { ...base, attachmentFileIds: [files[0]._id.toString(), files[2]._id.toString(), files[0]._id.toString()] },
+      ctx,
+    );
+    expect(created.attachments?.map((file) => file.name)).toEqual(["page-0.png", "page-2.png"]);
+    expect(created.attachments?.[0]?.sizeBytes).toBe(700_000);
+    vi.restoreAllMocks();
   });
 
   it("applies Data Residency Filtering before a trial charges for or runs selected models", async () => {
@@ -611,7 +657,7 @@ describe("model trial async flow", () => {
     await waitForStatus(svc, created._id, "completed");
     const result = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/alpha" },
+      { name: "Support email", inferenceId: "acme/alpha" },
       ctx,
     );
     expect(result.shortlistStatus).toBe("appended");
@@ -639,7 +685,7 @@ describe("model trial async flow", () => {
     await waitForStatus(svc, created._id, "completed");
     const result = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/alpha" },
+      { name: "Support email", inferenceId: "acme/alpha" },
       ctx,
     );
     expect(result.shortlistStatus).toBe("unresolved");
@@ -680,7 +726,7 @@ describe("model trial async flow", () => {
     await waitForStatus(svc, created._id, "completed");
     const result = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/alpha" },
+      { name: "Support email", inferenceId: "acme/alpha" },
       ctx,
     );
     expect(result.shortlistStatus).toBe("winner_recorded");
@@ -713,15 +759,31 @@ describe("model trial async flow", () => {
     expect(billing?.creditBalance).toBe(98);
 
     await expect(
-      svc.setWinner(created._id, { inferenceId: "acme/beta" }, ctx),
+      svc.setWinner(created._id, { name: "Support email", inferenceId: "acme/beta" }, ctx),
     ).rejects.toBeInstanceOf(QuickCompareInvalidStateError);
 
     const winner = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/alpha" },
+      { name: "Support email", inferenceId: "acme/alpha" },
       ctx,
     );
     expect(winner.trial.winnerInferenceId).toBe("acme/alpha");
+    expect(winner.trial.choice?.name).toBe("Support email");
+    expect(winner.trial.choice?.chosenBy?.toString()).toBe(ctx.actorId.toString());
+    expect(winner.trial.choiceHistory).toBeUndefined();
+
+    await expect(
+      svc.setWinner(created._id, { name: "   ", inferenceId: "acme/alpha" }, ctx),
+    ).rejects.toThrow(/^Name this choice/);
+
+    const renamed = await svc.setWinner(
+      created._id,
+      { name: "Refund replies", note: "Warmer tone", inferenceId: "acme/alpha" },
+      ctx,
+    );
+    expect(renamed.trial.choice).toMatchObject({ name: "Refund replies", note: "Warmer tone" });
+    expect(renamed.trial.choiceHistory).toHaveLength(1);
+    expect(renamed.trial.choiceHistory?.[0]).toMatchObject({ name: "Support email", inferenceId: "acme/alpha" });
   });
 
   it("records pairwise judgments for human and llm judge raters", async () => {
@@ -912,7 +974,7 @@ describe("model trial async flow", () => {
     );
     const completed = await waitForStatus(svc, created._id, "completed");
     expect(completed?.outputs).toHaveLength(2);
-    await svc.setWinner(created._id, { inferenceId: "acme/alpha" }, ctx);
+    await svc.setWinner(created._id, { name: "Support email", inferenceId: "acme/alpha" }, ctx);
 
     const refreshed = await svc.rerun(
       created._id,
@@ -972,14 +1034,14 @@ describe("model trial async flow", () => {
 
     const fromLatest = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/beta", runId: again?.currentRunId },
+      { name: "Support email", inferenceId: "acme/beta", runId: again?.currentRunId },
       ctx,
     );
     expect(fromLatest.trial.winnerInferenceId).toBe("acme/beta");
     expect(fromLatest.trial.winnerRunId).toBe(again?.currentRunId);
     const fromFirst = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/alpha", runId: again?.runs?.[0]?.id },
+      { name: "Support email", inferenceId: "acme/alpha", runId: again?.runs?.[0]?.id },
       ctx,
     );
     expect(fromFirst.trial.winnerInferenceId).toBe("acme/alpha");
@@ -1000,7 +1062,7 @@ describe("model trial async flow", () => {
       ctx,
     );
     await waitForStatus(svc, created._id, "completed");
-    await svc.setWinner(created._id, { inferenceId: "acme/alpha" }, ctx);
+    await svc.setWinner(created._id, { name: "Support email", inferenceId: "acme/alpha" }, ctx);
 
     const queued = await svc.rerun(
       created._id,
@@ -1020,19 +1082,19 @@ describe("model trial async flow", () => {
 
     const firstRunWinner = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/alpha", runId: completed?.runs?.[0]?.id },
+      { name: "Support email", inferenceId: "acme/alpha", runId: completed?.runs?.[0]?.id },
       ctx,
     );
     expect(firstRunWinner.trial.winnerInferenceId).toBe("acme/alpha");
     expect(firstRunWinner.trial.winnerRunId).toBe(completed?.runs?.[0]?.id);
 
     await expect(
-      svc.setWinner(created._id, { inferenceId: "acme/alpha", runId: completed?.currentRunId }, ctx),
+      svc.setWinner(created._id, { name: "Support email", inferenceId: "acme/alpha", runId: completed?.currentRunId }, ctx),
     ).rejects.toBeInstanceOf(QuickCompareInvalidStateError);
 
     const latestWinner = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/beta", runId: completed?.currentRunId },
+      { name: "Support email", inferenceId: "acme/beta", runId: completed?.currentRunId },
       ctx,
     );
     expect(latestWinner.trial.winnerRunId).toBe(completed?.currentRunId);
@@ -1045,7 +1107,7 @@ describe("model trial async flow", () => {
     expect(again.status).toBe("queued");
     const duringRun = await svc.setWinner(
       created._id,
-      { inferenceId: "acme/beta", runId: again.runs?.[1]?.id },
+      { name: "Support email", inferenceId: "acme/beta", runId: again.runs?.[1]?.id },
       ctx,
     );
     expect(duringRun.trial.winnerInferenceId).toBe("acme/beta");

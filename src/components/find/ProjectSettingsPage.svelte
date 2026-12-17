@@ -3,6 +3,7 @@
 	import ProjectComplianceSection from "./ProjectComplianceSection.svelte";
 	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
 	import ProjectTabPanel from "./ProjectTabPanel.svelte";
+	import ProjectTabs from "./ProjectTabs.svelte";
 	import WorkloadProfileEditor from "../finops/WorkloadProfileEditor.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import {
@@ -23,6 +24,8 @@
 		canAdminister?: boolean;
 		currentUserId?: string;
 		planningEnabled?: boolean;
+		showQuickCompare?: boolean;
+		showBenchmarks?: boolean;
 	}
 
 	let {
@@ -34,6 +37,8 @@
 		canAdminister = false,
 		currentUserId = "",
 		planningEnabled = false,
+		showQuickCompare = false,
+		showBenchmarks = false,
 	}: Props = $props();
 
 	let project = $state<Project | null>(null);
@@ -161,8 +166,11 @@
 	{activeTeamId}
 	{activeTeamName}
 	projectName={project?.name}
+	projectDescription={project?.description}
+	chrome="overview"
 	{onProjectNameChange}
 >
+	<ProjectTabs {projectId} current="settings" {showQuickCompare} {showBenchmarks} />
 	{#if loading}
 		<p class="text-sm text-slate-500">Loading project…</p>
 	{:else if loadError}

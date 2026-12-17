@@ -1,8 +1,8 @@
 /**
- * What a project card on the Projects page shows. Progress comes from the same checklist as the project
- * page, so the card and the page never disagree.
+ * What a project card on the Projects page shows: what the project holds, what is happening now, and at
+ * most one hint for the simplest next thing (compare models, then choose one). No required journey.
  */
-import { buildProjectChecklist, type ChecklistMatch } from "./project-checklist";
+import { FIND_ROUTES } from "./routes";
 import { isArchivedProject } from "./project-stats";
 import type { Project, ProjectBenchmark } from "./types";
 
@@ -11,6 +11,8 @@ export interface ProjectCardQuickCompares {
 	total: number;
 	completed: number;
 	running: number;
+	/** Comparisons with a model chosen. */
+	withChoice: number;
 	lastUpdatedAt: string;
 }
 
@@ -18,18 +20,15 @@ export type ProjectCardTone = "neutral" | "info" | "warning" | "success";
 
 export interface ProjectCardView {
 	status: { label: string; tone: ProjectCardTone };
-	progress: {
-		completed: number;
-		total: number;
-		/** 0–100, rounded. */
-		percent: number;
-		/** Label of the first step not done; null when every step is done. */
-		nextLabel: string | null;
-		nextHref: string | null;
-	};
-	quickCompareCount: number;
+	/** The simplest useful next step, or null when there is nothing obvious to suggest. */
+	hint: { label: string; href: string } | null;
+	comparisonCount: number;
+	/** Comparisons with a model chosen. */
+	choiceCount: number;
 	/** Real benchmarks; a decision made without one is not counted. */
 	benchmarkCount: number;
+	/** Approved models with drift watch on. */
+	watchCount: number;
 	/** Quick Compares and benchmark runs queued or running now. */
 	runningCount: number;
 	/** Current approved model's name, or null. */
@@ -74,13 +73,6 @@ export function buildProjectCardView(
 	benchmarks: ProjectBenchmark[] = [],
 	quickCompares: ProjectCardQuickCompares | null = null,
 ): ProjectCardView {
-	// The checklist only asks whether some Quick Compare completed.
-	const matches: ChecklistMatch[] =
-		quickCompares && quickCompares.completed > 0 ? [{ _id: "summary", status: "completed" }] : [];
-	const checklist = buildProjectChecklist(project._id, benchmarks, matches, {
-		hasPinnedPrompt: Boolean(project.pinnedPrompt),
-	});
-
 	const realBenchmarks = benchmarks.filter((benchmark) => benchmark.kind !== "decision");
 	const runningRuns = realBenchmarks.reduce(
 		(count, benchmark) => count + (benchmark.runs ?? []).filter((run) => isActiveStatus(run.status)).length,
@@ -97,28 +89,37 @@ export function buildProjectCardView(
 	const awaitingApproval =
 		!approved && benchmarks.some((benchmark) => benchmark.recommendation?.status === "proposed");
 	const driftWatchOn = Boolean(approved?.driftWatch?.enabled);
-	const quickCompareCount = quickCompares?.total ?? 0;
+	const comparisonCount = quickCompares?.total ?? 0;
+	const choiceCount = quickCompares?.withChoice ?? 0;
+	const watchCount = benchmarks.filter(
+		(benchmark) => benchmark.approvedModel && !benchmark.approvedModel.supersededAt && benchmark.driftWatch?.enabled,
+	).length;
 
 	let status: ProjectCardView["status"];
 	if (isArchivedProject(project)) status = { label: "Archived", tone: "neutral" };
 	else if (runningCount > 0) status = { label: "Running", tone: "info" };
 	else if (awaitingApproval) status = { label: "Awaiting approval", tone: "warning" };
-	else if (approved && driftWatchOn) status = { label: "Monitoring", tone: "success" };
+	else if (approved && driftWatchOn) status = { label: "Watching", tone: "success" };
 	else if (approved) status = { label: "Approved", tone: "success" };
-	else if (quickCompareCount === 0 && realBenchmarks.length === 0) status = { label: "Not started", tone: "neutral" };
+	else if (comparisonCount === 0 && realBenchmarks.length === 0) status = { label: "Not started", tone: "neutral" };
 	else status = { label: "In progress", tone: "info" };
+
+	let hint: ProjectCardView["hint"] = null;
+	if (!isArchivedProject(project)) {
+		if (comparisonCount === 0 && realBenchmarks.length === 0) {
+			hint = { label: "Compare models", href: FIND_ROUTES.projectQuickCompareNew(project._id) };
+		} else if (choiceCount === 0 && (quickCompares?.completed ?? 0) > 0) {
+			hint = { label: "Choose a model", href: FIND_ROUTES.project(project._id) };
+		}
+	}
 
 	return {
 		status,
-		progress: {
-			completed: checklist.completed,
-			total: checklist.total,
-			percent: checklist.total > 0 ? Math.round((checklist.completed / checklist.total) * 100) : 0,
-			nextLabel: checklist.next?.label ?? null,
-			nextHref: checklist.next?.href ?? null,
-		},
-		quickCompareCount,
+		hint,
+		comparisonCount,
+		choiceCount,
 		benchmarkCount: realBenchmarks.length,
+		watchCount,
 		runningCount,
 		approvedModel: approved ? modelName(approved.approvedModel!.modelId, benchmarks) : null,
 		driftWatchOn,

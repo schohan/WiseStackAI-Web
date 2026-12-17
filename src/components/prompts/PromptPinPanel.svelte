@@ -69,7 +69,7 @@
 			<ul class="mt-2 space-y-1 text-sm">
 				{#each pinnedBy as project (project.id)}
 					<li>
-						<a href={FIND_ROUTES.projectPrompt(project.id)} class="font-medium text-brand-700 hover:underline dark:text-brand-300">
+						<a href={FIND_ROUTES.projectPrompts(project.id)} class="font-medium text-brand-700 hover:underline dark:text-brand-300">
 							{project.name}
 						</a>
 						<span class="text-slate-500 dark:text-slate-400">· default v{project.version}</span>

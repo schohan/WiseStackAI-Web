@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { onMount, tick, untrack } from "svelte";
+	import { onMount, untrack } from "svelte";
 	import { z } from "zod";
 	import FindModelsProjectLayout from "../find/FindModelsProjectLayout.svelte";
 	import ProjectTabPanel from "../find/ProjectTabPanel.svelte";
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
-	import CaseFileInput, { type AttachedFile } from "../datasets/CaseFileInput.svelte";
+	import type { AttachedFile } from "../datasets/CaseFileInput.svelte";
+	import AttachmentsInput from "./AttachmentsInput.svelte";
+	import { DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from "../../lib/quick-compare-rules";
 	import { modelReadsImages } from "../../lib/model-image-input";
 	import ExampleDrawer from "../examples/ExampleDrawer.svelte";
 	import QuickComparePromptSelect from "./QuickComparePromptSelect.svelte";
@@ -20,6 +22,7 @@
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
 		createQuickCompare,
+		fetchQuickCompare,
 		fetchQuickCompareEstimateByCount,
 		listProjectQuickCompares,
 	} from "../../lib/quick-compare-api";
@@ -34,6 +37,15 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		canRunQuickCompare?: boolean;
+		/** Most files, and total size, one comparison may attach (system configuration). */
+		attachmentLimits?: AttachmentLimits;
+		/** Render inside the project home (an empty project), without the page layout. */
+		embedded?: boolean;
+		/**
+		 * Start from an earlier comparison (its prompt, context, files and scenario) with these models
+		 * selected. The new model watch's "Compare" link sets it.
+		 */
+		prefill?: { fromId: string; inferenceIds: string[] };
 	}
 
 	let {
@@ -43,6 +55,9 @@
 		activeTeamId,
 		activeTeamName,
 		canRunQuickCompare = false,
+		attachmentLimits = DEFAULT_ATTACHMENT_LIMITS,
+		embedded = false,
+		prefill,
 	}: Props = $props();
 
 	let project = $state<Project | null>(null);
@@ -50,8 +65,10 @@
 	let prompt = $state("");
 	let matchName = $state("");
 	let context = $state("");
-	let attachment = $state<AttachedFile | null>(null);
+	let attachments = $state<AttachedFile[]>([]);
 	let attachmentNote = $state<string | null>(null);
+	/** What a prefill copied, shown above the form. */
+	let prefillNote = $state<string | null>(null);
 	let templateId = $state<string | null>(null);
 	let templateName = $state<string | null>(null);
 	/** Version the template text came from. Starts as the project pin. */
@@ -62,7 +79,6 @@
 	let selectedModelIds = $state<Set<string>>(new Set());
 	let extraInferenceByCatalogId = $state<Map<string, string>>(new Map());
 	let modelsLoading = $state(false);
-	let step = $state<"prompt" | "models">("prompt");
 	let estimate = $state<{
 		modelCount: number;
 		creditsEstimated: number;
@@ -79,7 +95,7 @@
 	let draftSaved = $state<boolean | null>(null);
 	let hasEditedPrompt = $state(false);
 	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
-	/** Scenarios this project's Quick Compares used, newest first. */
+	/** Scenarios this project's comparisons used, newest first. */
 	let recentScenarioIds = $state<string[]>([]);
 	/** Null is General: no task filter. */
 	let scenarioId = $state<string | null>(null);
@@ -87,12 +103,13 @@
 	let scenarioChosen = $state(false);
 
 	const draftSchema = z.object({
-		step: z.enum(["prompt", "models"]),
 		prompt: z.string(),
 		hasEditedPrompt: z.boolean(),
 		matchName: z.string(),
 		context: z.string(),
-		attachment: z.object({ fileId: z.string(), name: z.string(), mimeType: z.string() }).nullable(),
+		attachments: z
+			.array(z.object({ fileId: z.string(), name: z.string(), mimeType: z.string(), sizeBytes: z.number().optional() }))
+			.default([]),
 		templateId: z.string().nullable(),
 		templateName: z.string().nullable(),
 		templateVersion: z.number().nullable(),
@@ -113,8 +130,8 @@
 	const quickCompareCategory = $derived(deriveQuickCompareCategory(capabilityFilters));
 	const liveAllowed = $derived(quickCompareCategory.liveAllowed);
 	const matchDrafted = $derived(
-		hasEditedPrompt || matchName.length > 0 || context.length > 0 || attachment !== null ||
-		Object.values(slotValues).some(Boolean) || selectedModelIds.size > 0 || capabilityFilters.length > 0 || scenarioChosen || step === "models",
+		hasEditedPrompt || matchName.length > 0 || context.length > 0 || attachments.length > 0 ||
+		Object.values(slotValues).some(Boolean) || selectedModelIds.size > 0 || capabilityFilters.length > 0 || scenarioChosen,
 	);
 
 	const scenario = $derived(scenarios.find((item) => item.id === scenarioId) ?? null);
@@ -124,7 +141,7 @@
 		scenarioChosen = true;
 	}
 
-	/** Scenario ids in the order the project's Quick Compares last used them. */
+	/** Scenario ids in the order the project's comparisons last used them. */
 	async function loadRecentScenarios() {
 		const matches = await listProjectQuickCompares(orgId, projectId);
 		recentScenarioIds = [...new Set(matches.flatMap((match) => (match.scenarioId ? [match.scenarioId] : [])))];
@@ -136,11 +153,11 @@
 	const pinned = $derived(project?.pinnedPrompt ?? null);
 	const usesPin = $derived(Boolean(pinned && templateId === pinned.templateId && templateVersion === pinned.version));
 
-	/** Attaching a file keeps only selected models that read images, and says what was dropped. */
-	function setAttachment(file: AttachedFile | null) {
-		attachment = file;
+	/** Attaching files keeps only selected models that read images, and says what was dropped. */
+	function setAttachments(files: AttachedFile[]) {
+		attachments = files;
 		attachmentNote = null;
-		if (!file) return;
+		if (files.length === 0) return;
 		const dropped = allModels.filter((model) => selectedModelIds.has(model._id) && !modelReadsImages(model));
 		if (dropped.length === 0) return;
 		const next = new Set(selectedModelIds);
@@ -200,7 +217,7 @@
 		const saved = draft.read();
 		if (saved) {
 			({
-				step, prompt, hasEditedPrompt, matchName, context, attachment, templateId,
+				prompt, hasEditedPrompt, matchName, context, attachments, templateId,
 				templateName, templateVersion, baseline, slotValues, capabilityFilters,
 			} = saved);
 			if (saved.scenarioChosen) {
@@ -212,6 +229,7 @@
 			capabilitySeed = { token: ++capabilitySeedToken, filters: saved.capabilityFilters };
 		}
 		draftReady = true;
+		if (prefill) void applyPrefill(prefill, Boolean(saved));
 		void loadProject().catch(() => { /* Keep editing when project details cannot load. */ });
 		void ensureModels().catch(() => { /* ensureModels displays the error. */ });
 		listBenchmarkScenarios(orgId)
@@ -228,7 +246,7 @@
 			return;
 		}
 		draftSaved = draft.save({
-			step, prompt, hasEditedPrompt, matchName, context, attachment, templateId,
+			prompt, hasEditedPrompt, matchName, context, attachments, templateId,
 			templateName, templateVersion, baseline, slotValues, capabilityFilters, scenarioId, scenarioChosen,
 			selectedModelIds: [...selectedModelIds],
 			extraInference: [...extraInferenceByCatalogId].filter(([id]) => selectedModelIds.has(id)),
@@ -287,12 +305,13 @@
 		if (submitting) return;
 		if (
 			matchDrafted &&
-			!confirm("Discard this Quick Compare? The prompt and selected models will be removed.")
+			!confirm("Discard this comparison? The prompt and selected models will be removed.")
 		) {
 			return;
 		}
 		clearDraft();
-		window.location.href = FIND_ROUTES.projectQuickCompare(projectId);
+		if (embedded) window.location.reload();
+		else window.location.href = FIND_ROUTES.projectQuickCompare(projectId);
 	}
 
 	function clearDraft() {
@@ -310,13 +329,8 @@
 		context?: string;
 		categoryId: string;
 		inferenceIds: string[];
-	}) {
-		if (
-			matchDrafted &&
-			!confirm("Replace this Quick Compare with the example? The prompt and selected models will change.")
-		) {
-			return;
-		}
+	}, ask = matchDrafted, question = "Replace this comparison with the example? The prompt and selected models will change."): Promise<boolean> {
+		if (ask && !confirm(question)) return false;
 		prompt = example.prompt;
 		hasEditedPrompt = true;
 		context = example.context ?? "";
@@ -333,7 +347,7 @@
 		try {
 			await ensureModels();
 		} catch {
-			return;
+			return false;
 		}
 		const ids = new Set<string>();
 		let missing = 0;
@@ -343,50 +357,67 @@
 			else missing += 1;
 		}
 		selectedModelIds = ids;
-		step = "prompt";
 		if (missing > 0) {
 			error = "Some models from this example are no longer in the registry. Review the selection before running.";
 		}
+		return true;
 	}
 
-	function promptError(): string | null {
-		if (!prompt.trim()) return "Enter a prompt before choosing models.";
-		const emptySlots = slots.filter((slot) => !slotValues[slot]?.trim());
-		return emptySlots.length > 0
-			? `Fill ${emptySlots.map((slot) => `{{${slot}}}`).join(", ")} before choosing models.`
-			: null;
-	}
-
-	async function goToStep(next: "prompt" | "models") {
-		if (step === next || submitting) return;
-		error = next === "models" ? promptError() : null;
-		if (error) {
-			document.getElementById(prompt.trim() ? `slot-${slots.find((slot) => !slotValues[slot]?.trim())}` : "trial-prompt")?.focus();
+	/** Copies an earlier comparison into the form with the given models selected. Nothing runs. */
+	async function applyPrefill(source: { fromId: string; inferenceIds: string[] }, hadDraft: boolean) {
+		let from;
+		try {
+			from = await fetchQuickCompare(orgId, source.fromId);
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Could not load the comparison to copy";
 			return;
 		}
-		step = next;
-		await tick();
-		document.getElementById(next === "models" ? "quick-compare-models-heading" : "trial-prompt")?.focus();
+		const applied = await applyExample(
+			{ prompt: from.prompt, context: from.context, categoryId: from.categoryId, inferenceIds: source.inferenceIds },
+			// Only a draft saved before this page opened is worth asking about; a pinned prompt or a
+			// recommended selection isn't.
+			hadDraft,
+			"Replace your draft with the comparison to copy? The prompt and selected models will change.",
+		);
+		if (!applied) return;
+		attachments = (from.attachments ?? []).map((file) => ({ ...file }));
+		if (from.scenarioId) selectScenario(from.scenarioId);
+		const label = from.choice?.name ?? from.name ?? "an earlier comparison";
+		prefillNote = `Copied from "${label}" with ${source.inferenceIds.length} models selected. Check the selection, then run it.`;
 	}
+
+	/** The first empty slot, when the prompt has any. */
+	const emptySlot = $derived(slots.find((slot) => !slotValues[slot]?.trim()) ?? null);
+
+	/**
+	 * Why "Run comparison" can't start yet, or null. The button stays enabled for prompt and model
+	 * problems, so pressing it focuses the field to fix; this sentence sits next to it.
+	 */
+	const runBlocker = $derived.by(() => {
+		if (!canRunQuickCompare) return "You don't have permission to compare models.";
+		if (!prompt.trim()) return "Write a prompt to compare.";
+		const emptySlots = slots.filter((slot) => !slotValues[slot]?.trim());
+		if (emptySlots.length > 0) return `Fill ${emptySlots.map((slot) => `{{${slot}}}`).join(", ")}.`;
+		if (selectedModelIds.size === 0) return "Choose at least one model.";
+		if (!liveAllowed) return "Choose a capability supported by live runs, such as Chat or Text-to-text.";
+		if (estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) return "This comparison needs more credits than are available.";
+		return null;
+	});
 
 	async function onsubmit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!draftReady || !canRunQuickCompare || !liveAllowed || submitting || modelsLoading || step !== "models") return;
-		const invalidPrompt = promptError();
-		if (invalidPrompt) {
-			await goToStep("prompt");
-			error = invalidPrompt;
+		if (!draftReady || submitting || modelsLoading) return;
+		if (runBlocker) {
+			// The sentence next to the button names the problem; move focus to the field that fixes it.
+			if (!prompt.trim()) document.getElementById("trial-prompt")?.focus();
+			else if (emptySlot) document.getElementById(`slot-${emptySlot}`)?.focus();
+			else if (selectedModelIds.size === 0) document.getElementById("quick-compare-models-heading")?.focus();
 			return;
 		}
 		const variables = Object.fromEntries(slots.map((slot) => [slot, slotValues[slot]]));
 		const { ids, unresolved } = selectedInferenceIds();
-		if (estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) {
-			error = "This Quick Compare needs more credits than are available.";
-			return;
-		}
 		if (ids.length === 0) {
-			step = "models";
-			error = "Select at least one model.";
+			error = "Choose at least one model.";
 			return;
 		}
 		if (unresolved > 0) {
@@ -407,267 +438,255 @@
 				...(templateId && templateVersion ? { promptTemplateVersion: templateVersion } : {}),
 				...(slots.length > 0 ? { promptVariables: variables } : {}),
 				context: context.trim() || undefined,
-				...(attachment ? { attachmentFileId: attachment.fileId } : {}),
+				...(attachments.length > 0 ? { attachmentFileIds: attachments.map((file) => file.fileId) } : {}),
 				inferenceIds: ids,
 				teamId: activeTeamId,
 			});
 			clearDraft();
 			window.location.href = FIND_ROUTES.projectQuickCompareDetail(projectId, trial._id);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to start Quick Compare";
+			error = err instanceof Error ? err.message : "Failed to start the comparison";
 			submitting = false;
 		}
 	}
 </script>
 
-<FindModelsProjectLayout
-	{orgId}
-	{projectId}
-	{activeTeamId}
-	{activeTeamName}
-	projectName={project?.name}
-	projectDescription={project?.description}
->
-	<ProjectTabPanel>
-		<header class="page-header mb-6">
-			<div class="min-w-0 flex-1">
-				<h2 class="page-title">New Quick Compare</h2>
-				{#if step === "prompt"}
-					<p class="page-lede">Use the same prompt to compare model responses.</p>
-				{/if}
-			</div>
-			{#if step === "prompt"}
-				<button type="button" class="btn text-sm shrink-0" onclick={() => (examplesOpen = true)}>Examples</button>
-			{/if}
-		</header>
-		<ExampleDrawer
-			kind="model-match"
-			{orgId}
-			{projectId}
-			teamId={activeTeamId}
-			canRun={canRunQuickCompare}
-			open={examplesOpen}
-			onclose={() => (examplesOpen = false)}
-			onapply={(example) => {
-				void applyExample(example);
-			}}
-		/>
+{#snippet composer()}
+	<header class="page-header mb-6">
+		<div class="min-w-0 flex-1">
+			<h2 class="page-title">{embedded ? "Compare models on your prompt" : "Compare models"}</h2>
+			<p class="page-lede">Send one prompt, with any files, to several models and read their answers side by side. Then choose the best model.</p>
+		</div>
+		<button type="button" class="btn text-sm shrink-0" onclick={() => (examplesOpen = true)}>Examples</button>
+	</header>
+	{#if prefillNote}
+		<p role="status" class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{prefillNote}</p>
+	{/if}
+	<ExampleDrawer
+		kind="model-match"
+		{orgId}
+		{projectId}
+		teamId={activeTeamId}
+		canRun={canRunQuickCompare}
+		open={examplesOpen}
+		onclose={() => (examplesOpen = false)}
+		onapply={(example) => {
+			void applyExample(example);
+		}}
+	/>
 
-		<form {onsubmit} inert={!draftReady}>
-			<BenchmarkModelShortlistEditor
-				{orgId}
-				activeTeamId={activeTeamId ?? ""}
-				{allModels}
-				loading={modelsLoading}
-				shortlistedIds={selectedModelIds}
-				showRangeFilters
-				requireImageInput={attachment !== null}
-				layout="workflow"
-				quickCompareCreation
-				{step}
-				onStepChange={(next) => {
-					void goToStep(next);
-				}}
-				onAdd={addModel}
-				onRemove={removeModel}
-				onClear={clearModelSelection}
-				onMergeSelection={mergeModelSelection}
-				onExtraRowsChange={handleCollectionRowsChange}
-				{capabilitySeed}
-				initialDiscovery={scenario?.discovery ?? null}
-				projectCompliance={project?.compliance ?? null}
-				onCapabilityFiltersChange={(filters) => {
-					capabilityFilters = filters;
-				}}
-				promptDetail={prompt.trim() ? "Prompt ready" : "Write what each model will answer"}
-				modelsDetail={selectedModelIds.size === 0
-					? "Choose models, then run"
-					: `${selectedModelIds.size} selected`}
-				promptPreview={prompt}
-			>
-				{#snippet leading()}
-					<div class="page-stack">
-						<section class="card" aria-label="Scenario">
-							<div class="card-body">
-								<QuickCompareScenarioChips
-									{scenarios}
-									recentIds={recentScenarioIds}
-									selectedId={scenarioId}
-									onselect={selectScenario}
-									disabled={submitting}
-								/>
-							</div>
-						</section>
-						<details class="card p-4" open={Boolean(templateId)}>
-							<summary class="font-medium">Use saved prompt</summary>
-							<div class="mt-3">
-								<QuickComparePromptSelect
-									{orgId}
-									{projectId}
-									disabled={submitting}
-									text={prompt}
-									{templateId}
-									{templateName}
-									{baseline}
-									onapply={(item) => {
-										prompt = item.body;
-										hasEditedPrompt = true;
-										templateId = item.id;
-										templateName = item.name;
-										templateVersion = item.version ?? null;
-										baseline = item.body;
-									}}
-									onclear={() => {
-										templateId = null;
-										templateName = null;
-										templateVersion = null;
-										baseline = null;
-										hasEditedPrompt = true;
-									}}
-									ondraft={(body) => {
-										prompt = body;
-										hasEditedPrompt = true;
-									}}
-								/>
-							</div>
-						</details>
-						<section class="card" aria-label="Prompt text">
-							<div class="card-body">
-								<label class="form-label" for="trial-prompt">Prompt</label>
-								<textarea
-									id="trial-prompt"
-									bind:value={prompt}
-									oninput={() => { hasEditedPrompt = true; error = null; }}
-									rows="5"
-									class="form-input mt-1.5 resize-y"
-									placeholder="Ask the models something representative of your scenario."
-								></textarea>
-								{#if usesPin}
-									<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-										From the project's default prompt, {templateName} v{templateVersion}. Editing the text here records this
-										Quick Compare as edited.
-									</p>
-								{:else if project && !pinned}
-									<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-										This project has no default prompt, so this run won't be tied to a prompt version.
-										<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectPrompt(projectId)}>Set a default prompt</a>
-									</p>
-								{/if}
-							</div>
-						</section>
-						{#if slots.length > 0}
-							<section class="card" aria-labelledby="prompt-slots-title">
-								<div class="card-body space-y-3">
-									<div>
-										<h3 id="prompt-slots-title" class="text-sm font-semibold text-slate-900 dark:text-white">Fill the prompt's slots</h3>
-										<p class="text-xs text-slate-500 dark:text-slate-400">
-											Benchmarks fill these from each dataset case. For this comparison, enter one example.
-										</p>
-									</div>
-									{#each slots as slot (slot)}
-										<div>
-											<label class="form-label" for="slot-{slot}">{`{{${slot}}}`}</label>
-											<textarea
-												id="slot-{slot}"
-												rows="2"
-												class="form-input mt-1 resize-y"
-												value={slotValues[slot] ?? ""}
-												oninput={(event) => (slotValues = { ...slotValues, [slot]: event.currentTarget.value })}
-											></textarea>
-										</div>
-									{/each}
-								</div>
-							</section>
-						{/if}
-						<details class="card p-4" open={Boolean(attachment || context || matchName)}>
-							<summary class="font-medium">Optional settings</summary>
-							<div class="mt-3 space-y-4">
-								<CaseFileInput
+	<form {onsubmit} inert={!draftReady}>
+		<BenchmarkModelShortlistEditor
+			{orgId}
+			activeTeamId={activeTeamId ?? ""}
+			{allModels}
+			loading={modelsLoading}
+			shortlistedIds={selectedModelIds}
+			showRangeFilters
+			requireImageInput={attachments.length > 0}
+			layout="workflow"
+			quickCompareCreation
+			onAdd={addModel}
+			onRemove={removeModel}
+			onClear={clearModelSelection}
+			onMergeSelection={mergeModelSelection}
+			onExtraRowsChange={handleCollectionRowsChange}
+			{capabilitySeed}
+			initialDiscovery={scenario?.discovery ?? null}
+			projectCompliance={project?.compliance ?? null}
+			onCapabilityFiltersChange={(filters) => {
+				capabilityFilters = filters;
+			}}
+		>
+			{#snippet leading()}
+				<div class="page-stack">
+					<section class="card" aria-label="Scenario">
+						<div class="card-body">
+							<QuickCompareScenarioChips
+								{scenarios}
+								recentIds={recentScenarioIds}
+								selectedId={scenarioId}
+								onselect={selectScenario}
+								disabled={submitting}
+							/>
+						</div>
+					</section>
+					<details class="card p-4" open={Boolean(templateId)}>
+						<summary class="font-medium">Use saved prompt</summary>
+						<div class="mt-3">
+							<QuickComparePromptSelect
+								{orgId}
+								{projectId}
+								disabled={submitting}
+								text={prompt}
+								{templateId}
+								{templateName}
+								{baseline}
+								onapply={(item) => {
+									prompt = item.body;
+									hasEditedPrompt = true;
+									templateId = item.id;
+									templateName = item.name;
+									templateVersion = item.version ?? null;
+									baseline = item.body;
+								}}
+								onclear={() => {
+									templateId = null;
+									templateName = null;
+									templateVersion = null;
+									baseline = null;
+									hasEditedPrompt = true;
+								}}
+								ondraft={(body) => {
+									prompt = body;
+									hasEditedPrompt = true;
+								}}
+							/>
+						</div>
+					</details>
+					<section class="card" aria-label="Prompt text">
+						<div class="card-body">
+							<label class="form-label" for="trial-prompt">Prompt</label>
+							<textarea
+								id="trial-prompt"
+								bind:value={prompt}
+								oninput={() => { hasEditedPrompt = true; error = null; }}
+								rows="5"
+								class="form-input mt-1.5 resize-y"
+								placeholder="Ask the models something representative of your scenario."
+							></textarea>
+							{#if usesPin}
+								<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+									From the project's default prompt, {templateName} v{templateVersion}. Editing the text here records this
+									comparison as edited.
+								</p>
+							{:else if project && !pinned}
+								<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+									This project has no default prompt, so this run won't be tied to a prompt version.
+									<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectPrompts(projectId)}>Set a default prompt</a>
+								</p>
+							{/if}
+							<div class="mt-4">
+								<AttachmentsInput
 									{orgId}
 									teamId={activeTeamId}
-									value={attachment}
-									onchange={setAttachment}
-									hint="Adding an attachment limits the catalog to models that read images."
+									value={attachments}
+									limits={attachmentLimits}
+									onchange={setAttachments}
+									disabled={submitting}
+									hint="Images or PDF pages. Attaching files shows only models that read images."
 								/>
 								{#if attachmentNote}<p role="status" class="mt-2 text-xs text-slate-600 dark:text-slate-300">{attachmentNote}</p>{/if}
-								<div>
-									<label class="form-label" for="trial-context">Context (optional)</label>
-									<textarea
-										id="trial-context"
-										bind:value={context}
-										rows="3"
-										class="form-input mt-1.5 resize-y"
-										placeholder="System or retrieved context to include with the prompt."
-									></textarea>
-								</div>
-								<div>
-									<label class="form-label" for="match-name">Quick Compare name (optional)</label>
-									<input id="match-name" class="form-input mt-1 w-full" maxlength="100" bind:value={matchName} placeholder="e.g. Support ticket routing" />
-								</div>
-								<p class="text-sm text-slate-600 dark:text-slate-400">
-									Cost projections use the project’s base workload.
-									<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectSettings(projectId)}>Edit workload</a>
-								</p>
 							</div>
-						</details>
-					</div>
-				{/snippet}
+						</div>
+					</section>
+					{#if slots.length > 0}
+						<section class="card" aria-labelledby="prompt-slots-title">
+							<div class="card-body space-y-3">
+								<div>
+									<h3 id="prompt-slots-title" class="text-sm font-semibold text-slate-900 dark:text-white">Fill the prompt's slots</h3>
+									<p class="text-xs text-slate-500 dark:text-slate-400">
+										Benchmarks fill these from each dataset case. For this comparison, enter one example.
+									</p>
+								</div>
+								{#each slots as slot (slot)}
+									<div>
+										<label class="form-label" for="slot-{slot}">{`{{${slot}}}`}</label>
+										<textarea
+											id="slot-{slot}"
+											rows="2"
+											class="form-input mt-1 resize-y"
+											value={slotValues[slot] ?? ""}
+											oninput={(event) => (slotValues = { ...slotValues, [slot]: event.currentTarget.value })}
+										></textarea>
+									</div>
+								{/each}
+							</div>
+						</section>
+					{/if}
+					<details class="card p-4" open={Boolean(context || matchName)}>
+						<summary class="font-medium">Optional settings</summary>
+						<div class="mt-3 space-y-4">
+							<div>
+								<label class="form-label" for="trial-context">Context (optional)</label>
+								<textarea
+									id="trial-context"
+									bind:value={context}
+									rows="3"
+									class="form-input mt-1.5 resize-y"
+									placeholder="System or retrieved context to include with the prompt."
+								></textarea>
+							</div>
+							<div>
+								<label class="form-label" for="match-name">Comparison name (optional)</label>
+								<input id="match-name" class="form-input mt-1 w-full" maxlength="100" bind:value={matchName} placeholder="e.g. Support ticket routing" />
+							</div>
+							<p class="text-sm text-slate-600 dark:text-slate-400">
+								Cost projections use the project’s base workload.
+								<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectSettings(projectId)}>Edit workload</a>
+							</p>
+						</div>
+					</details>
+				</div>
+			{/snippet}
 
-				{#snippet asideFooter()}
-					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-						<div class="min-w-0 space-y-1">
-							{#if step === "models"}
-								<p class="text-sm font-medium" role="status">
-									{selectedModelIds.size} selected
-									{#if estimate?.modelCount === selectedModelIds.size}
-										<span class="font-normal text-slate-600 dark:text-slate-400">
-											· {estimate.creditsEstimated} credits · balance {estimate.balance}
-										</span>
-										{#if !estimate.sufficient}
-											<span class="text-danger"> · insufficient credits</span>
-										{/if}
-									{/if}
-								</p>
+			{#snippet asideFooter()}
+				<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+					<div class="min-w-0 space-y-1">
+						<p class="text-sm font-medium" role="status">
+							{selectedModelIds.size} {selectedModelIds.size === 1 ? "model" : "models"} selected
+							{#if selectedModelIds.size > 0 && estimate?.modelCount === selectedModelIds.size}
+								<span class="font-normal text-slate-600 dark:text-slate-400">
+									· {estimate.creditsEstimated} credits · balance {estimate.balance}
+								</span>
+								{#if !estimate.sufficient}
+									<span class="text-danger"> · insufficient credits</span>
+								{/if}
 							{/if}
-							{#if draftSaved !== null}
-								<p class="text-xs text-slate-600 dark:text-slate-400" role="status">
-									{draftSaved ? "Draft saved in this browser" : "Draft could not be saved in this browser"}
-								</p>
-							{/if}
-						</div>
-						<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-							{#if matchDrafted}
-								<button type="button" class="btn btn--ghost text-sm" disabled={submitting} onclick={discardMatchDraft}>
-									Discard draft
-								</button>
-							{:else}
-								<a href={FIND_ROUTES.projectQuickCompare(projectId)} class="btn btn--ghost text-sm">Cancel</a>
-							{/if}
-							{#if step === "prompt"}
-								<button type="button" class="btn btn--primary text-sm" onclick={() => void goToStep("models")}>
-									Continue to models
-								</button>
-							{:else}
-								<button aria-busy={submitting} type="submit" class="btn btn--primary text-sm"
-									disabled={!draftReady || !canRunQuickCompare || !liveAllowed || modelsLoading ||
-										(estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) ||
-										submitting || selectedModelIds.size === 0}>
-									{submitting ? "Starting…" : "Run Quick Compare"}
-								</button>
-							{/if}
-						</div>
+						</p>
+						{#if draftSaved !== null}
+							<p class="text-xs text-slate-600 dark:text-slate-400" role="status">
+								{draftSaved ? "Draft saved in this browser" : "Draft could not be saved in this browser"}
+							</p>
+						{/if}
 					</div>
-					{#if step === "models" && !liveAllowed}
-						<p class="mt-2 text-sm text-amber-700 dark:text-amber-300">Choose a capability supported by live runs, such as Chat or Text-to-text.</p>
-					{/if}
-					{#if step === "models" && !canRunQuickCompare}
-						<p class="mt-2 text-sm text-amber-700 dark:text-amber-300">You don't have permission to run a Quick Compare.</p>
-					{/if}
-					{#if error}
-						<p class="mt-2 text-sm text-danger" role="alert">{error}</p>
-					{/if}
-				{/snippet}
-			</BenchmarkModelShortlistEditor>
-		</form>
-	</ProjectTabPanel>
-</FindModelsProjectLayout>
+					<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+						{#if matchDrafted}
+							<button type="button" class="btn btn--ghost text-sm" disabled={submitting} onclick={discardMatchDraft}>
+								Discard draft
+							</button>
+						{:else if !embedded}
+							<a href={FIND_ROUTES.projectQuickCompare(projectId)} class="btn btn--ghost text-sm">Cancel</a>
+						{/if}
+						<button aria-busy={submitting} type="submit" class="btn btn--primary text-sm"
+							disabled={!draftReady || !canRunQuickCompare || modelsLoading || submitting}>
+							{submitting ? "Starting…" : "Run comparison"}
+						</button>
+					</div>
+				</div>
+				{#if error}
+					<p class="mt-2 text-sm text-danger" role="alert">{error}</p>
+				{:else if runBlocker}
+					<p class="mt-2 text-sm text-slate-600 dark:text-slate-400" role="status">{runBlocker}</p>
+				{/if}
+			{/snippet}
+		</BenchmarkModelShortlistEditor>
+	</form>
+{/snippet}
+
+{#if embedded}
+	{@render composer()}
+{:else}
+	<FindModelsProjectLayout
+		{orgId}
+		{projectId}
+		{activeTeamId}
+		{activeTeamName}
+		projectName={project?.name}
+		projectDescription={project?.description}
+	>
+		<ProjectTabPanel>
+			{@render composer()}
+		</ProjectTabPanel>
+	</FindModelsProjectLayout>
+{/if}

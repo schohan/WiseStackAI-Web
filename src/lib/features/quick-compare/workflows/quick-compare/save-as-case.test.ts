@@ -9,7 +9,7 @@ import { quickCompareCase, SaveAsCaseError, saveQuickCompareAsCase } from "./sav
 const trial = {
   _id: new ObjectId("6b0c7f93b3baa4de8e21d4fc"),
   prompt: "What is the total on this receipt?",
-  attachment: { fileId: "6b0c7f93b3baa4de8e21d4fa", name: "receipt.png", mimeType: "image/png" },
+  attachments: [{ fileId: "6b0c7f93b3baa4de8e21d4fa", name: "receipt.png", mimeType: "image/png", sizeBytes: 10 }],
   runs: [],
 };
 
@@ -22,7 +22,7 @@ describe("quickCompareCase", () => {
       input: "What is the total on this receipt?",
       expected: { type: "equals", value: "$12.50" },
       reference: "$12.50",
-      files: [trial.attachment],
+      files: [{ fileId: "6b0c7f93b3baa4de8e21d4fa", name: "receipt.png", mimeType: "image/png" }],
       metadata: { quickCompareId: "6b0c7f93b3baa4de8e21d4fc" },
     });
     expect(GoldenDatasetService.parseSamples([sample], "json")).toEqual([sample]);
@@ -76,7 +76,7 @@ describe("saveQuickCompareAsCase", () => {
       projectId,
       teamId,
       prompt: "what is in there?",
-      attachment: { fileId: "file", name: "receipt.pdf", mimeType: "application/pdf" },
+      attachments: [{ fileId: "file", name: "receipt.pdf", mimeType: "application/pdf" }],
       runs,
     } as QuickCompareDocument;
   }

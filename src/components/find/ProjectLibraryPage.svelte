@@ -1,6 +1,7 @@
 <script lang="ts">
+	import ProjectApprovalsSummary from "./ProjectApprovalsSummary.svelte";
 	import ProjectWorkList from "./ProjectWorkList.svelte";
-	import ProjectStageBar from "./ProjectStageBar.svelte";
+	import ProjectTabs from "./ProjectTabs.svelte";
 	import { isArchivedProject } from "../../lib/find/project-stats";
 	import { startBenchmarkHref } from "../../lib/find";
 	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
@@ -17,6 +18,10 @@
 		activeTeamName?: string;
 		showQuickCompare: boolean;
 		canRunBenchmarks: boolean;
+		/** For the approvals summary's decision history. */
+		teams?: Array<{ _id: string; name: string }>;
+		/** Shows "Download brief" (needs benchmark.export). */
+		canExportBrief?: boolean;
 	}
 
 	let {
@@ -26,6 +31,8 @@
 		activeTeamName,
 		showQuickCompare,
 		canRunBenchmarks,
+		teams = [],
+		canExportBrief = false,
 	}: Props = $props();
 
 	let project = $state<Project | null>(null);
@@ -110,8 +117,16 @@
 	chrome="overview"
 	onProjectNameChange={onProjectNameChange}
 >
-	<ProjectStageBar {orgId} {projectId} current="benchmark" showBenchmarks={true} {showQuickCompare} hasPinnedPrompt={project ? Boolean(project.pinnedPrompt) : undefined} actions={createAction} />
+	<ProjectTabs {projectId} current="benchmark" showBenchmarks={true} {showQuickCompare} actions={createAction} />
 	<ProjectTabPanel>
+		<section class="mb-6" aria-labelledby="approvals-title">
+			<h2 id="approvals-title" class="text-base font-semibold text-slate-900 dark:text-white">Approvals</h2>
+			<p class="mb-3 mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+				The model approved for each scenario, and what waits for a decision. Approve a model from a benchmark's results,
+				or from a comparison's model choice without a benchmark.
+			</p>
+			<ProjectApprovalsSummary {orgId} {projectId} {activeTeamId} {activeTeamName} {teams} {canExportBrief} />
+		</section>
 		<ProjectWorkList
 			title="Benchmarks"
 

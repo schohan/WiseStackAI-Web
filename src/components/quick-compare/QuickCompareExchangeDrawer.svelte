@@ -111,7 +111,7 @@
 			</div>
 
 			<div class="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 dark:border-gray-800">
-				<a href={matchHref} class="ml-auto text-sm font-medium text-primary hover:underline">View Quick Compare</a>
+				<a href={matchHref} class="ml-auto text-sm font-medium text-primary hover:underline">View comparison</a>
 			</div>
 		</aside>
 	</div>

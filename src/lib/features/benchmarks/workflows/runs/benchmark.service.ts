@@ -1599,7 +1599,7 @@ export class BenchmarkService {
         mandatoryRecipients: status === "proposed" ? uniqueIds(approvers, [proposal.proposedBy]) : [],
         href: benchmark.projectId
           ? noBenchmark
-            ? `/app/projects/${benchmark.projectId}/decide`
+            ? `/app/projects/${benchmark.projectId}/benchmark`
             : `/app/projects/${benchmark.projectId}/benchmark/${benchmark._id}`
           : `/app/benchmarks/${benchmark._id}`,
         data: {

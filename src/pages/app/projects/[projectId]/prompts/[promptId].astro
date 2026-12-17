@@ -20,7 +20,7 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 const projectId = Astro.params.projectId;
 if (!projectId) return Astro.redirect("/app/projects");
 const promptId = Astro.params.promptId;
-if (!promptId) return Astro.redirect(`/app/projects/${projectId}/prompt`);
+if (!promptId) return Astro.redirect(`/app/projects/${projectId}/prompts`);
 
 const access = await resolvePromptPageAccess(db, ctx.orgId, session.user.id, {
 	permissionKeys: ctx.permissionKeys,

@@ -321,31 +321,40 @@ export async function createAlert(
 	repo: DriftRepository,
 	input: Omit<DriftAlertDocument, "_id" | "createdAt" | "updatedAt" | "status">,
 	inApp: boolean,
+	/** Who turned a comparison watch on; a benchmark watch's is read from the benchmark. */
+	watcherId?: ObjectId,
 ): Promise<number> {
 	const result = await repo.upsertDetectedAlert(input);
 	if (!result.created) return 0;
 	const alert = result.alert;
-	const href = alert.projectId
-		? `/app/projects/${alert.projectId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}`
-		: "/app/projects";
+	const href = !alert.projectId
+		? "/app/projects"
+		: alert.quickCompareId
+			? `/app/projects/${alert.projectId}/watches?driftAlert=${alert._id}`
+			: `/app/projects/${alert.projectId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}`;
 	// The project owner and whoever turned drift watch on, when the org sends drift alerts in-app.
-	const watched = inApp
+	const watched = inApp && alert.benchmarkId
 		? await db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).findOne(
 				{ _id: alert.benchmarkId, organizationId: alert.organizationId },
 				{ projection: { driftWatch: 1 } },
 			)
 		: null;
 	const recipients = inApp
-		? uniqueIds([...(await projectOwnerFor(db, alert.organizationId, alert.projectId)), watched?.driftWatch?.enabledBy])
+		? uniqueIds([...(await projectOwnerFor(db, alert.organizationId, alert.projectId)), watched?.driftWatch?.enabledBy, watcherId])
 		: [];
 	await new NotificationService(db, alert.organizationId).publish({
 		eventType: "drift.alert.created",
-		title: "Drift detected",
+		title: alert.type === "new_model" ? "New model found" : "Drift detected",
 		message: alert.message,
 		href,
 		severity: alert.severity,
 		recipients,
-		data: { alertId: alert._id.toString(), benchmarkId: alert.benchmarkId.toString(), projectId: alert.projectId?.toString() },
+		data: {
+			alertId: alert._id.toString(),
+			benchmarkId: alert.benchmarkId?.toString(),
+			quickCompareId: alert.quickCompareId?.toString(),
+			projectId: alert.projectId?.toString(),
+		},
 	});
 	await new AuditLogRepository(db).log(createAuditEntry({
 		organizationId: alert.organizationId,
@@ -353,7 +362,13 @@ export async function createAlert(
 		action: "drift.alert.create",
 		resourceType: "drift_alert",
 		resourceId: alert._id,
-		after: { type: alert.type, severity: alert.severity, benchmarkId: alert.benchmarkId.toString() },
+		after: {
+			type: alert.type,
+			severity: alert.severity,
+			source: alert.source ?? "benchmark",
+			benchmarkId: alert.benchmarkId?.toString(),
+			quickCompareId: alert.quickCompareId?.toString(),
+		},
 		headers: new Headers(),
 	}));
 	return 1;

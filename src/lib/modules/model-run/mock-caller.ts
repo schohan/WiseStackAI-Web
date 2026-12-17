@@ -6,6 +6,7 @@ import type { ModelCaller } from "./model-run";
  * - `success-fast`: 20 ms per model. Any other name (default `success-realistic`): 80 ms.
  * - `partial-fail`: the first model succeeds, the rest fail. `all-fail`: every model fails.
  * - `fail-run`: the whole run fails before any model (checked by the job, see `isFailRunScenario`).
+ * - `changed-output`: every model answers with different words, so a drift check sees a changed answer.
  */
 export const DEFAULT_MOCK_SCENARIO = "success-realistic";
 
@@ -23,7 +24,9 @@ export function createMockCaller(scenario: string): ModelCaller {
     const kinds = mediaKinds(model.outputModalities);
     const excerpt = spec.prompt.slice(0, 120);
     const wantsText = kinds.length === 0 || model.outputModalities?.includes("text");
-    const text = wantsText
+    const text = scenario === "changed-output"
+      ? `A rewritten reply from ${model.inferenceId}; tone, wording and structure changed since the baseline was recorded.`
+      : wantsText
       ? `Mock output from ${model.inferenceId}: ${excerpt}`
       : `Mock ${phrase(kinds)} from ${model.inferenceId}: ${excerpt}`;
     const promptTokens = Math.max(1, Math.round(spec.prompt.length / 4));

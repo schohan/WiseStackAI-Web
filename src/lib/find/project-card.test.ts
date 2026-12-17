@@ -20,25 +20,34 @@ const benchmark: ProjectBenchmark = {
 	updatedAt: "2026-01-03T00:00:00.000Z",
 };
 
-const quickCompares = { total: 2, completed: 1, running: 0, lastUpdatedAt: "2026-01-05T00:00:00.000Z" };
+const quickCompares = { total: 2, completed: 1, running: 0, withChoice: 0, lastUpdatedAt: "2026-01-05T00:00:00.000Z" };
 
 describe("buildProjectCardView", () => {
-	it("calls an empty project not started, with the prompt as its next step", () => {
+	it("calls an empty project not started, and suggests comparing models", () => {
 		const view = buildProjectCardView(project);
 		expect(view.status).toEqual({ label: "Not started", tone: "neutral" });
-		expect(view.progress).toMatchObject({ completed: 1, total: 7, percent: 14, nextLabel: "Set a default prompt" });
-		expect(view.quickCompareCount).toBe(0);
+		expect(view.hint).toEqual({ label: "Compare models", href: "/app/projects/p1/compare/new" });
+		expect(view.comparisonCount).toBe(0);
+		expect(view.choiceCount).toBe(0);
 		expect(view.benchmarkCount).toBe(0);
+		expect(view.watchCount).toBe(0);
 		expect(view.approvedModel).toBeNull();
 		expect(view.lastActivityAt).toBe(project.updatedAt);
 	});
 
-	it("counts a completed Quick Compare toward the shortlist step, as the project page does", () => {
+	it("suggests choosing a model once a comparison has finished without one", () => {
 		const view = buildProjectCardView(project, [], quickCompares);
 		expect(view.status.label).toBe("In progress");
-		expect(view.progress.completed).toBe(2);
-		expect(view.quickCompareCount).toBe(2);
+		expect(view.hint).toEqual({ label: "Choose a model", href: "/app/projects/p1" });
+		expect(view.comparisonCount).toBe(2);
 		expect(view.lastActivityAt).toBe(quickCompares.lastUpdatedAt);
+	});
+
+	it("suggests nothing once a model is chosen, and never for a benchmark-only project", () => {
+		const chosen = buildProjectCardView(project, [], { ...quickCompares, withChoice: 1 });
+		expect(chosen.hint).toBeNull();
+		expect(chosen.choiceCount).toBe(1);
+		expect(buildProjectCardView(project, [benchmark]).hint).toBeNull();
 	});
 
 	it("shows running work from Quick Compares and benchmark runs", () => {
@@ -81,7 +90,8 @@ describe("buildProjectCardView", () => {
 		const view = buildProjectCardView(project, [superseded, approved]);
 		expect(view.approvedModel).toBe("GPT-4o mini");
 		expect(view.driftWatchOn).toBe(true);
-		expect(view.status).toEqual({ label: "Monitoring", tone: "success" });
+		expect(view.watchCount).toBe(1);
+		expect(view.status).toEqual({ label: "Watching", tone: "success" });
 	});
 
 	it("falls back to the model id's last segment without a display name", () => {
@@ -118,6 +128,7 @@ describe("buildProjectCardView", () => {
 			{ ...quickCompares, running: 1 },
 		);
 		expect(view.status.label).toBe("Archived");
+		expect(view.hint).toBeNull();
 		expect(view.ownerLabel).toBe("Ana");
 	});
 });

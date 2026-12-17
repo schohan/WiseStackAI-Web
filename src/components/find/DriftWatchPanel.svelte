@@ -1,4 +1,8 @@
 <script lang="ts">
+	/**
+	 * Watch for changes on a benchmark's approved model: registry, pricing and workload signals.
+	 * Same frame and wording as the model choice panel (ChoiceWatchPanel); its own checks and settings.
+	 */
 	import { updateBenchmarkDriftWatch } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import type { ProjectDriftWatch } from "../../lib/find/types";
 
@@ -48,6 +52,7 @@
 	let {
 		orgId,
 		benchmarkId,
+		projectId,
 		hasSavedModel,
 		driftWatch,
 		compact = false,
@@ -68,7 +73,7 @@
 	] as const;
 
 	const defaultEmptyMessage =
-		"Monitoring compares later runs to a model you save from results.";
+		"Approve a model from the results. Then you can watch it for changes.";
 
 	let access = $state<DriftAccess | null>(null);
 	let accessLoading = $state(true);
@@ -96,6 +101,12 @@
 	);
 	const showUpgrade = $derived(needsCredits);
 	const billingHref = "/app/settings/billing#buy-credits";
+	const headingId = $props.id();
+	const chipClass = $derived(
+		enabled
+			? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200"
+			: "bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-slate-300",
+	);
 
 	$effect(() => {
 		if (saving) return;
@@ -237,164 +248,144 @@
 </script>
 
 {#if showPanel}
-<div
-	class="rounded-xl border border-slate-200 dark:border-gray-700 {compact
-		? 'p-4'
-		: 'p-5'} {enabled ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40' : 'bg-white dark:bg-gray-900/40'}"
->
-	<div class="flex items-start justify-between gap-4">
-		<div class="min-w-0">
-			<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-				<h2 class="text-base font-semibold">Drift monitoring</h2>
-				<span class="badge {enabled ? 'badge--success' : 'badge--neutral'}" role="status">
-					{enabled ? "Monitoring on" : "Monitoring off"}
-				</span>
-			</div>
-			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-				{#if !hasSavedModel}
-					{emptyMessage ?? defaultEmptyMessage}
-				{:else if accessLoading}
-					Checking drift monitoring availability…
-				{:else if canShowToggle}
-					Alerts fire when registry, pricing, or workload signals affect your saved model.
-				{:else if needsCredits}
-					Add credits to watch your saved model for registry, pricing, and workload changes.
-				{:else}
-					Configure alerts for your saved model.
-				{/if}
-			</p>
+<section class="space-y-3 rounded-xl border border-slate-200 bg-white {compact ? 'p-4' : 'p-4 sm:p-5'} dark:border-gray-700 dark:bg-gray-900" aria-labelledby={headingId}>
+	<h2 id={headingId} class="text-base font-semibold">Watch for changes</h2>
+
+	<div class="space-y-3">
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h3 class="text-sm font-semibold">Model changes</h3>
+			<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {chipClass}" role="status">{enabled ? "Watching" : "Off"}</span>
 		</div>
-		{#if canShowToggle}
-			<button aria-busy={saving}
-				type="button"
-				class="btn text-sm shrink-0 {enabled ? 'btn--secondary' : 'btn--primary'}"
-				aria-pressed={enabled}
-				disabled={saving}
-				onclick={toggleEnabled}
-			>
-				{saving ? "Saving…" : enabled ? "Turn off" : "Turn on"}
-			</button>
+
+		{#if !hasSavedModel}
+			<p class="text-sm text-slate-600 dark:text-slate-400">{emptyMessage ?? defaultEmptyMessage}</p>
+			{#if nextAction}
+				{#if nextAction.href}
+					<a href={nextAction.href} class="btn btn--primary btn--sm inline-flex">{nextAction.label}</a>
+				{:else}
+					<button type="button" class="btn btn--primary btn--sm" disabled={nextAction.disabled} onclick={() => nextAction.onclick?.()}>
+						{nextAction.label}
+					</button>
+				{/if}
+			{/if}
+			{#if showSetupSteps}
+				<ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+					<li class="text-emerald-700 dark:text-emerald-400">Run complete</li>
+					<li class="text-slate-300 dark:text-slate-600" aria-hidden="true">/</li>
+					<li class="font-medium text-slate-900 dark:text-white" aria-current="step">Approve a model</li>
+					<li class="text-slate-300 dark:text-slate-600" aria-hidden="true">/</li>
+					<li class="text-slate-500 dark:text-slate-400">Watch this model</li>
+				</ol>
+			{/if}
+		{:else}
+			{#if !enabled}
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					{#if accessLoading}
+						Checking whether drift monitoring is available…
+					{:else if needsCredits}
+						Add credits to watch this model for price, availability and workload changes.
+					{:else}
+						Get an alert when the approved model's price, availability or terms change, or a cheaper or newer model meets
+						this benchmark's limits.
+					{/if}
+				</p>
+			{/if}
+
+			{#if savedModel}
+				<dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+					<dt class="text-slate-500 dark:text-slate-400">Baseline</dt>
+					<dd class="wrap-anywhere">
+						{savedModel.modelName ?? "Model name unavailable"} · {savedModel.tierLabel}
+					</dd>
+					{#if savedModel.savedAtLabel || savedModel.sourceRun}
+						<dt class="text-slate-500 dark:text-slate-400">Approved</dt>
+						<dd>
+							{#if savedModel.savedAtLabel}{savedModel.savedAtLabel}{/if}
+							{#if savedModel.sourceRun}
+								{savedModel.savedAtLabel ? "from" : "From"}
+								<a href={savedModel.sourceRun.href} class="link">{savedModel.sourceRun.label}</a>
+							{/if}
+						</dd>
+					{/if}
+					{#if enabled}
+						<dt class="text-slate-500 dark:text-slate-400">Alerts for</dt>
+						<dd>{watchTypes.filter((wt) => selectedTypes.has(wt.id)).map((wt) => wt.label).join(", ")}</dd>
+					{/if}
+				</dl>
+			{/if}
+
+			{#if showUpgrade}
+				{#if access?.canManageBilling}
+					<a href={billingHref} class="btn btn--secondary btn--sm inline-flex">Add credits</a>
+				{:else if access?.canViewBilling}
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						Only org admins can buy credits. <a href={billingHref} class="link">View billing settings</a>
+					</p>
+				{:else}
+					<p class="text-xs text-slate-500 dark:text-slate-400">Ask your org admin to add credits in billing.</p>
+				{/if}
+			{/if}
+
+			{#if canShowToggle}
+				{#if !enabled}
+					<button type="button" class="btn btn--secondary btn--sm" disabled={saving} aria-busy={saving} onclick={toggleEnabled}>
+						{saving ? "Saving…" : "Watch this model"}
+					</button>
+				{:else}
+					<details class="text-sm">
+						<summary class="link cursor-pointer py-1">Model watch settings</summary>
+						<div class="mt-2 space-y-4">
+							<div>
+								<p class="form-label text-xs">Alert me about</p>
+								<div class="mt-1 flex flex-wrap gap-2">
+									{#each watchTypes as wt (wt.id)}
+										<button
+											type="button"
+											class="rounded-full px-2.5 py-0.5 text-xs font-medium {selectedTypes.has(wt.id)
+												? 'bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200'
+												: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400'}"
+											disabled={saving}
+											aria-pressed={selectedTypes.has(wt.id)}
+											onclick={() => toggleType(wt.id)}
+										>
+											{wt.label}
+										</button>
+									{/each}
+								</div>
+								<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Keep at least one.</p>
+							</div>
+							{#if config}
+								<div class="grid gap-3 sm:grid-cols-2">
+									<label class="form-label text-xs">
+										Scan schedule
+										<select class="form-input mt-1 w-full" bind:value={config.schedule} onchange={saveConfig} disabled={saving}>
+											<option value="daily">Daily</option>
+											<option value="weekly">Weekly</option>
+										</select>
+									</label>
+									<label class="form-label text-xs">
+										Minimum projected savings %
+										<input class="form-input mt-1 w-full" type="number" min="0" max="100" bind:value={config.economicSavingsThresholdPercent} onchange={saveConfig} disabled={saving} />
+									</label>
+									<label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+										<input type="checkbox" bind:checked={config.notifyInApp} onchange={saveConfig} disabled={saving} />
+										Show actionable in-app alerts
+									</label>
+								</div>
+								<p class="text-xs text-slate-500 dark:text-slate-400">The schedule and savings apply to every watch in your organization.</p>
+							{/if}
+							<button type="button" class="btn btn--ghost btn--sm" disabled={saving} aria-busy={saving} onclick={toggleEnabled}>
+								{saving ? "Saving…" : "Turn off model watch"}
+							</button>
+						</div>
+					</details>
+				{/if}
+			{/if}
 		{/if}
 	</div>
 
-	{#if hasSavedModel && savedModel}
-		<div class="mt-3 rounded-lg border border-slate-200/80 dark:border-gray-700 bg-slate-50/80 dark:bg-gray-900/50 px-3 py-2">
-			<p class="text-xs font-medium text-slate-600 dark:text-slate-400">Monitoring baseline</p>
-			<p class="mt-0.5 wrap-anywhere text-sm font-medium text-slate-900 dark:text-white">
-				{savedModel.modelName ?? "Model name unavailable"}
-			</p>
-			<p class="mt-0.5 flex flex-wrap gap-x-2 text-xs text-slate-600 dark:text-slate-400">
-				<span>{savedModel.tierLabel}</span>
-				<span>
-					{#if savedModel.savedAtLabel || savedModel.sourceRun}<span aria-hidden="true">· </span>{/if}
-					{#if savedModel.savedAtLabel}Saved {savedModel.savedAtLabel}{/if}
-					{#if savedModel.sourceRun}
-						{savedModel.savedAtLabel ? "from" : "Selected from"}
-						<a href={savedModel.sourceRun.href} class="font-medium text-brand-700 underline dark:text-brand-300">{savedModel.sourceRun.label}</a>
-					{/if}
-				</span>
-			</p>
-		</div>
-	{/if}
-
-	{#if !hasSavedModel && nextAction}
-		<div class="mt-4">
-			{#if nextAction.href}
-				<a href={nextAction.href} class="btn btn--primary text-sm inline-flex">
-					{nextAction.label}
-				</a>
-			{:else}
-				<button
-					type="button"
-					class="btn btn--primary text-sm"
-					disabled={nextAction.disabled}
-					onclick={() => nextAction.onclick?.()}
-				>
-					{nextAction.label}
-				</button>
-			{/if}
-		</div>
-	{/if}
-
-	{#if !hasSavedModel && showSetupSteps}
-		<ol class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-			<li class="text-emerald-700 dark:text-emerald-400">Run complete</li>
-			<li class="text-slate-300 dark:text-slate-600" aria-hidden="true">/</li>
-			<li class="font-medium text-slate-900 dark:text-white" aria-current="step">Save a model</li>
-			<li class="text-slate-300 dark:text-slate-600" aria-hidden="true">/</li>
-			<li class="text-slate-500 dark:text-slate-400">Turn on monitoring</li>
-		</ol>
-	{/if}
-
-	{#if showUpgrade}
-		<div class="mt-3 space-y-2">
-			{#if access?.canManageBilling}
-				<a href={billingHref} class="btn btn--secondary text-sm inline-flex">
-					Add credits
-				</a>
-			{:else if access?.canViewBilling}
-				<p class="text-xs text-slate-500 dark:text-slate-400">
-					You can view billing settings, but only org admins can change plans or buy credits.
-				</p>
-				<a href={billingHref} class="text-xs text-primary inline-block hover:underline">
-					View billing settings →
-				</a>
-			{:else}
-				<p class="text-xs text-slate-500 dark:text-slate-400">
-					Ask your org admin to
-					add credits in billing.
-				</p>
-			{/if}
-		</div>
-	{/if}
-
-	{#if canShowToggle}
-		<details class="mt-4 border-t border-slate-200/80 pt-3 dark:border-gray-700/80" open={enabled}>
-			<summary class="text-sm font-medium">Alert settings</summary>
-			<div class="mt-3">
-				<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
-					Alert types
-				</p>
-				<div class="flex flex-wrap gap-2">
-					{#each watchTypes as wt (wt.id)}
-						<button
-							type="button"
-							class="badge text-xs cursor-pointer {selectedTypes.has(wt.id)
-								? 'badge--info'
-								: 'bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-slate-400'}"
-							disabled={saving}
-							aria-pressed={selectedTypes.has(wt.id)}
-							onclick={() => toggleType(wt.id)}
-						>
-							{wt.label}
-						</button>
-					{/each}
-				</div>
-			</div>
-			{#if config}
-				<div class="mt-4 grid gap-3 border-t border-slate-200/80 pt-4 dark:border-gray-700/80 sm:grid-cols-2">
-					<label class="text-xs text-slate-600 dark:text-slate-400">
-						Scan schedule
-						<select class="input mt-1 w-full" bind:value={config.schedule} onchange={saveConfig} disabled={saving}>
-							<option value="daily">Daily</option>
-							<option value="weekly">Weekly</option>
-						</select>
-					</label>
-					<label class="text-xs text-slate-600 dark:text-slate-400">
-						Minimum projected savings %
-						<input class="input mt-1 w-full" type="number" min="0" max="100" bind:value={config.economicSavingsThresholdPercent} onchange={saveConfig} disabled={saving} />
-					</label>
-					<label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-						<input type="checkbox" bind:checked={config.notifyInApp} onchange={saveConfig} disabled={saving} />
-						Show actionable in-app alerts
-					</label>
-				</div>
-			{/if}
-		</details>
-	{/if}
-
 	{#if alert}
-		<div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+		<div class="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
 			<div class="flex items-start justify-between gap-3">
 				<div>
 					<p class="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">{alert.type} drift · {alert.status}</p>
@@ -409,10 +400,10 @@
 						{/if}
 					</p>
 				</div>
-				<button class="text-xs text-slate-500 hover:underline" type="button" onclick={() => (alert = null)}>Close</button>
+				<button class="btn btn--ghost btn--sm" type="button" onclick={() => (alert = null)}>Close</button>
 			</div>
 			{#if alert.eligibilityEvidence?.length}
-				<ul class="mt-3 grid gap-1 text-xs sm:grid-cols-2">
+				<ul class="grid gap-1 text-xs sm:grid-cols-2">
 					{#each alert.eligibilityEvidence as evidence}
 						<li class={evidence.eligible ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>
 							{evidence.eligible ? "✓" : "×"} {evidence.requirement.replaceAll("_", " ")}
@@ -420,28 +411,30 @@
 					{/each}
 				</ul>
 			{/if}
-			<div class="mt-4 flex flex-wrap gap-2">
-				{#if alert.status === "new"}
-					<button class="btn btn--secondary btn--sm" type="button" disabled={alertBusy} onclick={() => updateAlert({ status: "acknowledged" })}>Acknowledge</button>
-				{/if}
+			<div class="flex flex-wrap gap-2">
 				{#if alert.alternativeModelId}
+					<button class="btn btn--primary btn--sm" type="button" disabled={alertBusy} onclick={reEvaluate}>Re-evaluate</button>
 					<button class="btn btn--secondary btn--sm" type="button" disabled={alertBusy || alert.challengerAddedAt} onclick={() => updateAlert({ action: "add_challenger" })}>
 						{alert.challengerAddedAt ? "Challenger added" : "Add challenger"}
 					</button>
-					<button class="btn btn--primary btn--sm" type="button" disabled={alertBusy} onclick={reEvaluate}>Re-evaluate</button>
+				{/if}
+				{#if alert.status === "new"}
+					<button class="btn btn--secondary btn--sm" type="button" disabled={alertBusy} onclick={() => updateAlert({ status: "acknowledged" })}>Acknowledge</button>
 				{/if}
 			</div>
 			{#if alert.status !== "dismissed"}
-				<div class="mt-3 flex gap-2">
-					<input class="input flex-1 text-xs" placeholder="Reason for dismissal" bind:value={dismissReason} />
-					<button class="btn btn--secondary btn--sm" type="button" disabled={alertBusy || !dismissReason.trim()} onclick={() => updateAlert({ status: "dismissed", reason: dismissReason })}>Dismiss</button>
+				<div class="flex flex-wrap items-start gap-2">
+					<label class="sr-only" for="{headingId}-dismiss">Reason for dismissal</label>
+					<input id="{headingId}-dismiss" class="form-input flex-1 text-xs" placeholder="Reason for dismissal" bind:value={dismissReason} />
+					<button class="btn btn--ghost btn--sm" type="button" disabled={alertBusy || !dismissReason.trim()} onclick={() => updateAlert({ status: "dismissed", reason: dismissReason })}>Dismiss</button>
 				</div>
+				{#if !dismissReason.trim()}<p class="text-xs text-slate-500 dark:text-slate-400">Give a reason to dismiss this alert.</p>{/if}
 			{/if}
 		</div>
 	{/if}
 
 	{#if error}
-		<p class="text-sm text-danger mt-2" role="alert">{error}</p>
+		<p class="text-sm text-danger" role="alert">{error}</p>
 	{/if}
-</div>
+</section>
 {/if}

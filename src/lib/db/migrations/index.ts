@@ -47,6 +47,8 @@ import { migration041BenchmarkPromptChoice } from "./041-benchmark-prompt-choice
 import { migration042JobQueue } from "./042-job-queue.js";
 import { migration043BenchmarkRunJobs } from "./043-benchmark-run-jobs.js";
 import { migration044AuthRateLimits } from "./044-auth-rate-limits.js";
+import { migration045QuickCompareAttachmentsAndChoice } from "./045-quick-compare-attachments-and-choice.js";
+import { migration046DriftPromptWatches } from "./046-drift-prompt-watches.js";
 
 export const ALL_MIGRATIONS: Migration[] = [
   migration001InitSchema,
@@ -93,4 +95,6 @@ export const ALL_MIGRATIONS: Migration[] = [
   migration042JobQueue,
   migration043BenchmarkRunJobs,
   migration044AuthRateLimits,
+  migration045QuickCompareAttachmentsAndChoice,
+  migration046DriftPromptWatches,
 ];

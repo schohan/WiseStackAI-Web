@@ -1,3 +1,291 @@
+# Projects, simple first: Compare Models → Watch → Benchmark (plan, 2026-12-17)
+
+**Goal:** a new user can do the simple thing first (compare models on one prompt) and grow into the
+advanced things (watching a choice over time, then benchmarking on a dataset) without the page making
+everything look mandatory. Three layers, each built on the one before ("onion"):
+
+| Layer | What the user does | Effort | Exists today |
+| --- | --- | --- | --- |
+| 1. **Compare Models** | One prompt (+ optional attachments) → several models, filtered by capability → read results → **pick a model and name the choice** | One screen | Yes, as "Quick Compare" under the Shortlist stage |
+| 2. **Watch** (on a named choice) | a) **Drift check**: re-run the prompt on the chosen model on a schedule and flag changes. b) **New model watch**: flag newly released models with similar capabilities | One toggle each | Only for approved *benchmark* models; registry + `new_model` alerts exist in `drift-scanner.ts`, no prompt re-run |
+| 3. **Benchmark** (advanced) | Dataset of prompts + expected answers → run against models → review → approve | Guided workflow | Yes (Benchmark, Decide, Monitor, Datasets) |
+
+## What the review found (live page + code)
+
+1. **The simple action is buried.** Overview opens with a 7-step "Next steps" checklist (create → default
+   prompt → shortlist → dataset → benchmark → recommendation → approve + drift). The Quick Compare a user
+   actually ran sits at the bottom under "All work"; starting a new one is behind a "New…" menu.
+2. **Everything reads as one mandatory journey.** The stage bar is Overview · 1 Prompt · 2 Shortlist ·
+   3 Benchmark · 4 Decide · 5 Monitor · Datasets. A user who only wants to compare models is told they
+   are "2 of 7 done", and the project cards on `/app/projects` say the same.
+3. **The first step is gated.** Shortlist is locked until a default prompt is set
+   (`project-stages.ts`), and the primary button says "Next step: Set a default prompt", yet Quick
+   Compare already lets you type or pick any prompt.
+4. **Too many words for one idea.** Quick Compare / Shortlist / "Preferred" / winner / recommendation /
+   approved model all describe "the model I picked".
+5. **Watching is only at the end.** Drift watch hangs off an *approved benchmark* (`BenchmarkDriftWatchConfig`,
+   `driftWatchSnapshots.benchmarkId`), so it needs a dataset and an approval first.
+6. **Bug:** the URL under review (`/app/projects/6b23ddf89ecfedd083e096ad`) shows "Project not found" with
+   Retry, but still renders the header as "Project" and the full stage bar with links. A missing project
+   should show a not-found state with a link back to Projects and no stage nav. (Not in this org/team, or
+   deleted; check which before fixing.)
+
+## Target experience
+
+**Project page (was Overview)** = the project's model comparisons.
+
+- Header: project name, then one primary button **Compare models**. Secondary: **Benchmark** (labelled
+  Advanced). No checklist, no "x of 7".
+- Empty project: the Compare Models composer inline, not a link to it. Short line underneath:
+  "Choose a model, then watch it for changes or benchmark it on a dataset."
+- With comparisons: a list of comparison cards — name, prompt excerpt, models run, the named choice
+  (if any), watch status (Drift check on · last checked · alerts), updated. Filter: All / With a choice / Watched.
+- Hints appear only when they are the next layer for *that* item, never as a global to-do:
+  a comparison with no model choice → "Choose a model"; with a choice and no watch → "Watch for changes";
+  a team with 3+ watched choices and no benchmark → one dismissible "Test on a dataset" hint.
+
+**Tabs** (replace the numbered stage bar): **Comparisons** · **Watches** · **Benchmarks** (Advanced) · Settings.
+Prompt library and Datasets move inside the flows that use them: pick or save prompts in the composer
+(managed under Settings → Prompts); datasets inside Benchmarks. Decide and Monitor fold into the benchmark detail page and the Watches tab.
+
+**Compare Models composer** (one screen, replaces the two-step wizard):
+prompt (type, or pick from the project's prompts; template slots when picked) · optional context ·
+attachments · models. The model list is pre-filtered by the system (attachment type → vision/PDF,
+output type, context length) and by user capability chips; 3–4 recommended models pre-selected; cost
+estimate beside Run. Optional comparison name (defaults to a prompt excerpt).
+
+**Results → named choice:** the results page keeps side-by-side outputs, votes and cost. "Choose this
+model" asks for a **choice name** (required, e.g. "Support apology email") and an optional note. A
+comparison can have one current choice; changing it keeps history. After choosing, the result page shows
+the Watch panel (below) right there.
+
+**Watch panel** (on a comparison with a choice, and on an approved benchmark):
+- **Drift check** — toggle + schedule (daily/weekly) + sensitivity (similarity threshold) + an optional
+  "Also judge with an LLM" switch that shows its extra credits. Re-runs the same prompt and attachments on
+  the chosen model only, compares with the baseline output, and also reports registry changes
+  (price, deprecation, capability) that the scanner already detects. Shows est. credits per check.
+- **New model watch** — toggle. Flags models added to the registry that pass the same capability
+  filters and are within a price/quality band. Alert only: the user starts a comparison from the alert
+  (prefilled with the new model and the choice). Shown as "Coming soon" until phase 4 ships.
+
+**Watches tab:** every watch in the project (from comparisons and benchmarks): name, source, kind,
+schedule, last check, open alerts, on/off. Alerts open a diff view: baseline vs latest output.
+
+**Benchmarks (advanced):** unchanged engine. Entry points: the Benchmarks tab, and "Benchmark this choice"
+on a named choice (pre-fills prompt and models, asks for a dataset). Keep its own guided steps
+(dataset → models → run → review → approve) on the benchmark pages, where the checklist belongs.
+
+## Data and backend changes
+
+1. **Named choice on a comparison** (`quickCompares`): reuse `winnerInferenceId` / `winnerRunId` /
+   `winnerModelId`; add `choice: { name, note?, chosenBy, chosenAt }` and `choiceHistory[]`. Setting a choice
+   without a name is a 400. Migration: existing winners get `name = comparison name ?? prompt excerpt`.
+2. **Watches generalized off benchmarks.** Add `source: { kind: "benchmark", benchmarkId } | { kind: "comparison", comparisonId, runId }`
+   to `driftWatchSnapshots` and `driftAlerts` (migration fills `kind: "benchmark"` from `benchmarkId`), plus
+   a small `watches` record per source holding `driftCheck: { enabled, schedule, sensitivity }` and
+   `newModels: { enabled, filters }`. Benchmark `driftWatch` config is read through the same shape so the
+   Watches tab lists both.
+3. **Prompt drift check job** (`drift_prompt_check`, queued like `quick_compare`): runs the stored prompt,
+   context and attachments on the chosen model only, once (reuses `model-run.ts`), stores the output as a
+   run on the comparison (marked `trigger: "drift_check"`), compares it with the baseline run. Comparison
+   method: exact/normalized match → embedding similarity under the watch's threshold (default) → LLM judge
+   ("same meaning and quality?") only when the user turned it on, charged as extra credits. Alert type `output_changed`; registry diffs reuse existing alert types.
+   Charges credits like a one-model Quick Compare, honours `maxCreditsPerRun`, refunds on failure.
+4. **Scheduler:** `runDueDriftScans` also picks comparison watches (same lease, same daily/weekly rule).
+5. **New model watch:** reuse the scanner's `new_model` detection with the comparison's capability filters
+   (`categoryId`, capability chips, attachment type) as the requirements instead of benchmark requirements.
+6. **Flags and roles:** comparison watches sit behind `enableDriftMonitoring` like benchmark watches; same
+   `drift.view` / `drift.configure` permissions. Comparisons stay team-scoped as today, so teams can keep
+   many comparisons per project.
+
+## Phases (each one shippable on its own)
+
+### Phase 1 — Simplify the project page (UI only; one summary count added)
+- [x] Not-found project: server check on every tab page (`project-page-guard.ts`), 404 with "Project not found", no tabs
+- [x] Rename in UI: "Quick Compare" → "Compare models" / "comparison"; "Preferred/winner/preference" → "Model choice"
+- [x] Overview becomes the Comparisons list with a **Compare models** primary button; empty state explains the three layers
+- [x] Tabs: Comparisons · Watches · Benchmarks (Advanced: Benchmarks, Approvals, Datasets) · Settings (General, Prompts); no numbered stages, no locks
+- [x] Default prompt no longer gates anything; prompt library at `/prompts` under Settings
+- [x] Retired the 7-step checklist, the stage bar, and the old overview's activity helpers (dead code)
+- [x] Project cards: Comparisons, Model choices, Watches, Benchmarks counts and one hint; summary API counts comparisons with a choice
+- [x] Routes: `/shortlist/*` → `/compare/*` or the home, `/prompt` → `/prompts`, `/monitor` → `/watches` (301). `/decide` and `/datasets` keep their URLs (emails link to `/decide`)
+- [x] Runbooks 06 and 13; route, tab and card tests; browser check
+
+**Changed from the plan above:** the inline composer on an empty project moves to Phase 2 with the one-screen composer
+(the current wizard is a full page); the header has no secondary Benchmark button, because the Benchmarks tab already
+carries the Advanced label.
+
+**Review (2026-12-17):** done, not committed. 203 tests pass in `src/lib/find` and docs; 68 in Quick Compare, projects and
+`components/find`. svelte-check total 64 errors (was 65); the ones in changed files are the older kinds (Snippet type
+mismatch, `archivedAt`, `TrialUpdate`). In the browser (dark, desktop and 375 px): the reviewed URL returns 404 with
+"Project not found"; Comparisons home, Watches empty state, Benchmarks → Approvals, Settings → Prompts; `/monitor`,
+`/prompt`, `/shortlist/new` redirect; cards show live counts ("Model choices 1" from the new aggregate) and "Choose a
+model". Not seen live: the empty-project state (no empty project here), and light mode (the app's saved theme is dark).
+No repository test covers the new `withChoice` count. Admin, billing and marketing pages still say "Quick Compare"
+(spend category names); left for a separate pass.
+
+### Phase 2 — One-screen Compare Models and named choices
+- [x] Merge the wizard's prompt and models steps into one screen; system capability pre-filter from attachments and output type
+- [x] Multiple attachments: up to `maxQuickCompareAttachments` files (default 10) and `maxQuickCompareAttachmentsTotalMb` in all (default 100), set in system configuration (product answer, 2026-12-17)
+- [x] "Choose a model" with a required choice name; `choice` + `choiceHistory` on `quickCompares`; migration 045 for existing winners and attachments
+- [x] Comparison cards show the choice; filter "With a model choice"
+- [x] Inline composer on an empty project (moved from Phase 1)
+- [x] Unit tests for the choice rules (blocker text per lessons 2026-12-09); runbook 06
+
+**Review (2026-12-17):**
+- **Rules:** shared in `src/lib/quick-compare-rules.ts` (attachment limits, choice name and note), used by both the UI and the service.
+- **Limits:** `resolveAttachmentLimits` reads them org → tier → global, falling back to `PLATFORM_DEFAULTS` (also seeded in 003). The service checks the count before looking up any file, then the total size, all before charging. Repeated file ids count once.
+- **Model choice:** `setWinner` needs a name; the winner API answers 400 without one. Choosing again pushes the earlier choice to `choiceHistory`.
+- **Compatibility:** the single `attachment` field and the job payload's `attachmentFileId` are gone, not kept as fallbacks (nothing is deployed; see lessons 2026-12-11). Migration 045 converts stored documents.
+- **One screen:** `BenchmarkModelShortlistEditor` in `quickCompareCreation` mode renders the prompt and the model picker together. "Run comparison" names what blocks it in a sentence beside it, and pressing it focuses the field to fix. The empty project home renders the same composer (`embedded`).
+- **Checks run:**
+  - vitest `src/lib`, `src/components`, `src/test/docs` and `src/test/modules/quick-compare`: all pass. New tests cover the limits, choice names and history, and migration 045.
+  - svelte-check: 64 errors, the same as after Phase 1.
+- **Browser (dark, 800×600):**
+  - The one-screen composer shows the prompt, Attachments ("Up to 10 files, 100 MB in all"), then Choose models.
+  - Two PNGs uploaded and listed as "2 of 10 files", and stayed after a reload (draft).
+  - The choice dialog refused an empty name with the reason shown. Saving "Outage apology emails" showed it on the results page and on the project home.
+  - A new empty project ("Composer check (test)") opens on the composer.
+- **Not checked:**
+  - A live run with attachments (the service tests cover create, rerun and the limits).
+  - Light mode and 375 px for the new pieces.
+  - The local dev database has not been migrated, so older winners show the model name until migration 045 runs.
+
+### Phase 3 — Drift check on a named choice
+- [x] `source` on alerts + migration 046; `driftPromptWatches` record; Watches tab listing model choice and approved model watches
+- [x] `drift_prompt_check` job, baseline compare, `output_changed` alert with a baseline-vs-latest diff view
+- [x] Scheduler picks comparison watches; credit charge, cap and refund
+- [x] Watch panel on the comparison results page (the approved model panel stays as it is: see Deferred)
+- [x] Tests: job, scheduler, alert dedupe, refunds; runbook 13 (drift watch) and 06
+
+**Build notes (2026-12-17):**
+- **Watch record:** `driftPromptWatches`, one per comparison. It holds the chosen model, the prompt, context and files, the baseline answer (the chosen output) with its cached embedding, a similarity threshold (default 0.85) and the last check.
+- **Similarity model:** new platform model use case `driftSimilarity` ("Similarity", embedding models only). It resolves org → superadmin → automatic default like the others.
+- **A check:**
+  - charges `estimateQuickCompareCredits(1)` (reason `drift_monitor`, referenced by check id), then queues `drift_prompt_check`;
+  - the worker runs the chosen model once, embeds the baseline and the new answer, and takes their cosine;
+  - below the threshold, it raises an `output_changed` alert, deduplicated per watch and baseline;
+  - a failure refunds the charge.
+- **Alerts:** gain `source` (`benchmark` | `comparison`), `quickCompareId`, `promptWatchId` and `outputComparison`; `benchmarkId` becomes optional. Migration 046 stamps `source: "benchmark"` on existing alerts and adds indexes. Snapshots get no `source`: a comparison's baseline lives on its watch.
+- **Scheduling:** each org's due drift scan also queues checks for its enabled comparison watches. It skips a watch whose last check is still running, or whose cost is above `maxCreditsPerRun`.
+- **UI:**
+  - a watch panel under Model choice on the results page: turn on/off, threshold, Check now, last result, accept the new answer as the baseline;
+  - the Watches tab lists model choice watches above approved benchmark watches, with a side-by-side word diff for a changed answer.
+- **Deferred:** the opt-in LLM judge (decision 3); one shared watch component for benchmarks (the benchmark panel stays as it is).
+
+**Review (2026-12-17):**
+- **Built:**
+  - Backend: `src/lib/features/drift/workflows/prompt-check/` (schema, service, job, scheduler, HTTP helper) and four routes (comparison `watch`, `watch/check`, `watch/accept`, project `prompt-watches`).
+  - Data and settings: the `driftSimilarity` platform model, the `changed-output` mock scenario, and migration 046.
+  - UI: `ChoiceWatchPanel` and `OutputDiff` in `src/components/drift/`, the `word-diff` util, and a "Model choices" section on the Watches tab.
+  - Turning a watch on creates the org's drift config, so scheduled scans include it.
+- **Also fixed (a Phase 2 miss):** the MCP tool `set_quick_compare_winner` and its catalog entry require the choice `name`.
+- **Access:**
+  - Reading a watch needs `drift.view`; changing one needs `drift.configure` and `quickCompare.run`, checked with `requirePermission`, so API keys stay limited to their grants.
+  - A member without `drift.view` sees no panel. With drift monitoring off, the panel says so.
+- **Checks run:**
+  - vitest: 176 files and 1,150 tests pass. That covers `src/lib`, `src/components`, docs, and the quick-compare, drift, platform-models, job-queue, ai-defaults, model-run, audit, system-config, projects, rbac and billing modules.
+  - New: `prompt-watch.flow.test.ts` (12), `word-diff.test.ts` (4), the migration 046 test, and a Similarity model test.
+  - tsc clean. svelte-check 63 errors (baseline 64), none in new files.
+- **Browser (local, mock inference):**
+  - Signed in as an org member: the panel shows under Model choice with "Ask someone who can configure drift monitoring".
+  - A changed-answer check was queued as the org admin by script. The Watches tab then showed "Answer changed", similarity 0.33, and the word diff, and the member got an in-app notification linking to `/watches?driftAlert=…`.
+  - The member gets 403 from check, accept and turn off.
+- **Browser, signed in as the org admin:**
+  - Accept as new baseline resolved the alert and hid the diff.
+  - Check now showed "Checking…", then the panel updated itself to "Answer changed" with the diff. It charged 1 credit.
+  - The threshold refuses 0.3 with its reason and saves 0.9.
+  - Turning the watch off and back on keeps the baseline and the threshold.
+- **Fixed during that check:** accepting used to rewrite the check's status to "same" but keep its similarity (0.33, measured against the old baseline). Now the check stays as it ran, with a new `acceptedAt` field, and the panel says "New baseline accepted".
+- **Local data:** migrations 045 and 046 ran on `wisestackai_dev`, and `enableDriftMonitoring` was turned on for Org 1.
+
+### Phase 4 — New model watch
+- [x] Match rule from the comparison; `new_model` alerts from model choice watches; toggle in the watch panel
+- [x] Alert only, no automatic spend; "Compare" opens a new comparison prefilled with the choice and the new model
+- [x] Tests, runbook 13 and 06, browser check
+
+**Build notes (2026-12-17):**
+- **Decisions (with the user):** a new model must cost no more per token than the chosen model (decision 10), and one scan sends at most one alert per model choice, listing every new match (decision 11).
+- **Where it lives:** on the same `driftPromptWatches` record, as `newModels: { enabled, since, lastScanAt?, alertedIds, found[] }`. It can be on while the answer check is off: it is free. The panel gets two parts, "Answer changes" and "New models".
+- **What counts as new and matching** (`new-model-match.ts`, a pure function with tests):
+  - added to `inferenceModels` after the watch was turned on (`createdAt > since`), and not already alerted for this watch;
+  - active, with one of the comparison category's capabilities (`SCORING_CATEGORIES`);
+  - reads images when the comparison had image files;
+  - allowed by the org's model access lists;
+  - blended price (input + output per 1K tokens) at or below the chosen model's. With no price on either side it doesn't match, unless the chosen model has no price.
+  - The scanner's existing `new_model` logic reads the older `stagedModels` registry with project requirements, so it isn't reused; the alert type and notifications are.
+- **When:** each due drift scan for the org (daily or weekly), next to the answer checks. It never spends credits.
+- **Alert:** `new_model`, source `comparison`, the list in `newModels`, deduplicated by the set of models found. Each found model stays on the watch (newest 20) until it is dismissed.
+- **Compare:** `/app/projects/<id>/compare/new?from=<comparisonId>&models=<chosen>,<new>` opens the composer with the comparison's prompt, context, files and category, and both models selected. Nothing runs until the member presses Run.
+
+**Review (2026-12-17):**
+- **Built:**
+  - Rule: `new-model-match.ts` (pure, 5 tests). Scan: `prompt-watch-new-models.ts`, run from each org's due drift scan next to the answer checks.
+  - Watch: `newModels` on `driftPromptWatches` (`since`, `reportedIds`, newest 20 `found`); `watchNewModels` and `dismissNewModel` in the service; PUT `watch` takes `{ newModels }`; new route `watch/dismiss-model.ts`; audit action `drift.prompt_watch.dismiss_model`.
+  - Alert: `new_model`, source `comparison`, the matches in `newModels`; the notification is titled "New model found".
+  - UI: the watch panel has two parts, "Answer changes" and "New models". Found models show 5 at a time with Compare and Dismiss. The composer takes a `prefill` (`/compare/new?from=…&models=…`) and copies the prompt, context, files and scenario.
+- **Checks run:** vitest 179 files and 1,174 tests pass (4 new flow tests: no charge, once per model, dismissal resolves the alert, image reading, off and on, scheduled scan). tsc clean; svelte-check 63 errors (baseline), none new.
+- **Browser (local, as the org admin):** turned the watch on; a scan (start date moved back to before the registry import) found 279 matches, sent one alert and kept 20; Compare opened the composer with the prompt and 2 models selected; Dismiss took the list from 20 to 19; Stop turned the part off.
+- **Choices made while building:**
+  - Found models stay listed after the watch is turned off, so they can still be compared or dismissed.
+  - A found model leaves the list only when dismissed, not when compared: comparing doesn't tell the watch which model it was for.
+  - The panel's Stop button can sit under the app's floating toolbar at the very bottom of a short page; it works by keyboard. Worth a look in the layout, not changed here.
+
+### Phase 5 — Benchmarks as the advanced layer
+- [x] "Benchmark this choice" and "Approve this choice" under a comparison's model choice
+- [x] Approvals page folds in: its summary moves to the Benchmarks page, `/decide` redirects there
+- [x] Benchmark results page owns its steps (Dataset → Models → Run → Review → Approve) and shows its decision record
+- [x] Approved benchmark model's watch panel gets the model choice panel's look; its logic stays
+- [x] Tests; runbooks 06, 08, 13 and the E2E scenarios (07 needed no change); browser check
+
+**Build notes (2026-12-17):**
+- **Decisions (with the user):** fold the Approvals page in (decision 12); restyle the benchmark watch panel to match, keeping its logic (decision 13).
+- **Already true:** "Create benchmark" on a comparison already copies its prompt and models into a draft (`sourceMatchId`), and the benchmark results page already shows the approval panel and the drift watch panel. The Monitor URL already redirects to Watches (Phase 1).
+- **Under Model choice** (results page):
+  - "Benchmark this choice" replaces "Create benchmark" in "Use these results" when the comparison has a choice; it makes the same draft ("Continue benchmark setup" when one exists).
+  - "Approve this choice" is the old approve-without-a-benchmark form, limited to the chosen model of this comparison. Once submitted, the section shows its review status (in review, changes requested, approved) with a link to Benchmarks.
+- **Approvals page:** its summary (approved model per scenario, in review, ready to decide) becomes `ProjectApprovalsSummary.svelte` at the top of the Benchmarks page. The project's decision history sits collapsed under it. `/decide` redirects (301) to the Benchmarks page; the "Approvals" sub-tab goes. Notification links that pointed at `/decide` point at the benchmark's results page.
+- **Benchmark steps:** `benchmark-steps.ts` (pure, tested) works out Dataset → Models → Run → Review → Approve from the benchmark (done, current or to do, each with a link). It replaces the generic project journey stepper on the results page. The results page also gets the benchmark's own decision record (`DecisionDetailView`).
+- **Watch panel:** `DriftWatchPanel.svelte` gets the same frame as `ChoiceWatchPanel`: a "Watch for changes" title, a status chip, the same button styles and wording. Settings, checks and API calls don't change.
+
+**Phase 5 review (2026-12-17):**
+- **Built:**
+  - Under Model choice: "Benchmark this choice" (same draft as "Create benchmark", which now shows only without a choice) and "Approve this choice" (`ApproveChoice.svelte`, the old approve-without-a-benchmark form limited to the chosen model). After submitting, the section shows "waiting for approval", "changes requested" or "approved", with a link to approvals.
+  - Approvals: `ProjectApprovalsSummary.svelte` heads the Benchmarks page (approved per scenario, in review, ready to decide, collapsed decision history). `ProjectDecidePage.svelte` and the "Approvals" sub-tab are gone; `/decide` redirects (301) through `legacyProjectStageHref`, and decision notifications for approvals without a benchmark link to the Benchmarks page.
+  - Run results: `BenchmarkSteps.svelte` (from `benchmark-steps.ts`, 6 tests) replaces the project-wide `JourneyStepper` (removed). `BenchmarkDecisionRecord.svelte` adds a collapsed timeline and comments; the timeline moved into `DecisionTimeline.svelte`, which the decision detail view now uses too.
+  - `DriftWatchPanel.svelte`: the model choice panel's frame and wording ("Watch for changes", "Model changes" with a Watching/Off chip, "Watch this model", "Model watch settings", "Turn off model watch"). It also now receives `projectId`: before, "Re-evaluate" on a drift alert did nothing because the prop was never read (4 svelte-check errors).
+- **Checks:**
+  - vitest: 174 files and 1,142 tests across `src/lib`, `src/components`, the docs test and the quick-compare, drift, projects, rbac and invites modules, plus 129 in the benchmark, registry, audit and billing modules. All pass.
+  - tsc is clean. svelte-check: 58 errors, down from 63; none new.
+- **Browser (admin, "Composer check (test)"):**
+  - `/decide` lands on Benchmarks with Approvals on top.
+  - "Approve this choice" on "Outage apology emails" submitted. The section then read "waiting for approval", and the Benchmarks page listed it under In review with the reason; self-approval is refused, as it should be.
+  - The benchmark page's watch panel showed "Off" with the new wording. With the decision marked approved for a moment in the dev database, "Watch this model" turned it on (Watching chip, baseline list, settings), and "Turn off model watch" turned it off. The record is back to proposed, so it still waits for a second approver.
+- **Not seen in the browser:** the steps strip and decision record on a run's results page. Org 1 has no benchmark runs (and no datasets), so this rests on the unit tests and type check.
+- **Left as it was:** a decision's own page (`/benchmark/<id>` for an approval without a benchmark) still shows the generic setup ("Add a dataset…", "Run this benchmark first"). Nothing links there now; approvals link to the comparison instead.
+
+## Decisions (2026-12-17, with the user)
+1. **Name:** the named pick is a **model choice** ("Choose this model", "Model choices").
+2. **One model choice per comparison**; changing it keeps the earlier ones in `choiceHistory`.
+3. **Drift alerts:** embedding similarity by default; an LLM judge is opt-in per watch and costs extra credits.
+4. **Drift re-runs only the chosen model**, one call per check.
+5. **New model watch alerts only**; it never spends credits on its own.
+6. **Prompt library lives in the composer**, with management under Settings → Prompts; no Prompts tab.
+
+7. **Attachments:** several per comparison, limited by count and total size in system configuration (defaults 10 files, 100 MB).
+8. **Drift similarity model:** a "Similarity" platform model use case (superadmin default, org admin override, picked automatically on a fresh install).
+9. **Who pays for a drift check:** the org pays the re-run of the chosen model (what a one-model comparison costs), refunded on failure; the platform absorbs the embedding call. The drift config's credit cap applies.
+10. **New model match:** same capabilities (image reading when the comparison had images), active, allowed by the org's access lists, and no pricier per token than the chosen model.
+11. **New model alerts:** one alert per model choice per scan, listing every new match; each model is alerted once per watch.
+12. **Approvals page:** folded into the Benchmarks page; "Approve without a benchmark" becomes "Approve this choice" under a comparison's model choice.
+13. **Benchmark watch panel:** same look as the model choice panel, its own checks and settings.
+
+## Verification for every phase
+Unit tests for view models and services, route redirect tests, `doc-paths` test, svelte-check with no new
+errors in changed files, and a browser pass (new project → compare → choose → watch) on desktop and phone,
+light and dark.
+
+
 # Richer project cards on the Projects page (2026-12-17)
 
 **Goal:** `/app/projects` shows each project as a card with enough to decide where to go next, without

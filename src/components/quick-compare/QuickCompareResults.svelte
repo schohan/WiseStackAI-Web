@@ -7,7 +7,11 @@
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
 	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
-	import CaseFileInput, { type AttachedFile } from "../datasets/CaseFileInput.svelte";
+	import type { AttachedFile } from "../datasets/CaseFileInput.svelte";
+	import AttachmentsInput from "./AttachmentsInput.svelte";
+	import ChoiceWatchPanel from "../drift/ChoiceWatchPanel.svelte";
+	import ApproveChoice from "../find/ApproveChoice.svelte";
+	import { choiceNameProblem, choiceNoteProblem, CHOICE_NAME_MAX, CHOICE_NOTE_MAX, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from "../../lib/quick-compare-rules";
 	import { modelReadsImages } from "../../lib/model-image-input";
 	import { FIND_ROUTES, type ProjectMatchResult } from "../../lib/find";
 	import { createDraftBenchmark, listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
@@ -61,6 +65,8 @@
 		activeTeamName?: string;
 		canRunQuickCompare?: boolean;
 		canCreateBenchmark?: boolean;
+		/** Most files, and total size, one comparison may attach (system configuration). */
+		attachmentLimits?: AttachmentLimits;
 	}
 
 	let {
@@ -71,6 +77,7 @@
 		activeTeamName,
 		canRunQuickCompare = false,
 		canCreateBenchmark = false,
+		attachmentLimits = DEFAULT_ATTACHMENT_LIMITS,
 	}: Props = $props();
 
 	type ViewMode = "compare" | "gallery";
@@ -82,6 +89,9 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let bestMatchChoice = $state("");
+	let choiceName = $state("");
+	let choiceNote = $state("");
+	let choiceTouched = $state(false);
 	let bestMatchDialog = $state<HTMLDialogElement | null>(null);
 	let collectionDialog = $state<HTMLDialogElement | null>(null);
 	let voteSaved = $state(false);
@@ -118,8 +128,8 @@
 	let namesRevealed = $state(true);
 	let promptDraft = $state("");
 	let promptSynced = $state("");
-	/** File for the next run. Seeded from the trial; null means no attachment. */
-	let attachmentDraft = $state<AttachedFile | null>(null);
+	/** Files for the next run. Seeded from the trial. */
+	let attachmentDraft = $state<AttachedFile[]>([]);
 	let attachmentNote = $state<string | null>(null);
 	let focusPane = $state<FocusPane>("none");
 	let leftId = $state("");
@@ -178,13 +188,15 @@
 		return current.some((id, index) => id !== runModelIds[index]);
 	});
 
-	const attachmentChanged = $derived((trial?.attachment?.fileId ?? null) !== (attachmentDraft?.fileId ?? null));
+	const attachmentChanged = $derived(
+		(trial?.attachments ?? []).map((file) => file.fileId).join() !== attachmentDraft.map((file) => file.fileId).join(),
+	);
 
-	/** Attaching a file keeps only selected models that read images, and says what was dropped. */
-	function setAttachmentDraft(file: AttachedFile | null) {
-		attachmentDraft = file;
+	/** Attaching files keeps only selected models that read images, and says what was dropped. */
+	function setAttachmentDraft(files: AttachedFile[]) {
+		attachmentDraft = files;
 		attachmentNote = null;
-		if (!file) return;
+		if (files.length === 0) return;
 		const dropped = allModels.filter((model) => selectedModelIds.has(model._id) && !modelReadsImages(model));
 		if (dropped.length === 0) return;
 		modelsDirty = true;
@@ -354,10 +366,10 @@
 			trial = t;
 			if (promptDraft === promptSynced) promptDraft = t.prompt;
 			promptSynced = t.prompt;
-			attachmentDraft = t.attachment ?? null;
+			attachmentDraft = t.attachments ?? [];
 			syncPanes(t);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load Quick Compare";
+			error = err instanceof Error ? err.message : "Failed to load the comparison";
 		} finally {
 			loading = false;
 		}
@@ -514,7 +526,7 @@
 		try {
 			trial = await setQuickCompareArchived(orgId, trialId, !trial.archivedAt);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not update this Quick Compare";
+			error = err instanceof Error ? err.message : "Could not update this comparison";
 		} finally {
 			busy = false;
 		}
@@ -524,8 +536,8 @@
 		if (!canRunQuickCompare || !trial || busy || winnerBusy) return;
 		const running = trial.status === "queued" || trial.status === "running";
 		const message = running
-			? "Delete this Quick Compare? The run will be cancelled and the Quick Compare will be permanently removed."
-			: "Delete this Quick Compare? This permanently removes the prompt, outputs, and recorded selection.";
+			? "Delete this comparison? The run will be cancelled and the comparison will be permanently removed."
+			: "Delete this comparison? This permanently removes the prompt, outputs, and model choice.";
 		if (!confirm(message)) return;
 		busy = true;
 		error = null;
@@ -533,7 +545,7 @@
 			await deleteQuickCompare(orgId, trialId);
 			window.location.href = FIND_ROUTES.projectQuickCompare(projectId);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not delete this Quick Compare";
+			error = err instanceof Error ? err.message : "Could not delete this comparison";
 			busy = false;
 		}
 	}
@@ -548,11 +560,11 @@
 			const next = await rerunQuickCompare(orgId, trialId, {
 				prompt,
 				...(modelsChanged ? { inferenceIds: runModelIds } : {}),
-				...(attachmentChanged ? { attachmentFileId: attachmentDraft?.fileId ?? null } : {}),
+				...(attachmentChanged ? { attachmentFileIds: attachmentDraft.map((file) => file.fileId) } : {}),
 			});
 			promptDraft = next.prompt;
 			promptSynced = next.prompt;
-			attachmentDraft = next.attachment ?? null;
+			attachmentDraft = next.attachments ?? [];
 			attachmentNote = null;
 			panesInitialized = false;
 			selectedScoreSource = null;
@@ -567,7 +579,7 @@
 			trial = next;
 			goToStep("results");
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not run this Quick Compare";
+			error = err instanceof Error ? err.message : "Could not run this comparison";
 		} finally {
 			busy = false;
 		}
@@ -617,20 +629,33 @@
 		if (!trial) return;
 		error = null;
 		bestMatchChoice = winnerKeyFrom(trial);
+		choiceName = trial.choice?.name ?? trial.name ?? "";
+		choiceNote = trial.choice?.note ?? "";
+		choiceTouched = false;
 		bestMatchDialog?.showModal();
 	}
 
+	/** Why the choice can't be saved yet, or null. */
+	const choiceBlocker = $derived(
+		!bestMatchChoice ? "Pick the model you chose." : (choiceNameProblem(choiceName) ?? choiceNoteProblem(choiceNote)),
+	);
+
 	async function saveBestMatchChoice() {
+		choiceTouched = true;
+		if (choiceBlocker) {
+			document.getElementById(bestMatchChoice ? "choice-name" : "best-match-choice")?.focus();
+			return;
+		}
 		const choice = parseWinnerChoice(bestMatchChoice);
 		if (!choice) return;
 		const run = runViews.find((run) => run.id === choice.runId);
 		if (!run) return;
-		if (await recordWinner(choice.inferenceId, run.isCurrent ? undefined : run.id)) {
+		if (await recordWinner(choice.inferenceId, { name: choiceName.trim(), note: choiceNote.trim() || undefined }, run.isCurrent ? undefined : run.id)) {
 			bestMatchDialog?.close();
 		}
 	}
 
-	async function recordWinner(inferenceId: string, runId?: string) {
+	async function recordWinner(inferenceId: string, named: { name: string; note?: string }, runId?: string) {
 		if (!canRunQuickCompare || !inferenceId || winnerBusy || collectionBusy || busy || !showModelNames) return;
 		winnerBusy = true;
 		error = null;
@@ -640,13 +665,14 @@
 				orgId,
 				trialId,
 				inferenceId,
+				named,
 				undefined,
 				runId,
 			);
 			trial = result.trial;
 			return true;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not save the preference";
+			error = err instanceof Error ? err.message : "Could not save the model choice";
 		} finally {
 			winnerBusy = false;
 		}
@@ -783,24 +809,30 @@
 		return row.games === 0 ? "—" : String(row.elo);
 	}
 
-	const matchesLink = $derived({ label: "Quick Compares", href: FIND_ROUTES.projectQuickCompare(projectId) });
+	const matchesLink = $derived({ label: "Comparisons", href: FIND_ROUTES.projectQuickCompare(projectId) });
 	const breadcrumbTrail = $derived([
 		matchesLink,
-		{ label: "Quick Compare results" },
+		{ label: "Comparison" },
 	]);
 
-	const matchTitle = $derived(trial ? trial.name?.trim() || matchDisplayTitle(trial.prompt) : "Quick Compare results");
+	const matchTitle = $derived(trial ? trial.name?.trim() || matchDisplayTitle(trial.prompt) : "Comparison");
 	const canSaveCase = $derived(canCreateBenchmark && trial?.status === "completed" && flowStep === "results");
 	const canCreateBenchmarkDraft = $derived(
 		canCreateBenchmark && !!activeTeamId && trial?.status === "completed" && flowStep === "results",
 	);
 	const hasNextSteps = $derived(Boolean(savedWinner || (canRunQuickCompare && selectableRuns.length > 0) || canSaveCase));
-	/** A benchmark draft already started from this Quick Compare, to continue instead of starting another. */
+	/** A benchmark draft already started from this comparison, to continue instead of starting another. */
 	let existingDraftId = $state<string | null>(null);
+	/** Where this comparison's model choice stands when it was submitted for approval without a benchmark. */
+	let approval = $state<{ status: "in_review" | "changes_requested" | "approved"; modelName: string } | null>(null);
+	/** Bumped after "Approve this choice" submits, to read the approval again. */
+	let approvalReload = $state(0);
 
 	$effect(() => {
 		const matchId = trial?._id;
+		approvalReload;
 		existingDraftId = null;
+		approval = null;
 		if (!canCreateBenchmarkDraft || !matchId) return;
 		let cancelled = false;
 		void listProjectBenchmarks(orgId, projectId)
@@ -808,9 +840,20 @@
 				if (cancelled) return;
 				existingDraftId = benchmarks.find((benchmark) =>
 					benchmark.status === "draft" && benchmark.sourceMatch?.matchId === matchId)?._id ?? null;
+				// The approval of this comparison's choice; it names the model it approved.
+				const decision = benchmarks.find((benchmark) =>
+					benchmark.kind === "decision" && !benchmark.approvedModel?.supersededAt &&
+					(benchmark.approvedModel?.withoutBenchmark ?? benchmark.recommendation?.withoutBenchmark)?.quickCompareId === matchId);
+				const pick = decision?.approvedModel?.withoutBenchmark ?? decision?.recommendation?.withoutBenchmark;
+				if (decision && pick) {
+					approval = {
+						status: decision.approvedModel ? "approved" : decision.recommendation?.status === "changes_requested" ? "changes_requested" : "in_review",
+						modelName: pick.modelName,
+					};
+				}
 			})
 			.catch(() => {
-				// Creating a new draft still works.
+				// Creating a new draft, or submitting the choice, still works.
 			});
 		return () => { cancelled = true; };
 	});
@@ -824,7 +867,7 @@
 				projectId: projectId,
 				teamId: activeTeamId,
 				name: trial.name?.trim() || matchDisplayTitle(trial.prompt),
-				// A Quick Compare on General leaves the scenario for the wizard's first step.
+				// A comparison on General leaves the scenario for the wizard's first step.
 				scenarioId: trial.scenarioId ?? undefined,
 				sourceMatchId: trial._id,
 			});
@@ -836,16 +879,16 @@
 	}
 </script>
 
-{#snippet benchmarkAction()}
+{#snippet benchmarkAction(label = "Create benchmark", hint = "Test this prompt and these models with a labeled dataset.")}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 		{#if existingDraftId}
 			<a class="btn btn--secondary btn--sm" href={FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: existingDraftId })}>Continue benchmark setup</a>
-			<p class="text-sm text-slate-600 dark:text-slate-400">You started a benchmark from this Quick Compare.</p>
+			<p class="text-sm text-slate-600 dark:text-slate-400">You started a benchmark from this comparison.</p>
 		{:else}
 			<button aria-busy={creatingBenchmark} type="button" class="btn btn--secondary btn--sm" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
-				{creatingBenchmark ? "Creating draft…" : "Create benchmark"}
+				{creatingBenchmark ? "Creating draft…" : label}
 			</button>
-			<p class="text-sm text-slate-600 dark:text-slate-400">Test this prompt and these models with a labeled dataset.</p>
+			<p class="text-sm text-slate-600 dark:text-slate-400">{hint}</p>
 		{/if}
 	</div>
 	{#if benchmarkError}
@@ -998,16 +1041,22 @@
 									<p class="mb-2 text-xs text-slate-600 dark:text-slate-400">Completed · {scenarioLabel(trial.scenarioId)}</p>
 								{/if}
 								<p class="wrap-anywhere whitespace-pre-wrap">{trial.prompt}</p>
-								{#if trial.attachment}
-									{@const fileUrl = `/api/orgs/${orgId}/datasets/files/${trial.attachment.fileId}`}
-									<p class="mt-3 font-medium">Attached file</p>
-									{#if trial.attachment.mimeType.startsWith("image/")}
-										<a href={fileUrl} target="_blank" rel="noopener">
-											<img src={fileUrl} alt="Attached: {trial.attachment.name}" class="mt-1 max-h-64 rounded border border-slate-200 dark:border-gray-700" />
-										</a>
-									{:else}
-										<a href={fileUrl} target="_blank" rel="noopener" class="link">{trial.attachment.name}</a>
-									{/if}
+								{#if trial.attachments?.length}
+									<p class="mt-3 font-medium">Attached {trial.attachments.length === 1 ? "file" : `files (${trial.attachments.length})`}</p>
+									<ul class="mt-1 flex flex-wrap gap-2">
+										{#each trial.attachments as file (file.fileId)}
+											{@const fileUrl = `/api/orgs/${orgId}/datasets/files/${file.fileId}`}
+											<li>
+												{#if file.mimeType.startsWith("image/")}
+													<a href={fileUrl} target="_blank" rel="noopener" title={file.name}>
+														<img src={fileUrl} alt="Attached: {file.name}" class="max-h-40 rounded border border-slate-200 dark:border-gray-700" />
+													</a>
+												{:else}
+													<a href={fileUrl} target="_blank" rel="noopener" class="link">{file.name}</a>
+												{/if}
+											</li>
+										{/each}
+									</ul>
 								{/if}
 								{#if trial.context}
 									<p class="mt-3 font-medium">Context</p>
@@ -1016,7 +1065,7 @@
 								{#if trial.promptProvenance}<p class="mt-2 text-xs text-slate-600 dark:text-slate-400">{trial.promptProvenance}</p>{/if}
 								{#if trial.planningScenario}<p class="mt-2 text-xs text-slate-600 dark:text-slate-400">Projected with {trial.planningScenario.name}.</p>{/if}
 								{#if trial.runner === "mock"}<p class="mt-2 text-xs text-slate-600 dark:text-slate-400">No provider was called.</p>{/if}
-								<button type="button" class="btn btn--sm mt-2" onclick={() => copyText(trial.prompt)}>Copy prompt</button>
+								<button type="button" class="btn btn--sm mt-2" onclick={() => trial && copyText(trial.prompt)}>Copy prompt</button>
 							</div>
 						</details>
 					{/if}
@@ -1025,7 +1074,7 @@
 
 			{#if trial.archivedAt}
 				<div class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-card dark:border-gray-700 dark:bg-gray-900 dark:text-slate-200">
-					This Quick Compare is archived and hidden from the active list.
+					This comparison is archived and hidden from the active list.
 				</div>
 			{/if}
 
@@ -1052,7 +1101,7 @@
 						loading={modelsLoading}
 						shortlistedIds={selectedModelIds}
 						showRangeFilters
-						requireImageInput={attachmentDraft !== null}
+						requireImageInput={attachmentDraft.length > 0}
 						layout="workflow"
 						showStepNav={false}
 						step={flowStep === "prompt" ? "prompt" : "models"}
@@ -1085,13 +1134,14 @@
 										class="form-input mt-1.5 resize-y"
 									></textarea>
 									<div class="mt-4">
-										<CaseFileInput
+										<AttachmentsInput
 											{orgId}
 											teamId={activeTeamId ?? null}
 											value={attachmentDraft}
+											limits={attachmentLimits}
 											onchange={setAttachmentDraft}
 											disabled={busy}
-											hint="Adding an attachment limits the catalog to models that read images."
+											hint="Attaching files limits the catalog to models that read images."
 										/>
 										{#if attachmentNote}<p role="status" class="mt-2 text-xs text-slate-600 dark:text-slate-300">{attachmentNote}</p>{/if}
 									</div>
@@ -1157,9 +1207,22 @@
 			<div class={flowStep === "results" ? "" : "hidden"}>
 			{#if canRunQuickCompare}
 				<dialog bind:this={bestMatchDialog} aria-labelledby="choose-best-match-title" class="m-auto w-[min(28rem,calc(100%_-_2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/50 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-					<h3 id="choose-best-match-title" class="font-semibold">{savedWinner ? "Change preference" : "Choose preferred response"}</h3>
-					<form class="mt-3 grid gap-3" onsubmit={(event) => { event.preventDefault(); void saveBestMatchChoice(); }}>
-						<label class="form-label" for="best-match-choice">Model</label>
+					<h3 id="choose-best-match-title" class="font-semibold">{savedWinner ? "Change model choice" : "Choose a model"}</h3>
+					<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Name the choice after what you will use the model for. Drift checks and watches show this name.</p>
+					<form class="mt-3 grid gap-3" novalidate onsubmit={(event) => { event.preventDefault(); void saveBestMatchChoice(); }}>
+						<div>
+							<label class="form-label" for="choice-name">Name <span aria-hidden="true" class="text-danger">*</span></label>
+							<input
+								id="choice-name"
+								class="form-input mt-1.5"
+								bind:value={choiceName}
+								maxlength={CHOICE_NAME_MAX}
+								required
+								placeholder="e.g. Support apology emails"
+								aria-invalid={choiceTouched && Boolean(choiceNameProblem(choiceName))}
+							/>
+						</div>
+						<label class="form-label" for="best-match-choice">Model <span aria-hidden="true" class="text-danger">*</span></label>
 						<select id="best-match-choice" class="form-input" bind:value={bestMatchChoice} required>
 							<option value="">Choose a model</option>
 							{#each selectableRuns as run (run.id)}
@@ -1170,10 +1233,15 @@
 								</optgroup>
 							{/each}
 						</select>
+						<div>
+							<label class="form-label" for="choice-note">Note <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span></label>
+							<textarea id="choice-note" class="form-input mt-1.5 resize-y" rows="2" maxlength={CHOICE_NOTE_MAX} bind:value={choiceNote} placeholder="Why this model, e.g. warmest tone at the lowest cost"></textarea>
+						</div>
 						{#if error}<p role="alert" class="text-sm text-red-600">{error}</p>{/if}
+						{#if choiceBlocker && (choiceTouched || bestMatchChoice)}<p class="text-sm text-slate-600 dark:text-slate-400" role="status">{choiceBlocker}</p>{/if}
 						<div class="flex justify-end gap-2">
 							<button type="button" class="btn" onclick={() => bestMatchDialog?.close()}>Cancel</button>
-						<button aria-busy={winnerBusy} type="submit" class="btn btn--primary" disabled={!bestMatchChoice || winnerBusy}>{winnerBusy ? "Saving…" : "Save preference"}</button>
+							<button aria-busy={winnerBusy} type="submit" class="btn btn--primary" disabled={winnerBusy}>{winnerBusy ? "Saving…" : "Save model choice"}</button>
 						</div>
 					</form>
 				</dialog>
@@ -1568,28 +1636,52 @@
 					{#if showModelNames}
 						<div class="max-w-3xl space-y-5">
 							<section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="best-match-title">
-								<h2 id="best-match-title" class="mb-3 text-base font-semibold" tabindex="-1" bind:this={nextStepsHeading}>Preferred response</h2>
+								<h2 id="best-match-title" class="mb-3 text-base font-semibold" tabindex="-1" bind:this={nextStepsHeading}>Model choice</h2>
 								<div class="flex flex-wrap items-center justify-between gap-3">
 									<div>
 										{#if savedWinner}
-											<p class="wrap-anywhere text-lg font-semibold">{savedWinner.model.displayName}</p>
-											<p class="text-sm text-slate-600 dark:text-slate-400">Run {savedWinner.run.number}</p>
+											<p class="wrap-anywhere text-lg font-semibold">{trial.choice?.name ?? savedWinner.model.displayName}</p>
+											<p class="text-sm text-slate-600 dark:text-slate-400">
+												{trial.choice ? `${savedWinner.model.displayName} · ` : ""}Run {savedWinner.run.number}
+											</p>
+											{#if trial.choice?.note}<p class="mt-1 wrap-anywhere text-sm text-slate-700 dark:text-slate-300">{trial.choice.note}</p>{/if}
 										{:else}
-											<p class="text-sm text-slate-600 dark:text-slate-400">No preferred response selected.</p>
+											<p class="text-sm text-slate-600 dark:text-slate-400">No model chosen yet.</p>
 										{/if}
 									</div>
 									{#if canRunQuickCompare && selectableRuns.length > 0}
 										<button type="button" class="btn {savedWinner ? 'btn--secondary' : 'btn--primary'}" disabled={winnerBusy || collectionBusy || busy} onclick={openBestMatchPicker}>
-											{savedWinner ? "Change preference" : "Choose preferred response"}
+											{savedWinner ? "Change model choice" : "Choose a model"}
 										</button>
 									{/if}
 								</div>
+								{#if savedWinner && trial.choice && canCreateBenchmarkDraft}
+									<div class="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-gray-700">
+										{@render benchmarkAction("Benchmark this choice", "Test the chosen model against the others on a labeled dataset. You pick the dataset next.")}
+										{#if approval}
+											<p class="text-sm text-slate-700 dark:text-slate-300" role="status">
+												{approval.status === "approved"
+													? `Approved without a benchmark: ${approval.modelName}.`
+													: approval.status === "changes_requested"
+														? `Changes requested on the approval of ${approval.modelName}.`
+														: `${approval.modelName} is waiting for approval.`}
+												<a class="link" href={FIND_ROUTES.projectBenchmarks(projectId)}>See approvals</a>
+											</p>
+										{:else}
+											<ApproveChoice {orgId} {projectId} quickCompare={trial} onsubmitted={() => (approvalReload += 1)} />
+										{/if}
+									</div>
+								{/if}
 							</section>
+
+							{#if savedWinner && trial.choice}
+								<ChoiceWatchPanel {orgId} quickCompareId={trial._id} />
+							{/if}
 
 							{#if canSaveCase || (canRunQuickCompare && savedWinner)}
 								<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="next-steps-title">
 									<h2 id="next-steps-title" class="text-base font-semibold">Use these results</h2>
-									{#if canCreateBenchmarkDraft}
+									{#if canCreateBenchmarkDraft && !(savedWinner && trial.choice)}
 										{@render benchmarkAction()}
 									{/if}
 									{#if canSaveCase}
@@ -1598,7 +1690,7 @@
 											{projectId}
 											matchId={trial._id}
 											suggestedAnswer={suggestedCaseAnswer}
-											hasAttachment={Boolean(trial.attachment)}
+											hasAttachment={Boolean(trial.attachments?.length)}
 										/>
 									{/if}
 									{#if canRunQuickCompare && savedWinner}

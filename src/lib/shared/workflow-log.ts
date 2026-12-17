@@ -1,6 +1,6 @@
 import { logger } from "./logger";
 
-export type WorkflowName = "benchmark" | "synthesis" | "quick_compare";
+export type WorkflowName = "benchmark" | "synthesis" | "quick_compare" | "drift_prompt_check";
 
 export type WorkflowFields = {
   step: string;

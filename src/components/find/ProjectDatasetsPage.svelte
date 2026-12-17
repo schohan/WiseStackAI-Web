@@ -1,6 +1,6 @@
 <script lang="ts">
 	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
-	import ProjectStageBar from "./ProjectStageBar.svelte";
+	import ProjectTabs from "./ProjectTabs.svelte";
 	import ProjectTabPanel from "./ProjectTabPanel.svelte";
 	import DatasetManager from "../datasets/DatasetManager.svelte";
 	import { fetchProject } from "../../lib/find/project-api";
@@ -56,7 +56,7 @@
 	{projectName}
 	breadcrumbLabel="Datasets"
 >
-	<ProjectStageBar {orgId} {projectId} current="datasets" {showQuickCompare} {showBenchmarks} />
+	<ProjectTabs {projectId} current="datasets" {showQuickCompare} {showBenchmarks} />
 	<ProjectTabPanel>
 		<DatasetManager {orgId} {projectId} {canCreate} {canEdit} {canDelete} {returnTo} {initialView} embedded />
 	</ProjectTabPanel>

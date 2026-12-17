@@ -197,7 +197,7 @@
 				{#if filter === "archived"}
 					Archive a project from its settings page when you want to keep historical data without active use.
 				{:else}
-					Create a project for one application scenario, then run Quick Compares and benchmarks inside it.
+					Create a project for one application scenario, then compare models on your prompts inside it.
 				{/if}
 			</p>
 			{#if filter === "active"}

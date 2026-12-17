@@ -39,7 +39,7 @@
 	}: Props = $props();
 
 	const bodyMax = 8000;
-	const listHref = $derived(FIND_ROUTES.projectPrompt(projectId));
+	const listHref = $derived(FIND_ROUTES.projectPrompts(projectId));
 	let returnPath = $state<string | null>(null);
 	const leaveHref = $derived(returnPath ?? listHref);
 
@@ -295,7 +295,7 @@
 					<p class="mb-4 text-sm text-slate-600 dark:text-slate-300">Duplicated from {duplicatedFrom}.</p>
 				{/if}
 				{#if mode === "new" && returnPath}
-					<p class="mb-4 text-sm text-slate-500">Saving returns you to the new Quick Compare.</p>
+					<p class="mb-4 text-sm text-slate-500">Saving returns you to your new comparison.</p>
 				{/if}
 				{#if readOnly}
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">{name}</h2>

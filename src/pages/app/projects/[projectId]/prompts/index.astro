@@ -1,0 +1,48 @@
+---
+import ProjectNotFound from "../../../../../components/find/ProjectNotFound.astro";
+import { canOpenProjectPage } from "../../../../../lib/find/project-page-guard";
+import AppLayout from "../../../../../layouts/AppLayout.astro";
+import ProjectPromptsPage from "../../../../../components/find/ProjectPromptsPage.svelte";
+import { getAppUserContext } from "../../../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
+import { getAuth } from "../../../../../lib/auth";
+import { getMongoDb } from "../../../../../lib/db-config";
+import { getProjectStageAccess } from "../../../../../lib/find/project-stage-access";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const projectId = Astro.params.projectId;
+if (!projectId) return Astro.redirect("/app/projects");
+const projectFound = await canOpenProjectPage(db, ctx.membership.organizationId, session.user.id, projectId);
+if (!projectFound) Astro.response.status = 404;
+
+const access = await getProjectStageAccess(db, ctx.membership.organizationId, {
+	permissionKeys: ctx.permissionKeys,
+	isSuperadmin: ctx.isSuperadmin,
+});
+---
+<AppLayout projectShell={projectFound} title="Prompts — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	{projectFound ? (
+		<ProjectPromptsPage
+			client:load
+			orgId={ctx.orgId}
+			{projectId}
+			activeTeamId={ctx.activeTeamId}
+			activeTeamName={ctx.activeTeamName}
+			showQuickCompare={access.showQuickCompare}
+			showBenchmarks={access.showBenchmarks}
+			canReadPrompts={access.canReadPrompts}
+			canCreatePrompts={access.canCreatePrompts}
+			canPinPrompt={access.canPinPrompt}
+		/>
+	) : <ProjectNotFound />}
+</AppLayout>

@@ -4,6 +4,8 @@
 	import { tick } from "svelte";
 	import FindModelsJourneyBanner from "../../../../components/find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
+	import BenchmarkSteps from "./BenchmarkSteps.svelte";
+	import BenchmarkDecisionRecord from "./BenchmarkDecisionRecord.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
 	import RecommendationApprovalPanel from "./RecommendationApprovalPanel.svelte";
 	import FieldAccuracyGrid from "./FieldAccuracyGrid.svelte";
@@ -939,6 +941,9 @@
 		{/if}
 	</div>
 
+	{#if benchmark && projectId && !loading}
+		<BenchmarkSteps {benchmark} />
+	{/if}
 	{#if error}
 		<div class="card p-6 text-center">
 			<p class="text-sm text-danger mb-3">{error}</p>
@@ -1416,17 +1421,25 @@
 				<DriftWatchPanel
 					{orgId}
 					{benchmarkId}
+					{projectId}
 					hasSavedModel={projectHasSavedModel}
 					driftWatch={projectDriftWatch}
 					emptyMessage={pendingProposal
-						? "Drift watch can be turned on once the recommended model is approved."
-						: "Select a model above and get it approved to set the monitoring baseline for drift alerts."}
+						? "You can watch this model for changes once it is approved."
+						: "Pick a model above and get it approved. Then you can watch it for changes."}
 					savedModel={driftSavedModel}
 					onupdated={(watch) => {
 						projectDriftWatch = watch;
 						projectHasSavedModel = true;
 					}}
 				/>
+				{#if benchmark.recommendation || benchmark.approvedModel}
+					<BenchmarkDecisionRecord
+						{orgId}
+						{benchmarkId}
+						version={`${benchmark.recommendation?.status ?? ""}:${benchmark.recommendation?.reviewedAt ?? ""}:${benchmark.approvedModel?.acceptedAt ?? ""}`}
+					/>
+				{/if}
 			</div>
 		{:else if activeTab === "errors"}
 			<section class="card" aria-labelledby="benchmark-errors-heading">

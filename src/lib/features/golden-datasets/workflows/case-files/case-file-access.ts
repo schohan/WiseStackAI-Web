@@ -44,7 +44,7 @@ async function projectsUsingFile(db: Db, orgId: ObjectId, fileId: ObjectId): Pro
       .collection<{ projectId: ObjectId }>(QUICK_COMPARES_COLLECTION)
       .distinct("projectId", {
         organizationId: orgId,
-        $or: [{ "attachment.fileId": id }, { "runs.attachment.fileId": id }],
+        $or: [{ "attachments.fileId": id }, { "runs.attachments.fileId": id }],
       }),
     db
       .collection<{ projectId?: ObjectId }>(GOLDEN_SYNTHESIS_JOBS_COLLECTION)

@@ -57,3 +57,17 @@ Feature detail lives in [`docs/features/`](../features/README.md) and the module
 | Auditability | Decisions, approvers, comments and changes are recorded and exportable. |
 
 The quantified claims used in marketing (hours saved, percentage savings) are targets, not measured results.
+
+
+## Misc Info from internet
+
+Following is shared from OpenRouter, December 2026.
+
+Share of guardrails by customer type.
+
+Spend limit	Enforce ZDR	Content / PII filter	Model allow/block	Provider allow/block	Data region
+Large orgs	49%	37%	24%	27%	25%	4.0%
+Startups	46%	32%	25%	26%	27%	3.9%
+Developers	45%	24%	29%	26%	20%	1.6%
+Hobbyists	27%	19%	15%	19%	38%	0.7%
+Source: OpenRouter · data through Nov 30

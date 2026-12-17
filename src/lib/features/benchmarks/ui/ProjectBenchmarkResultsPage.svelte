@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsProjectLayout from "../../../../components/find/FindModelsProjectLayout.svelte";
-	import JourneyStepper from "../../../../components/find/JourneyStepper.svelte";
 	import BenchmarkResultsDashboard from "./BenchmarkResultsDashboard.svelte";
 	import { benchmarksHref } from "../../../find";
 	import { fetchProject } from "../../../find/project-api";
@@ -47,7 +46,6 @@
 	{projectName}
 	onProjectNameChange={onProjectNameChange}
 >
-	<JourneyStepper currentStep="results" {projectId} lastBenchmarkId={benchmarkId} />
 	<BenchmarkResultsDashboard
 		{orgId}
 		{benchmarkId}

@@ -67,7 +67,7 @@ describe("canReadCaseFile", () => {
     await db.collection("quickCompares").insertOne({
       organizationId: orgId,
       projectId: sharedProject,
-      attachment: { fileId: f._id.toString(), name: "a.png", mimeType: "image/png" },
+      attachments: [{ fileId: f._id.toString(), name: "a.png", mimeType: "image/png" }],
     });
     expect(await canReadCaseFile(db, orgId, colleague, f)).toBe(true);
   });
@@ -81,7 +81,7 @@ describe("canReadCaseFile", () => {
     await db.collection("quickCompares").insertOne({
       organizationId: orgId,
       projectId: sharedProject,
-      runs: [{ attachment: { fileId: fromRun._id.toString(), name: "b.png", mimeType: "image/png" } }],
+      runs: [{ attachments: [{ fileId: fromRun._id.toString(), name: "b.png", mimeType: "image/png" }] }],
     });
     expect(await canReadCaseFile(db, orgId, colleague, fromRun)).toBe(true);
   });
@@ -91,7 +91,7 @@ describe("canReadCaseFile", () => {
     await db.collection("quickCompares").insertOne({
       organizationId: new ObjectId(),
       projectId: sharedProject,
-      attachment: { fileId: f._id.toString(), name: "a.png", mimeType: "image/png" },
+      attachments: [{ fileId: f._id.toString(), name: "a.png", mimeType: "image/png" }],
     });
     expect(await canReadCaseFile(db, orgId, colleague, f)).toBe(false);
   });
