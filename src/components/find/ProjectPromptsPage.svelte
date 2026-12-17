@@ -147,7 +147,7 @@
 	projectDescription={project?.description}
 	chrome="overview"
 >
-	<ProjectTabs {projectId} current="prompts" {showQuickCompare} {showBenchmarks} {actions} />
+	<ProjectTabs {orgId} {projectId} current="prompts" {showQuickCompare} {showBenchmarks} {actions} />
 	<ProjectTabPanel>
 		<section aria-labelledby="prompt-stage-title" class="space-y-4">
 			<div>

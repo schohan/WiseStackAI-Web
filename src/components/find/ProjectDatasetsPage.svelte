@@ -56,7 +56,7 @@
 	{projectName}
 	breadcrumbLabel="Datasets"
 >
-	<ProjectTabs {projectId} current="datasets" {showQuickCompare} {showBenchmarks} />
+	<ProjectTabs {orgId} {projectId} current="datasets" {showQuickCompare} {showBenchmarks} />
 	<ProjectTabPanel>
 		<DatasetManager {orgId} {projectId} {canCreate} {canEdit} {canDelete} {returnTo} {initialView} embedded />
 	</ProjectTabPanel>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { approvedModelModelLabel } from "../../../find/project-home";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
-	import ProjectWorkCard from "../../../../components/find/ProjectWorkCard.svelte";
-	import ProjectWorkOutcome from "../../../../components/find/ProjectWorkOutcome.svelte";
+	import ProjectWorkRow from "../../../../components/find/ProjectWorkRow.svelte";
+	import ProjectWorkRows from "../../../../components/find/ProjectWorkRows.svelte";
 	import {
 		FIND_ROUTES,
 		sortProjectBenchmarkViewModels,
@@ -149,7 +149,7 @@
 	</div>
 {/if}
 
-<ul class="space-y-3">
+<ProjectWorkRows label="Benchmark" outcomeHeading="Results">
 	{#each views as view (view.benchmark._id)}
 		{@const menuOpen = openMenuId === view.benchmark._id}
 		{@const runCount = view.runCount}
@@ -157,22 +157,30 @@
 		{@const detailHref = FIND_ROUTES.projectBenchmarkDetail(projectId, view.benchmark._id)}
 		{@const baselineId = view.benchmark.approvedModel?.modelId}
 		{@const baselineName = baselineId ? approvedModelModelLabel(view.benchmark) ?? modelNames[baselineId] : undefined}
-		{@const attention = view.benchmark.status === "draft" ? null : view.attentionLabel}
-		<li>
-			<ProjectWorkCard
-				title={view.benchmark.name}
-				href={detailHref}
-				actionHref={view.primaryActionHref}
-				actionLabel={view.primaryActionLabel === "Continue setup" ? draftAction(view.benchmark) : hasResult ? "View latest results" : view.primaryActionLabel === "Open" ? "View benchmark" : view.primaryActionLabel}
-				statusLabel={view.statusLabel}
-				statusClass={view.statusClass}
-				updatedAt={view.updatedAt}
-				metadata={[view.modelsLabel, view.datasetLabel]}
-				{menuOpen}
-				menu={benchmarkMenu}
-				children={view.activeRunCount || attention || hasResult ? benchmarkOutcome : undefined}
-				runs={runCount ? runList : undefined}
-			/>
+		{@const isDraft = view.benchmark.status === "draft"}
+		{@const attention = isDraft ? null : view.attentionLabel}
+		<ProjectWorkRow
+			title={view.benchmark.name}
+			href={detailHref}
+			subtitle={[view.modelsLabel, view.datasetLabel, runCount ? `${runCount} ${runCount === 1 ? "run" : "runs"}` : null].filter(Boolean).join(" · ")}
+			status={view.statusLabel === "Active" || view.activeRunCount ? null : { label: view.statusLabel, class: view.statusClass }}
+			outcome={hasResult ? view.resultsLabel : null}
+			outcomeDetail={baselineName ? `Approved: ${baselineName}` : null}
+			next={view.activeRunCount
+				? { label: `${view.activeRunCount} ${view.activeRunCount === 1 ? "run" : "runs"} in progress`, tone: "info", href: view.primaryActionHref }
+				: isDraft
+					? { label: draftAction(view.benchmark), tone: "warning", href: view.primaryActionHref }
+					: attention
+						? { label: attention, tone: "warning", href: view.primaryActionHref }
+						: view.benchmark.approvedModel
+							? { label: "Approved", tone: "success" }
+							: hasResult
+								? { label: "View results", tone: "neutral", href: view.primaryActionHref }
+								: null}
+			updatedAt={view.updatedAt}
+			{menuOpen}
+			menu={benchmarkMenu}
+		/>
 			{#snippet benchmarkMenu()}
 				<div class="relative shrink-0" data-eval-menu>
 					<button
@@ -194,7 +202,7 @@
 						<div
 							id="eval-menu-{view.benchmark._id}"
 							role="menu"
-							class="absolute right-0 z-20 mt-1 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+							class="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
 						>
 							<a
 								role="menuitem"
@@ -204,6 +212,16 @@
 							>
 								Manage
 							</a>
+							{#if hasResult}
+								<a role="menuitem" href={view.primaryActionHref} class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60" onclick={() => (openMenuId = null)}>
+									View latest results
+								</a>
+							{/if}
+							{#if runCount}
+								<a role="menuitem" href={`${detailHref}#benchmark-history-title`} class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60" onclick={() => (openMenuId = null)}>
+									Run history ({runCount})
+								</a>
+							{/if}
 							{#if view.secondaryActionLabel && view.secondaryActionHref && canRun && view.benchmark.status !== "archived"}
 								<a
 									role="menuitem"
@@ -238,23 +256,5 @@
 					{/if}
 				</div>
 			{/snippet}
-			{#snippet benchmarkOutcome()}
-				{#if view.activeRunCount}
-					<ProjectWorkOutcome label="Run progress" text={`${view.activeRunCount} active ${view.activeRunCount === 1 ? "run" : "runs"}`} />
-				{:else if attention}
-					<ProjectWorkOutcome label="Needs attention" text={attention} />
-				{:else if hasResult}
-					<ProjectWorkOutcome
-						label="Results"
-						text={view.resultsLabel}
-						detail={baselineName ? `Monitoring baseline: ${baselineName}` : undefined}
-					/>
-				{/if}
-			{/snippet}
-			{#snippet runList()}
-				<a class="block border-t border-(--card-border) px-4 py-2.5 text-sm font-medium text-brand-700 hover:underline sm:px-5 dark:text-brand-300"
-					href={`${detailHref}#benchmark-history-title`}>Run history <span class="text-slate-600 dark:text-slate-400">({runCount})</span></a>
-			{/snippet}
-		</li>
 	{/each}
-</ul>
+</ProjectWorkRows>

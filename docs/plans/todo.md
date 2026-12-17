@@ -1,3 +1,41 @@
+# Project tabs: organise Comparisons, Watches and Benchmarks by purpose (2026-12-17)
+
+Same approach as the comparison page: say what needs the reader first, keep each item compact, put decisions in one accent panel, hide detail until asked. Shared classes and `ui/` controls only (AGENTS.md → "UI and styles").
+
+**Found (1440px, project "Composer check (test)"):**
+- **Comparisons:** each comparison is a ~140px card with a large green "Model choice" box and two buttons, so 3 fill the screen. Nothing says what each one needs next (choose a model, approval pending, watched). Two comparisons with the same prompt look identical. "All / With a model choice" appears only sometimes and sits apart from Active/Archived.
+- **Watches:** 1,940px for 3 watches. Every watch is the full panel, with 5 cheaper models listed plus "Show all 19". A 3-line intro opens the page. Nothing summarises what changed or needs a look.
+- **Benchmarks:** 2,090px; approvals take the first ~1,300px (an empty "Approved model per scenario" card, an "In review" list, then two full "Awaiting approval" cards with reason, discussion and Withdraw, then decision history), so the benchmark list starts below the fold. Pending items appear in two lists with two looks.
+- **Project tabs** are hand-built links without counts, so the reader can't see where work is waiting.
+
+**Plan:**
+- [x] **Project tabs:** `.tab-list`/`.tab` with `aria-current`, plus a `.tab-count` on each tab (comparisons; watches with an alert count when something changed; benchmarks needing attention) from data the project already loads.
+- [x] **Shared list row** (`ProjectWorkRow`): title, one-line subtitle (prompt or scenario), status badge, outcome column, "next step" column, updated time, ⋯ menu; the whole row opens the item. Used by Comparisons and Benchmarks; stacks on phones.
+- [x] **Comparisons tab:**
+  - Filter bar: one segmented control **All · Needs a choice · Awaiting approval · Watched** with counts, Active/Archived beside it, search when there are more than 8.
+  - Rows instead of cards: model choice shown as "luna · GPT-5.6 Luna Pro"; next step as a badge or link (Choose a model / Awaiting approval / Approved / Watching / Running 3 of 21); run count and scenario in the subtitle so same-prompt comparisons can be told apart.
+  - "View prompt and response" moves into the row's ⋯ menu.
+- [x] **Watches tab:**
+  - Summary row of `.stat` tiles: Watching, Answer changes to review, New models found, Last check.
+  - **Needs a look** first (answer changed, new models found), then **All watches** as compact rows: choice name and model, Answer and New models switches, last result badge, credits per check.
+  - A row expands in place to today's full panel (baseline, last check, Check now, settings, cheaper models). Cheaper-model lists show 3 with "Show all N".
+  - Intro shortened to one line with a "How watches work" disclosure.
+- [x] **Benchmarks tab:**
+  - Benchmark list is the main column (Open · Needs attention · Archived, rows as above); Benchmarks/Datasets switch unchanged.
+  - Approvals move to an accent **Decision** panel, right rail at 1280px and up, above the list below that, like the comparison page: approved model per scenario (one line each, or "None approved yet"), then **Waiting for approval (N)** as one merged list (benchmark recommendations and no-benchmark choices), each a row with Review.
+  - Reason, discussion and Withdraw open from the row (in place); decision history behind "Decision history" link.
+- [x] Page logic (filters, counts, next step, needs-attention rules) in `src/lib/find/project-tab-views.ts` with tests.
+- [x] Update runbooks 06 and 13 (and the benchmark approval runbook) for moved controls; tick this list and add a review.
+- [x] Check at 1440px, 1024px and 375px, light and dark; run vitest, svelte-check (58 baseline), astro check.
+
+**Review (2026-12-17):**
+- **Built:** `src/lib/find/project-tab-views.ts` (next step, filters, search, watch attention and summary, tab counts; 10 tests) and `project-tab-counts.ts` (one cached load per project per page). `ProjectTabs` uses `.tab-list`/`.tab` with counts (amber for things that need a look); Benchmarks/Datasets and General/Prompts are a segmented control. `ProjectWorkRow`/`ProjectWorkRows` replace `ProjectWorkCard`/`ProjectWorkOutcome` (deleted).
+- **Comparisons:** rows with model choice and next step (linked: choose → the comparison's choice, approval → Benchmarks, watching → Watches); filter with counts; search past 8; chosen answer from the ⋯ menu. Loads watches and approvals beside the list; either failing still shows the list.
+- **Watches:** 4 stat tiles, "Needs a look" then the rest; each watch a row with both switches, opening to the full panel (`ChoiceWatchPanel collapsible`, opened by default when the answer changed); 3 cheaper models before "Show all". Page 1,940px → ~900px.
+- **Benchmarks:** list first, Decision panel (`ProjectApprovalsSummary`) beside it from 1280px and above it below that; Waiting for approval merges benchmark picks and no-benchmark choices (those expand in place); decision history under the list. Page 2,090px → ~1,010px.
+- **Checks:** vitest 239 files / 1,704 tests pass; svelte-check 56 errors (2 fewer than before; none new), astro check 0. Browser: all three tabs at 1440px and 375px (no sideways scroll), dark mode on Benchmarks; filters, watch details, approval expand.
+- **Not covered:** tab counts cost one extra small request each for comparisons summary, watches and benchmarks per page view. Approved-model watches keep their full panel (none in the test project to check). Running comparison rows not seen live.
+
 # App-wide styles: one look for every page (2026-12-17)
 
 Goal: every page uses the comparison page's surfaces, colours and controls from shared classes, so a new page cannot drift.

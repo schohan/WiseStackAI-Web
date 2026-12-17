@@ -1,8 +1,21 @@
 <script lang="ts">
-	import ProjectWorkCard from "./ProjectWorkCard.svelte";
 	import ProjectWorkList from "./ProjectWorkList.svelte";
-	import ProjectWorkOutcome from "./ProjectWorkOutcome.svelte";
-	import { benchmarkStatusClass } from "../../lib/features/benchmarks/ui/project-benchmark-summary";
+	import ProjectWorkRow from "./ProjectWorkRow.svelte";
+	import ProjectWorkRows from "./ProjectWorkRows.svelte";
+	import SegmentedControl from "../ui/SegmentedControl.svelte";
+	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { listProjectPromptWatches, type PromptWatchView } from "../../lib/prompt-watch-api";
+	import {
+		approvalsByComparison,
+		comparisonFilterCounts,
+		comparisonNextStep,
+		matchesComparisonFilter,
+		matchesSearch,
+		SEARCH_THRESHOLD,
+		watchedComparisons,
+		type ApprovalStatus,
+		type ComparisonFilter,
+	} from "../../lib/find/project-tab-views";
 	import ProjectTabs from "./ProjectTabs.svelte";
 	import { isArchivedProject } from "../../lib/find/project-stats";
 	import { NO_ACCESS_REASON } from "../../lib/find/project-tabs";
@@ -62,10 +75,27 @@
 
 	let project = $state<Project | null>(null);
 	let trials = $state<QuickCompareRecord[]>([]);
-	/** Show only comparisons with a model choice. */
-	let onlyChosen = $state(false);
-	const chosenCount = $derived(trials.filter((trial) => trial.winnerInferenceId).length);
-	const visibleTrials = $derived(onlyChosen && chosenCount > 0 ? trials.filter((trial) => trial.winnerInferenceId) : trials);
+	/** Model choice watches, to show which comparisons are watched. */
+	let watches = $state<PromptWatchView[]>([]);
+	/** Approval of each comparison's model choice. */
+	let approvals = $state<Map<string, ApprovalStatus>>(new Map());
+	let filter = $state<ComparisonFilter>("all");
+	let query = $state("");
+
+	const watched = $derived(watchedComparisons(watches));
+	const items = $derived(
+		trials.map((trial) => {
+			const isWatched = watched.has(trial._id);
+			return { trial, watched: isWatched, step: comparisonNextStep(trial, { approval: approvals.get(trial._id), watched: isWatched }) };
+		}),
+	);
+	const filterOptions = $derived(comparisonFilterCounts(items));
+	const activeFilter = $derived(filterOptions.some((option) => option.id === filter) ? filter : "all");
+	const visibleItems = $derived(
+		items.filter(({ trial, step, watched: isWatched }) =>
+			matchesComparisonFilter(activeFilter, step, isWatched) &&
+			matchesSearch(query, [trial.name, trial.prompt, trial.choice?.name, matchWinner(trial)?.name])),
+	);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
@@ -95,13 +125,18 @@
 		if (!quiet) loading = true;
 		error = null;
 		try {
-			const [{ project: ws }, list] = await Promise.all([
+			const [{ project: ws }, list, watchList, benchmarks] = await Promise.all([
 				fetchProject(orgId, projectId),
 				showQuickCompare ? listProjectQuickCompares(orgId, projectId, { archived }) : Promise.resolve([]),
+				// Watched and approved markers are extras: the list still shows without them.
+				showQuickCompare ? listProjectPromptWatches(orgId, projectId).then((r) => r.watches).catch(() => []) : Promise.resolve([]),
+				showBenchmarks ? listProjectBenchmarks(orgId, projectId).catch(() => []) : Promise.resolve([]),
 			]);
 			if (seq !== loadSeq) return;
 			project = ws;
 			trials = list;
+			watches = watchList;
+			approvals = approvalsByComparison(benchmarks);
 		} catch (err) {
 			if (seq !== loadSeq) return;
 			error = err instanceof Error ? err.message : "Failed to load comparisons";
@@ -112,6 +147,8 @@
 
 	function setView(next: "active" | "archived") {
 		view = next;
+		filter = "all";
+		query = "";
 		actionError = null;
 		openMenuId = null;
 		const url = new URL(window.location.href);
@@ -212,23 +249,6 @@
 		return FIND_ROUTES.projectQuickCompareDetail(projectId, trialId);
 	}
 
-	function statusLabel(status: string): string {
-		switch (status) {
-			case "queued":
-				return "Queued";
-			case "running":
-				return "Running";
-			case "completed":
-				return "Completed";
-			case "failed":
-				return "Failed";
-			case "cancelled":
-				return "Cancelled";
-			default:
-				return status;
-		}
-	}
-
 	function providerLabel(slug: string): string {
 		return slug
 			.replace(/[-_]/g, " ")
@@ -259,8 +279,10 @@
 		return Math.min(100, Math.round(((trial.progress?.completed ?? 0) / total) * 100));
 	}
 
-	function openExchange(trialId: string, event: MouseEvent) {
-		exchangeOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+	/** Opens the chosen answer; focus returns to the row's menu button. */
+	function openExchange(trialId: string, opener: HTMLElement | null) {
+		openMenuId = null;
+		exchangeOpener = opener;
 		exchangeTrialId = trialId;
 	}
 
@@ -295,7 +317,7 @@
 	chrome="overview"
 	headerActions={trials.length > 0 ? createAction : undefined}
 >
-	<ProjectTabs {projectId} current="overview" {showQuickCompare} {showBenchmarks} />
+	<ProjectTabs {orgId} {projectId} current="overview" {showQuickCompare} {showBenchmarks} counts={view === "active" && !loading ? { comparisons: trials.length } : undefined} />
 	<ProjectTabPanel>
 		{#if !showQuickCompare}
 			<div class="rounded-xl border border-slate-200 p-6 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
@@ -351,60 +373,104 @@
 				<p role="alert" class="notice notice--danger mb-3 px-3 py-2 text-sm">{actionError}</p>
 			{/if}
 
-			{#if chosenCount > 0 && (chosenCount < trials.length || onlyChosen)}
-				<div class="segmented mb-3" role="group" aria-label="Filter comparisons">
-					<button type="button" class="segmented-item" aria-pressed={!onlyChosen} onclick={() => (onlyChosen = false)}>All ({trials.length})</button>
-					<button type="button" class="segmented-item" aria-pressed={onlyChosen} onclick={() => (onlyChosen = true)}>With a model choice ({chosenCount})</button>
+			{#if trials.length > 1 || query}
+				<div class="mb-3 flex flex-wrap items-center gap-3">
+					{#if filterOptions.length > 1}
+						<SegmentedControl
+							label="Filter comparisons"
+							options={filterOptions.map((option) => ({ id: option.id, label: `${option.label} (${option.count})` }))}
+							value={activeFilter}
+							onChange={(next) => (filter = next)}
+						/>
+					{/if}
+					{#if trials.length > SEARCH_THRESHOLD || query}
+						<input
+							type="search"
+							class="form-input w-full sm:ml-auto sm:w-64"
+							placeholder="Search comparisons"
+							aria-label="Search comparisons"
+							bind:value={query}
+						/>
+					{/if}
 				</div>
 			{/if}
 
-			<ul class="space-y-3">
-				{#each visibleTrials as trial (trial._id)}
+			{#if visibleItems.length === 0}
+				<p class="panel panel--muted text-sm text-ink-muted">
+					No comparisons match.
+					<button type="button" class="link" onclick={() => { filter = "all"; query = ""; }}>Show all</button>
+				</p>
+			{:else}
+			<ProjectWorkRows label="Comparison" outcomeHeading="Model choice">
+				{#each visibleItems as { trial, step } (trial._id)}
 					{@const winner = matchWinner(trial)}
 					{@const prompt = trial.prompt.trim() || "Untitled comparison"}
 					{@const menuOpen = openMenuId === trial._id}
-					{@const inProgress = trial.status === "queued" || trial.status === "running"}
 					{@const runCount = (trial.runs?.length ?? 0) + 1}
-					<li>
-						<ProjectWorkCard
-							title={trial.name?.trim() || prompt}
-							href={matchHref(trial._id)}
-							actionLabel={trial.status === "completed" ? "View results" : inProgress ? "View progress" : "View comparison"}
-							statusLabel={statusLabel(trial.status)}
-							statusClass={benchmarkStatusClass(trial.status)}
-							updatedAt={trial.updatedAt ?? trial.completedAt ?? trial.createdAt}
-							metadata={[scenarioLabel(trial.scenarioId), `${trial.models.length} ${trial.models.length === 1 ? "model" : "models"}`, `${runCount} ${runCount === 1 ? "run" : "runs"}`]}
-							{menuOpen}
-							menu={canRunQuickCompare ? matchMenu : undefined}
-							children={winner || !inProgress || trial.progress?.total ? matchBody : undefined}
-						/>
-						{#snippet matchMenu()}
-							<div class="relative shrink-0" data-match-menu>
-								<button
-									type="button"
-									class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
-									aria-label={`Actions for ${prompt}`}
-									aria-haspopup="menu"
-									aria-expanded={menuOpen}
-									aria-controls={menuOpen ? `match-menu-${trial._id}` : undefined}
-									onclick={() => toggleMenu(trial._id)}
+					{@const title = trial.name?.trim() || prompt}
+					<ProjectWorkRow
+						{title}
+						href={matchHref(trial._id)}
+						subtitle={[
+							title !== prompt ? prompt : null,
+							scenarioLabel(trial.scenarioId),
+							`${trial.models.length} ${trial.models.length === 1 ? "model" : "models"}`,
+							`${runCount} ${runCount === 1 ? "run" : "runs"}`,
+						].filter(Boolean).join(" · ")}
+						status={trial.archivedAt ? { label: "Archived", class: "badge--neutral" } : null}
+						outcome={winner ? (trial.choice?.name ?? winner.name) : null}
+						outcomeDetail={winner ? [trial.choice ? winner.name : null, `run ${winner.runNumber}`].filter(Boolean).join(" · ") : null}
+						next={{
+							...step,
+							href: step.kind === "choose" && canRunQuickCompare ? `${matchHref(trial._id)}#best-match-title`
+								: step.kind === "awaiting" || step.kind === "changes" || step.kind === "approved" ? FIND_ROUTES.projectBenchmarks(projectId)
+								: step.kind === "watching" ? FIND_ROUTES.projectWatches(projectId)
+								: undefined,
+						}}
+						updatedAt={trial.updatedAt ?? trial.completedAt ?? trial.createdAt}
+						{menuOpen}
+						menu={matchMenu}
+						extra={(step.kind === "running" && trial.progress?.total) || step.kind === "failed" ? matchExtra : undefined}
+					/>
+					{#snippet matchMenu()}
+						<div class="relative shrink-0" data-match-menu>
+							<button
+								type="button"
+								class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
+								aria-label={`Actions for ${title}`}
+								aria-haspopup="menu"
+								aria-expanded={menuOpen}
+								aria-controls={menuOpen ? `match-menu-${trial._id}` : undefined}
+								onclick={() => toggleMenu(trial._id)}
+							>
+								<svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+									<path d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z" />
+								</svg>
+							</button>
+							{#if menuOpen}
+								<div
+									role="menu"
+									id={`match-menu-${trial._id}`}
+									class="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
 								>
-									<svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-										<path
-											d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z"
-										/>
-									</svg>
-								</button>
-								{#if menuOpen}
-									<div
-										role="menu"
-										id={`match-menu-${trial._id}`}
-										class="absolute right-0 z-20 mt-1 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
-									>
+									<a role="menuitem" href={matchHref(trial._id)} class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60">
+										{trial.status === "completed" ? "View results" : "View comparison"}
+									</a>
+									{#if winner?.text}
 										<button
 											type="button"
 											role="menuitem"
-											class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+											class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+											onclick={(event) => openExchange(trial._id, (event.currentTarget as HTMLElement).closest("[data-match-menu]")?.querySelector("button") ?? null)}
+										>
+											View chosen answer
+										</button>
+									{/if}
+									{#if canRunQuickCompare}
+										<button
+											type="button"
+											role="menuitem"
+											class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-gray-700 dark:text-slate-200 dark:hover:bg-gray-700/60"
 											disabled={actingId === trial._id}
 											onclick={() => archiveMatch(trial)}
 										>
@@ -413,57 +479,29 @@
 										<button
 											type="button"
 											role="menuitem"
-											class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-gray-700 dark:text-red-400 dark:hover:bg-red-950/40"
+											class="block w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40"
 											disabled={actingId === trial._id}
 											onclick={() => removeMatch(trial)}
 										>
 											Delete
 										</button>
-									</div>
-								{/if}
-							</div>
-						{/snippet}
-						{#snippet matchBody()}
-							{#if winner}
-								<ProjectWorkOutcome
-									label="Model choice"
-									text={trial.choice?.name ?? winner.name}
-									detail={[trial.choice ? winner.name : null, winner.provider, `From run ${winner.runNumber}`].filter(Boolean).join(" · ")}
-									accent
-								>
-									{#snippet action()}
-										{#if winner.text}
-											<button type="button" class="btn btn--secondary btn--sm" onclick={(event) => openExchange(trial._id, event)}>
-												View prompt and response
-											</button>
-										{/if}
-									{/snippet}
-								</ProjectWorkOutcome>
-							{:else if trial.status === "completed"}
-								<ProjectWorkOutcome label="Model choice" text="No model chosen yet">
-									{#snippet action()}
-										{#if canRunQuickCompare}
-											<a href={`${matchHref(trial._id)}#best-match-title`} class="text-xs font-medium text-primary hover:underline">Choose a model</a>
-										{/if}
-									{/snippet}
-								</ProjectWorkOutcome>
-							{/if}
-							{#if inProgress && trial.progress?.total}
-								<div class="rounded-lg border border-slate-200 p-3 text-sm dark:border-gray-700">
-									<p>{trial.progress.completed} of {trial.progress.total} models processed</p>
-									<progress class="mt-2 block h-1.5 w-full max-w-xs accent-brand-600" value={progressWidth(trial)} max="100" aria-label="Latest run progress"></progress>
+									{/if}
 								</div>
-							{:else if trial.status === "failed"}
-								<p class="notice notice--danger break-words p-3 text-sm">
-									{trial.errorMessage || "The latest run failed."}
-								</p>
-							{:else if trial.status === "cancelled"}
-								<p class="rounded-lg border border-slate-200 p-3 text-sm dark:border-gray-700">The latest run was cancelled.</p>
 							{/if}
-						{/snippet}
-					</li>
+						</div>
+					{/snippet}
+					{#snippet matchExtra()}
+						{#if step.kind === "running"}
+							<div class="meter max-w-xs" role="progressbar" aria-label="Latest run progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressWidth(trial)}>
+								<span class="meter-fill" style="width: {progressWidth(trial)}%"></span>
+							</div>
+						{:else}
+							<p class="text-error break-words">{trial.errorMessage || "The latest run failed."}</p>
+						{/if}
+					{/snippet}
 				{/each}
-			</ul>
+			</ProjectWorkRows>
+			{/if}
 		</ProjectWorkList>
 		{/if}
 	</ProjectTabPanel>

@@ -27,7 +27,7 @@
 </script>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-	<h2 class="text-lg font-semibold">{title}</h2>
+	<h2 class="section-title">{title}</h2>
 	{#if filters}
 		{@render filters()}
 	{:else if onViewChange}

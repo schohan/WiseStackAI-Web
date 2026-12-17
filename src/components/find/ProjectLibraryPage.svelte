@@ -1,5 +1,7 @@
 <script lang="ts">
 	import ProjectApprovalsSummary from "./ProjectApprovalsSummary.svelte";
+	import DecisionHistory from "../decisions/DecisionHistory.svelte";
+	import { benchmarkNeedsAttention } from "../../lib/find/project-tab-views";
 	import ProjectWorkList from "./ProjectWorkList.svelte";
 	import ProjectTabs from "./ProjectTabs.svelte";
 	import { isArchivedProject } from "../../lib/find/project-stats";
@@ -49,11 +51,7 @@
 	let view = $state<View>(requestedView === "archived" || requestedView === "attention" ? requestedView : "active");
 	let loadSeq = 0;
 	const archivedView = $derived(view === "archived");
-	function needsAttention(benchmark: ProjectBenchmark) {
-		const latestStatus = benchmark.runs?.[0]?.status;
-		return benchmark.status === "draft" || latestStatus === "failed" ||
-			(!benchmark.approvedModel && latestStatus === "completed");
-	}
+	const needsAttention = benchmarkNeedsAttention;
 	const visibleBenchmarks = $derived(view === "attention" ? benchmarks.filter(needsAttention) : benchmarks);
 	/** The open and attention views load the same benchmarks; the archived view does not. */
 	const attentionCount = $derived(archivedView || loading ? null : benchmarks.filter(needsAttention).length);
@@ -117,16 +115,14 @@
 	chrome="overview"
 	onProjectNameChange={onProjectNameChange}
 >
-	<ProjectTabs {projectId} current="benchmark" showBenchmarks={true} {showQuickCompare} actions={createAction} />
+	<ProjectTabs {orgId} {projectId} current="benchmark" showBenchmarks={true} {showQuickCompare} actions={createAction} counts={attentionCount === null ? undefined : { benchmarks: attentionCount }} />
 	<ProjectTabPanel>
-		<section class="mb-6" aria-labelledby="approvals-title">
-			<h2 id="approvals-title" class="text-base font-semibold text-slate-900 dark:text-white">Approvals</h2>
-			<p class="mb-3 mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-				The model approved for each scenario, and what waits for a decision. Approve a model from a benchmark's results,
-				or from a comparison's model choice without a benchmark.
-			</p>
-			<ProjectApprovalsSummary {orgId} {projectId} {activeTeamId} {activeTeamName} {teams} {canExportBrief} />
-		</section>
+		<!-- Decision panel first in reading order on narrow screens; beside the list from 1280px. -->
+		<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+		<aside class="xl:sticky xl:top-20 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:pb-2" aria-label="Approvals">
+			<ProjectApprovalsSummary {orgId} {projectId} {canExportBrief} />
+		</aside>
+		<div class="min-w-0 xl:col-start-1 xl:row-start-1">
 		<ProjectWorkList
 			title="Benchmarks"
 
@@ -157,5 +153,13 @@
 				onChanged={() => load(view === "archived", true)}
 			/>
 		</ProjectWorkList>
+		<details class="card mt-6 p-4">
+			<summary class="cursor-pointer text-sm font-semibold text-ink">Decision history</summary>
+			<div class="mt-3">
+				<DecisionHistory {orgId} {teams} {activeTeamId} {activeTeamName} projectFilterId={projectId} embedded {canExportBrief} />
+			</div>
+		</details>
+		</div>
+		</div>
 	</ProjectTabPanel>
 </FindModelsProjectLayout>

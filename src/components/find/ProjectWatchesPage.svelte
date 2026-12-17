@@ -20,6 +20,8 @@
 		formatProjectHomeDate,
 	} from "../../lib/find/project-home";
 	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { formatProjectRelativeTime } from "../../lib/find/project-home";
+	import { sortWatches, watchAttention, watchSummary } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
@@ -39,6 +41,13 @@
 	/** Why model choice watches can't be listed: drift monitoring off, or no permission. */
 	let choiceUnavailable = $state<PromptWatchUnavailableError | null>(null);
 	let loading = $state(true);
+	const summary = $derived(watchSummary(choiceWatches));
+	const groups = $derived(sortWatches(choiceWatches));
+
+	/** A watch changed in its panel (switched, checked, accepted): keep the summary in step. */
+	function updateChoiceWatch(next: PromptWatchView) {
+		choiceWatches = choiceWatches.map((item) => (item.id === next.id ? next : item));
+	}
 	let error = $state<string | null>(null);
 
 	// Only current approvals: a replaced one's watch has moved to the approval that replaced it.
@@ -107,16 +116,19 @@
 	projectDescription={project?.description}
 	chrome="overview"
 >
-	<ProjectTabs {projectId} current="watches" {showQuickCompare} {showBenchmarks} />
+	<ProjectTabs {orgId} {projectId} current="watches" {showQuickCompare} {showBenchmarks} counts={loading ? undefined : { watches: summary.watching, watchAlerts: groups.attention.length }} />
 	<ProjectTabPanel>
 		<div class="space-y-6">
 			<div>
-				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Watches</h2>
-				<p class="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-					A watch re-checks a model on your organization's drift schedule. A model choice watch re-asks its prompt and
-					alerts you when the answer changes, or when a new model matches it. An approved model's watch alerts on price, availability or quality changes,
-					or a cheaper alternative.
-				</p>
+				<h2 class="section-title">Watches</h2>
+				<p class="mt-1 max-w-2xl text-sm text-ink-muted">Re-check your chosen and approved models on your organization's drift schedule.</p>
+				<details class="mt-1 text-sm text-ink-muted">
+					<summary class="link cursor-pointer">How watches work</summary>
+						<span class="mt-2 block max-w-2xl">
+							A model choice watch re-asks its prompt and alerts you when the answer changes (paid per check), or when a new model
+							matches it (free). An approved model's watch alerts on price, availability or quality changes, or a cheaper alternative.
+						</span>
+				</details>
 			</div>
 
 			{#if loading}
@@ -142,23 +154,64 @@
 				</div>
 			{:else}
 				{#if choiceWatches.length > 0 && choiceAccess}
-					<section class="space-y-3" aria-labelledby="choice-watches-title">
-						<h3 id="choice-watches-title" class="text-sm font-semibold text-slate-900 dark:text-white">Model choices</h3>
-						{#each choiceWatches as watch (watch.id)}
-							<ChoiceWatchPanel
-								{orgId}
-								quickCompareId={watch.quickCompareId}
-								initial={{ watch, access: choiceAccess }}
-								comparisonHref={FIND_ROUTES.projectQuickCompareDetail(projectId, watch.quickCompareId)}
-							/>
-						{/each}
-					</section>
+					<dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+						<div class="stat">
+							<dt class="stat-label">Watching</dt>
+							<dd class="stat-value">{summary.watching}</dd>
+							<dd class="stat-note">of {choiceWatches.length} model {choiceWatches.length === 1 ? "choice" : "choices"}</dd>
+						</div>
+						<div class="stat {summary.answerChanges ? 'border-amber-300 dark:border-amber-800' : ''}">
+							<dt class="stat-label">Answer changes to review</dt>
+							<dd class="stat-value">{summary.answerChanges}</dd>
+						</div>
+						<div class="stat {summary.newModels ? 'border-sky-300 dark:border-sky-800' : ''}">
+							<dt class="stat-label">New models found</dt>
+							<dd class="stat-value">{summary.newModels}</dd>
+							<dd class="stat-note">Free to compare</dd>
+						</div>
+						<div class="stat">
+							<dt class="stat-label">Last answer check</dt>
+							<dd class="stat-value text-lg">{summary.lastCheckAt ? formatProjectRelativeTime(summary.lastCheckAt) : "None yet"}</dd>
+						</div>
+					</dl>
+
+					{#if groups.attention.length > 0}
+						<section class="space-y-2" aria-labelledby="watch-attention-title">
+							<h3 id="watch-attention-title" class="eyebrow">Needs a look ({groups.attention.length})</h3>
+							{#each groups.attention as watch (watch.id)}
+								<ChoiceWatchPanel
+									{orgId}
+									quickCompareId={watch.quickCompareId}
+									initial={{ watch, access: choiceAccess }}
+									comparisonHref={FIND_ROUTES.projectQuickCompareDetail(projectId, watch.quickCompareId)}
+									collapsible
+									defaultOpen={watchAttention(watch).includes("answer-changed")}
+									onchange={updateChoiceWatch}
+								/>
+							{/each}
+						</section>
+					{/if}
+					{#if groups.rest.length > 0}
+						<section class="space-y-2" aria-labelledby="choice-watches-title">
+							<h3 id="choice-watches-title" class="eyebrow">{groups.attention.length > 0 ? "Other model choices" : "Model choices"} ({groups.rest.length})</h3>
+							{#each groups.rest as watch (watch.id)}
+								<ChoiceWatchPanel
+									{orgId}
+									quickCompareId={watch.quickCompareId}
+									initial={{ watch, access: choiceAccess }}
+									comparisonHref={FIND_ROUTES.projectQuickCompareDetail(projectId, watch.quickCompareId)}
+									collapsible
+									onchange={updateChoiceWatch}
+								/>
+							{/each}
+						</section>
+					{/if}
 				{/if}
 				{#if approved.length > 0}
-					<section class="space-y-3" aria-labelledby="approved-watches-title">
-						<h3 id="approved-watches-title" class="text-sm font-semibold text-slate-900 dark:text-white">Approved models</h3>
+					<section class="space-y-2" aria-labelledby="approved-watches-title">
+						<h3 id="approved-watches-title" class="eyebrow">Approved models ({approved.length})</h3>
 						{#each approved as benchmark (benchmark._id)}
-							<section class="card p-4" aria-label="Drift watch for {benchmark.name}">
+							<section class="panel" aria-label="Drift watch for {benchmark.name}">
 								<DriftWatchPanel
 									{orgId}
 									benchmarkId={benchmark._id}

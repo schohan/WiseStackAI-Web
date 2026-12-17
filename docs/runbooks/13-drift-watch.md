@@ -7,7 +7,7 @@ Drift watch re-checks models on the org's daily or weekly schedule and raises an
 - **A comparison's model choice.** It re-asks the chosen model the comparison's prompt (with its files) and alerts when the answer's similarity to the baseline answer drops below the watch's threshold (0.85 by default). Members turn it on under **Model choice** on the comparison's results page (`src/components/drift/ChoiceWatchPanel.svelte`).
 - **An approved model.** It alerts on a registry price, deprecation, capability or compliance change, a better new model, or a drop in quality on a functional re-check.
 
-Both are listed on the project's **Watches** tab (`/app/projects/<id>/watches`, `src/components/find/ProjectWatchesPage.svelte`). Drift is behind the release flag `enableDriftMonitoring`, which is off for every org until a superadmin turns it on (Admin → Feature flags).
+Both are listed on the project's **Watches** tab (`/app/projects/<id>/watches`, `src/components/find/ProjectWatchesPage.svelte`): counts first (watching, answer changes to review, new models found, last check), then model choice watches that need a look, then the rest, each a row with its **Answer** and **New models** switches that opens to the full details (`ChoiceWatchPanel.svelte` with `collapsible`), then approved models. Drift is behind the release flag `enableDriftMonitoring`, which is off for every org until a superadmin turns it on (Admin → Feature flags).
 
 ## Code path
 

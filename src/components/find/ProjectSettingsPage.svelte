@@ -170,7 +170,7 @@
 	chrome="overview"
 	{onProjectNameChange}
 >
-	<ProjectTabs {projectId} current="settings" {showQuickCompare} {showBenchmarks} />
+	<ProjectTabs {orgId} {projectId} current="settings" {showQuickCompare} {showBenchmarks} />
 	{#if loading}
 		<p class="text-sm text-slate-500">Loading project…</p>
 	{:else if loadError}
