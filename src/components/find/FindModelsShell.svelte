@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
 	import ProjectNameEditor from "./ProjectNameEditor.svelte";
-	import ProjectSubNav from "./ProjectSubNav.svelte";
+	import ProjectSwitcher from "./ProjectSwitcher.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import type { Project } from "../../lib/find";
 
@@ -121,15 +121,8 @@
 	);
 </script>
 
-<div class={isProject ? "flex min-h-[calc(100vh-3.5rem)] flex-col lg:flex-row lg:items-stretch" : "min-w-0"}>
-	{#if isProject && projectId}
-		<ProjectSubNav
-			{orgId}
-			{projectId}
-			{activeTeamId}
-		/>
-	{/if}
-	<div class={isProject ? "project-canvas app-page-padding" : "min-w-0"}>
+<div class={isProject ? "project-canvas app-page-padding min-h-[calc(100vh-3.5rem)]" : "min-w-0"}>
+<div class={isProject ? "mx-auto w-full max-w-6xl" : "min-w-0"}>
 	{#if !isHub}
 		{#if mobileBackLink}
 			<a class="link mb-3 inline-flex min-h-8 items-center gap-1.5 text-sm font-medium md:hidden" href={mobileBackLink.href}>
@@ -139,7 +132,7 @@
 		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400 {mobileBackLink ? 'hidden md:block' : ''}" aria-label="Breadcrumb">
 			<ol class="flex flex-wrap items-center gap-1.5">
 				<li>
-					<a href={FIND_ROUTES.hub} class="hover:text-primary font-medium">Projects</a>
+					<a href={FIND_ROUTES.hub} class="link font-medium">Projects</a>
 				</li>
 				{#if isNew}
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
@@ -147,8 +140,8 @@
 				{:else if isProject && projectId}
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 					{#if hasBreadcrumbTrail}
-						<li class="truncate max-w-48">
-							<a href={projectHref} class="hover:text-primary font-medium">{displayName}</a>
+						<li class="min-w-0">
+							<ProjectSwitcher {orgId} activeProjectId={projectId} {activeTeamId} projectName={displayName} href={projectHref} />
 						</li>
 						{#each breadcrumbTrail as item, index}
 							<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
@@ -159,15 +152,15 @@
 								aria-current={index === breadcrumbTrail.length - 1 ? "page" : undefined}
 							>
 								{#if item.href && index < breadcrumbTrail.length - 1}
-									<a href={item.href} class="hover:text-primary font-medium">{item.label}</a>
+									<a href={item.href} class="link font-medium">{item.label}</a>
 								{:else}
 									{item.label}
 								{/if}
 							</li>
 						{/each}
 					{:else if projectStepLabel}
-						<li class="truncate max-w-48">
-							<a href={projectHref} class="hover:text-primary font-medium">{displayName}</a>
+						<li class="min-w-0">
+							<ProjectSwitcher {orgId} activeProjectId={projectId} {activeTeamId} projectName={displayName} href={projectHref} />
 						</li>
 						<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 						<li
@@ -177,11 +170,8 @@
 							{projectStepLabel}
 						</li>
 					{:else}
-						<li
-							class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-[16rem]"
-							aria-current="page"
-						>
-							{displayName}
+						<li class="min-w-0">
+							<ProjectSwitcher {orgId} activeProjectId={projectId} {activeTeamId} projectName={displayName} />
 						</li>
 					{/if}
 				{/if}

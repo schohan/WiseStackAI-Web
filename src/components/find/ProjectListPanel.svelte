@@ -27,8 +27,6 @@
 		orgId: string;
 		initialFilter?: ProjectListFilter;
 		activeTeamId: string;
-		/** Drops the card, for use inside a sidebar. */
-		embedded?: boolean;
 		/** Project whose page is open: highlighted, and listed even when archived. */
 		activeProjectId?: string | null;
 		/** `cards` is the Projects page grid; `rows` the compact list for sidebars. */
@@ -39,7 +37,6 @@
 		orgId,
 		initialFilter = "active",
 		activeTeamId,
-		embedded = false,
 		activeProjectId = null,
 		layout = "rows",
 	}: Props = $props();
@@ -108,8 +105,6 @@
 
 	function setFilter(next: ProjectListFilter) {
 		filter = next;
-		// Only the projects list page keeps the filter in its URL; a sidebar leaves the page URL alone.
-		if (embedded) return;
 		const url = new URL(window.location.href);
 		if (next === "active") {
 			url.searchParams.delete("filter");
@@ -133,7 +128,7 @@
 	}
 </script>
 
-<div class={embedded || cards ? "" : "card p-5"}>
+<div class={cards ? "" : "card p-5"}>
 	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 		<div class="flex flex-wrap items-center gap-2">
 		{#if projectStats.archived > 0 || filter === "archived"}
@@ -157,7 +152,7 @@
 		<ProjectSortControl mode={sortMode} onchange={(mode) => (sortMode = mode)} />
 		</div>
 
-		{#if !embedded && !loading && (projectStats.total > 0 || projectStats.archived > 0)}
+		{#if !loading && (projectStats.total > 0 || projectStats.archived > 0)}
 			<p class="text-xs text-slate-500 dark:text-slate-400">
 				{projectStats.total + projectStats.archived} total
 				{#if projectStats.benchmarkCount > 0}

@@ -160,8 +160,9 @@
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white truncate">{name}</h1>
 		<button
 			type="button"
-			class="inline-flex items-center justify-center rounded-md p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-gray-800 shrink-0"
+			class="inline-flex items-center justify-center rounded-md p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-gray-800 shrink-0"
 			aria-label="Rename project"
+			title="Rename project"
 			onclick={startEdit}
 		>
 			<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">

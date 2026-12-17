@@ -2,12 +2,10 @@
 export type ThemeChoice = "system" | "light" | "dark";
 
 export const THEME_STORAGE_KEY = "wisestack-theme";
-export const RAIL_LABELS_KEY = "wisestack-rail-labels";
-export const RAIL_HINT_KEY = "wisestack-rail-hint";
-/** "collapsed" when the person shrank the project sidebar to a rail. */
-export const PROJECT_NAV_KEY = "wisestack-project-nav";
-/** Class on <html> while the project sidebar is a rail; set before first paint. */
-export const PROJECT_NAV_COLLAPSED_CLASS = "project-nav-collapsed";
+/** "pinned" when the person keeps the app sidebar open with labels; otherwise it is an icon rail. */
+export const RAIL_PINNED_KEY = "wisestack-rail-pinned";
+/** Class on <html> while the app sidebar is pinned open; set before first paint. */
+export const RAIL_PINNED_CLASS = "rail-pinned";
 
 export function parseTheme(value: unknown): ThemeChoice | null {
 	if (value === "system" || value === "light" || value === "dark") return value;
@@ -27,13 +25,11 @@ export function themeDocumentState(theme: ThemeChoice): {
 /**
  * Runs before first paint. Account theme (data-theme-source="account") wins
  * over this browser. Otherwise local storage wins, then the server value.
- * Also restores the icon-rail and project-sidebar choices.
+ * Also restores whether the app sidebar is pinned open.
  */
 export const THEME_BOOT_SCRIPT = `(function(){
   var THEME_KEY=${JSON.stringify(THEME_STORAGE_KEY)};
-  var RAIL_KEY=${JSON.stringify(RAIL_LABELS_KEY)};
-  var HINT_KEY=${JSON.stringify(RAIL_HINT_KEY)};
-  var PROJECT_NAV_KEY=${JSON.stringify(PROJECT_NAV_KEY)};
+  var RAIL_KEY=${JSON.stringify(RAIL_PINNED_KEY)};
   function parse(value){
     return value==="light"||value==="dark"||value==="system"?value:null;
   }
@@ -62,8 +58,6 @@ export const THEME_BOOT_SCRIPT = `(function(){
     if(document.documentElement.dataset.theme==="system") apply("system");
   });
   try{
-    if(localStorage.getItem(RAIL_KEY)==="hidden") document.documentElement.classList.add("rail-icons");
-    if(localStorage.getItem(HINT_KEY)==="seen") document.documentElement.classList.add("rail-hint-seen");
-    if(localStorage.getItem(PROJECT_NAV_KEY)==="collapsed") document.documentElement.classList.add(${JSON.stringify(PROJECT_NAV_COLLAPSED_CLASS)});
+    if(localStorage.getItem(RAIL_KEY)==="pinned") document.documentElement.classList.add(${JSON.stringify(RAIL_PINNED_CLASS)});
   }catch(e){}
 })();`;

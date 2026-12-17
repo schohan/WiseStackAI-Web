@@ -1,3 +1,23 @@
+# Project page: one sidebar, icon rail, breadcrumb switcher (2026-12-17)
+
+Review of `/app/projects/:id` found two sidebars: the app nav and a 300px project list that only picks a project, which the breadcrumb and the Projects page already do.
+
+**Plan:**
+- [x] **Remove the project sidebar** (`ProjectSubNav`, its mobile drawer, `PROJECT_NAV_*` storage and boot-script line). `ProjectListPanel` loses its sidebar-only `embedded` prop.
+- [x] **Breadcrumb switcher:** "Projects" stays the link back; the project crumb becomes the existing (unused) `ProjectSwitcher` with a `breadcrumb` variant: search, current project marked, New project, All projects. Keyboard: Escape closes and returns focus.
+- [x] **Nav icon rail by default (lg+):** 64px of icons; expands over the page (no reflow) on hover after ~150ms, collapses ~300ms after the pointer leaves; expands on keyboard focus. Group headings turn into dividers in the same space so icons don't jump. A "Keep sidebar open" pin at the bottom restores the full-width labelled sidebar, saved per browser (`wisestack-rail-pinned`). Removes "Hide labels", the hint text and the tooltips. Phones keep the drawer.
+- [x] **Tab row:** the "Advanced" badge on Benchmarks used `badge--neutral` (slate-100), the same colour as the project canvas, so it read as a stray label; it gets an outline instead. Settings moves to the right end of the row. The row scrolls sideways instead of wrapping.
+- [x] **Content width:** project pages cap at `max-w-6xl`, centred.
+- [x] **Rename:** title pencil gets a visible colour and a "Rename project" tooltip.
+- [x] **Active/Archived** becomes a segmented control like the "All / With a model choice" filter below it.
+- [x] **Checks:** tests, tsc, svelte-check; browser at 1440 and phone width, rail hover/focus/pin, switcher.
+
+**Review (2026-12-17):**
+- **Built:** `ProjectSubNav` is deleted; the shell (`FindModelsShell`) puts the project in a `max-w-6xl` column. The breadcrumb's project crumb is `ProjectSwitcher` (rewritten; it was unused): the name opens the list on the project page, and on nested pages the name links back while a chevron opens the list. Search appears above 6 projects; archived projects are left out except the current one. The app nav (`AppLayout.astro`, `base.css`) is a 64px rail on desktop that opens to 224px over the page (150ms in, 300ms out, at once on keyboard focus, Escape closes); "Keep sidebar open" pins it (`RAIL_PINNED_KEY`, restored before first paint by the boot script). The old "Hide labels" button, hint, tooltips and their storage keys are gone. Tabs sit on one scrolling line with Settings at the right end. Active/Archived is a segmented control; the rename pencil is darker with a tooltip.
+- **Checks:** vitest 236 files / 1,675 tests pass. svelte-check still reports 58 errors, the same as before the change. Browser (1440px): rail expands on hover and collapses on leave, expands on keyboard focus and Escape closes it, pin persists across page loads and unpin restores the rail; switcher opens, Escape closes it and returns focus; nested breadcrumb (Watches, Settings) shows the link and chevron; dark mode panel and dividers. Phone (375px): drawer with labels and no pin, tabs scroll sideways, breadcrumb switcher fits.
+- **Not changed:** the new-project page (`ProjectFlowFrame`) still shows the project list beside the form; it's a different page and wasn't part of this review.
+- **Note:** people who had pressed "Hide labels" before lose that setting, which no longer matters because icons are now the default. People who relied on labels always showing must pin once.
+
 # API rate limit (2026-12-17)
 
 `apiRateLimitPerMinute` (per org: superadmin override, else plan, else platform default 60) is shown and editable in Admin → Tenants, but nothing enforces it. The old per-process limiter was deleted because it couldn't work across web replicas.

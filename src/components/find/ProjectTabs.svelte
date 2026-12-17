@@ -20,23 +20,24 @@
 </script>
 
 <div class="mb-5">
-	<nav class="flex min-w-0 flex-wrap gap-x-1 border-b border-slate-200 dark:border-gray-700" aria-label="Project">
+	<!-- One line that scrolls sideways on narrow screens; the baseline is an inset shadow so scrolling cannot clip it. -->
+	<nav class="flex min-w-0 gap-x-1 overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_0_var(--color-slate-200)] dark:shadow-[inset_0_-1px_0_var(--color-gray-700)]" aria-label="Project">
 		{#each tabs as tab (tab.id)}
 			{@const isCurrent = currentSection === tab.id}
 			{#if tab.available || isCurrent}
 				<a
 					href={tab.href}
 					aria-current={isCurrent ? (subTabs.length === 0 ? "page" : "true") : undefined}
-					class="-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 px-2 text-sm font-medium {isCurrent
+					class="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-sm font-medium {tab.id === 'settings' ? 'ml-auto' : ''} {isCurrent
 						? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300'
 						: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}"
 				>
 					{tab.label}
-					{#if tab.badge}<span class="badge badge--neutral text-[10px]">{tab.badge}</span>{/if}
+					{#if tab.badge}<span class="rounded-full border border-slate-300 px-1.5 py-px text-[10px] font-medium leading-none text-slate-500 dark:border-gray-600 dark:text-slate-400">{tab.badge}</span>{/if}
 				</a>
 			{:else}
 				<span
-					class="-mb-px inline-flex min-h-11 cursor-not-allowed items-center gap-1.5 border-b-2 border-transparent px-2 text-sm font-medium text-slate-400 dark:text-slate-500"
+					class="inline-flex min-h-11 shrink-0 cursor-not-allowed items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2 {tab.id === 'settings' ? 'ml-auto' : ''} text-sm font-medium text-slate-400 dark:text-slate-500"
 					title={tab.reason}
 					aria-label="{tab.label}: not available. {tab.reason ?? ''}"
 				>
@@ -45,7 +46,7 @@
 			{/if}
 		{/each}
 		{#if actions && subTabs.length === 0}
-			<div class="ml-auto flex items-center pb-2">{@render actions()}</div>
+			<div class="ml-2 flex shrink-0 items-center pb-2">{@render actions()}</div>
 		{/if}
 	</nav>
 	{#if subTabs.length > 0}
