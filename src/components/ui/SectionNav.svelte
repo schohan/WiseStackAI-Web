@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from "svelte";
 	/**
 	 * "On this page": links to the page's sections, marking the one in view. Chips on narrow
 	 * screens, a sticky list beside the content from lg. Sections need ids and `scroll-mt-24`.
@@ -8,22 +9,36 @@
 	let { items, label = "On this page", class: className = "" }: { items: readonly Item[]; label?: string; class?: string } = $props();
 
 	let current = $state<string | null>(null);
-	// After a jump to a section, keep it marked while the jump's own scroll settles.
-	let holdUntil = 0;
+	// After a jump to a section, keep it marked until the jump's own (smooth) scroll has stopped,
+	// so the sections it passes on the way don't flash in the list.
+	let holding = false;
+	// A link to one section (#owner) is followed once, when the page opens; later hash changes
+	// come from these links, which the browser scrolls to itself.
+	let landedOnLink = false;
+	let quiet: ReturnType<typeof setTimeout> | undefined;
+
+	// Released by the browser's scrollend; the timer covers browsers without it and jumps
+	// that don't scroll at all (already there).
+	function release() {
+		clearTimeout(quiet);
+		quiet = setTimeout(() => (holding = false), 1000);
+	}
 
 	function choose(id: string) {
 		current = id;
-		holdUntil = Date.now() + 600;
+		holding = true;
+		release();
 	}
 
 	$effect(() => {
 		const ids = items.map((item) => item.id);
-		current ??= ids[0] ?? null;
+		// Reading current here would re-run this setup on every change of the marked section.
+		untrack(() => (current ??= ids[0] ?? null));
 		const visible = new Map<string, boolean>();
 		// The first section in page order in the top part of the screen; at the very bottom, the
 		// last one that shows (a short last section never reaches the top).
 		const pick = () => {
-			if (Date.now() < holdUntil) return;
+			if (holding) return release();
 			const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
 			const last = ids.findLast((id) => {
 				const box = document.getElementById(id)?.getBoundingClientRect();
@@ -34,6 +49,11 @@
 			else if (first) current = first;
 		};
 		window.addEventListener("scroll", pick, { passive: true });
+		const scrollEnd = () => {
+			clearTimeout(quiet);
+			holding = false;
+		};
+		window.addEventListener("scrollend", scrollEnd);
 		const observer = new IntersectionObserver(
 			(entries) => {
 				for (const entry of entries) visible.set(entry.target.id, entry.isIntersecting);
@@ -53,9 +73,10 @@
 		};
 		watch();
 		// A link to one section (#owner): go there once the sections have finished loading.
-		const target = items.some((item) => `#${item.id}` === window.location.hash) ? window.location.hash.slice(1) : null;
+		const target = !landedOnLink && ids.some((id) => `#${id}` === window.location.hash) ? window.location.hash.slice(1) : null;
 		let settle: ReturnType<typeof setTimeout> | undefined;
 		let landed = target === null;
+		if (landed) landedOnLink = true;
 		const land = () => {
 			if (landed) return;
 			clearTimeout(settle);
@@ -63,12 +84,13 @@
 				const element = document.getElementById(target!);
 				if (!element) return;
 				landed = true;
+				landedOnLink = true;
 				choose(target!);
 				element.scrollIntoView({ block: "start" });
 			}, 250);
 		};
 		land();
-		const giveUp = setTimeout(() => (landed = true), 5000);
+		const giveUp = setTimeout(() => (landed = landedOnLink = true), 5000);
 		const mutations = new MutationObserver(() => {
 			watch();
 			land();
@@ -78,8 +100,10 @@
 			observer.disconnect();
 			mutations.disconnect();
 			window.removeEventListener("scroll", pick);
+			window.removeEventListener("scrollend", scrollEnd);
 			clearTimeout(settle);
 			clearTimeout(giveUp);
+			clearTimeout(quiet);
 		};
 	});
 </script>
