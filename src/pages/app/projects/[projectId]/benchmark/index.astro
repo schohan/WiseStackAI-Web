@@ -35,7 +35,7 @@ const showQuickCompare = canReadQuickCompare(permCtx) && quickCompareOpenForView
 	await new SystemConfigService(db).isFeatureEnabled(orgId, "enableQuickCompare"),
 );
 ---
-<AppLayout projectShell={projectFound} title="Benchmarks — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Benchmarks — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	{projectFound ? (
 		<ProjectLibraryPage

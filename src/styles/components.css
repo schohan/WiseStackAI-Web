@@ -336,10 +336,6 @@ html[data-busy]::after {
   @apply p-4 sm:p-6 lg:p-8;
 }
 
-.project-canvas {
-  @apply min-w-0 flex-1 bg-slate-100 dark:bg-gray-950;
-}
-
 .page-stack {
   @apply flex flex-col gap-6;
 }

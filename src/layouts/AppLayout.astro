@@ -31,8 +31,6 @@ interface Props {
 	/** When true, block workflow content until user picks a team. */
 	teamContextRequired?: boolean;
 	currentRoleName?: string;
-	/** The project shell applies content padding beside its own navigation. */
-	projectShell?: boolean;
 }
 
 const {
@@ -50,7 +48,6 @@ const {
 	needsTeamSelection = false,
 	teamContextRequired = false,
 	currentRoleName,
-	projectShell = false,
 } = Astro.props;
 const currentPath = Astro.url.pathname;
 const showTeamSwitcher = !hideAppNav && orgId && accessibleTeams.length > 0;
@@ -431,7 +428,7 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 			)}
 
 			<!-- Main content -->
-			<main class:list={["flex-1 min-w-0", (!projectShell || blockForTeamSelection) && "app-page-padding"]}>
+			<main class="flex-1 min-w-0 app-page-padding">
 				{blockForTeamSelection ? (
 					<TeamRequiredGate client:load teams={accessibleTeams} orgName={orgName} />
 				) : (

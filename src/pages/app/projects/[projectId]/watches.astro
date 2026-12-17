@@ -29,7 +29,7 @@ const access = await getProjectStageAccess(db, ctx.membership.organizationId, {
 	isSuperadmin: ctx.isSuperadmin,
 });
 ---
-<AppLayout projectShell={projectFound} title="Watches — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Watches — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	{projectFound ? (
 		<ProjectWatchesPage

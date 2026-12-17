@@ -32,7 +32,7 @@ const returnTo = sanitizeReturnTo(Astro.url.searchParams.get("returnTo"));
 const viewParam = Astro.url.searchParams.get("view");
 const initialView = viewParam === "upload" || viewParam === "samples" ? viewParam : null;
 ---
-<AppLayout projectShell={projectFound} title="Datasets — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Datasets — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	{projectFound ? (
 		<ProjectDatasetsPage

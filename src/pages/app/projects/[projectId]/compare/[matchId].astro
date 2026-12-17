@@ -38,7 +38,7 @@ if (!enabled || !canReadQuickCompare(permCtx)) return Astro.redirect(`/app/proje
 const canCreateBenchmark = canRunBenchmarks(permCtx) && await isBenchmarksEnabled(db, ctx.membership.organizationId);
 const attachmentLimits = await resolveAttachmentLimits(db, ctx.membership.organizationId);
 ---
-<AppLayout projectShell={projectFound} title="Comparison — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Comparison — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	{projectFound ? (
 		<QuickCompareResults

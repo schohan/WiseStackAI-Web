@@ -121,8 +121,7 @@
 	);
 </script>
 
-<div class={isProject ? "project-canvas app-page-padding min-h-[calc(100vh-3.5rem)]" : "min-w-0"}>
-<div class={isProject ? "mx-auto w-full max-w-6xl" : "min-w-0"}>
+<div class="min-w-0">
 	{#if !isHub}
 		{#if mobileBackLink}
 			<a class="link mb-3 inline-flex min-h-8 items-center gap-1.5 text-sm font-medium md:hidden" href={mobileBackLink.href}>
@@ -219,6 +218,5 @@
 
 	<div class="min-w-0">
 		{@render children()}
-	</div>
 	</div>
 </div>

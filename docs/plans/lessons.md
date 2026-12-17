@@ -1,5 +1,12 @@
 # Lessons Learned
 
+## 2026-12-17: Every app page uses the layout's page frame
+
+**Mistake:** project pages turned off `<main>`'s padding (`projectShell`) and drew their own grey, centred `max-w-6xl` canvas. Going from "New project" (standard frame) to the new project's page moved the title 80px and changed the background.
+
+**Rule:** `AppLayout`'s `<main>` (`app-page-padding`, full width, page background) is the only page frame. A page or shell component never adds its own outer padding, max-width centring or background. When a change touches page width or padding, measure the title's x/y on a few unrelated pages and on the page being changed: they must match.
+
+
 ## 2026-12-14: Label role-specific sidebar sections
 
 When reviewing shared navigation, check the sidebar with each available role. Give role-specific groups the same visible heading, accessible group name, and collapsed-rail divider as their sibling sections.

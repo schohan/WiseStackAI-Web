@@ -40,7 +40,7 @@ const prefill = fromId && /^[a-f0-9]{24}$/i.test(fromId) && prefillModels.length
 	? { fromId, inferenceIds: prefillModels.slice(0, 10) }
 	: undefined;
 ---
-<AppLayout projectShell={projectFound} title="Compare models — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Compare models — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	{projectFound ? (
 		<QuickCompareWizard

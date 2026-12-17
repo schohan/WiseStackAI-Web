@@ -31,7 +31,7 @@ const access = await getProjectStageAccess(db, ctx.membership.organizationId, {
 });
 const attachmentLimits = await resolveAttachmentLimits(db, ctx.membership.organizationId);
 ---
-<AppLayout projectShell={projectFound} title="Project — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Project — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	{projectFound ? (
 		<ProjectComparisonsPage
