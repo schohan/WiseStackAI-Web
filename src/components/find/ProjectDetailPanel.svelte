@@ -109,23 +109,6 @@
 	});
 </script>
 
-{#snippet sectionCard(href: string, title: string, body: string)}
-	<a
-		{href}
-		class="group flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 no-underline hover:border-brand-300 dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-brand-700"
-	>
-		<span class="min-w-0">
-			<span class="block text-sm font-semibold text-slate-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-300">
-				{title}
-			</span>
-			<span class="mt-1 block text-sm text-slate-600 dark:text-slate-300">{body}</span>
-		</span>
-		<svg class="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-			<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-		</svg>
-	</a>
-{/snippet}
-
 <div class="card overflow-hidden">
 	{#if loading}
 		<div class="space-y-3 p-5">
@@ -141,23 +124,47 @@
 		</div>
 	{:else if project}
 		<div class="p-5 sm:p-6">
-			<div class="min-w-0">
-				{#if updatedLabel}
-					<p class="text-xs text-slate-500 dark:text-slate-400">Updated {updatedLabel}</p>
-				{/if}
-				<h2 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
-					<a href={openHref} class="hover:text-brand-700 hover:underline dark:hover:text-brand-300">
-						{project.name}
-					</a>
-				</h2>
-				{#if project.description}
-					<p class="mt-2 text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
-						{project.description}
-					</p>
-				{:else}
-					<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-						Run a Quick Compare across models, or benchmark them on a labeled dataset.
-					</p>
+			<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+				<div class="min-w-0 flex-1 basis-56">
+					<h2 class="text-xl font-semibold text-slate-900 dark:text-white">
+						<a href={openHref} class="hover:text-brand-700 hover:underline dark:hover:text-brand-300">
+							{project.name}
+						</a>
+					</h2>
+					{#if project.description || updatedLabel}
+						<p class="mt-1 text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
+							{[project.description, updatedLabel && `Updated ${updatedLabel}`].filter(Boolean).join(" · ")}
+						</p>
+					{/if}
+				</div>
+
+				{#if !archived && (canStartMatch || canRunBenchmarks)}
+					<div class="flex flex-wrap gap-2" role="group" aria-label="Start work">
+						{#if canStartMatch}
+							<a
+								href={FIND_ROUTES.projectQuickCompareNew(projectId)}
+								class="btn {canRunBenchmarks ? 'btn--secondary' : 'btn--primary'} btn--sm whitespace-nowrap"
+								title="Compare responses to one prompt"
+							>
+								<svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+									<path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M7 4 4 7m3-3 3 3m7 13V4m0 16-3-3m3 3 3-3" />
+								</svg>
+								New Quick Compare
+							</a>
+						{/if}
+						{#if canRunBenchmarks}
+							<a
+								href={startBenchmarkHref(projectId)}
+								class="btn btn--primary btn--sm whitespace-nowrap"
+								title="Test models on a labeled dataset"
+							>
+								<svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+									<path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+								</svg>
+								New benchmark
+							</a>
+						{/if}
+					</div>
 				{/if}
 			</div>
 
@@ -169,15 +176,19 @@
 				</div>
 			{/if}
 
-			{#if !archived && (canStartMatch || canRunBenchmarks)}
-				<section class="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Start work">
-					{#if canStartMatch}
-						{@render sectionCard(FIND_ROUTES.projectQuickCompareNew(projectId), "New Quick Compare", "Compare responses to one prompt.")}
-					{/if}
-					{#if canRunBenchmarks}
-						{@render sectionCard(startBenchmarkHref(projectId), "New benchmark", "Test models on a labeled dataset.")}
-					{/if}
-				</section>
+			{#if !continueItem && recentItems.length === 0 && approvals.length === 0 && !archived && (canStartMatch || canRunBenchmarks)}
+				<div class="mt-6 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center dark:border-gray-700">
+					<p class="text-sm font-medium text-slate-900 dark:text-white">Start evaluating models for this project</p>
+					<p class="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-slate-400">
+						{#if canStartMatch && canRunBenchmarks}
+							Try a Quick Compare to get a feel for models, then benchmark your shortlist on a labeled dataset.
+						{:else if canStartMatch}
+							Run a Quick Compare to see how models answer the same prompt.
+						{:else}
+							Benchmark models on a labeled dataset to see which one fits.
+						{/if}
+					</p>
+				</div>
 			{/if}
 
 			{#if approvals.length > 0}
@@ -207,20 +218,18 @@
 
 			{#if recentItems.length > 0}
 				<section class="mt-6" aria-label="Recent activity">
-					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h3>
+					<div class="flex items-baseline justify-between gap-3">
+						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h3>
+						{#if showQuickCompare || showBenchmarks}
+							<a class="link text-sm" href={openHref}>View all</a>
+						{/if}
+					</div>
 					<ul class="mt-2 divide-y divide-(--card-border) overflow-hidden rounded-lg border border-(--card-border)">
 						{#each recentItems as item (item.id)}
 							<ProjectActivityRow {item} showScenario />
 						{/each}
 					</ul>
 				</section>
-			{/if}
-
-			{#if showQuickCompare || showBenchmarks}
-				<div class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-brand-700 dark:text-brand-300">
-					{#if showBenchmarks}<a class="hover:underline" href={FIND_ROUTES.projectBenchmarks(projectId)}>All benchmarks</a>{/if}
-					{#if showQuickCompare}<a class="hover:underline" href={FIND_ROUTES.projectQuickCompare(projectId)}>All Quick Compares</a>{/if}
-				</div>
 			{/if}
 
 		</div>

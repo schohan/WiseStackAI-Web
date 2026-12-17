@@ -1,3 +1,24 @@
+# Projects page: clearer start actions and lighter layout (2026-12-16)
+
+**Goal:** the New Quick Compare / New benchmark tiles look like list items (white on white, chevron) but act
+as buttons. Make start actions real buttons and cut the page's competing blocks. Visual only; no data changes.
+
+- [x] Detail panel: Quick Compare (secondary) and New benchmark (primary) buttons beside the project title; drop the tiles
+- [x] Detail panel: no filler description; "Updated" joins the description line; "View all" in the Recent header replaces the two footer links
+- [x] Activity rows: kind icon, whole row clickable, a separate action button only when it goes somewhere other than the row
+- [x] Hub header: subtitle no longer says "select a project" once one is selected; New project becomes secondary (one primary per view)
+- [x] Hub: project list open by default on desktop
+- [x] Project list: no "No benchmarks yet" (the list does not know about Quick Compares); hide the lone Active chip and the total line
+- [x] Tests pass; check desktop, narrow, and dark mode in the browser
+
+**Review (2026-12-16):** done, not committed. svelte-check shows no errors in the changed files; `src/lib/find`,
+`src/components/find`, and `src/test/docs` tests pass (217). Checked in the browser at 1440 px and 375 px in dark mode:
+header buttons wrap on phones, the whole row opens the Quick Compare, the list shows "Updated 3h ago" with no
+benchmark claim. Not done: project search in the list, short titles for Quick Compares (rows still show the
+prompt's first line), and the "next step" suggestion. Empty-project state and the benchmark row's separate action button
+were not seen live (this project has neither).
+
+
 # MongoDB as a single-node replica set everywhere (2026-12-16)
 
 Status: done 2026-12-16, in two commits (the switch, then step 7's signup regression tests).

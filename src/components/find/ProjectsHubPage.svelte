@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import FilterPanel from "../shared/FilterPanel.svelte";
 	import FindModelsShell from "./FindModelsShell.svelte";
 	import ProjectListPanel from "./ProjectListPanel.svelte";
@@ -23,6 +24,11 @@
 
 	let selectedId = $state<string | null>(initialProjectId);
 	let sidebarOpen = $state(!initialProjectId);
+
+	onMount(() => {
+		// Desktop has room for the list beside the project; small screens keep it as an overlay.
+		if (window.matchMedia("(min-width: 64rem)").matches) sidebarOpen = true;
+	});
 
 	function readProjectFromUrl(): string | null {
 		if (typeof window === "undefined") return null;

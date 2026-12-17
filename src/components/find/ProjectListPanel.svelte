@@ -3,6 +3,7 @@
 	import { listProjects } from "../../lib/find/project-api";
 	import { loadBenchmarksByProject } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import {
+		FIND_ROUTES,
 		formatBenchmarkCount,
 		type ProjectBenchmark,
 	} from "../../lib/find";
@@ -149,6 +150,7 @@
 
 	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 		<div class="flex flex-wrap items-center gap-2">
+		{#if projectStats.archived > 0 || filter === "archived"}
 		<div class="flex flex-wrap gap-2" role="tablist" aria-label="Project filters">
 			<button
 				type="button"
@@ -157,20 +159,19 @@
 			>
 				{filterLabel("active", "Active")}
 			</button>
-			{#if projectStats.archived > 0 || filter === "archived"}
-				<button
-					type="button"
-					class={filterButtonClass(filter === "archived")}
-					onclick={() => setFilter("archived")}
-				>
-					{filterLabel("archived", "Archived")}
-				</button>
-			{/if}
+			<button
+				type="button"
+				class={filterButtonClass(filter === "archived")}
+				onclick={() => setFilter("archived")}
+			>
+				{filterLabel("archived", "Archived")}
+			</button>
 		</div>
+		{/if}
 		<ProjectSortControl mode={sortMode} onchange={(mode) => (sortMode = mode)} />
 		</div>
 
-		{#if !loading && (projectStats.total > 0 || projectStats.archived > 0)}
+		{#if !embedded && !loading && (projectStats.total > 0 || projectStats.archived > 0)}
 			<p class="text-xs text-slate-500 dark:text-slate-400">
 				{projectStats.total + projectStats.archived} total
 				{#if projectStats.benchmarkCount > 0}
@@ -205,7 +206,9 @@
 					Create a project for one application scenario, then run Quick Compares and benchmarks inside it.
 				{/if}
 			</p>
-			{#if filter === "archived" && projectStats.total > 0}
+			{#if filter === "active"}
+				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm">Create project</a>
+			{:else if projectStats.total > 0}
 				<button type="button" class="btn btn--secondary text-sm" onclick={() => setFilter("active")}>
 					View active ({projectStats.total})
 				</button>

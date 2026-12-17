@@ -116,8 +116,8 @@
 				? (projectDescription?.trim() ||
 					"Run a Quick Compare across models, or benchmark them on a labeled dataset.")
 				: activeTeamName
-					? `${activeTeamName} · select a project to run Quick Compares and benchmarks.`
-					: "Select a project to run Quick Compares and benchmarks.",
+					? `${activeTeamName} · each project tests models for one scenario.`
+					: "Each project tests models for one scenario.",
 	);
 </script>
 
@@ -213,7 +213,7 @@
 		{#if isHub || isNew || headerActions}
 		<div class="flex items-center gap-2 shrink-0">
 			{#if isHub}
-				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm whitespace-nowrap">
+				<a href={FIND_ROUTES.new} class="btn btn--secondary text-sm whitespace-nowrap">
 					New project
 				</a>
 			{:else if isNew}

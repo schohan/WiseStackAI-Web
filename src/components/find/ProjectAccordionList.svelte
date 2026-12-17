@@ -110,6 +110,17 @@
 		return `${days}d ago`;
 	}
 
+	/**
+	 * "2 benchmarks · Drift · 3h ago". With no benchmarks only the time shows: the list does not load
+	 * Quick Compares, so "No benchmarks yet" would mislead on a project that has some.
+	 */
+	function listSummary(benchmarkCount: number, drift: boolean, updatedAt: string): string {
+		const parts = benchmarkCount > 0 ? [formatBenchmarkCount(benchmarkCount)] : [];
+		if (drift) parts.push("Drift");
+		parts.push(`Updated ${timeAgo(updatedAt)}`);
+		return parts.join(" · ");
+	}
+
 	$effect(() => {
 		if (!orgId) {
 			accessReady = true;
@@ -296,11 +307,7 @@
 									{#if project.description}
 										{project.description}
 									{:else}
-										{formatBenchmarkCount(evs.length)}
-										{#if drift}
-											<span class="text-slate-400"> · Drift</span>
-										{/if}
-										<span class="text-slate-400"> · {timeAgo(project.updatedAt)}</span>
+										{listSummary(evs.length, drift, project.updatedAt)}
 									{/if}
 								</button>
 							{:else if project.description}
@@ -310,11 +317,7 @@
 							{/if}
 							{#if project.description || !onPreview}
 								<p class="truncate text-xs text-slate-400 dark:text-slate-500">
-									{formatBenchmarkCount(evs.length)}
-									{#if drift}
-										· Drift
-									{/if}
-									· {timeAgo(project.updatedAt)}
+									{listSummary(evs.length, drift, project.updatedAt)}
 								</p>
 							{/if}
 						{/if}
