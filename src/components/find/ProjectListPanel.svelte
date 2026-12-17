@@ -7,7 +7,6 @@
 		formatBenchmarkCount,
 		type ProjectBenchmark,
 	} from "../../lib/find";
-	import ProjectListRows from "./ProjectListRows.svelte";
 	import ProjectCard from "./ProjectCard.svelte";
 	import { buildProjectCardView } from "../../lib/find/project-card";
 	import { fetchQuickCompareSummaries, type QuickCompareProjectSummary } from "../../lib/quick-compare-api";
@@ -27,20 +26,13 @@
 		orgId: string;
 		initialFilter?: ProjectListFilter;
 		activeTeamId: string;
-		/** Project whose page is open: highlighted, and listed even when archived. */
-		activeProjectId?: string | null;
-		/** `cards` is the Projects page grid; `rows` the compact list for sidebars. */
-		layout?: "rows" | "cards";
 	}
 
 	let {
 		orgId,
 		initialFilter = "active",
 		activeTeamId,
-		activeProjectId = null,
-		layout = "rows",
 	}: Props = $props();
-	const cards = $derived(layout === "cards");
 
 	let projects = $state<Project[]>([]);
 	let benchmarksByProject = $state<Record<string, ProjectBenchmark[]>>({});
@@ -54,7 +46,7 @@
 
 	const filteredProjects = $derived(
 		sortProjectsForList(
-			projects.filter((w) => w._id === activeProjectId || projectMatchesFilter(w, filter)),
+			projects.filter((w) => projectMatchesFilter(w, filter)),
 			sortMode,
 		),
 	);
@@ -77,9 +69,7 @@
 				loadBenchmarksByProject(orgId, activeTeamId),
 			]);
 			// Cards also count Quick Compares; wait for them so counts do not jump from 0.
-			quickComparesByProject = cards
-				? await fetchQuickCompareSummaries(orgId, ws.map((project) => project._id))
-				: {};
+			quickComparesByProject = await fetchQuickCompareSummaries(orgId, ws.map((project) => project._id));
 			projects = ws;
 			benchmarksByProject = evals;
 		} catch (err) {
@@ -128,7 +118,7 @@
 	}
 </script>
 
-<div class={cards ? "" : "card p-5"}>
+<div>
 	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 		<div class="flex flex-wrap items-center gap-2">
 		{#if projectStats.archived > 0 || filter === "archived"}
@@ -166,19 +156,11 @@
 		<p class="text-sm text-danger mb-3">{error}</p>
 		<button type="button" class="btn btn--secondary text-sm" onclick={load}>Retry</button>
 	{:else if loading}
-		{#if cards}
-			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-				{#each Array(3) as _, index (index)}
-					<div class="h-64 rounded-xl border border-slate-200 bg-slate-50 animate-pulse dark:border-gray-700 dark:bg-gray-900"></div>
-				{/each}
-			</div>
-		{:else}
-			<div class="space-y-2">
-				{#each Array(4) as _}
-					<div class="h-14 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
-				{/each}
-			</div>
-		{/if}
+		<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+			{#each Array(3) as _, index (index)}
+				<div class="h-64 rounded-xl border border-slate-200 bg-slate-50 animate-pulse dark:border-gray-700 dark:bg-gray-900"></div>
+			{/each}
+		</div>
 	{:else if filteredProjects.length === 0}
 		<div class="rounded-lg border border-dashed border-slate-200 dark:border-gray-700 p-8 text-center">
 			<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
@@ -203,7 +185,7 @@
 				</button>
 			{/if}
 		</div>
-	{:else if cards}
+	{:else}
 		<ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Projects">
 			{#each filteredProjects as project (project._id)}
 				<li class="flex *:flex-1">
@@ -214,11 +196,5 @@
 				</li>
 			{/each}
 		</ul>
-	{:else}
-		<ProjectListRows
-			projects={filteredProjects}
-			{activeProjectId}
-			{benchmarksByProject}
-		/>
 	{/if}
 </div>
