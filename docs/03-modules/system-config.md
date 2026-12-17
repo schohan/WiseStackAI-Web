@@ -75,7 +75,8 @@ Per-tenant flag overrides are set through `PUT /api/admin/organizations/[orgId]/
 
 ## Not built
 
-- Use of the `PLATFORM_DEFAULTS` rows: they are seeded, and `apiRateLimitPerMinute` and
-  `maintenanceWindowCron` can be overridden per org in the admin operational view, but nothing
-  reads any of the five at runtime.
+- Use of most `PLATFORM_DEFAULTS` rows: they are seeded, and `maintenanceWindowCron` can be
+  overridden per org in the admin operational view, but nothing reads it at runtime. Only
+  `apiRateLimitPerMinute` is enforced (API-key requests; see
+  [runbook 20](../runbooks/20-api-keys-and-rate-limit.md)).
 - `GET /api/admin/config/[key]` without a scope returns one arbitrary row when the key has several.

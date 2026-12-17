@@ -1,3 +1,23 @@
+# API rate limit (2026-12-17)
+
+`apiRateLimitPerMinute` (per org: superadmin override, else plan, else platform default 60) is shown and editable in Admin → Tenants, but nothing enforces it. The old per-process limiter was deleted because it couldn't work across web replicas.
+
+**Plan:**
+- [x] **What counts:** requests authenticated with an organization's API keys (bearer `wsk_…`), all keys of an org together, including `/api/mcp` and `/api/a2a`. Browser sessions (cookies) are not counted: one page makes many calls, and the setting is about programmatic access. Sign-in attempts already have their own limit (better-auth, `rateLimits`).
+- [x] **Counter shared by every web replica:** collection `apiRateLimits`, one document per org per minute (`_id: "<orgId>:<minute>"`), `$inc` with upsert, removed by a TTL index on `expiresAt` (migration 047). Fixed one-minute windows: simple, atomic, and a burst can at most reach twice the limit across a window edge.
+- [x] **Once per request:** `requireAuth` runs up to three times per request (suspension guard, benchmarks guard, route). The decision is stored in the request context, so a request counts once.
+- [x] **Over the limit:** `429` `{error, code: "RATE_LIMITED"}` with `Retry-After` (seconds to the next minute). Every API-key response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (set by `src/middleware.ts`).
+- [x] **The limit itself** is read through `SystemConfigService.getConfigForOrg` and cached per process for 30 s, so a change in Admin applies within 30 s. If the counter can't be reached, the request goes through and the error is logged (fail open), so a database hiccup doesn't block every integration.
+- [x] **Tests:** the counter (limit, reset next minute, separate orgs, concurrent requests), once per request, the 429 and headers through `requireAuth`, cookie sessions untouched.
+- [x] **Docs:** new runbook 20 (API keys and the API rate limit), the API key and system config module docs, external agent access, the review here.
+
+**Review (2026-12-17):**
+- **Decision (user):** only API-key requests count, all keys of an org together. People using the web app are not limited.
+- **Built:** `src/lib/modules/api-key/api-rate-limit.ts`. `requireAuth` counts each API-key request once (the decision is kept in the request context, because a request authenticates up to three times). The count is one `$inc` per org per minute in `apiRateLimits`, which every web replica shares; migration 047 adds the TTL index. Over the limit the answer is `429 RATE_LIMITED` with `Retry-After`. Every API-key response carries `X-RateLimit-Limit/Remaining/Reset`, added in `src/middleware.ts`. The limit is read through `getConfigForOrg` and cached for 30 s. If the counter fails, requests go through and an error is logged.
+- **Checks:** 8 new tests (window and reset, separate orgs, 25 requests at once, TTL index, limit and cache, once per request with 429 and headers, browser sessions not counted, fail open). Full suite: 236 files, 1,674 tests pass. tsc is clean; svelte-check holds at 58.
+- **Live (dev, Org 1, default 60/min):** migration 047 applied. With a temporary key, requests 1–60 answered 200 with `X-RateLimit-Remaining` counting down 59…0, and requests 61–62 answered 429 with `Retry-After: 55`. A browser-session call got 200 and no rate-limit headers. The temporary key was deleted; its count expires by itself.
+- **Known limits:** fixed windows allow up to twice the limit across the turn of a minute. A limit change takes up to 30 s per web process.
+
 # Projects, simple first: Compare Models → Watch → Benchmark (plan, 2026-12-17)
 
 **Goal:** a new user can do the simple thing first (compare models on one prompt) and grow into the

@@ -49,6 +49,7 @@ import { migration043BenchmarkRunJobs } from "./043-benchmark-run-jobs.js";
 import { migration044AuthRateLimits } from "./044-auth-rate-limits.js";
 import { migration045QuickCompareAttachmentsAndChoice } from "./045-quick-compare-attachments-and-choice.js";
 import { migration046DriftPromptWatches } from "./046-drift-prompt-watches.js";
+import { migration047ApiRateLimits } from "./047-api-rate-limits.js";
 
 export const ALL_MIGRATIONS: Migration[] = [
   migration001InitSchema,
@@ -97,4 +98,5 @@ export const ALL_MIGRATIONS: Migration[] = [
   migration044AuthRateLimits,
   migration045QuickCompareAttachmentsAndChoice,
   migration046DriftPromptWatches,
+  migration047ApiRateLimits,
 ];

@@ -52,6 +52,7 @@ Which product operations a key can call is listed in `lib/agent-access/catalog.t
 | `lib/modules/api-key/api-key.repository.ts` | `ApiKeyRepository` (org-scoped), `ApiKeyAuthRepository` (lookup by hash) |
 | `lib/modules/api-key/api-key.schema.ts` | Document type, `API_KEY_PREFIX`, errors |
 | `lib/middleware/auth.ts` | Bearer token auth |
+| `lib/modules/api-key/api-rate-limit.ts` | Per-org request count per minute, 429 and `X-RateLimit-*` headers |
 | `lib/middleware/api-key-access.ts` | Org binding, flag and key-permission checks, `apikey.use` audit |
 | `lib/middleware/rbac.ts` | `requirePermission`, `requireMachineAccess` |
 
@@ -59,4 +60,4 @@ Which product operations a key can call is listed in `lib/agent-access/catalog.t
 
 - System-scoped (superadmin) keys and `/api/admin/api-keys`.
 - A revoke reason.
-- Per-key rate limiting. The per-org `apiRateLimitPerMinute` setting is stored but nothing enforces it.
+- Per-key rate limits. The limit is per org (`apiRateLimitPerMinute`, all keys together; `lib/modules/api-key/api-rate-limit.ts`, see [runbook 20](../runbooks/20-api-keys-and-rate-limit.md)).

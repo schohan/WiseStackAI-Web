@@ -1,3 +1,4 @@
+import { enforceApiRateLimit } from "../modules/api-key/api-rate-limit";
 import { createHash } from "node:crypto";
 import { getAuth } from "../auth";
 import { getMongoDb } from "../db-config";
@@ -70,6 +71,8 @@ async function authenticateWithApiKey(
   if (keyDoc.status !== "active") return null;
   if (keyDoc.expiresAt && keyDoc.expiresAt <= new Date()) return null;
   if (await isOrgSuspended(db, keyDoc.organizationId)) return orgSuspendedResponse();
+  const limited = await enforceApiRateLimit(db, keyDoc.organizationId);
+  if (limited) return limited;
 
   await repo.updateLastUsed(keyDoc._id);
 

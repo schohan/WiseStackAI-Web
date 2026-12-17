@@ -2,7 +2,8 @@ import { defineMiddleware } from 'astro:middleware';
 import { ObjectId } from 'mongodb';
 import { startTelemetry } from './lib/shared/telemetry';
 import { randomUUID } from 'node:crypto';
-import { requestIdFromHeader, withRequestContext } from './lib/request-context';
+import { getApiRateLimitState, requestIdFromHeader, withRequestContext } from './lib/request-context';
+import { rateLimitHeaders, type ApiRateLimitState } from './lib/modules/api-key/api-rate-limit';
 import { AGENT_CARD_LINK } from './lib/agent-access/capability-document';
 import {
   ensureMongoConnected,
@@ -30,7 +31,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const requestId =
     requestIdFromHeader(context.request.headers.get('x-request-id')) ?? randomUUID();
 
+  // Set when an API-key request was counted, so the response can carry the X-RateLimit headers.
+  let rateLimit: ApiRateLimitState | null | undefined;
   const response = await withRequestContext(async () => {
+    try {
+      return await handle();
+    } finally {
+      rateLimit = getApiRateLimitState();
+    }
+  }, requestId);
+
+  async function handle(): Promise<Response> {
     // Health probes answer for themselves; readiness reports the database itself.
     if (PUBLIC_HEALTH_PATHS.has(context.url.pathname)) return next();
     if (context.url.pathname.startsWith('/api/')) {
@@ -60,8 +71,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (benchmarksGuard) return benchmarksGuard;
 
     return next();
-  }, requestId);
+  }
   const headers = new Headers(response.headers);
+  if (rateLimit && !response.headers.has('X-RateLimit-Limit')) {
+    for (const [name, value] of Object.entries(rateLimitHeaders(rateLimit))) headers.set(name, value);
+  }
   const existing = headers.get('Link');
   headers.set('Link', existing ? `${existing}, ${AGENT_CARD_LINK}` : AGENT_CARD_LINK);
   headers.set('x-request-id', requestId);

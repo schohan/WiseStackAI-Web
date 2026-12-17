@@ -1,10 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { ApiKeyAuthSession } from './middleware/auth';
+import type { ApiRateLimitState } from './modules/api-key/api-rate-limit';
 
 export const asyncLocalStorage = new AsyncLocalStorage<{
   requestId: string;
   apiKeySession?: ApiKeyAuthSession;
+  /** This request's API rate limit count: undefined until counted, null when the check failed open. */
+  apiRateLimit?: ApiRateLimitState | null;
 }>();
 
 /** Attach the bearer-key session for this request so permission checks can see it. */
@@ -15,6 +18,16 @@ export function bindApiKeySession(session: ApiKeyAuthSession | undefined): void 
 
 export function getBoundApiKeySession(): ApiKeyAuthSession | undefined {
   return asyncLocalStorage.getStore()?.apiKeySession;
+}
+
+/** The API rate limit decision already made for this request, so it is counted once. */
+export function getApiRateLimitState(): ApiRateLimitState | null | undefined {
+  return asyncLocalStorage.getStore()?.apiRateLimit;
+}
+
+export function setApiRateLimitState(state: ApiRateLimitState | null): void {
+  const store = asyncLocalStorage.getStore();
+  if (store) store.apiRateLimit = state;
 }
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;

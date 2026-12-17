@@ -3,7 +3,7 @@
 How to run WiseStackAI and how each of its workflows works, one page each. There are two kinds:
 
 - **Run the platform** (14–19, plus 00): tasks for superadmins and the engineers who operate an environment, step by step.
-- **Workflows** (01–13): one product workflow each, for engineers who debug it: what and when, code path, data, settings, test it, debug it, failure modes and undo. Some also hold the superadmin steps for that workflow, such as deleting a tenant (12) or invoicing a customer (09).
+- **Workflows** (01–13, 20): one product workflow each, for engineers who debug it: what and when, code path, data, settings, test it, debug it, failure modes and undo. Some also hold the superadmin steps for that workflow, such as deleting a tenant (12) or invoicing a customer (09).
 
 Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than repeat them.
 
@@ -45,6 +45,7 @@ Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than 
 | [11](11-user-offboarding.md) | Deactivate, remove or delete a user | Org admin or user | `/app/members` |
 | [12](12-org-suspension-and-deletion.md) | Suspend an org; delete its data | Superadmin | `/app/admin/tenants` |
 | [13](13-drift-watch.md) | Drift watch | Member, scheduler | Benchmark → Drift watch |
+| [20](20-api-keys-and-rate-limit.md) | API keys and the API rate limit | Org admin, API clients | `/app/settings/integrations`, `Authorization: Bearer wsk_…` |
 
 ## Commands in these pages
 

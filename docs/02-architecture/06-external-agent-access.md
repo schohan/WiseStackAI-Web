@@ -61,7 +61,7 @@ Machine clients send `Authorization: Bearer wsk_<32 hex>`. Keys are created with
 
 For every call made with a key:
 
-1. `requireAuth` (`lib/middleware/auth.ts`) accepts an active, unexpired key; a suspended org's key is refused.
+1. `requireAuth` (`lib/middleware/auth.ts`) accepts an active, unexpired key; a suspended org's key is refused. It counts the request against the org's `apiRateLimitPerMinute` (all its keys together) and answers `429 RATE_LIMITED` over it; see [API keys and the API rate limit](../runbooks/20-api-keys-and-rate-limit.md).
 2. `assertApiKeyGrant` (`lib/middleware/api-key-access.ts`) checks that the key's org is the org in the URL (`ORG_MISMATCH`), that `enableApiAccess` is on for that org as the system-config module resolves it (`API_ACCESS_DISABLED`), and that the key itself carries the permission (`KEY_PERMISSION_DENIED`).
 3. `requirePermission` (`lib/middleware/rbac.ts`) also checks the key creator's current role, so a key cannot do more than its creator.
 4. The call writes an `apikey.use` audit row with the key id and permission. The secret is never logged.
