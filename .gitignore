@@ -44,3 +44,6 @@ deploy/.local/
 
 # Old Python execution service (removed 2026-12-11); local leftovers only.
 apps/execution-plane/
+
+# Test coverage reports (pnpm test:coverage)
+coverage/
