@@ -1,3 +1,21 @@
+# Comparison page: structure by purpose (2026-12-17)
+
+`/app/projects/:id/compare/:matchId` mixed five jobs (context, review, results, decision, history) in identical white cards, ~1,430px tall, with the ranking collapsed and ~8 actions always visible. `QuickCompareResults.svelte` is 1,776 lines.
+
+**Plan:**
+- [x] **Page logic module** `src/lib/quick-compare-page.ts` with tests: which tabs exist, default tab (Results once all pairs are rated or a model is chosen; `#review|#results|#history` wins), leaderboard rows (ranked then not yet compared, preference rate), status badge, vote shortcut keys.
+- [x] **Split the component:** `ComparisonHeader`, `ComparisonPromptPanel`, `ComparisonReview` (panes, gallery, vote bar), `ComparisonLeaderboard`, `ComparisonDecisionPanel`, `ComparisonRunHistory`. `QuickCompareResults` keeps data loading, API calls and the edit-and-rerun flow.
+- [x] **Header:** status and "Mock run" badges, one meta line (scenario · models · run · time), "Leading" chip opening Results, "Chosen" chip jumping to the decision panel. Edit and rerun + ⋯ (Archive, Delete) unchanged.
+- [x] **Tabs** Review / Results / History (History only with earlier runs), WAI-ARIA tabs with arrow keys, saved in the URL hash.
+- [x] **Surfaces by purpose:** prompt on a slate-50 context panel above the tabs; review area white; decision panel tinted with a brand left edge, sticky on the right at ≥1280px, stacked below the tabs otherwise; chosen model in emerald.
+- [x] **Controls:** Side by side | All responses segmented toggle; sync scroll and blind review as inline checkboxes; leaderboard with preference bars, Leading/Chosen badges, Compare and Choose per row; watches as switches (also on the Watches tab, same component); approval as a status badge; vote bar pinned at every width with a progress bar and A/B/T/P shortcuts (N for next pair); prompt preview expands in place.
+- [x] **Checks:** unit tests, svelte-check/astro check unchanged; browser: completed, blind review, voting with keys, tabs + hash, choice dialog from a leaderboard row, watches on/off, a running comparison, phone width, dark mode.
+
+**Review (2026-12-17):**
+- **Built:** `QuickCompareResults.svelte` went from 1,776 to about 1,250 lines; it keeps loading, API calls, the two dialogs and edit-and-rerun. New: `ComparisonHeader`, `ComparisonPromptPanel`, `ComparisonReview`, `ComparisonLeaderboard`, `ComparisonDecisionPanel` (now owns the benchmark-draft and approval lookups), `ComparisonRunHistory`, and `src/lib/quick-compare-page.ts` (14 tests). `ChoiceWatchPanel` uses switches, so the Watches tab changed the same way.
+- **Checks:** vitest 237 files / 1,689 tests pass; svelte-check still reports the same 58 errors and 45 warnings, and astro check reports 0 errors. Browser at 1440px: opens on Results when a choice exists, `#review` opens Review, A voted and N moved to the next pair, Choose on a row opens the dialog on that model (Run 1, current), New models switch on ("Watching") and back off, blind review hides Results, Decision and the header chips, prompt expands in place, all-responses grid. Phone: tabs, 2×2 pinned vote bar, ranking table scrolls inside its card. Dark mode checked. Running/queued state not exercised live (it reuses the old status grid unchanged).
+- **Test data:** two keyboard test votes ("A is better", GPT-5.6 Luna Pro) were added to the local "tezt chat" comparison.
+
 # Project page: one sidebar, icon rail, breadcrumb switcher (2026-12-17)
 
 Review of `/app/projects/:id` found two sidebars: the app nav and a 300px project list that only picks a project, which the breadcrumb and the Projects page already do.

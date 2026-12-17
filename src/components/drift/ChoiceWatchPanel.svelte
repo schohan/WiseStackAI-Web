@@ -137,6 +137,20 @@
 	);
 </script>
 
+{#snippet toggle(on: boolean, labelledBy: string, onToggle: () => void)}
+	<button
+		type="button"
+		role="switch"
+		aria-checked={on}
+		aria-labelledby={labelledBy}
+		disabled={busy}
+		onclick={onToggle}
+		class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 {on ? 'bg-brand-600 dark:bg-brand-500' : 'bg-slate-300 dark:bg-gray-600'}"
+	>
+		<span class="inline-block size-5 rounded-full bg-white shadow transition-transform {on ? 'translate-x-5.5' : 'translate-x-0.5'}"></span>
+	</button>
+{/snippet}
+
 {#if loading}
 	<p class="text-sm text-slate-500 dark:text-slate-400">Loading drift watch…</p>
 {:else if unavailable?.code !== "FORBIDDEN"}
@@ -165,22 +179,24 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400">Choose a model first. Then you can watch its answer, and watch for new models.</p>
 		{:else}
 			<div class="space-y-3">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold">Answer changes</h3>
-					<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {watch?.enabled ? statusClass : chipNeutral}" role="status">{watch ? lastCheckLabel(watch) : "Off"}</span>
+				<div class="flex items-start justify-between gap-3">
+					<div class="min-w-0">
+						<h3 id="{headingId}-answer" class="text-sm font-semibold">Answer changes</h3>
+						<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{creditsLabel} per check · on your drift schedule</p>
+					</div>
+					{#if access?.canConfigure}
+						{@render toggle(Boolean(watch?.enabled), `${headingId}-answer`, () =>
+							act(() => setComparisonWatch(orgId, quickCompareId, { enabled: !watch?.enabled }), watch?.enabled ? "Could not turn off the answer check" : "Could not turn on the answer check"))}
+					{:else}
+						<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {chipNeutral}">{watch?.enabled ? "On" : "Off"}</span>
+					{/if}
 				</div>
 				{#if !watch?.enabled}
 					<p class="text-sm text-slate-600 dark:text-slate-400">
-						Re-ask the chosen model this prompt on your organization's drift schedule, and get an alert when its answer
-						changes. Each check costs {creditsLabel}.
+						Re-ask the chosen model this prompt and get an alert when its answer changes.
 					</p>
-					{#if access?.canConfigure}
-						<button type="button" class="btn btn--secondary btn--sm" disabled={busy}
-							onclick={() => act(() => setComparisonWatch(orgId, quickCompareId, { enabled: true }), "Could not turn on the answer check")}>
-							{watch?.lastCheck ? "Turn answer check back on" : "Watch the answer"}
-						</button>
-					{/if}
 				{:else}
+					<span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium {statusClass}" role="status">{lastCheckLabel(watch)}</span>
 					<dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
 						<dt class="text-slate-500 dark:text-slate-400">Baseline</dt>
 						<dd>{watch.baseline.source === "check" ? "Accepted from a check" : "The chosen answer"}, {formatTime(watch.baseline.capturedAt)}</dd>
@@ -229,10 +245,6 @@
 										<input id="{headingId}-threshold" class="form-input mt-1 w-24" type="number" min="0.5" max="0.99" step="0.01" bind:value={thresholdDraft} aria-invalid={Boolean(thresholdProblem)} />
 									</div>
 									<button type="submit" class="btn btn--sm" disabled={busy || !thresholdChanged}>Save</button>
-									<button type="button" class="btn btn--ghost btn--sm" disabled={busy}
-										onclick={() => act(() => setComparisonWatch(orgId, quickCompareId, { enabled: false }), "Could not turn off the answer check")}>
-										Turn off answer check
-									</button>
 								</form>
 								{#if thresholdProblem}<p class="mt-1 text-xs text-danger">{thresholdProblem}</p>{/if}
 								<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">1.00 means the same answer. Lower values allow more rewording before an alert.</p>
@@ -243,22 +255,25 @@
 			</div>
 
 			<div class="space-y-3 border-t border-slate-200 pt-3 dark:border-gray-700">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold">New models</h3>
-					<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {found.length > 0 && newModelsOn ? chipNews : chipNeutral}" role="status">{newModelsLabel(watch)}</span>
+				<div class="flex items-start justify-between gap-3">
+					<div class="min-w-0">
+						<h3 id="{headingId}-models" class="text-sm font-semibold">New models</h3>
+						<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-400">Free · nothing runs until you compare</p>
+					</div>
+					{#if access?.canConfigure}
+						{@render toggle(newModelsOn, `${headingId}-models`, () =>
+							act(() => setNewModelWatch(orgId, quickCompareId, !newModelsOn), newModelsOn ? "Could not turn off the new model watch" : "Could not turn on the new model watch"))}
+					{:else}
+						<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {chipNeutral}">{newModelsOn ? "On" : "Off"}</span>
+					{/if}
 				</div>
 				{#if !newModelsOn}
 					<p class="text-sm text-slate-600 dark:text-slate-400">
-						Get an alert when a model joins the registry that can do this comparison's task and costs no more than
-						{watch?.model.displayName ?? "the chosen model"}. Free: nothing runs until you compare it.
+						Get an alert when a model joins the registry that can do this task and costs no more than
+						{watch?.model.displayName ?? "the chosen model"}.
 					</p>
-					{#if access?.canConfigure}
-						<button type="button" class="btn btn--secondary btn--sm" disabled={busy}
-							onclick={() => act(() => setNewModelWatch(orgId, quickCompareId, true), "Could not turn on the new model watch")}>
-							Watch for new models
-						</button>
-					{/if}
 				{:else}
+					<span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium {found.length > 0 ? chipNews : chipNeutral}" role="status">{newModelsLabel(watch)}</span>
 					<p class="text-sm text-slate-600 dark:text-slate-400">
 						Watching since {formatTime(watch?.newModels?.since)}{watch?.newModels?.lastScanAt ? ` · last scanned ${formatTime(watch.newModels.lastScanAt)}` : " · not scanned yet"}.
 						Scans run on your organization's drift schedule.
@@ -296,12 +311,6 @@
 							{showAllFound ? "Show fewer" : `Show all ${found.length}`}
 						</button>
 					{/if}
-				{/if}
-				{#if newModelsOn && access?.canConfigure}
-					<button type="button" class="btn btn--ghost btn--sm" disabled={busy}
-						onclick={() => act(() => setNewModelWatch(orgId, quickCompareId, false), "Could not turn off the new model watch")}>
-						Stop watching for new models
-					</button>
 				{/if}
 			</div>
 			{#if access && !access.canConfigure && !watch?.enabled && !newModelsOn}

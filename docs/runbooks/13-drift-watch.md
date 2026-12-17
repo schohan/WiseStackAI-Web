@@ -41,7 +41,7 @@ A running scheduler, which runs maintenance (without it, no scans run; see 10). 
 ## Test it
 
 - Unit: `npx vitest run src/test/modules/drift src/lib/features/drift src/lib/word-diff.test.ts`.
-- Manual, model choice (mock inference): choose a model on a comparison, select **Watch the answer**, then **Check now**: expect "No change". To see a change, queue a check with `mockScenario: "changed-output"` (POST `watch/check`, mock mode only): expect "Answer changed", a word diff, an alert and an in-app notification; **Accept as new baseline** resolves it.
+- Manual, model choice (mock inference): choose a model on a comparison, turn on the **Answer changes** switch in the Decision panel, then **Check now**: expect "No change". To see a change, queue a check with `mockScenario: "changed-output"` (POST `watch/check`, mock mode only): expect "Answer changed", a word diff, an alert and an in-app notification; **Accept as new baseline** resolves it.
 - Manual: turn on drift watch for a completed benchmark, set `lastScheduledScanAt` back two days in `driftConfigs`, then call maintenance (see 10). Expect a new `lastScheduledScanAt`, and an alert if the model's registry entry changed (for example, edit its pricing first). A functional re-check also queues a benchmark run in `jobQueue`.
 
 ## Debug it
