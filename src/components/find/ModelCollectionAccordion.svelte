@@ -155,7 +155,7 @@
 	<div class="space-y-2">
 		{#if !hideHeading}
 			<div class="flex items-center justify-between gap-2">
-				<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				<p class="eyebrow">
 					Saved collections
 				</p>
 				<a href={REGISTRY_ROUTES.collections()} class="text-xs text-primary hover:underline">

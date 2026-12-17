@@ -193,7 +193,7 @@
 	{#if view?.kind === "qa"}
 		{@const qa = view.review}
 		<section aria-labelledby="qa-question">
-			<h3 id="qa-question" class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Question</h3>
+			<h3 id="qa-question" class="eyebrow">Question</h3>
 			<p class="mt-1.5 text-sm text-slate-900 dark:text-white">{qa.question}</p>
 			<p class="mt-2 flex flex-wrap gap-2 text-xs">
 				{#if qa.questionType && qa.questionType !== "unanswerable"}
@@ -214,18 +214,18 @@
 		</section>
 		{#if qa.reference}
 			<section>
-				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Reference answer</h3>
+				<h3 class="eyebrow">Reference answer</h3>
 				<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{qa.reference}</p>
 			</section>
 		{/if}
 		{#if qa.loggedAnswer}
 			<section>
-				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Answer in production</h3>
+				<h3 class="eyebrow">Answer in production</h3>
 				<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{qa.loggedAnswer}</p>
 			</section>
 		{/if}
 		<section>
-			<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<h3 class="eyebrow">
 				Chunks the model sees ({qa.chunks.length})
 			</h3>
 			{#if qa.chunks.some((chunk) => chunk.answer)}
@@ -249,17 +249,17 @@
 		{@const imageQa = view.review}
 		<div class="grid gap-4 md:grid-cols-2">
 			<section>
-				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Image</h3>
+				<h3 class="eyebrow">Image</h3>
 				{@render caseFiles(imageQa.files)}
 			</section>
 			<div class="space-y-4">
 				<section>
-					<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Question</h3>
+					<h3 class="eyebrow">Question</h3>
 					<p class="mt-1.5 text-sm text-slate-900 dark:text-white">{imageQa.question}</p>
 				</section>
 				{#if imageQa.reference}
 					<section>
-						<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Reference answer</h3>
+						<h3 class="eyebrow">Reference answer</h3>
 						<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{imageQa.reference}</p>
 					</section>
 				{/if}
@@ -269,7 +269,7 @@
 		{@const extraction = view.review}
 		<div class="grid gap-4 md:grid-cols-2">
 			<section>
-				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Document</h3>
+				<h3 class="eyebrow">Document</h3>
 				{@render caseFiles(extraction.files)}
 				{#if extraction.files.length > 0 && extraction.document}
 					<p class="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">Prompt or OCR text</p>
@@ -278,7 +278,7 @@
 					class="mt-1.5 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 p-3 font-mono text-xs leading-relaxed text-slate-800 dark:border-gray-700 dark:text-slate-100">{extraction.document}</pre>
 			</section>
 			<section>
-				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Expected fields</h3>
+				<h3 class="eyebrow">Expected fields</h3>
 				{#if record?.reviewed === false}
 					<p class="mt-1 text-xs text-amber-800 dark:text-amber-200">Pre-filled by a model and not reviewed yet. Check them with Label cases.</p>
 				{/if}
@@ -299,7 +299,7 @@
 
 	{#each sections as section (section.key)}
 		<section>
-			<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<h3 class="eyebrow">
 				{section.label}
 			</h3>
 			<pre

@@ -143,23 +143,24 @@
 <section class="card">
 	<div class="card-header flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Credit spend</h2>
+			<h2 class="section-title">Credit spend</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 				Credits leaving the wallet, grouped by member, team, project, run, and model.
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
+			<div class="segmented segmented--sm" role="group" aria-label="Period">
 			{#each RANGES as days (days)}
 				<button
 					type="button"
-					class="rounded-md px-2.5 py-1 text-xs font-medium {rangeDays === days
-						? 'bg-brand-600 text-white'
-						: 'border border-slate-300 dark:border-gray-600 text-slate-700 dark:text-slate-200'}"
+					class="segmented-item"
+					aria-pressed={rangeDays === days}
 					onclick={() => (rangeDays = days)}
 				>
 					{days}d
 				</button>
 			{/each}
+			</div>
 			<label class="text-xs text-slate-500 dark:text-slate-400" for={`spend-reason-${orgId}`}>
 				Activity
 			</label>

@@ -164,7 +164,7 @@
 
 <div class="space-y-6">
 	<div>
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+		<h1 class="page-title">
 			Welcome back, {userName}
 		</h1>
 		{#if activeTeamName}
@@ -175,7 +175,7 @@
 	</div>
 
 	{#if accountDeleted}
-		<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-6">
+		<div class="notice notice--warning p-6">
 			<h2 class="text-lg font-semibold text-amber-900 dark:text-amber-100">Account deleted</h2>
 			<p class="mt-2 text-sm text-slate-700 dark:text-slate-300">
 				Your account has been deleted. You can restore it now to continue using the app with the same account, or sign up again later with a new account.

@@ -37,7 +37,7 @@
 
 <div class="max-w-lg mx-auto">
 	<div class="card p-6 text-center">
-		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Choose a team</h1>
+		<h1 class="page-title mb-2">Choose a team</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
 			{#if orgName}
 				Projects, datasets, benchmarks, and decisions are scoped to a team within <strong>{orgName}</strong>.

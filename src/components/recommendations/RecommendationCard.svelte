@@ -112,7 +112,7 @@
 
 		<!-- Projected cost -->
 		<div class="rounded-lg {tierConfig.bg} px-4 py-3">
-			<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+			<p class="eyebrow">
 				Projected Monthly Cost
 			</p>
 			<p class="text-2xl font-bold {tierConfig.color} mt-1">
@@ -134,7 +134,7 @@
 		<!-- Benchmark scores -->
 		{#if leaderboardScoreEntries.length > 0}
 			<div>
-				<h4 class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
+				<h4 class="eyebrow mb-2">
 					Performance Scores
 				</h4>
 				<div class="space-y-2">
@@ -160,7 +160,7 @@
 
 		<!-- Compliance -->
 		<div>
-			<h4 class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
+			<h4 class="eyebrow mb-2">
 				Compliance
 			</h4>
 			<div class="flex flex-wrap gap-1.5">
@@ -174,7 +174,7 @@
 
 		<!-- Latency -->
 		<div>
-			<h4 class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
+			<h4 class="eyebrow mb-2">
 				Latency Estimates
 			</h4>
 			<div class="grid grid-cols-3 gap-2 text-center">
@@ -201,7 +201,7 @@
 
 		<!-- Rationale -->
 		<div class="rounded-lg border border-slate-200 dark:border-gray-700 px-4 py-3">
-			<h4 class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">
+			<h4 class="eyebrow mb-1">
 				Why this model?
 			</h4>
 			<p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">

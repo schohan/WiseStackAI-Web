@@ -501,13 +501,13 @@
 			<button type="button" class="btn btn--secondary mt-3 text-sm" onclick={load}>Retry</button>
 		</div>
 	{:else if definition && definition.kind === "decision"}
-		<h1 class="mb-5 wrap-anywhere text-2xl font-semibold">{definition.name}</h1>
+		<h1 class="page-title mb-5 wrap-anywhere">{definition.name}</h1>
 		<DecisionWithoutBenchmarkView {orgId} {projectId} decision={definition} onchanged={() => void load()} />
 	{:else if definition}
 		{@const description = benchmarkDescription(definition.description)}
 		<header class="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
 			<div class="min-w-0 flex-1 basis-60">
-				<h1 class="wrap-anywhere text-2xl font-semibold">
+				<h1 class="page-title wrap-anywhere">
 					{definition.name}
 					{#if isDraft}<span class="badge badge--warning ml-1 align-middle text-xs">Draft</span>{/if}
 				</h1>
@@ -570,7 +570,7 @@
 		{/if}
 
 		{#if liveRunViews.length > 0}
-			<section class="mb-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/20 sm:p-5" aria-labelledby="benchmark-progress-title">
+			<section class="mb-6 rounded-xl border border-sky-200 bg-sky-50/50 p-4 dark:border-sky-900/50 dark:bg-sky-950/20 sm:p-5" aria-labelledby="benchmark-progress-title">
 				<h2 id="benchmark-progress-title" class="mb-3 text-base font-semibold">
 					{liveRunViews.length === 1 ? "Current run" : "Current runs"}
 				</h2>
@@ -616,7 +616,7 @@
 								</p>
 							{/if}
 							{#if run.errorMessage}
-								<div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+								<div class="notice notice--warning mt-3 flex flex-wrap items-center justify-between gap-2 p-2.5 text-sm">
 									<p role="status" class="min-w-0 break-words">{run.errorMessage}</p>
 									<button type="button" class="btn btn--secondary btn--sm" disabled={actionLoading} onclick={load}>Refresh progress</button>
 								</div>

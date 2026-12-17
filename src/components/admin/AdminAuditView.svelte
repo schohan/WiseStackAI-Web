@@ -363,7 +363,7 @@
 			<div class="flex-1 space-y-6 overflow-y-auto px-5 py-4">
 				<section>
 					<div class="flex items-center justify-between gap-2">
-						<h3 class="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+						<h3 class="eyebrow">
 							Summary
 						</h3>
 						<button
@@ -391,7 +391,7 @@
 				</section>
 
 				<section>
-					<h3 class="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">Details</h3>
+					<h3 class="eyebrow">Details</h3>
 					<dl class="mt-2 space-y-2 text-sm">
 						<div class="grid grid-cols-[5.5rem_1fr] gap-x-3">
 							<dt class="text-slate-500 dark:text-slate-400">Tenant</dt>

@@ -104,13 +104,6 @@
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
 
-	function filterButtonClass(active: boolean): string {
-		return `px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
-			active
-				? "bg-brand-600 text-white shadow-sm dark:bg-brand-500"
-				: "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700"
-		}`;
-	}
 
 	function filterLabel(key: ProjectListFilter, label: string): string {
 		const count = filterCounts[key];
@@ -122,17 +115,19 @@
 	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 		<div class="flex flex-wrap items-center gap-2">
 		{#if projectStats.archived > 0 || filter === "archived"}
-		<div class="flex flex-wrap gap-2" role="tablist" aria-label="Project filters">
+		<div class="segmented" role="group" aria-label="Project filters">
 			<button
 				type="button"
-				class={filterButtonClass(filter === "active")}
+				class="segmented-item"
+				aria-pressed={filter === "active"}
 				onclick={() => setFilter("active")}
 			>
 				{filterLabel("active", "Active")}
 			</button>
 			<button
 				type="button"
-				class={filterButtonClass(filter === "archived")}
+				class="segmented-item"
+				aria-pressed={filter === "archived"}
 				onclick={() => setFilter("archived")}
 			>
 				{filterLabel("archived", "Archived")}

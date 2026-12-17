@@ -305,7 +305,7 @@
 	</section>
 
 	{#if saveError}
-		<p role="alert" class="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{saveError}</p>
+		<p role="alert" class="notice notice--danger p-3 text-sm">{saveError}</p>
 	{/if}
 
 	<div class="flex flex-wrap items-center justify-end gap-3">

@@ -35,7 +35,7 @@
 	<div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
 		<div class="min-w-0">
 			{#if !compact}
-				<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
+				<p class="eyebrow mb-1">
 					Project
 				</p>
 				<h2 class="text-xl font-semibold text-slate-900 dark:text-white">{displayName}</h2>

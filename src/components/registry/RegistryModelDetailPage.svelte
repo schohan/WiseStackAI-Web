@@ -260,7 +260,7 @@
 			<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
 				<div class="min-w-0">
 					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{model.providerLabel}</p>
-					<h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{model.name}</h1>
+					<h1 class="page-title mt-1">{model.name}</h1>
 					<code class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-2 block break-all">{model.inferenceId}</code>
 					{#if containingCollections.length > 0}
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">

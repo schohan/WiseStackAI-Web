@@ -79,7 +79,7 @@
 		<div class="card-body space-y-4">
 			{#if planUsage.hasLimitReached}
 				<div
-					class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4"
+					class="notice notice--warning p-4"
 					role="status"
 				>
 					<p class="text-sm font-medium text-amber-900 dark:text-amber-100">

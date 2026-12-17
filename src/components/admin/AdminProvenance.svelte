@@ -232,7 +232,7 @@
 
 <div class="space-y-8">
 	{#if error}
-		<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+		<div class="notice notice--danger px-4 py-3 text-sm">
 			<p>{error}</p>
 			<button type="button" class="mt-2 font-medium underline" onclick={() => load()}>Retry</button>
 		</div>
@@ -255,12 +255,12 @@
 							aria-pressed={primarySource === card.key}
 							onclick={() => setPrimarySource(card.key)}
 						>
-							<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{card.label}</p>
+							<p class="eyebrow">{card.label}</p>
 							<p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{card.value}</p>
 						</button>
 					{:else}
 						<div class="rounded-lg border border-slate-200 bg-white px-3 py-3 dark:border-gray-700 dark:bg-gray-900">
-							<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{card.label}</p>
+							<p class="eyebrow">{card.label}</p>
 							<p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{card.value}</p>
 						</div>
 					{/if}
@@ -314,7 +314,7 @@
 					<thead class="bg-slate-50 dark:bg-gray-800/60">
 						<tr>
 							{#each ["Source", "Adapter", "Status", "Credentials", "Last refresh", "Owns", "Alias only", "AA matches", "Latest job"] as heading}
-								<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{heading}</th>
+								<th class="eyebrow px-3 py-2 text-left">{heading}</th>
 							{/each}
 						</tr>
 					</thead>
@@ -448,14 +448,14 @@
 				<table class="min-w-full text-sm">
 					<thead class="bg-slate-50 dark:bg-gray-800/60">
 						<tr>
-							<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Model</th>
-							<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Provider</th>
-							<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Primary source</th>
-							<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Direct alias</th>
-							<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Data quality</th>
-							<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Last refresh</th>
-							<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">AA</th>
-							<th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Promoted</th>
+							<th class="eyebrow px-3 py-2 text-left">Model</th>
+							<th class="eyebrow px-3 py-2 text-left">Provider</th>
+							<th class="eyebrow px-3 py-2 text-left">Primary source</th>
+							<th class="eyebrow px-3 py-2 text-left">Direct alias</th>
+							<th class="eyebrow px-3 py-2 text-left">Data quality</th>
+							<th class="eyebrow px-3 py-2 text-left">Last refresh</th>
+							<th class="eyebrow px-3 py-2 text-left">AA</th>
+							<th class="eyebrow px-3 py-2 text-left">Promoted</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-200 bg-white dark:divide-gray-700 dark:bg-gray-900">
@@ -508,7 +508,7 @@
 								<tr>
 									<td colspan="8" class="bg-slate-50 px-3 py-3 dark:bg-gray-950">
 										<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-											<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Field provenance</p>
+											<p class="eyebrow">Field provenance</p>
 											<a
 												href={`/app/admin/registry?tab=staged&stagedModelId=${model.id}`}
 												class="text-sm text-brand-600 hover:underline dark:text-brand-400"

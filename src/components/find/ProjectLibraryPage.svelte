@@ -138,10 +138,10 @@
 			emptyDescription={view === "active" ? "Compare models on a labeled dataset." : undefined}
 		>
 			{#snippet filters()}
-				<div class="flex flex-wrap gap-2" role="group" aria-label="Benchmarks list">
+				<div class="segmented" role="group" aria-label="Benchmarks list">
 					{#each views as option (option.id)}
-						<button type="button" class="rounded-full px-3 py-1.5 text-xs font-medium {view === option.id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-slate-200'}"
-							aria-pressed={view === option.id} onclick={() => setView(option.id)}>{option.label}{#if option.id === "attention" && attentionCount}<span class="ml-1 tabular-nums">({attentionCount})</span>{/if}</button>
+						<button type="button" class="segmented-item"
+							aria-pressed={view === option.id} onclick={() => setView(option.id)}>{option.label}{#if option.id === "attention" && attentionCount}<span class="tab-count">{attentionCount}</span>{/if}</button>
 					{/each}
 				</div>
 			{/snippet}

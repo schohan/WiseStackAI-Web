@@ -155,17 +155,17 @@
 <div class="space-y-6">
 	<div>
 		<p class="text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">FinOps</p>
-		<h1 class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Portfolio planning</h1>
+		<h1 class="page-title mt-1">Portfolio planning</h1>
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
 			Compare projected production economics, observed test-run spend, and WiseStack credits without mixing the categories.
 		</p>
 	</div>
 
 	{#if error}
-		<div class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" role="alert">{error}</div>
+		<div class="notice notice--danger p-3 text-sm" role="alert">{error}</div>
 	{/if}
 	{#if success}
-		<div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{success}</div>
+		<div class="notice notice--success p-3 text-sm">{success}</div>
 	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-3">
@@ -213,7 +213,7 @@
 					</div>
 					{#if project.optimizationAlternatives.length}
 						<div class="rounded-md bg-slate-50 p-3 dark:bg-gray-900">
-							<p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Requirement-compatible alternatives</p>
+							<p class="eyebrow">Requirement-compatible alternatives</p>
 							<div class="mt-2 flex flex-wrap gap-2">
 								{#each project.optimizationAlternatives as alternative}
 									<span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs dark:border-gray-700 dark:bg-gray-800">

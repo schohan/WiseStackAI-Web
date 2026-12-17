@@ -139,10 +139,10 @@
 
 <div class="space-y-4">
 	<section
-		class="rounded-xl border border-brand-200 border-l-4 border-l-brand-500 bg-brand-50/60 p-4 dark:border-brand-900 dark:border-l-brand-400 dark:bg-brand-950/30"
+		class="panel panel--accent"
 		aria-labelledby="best-match-title"
 	>
-		<p class="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-300">Decision</p>
+		<p class="eyebrow eyebrow--accent">Decision</p>
 		<h2 id="best-match-title" class="mt-1 text-base font-semibold" tabindex="-1">Model choice</h2>
 
 		{#if savedWinner}

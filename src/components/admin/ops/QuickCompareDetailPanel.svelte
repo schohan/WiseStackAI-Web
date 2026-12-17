@@ -106,7 +106,7 @@
 <div class="space-y-4">
 	{#if controlFields.length > 0}
 		<section>
-			<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Run</h3>
+			<h3 class="eyebrow mb-2">Run</h3>
 			<DetailFieldTable fields={controlFields} />
 		</section>
 	{/if}

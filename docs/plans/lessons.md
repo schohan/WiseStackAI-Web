@@ -1,5 +1,11 @@
 # Lessons Learned
 
+## 2026-12-17: Reuse the shared styles before adding a look
+
+**Mistake:** pages styled the same pieces by hand: 8 page-title styles, 7 hand-built tab lists, 38 toggles in two looks, 12+ versions of error boxes, and status colours split between emerald/green, red/rose and sky/blue. Pages looked different for no reason.
+
+**Rule:** before any UI work, read `components.css`, `theme.css` and `src/components/ui/`, and use the comparison page as the reference. If a needed look is missing, add it once as a shared class or `ui/` component and use that. Never a one-page variant.
+
 ## 2026-12-17: Every app page uses the layout's page frame
 
 **Mistake:** project pages turned off `<main>`'s padding (`projectShell`) and drew their own grey, centred `max-w-6xl` canvas. Going from "New project" (standard frame) to the new project's page moved the title 80px and changed the background.

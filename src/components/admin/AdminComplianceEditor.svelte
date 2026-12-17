@@ -197,6 +197,6 @@
 		<p class="text-xs text-danger">{error}</p>
 	{/if}
 	{#if success}
-		<p class="text-xs text-green-600 dark:text-green-400">Saved.</p>
+		<p class="text-xs text-emerald-600 dark:text-emerald-400">Saved.</p>
 	{/if}
 </div>

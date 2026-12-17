@@ -400,7 +400,7 @@
 										<p class="text-sm text-amber-800 dark:text-amber-100 py-3">{previewError}</p>
 									{:else if previewEntry}
 										<p class="text-xs text-slate-500 dark:text-slate-400 py-3">{previewEntry.description}</p>
-										<p class="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">
+										<p class="eyebrow mb-2">
 											Preview (first {previewRows.length} rows)
 										</p>
 										<div class="overflow-x-auto border border-slate-200 dark:border-gray-700 rounded-lg mb-4">
@@ -455,14 +455,14 @@
 	{#if variant === "gallery"}
 		<div class="space-y-4 pt-2">
 		{#if listError}
-			<div class="rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">
+			<div class="notice notice--danger p-3 text-sm">
 				{listError}
 				<button type="button" class="underline ml-2" onclick={() => loadAll(true)}>Retry</button>
 			</div>
 		{/if}
 
 		{#if importError}
-			<div class="rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-900 dark:text-amber-100">
+			<div class="notice notice--warning p-3 text-sm">
 				{importError}
 			</div>
 		{/if}
@@ -513,7 +513,7 @@
 								<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{previewEntry.description}</p>
 							</div>
 						</div>
-						<p class="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">Preview (first {previewRows.length} rows)</p>
+						<p class="eyebrow mb-2">Preview (first {previewRows.length} rows)</p>
 						<div class="overflow-x-auto border border-slate-200 dark:border-gray-700 rounded-lg">
 							<table class="w-full text-xs">
 								<thead>
@@ -561,7 +561,7 @@
 		{/if}
 		</div>
 	{:else if importError}
-		<div class="rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-900 dark:text-amber-100">
+		<div class="notice notice--warning p-3 text-sm">
 			{importError}
 		</div>
 	{/if}

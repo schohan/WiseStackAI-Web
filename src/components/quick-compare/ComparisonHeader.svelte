@@ -71,7 +71,7 @@
 	<div class="flex items-start justify-between gap-3">
 		<div class="min-w-0">
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-				<h1 class="min-w-0 max-w-3xl wrap-anywhere text-xl leading-tight font-semibold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+				<h1 class="page-title min-w-0 max-w-3xl wrap-anywhere">
 					{title}
 				</h1>
 				<span class="badge {TONE_CLASS[status.tone]} gap-1.5">
@@ -85,7 +85,7 @@
 					<span class="badge badge--neutral">Archived</span>
 				{/if}
 			</div>
-			<p class="mt-1.5 text-sm text-slate-600 dark:text-slate-400">{meta.join(" · ")}</p>
+			<p class="page-meta">{meta.join(" · ")}</p>
 		</div>
 
 		{#if canManage}

@@ -188,7 +188,7 @@
 				{#if result.promptProvenance}
 					<p class="text-xs text-slate-500">{result.promptProvenance}</p>
 				{/if}
-				<p class="text-xs font-medium uppercase tracking-wide text-slate-500">
+				<p class="eyebrow">
 					{result.status === "queued" || result.status === "running" ? waitingLabel : result.status}
 				</p>
 				<p class="text-sm text-slate-700 dark:text-slate-200">

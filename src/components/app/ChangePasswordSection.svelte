@@ -108,7 +108,7 @@
 			<p class="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>
 		{/if}
 		{#if success}
-			<p class="text-sm text-green-700 dark:text-green-400" role="status">{success}</p>
+			<p class="text-sm text-emerald-700 dark:text-emerald-400" role="status">{success}</p>
 		{/if}
 
 		<button aria-busy={loading}

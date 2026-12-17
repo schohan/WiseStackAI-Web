@@ -157,7 +157,7 @@
 	</div>
 {:else if variant === "heading"}
 	<div class="flex items-center gap-2 min-w-0">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white truncate">{name}</h1>
+		<h1 class="page-title truncate">{name}</h1>
 		<button
 			type="button"
 			class="inline-flex items-center justify-center rounded-md p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-gray-800 shrink-0"

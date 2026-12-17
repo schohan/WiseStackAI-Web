@@ -305,7 +305,7 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 	<!-- Header -->
 	<div class="mb-6">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Compare Models</h1>
+		<h1 class="page-title">Compare Models</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 			Select 2–10 models for multi-dimensional analysis across performance, cost, compliance, and latency.
 		</p>
@@ -467,7 +467,7 @@
 		</div>
 
 		{#if error}
-			<div class="mt-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3">
+			<div class="notice notice--danger mt-4 p-3">
 				<p class="text-sm text-red-800 dark:text-red-200">{error}</p>
 			</div>
 		{/if}

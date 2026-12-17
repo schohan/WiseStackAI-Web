@@ -35,7 +35,7 @@
 	<div class="space-y-3">
 		{#each rendered as asset (asset.key)}
 			<figure class="space-y-1.5">
-				<figcaption class="text-xs font-medium uppercase tracking-wide text-slate-500">
+				<figcaption class="eyebrow">
 					{labels[asset.kind]}
 				</figcaption>
 				{#if asset.kind === "image"}

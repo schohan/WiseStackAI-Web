@@ -7,6 +7,7 @@
 	 */
 	import { onDestroy, onMount } from "svelte";
 	import OutputDiff from "./OutputDiff.svelte";
+	import Switch from "../ui/Switch.svelte";
 	import { FIND_ROUTES } from "../../lib/find/routes";
 	import {
 		acceptComparisonWatch,
@@ -137,28 +138,14 @@
 	);
 </script>
 
-{#snippet toggle(on: boolean, labelledBy: string, onToggle: () => void)}
-	<button
-		type="button"
-		role="switch"
-		aria-checked={on}
-		aria-labelledby={labelledBy}
-		disabled={busy}
-		onclick={onToggle}
-		class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 {on ? 'bg-brand-600 dark:bg-brand-500' : 'bg-slate-300 dark:bg-gray-600'}"
-	>
-		<span class="inline-block size-5 rounded-full bg-white shadow transition-transform {on ? 'translate-x-5.5' : 'translate-x-0.5'}"></span>
-	</button>
-{/snippet}
-
 {#if loading}
 	<p class="text-sm text-slate-500 dark:text-slate-400">Loading drift watch…</p>
 {:else if unavailable?.code !== "FORBIDDEN"}
 	<!-- Members who can't see drift data see nothing here. -->
-	<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby={headingId}>
+	<section class="panel space-y-3 sm:p-5" aria-labelledby={headingId}>
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div class="min-w-0">
-				<h2 id={headingId} class="text-base font-semibold">
+				<h2 id={headingId} class="section-title">
 					{#if comparisonHref && watch}
 						<a class="hover:underline" href={comparisonHref}>{watch.choiceName}</a>
 					{:else}
@@ -185,8 +172,8 @@
 						<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{creditsLabel} per check · on your drift schedule</p>
 					</div>
 					{#if access?.canConfigure}
-						{@render toggle(Boolean(watch?.enabled), `${headingId}-answer`, () =>
-							act(() => setComparisonWatch(orgId, quickCompareId, { enabled: !watch?.enabled }), watch?.enabled ? "Could not turn off the answer check" : "Could not turn on the answer check"))}
+						<Switch checked={Boolean(watch?.enabled)} labelledby="{headingId}-answer" disabled={busy} onToggle={() =>
+							act(() => setComparisonWatch(orgId, quickCompareId, { enabled: !watch?.enabled }), watch?.enabled ? "Could not turn off the answer check" : "Could not turn on the answer check")} />
 					{:else}
 						<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {chipNeutral}">{watch?.enabled ? "On" : "Off"}</span>
 					{/if}
@@ -261,8 +248,8 @@
 						<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-400">Free · nothing runs until you compare</p>
 					</div>
 					{#if access?.canConfigure}
-						{@render toggle(newModelsOn, `${headingId}-models`, () =>
-							act(() => setNewModelWatch(orgId, quickCompareId, !newModelsOn), newModelsOn ? "Could not turn off the new model watch" : "Could not turn on the new model watch"))}
+						<Switch checked={newModelsOn} labelledby="{headingId}-models" disabled={busy} onToggle={() =>
+							act(() => setNewModelWatch(orgId, quickCompareId, !newModelsOn), newModelsOn ? "Could not turn off the new model watch" : "Could not turn on the new model watch")} />
 					{:else}
 						<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {chipNeutral}">{newModelsOn ? "On" : "Off"}</span>
 					{/if}

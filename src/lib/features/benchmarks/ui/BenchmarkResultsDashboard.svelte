@@ -559,7 +559,7 @@
 
 	function scoreClass(value: number, metric: string): string {
 		const effective = effectiveScore(metric, value);
-		if (effective >= 0.8) return "text-green-600 dark:text-green-400";
+		if (effective >= 0.8) return "text-emerald-600 dark:text-emerald-400";
 		if (effective >= 0.65) return "text-yellow-600 dark:text-yellow-400";
 		return "text-red-600 dark:text-red-400";
 	}
@@ -927,7 +927,7 @@
 			</svg>
 		</button>
 		<div class="min-w-0 flex-1">
-			<h1 class="wrap-anywhere text-xl font-bold text-slate-900 sm:text-2xl dark:text-white">
+			<h1 class="page-title wrap-anywhere">
 				{benchmark?.name ?? (embedded ? "Run results" : "Benchmark Results")}
 			</h1>
 			{#if benchmark}
@@ -1246,7 +1246,7 @@
 															{result.scores[metric] === undefined ? "—" : formatScore(result.scores[metric])}
 												{/if}
 												{#if delta != null}
-													<span class={delta < 0 ? "ml-1 text-red-700 dark:text-red-400" : "ml-1 text-green-700 dark:text-green-400"}>
+													<span class={delta < 0 ? "ml-1 text-red-700 dark:text-red-400" : "ml-1 text-emerald-700 dark:text-emerald-400"}>
 														({delta >= 0 ? "+" : ""}{(delta * 100).toFixed(1)}pp)
 													</span>
 												{/if}

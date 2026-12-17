@@ -927,7 +927,7 @@
 		</p>
 	{/if}
 	{#if unavailableModelIds.length && currentStep === "models"}
-		<p role="status" class="mb-4 break-words rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+		<p role="status" class="notice notice--warning mb-4 break-words px-4 py-3 text-sm">
 			These saved models are unavailable and were left out of the shortlist. Choose replacements if needed.
 			<span class="mt-1 block">{unavailableModelIds.join(", ")}</span>
 		</p>
@@ -1000,7 +1000,7 @@
 			</p>
 		{/if}
 		{#if currentStep === "dataset" && datasetsFetchedForEvalId && selectedDatasetId && !hasReadyDataset}
-			<p role="status" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+			<p role="status" class="notice notice--warning mb-4 px-4 py-3 text-sm">
 				The saved dataset{selectedDataset ? ` “${selectedDataset.name}”` : ""} version {selectedDatasetVersion} is unavailable or still processing. Choose a ready version or another dataset.
 			</p>
 		{/if}
@@ -1053,7 +1053,7 @@
 						</ul>
 					{/if}
 					{#if modelsWithoutImages.length > 0}
-						<div role="alert" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+						<div role="alert" class="notice notice--warning mb-4 px-4 py-3 text-sm">
 							<p>
 								This dataset sends images, but {modelsWithoutImages.length === 1 ? "this model can't" : "these models can't"} read them:
 								{modelsWithoutImages.map((model) => model.displayName).join(", ")}.

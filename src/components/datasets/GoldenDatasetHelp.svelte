@@ -73,7 +73,7 @@
 
 		<div class="space-y-4">
 			<div>
-				<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Templates</h3>
+				<h3 class="eyebrow mb-2">Templates</h3>
 				<div class="flex flex-wrap gap-2">
 					{#each templates as t (t.file)}
 						<a href="{base}/{t.file}" download={t.file} class="btn btn--secondary text-sm">
@@ -92,7 +92,7 @@
 			</div>
 
 			<div>
-				<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Sample datasets</h3>
+				<h3 class="eyebrow mb-2">Sample datasets</h3>
 				<ul class="grid gap-2 sm:grid-cols-3">
 					{#each samples as s (s.file)}
 						<li class="rounded-lg border border-slate-200 dark:border-gray-700 p-3 bg-slate-50/50 dark:bg-gray-900/30">
@@ -101,7 +101,7 @@
 							<a
 								href="{base}/{s.file}"
 								download={s.file}
-								class="text-sm text-blue-600 dark:text-blue-400 hover:underline font-medium inline-flex items-center gap-1"
+								class="text-sm text-sky-600 dark:text-sky-400 hover:underline font-medium inline-flex items-center gap-1"
 							>
 								Download
 								<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

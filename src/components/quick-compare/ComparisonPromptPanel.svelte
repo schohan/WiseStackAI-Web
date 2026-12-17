@@ -16,9 +16,9 @@
 	const fileUrl = (fileId: string) => `/api/orgs/${orgId}/datasets/files/${fileId}`;
 </script>
 
-<section class="mb-5 rounded-xl border border-slate-200 bg-slate-50 dark:border-gray-800 dark:bg-gray-900/60" aria-label="Prompt">
+<section class="panel panel--muted mb-5 p-0" aria-label="Prompt">
 	<div class="flex items-center gap-3 px-4 py-3">
-		<span class="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Prompt</span>
+		<span class="eyebrow shrink-0">Prompt</span>
 		{#if expanded}
 			<span class="flex-1"></span>
 		{:else}

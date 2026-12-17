@@ -544,7 +544,7 @@
 		</p>
 	{/if}
 	{#if blockedShortlist.length > 0}
-		<div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="alert">
+		<div class="notice notice--warning px-3 py-2 text-xs" role="alert">
 			{#each blockedShortlist as entry (entry.model._id)}
 				<p>
 					{entry.model.displayName}: {entry.reason}.
@@ -673,12 +673,10 @@
 						{/if}
 					</div>
 					{#if showRangeFilters && !quickCompareCreation}
-						<div class="flex flex-wrap justify-end gap-1.5" role="group" aria-label="Sort models">
+						<div class="segmented segmented--sm" role="group" aria-label="Sort models">
 							<button
 								type="button"
-								class="badge cursor-pointer select-none {sortBy === 'recommended'
-									? 'badge--info'
-									: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+								class="segmented-item"
 								aria-pressed={sortBy === "recommended"}
 								onclick={() => (sortBy = "recommended")}
 							>
@@ -686,9 +684,7 @@
 							</button>
 							<button
 								type="button"
-								class="badge cursor-pointer select-none {sortBy === 'context'
-									? 'badge--info'
-									: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+								class="segmented-item"
 								aria-pressed={sortBy === "context"}
 								onclick={() => (sortBy = "context")}
 							>
@@ -696,9 +692,7 @@
 							</button>
 							<button
 								type="button"
-								class="badge cursor-pointer select-none {sortBy === 'input-price'
-									? 'badge--info'
-									: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+								class="segmented-item"
 								aria-pressed={sortBy === "input-price"}
 								onclick={() => (sortBy = "input-price")}
 							>
@@ -921,10 +915,10 @@
 			</div>
 			<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6">
 				<section aria-label="Find models" class="min-w-0 space-y-3">
-					<div class="flex flex-wrap gap-2" role="group" aria-label="Model source">
-						<button type="button" class="btn btn--sm {showCollections ? 'btn--ghost' : 'btn--secondary'}"
+					<div class="segmented" role="group" aria-label="Model source">
+						<button type="button" class="segmented-item"
 							aria-pressed={!showCollections} onclick={() => (showCollections = false)}>Model catalog</button>
-						<button type="button" class="btn btn--sm {showCollections ? 'btn--secondary' : 'btn--ghost'}"
+						<button type="button" class="segmented-item"
 							aria-pressed={showCollections} onclick={() => (showCollections = true)}>Collections</button>
 					</div>
 					{#if showCollections}

@@ -24,7 +24,7 @@
 
 <div class="rounded-lg border border-slate-200 dark:border-gray-700 overflow-hidden">
 	<div class="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800/50 px-3 py-2">
-		<span class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+		<span class="eyebrow">
 			{title ?? "JSON"}
 		</span>
 		<button

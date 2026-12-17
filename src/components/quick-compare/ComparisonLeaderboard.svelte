@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SegmentedControl from "../ui/SegmentedControl.svelte";
 	import {
 		QUICK_COMPARE_ELO_MIN_VOTES,
 		type LeaderboardSource,
@@ -69,16 +70,7 @@
 			</p>
 		</div>
 		{#if hasJudgeVotes}
-			<div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm dark:border-gray-700 dark:bg-gray-900" role="group" aria-label="Score source">
-				{#each sources as option (option.id)}
-					<button
-						type="button"
-						class="rounded-md px-3 py-1 {source === option.id ? 'bg-slate-100 font-medium text-slate-900 dark:bg-gray-800 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}"
-						aria-pressed={source === option.id}
-						onclick={() => onSourceChange(option.id)}
-					>{option.label}</button>
-				{/each}
-			</div>
+			<SegmentedControl options={sources} value={source} label="Score source" onChange={onSourceChange} />
 		{/if}
 	</div>
 
@@ -118,8 +110,8 @@
 							<td class="px-4 py-3">
 								{#if row.compared > 0}
 									<div class="flex items-center gap-2">
-										<div class="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-gray-800" aria-hidden="true">
-											<div class="h-full rounded-full {isLeader ? 'bg-amber-500' : 'bg-brand-500'}" style="width: {percent(row.preferenceRate)}%"></div>
+										<div class="meter w-24 shrink-0" aria-hidden="true">
+											<span class="meter-fill {isLeader ? 'meter-fill--warning' : ''}" style="width: {percent(row.preferenceRate)}%"></span>
 										</div>
 										<span class="whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
 											{row.wins} of {row.compared}{row.ties > 0 ? ` · ${row.ties} tied` : ""}

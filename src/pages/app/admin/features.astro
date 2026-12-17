@@ -26,6 +26,6 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}
 >
-	<h1 class="mb-4 text-xl font-semibold text-slate-900 dark:text-white">Features</h1>
+	<h1 class="page-title mb-4">Features</h1>
 	<FeatureReleases client:load />
 </AppLayout>

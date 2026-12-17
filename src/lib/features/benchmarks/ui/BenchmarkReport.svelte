@@ -172,7 +172,7 @@
 	function scoreColorClass(value: number, metric: string): string {
 		const effective =
 			metric === "hallucinationRate" ? 1 - value : value;
-		if (effective >= 0.8) return "text-green-600 dark:text-green-400";
+		if (effective >= 0.8) return "text-emerald-600 dark:text-emerald-400";
 		if (effective >= 0.6)
 			return "text-yellow-600 dark:text-yellow-400";
 		return "text-red-600 dark:text-red-400";
@@ -290,7 +290,7 @@
 				</svg>
 			</button>
 			<div>
-				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+				<h1 class="page-title">
 					{benchmark?.name ?? "Benchmark Report"}
 				</h1>
 				{#if benchmark}
@@ -414,20 +414,20 @@
 						<table class="w-full text-sm">
 							<thead>
 								<tr class="border-b border-slate-200 dark:border-gray-700">
-									<th class="text-left px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Rank</th>
-									<th class="text-left px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Model</th>
+									<th class="eyebrow text-left px-4 py-3">Rank</th>
+									<th class="eyebrow text-left px-4 py-3">Model</th>
 									{#each metrics as metric (metric)}
-										<th class="text-right px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">{metric}</th>
+										<th class="eyebrow text-right px-4 py-3">{metric}</th>
 									{/each}
 								</tr>
 							</thead>
 							<tbody>
 								{#each sortedModelResults as mr (mr.modelId)}
-									<tr class="border-b border-slate-100 dark:border-gray-800 {mr.rank === 1 ? 'bg-green-50/50 dark:bg-green-900/10' : ''}">
+									<tr class="border-b border-slate-100 dark:border-gray-800 {mr.rank === 1 ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : ''}">
 										<td class="px-4 py-3">
 											<span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold
-												{mr.rank === 1 ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' :
-												mr.rank === 2 ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' :
+												{mr.rank === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' :
+												mr.rank === 2 ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300' :
 												'bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-slate-400'}">
 												{mr.rank}
 											</span>
@@ -451,15 +451,15 @@
 				<!-- Summary stats -->
 				<div class="grid gap-4 sm:grid-cols-3">
 					<div class="card p-4">
-						<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Models Evaluated</p>
+						<p class="eyebrow mb-1">Models Evaluated</p>
 						<p class="text-2xl font-bold text-slate-900 dark:text-white">{benchmark.modelIds.length}</p>
 					</div>
 					<div class="card p-4">
-						<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Total Results</p>
+						<p class="eyebrow mb-1">Total Results</p>
 						<p class="text-2xl font-bold text-slate-900 dark:text-white">{results.length}</p>
 					</div>
 					<div class="card p-4">
-						<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Metrics</p>
+						<p class="eyebrow mb-1">Metrics</p>
 						<p class="text-2xl font-bold text-slate-900 dark:text-white">{metrics.length}</p>
 					</div>
 				</div>

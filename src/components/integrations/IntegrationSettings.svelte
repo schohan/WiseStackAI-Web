@@ -158,7 +158,7 @@
     <h2 class="text-lg font-semibold text-slate-900 dark:text-white">API keys</h2>
     <p class="mt-1 text-sm text-slate-500">Organization-scoped credentials for machine access. A secret is shown only once.</p>
     {#if rawKey}
-      <div class="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/20">
+      <div class="notice notice--warning mt-4 p-3">
         <p class="text-sm font-medium">Copy this key now</p>
         <code class="mt-1 block break-all text-sm">{rawKey}</code>
       </div>

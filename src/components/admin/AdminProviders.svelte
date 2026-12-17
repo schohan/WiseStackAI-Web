@@ -349,15 +349,15 @@
 
 <div class="space-y-4">
 	{#if loadError}
-		<div role="alert" class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
+		<div role="alert" class="notice notice--danger px-4 py-3 text-sm">
 			{loadError} <button type="button" class="link ml-2" onclick={() => void load(true)}>Retry</button>
 		</div>
 	{/if}
 	{#if error}
-		<div role="alert" class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">{error}</div>
+		<div role="alert" class="notice notice--danger px-4 py-3 text-sm">{error}</div>
 	{/if}
 	{#if notice}
-		<div role="status" class="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950/30 dark:text-green-200">{notice}</div>
+		<div role="status" class="notice notice--success px-4 py-3 text-sm">{notice}</div>
 	{/if}
 
 	<div class="flex flex-wrap items-center gap-3">
@@ -553,7 +553,7 @@
 								{row.status === "active" ? "Active" : "Inactive"}
 								<div class="mt-1 text-xs text-slate-500">{keyLabel(row)}</div>
 								{#if result}
-									<p role="status" class="mt-1 text-xs text-green-700 dark:text-green-300">Connection checked · {result.modelCount} {result.modelCount === 1 ? "model" : "models"} found</p>
+									<p role="status" class="mt-1 text-xs text-emerald-700 dark:text-emerald-300">Connection checked · {result.modelCount} {result.modelCount === 1 ? "model" : "models"} found</p>
 								{:else if testErrors[row.id]}
 									<p role="alert" class="mt-1 max-w-xs text-xs text-red-700 dark:text-red-300">{testErrors[row.id]}</p>
 								{/if}

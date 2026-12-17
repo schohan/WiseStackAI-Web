@@ -344,10 +344,6 @@ html[data-busy]::after {
   @apply flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between;
 }
 
-.page-title {
-  @apply text-lg font-semibold tracking-tight text-slate-900 dark:text-white;
-}
-
 .page-lede {
   @apply mt-1 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400;
 }
@@ -358,10 +354,6 @@ html[data-busy]::after {
 
 .card-lede {
   @apply mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400;
-}
-
-.card-footer {
-  @apply flex items-center border-t border-slate-200 px-4 py-3 dark:border-gray-700;
 }
 
 .badge--neutral {
@@ -397,16 +389,17 @@ html[data-busy]::after {
          hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200;
 }
 
-/* ─── Tabs ─── */
+@layer components {
+/* ─── Tabs ─── (use components/ui/Tabs.svelte for the keyboard behaviour) */
 
 .tab-list {
-  @apply flex flex-wrap border-b border-slate-200 dark:border-gray-700;
+  @apply flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-line)] [scrollbar-width:none];
 }
 
 .tab {
-  @apply inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-4
+  @apply inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3
          text-sm font-medium text-slate-600 transition-colors
-         hover:text-slate-900 dark:text-slate-300 dark:hover:text-white;
+         hover:text-slate-900 dark:text-slate-400 dark:hover:text-white;
 
   &:focus-visible {
     outline: 2px solid var(--color-brand-600);
@@ -414,8 +407,16 @@ html[data-busy]::after {
   }
 }
 
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   @apply border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300;
+}
+
+/* A count beside a tab or heading: "12/20", "3". */
+.tab-count {
+  @apply rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-medium tabular-nums text-slate-600
+         dark:bg-gray-800 dark:text-slate-300;
+}
 }
 
 /* ─── Record lists ─── */
@@ -506,4 +507,178 @@ html[data-busy]::after {
 
 .list-row + .card-subhead {
   @apply border-t border-slate-200 dark:border-gray-700;
+}
+
+@layer components {
+/* ─── Page and section text ─── */
+
+/* The one page heading style (h1). */
+.page-title {
+  @apply text-2xl font-semibold leading-tight tracking-tight text-ink;
+}
+
+/* One line of facts under a page title: "Chat Assistant · 21 models · 2h ago". */
+.page-meta {
+  @apply mt-1 text-sm text-ink-muted;
+}
+
+/* A heading inside the page that starts a section (h2). */
+.section-title {
+  @apply text-base font-semibold text-ink;
+}
+
+/* Small uppercase label that names a panel or group: PROMPT, DECISION. */
+.eyebrow {
+  @apply text-xs font-semibold uppercase tracking-wide text-ink-subtle;
+}
+
+.eyebrow--accent {
+  @apply text-brand-700 dark:text-brand-300;
+}
+
+/* ─── Panels by purpose ─── */
+/* .card holds content. A panel is a tinted box that says what it is for. */
+
+.panel {
+  @apply rounded-card border border-line bg-surface p-4;
+}
+
+/* Context the reader needs but does not act on: the prompt, inputs, settings summary. */
+.panel--muted {
+  @apply border-line bg-surface-muted;
+}
+
+/* The decision or main next step on the page. One per page. */
+.panel--accent {
+  @apply border-line-accent border-l-4 border-l-brand-500 bg-surface-accent dark:border-l-brand-400;
+}
+
+/* ─── Notices ─── */
+/* An inline message box. Add role="alert" for errors that appear after an action. */
+
+.notice {
+  @apply rounded-lg border px-3 py-2 text-sm;
+}
+
+.notice--danger {
+  @apply border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200;
+}
+
+.notice--warning {
+  @apply border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100;
+}
+
+.notice--success {
+  @apply border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200;
+}
+
+.notice--info {
+  @apply border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100;
+}
+
+/* Error text under a field or beside a button. */
+.text-error {
+  @apply text-sm text-red-700 dark:text-red-300;
+}
+
+/* ─── Segmented control ─── (components/ui/SegmentedControl.svelte) */
+/* Two to four mutually exclusive views or filters: "Side by side | All responses". */
+
+.segmented {
+  @apply inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-surface p-0.5 text-sm;
+}
+
+.segmented-item {
+  @apply inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1
+         text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white;
+
+  &[aria-pressed="true"],
+  &[aria-checked="true"] {
+    @apply bg-slate-100 font-medium text-slate-900 dark:bg-gray-800 dark:text-white;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+}
+
+.segmented--sm .segmented-item {
+  @apply min-h-7 px-2 py-0.5 text-xs;
+}
+
+@media (pointer: coarse) {
+  .segmented-item,
+  .segmented--sm .segmented-item {
+    @apply min-h-11;
+  }
+}
+
+/* ─── Switch ─── (components/ui/Switch.svelte) */
+/* An on/off setting that takes effect at once. Use a checkbox for a choice saved with a form. */
+
+.switch {
+  @apply relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-slate-300 transition-colors
+         dark:bg-gray-600;
+
+  &::after {
+    content: "";
+    @apply absolute left-0.5 size-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none;
+  }
+
+  &[aria-checked="true"] {
+    @apply bg-brand-600 dark:bg-brand-500;
+  }
+
+  &[aria-checked="true"]::after {
+    @apply translate-x-5;
+  }
+
+  &:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+}
+
+/* ─── Meter ─── */
+/* A thin bar for a share or progress. Set the fill width inline: style="width: 60%". */
+
+.meter {
+  @apply h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-gray-700;
+}
+
+.meter-fill {
+  @apply block h-full rounded-full bg-brand-500 transition-[width] motion-reduce:transition-none;
+}
+
+.meter-fill--success { @apply bg-emerald-500; }
+.meter-fill--warning { @apply bg-amber-500; }
+.meter-fill--danger { @apply bg-red-500; }
+
+/* ─── Stat tile ─── */
+
+.stat {
+  @apply rounded-card border border-line bg-surface p-4;
+}
+
+.stat-label {
+  @apply text-sm text-ink-muted;
+}
+
+.stat-value {
+  @apply mt-1 text-2xl font-semibold tabular-nums text-ink;
+}
+
+.stat-note {
+  @apply mt-1 text-xs text-ink-subtle;
+}
+
+/* ─── Keyboard hint ─── */
+
+.kbd {
+  @apply inline-block rounded border border-current/25 px-1 font-sans text-[10px] leading-4 opacity-70;
+}
 }

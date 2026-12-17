@@ -626,7 +626,7 @@
 <div class="space-y-4">
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<nav
-			class="flex flex-wrap gap-1 sm:gap-2 border-b border-slate-200 dark:border-gray-700 -mb-px min-w-0"
+			class="tab-list min-w-0"
 			role="tablist"
 			aria-label="Ops sections"
 		>
@@ -642,10 +642,7 @@
 					role="tab"
 					aria-selected={tab === item.id}
 					onclick={() => setTab(item.id as Tab)}
-					class="shrink-0 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap
-						{tab === item.id
-						? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
-						: 'border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 hover:text-slate-900 dark:hover:border-gray-600 dark:hover:text-white'}"
+					class="tab"
 				>
 					{item.label}
 				</button>
@@ -787,7 +784,7 @@
 					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Runs</h2>
 					<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						<div>
-							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Eval runs</h3>
+							<h3 class="eyebrow mb-2">Eval runs</h3>
 							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
 								{cp.evalRunsActive} active / {cp.evalRunsTotal} total
 							</p>
@@ -803,7 +800,7 @@
 							</table>
 						</div>
 						<div>
-							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Synthesis jobs</h3>
+							<h3 class="eyebrow mb-2">Synthesis jobs</h3>
 							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
 								{cp.synthesisJobsActive} active / {cp.synthesisJobsTotal} total
 							</p>
@@ -819,7 +816,7 @@
 							</table>
 						</div>
 						<div>
-							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Quick Compare jobs</h3>
+							<h3 class="eyebrow mb-2">Quick Compare jobs</h3>
 							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
 								{cp.trialJobsActive ?? 0} active / {cp.trialJobsTotal ?? 0} total
 							</p>
@@ -835,7 +832,7 @@
 							</table>
 						</div>
 						<div>
-							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Registry refresh</h3>
+							<h3 class="eyebrow mb-2">Registry refresh</h3>
 							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
 								{cp.registryRefreshJobsActive} active / {cp.registryRefreshJobsTotal} total
 							</p>

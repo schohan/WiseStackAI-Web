@@ -96,7 +96,7 @@
 		performance: {
 			label: "Performance",
 			badgeClass: "badge--info",
-			ringClass: "ring-blue-400 dark:ring-blue-500",
+			ringClass: "ring-sky-400 dark:ring-sky-500",
 		},
 		balanced: {
 			label: "Balanced",
@@ -205,7 +205,7 @@
 		<div class="card p-6 mb-6">
 			<div class="flex items-start justify-between gap-4 mb-4">
 				<div>
-					<h1 class="text-xl font-bold text-slate-900 dark:text-white mb-1">
+					<h1 class="page-title mb-1">
 						{ev.name}
 					</h1>
 					{#if ev.description}
@@ -247,13 +247,13 @@
 			</div>
 
 			{#if selectedTier === "manual"}
-				<div class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/20">
+				<div class="notice notice--warning mt-4 p-3">
 					<p class="text-sm font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
 					<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-sm text-slate-800 dark:text-slate-100">{recs?.recommendations[0]?.rationale ?? "—"}</p>
 				</div>
 			{/if}
 			{#if recs?.overrideReason}
-				<div class="mt-4 p-3 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+				<div class="notice notice--warning mt-4 p-3">
 					<p class="text-sm text-amber-800 dark:text-amber-200">
 						<span class="font-medium">Override reason:</span> {recs.overrideReason}
 					</p>

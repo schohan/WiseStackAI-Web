@@ -129,7 +129,7 @@
 
 {#snippet evidence()}
 	{#if proposal.withoutBenchmark}
-		<div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
+		<div class="notice notice--warning mt-3 p-3 text-sm">
 			<p class="font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
 			<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-slate-800 dark:text-slate-100">{proposal.withoutBenchmark.reason}</p>
 			{#if quickCompareHref}

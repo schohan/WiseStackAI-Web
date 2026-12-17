@@ -385,7 +385,7 @@
 	</div>
 
 	{#if alert}
-		<div class="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+		<div class="notice notice--warning space-y-3 p-4">
 			<div class="flex items-start justify-between gap-3">
 				<div>
 					<p class="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">{alert.type} drift · {alert.status}</p>

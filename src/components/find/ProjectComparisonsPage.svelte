@@ -348,13 +348,13 @@
 			{/snippet}
 
 			{#if actionError}
-				<p role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">{actionError}</p>
+				<p role="alert" class="notice notice--danger mb-3 px-3 py-2 text-sm">{actionError}</p>
 			{/if}
 
 			{#if chosenCount > 0 && (chosenCount < trials.length || onlyChosen)}
-				<div class="mb-3 inline-flex rounded-lg border border-slate-200 p-0.5 text-sm dark:border-gray-700" role="group" aria-label="Filter comparisons">
-					<button type="button" class="rounded-md px-3 py-1 {onlyChosen ? 'text-slate-600 dark:text-slate-300' : 'bg-slate-100 font-medium dark:bg-gray-800'}" aria-pressed={!onlyChosen} onclick={() => (onlyChosen = false)}>All ({trials.length})</button>
-					<button type="button" class="rounded-md px-3 py-1 {onlyChosen ? 'bg-slate-100 font-medium dark:bg-gray-800' : 'text-slate-600 dark:text-slate-300'}" aria-pressed={onlyChosen} onclick={() => (onlyChosen = true)}>With a model choice ({chosenCount})</button>
+				<div class="segmented mb-3" role="group" aria-label="Filter comparisons">
+					<button type="button" class="segmented-item" aria-pressed={!onlyChosen} onclick={() => (onlyChosen = false)}>All ({trials.length})</button>
+					<button type="button" class="segmented-item" aria-pressed={onlyChosen} onclick={() => (onlyChosen = true)}>With a model choice ({chosenCount})</button>
 				</div>
 			{/if}
 
@@ -454,7 +454,7 @@
 									<progress class="mt-2 block h-1.5 w-full max-w-xs accent-brand-600" value={progressWidth(trial)} max="100" aria-label="Latest run progress"></progress>
 								</div>
 							{:else if trial.status === "failed"}
-								<p class="break-words rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+								<p class="notice notice--danger break-words p-3 text-sm">
 									{trial.errorMessage || "The latest run failed."}
 								</p>
 							{:else if trial.status === "cancelled"}

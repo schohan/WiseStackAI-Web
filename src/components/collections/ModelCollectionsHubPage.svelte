@@ -157,7 +157,7 @@
 <div class="min-w-0">
 	<header class="page-header mb-6">
 		<div class="min-w-0 flex-1">
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Collections</h1>
+			<h1 class="page-title">Model Collections</h1>
 		</div>
 		<a href="/app/registry" class="btn btn--secondary text-sm whitespace-nowrap">Browse registry</a>
 	</header>

@@ -341,7 +341,7 @@
 	<!-- Page header -->
 	{#if !embedded}
 		<div class="mb-6">
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Registry</h1>
+			<h1 class="page-title">Model Registry</h1>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 				Browse model capabilities, pricing, and leaderboard scores.
 			</p>
@@ -355,7 +355,7 @@
 
 	{#if saveMessage}
 		<div
-			class="mb-4 rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2 text-sm text-emerald-800 dark:text-emerald-300"
+			class="notice notice--success mb-4 px-4 py-2 text-sm"
 			role="status"
 		>
 			{saveMessage}
@@ -437,9 +437,10 @@
 		</div>
 
 		<!-- View mode toggle -->
-		<div class="flex items-center gap-1 border border-slate-200 dark:border-gray-700 rounded-md p-0.5">
+		<div class="segmented" role="group" aria-label="Layout">
 			<button
-				class="p-1.5 rounded {viewMode === 'grid' ? 'bg-slate-100 dark:bg-gray-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}"
+				type="button"
+				class="segmented-item px-2"
 				onclick={() => (viewMode = "grid")}
 				title="Grid view"
 				aria-label="Grid view"
@@ -450,7 +451,8 @@
 				</svg>
 			</button>
 			<button
-				class="p-1.5 rounded {viewMode === 'table' ? 'bg-slate-100 dark:bg-gray-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}"
+				type="button"
+				class="segmented-item px-2"
 				onclick={() => (viewMode = "table")}
 				title="Table view"
 				aria-label="Table view"

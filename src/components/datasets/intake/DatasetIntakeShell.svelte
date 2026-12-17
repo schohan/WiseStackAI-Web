@@ -378,7 +378,7 @@
 			>
 				← Back
 			</button>
-			<h1 class="text-xl font-bold text-slate-900 dark:text-white">
+			<h1 class="page-title">
 				{isNewVersion ? "Upload New Version" : "Create Golden Dataset"}
 			</h1>
 		{/if}
@@ -388,15 +388,13 @@
 	</div>
 
 	{#if visibleModes.length > 1 && !synthesisJobId}
-		<div class="flex gap-1 mb-4 border-b border-slate-200 dark:border-gray-700" role="tablist">
+		<div class="tab-list mb-4" role="tablist" aria-label="How to add cases">
 			{#each visibleModes as tab (tab)}
 				<button
 					type="button"
 					role="tab"
 					aria-selected={mode === tab}
-					class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {mode === tab
-						? 'border-blue-500 text-blue-600'
-						: 'border-transparent text-slate-500 hover:text-slate-700'}"
+					class="tab"
 					disabled={uploading}
 					onclick={() => (mode = tab)}
 				>
@@ -523,7 +521,7 @@
 		{/if}
 
 		{#if contextPiiWarning}
-			<div class="rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40" role="status">
+			<div class="notice notice--warning p-3" role="status">
 				<p class="text-sm text-amber-900 dark:text-amber-100">
 					The pasted text holds personal data: {contextPiiWarning}. It was sent to the generation model. The generated cases are scanned again when you save them.
 				</p>
@@ -531,7 +529,7 @@
 		{/if}
 
 		{#if uploadError}
-			<div class="rounded-md bg-red-50 border border-red-200 p-3">
+			<div class="notice notice--danger p-3">
 				<p class="text-sm text-red-800">{uploadError}</p>
 			</div>
 		{/if}

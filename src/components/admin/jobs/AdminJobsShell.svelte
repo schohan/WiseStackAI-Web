@@ -414,7 +414,7 @@
 	</div>
 
 	{#if notice}
-		<p class="text-sm text-green-700 dark:text-green-400">{notice}</p>
+		<p class="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>
 	{/if}
 	{#if error}
 		<p class="text-sm text-red-600 dark:text-red-400">{error}</p>

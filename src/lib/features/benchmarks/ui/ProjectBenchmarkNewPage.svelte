@@ -94,7 +94,7 @@
 
 	<div class="mb-2 flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h1 class="text-xl font-semibold text-slate-900 dark:text-white">{pageTitle}</h1>
+			<h1 class="page-title">{pageTitle}</h1>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
 				Pick a scenario, shortlist models, attach a dataset, then choose how to run it.
 			</p>

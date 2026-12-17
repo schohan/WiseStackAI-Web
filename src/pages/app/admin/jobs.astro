@@ -28,7 +28,7 @@ const initialJobId = Astro.url.searchParams.get("jobId") ?? "";
 	assumedOrg={ctx.assumedOrg}
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Jobs</h1>
+	<h1 class="page-title mb-2">Jobs</h1>
 	<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
 		Scheduled work for the application. Every job has a schedule and can also be run now.
 	</p>

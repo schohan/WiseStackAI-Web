@@ -56,10 +56,34 @@ Tailwind 4 through `@tailwindcss/vite`. No `tailwind.config`; tokens are in `@th
 | File | Holds |
 | --- | --- |
 | `src/styles/global.css` | Entry point: Tailwind, the class-based `dark` variant, then theme, base, components, marketing |
-| `src/styles/theme.css` | Tokens: `brand-*`, `success`, `warning`, `danger`, `info`, fonts, `radius-card`, `radius-button`, `radius-badge`, `shadow-card`, `shadow-elevated` |
+| `src/styles/theme.css` | Tokens: `brand-*`, surface roles (`canvas`, `surface`, `surface-muted`, `surface-accent`, `line`, `ink`, …), `success`, `warning`, `danger`, `info`, fonts, `radius-card`, `radius-button`, `radius-badge`, `shadow-card`, `shadow-elevated` |
 | `src/styles/base.css` | Element defaults |
-| `src/styles/components.css` | Shared classes: `.btn--primary`, `.btn--secondary`, `.badge--success`, `.modal-panel`, `.form-input`, `.table`, `.page-header`, … |
+| `src/styles/components.css` | Shared classes (see "Shared looks" below), plus `.btn--*`, `.modal-panel`, `.form-input`, `.table`, `.page-header`, … |
 | `src/styles/features/` | Feature classes. `benchmarks.css` is imported by the benchmark results component; `marketing.css` by `global.css` |
+
+Before writing UI, read the classes below, `src/styles/components.css` and `src/components/ui/`, and reuse them (rule in `AGENTS.md` → "UI and styles"). The comparison page (`src/components/quick-compare/Comparison*.svelte`) is the visual reference. `src/test/styles/shared-styles.test.ts` fails when a screen hand-writes a page title, tab list, switch, section label or a green/rose/blue status colour.
+
+### Shared looks
+
+| Need | Use |
+| --- | --- |
+| Page heading (h1) and its facts line | `.page-title`, `.page-meta` (or `.page-lede` for a sentence) |
+| Section heading (h2) | `.section-title`; inside a card `.card-title` |
+| Small uppercase label (PROMPT, DECISION) | `.eyebrow`, `.eyebrow--accent` on an accent panel |
+| Content box | `.card` (`.card-header`, `.card-body`, `.card-footer`) |
+| Context the reader needs but doesn't act on (prompt, inputs) | `.panel .panel--muted` |
+| The decision or main next step (one per page) | `.panel .panel--accent` |
+| Inline message | `.notice` + `.notice--danger`, `--warning`, `--success`, `--info`; `.text-error` for a line under a field |
+| Status label | `.badge` + `.badge--success`, `--warning`, `--danger`, `--info`, `--neutral` |
+| Tabs | `components/ui/Tabs.svelte` (`.tab-list`, `.tab`, `.tab-count`) |
+| 2–4 exclusive views or filters | `components/ui/SegmentedControl.svelte` (`.segmented`, `.segmented-item`, `.segmented--sm`) |
+| On/off setting that applies at once | `components/ui/Switch.svelte` (`.switch`); a checkbox when saved with a form |
+| Multi-select filters | `.chip` with `aria-pressed` |
+| Share or progress bar | `.meter` + `.meter-fill` (`--success`, `--warning`, `--danger`) |
+| Number tile | `.stat`, `.stat-label`, `.stat-value`, `.stat-note` |
+| Keyboard hint | `.kbd` |
+
+Colour roles in `theme.css` (`bg-canvas`, `bg-surface`, `bg-surface-muted`, `bg-surface-accent`, `border-line`, `text-ink`, `text-ink-muted`, `text-ink-subtle`) carry their own dark values, so they need no `dark:` pair. Status colours are emerald (success), amber (warning), red (danger) and sky (info) only.
 
 Order of preference: Tailwind utilities for one-off layout → a shared class in `components.css` → a feature file → a scoped Svelte `<style>` block for something truly unique.
 

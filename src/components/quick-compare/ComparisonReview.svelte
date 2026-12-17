@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from "svelte";
+	import SegmentedControl from "../ui/SegmentedControl.svelte";
 	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import type { QuickCompareOutput, QuickCompareSnapshotModel } from "../../lib/quick-compare-api";
@@ -158,7 +159,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 {#snippet kbd(key: string)}
-	<kbd class="ml-1.5 hidden rounded border border-current/25 px-1 font-sans text-[10px] leading-4 opacity-70 lg:inline">{key}</kbd>
+	<kbd class="kbd ml-1.5 hidden lg:inline-block">{key}</kbd>
 {/snippet}
 
 {#snippet paneActions(side: "left" | "right", text: string | undefined)}
@@ -239,10 +240,12 @@
 	{#if models.length > 1}
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
 			{#if showNames}
-				<div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm dark:border-gray-700 dark:bg-gray-900" role="group" aria-label="Review view">
-					<button type="button" class="rounded-md px-3 py-1 {viewMode === 'compare' ? 'bg-slate-100 font-medium text-slate-900 dark:bg-gray-800 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}" aria-pressed={viewMode === "compare"} onclick={() => { viewMode = "compare"; focusPane = "none"; }}>Side by side</button>
-					<button type="button" class="rounded-md px-3 py-1 {viewMode === 'gallery' ? 'bg-slate-100 font-medium text-slate-900 dark:bg-gray-800 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}" aria-pressed={viewMode === "gallery"} onclick={() => { viewMode = "gallery"; focusPane = "none"; }}>All responses ({models.length})</button>
-				</div>
+				<SegmentedControl
+					options={[{ id: "compare", label: "Side by side" }, { id: "gallery", label: `All responses (${models.length})` }]}
+					value={viewMode}
+					label="Review view"
+					onChange={(next) => { viewMode = next; focusPane = "none"; }}
+				/>
 			{:else}
 				<button type="button" class="btn btn--secondary btn--sm" onclick={() => (namesRevealed = true)}>Reveal model names</button>
 			{/if}
@@ -326,8 +329,8 @@
 						</h2>
 						{#if pairProgress.total > 1}
 							<div class="mt-1.5 flex items-center gap-2">
-								<div class="h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-slate-200 dark:bg-gray-700" role="progressbar" aria-label="Pairs reviewed" aria-valuemin={0} aria-valuemax={pairProgress.total} aria-valuenow={pairProgress.rated}>
-									<div class="h-full rounded-full bg-brand-600 transition-[width] dark:bg-brand-400" style="width: {progressPercent}%"></div>
+								<div class="meter max-w-48" role="progressbar" aria-label="Pairs reviewed" aria-valuemin={0} aria-valuemax={pairProgress.total} aria-valuenow={pairProgress.rated}>
+									<span class="meter-fill" style="width: {progressPercent}%"></span>
 								</div>
 								<span class="shrink-0 text-xs tabular-nums text-slate-600 dark:text-slate-400">{pairProgress.rated} of {pairProgress.total} pairs</span>
 							</div>

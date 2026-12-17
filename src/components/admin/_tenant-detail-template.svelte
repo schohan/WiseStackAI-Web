@@ -8,7 +8,7 @@
 
 	{#if error}
 		<div
-			class="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950/40"
+			class="notice notice--danger flex items-start justify-between gap-3 px-4 py-3"
 			role="alert"
 		>
 			<p class="text-sm text-red-700 dark:text-red-300">{error}</p>
@@ -28,7 +28,7 @@
 		<header class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
 			<div class="min-w-0">
 				<div class="flex flex-wrap items-center gap-2">
-					<h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{org.name}</h1>
+					<h1 class="page-title">{org.name}</h1>
 					<span class="inline-flex rounded-md px-2 py-0.5 text-xs font-medium {statusBadgeClass(org.status)}">
 						{labelize(org.status)}
 					</span>
@@ -68,7 +68,7 @@
 						type="button"
 						disabled={actionLoading}
 						onclick={activateOrg}
-						class="rounded-button border border-green-300 bg-white px-4 py-2.5 text-sm font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50 dark:border-green-700 dark:bg-gray-800 dark:text-green-300 dark:hover:bg-green-950/30"
+						class="rounded-button border border-emerald-300 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-700 dark:bg-gray-800 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
 					>
 						Activate
 					</button>
@@ -78,7 +78,7 @@
 
 		<div class="sticky top-14 z-20 -mx-4 bg-slate-50/95 px-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 dark:bg-gray-950/95">
 			<nav
-				class="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-gray-700"
+				class="tab-list"
 				role="tablist"
 				aria-label="Tenant sections"
 			>
@@ -91,10 +91,7 @@
 						aria-controls="tenant-panel-{item.id}"
 						tabindex={tab === item.id ? 0 : -1}
 						onclick={() => setTab(item.id)}
-						class="inline-flex shrink-0 items-center border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-4
-							{tab === item.id
-							? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
-							: 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900 dark:text-slate-400 dark:hover:border-gray-600 dark:hover:text-white'}"
+						class="tab"
 					>
 						{item.label}
 						{#if item.id === "billing" && !org.billing}
@@ -123,19 +120,19 @@
 				<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 					<div class="card">
 						<div class="card-body">
-							<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Members</p>
+							<p class="eyebrow">Members</p>
 							<p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{org.memberCount}</p>
 						</div>
 					</div>
 					<div class="card">
 						<div class="card-body">
-							<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Teams</p>
+							<p class="eyebrow">Teams</p>
 							<p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{org.teamCount}</p>
 						</div>
 					</div>
 					<button type="button" class="card text-left transition-colors hover:border-brand-300 dark:hover:border-brand-700" onclick={() => setTab("billing")}>
 						<div class="card-body">
-							<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Credits</p>
+							<p class="eyebrow">Credits</p>
 							<p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
 								{org.billing ? formatCredits(org.billing.creditBalance) : "—"}
 							</p>
@@ -144,7 +141,7 @@
 					</button>
 					<button type="button" class="card text-left transition-colors hover:border-brand-300 dark:hover:border-brand-700" onclick={() => setTab("operations")}>
 						<div class="card-body">
-							<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Flags on</p>
+							<p class="eyebrow">Flags on</p>
 							<p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
 								{flagSummary.on}<span class="text-base font-medium text-slate-400">/{flagSummary.total}</span>
 							</p>
@@ -308,7 +305,7 @@
 
 							{#if usageMeters.length > 0}
 								<div>
-									<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Limits and usage</h3>
+									<h3 class="eyebrow">Limits and usage</h3>
 									<ul class="mt-3 space-y-3">
 										{#each usageMeters as row (row.label)}
 											<li>
@@ -340,7 +337,7 @@
 						</div>
 					</section>
 				{:else}
-					<section class="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+					<section class="notice notice--warning p-4">
 						<h2 class="text-sm font-semibold text-amber-950 dark:text-amber-100">No billing account</h2>
 						<p class="mt-1 text-sm text-amber-800 dark:text-amber-200">
 							Create one from the current {labelize(org.plan)} plan so credits, limits, and purchase history can be managed.
@@ -501,15 +498,13 @@
 										</p>
 									</div>
 									<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-										<div class="flex flex-wrap gap-1" role="group" aria-label="Filter feature flags">
+										<div class="segmented segmented--sm" role="group" aria-label="Filter feature flags">
 											{#each [{ id: "all", label: "All" }, { id: "on", label: "On" }, { id: "off", label: "Off" }, { id: "override", label: "Overrides" }] as option (option.id)}
 												<button
 													type="button"
 													aria-pressed={flagView === option.id}
 													onclick={() => (flagView = option.id as FlagView)}
-													class="rounded-md px-2.5 py-1 text-xs font-medium {flagView === option.id
-														? 'bg-brand-600 text-white'
-														: 'border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-gray-600 dark:text-slate-200 dark:hover:bg-gray-800'}"
+													class="segmented-item"
 												>
 													{option.label}
 												</button>
@@ -571,7 +566,7 @@
 														? 'border-slate-300 bg-white text-slate-700 dark:border-gray-600 dark:bg-gray-900 dark:text-slate-200'
 														: mode === 'on'
 															? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-200'
-															: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'}"
+															: 'border-red-300 bg-red-50 text-red-800 dark:border-red-700 dark:bg-red-950/40 dark:text-red-200'}"
 												>
 													<option value="default">Plan default</option>
 													<option value="on">Force on</option>

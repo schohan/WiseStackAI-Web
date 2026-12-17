@@ -143,17 +143,19 @@
 						Select a team from the header to create or update collections.
 					</p>
 				{:else}
-					<div class="flex gap-2 border-b border-slate-200 dark:border-gray-700 pb-2">
+					<div class="segmented" role="group" aria-label="Collection">
 						<button
 							type="button"
-							class="text-sm px-2 py-1 rounded-md {mode === 'pick' ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800'}"
+							class="segmented-item"
+							aria-pressed={mode === "pick"}
 							onclick={() => (mode = "pick")}
 						>
 							Add to existing
 						</button>
 						<button
 							type="button"
-							class="text-sm px-2 py-1 rounded-md {mode === 'create' ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800'}"
+							class="segmented-item"
+							aria-pressed={mode === "create"}
 							onclick={() => (mode = "create")}
 						>
 							New collection

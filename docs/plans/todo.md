@@ -1,3 +1,35 @@
+# App-wide styles: one look for every page (2026-12-17)
+
+Goal: every page uses the comparison page's surfaces, colours and controls from shared classes, so a new page cannot drift.
+
+**Found:** `components.css` has `.card`, `.badge--*`, `.btn--*`, `.tab`, `.chip`, `.page-title`, `.form-*`, but adoption is partial (`.tab` used once, 7 hand-built tab lists; `.page-title` used once while h1s come in 8 variants). No shared class for tinted panels, section labels (112 hand-written, 6 variants), segmented toggles (38 sites, two looks), switches, notices (~70 boxes, 12+ variants), progress bars or stat tiles. Status colours mix emerald/green, red/rose, sky/blue; 112 buttons skip `.btn`; `.card-footer` is defined twice.
+
+**Decisions (2026-12-17):**
+- The comparison page (`/app/projects/:id/compare/:matchId`) is the visual reference: purpose-tinted surfaces, underline tabs with count pills, white-on-grey toggles, switches for on/off settings, pinned action bars.
+- Surfaces by purpose: white card for content, grey (`slate-50`) panel for context such as the prompt, brand-tinted panel with a left accent for the decision or primary next step, amber/red/emerald/sky only for status.
+- Status colours: success emerald, warning amber, danger red, info sky. No green, rose or blue for status.
+- Page titles: one style, 24px semibold with tight tracking (the comparison header), replacing the 8 current h1 variants.
+- Looks live in `components.css` classes; only controls with behaviour (Tabs, Switch, SegmentedControl) become Svelte components in `src/components/ui/`.
+- Every UI change reuses these first; a new shared class is added to `components.css` (and listed in coding standards) before a page uses it. Standing rule in `AGENTS.md` → "UI and styles".
+- Migration order: comparison page, app pages, project/benchmark/dataset pages, admin pages last.
+
+- [x] Tokens: surface, border and text roles in `theme.css` with dark values set once; status tones fixed to emerald / amber / red / sky
+- [x] Classes in `components.css`: `.panel--muted`, `.panel--accent`, `.eyebrow`, `.page-title`/`.page-meta` (one h1 style), `.tab-count`, `.segmented`, `.notice--*`, `.meter`, `.stat`, `.kbd`; remove duplicates
+- [x] Shared Svelte controls where behaviour matters: `Tabs` (ARIA keys), `Switch`, `SegmentedControl` in `src/components/ui/`
+- [x] Move the comparison page onto them first (it is the reference)
+- [x] Migrate app pages: dashboard, registry, collections, spend, members, teams, settings, planning, projects, benchmarks, datasets
+- [x] Migrate admin pages
+- [x] Guard test: fail on `green-`/`rose-`/`blue-` status colours, `role="tablist"` outside `ui/`, ad hoc h1 classes
+- [x] Update `docs/00-llm-context/coding-standards.md` with the class list
+- [x] Check every migrated page at 1440px, 375px and dark mode
+
+**Review (2026-12-17):**
+- **Built:** surface roles in `theme.css` with dark values set once; shared classes `.page-title`, `.page-meta`, `.section-title`, `.eyebrow`, `.panel--muted`, `.panel--accent`, `.notice--*`, `.text-error`, `.tab-count`, `.segmented`, `.switch`, `.meter`, `.stat`, `.kbd` in `components.css` (in `@layer components`, so utilities still override them); `Tabs`, `Switch`, `SegmentedControl` in `src/components/ui/`. Removed the duplicate `.card-footer` and the unused small `.page-title`.
+- **Migrated:** the comparison page and watch panel first, then by script across components, app pages, layouts and feature UI: 47 page titles, 107 section labels, 66 notices, 102 green/rose/blue colours. By hand: 6 tab lists and 13 toggle groups (Spend period, registry layout, project filters and sort, comparisons filter, benchmarks list, model source and sort, feature flags, feature releases, refresh outcomes, admin spend, save to collection).
+- **Guard:** `src/test/styles/shared-styles.test.ts` fails on green/rose/blue status colours and on hand-written page titles, tab lists, switches and section labels.
+- **Checks:** vitest 238 files / 1,694 tests pass; svelte-check still at the same 58 errors and 45 warnings; astro check 0 errors. Browser: all 14 app pages tested have a 24px semibold title; comparison page unchanged in look; Spend, Registry, project and Watches at 1440px; Watches and comparison in dark mode; Spend at 375px with no sideways scroll.
+- **Not covered:** admin pages were migrated but not opened (this account is not a superadmin). Filter chips with counts in the admin model registry keep their own look. Multi-select chips and selectable rows were left as they are.
+
 # Comparison page: structure by purpose (2026-12-17)
 
 `/app/projects/:id/compare/:matchId` mixed five jobs (context, review, results, decision, history) in identical white cards, ~1,430px tall, with the ranking collapsed and ~8 actions always visible. `QuickCompareResults.svelte` is 1,776 lines.

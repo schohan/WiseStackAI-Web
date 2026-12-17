@@ -5,6 +5,7 @@
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
 	import type { AttachedFile } from "../datasets/CaseFileInput.svelte";
 	import AttachmentsInput from "./AttachmentsInput.svelte";
+	import Tabs from "../ui/Tabs.svelte";
 	import ComparisonHeader from "./ComparisonHeader.svelte";
 	import ComparisonPromptPanel from "./ComparisonPromptPanel.svelte";
 	import ComparisonReview from "./ComparisonReview.svelte";
@@ -767,21 +768,6 @@
 		if (scrollToTabs) tablistEl?.scrollIntoView({ block: "start", behavior: "smooth" });
 	}
 
-	/** Arrow keys, Home and End move between tabs, as in the WAI-ARIA tabs pattern. */
-	function onTabKeydown(event: KeyboardEvent) {
-		const index = currentTab ? tabs.indexOf(currentTab) : 0;
-		const next =
-			event.key === "ArrowRight" ? tabs[(index + 1) % tabs.length]
-			: event.key === "ArrowLeft" ? tabs[(index - 1 + tabs.length) % tabs.length]
-			: event.key === "Home" ? tabs[0]
-			: event.key === "End" ? tabs[tabs.length - 1]
-			: null;
-		if (!next) return;
-		event.preventDefault();
-		selectTab(next);
-		document.getElementById(`comparison-tab-${next}`)?.focus();
-	}
-
 	function showDecision() {
 		document.getElementById("comparison-decision")?.scrollIntoView({ block: "start", behavior: "smooth" });
 		document.getElementById("best-match-title")?.focus({ preventScroll: true });
@@ -1051,36 +1037,19 @@
 							{/if}
 						{:else}
 							{#if tabs.length > 1}
-								<div
-									role="tablist"
-									aria-label="Comparison sections"
-									tabindex="-1"
-									class="mb-5 flex scroll-mt-20 gap-1 overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_0_var(--color-slate-200)] dark:shadow-[inset_0_-1px_0_var(--color-gray-700)]"
-									bind:this={tablistEl}
-									onkeydown={onTabKeydown}
-								>
-									{#each tabs as tab (tab)}
-										<button
-											type="button"
-											role="tab"
-											id="comparison-tab-{tab}"
-											aria-selected={currentTab === tab}
-											aria-controls="comparison-panel-{tab}"
-											tabindex={currentTab === tab ? 0 : -1}
-											class="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-medium {currentTab === tab
-												? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300'
-												: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}"
-											onclick={() => selectTab(tab)}
-										>
-											{COMPARISON_TAB_LABELS[tab]}
-											{#if tab === "review" && pairProgress.total > 1}
-												<span class="rounded-full bg-slate-100 px-1.5 py-px text-[11px] tabular-nums text-slate-600 dark:bg-gray-800 dark:text-slate-300">{pairProgress.rated}/{pairProgress.total}</span>
-											{:else if tab === "history"}
-												<span class="rounded-full bg-slate-100 px-1.5 py-px text-[11px] tabular-nums text-slate-600 dark:bg-gray-800 dark:text-slate-300">{earlierRuns.length}</span>
-											{/if}
-										</button>
-									{/each}
-								</div>
+								<Tabs
+									class="mb-5 scroll-mt-20"
+									label="Comparison sections"
+									idPrefix="comparison"
+									tabs={tabs.map((tab) => ({
+										id: tab,
+										label: COMPARISON_TAB_LABELS[tab],
+										count: tab === "review" && pairProgress.total > 1 ? `${pairProgress.rated}/${pairProgress.total}` : tab === "history" ? earlierRuns.length : null,
+									}))}
+									selected={currentTab}
+									onSelect={(tab) => selectTab(tab)}
+									bind:tablist={tablistEl}
+								/>
 							{/if}
 
 							<div id="comparison-panel-review" role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? "comparison-tab-review" : undefined} hidden={currentTab !== "review"}>

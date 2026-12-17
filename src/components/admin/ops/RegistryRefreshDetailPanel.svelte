@@ -198,18 +198,16 @@
 				<a class="text-sm font-medium text-brand-600 hover:underline" href={`/app/admin/registry?tab=staged&runId=${encodeURIComponent(jobId)}`}>Review changes</a>
 			{/if}
 		</div>
-		<div class="flex flex-wrap gap-2">
+		<div class="segmented segmented--sm" role="group" aria-label="Outcome">
 			{#each OUTCOME_TABS as tab (tab.id)}
 				<button
 					type="button"
-					class="rounded-full px-3 py-1 text-xs font-medium {outcomeTab === tab.id
-						? 'bg-brand-600 text-white'
-						: 'bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-slate-200'}"
+					class="segmented-item"
 					aria-pressed={outcomeTab === tab.id}
 					onclick={() => selectOutcome(tab.id)}
 				>
 					{tab.label}
-					<span class="tabular-nums opacity-80">({outcomeCounts[tab.id]})</span>
+					<span class="tab-count">{outcomeCounts[tab.id]}</span>
 				</button>
 			{/each}
 		</div>

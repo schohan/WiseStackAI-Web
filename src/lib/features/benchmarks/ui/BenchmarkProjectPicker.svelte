@@ -131,7 +131,7 @@
 		</div>
 	{:else}
 		{#if readyToEvaluate.length > 0}
-			<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
+			<p class="eyebrow mb-2">
 				Ready to run or continue
 			</p>
 			<ul class="space-y-2 mb-4">
@@ -172,7 +172,7 @@
 		{#if needsModelSelection.length > 0}
 			<details class="group">
 				<summary
-					class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide cursor-pointer list-none flex items-center gap-1"
+					class="eyebrow cursor-pointer list-none flex items-center gap-1"
 				>
 					<span class="group-open:rotate-90 transition-transform" aria-hidden="true">▸</span>
 					No models selected yet ({needsModelSelection.length})

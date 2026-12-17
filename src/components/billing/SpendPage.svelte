@@ -12,7 +12,7 @@
 
 <div class="space-y-6">
 	<div>
-		<h1 class="text-xl font-semibold text-slate-900 dark:text-white">Spend</h1>
+		<h1 class="page-title">Spend</h1>
 		<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
 			{#if canViewOrg}
 				Credits this organization spent, and the executions behind them.

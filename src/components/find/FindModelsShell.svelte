@@ -193,7 +193,7 @@
 					}}
 				/>
 			{:else}
-				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{pageTitle}</h1>
+				<h1 class="page-title">{pageTitle}</h1>
 			{/if}
 			<p class="page-lede">{pageSubtitle}</p>
 		</div>

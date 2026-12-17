@@ -269,7 +269,7 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="border-2 border-dashed rounded-lg p-8 text-center transition-colors {dragOver
-				? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20'
+				? 'border-sky-400 bg-sky-50 dark:bg-sky-900/20'
 				: 'border-slate-300 dark:border-gray-600'}"
 			ondrop={(e) => {
 				e.preventDefault();
@@ -401,7 +401,7 @@
 	{/if}
 
 	{#if parseError}
-		<div class="mt-3 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 p-3">
+		<div class="notice notice--danger mt-3 p-3">
 			<p class="text-sm text-red-800 dark:text-red-200">{parseError}</p>
 		</div>
 	{/if}

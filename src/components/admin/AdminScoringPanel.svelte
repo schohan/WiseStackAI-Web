@@ -348,12 +348,12 @@
 	</section>
 
 	{#if error}
-		<div class="rounded-md border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30 px-4 py-3 text-sm text-red-800 dark:text-red-200">
+		<div class="notice notice--danger px-4 py-3 text-sm">
 			{error}
 		</div>
 	{/if}
 	{#if notice}
-		<div class="rounded-md border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-800 dark:text-green-200">
+		<div class="notice notice--success px-4 py-3 text-sm">
 			{notice}
 		</div>
 	{/if}
@@ -388,7 +388,7 @@
 
 		<div class="overflow-x-auto">
 			<table class="min-w-full text-sm">
-				<thead class="bg-slate-50 dark:bg-gray-800/60 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				<thead class="eyebrow bg-slate-50 dark:bg-gray-800/60 text-left">
 					<tr>
 						{#each visibleColumns as column (column.field)}
 							<th scope="col" class="px-4 py-2 font-medium" aria-sort={column.field === sortField ? (sortOrder === "asc" ? "ascending" : "descending") : undefined}>

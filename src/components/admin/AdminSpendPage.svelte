@@ -96,27 +96,25 @@
 
 <div class="space-y-6">
 	<div>
-		<h1 class="text-xl font-semibold text-slate-900 dark:text-white">Spend</h1>
+		<h1 class="page-title">Spend</h1>
 		<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
 			Tenant credits and the dollars upstream providers charged WiseStack. Those are different meters.
 		</p>
 	</div>
 
-	<div class="flex gap-2">
+	<div class="segmented" role="group" aria-label="Spend view">
 		<button
 			type="button"
-			class="rounded-md px-3 py-1.5 text-sm font-medium {section === 'organizations'
-				? 'bg-brand-600 text-white'
-				: 'border border-slate-300 dark:border-gray-600 text-slate-700 dark:text-slate-200'}"
+			class="segmented-item"
+			aria-pressed={section === "organizations"}
 			onclick={() => (section = "organizations")}
 		>
 			Organizations
 		</button>
 		<button
 			type="button"
-			class="rounded-md px-3 py-1.5 text-sm font-medium {section === 'providers'
-				? 'bg-brand-600 text-white'
-				: 'border border-slate-300 dark:border-gray-600 text-slate-700 dark:text-slate-200'}"
+			class="segmented-item"
+			aria-pressed={section === "providers"}
 			onclick={() => (section = "providers")}
 		>
 			Providers
@@ -173,7 +171,7 @@
 					<p class="text-xs text-slate-500 dark:text-slate-400">{provider.callCount} reported calls</p>
 					<div class="mt-4 grid gap-6 lg:grid-cols-2">
 						<div>
-							<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Organizations</h3>
+							<h3 class="eyebrow">Organizations</h3>
 							<ul class="mt-2 divide-y divide-slate-200 dark:divide-gray-700 text-sm">
 								{#each provider.organizations as org (org.organizationId)}
 									<li class="flex items-center justify-between py-2">
@@ -189,7 +187,7 @@
 							</ul>
 						</div>
 						<div>
-							<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Activities</h3>
+							<h3 class="eyebrow">Activities</h3>
 							<ul class="mt-2 divide-y divide-slate-200 dark:divide-gray-700 text-sm">
 								{#each provider.activities as activity (activity.reason)}
 									<li class="flex items-center justify-between py-2">

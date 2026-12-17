@@ -58,8 +58,8 @@
 		</div>
 	{:else}
 		<div class="mb-6">
-			<p class="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Shared collection</p>
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{data.collection.name}</h1>
+			<p class="eyebrow mb-1">Shared collection</p>
+			<h1 class="page-title">{data.collection.name}</h1>
 			{#if data.collection.description}
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-2">{data.collection.description}</p>
 			{/if}

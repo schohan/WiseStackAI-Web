@@ -159,7 +159,7 @@
 	</p>
 
 	{#if error}
-		<p class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert">
+		<p class="notice notice--danger px-3 py-2 text-sm" role="alert">
 			{error}
 		</p>
 	{/if}
@@ -180,15 +180,13 @@
 							</div>
 							<p class="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">{feature.key}</p>
 						</div>
-						<div class="flex flex-wrap gap-1" role="group" aria-label="{feature.label} availability">
+						<div class="segmented segmented--sm" role="group" aria-label="{feature.label} availability">
 							{#each modesFor(feature) as option (option.id)}
 								<button
 									type="button"
 									aria-pressed={feature.mode === option.id}
 									onclick={() => setMode(feature.key, option.id)}
-									class="rounded-md px-2.5 py-1 text-xs font-medium {feature.mode === option.id
-										? 'bg-brand-600 text-white'
-										: 'border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-gray-600 dark:text-slate-200 dark:hover:bg-gray-800'}"
+									class="segmented-item"
 								>
 									{option.label}
 								</button>

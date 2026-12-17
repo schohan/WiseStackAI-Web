@@ -212,7 +212,7 @@
 		{#if !embedded}
 			<!-- Header -->
 			<div class="mb-6">
-				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Decision History</h1>
+				<h1 class="page-title">Decision History</h1>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 					{#if projectFilterId}
 						Model selection decisions for this project.

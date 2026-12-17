@@ -124,7 +124,7 @@
 		<form onsubmit={handleSubmit}>
 			<div class="modal-body space-y-4">
 				{#if success}
-					<div class="rounded-md bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 p-3">
+					<div class="notice notice--success p-3">
 						<p class="text-sm text-emerald-800 dark:text-emerald-200">
 							Invite sent to <strong>{email}</strong>
 						</p>
@@ -132,7 +132,7 @@
 				{/if}
 
 				{#if error}
-					<div class="rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3">
+					<div class="notice notice--danger p-3">
 						<p class="text-sm text-red-800 dark:text-red-200">{error}</p>
 					</div>
 				{/if}

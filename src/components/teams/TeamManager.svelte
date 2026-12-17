@@ -218,7 +218,7 @@
 <div class="max-w-5xl">
 	<div class="flex items-start justify-between mb-6">
 		<div>
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Teams</h1>
+			<h1 class="page-title">Teams</h1>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 				{teams.length} team{teams.length !== 1 ? "s" : ""} in your organization
 			</p>
@@ -234,7 +234,7 @@
 	</div>
 
 	{#if actionError}
-		<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3">
+		<div class="notice notice--danger mb-4 p-3">
 			<p class="text-sm text-red-800 dark:text-red-200">{actionError}</p>
 		</div>
 	{/if}
@@ -333,7 +333,7 @@
 													People who already belong to your organization can join this team.
 												</p>
 												{#if addError && candidatesTeamId === team._id}
-													<div class="mb-3 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-2">
+													<div class="notice notice--danger mb-3 p-2">
 														<p class="text-sm text-red-800 dark:text-red-200">{addError}</p>
 													</div>
 												{/if}
@@ -435,7 +435,7 @@
 				<div class="modal-body py-6">
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Create team</h2>
 					{#if createError}
-						<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-2">
+						<div class="notice notice--danger mb-4 p-2">
 							<p class="text-sm text-red-800 dark:text-red-200">{createError}</p>
 						</div>
 					{/if}

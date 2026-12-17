@@ -115,14 +115,14 @@
 					Benchmark runs can't call these models yet. The project can still shortlist and compare them.
 				</p>
 			{/if}
-			<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">
+			<p class="eyebrow mb-1">
 				What a good dataset looks like
 			</p>
 			<p class="text-sm text-slate-700 dark:text-slate-300 mb-3">
 				{selected.goldenDatasetRequirements ?? "Input and expected output samples."}
 			</p>
 			{#if selected.evalMetrics.length > 0}
-				<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">
+				<p class="eyebrow mb-1">
 					Suggested metrics
 				</p>
 				<div class="flex flex-wrap gap-1.5">

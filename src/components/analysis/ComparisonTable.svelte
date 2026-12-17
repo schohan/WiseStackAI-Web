@@ -148,7 +148,7 @@
 			<!-- Sticky model header -->
 			<thead>
 				<tr class="bg-slate-50 dark:bg-gray-800/50">
-					<th class="sticky left-0 z-10 bg-slate-50 dark:bg-gray-800/50 px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-[180px]">
+					<th class="eyebrow sticky left-0 z-10 bg-slate-50 dark:bg-gray-800/50 px-4 py-3 text-left min-w-[180px]">
 						Dimension
 					</th>
 					{#each result.models as model (model.modelId)}

@@ -113,7 +113,7 @@
 	</fieldset>
 
 	{#if error}
-		<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3" role="alert">
+		<div class="notice notice--warning p-3" role="alert">
 			<p class="text-sm text-amber-900 dark:text-amber-100">{error}</p>
 			{#if projectLimitReached}
 				<p class="text-sm text-amber-800/90 dark:text-amber-200/90 mt-2">

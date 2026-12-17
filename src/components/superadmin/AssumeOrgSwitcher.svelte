@@ -63,7 +63,7 @@
 </script>
 
 {#if assumedOrg}
-	<div class="flex min-w-0 items-center gap-1 rounded-md border border-amber-200 bg-amber-50 pl-2 pr-1 text-sm dark:border-amber-800 dark:bg-amber-950/40">
+	<div class="notice notice--warning flex min-w-0 items-center gap-1 pl-2 pr-1 text-sm">
 		<span class="max-w-56 truncate text-amber-800 dark:text-amber-200" title={`Viewing as ${orgName || "—"}`}>
 			Viewing as: {orgName || "—"}
 		</span>

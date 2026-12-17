@@ -1050,7 +1050,7 @@
 	{/snippet}
 
 	{#if promoteSuccess}
-		<div class="rounded-md border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-800 dark:text-green-200">
+		<div class="notice notice--success px-4 py-3 text-sm">
 			{promoteSuccess}
 		</div>
 	{/if}
@@ -1671,7 +1671,7 @@
 									<td class="px-3 py-2 font-mono text-slate-700 dark:text-slate-300">{preview.inferenceId}</td>
 									<td class="px-3 py-2">
 										{#if preview.mode === "create"}
-											<span class="inline-flex rounded-full bg-green-100 dark:bg-green-900/40 px-2 py-0.5 text-xs text-green-800 dark:text-green-200">Create</span>
+											<span class="inline-flex rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 text-xs text-emerald-800 dark:text-emerald-200">Create</span>
 										{:else if preview.mode === "update"}
 											<span class="inline-flex rounded-full bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-200">
 												Update ({preview.changes.length} change{preview.changes.length === 1 ? "" : "s"})

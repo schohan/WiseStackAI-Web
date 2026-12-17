@@ -41,7 +41,7 @@
 
 	<div class="h-2 bg-slate-100 dark:bg-gray-800 rounded-full overflow-hidden">
 		<div
-			class="h-full bg-blue-500 transition-all duration-300"
+			class="h-full bg-sky-500 transition-all duration-300"
 			style="width: {Math.round(progress * 100)}%"
 		></div>
 	</div>

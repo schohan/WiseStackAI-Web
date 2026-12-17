@@ -19,7 +19,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			What you can do
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
@@ -36,7 +36,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Row format
 		</h3>
 		<ul class="space-y-1.5 list-disc pl-4">
@@ -57,7 +57,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			How to import
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
@@ -68,7 +68,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			After import
 		</h3>
 		<p>
@@ -85,7 +85,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Actions
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
@@ -102,7 +102,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Version selector
 		</h3>
 		<p>
@@ -120,7 +120,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Supported formats
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
@@ -131,7 +131,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Metadata
 		</h3>
 		<p>
@@ -141,7 +141,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Other tabs
 		</h3>
 		<p>
@@ -161,7 +161,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Workflow
 		</h3>
 		<ol class="space-y-2 list-decimal pl-4">
@@ -174,7 +174,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Synthesis options
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
@@ -199,7 +199,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			How to build groups
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
@@ -213,7 +213,7 @@
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Example
 		</h3>
 		<pre
@@ -225,7 +225,7 @@ Authentication uses Bearer tokens.</pre>
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			vs. From documents
 		</h3>
 		<p>
@@ -244,7 +244,7 @@ Authentication uses Bearer tokens.</pre>
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			What to check
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
@@ -255,7 +255,7 @@ Authentication uses Bearer tokens.</pre>
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Save
 		</h3>
 		<p>
@@ -272,7 +272,7 @@ Authentication uses Bearer tokens.</pre>
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Import only
 		</h3>
 		<p>
@@ -282,7 +282,7 @@ Authentication uses Bearer tokens.</pre>
 	</section>
 
 	<section>
-		<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+		<h3 class="eyebrow mb-2">
 			Tip
 		</h3>
 		<p>

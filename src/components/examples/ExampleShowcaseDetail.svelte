@@ -123,13 +123,13 @@
 	<p class="text-sm text-red-600 dark:text-red-400">{error}</p>
 {:else if example}
 	<header class="mb-6">
-		<p class="text-xs font-medium uppercase tracking-wide text-slate-500">
+		<p class="eyebrow">
 			{kind === "benchmark" ? "Example benchmark" : "Example Quick Compare"}
 		</p>
 		{#if review}
 			<h2 class="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{example.title}</h2>
 		{:else}
-			<h1 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{example.title}</h1>
+			<h1 class="page-title mt-1">{example.title}</h1>
 		{/if}
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{example.description}</p>
 		{#if example.setup?.runner === "mock"}

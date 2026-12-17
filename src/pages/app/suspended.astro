@@ -16,7 +16,7 @@ if (!ctx.orgSuspended || ctx.isSuperadmin) return Astro.redirect("/app");
 <AppLayout title="Organization suspended — WiseStackAI" userEmail={session.user?.email} hideAppNav={true}>
 	<div class="max-w-xl mx-auto">
 		<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-6">
-			<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-3">
+			<h1 class="page-title mb-3">
 				{ctx.orgName ?? "Your organization"} is suspended
 			</h1>
 			<p class="text-slate-600 dark:text-slate-400 mb-4">

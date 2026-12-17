@@ -454,13 +454,13 @@
 {#snippet composer()}
 	<header class="page-header mb-6">
 		<div class="min-w-0 flex-1">
-			<h2 class="page-title">{embedded ? "Compare models on your prompt" : "Compare models"}</h2>
+			<h2 class={embedded ? "section-title" : "page-title"}>{embedded ? "Compare models on your prompt" : "Compare models"}</h2>
 			<p class="page-lede">Send one prompt, with any files, to several models and read their answers side by side. Then choose the best model.</p>
 		</div>
 		<button type="button" class="btn text-sm shrink-0" onclick={() => (examplesOpen = true)}>Examples</button>
 	</header>
 	{#if prefillNote}
-		<p role="status" class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{prefillNote}</p>
+		<p role="status" class="notice notice--info mb-4 px-4 py-3 text-sm">{prefillNote}</p>
 	{/if}
 	<ExampleDrawer
 		kind="model-match"

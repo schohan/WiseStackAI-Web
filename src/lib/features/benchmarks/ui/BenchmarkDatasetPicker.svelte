@@ -149,7 +149,7 @@
 
 	{#if scenario?.goldenDatasetRequirements}
 		<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-900/40 px-4 py-3">
-			<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">What a good dataset looks like</p>
+			<p class="eyebrow">What a good dataset looks like</p>
 			<p class="mt-1 text-sm text-slate-700 dark:text-slate-300">{scenario.goldenDatasetRequirements}</p>
 		</div>
 	{/if}
@@ -196,7 +196,7 @@
 					{/if}
 				</div>
 			{:else if scenario}
-				<p class="px-4 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Fits {scenario.title}</p>
+				<p class="eyebrow px-4 pt-3 pb-1">Fits {scenario.title}</p>
 				{#if groups.fitting.length}
 					{@render rows(groups.fitting)}
 				{:else}
@@ -209,7 +209,7 @@
 					</div>
 				{/if}
 				{#if groups.other.length}
-					<p class="px-4 pt-3 pb-1 border-t border-slate-100 dark:border-gray-800 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Other datasets</p>
+					<p class="eyebrow px-4 pt-3 pb-1 border-t border-slate-100 dark:border-gray-800">Other datasets</p>
 					{@render rows(groups.other)}
 				{/if}
 			{:else}

@@ -16,7 +16,7 @@
 
 <div class="grid gap-3 md:grid-cols-2">
 	<section class="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-gray-700" aria-label={baselineLabel}>
-		<h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{baselineLabel}</h4>
+		<h4 class="eyebrow">{baselineLabel}</h4>
 		<p class="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm">
 			{#if parts}
 				{#each parts as part, index (index)}
@@ -28,7 +28,7 @@
 		</p>
 	</section>
 	<section class="min-w-0 rounded-lg border border-slate-200 p-3 dark:border-gray-700" aria-label={latestLabel}>
-		<h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{latestLabel}</h4>
+		<h4 class="eyebrow">{latestLabel}</h4>
 		<p class="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm">
 			{#if parts}
 				{#each parts as part, index (index)}

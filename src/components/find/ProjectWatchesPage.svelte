@@ -122,7 +122,7 @@
 			{#if loading}
 				<p role="status" class="text-sm text-slate-500">Loading watches…</p>
 			{:else if error}
-				<div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+				<div role="alert" class="notice notice--danger px-4 py-3 text-sm">
 					{error}
 					<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
 				</div>

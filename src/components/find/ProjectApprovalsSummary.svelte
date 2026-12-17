@@ -145,7 +145,7 @@
 {#if loading}
 	<p role="status" class="text-sm text-slate-500">Loading approvals…</p>
 {:else if error}
-	<div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+	<div role="alert" class="notice notice--danger px-4 py-3 text-sm">
 		{error}
 		<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
 	</div>
@@ -160,7 +160,7 @@
 						<ul class="mt-2 divide-y divide-slate-100 dark:divide-gray-800">
 							{#each byScenario as group (group.scenarioId ?? "general")}
 								<li class="py-3">
-									<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{group.label}</p>
+									<p class="eyebrow">{group.label}</p>
 									{#if group.current}
 										<ul>{@render approvalRow(group.current)}</ul>
 									{:else}

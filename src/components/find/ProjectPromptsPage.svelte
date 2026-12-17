@@ -160,7 +160,7 @@
 			</div>
 
 			{#if actionError}
-				<p role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">{actionError}</p>
+				<p role="alert" class="notice notice--danger px-4 py-3 text-sm">{actionError}</p>
 			{/if}
 
 			{#if !canReadPrompts}
@@ -170,7 +170,7 @@
 			{:else if loading}
 				<p role="status" class="text-sm text-slate-500">Loading prompts…</p>
 			{:else if error}
-				<div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+				<div role="alert" class="notice notice--danger px-4 py-3 text-sm">
 					{error}
 					<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
 				</div>
@@ -197,7 +197,7 @@
 							<span class="badge ml-2">v{pinned.version}</span>
 						</p>
 						{#if pinned.currentVersion > pinned.version}
-							<div class="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+							<div class="notice notice--warning mt-2 flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
 								<span>Version {pinned.currentVersion} of this prompt exists. New benchmarks and comparisons still start with v{pinned.version}.</span>
 								{#if canPinPrompt}
 									<button

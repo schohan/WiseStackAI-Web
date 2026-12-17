@@ -23,7 +23,7 @@
 
 <aside class="card p-5 space-y-5 h-fit lg:sticky lg:top-4" aria-label="Benchmark summary">
 	<section>
-		<h2 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Scenario</h2>
+		<h2 class="eyebrow mb-1">Scenario</h2>
 		{#if scenario}
 			<p class="text-sm font-semibold text-slate-900 dark:text-white">{scenario.title}</p>
 			<p class="text-xs text-slate-500 dark:text-slate-400">{scenario.category}</p>
@@ -43,7 +43,7 @@
 	</section>
 
 	<section>
-		<h2 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
+		<h2 class="eyebrow mb-1">
 			Models ({models.length})
 		</h2>
 		{#if models.length === 0}
@@ -69,12 +69,12 @@
 	</section>
 
 	<section>
-		<h2 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Dataset</h2>
+		<h2 class="eyebrow mb-1">Dataset</h2>
 		<p class="text-sm text-slate-800 dark:text-slate-200">{datasetLabel ?? "Not chosen yet"}</p>
 	</section>
 
 	<section class="border-t border-slate-200 dark:border-gray-700 pt-4">
-		<h2 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Estimate</h2>
+		<h2 class="eyebrow mb-1">Estimate</h2>
 		<p class="text-sm font-semibold text-slate-900 dark:text-white">
 			{estimate === null ? "After you choose a dataset" : `~${estimate.toLocaleString()} credits`}
 		</p>

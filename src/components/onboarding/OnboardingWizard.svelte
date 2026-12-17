@@ -173,7 +173,7 @@
 <div class="mx-auto max-w-2xl">
 	<!-- Header -->
 	<div class="mb-8 text-center">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+		<h1 class="page-title">
 			Welcome, {userName}
 		</h1>
 		<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -223,7 +223,7 @@
 
 	<!-- Error banner -->
 	{#if error}
-		<div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+		<div class="notice notice--danger mb-6 px-4 py-3 text-sm">
 			{error}
 		</div>
 	{/if}

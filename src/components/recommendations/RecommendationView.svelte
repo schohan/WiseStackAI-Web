@@ -163,7 +163,7 @@
 	<!-- Header -->
 	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 		<div>
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+			<h1 class="page-title">
 				Recommendations
 			</h1>
 			{#if recSet}
@@ -185,7 +185,7 @@
 
 	<!-- Error -->
 	{#if error}
-		<div class="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3">
+		<div class="notice notice--danger px-4 py-3">
 			<p class="text-sm text-red-700 dark:text-red-300">{error}</p>
 		</div>
 	{/if}
@@ -225,7 +225,7 @@
 				</p>
 				{#if recSet.metadata.unsatisfiedConstraints?.length}
 					<div class="inline-flex flex-col gap-1 text-left">
-						<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+						<p class="eyebrow">
 							Unsatisfied Constraints
 						</p>
 						{#each recSet.metadata.unsatisfiedConstraints as constraint (constraint)}

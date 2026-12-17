@@ -187,7 +187,7 @@
 		</div>
 	{:else if errorCode === "BILLING_NOT_FOUND" && canManageBilling}
 		<div
-			class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4"
+			class="notice notice--warning p-4"
 		>
 			<h2 class="text-sm font-semibold text-amber-900 dark:text-amber-100">
 				Billing account not set up
@@ -210,7 +210,7 @@
 		</div>
 	{:else if error}
 		<div
-			class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4"
+			class="notice notice--warning p-4"
 		>
 			<p class="text-sm text-amber-800 dark:text-amber-200">{error}</p>
 			<button type="button" class="btn--secondary mt-3" onclick={() => loadAll()}>

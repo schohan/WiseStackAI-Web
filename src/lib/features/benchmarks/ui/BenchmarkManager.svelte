@@ -308,7 +308,7 @@
 		<div class="flex items-center justify-between mb-6">
 			{#if !embedded}
 				<div>
-					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Benchmarks</h1>
+					<h1 class="page-title">Benchmarks</h1>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 						{benchmarks.length} benchmark{benchmarks.length !== 1 ? "s" : ""}
 						{#if projectFilterId}
@@ -346,7 +346,7 @@
 
 		<!-- Action error banner -->
 		{#if actionError}
-			<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 flex items-center justify-between">
+			<div class="notice notice--danger mb-4 p-3 flex items-center justify-between">
 				<p class="text-sm text-red-800 dark:text-red-200">{actionError}</p>
 				<button class="text-red-500 hover:text-red-700 p-1" onclick={dismissError} aria-label="Dismiss error">
 					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

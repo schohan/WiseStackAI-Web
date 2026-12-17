@@ -369,7 +369,7 @@
 	<!-- Header -->
 	<div class="flex items-start justify-between mb-6">
 		<div>
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Members</h1>
+			<h1 class="page-title">Members</h1>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 				{membersTotal} member{membersTotal !== 1 ? "s" : ""} in your organization
 			</p>
@@ -386,9 +386,9 @@
 
 	<!-- Action error banner -->
 	{#if passwordNotice}
-		<div class="mb-4 rounded-md bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 p-3 flex items-center justify-between">
-			<p class="text-sm text-green-800 dark:text-green-200">{passwordNotice}</p>
-			<button class="text-green-700 hover:text-green-900 p-1" onclick={() => (passwordNotice = null)} aria-label="Dismiss notice">
+		<div class="notice notice--success mb-4 p-3 flex items-center justify-between">
+			<p class="text-sm text-emerald-800 dark:text-emerald-200">{passwordNotice}</p>
+			<button class="text-emerald-700 hover:text-emerald-900 p-1" onclick={() => (passwordNotice = null)} aria-label="Dismiss notice">
 				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
 				</svg>
@@ -397,7 +397,7 @@
 	{/if}
 
 	{#if actionError}
-		<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 flex items-center justify-between">
+		<div class="notice notice--danger mb-4 p-3 flex items-center justify-between">
 			<p class="text-sm text-red-800 dark:text-red-200">{actionError}</p>
 			<button class="text-red-500 hover:text-red-700 p-1" onclick={dismissError} aria-label="Dismiss error">
 				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -699,7 +699,7 @@
 						Add <strong>{addToTeamMember.user.name || addToTeamMember.user.email}</strong> to a team.
 					</p>
 					{#if addToTeamError}
-						<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-2">
+						<div class="notice notice--danger mb-4 p-2">
 							<p class="text-sm text-red-800 dark:text-red-200">{addToTeamError}</p>
 						</div>
 					{/if}

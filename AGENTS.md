@@ -48,6 +48,12 @@
 - A change to a workflow's code path, data, settings or failure modes, or to an ops command a task uses, updates its runbook in the same commit.
 - `src/test/docs/doc-paths.test.ts` fails if a living doc (anything in `docs/` outside `archive/` and `plans/`) cites a file that no longer exists.
 
+## UI and styles
+- Before building or changing any UI, read `src/styles/components.css`, `src/styles/theme.css`, `src/components/ui/` and the "CSS and Tailwind" section of `docs/00-llm-context/coding-standards.md`, and use what is there. Look at the comparison page (`src/components/quick-compare/Comparison*.svelte`), the visual reference, for how surfaces, tabs, toggles and switches should look.
+- Do not hand-write a look that a shared class or `ui/` component already gives (cards, panels, badges, buttons, tabs, toggles, switches, notices, section labels, page titles). If something is missing, add one shared class or component, list it in the coding standards, then use it; never a page-local variant.
+- Status colours are emerald (success), amber (warning), red (danger), sky (info). Every new style has a dark-mode value.
+- Check the change at desktop and phone width and in dark mode, next to a page that already uses the same pieces.
+
 ## Core Principles
 - **Simplicity First**: Make every change as simple as possible. Impact minimal code.
 - **No Laziness**: Find root causes. No temporary fixes. Senior developer standards.
