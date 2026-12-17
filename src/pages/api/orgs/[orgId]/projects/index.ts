@@ -9,6 +9,8 @@ import {
   getSuperadminUserIds,
 } from "../../../../../lib/middleware";
 import { ProjectService } from "../../../../../lib/modules/projects/project.service";
+import { projectOwnerId } from "../../../../../lib/modules/projects/project-owner";
+import { loadCreatorProfiles } from "../../../../../lib/modules/auth/creator-profiles";
 import {
   ProjectNameConflictError,
   ProjectLimitError,
@@ -60,7 +62,15 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       excludeCreatedByUserIds: isSuperadmin ? undefined : superadminUserIds,
       userId: currentUserOid,
     });
-    return jsonResponse({ projects });
+    // Owner names for the Projects page cards, in one lookup.
+    const ownerIds = projects.map((project) => projectOwnerId(project));
+    const profiles = await loadCreatorProfiles(db, ownerIds);
+    return jsonResponse({
+      projects: projects.map((project, index) => {
+        const owner = profiles.get(ownerIds[index]!.toString());
+        return { ...project, ownerId: ownerIds[index]!.toString(), ...(owner ? { owner } : {}) };
+      }),
+    });
   } catch {
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },

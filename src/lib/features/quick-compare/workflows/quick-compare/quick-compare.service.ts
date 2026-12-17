@@ -51,7 +51,7 @@ import {
 } from "./quick-compare-job.schema";
 import { customerFacingProviderError } from "../../../../shared/provider-account-failure";
 import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
-import { QuickCompareRepository } from "./quick-compare.repository";
+import { QuickCompareRepository, type QuickCompareProjectSummary } from "./quick-compare.repository";
 import {
   isLiveRunCategory,
   QUICK_COMPARE_ACTIVE_STATUSES,
@@ -298,6 +298,15 @@ export class QuickCompareService {
   ): Promise<QuickCompareDocument[]> {
     await this.assertEnabled();
     return this.repo.findByProject(projectId, options);
+  }
+
+  /** Counts for the project cards, keyed by project id. Projects with none are left out. */
+  async summarizeByProjects(
+    projectIds: ObjectId[],
+  ): Promise<Record<string, QuickCompareProjectSummary>> {
+    await this.assertEnabled();
+    if (projectIds.length === 0) return {};
+    return Object.fromEntries(await this.repo.summarizeByProjects(projectIds));
   }
 
   async getQuickCompare(trialId: ObjectId, _ctx?: QuickCompareContext): Promise<QuickCompareDocument> {

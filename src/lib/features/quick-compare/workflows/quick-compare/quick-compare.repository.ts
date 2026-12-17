@@ -8,6 +8,14 @@ import {
   type QuickCompareStatus,
 } from "./quick-compare.schema";
 
+export interface QuickCompareProjectSummary {
+  total: number;
+  completed: number;
+  /** Queued or running now. */
+  running: number;
+  lastUpdatedAt: string;
+}
+
 export class QuickCompareRepository {
   constructor(
     private db: Db,
@@ -48,6 +56,43 @@ export class QuickCompareRepository {
       })
       .sort({ createdAt: -1 })
       .toArray();
+  }
+
+  /** Non-archived Quick Compares per project: how many, how many completed, and when one last changed. */
+  async summarizeByProjects(
+    projectIds: ObjectId[],
+  ): Promise<Map<string, QuickCompareProjectSummary>> {
+    const rows = await this.col()
+      .aggregate<{ _id: ObjectId; total: number; completed: number; running: number; lastUpdatedAt: Date }>([
+        {
+          $match: {
+            organizationId: this.orgId,
+            projectId: { $in: projectIds },
+            archivedAt: { $exists: false },
+          },
+        },
+        {
+          $group: {
+            _id: "$projectId",
+            total: { $sum: 1 },
+            completed: { $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] } },
+            running: { $sum: { $cond: [{ $in: ["$status", ["queued", "running"]] }, 1, 0] } },
+            lastUpdatedAt: { $max: "$updatedAt" },
+          },
+        },
+      ])
+      .toArray();
+    return new Map(
+      rows.map((row) => [
+        row._id.toString(),
+        {
+          total: row.total,
+          completed: row.completed,
+          running: row.running,
+          lastUpdatedAt: row.lastUpdatedAt.toISOString(),
+        },
+      ]),
+    );
   }
 
   async setArchived(

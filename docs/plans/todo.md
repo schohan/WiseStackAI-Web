@@ -1,3 +1,23 @@
+# Richer project cards on the Projects page (2026-12-17)
+
+**Goal:** `/app/projects` shows each project as a card with enough to decide where to go next, without
+opening it: workflow progress, what is running, what was approved, and who owns it.
+
+- [x] Quick Compare summary per project in one request: repository aggregate, service (feature check),
+      `GET /api/orgs/:orgId/quick-compare/summary?projectIds=…` (`quickCompare.read`), client helper
+- [x] `lib/find/project-card.ts`: pure view model (checklist progress and next step, counts, running work,
+      approved model, status), unit tested; reuses `buildProjectChecklist` so cards match the project page
+- [x] `ProjectCard.svelte` and a responsive card grid on the landing; the project sidebar keeps its compact rows
+- [x] Runbook, tests; check light and dark, desktop and phone
+- [x] Project list API returns owner names (one user lookup) so cards can show who owns each project
+
+**Review (2026-12-17):** done, not committed. 8 new view-model tests; 246 tests pass across find, Quick Compare and docs;
+svelte-check still 65 errors, none in changed files. In the browser: two projects show 2 of 7 with "Next: Set a default
+prompt" (matches the project page), 1 Quick Compare each, owner, and a working Next link; checked dark and light at
+1440 px and dark at 375 px. Not seen live: Running, Approved, Monitoring and Awaiting approval states (no such data here,
+covered by unit tests). No repository test for the new aggregate; it was exercised through the live endpoint only.
+
+
 # One project URL and one project list (2026-12-17)
 
 **Goal:** a project had two pages: a preview panel at `/app/projects?project=<id>` and the workspace at

@@ -7,6 +7,7 @@ A member creates a project (one per application scenario), then runs a Quick Com
 ## Code path
 
 1. Project: `src/pages/api/orgs/[orgId]/projects/index.ts` → `ProjectService` in `src/lib/modules/projects/project.service.ts`. `checkProjectLimit` reads the effective plan limits from `src/lib/features/billing/workflows/accounts/org-limits.ts`.
+   - The Projects page (`/app/projects`) shows one card per project. The list API adds each owner's name. Quick Compare counts come in one request from `src/pages/api/orgs/[orgId]/quick-compare/summary.ts` (`QuickCompareService.summarizeByProjects`; empty when the feature is off). `src/lib/find/project-card.ts` builds each card from the same checklist as the project page, so their progress agrees.
 2. Quick Compare UI: `src/pages/app/projects/[projectId]/shortlist/new.astro`. The cost estimate comes from `src/pages/api/orgs/[orgId]/quick-compare/estimate.ts`.
 3. Run: `src/pages/api/orgs/[orgId]/quick-compare/index.ts` (POST) → `QuickCompareService.createAndRun` in `src/lib/features/quick-compare/workflows/quick-compare/quick-compare.service.ts`:
    - `assertEnabled` checks the feature flag

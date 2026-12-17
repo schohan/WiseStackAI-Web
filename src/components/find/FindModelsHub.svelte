@@ -14,5 +14,5 @@
 </script>
 
 <FindModelsShell {orgId} mode="hub" {activeTeamId} {activeTeamName}>
-	<ProjectListPanel {orgId} {activeTeamId} {initialFilter} />
+	<ProjectListPanel {orgId} {activeTeamId} {initialFilter} layout="cards" />
 </FindModelsShell>

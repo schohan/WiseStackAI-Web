@@ -113,6 +113,33 @@ export async function fetchQuickCompareAccess(orgId: string): Promise<QuickCompa
   return (await res.json()) as QuickCompareAccess;
 }
 
+/** Non-archived Quick Compares in one project, for its card on the Projects page. */
+export interface QuickCompareProjectSummary {
+  total: number;
+  completed: number;
+  /** Queued or running now. */
+  running: number;
+  lastUpdatedAt: string;
+}
+
+/**
+ * Quick Compare counts for many projects in one request, keyed by project id. Empty when the feature is
+ * off or the viewer cannot read Quick Compares, so cards fall back to benchmark data.
+ */
+export async function fetchQuickCompareSummaries(
+  orgId: string,
+  projectIds: string[],
+): Promise<Record<string, QuickCompareProjectSummary>> {
+  if (projectIds.length === 0) return {};
+  const params = new URLSearchParams({ projectIds: projectIds.join(",") });
+  const res = await fetch(`/api/orgs/${orgId}/quick-compare/summary?${params}`).catch(() => null);
+  if (!res?.ok) return {};
+  const data = (await res.json().catch(() => ({}))) as {
+    summaries?: Record<string, QuickCompareProjectSummary>;
+  };
+  return data.summaries ?? {};
+}
+
 export async function listProjectQuickCompares(
   orgId: string,
   projectId: string,
