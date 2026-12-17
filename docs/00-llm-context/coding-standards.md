@@ -73,6 +73,9 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | Content box | `.card` (`.card-header`, `.card-body`, `.card-footer`) |
 | Context the reader needs but doesn't act on (prompt, inputs) | `.panel .panel--muted` |
 | The decision or main next step (one per page) | `.panel .panel--accent` |
+| Actions that lose data or access (archive, delete), last on the page | `.panel .panel--danger` (or `SettingsSection tone="danger"`) |
+| A settings page: titled sections with what each does beside its form | `components/ui/SettingsSection.svelte`, one per section, ids for links |
+| "On this page" links to a long page's sections | `components/ui/SectionNav.svelte` (`.section-nav`, `.section-nav-link`) |
 | Inline message | `.notice` + `.notice--danger`, `--warning`, `--success`, `--info`; `.text-error` for a line under a field |
 | Status label | `.badge` + `.badge--success`, `--warning`, `--danger`, `--info`, `--neutral` |
 | Tabs | `components/ui/Tabs.svelte` (`.tab-list`, `.tab`, `.tab-count`) |

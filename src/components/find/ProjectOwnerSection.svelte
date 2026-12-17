@@ -68,42 +68,34 @@
 		}
 	}
 
-	let section = $state<HTMLElement | null>(null);
-
 	$effect(() => {
-		void load().then(() => {
-			// The overview links here as #owner; the section only exists once the page hydrates.
-			if (window.location.hash === "#owner") section?.scrollIntoView({ block: "start" });
-		});
+		void load();
 	});
+
 </script>
 
-<section bind:this={section} id="owner" class="card scroll-mt-20 p-5" aria-labelledby="{sectionId}-title">
-	<h2 id="{sectionId}-title" class="mb-1 text-base font-semibold text-slate-900 dark:text-white">Owner</h2>
-	<p class="mb-3 text-sm text-slate-500 dark:text-slate-400">
-		Decisions, drift alerts and approval requests for this project go to its owner. If the owner leaves the organization, the
-		project moves to whoever removes them.
-	</p>
+<div aria-labelledby="{sectionId}-title">
+	<h3 id="{sectionId}-title" class="sr-only">Owner</h3>
 	{#if !loaded && !error}
-		<p class="text-sm text-slate-500 dark:text-slate-400">Loading owner…</p>
+		<p class="text-sm text-ink-subtle">Loading owner…</p>
 	{/if}
 	{#if owner}
-		<p class="text-sm text-slate-800 dark:text-slate-100">
-			{label(owner)}{#if owner.userId === currentUserId}<span class="text-slate-500 dark:text-slate-400"> · you</span>{/if}
+		<p class="text-sm text-ink"><span class="text-ink-muted">Owner:</span>
+			{label(owner)}{#if owner.userId === currentUserId}<span class="text-ink-subtle"> · you</span>{/if}
 		</p>
 		{#if !canTransfer}
-			<p class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+			<p class="mt-3 text-xs text-ink-subtle">
 				Only the owner, an organization admin, or an admin of this project's team can transfer it.
 			</p>
 		{:else if candidates.length === 0}
-			<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
+			<p class="mt-3 text-sm text-ink-muted">
 				No other active member can see this project yet, so there is no one to transfer it to.
 				<a class="link" href="/app/members">Invite a member</a> or add one to the project's team, then come back.
 			</p>
 		{:else}
 			<div class="mt-4 space-y-2">
 				<div>
-					<label for="{sectionId}-new-owner" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Transfer to</label>
+					<label for="{sectionId}-new-owner" class="mb-1 block text-sm font-medium text-ink">Transfer to</label>
 					<select id="{sectionId}-new-owner" class="form-input w-full text-sm" bind:value={choice} disabled={busy}>
 						<option value="">Choose a member</option>
 						{#each candidates as person (person.userId)}
@@ -115,12 +107,12 @@
 					{busy ? "Transferring…" : "Transfer ownership"}
 				</button>
 			</div>
-			<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+			<p class="mt-2 text-xs text-ink-subtle">
 				The new owner is notified and the change is recorded in the audit log.
 			</p>
 		{/if}
 	{/if}
 	<p class="mt-2 min-h-5 text-sm" aria-live="polite">
-		{#if error}<span class="text-danger" role="alert">{error}</span>{:else if status}<span class="text-emerald-600 dark:text-emerald-400">{status}</span>{/if}
+		{#if error}<span class="text-danger" role="alert">{error}</span>{:else if status}<span class="text-emerald-700 dark:text-emerald-400">{status}</span>{/if}
 	</p>
-</section>
+</div>

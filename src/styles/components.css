@@ -423,6 +423,28 @@ html[data-busy]::after {
 .tab-count--alert {
   @apply bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200;
 }
+
+/* ─── On this page ─── (use components/ui/SectionNav.svelte) */
+/* A row of chips on narrow screens; a sticky list beside the content from lg. */
+
+.section-nav {
+  @apply flex gap-1 overflow-x-auto [scrollbar-width:none] lg:sticky lg:top-20 lg:flex-col lg:overflow-visible;
+}
+
+.section-nav-link {
+  @apply shrink-0 whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-sm text-ink-muted transition-colors
+         hover:text-ink lg:rounded-md lg:border-0 lg:border-l-2 lg:border-transparent lg:rounded-l-none lg:px-3 lg:py-1.5;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+
+  &[aria-current="true"] {
+    @apply border-brand-600 bg-surface-accent font-medium text-brand-700 lg:bg-transparent
+           dark:border-brand-400 dark:text-brand-300;
+  }
+}
 }
 
 /* ─── Record lists ─── */
@@ -557,6 +579,15 @@ html[data-busy]::after {
 /* The decision or main next step on the page. One per page. */
 .panel--accent {
   @apply border-line-accent border-l-4 border-l-brand-500 bg-surface-accent dark:border-l-brand-400;
+}
+
+/* Actions that lose data or access: archive, delete, transfer away. One per page, last. */
+.panel--danger {
+  @apply border-red-200 dark:border-red-900/60;
+
+  & .section-title {
+    @apply text-red-700 dark:text-red-400;
+  }
 }
 
 /* ─── Notices ─── */

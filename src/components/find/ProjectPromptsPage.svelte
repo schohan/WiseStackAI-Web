@@ -12,6 +12,7 @@
 		type PromptVersionRecord,
 	} from "../../lib/prompt-template-api";
 	import { templateSlots } from "../../lib/prompt-template-render";
+	import { matchesSearch, SEARCH_THRESHOLD } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
@@ -48,6 +49,12 @@
 	let actionError = $state<string | null>(null);
 
 	const pinnedSlots = $derived(pinned ? templateSlots(pinned.body) : []);
+	let query = $state("");
+	// The default prompt leads the list; the rest follow, most recently updated first.
+	const others = $derived(
+		prompts.filter((prompt) => !isPinned(prompt) && matchesSearch(query, [prompt.name, prompt.description, prompt.body])),
+	);
+	const pinnedMatches = $derived(!pinned || matchesSearch(query, [pinned.name, pinned.body]));
 
 	async function loadPinned(ws: Project | null) {
 		pinned = null;
@@ -151,130 +158,130 @@
 	<ProjectTabPanel>
 		<section aria-labelledby="prompt-stage-title" class="space-y-4">
 			<div>
-				<h2 id="prompt-stage-title" class="text-base font-semibold text-slate-900 dark:text-white">Prompts</h2>
-				<p class="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-					Save the prompts this project uses. Optionally make one the default: new comparisons and benchmarks
-					start with it, and each one can pick another prompt or version. An approval records the version it was tested on, so what
-					you approve is what ships.
-				</p>
+				<h2 id="prompt-stage-title" class="section-title">Prompts</h2>
+				<p class="mt-1 max-w-2xl text-sm text-ink-muted">The prompts this project sends. The default is where new comparisons and benchmarks start.</p>
+				<details class="mt-1 max-w-2xl text-sm text-ink-muted">
+					<summary class="link cursor-pointer">How prompts are used</summary>
+					<p class="mt-2">
+						Each comparison or benchmark can pick another prompt or version. An approval records the version it was tested on, so
+						what you approve is what ships. Changing the default doesn't change existing benchmarks.
+					</p>
+				</details>
 			</div>
 
 			{#if actionError}
-				<p role="alert" class="notice notice--danger px-4 py-3 text-sm">{actionError}</p>
+				<p role="alert" class="notice notice--danger">{actionError}</p>
 			{/if}
 
 			{#if !canReadPrompts}
-				<p class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300">
-					You don't have access to prompts. Ask an org admin to turn this on for you.
-				</p>
+				<p class="panel panel--muted text-sm text-ink-muted">You don't have access to prompts. Ask an org admin to turn this on for you.</p>
 			{:else if loading}
-				<p role="status" class="text-sm text-slate-500">Loading prompts…</p>
+				<p role="status" class="text-sm text-ink-subtle">Loading prompts…</p>
 			{:else if error}
-				<div role="alert" class="notice notice--danger px-4 py-3 text-sm">
+				<div role="alert" class="notice notice--danger">
 					{error}
 					<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
 				</div>
+			{:else if prompts.length === 0 && !pinned}
+				<div class="rounded-card border border-dashed border-line px-6 py-8 text-center">
+					<p class="text-sm font-medium text-ink">No prompts in this project yet</p>
+					<p class="mt-1 text-sm text-ink-muted">
+						{canCreatePrompts ? "Use New prompt to write the prompt your app will send, then make it the default." : "Someone who can create prompts can add one here."}
+					</p>
+				</div>
 			{:else}
-				<section aria-labelledby="pinned-prompt-title" class="card p-4">
-					<div class="flex flex-wrap items-start justify-between gap-3">
-						<h3 id="pinned-prompt-title" class="text-sm font-semibold text-slate-900 dark:text-white">Default prompt</h3>
-						{#if pinned && canPinPrompt}
-							<div class="flex flex-wrap gap-2">
-								<a href={promptHref(pinned.templateId)} class="btn btn--ghost text-sm">Edit prompt</a>
-								<button type="button" class="btn btn--ghost text-sm" disabled={busy} onclick={unpin}>Clear default</button>
-							</div>
-						{/if}
-					</div>
-					{#if pinnedError}
-						<p role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300">{pinnedError}</p>
-					{:else if !pinned}
-						<p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
-							No default prompt yet. Set one below, or create one with <strong>New prompt</strong>.
-						</p>
-					{:else}
-						<p class="mt-2 text-sm font-medium text-slate-900 dark:text-white">
-							{pinned.name}
-							<span class="badge ml-2">v{pinned.version}</span>
-						</p>
-						{#if pinned.currentVersion > pinned.version}
-							<div class="notice notice--warning mt-2 flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-								<span>Version {pinned.currentVersion} of this prompt exists. New benchmarks and comparisons still start with v{pinned.version}.</span>
-								{#if canPinPrompt}
-									<button
-										type="button"
-										class="btn btn--secondary text-sm"
-										disabled={busy}
-										onclick={() =>
-											pin(
-												pinned!.templateId,
-												pinned!.currentVersion,
-												`Make v${pinned!.currentVersion} the default? New benchmarks and comparisons will start with it. Existing benchmarks keep their version.`,
-											)}
-									>
-										Make v{pinned.currentVersion} the default
-									</button>
-								{/if}
-							</div>
-						{/if}
-						<pre class="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-slate-800 dark:bg-gray-800 dark:text-slate-200">{pinned.body}</pre>
-						<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-							{#if pinnedSlots.length > 0}
-								Fills {pinnedSlots.map((slot) => `{{${slot}}}`).join(", ")} from each benchmark case. A run stops before it starts if
-								the dataset's cases don't provide these.
-							{:else}
-								No slots: benchmark runs send this as the system message and each case's input as the user message.
-							{/if}
-						</p>
-					{/if}
-				</section>
+				{#if prompts.length > SEARCH_THRESHOLD || query}
+					<input type="search" class="form-input w-full max-w-xs text-sm" placeholder="Search prompts" aria-label="Search prompts" bind:value={query} />
+				{/if}
+				{#if pinnedError}
+					<p role="alert" class="notice notice--danger">{pinnedError}</p>
+				{:else if !pinned}
+					<p class="notice notice--info">No default prompt yet. New comparisons and benchmarks start empty until you choose one with <strong>Make default</strong>.</p>
+				{/if}
 
-				{#if prompts.length === 0}
-					<div class="rounded-xl border border-dashed border-slate-300 px-6 py-8 text-center dark:border-gray-700">
-						<p class="text-sm font-medium text-slate-900 dark:text-white">No prompts in this project yet</p>
-						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-							Write the prompt your app will send, then set it as the default.
-						</p>
-						{#if canCreatePrompts}
-							<a href={FIND_ROUTES.promptNew(projectId)} class="btn btn--secondary mt-4 text-sm">New prompt</a>
-						{/if}
-					</div>
-				{:else}
-					<ul aria-label="Prompts in this project" class="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
-						{#each prompts as prompt (prompt.id)}
-							<li class="flex items-start justify-between gap-4 px-4 py-3">
-								<a href={promptHref(prompt.id)} class="min-w-0 hover:underline">
-									<span class="block truncate text-sm font-medium text-slate-900 dark:text-white">
-										{prompt.name}
-										<span class="ml-1 text-xs font-normal text-slate-500">v{prompt.version}</span>
+				<ul aria-label="Prompts in this project" class="card divide-y divide-line overflow-hidden">
+					{#if pinned && pinnedMatches}
+						<li class="border-l-4 border-l-brand-500 bg-surface-accent px-4 py-3 dark:border-l-brand-400">
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<a href={promptHref(pinned.templateId)} class="min-w-0 hover:underline">
+									<span class="block text-sm font-medium text-ink">{pinned.name}</span>
+									<span class="block text-xs text-ink-subtle">
+										{#if pinnedSlots.length > 0}
+											Fills {pinnedSlots.map((slot) => `{{${slot}}}`).join(", ")} from each benchmark case
+										{:else}
+											No slots: sent as the system message, each case's input as the user message
+										{/if}
 									</span>
-									<span class="block truncate text-sm text-slate-600 dark:text-slate-300">
-										{prompt.description?.trim() || prompt.body.slice(0, 140)}
-									</span>
-									<span class="block text-xs text-slate-500 dark:text-slate-400">Updated {formatProjectHomeDate(prompt.updatedAt)}</span>
 								</a>
-								{#if isPinned(prompt)}
-									<span class="badge badge--success shrink-0">Default v{project?.pinnedPrompt?.version}</span>
-								{:else if canPinPrompt}
-									<button
-										type="button"
-										class="btn btn--secondary shrink-0 text-sm"
-										disabled={busy}
-										onclick={() =>
-											pin(
-												prompt.id,
-												prompt.version,
-												project?.pinnedPrompt ? `Make "${prompt.name}" the default instead? New benchmarks and comparisons will start with it.` : undefined,
-											)}
-									>
-										Set as default
-									</button>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-					{#if total > prompts.length}
-						<p class="text-sm text-slate-500 dark:text-slate-400">Showing the {prompts.length} most recently updated of {total}.</p>
+								<span class="flex shrink-0 flex-wrap items-center gap-2">
+									<span class="badge badge--success">Default v{pinned.version}</span>
+									{#if canPinPrompt}
+										<button type="button" class="btn btn--ghost btn--sm" disabled={busy} onclick={unpin}>Clear default</button>
+									{/if}
+								</span>
+							</div>
+							{#if pinned.currentVersion > pinned.version}
+								<div class="notice notice--warning mt-2 flex flex-wrap items-center justify-between gap-2">
+									<span>v{pinned.currentVersion} exists. New benchmarks and comparisons still start with v{pinned.version}.</span>
+									{#if canPinPrompt}
+										<button
+											type="button"
+											class="btn btn--secondary btn--sm"
+											disabled={busy}
+											onclick={() =>
+												pin(
+													pinned!.templateId,
+													pinned!.currentVersion,
+													`Make v${pinned!.currentVersion} the default? New benchmarks and comparisons will start with it. Existing benchmarks keep their version.`,
+												)}
+										>
+											Make v{pinned.currentVersion} the default
+										</button>
+									{/if}
+								</div>
+							{/if}
+							<details class="mt-2">
+								<summary class="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">Show the prompt text</summary>
+								<pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface p-3 text-sm text-ink">{pinned.body}</pre>
+								<p class="mt-1 text-xs text-ink-subtle">A run stops before it starts if the dataset's cases don't provide the slots.</p>
+							</details>
+						</li>
 					{/if}
+					{#each others as prompt (prompt.id)}
+						<li class="flex items-start justify-between gap-4 px-4 py-3">
+							<a href={promptHref(prompt.id)} class="min-w-0 hover:underline">
+								<span class="block truncate text-sm font-medium text-ink">
+									{prompt.name}
+									<span class="ml-1 text-xs font-normal text-ink-subtle">v{prompt.version}</span>
+								</span>
+								<span class="block truncate text-sm text-ink-muted">{prompt.description?.trim() || prompt.body.slice(0, 140)}</span>
+								<span class="block text-xs text-ink-subtle">Updated {formatProjectHomeDate(prompt.updatedAt)}</span>
+							</a>
+							{#if canPinPrompt}
+								<button
+									type="button"
+									class="btn btn--secondary btn--sm shrink-0"
+									disabled={busy}
+									onclick={() =>
+										pin(
+											prompt.id,
+											prompt.version,
+											project?.pinnedPrompt ? `Make "${prompt.name}" the default instead? New benchmarks and comparisons will start with it.` : undefined,
+										)}
+								>
+									Make default
+								</button>
+							{/if}
+						</li>
+					{/each}
+					{#if others.length === 0 && !(pinned && pinnedMatches)}
+						<li class="px-4 py-3 text-sm text-ink-muted">
+							No prompts match. <button type="button" class="link" onclick={() => (query = "")}>Show all</button>
+						</li>
+					{/if}
+				</ul>
+				{#if total > prompts.length}
+					<p class="text-sm text-ink-subtle">Showing the {prompts.length} most recently updated of {total}.</p>
 				{/if}
 			{/if}
 		</section>

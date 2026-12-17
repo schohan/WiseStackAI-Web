@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from "svelte";
+	import SettingsSection from "../ui/SettingsSection.svelte";
 	interface Scenario {
 		requestsPerPeriod: number;
 		requestPeriod: "day" | "month";
@@ -30,11 +30,6 @@
 	const requestsPerMonth = $derived(
 		requestPeriod === "day" ? requestsPerPeriod * daysPerMonth : requestsPerPeriod,
 	);
-	let section: HTMLElement;
-
-	onMount(() => {
-		if (window.location.hash === "#workload-planning") section.scrollIntoView();
-	});
 
 	function changeRequestPeriod(event: Event) {
 		const period = (event.currentTarget as HTMLSelectElement).value as Scenario["requestPeriod"];
@@ -47,6 +42,23 @@
 	let saving = $state(false);
 	let message = $state<string | null>(null);
 	let error = $state<string | null>(null);
+
+	// What was last loaded or saved: Save and Cancel only act on a difference from it.
+	type Fields = Scenario & { name: string; assumptions: string };
+	let lastSaved = $state<Fields | null>(null);
+	const fields = (): Fields => ({ name, requestsPerPeriod, requestPeriod, inputTokensPerRequest, outputTokensPerRequest, daysPerMonth, assumptions });
+	const dirty = $derived(!loading && lastSaved !== null && JSON.stringify(fields()) !== JSON.stringify(lastSaved));
+
+	function snapshot() {
+		lastSaved = fields();
+	}
+
+	function cancel() {
+		if (!lastSaved) return;
+		({ name, requestsPerPeriod, requestPeriod, inputTokensPerRequest, outputTokensPerRequest, daysPerMonth, assumptions } = lastSaved);
+		message = null;
+		error = null;
+	}
 
 	$effect(() => {
 		void load();
@@ -74,6 +86,7 @@
 			error = err instanceof Error ? err.message : "Failed to load workload profile";
 		} finally {
 			loading = false;
+			snapshot();
 		}
 	}
 
@@ -108,6 +121,7 @@
 			const data = (await response.json().catch(() => ({}))) as { error?: string };
 			if (!response.ok) throw new Error(data.error ?? "Failed to save workload profile");
 			message = "Planning scenario saved.";
+			snapshot();
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to save workload profile";
 		} finally {
@@ -116,42 +130,42 @@
 	}
 </script>
 
-<section id="workload-planning" bind:this={section} class="card p-5 lg:col-span-2 scroll-mt-24">
-	<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Workload planning</h2>
-	<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-		Estimate model spend using your expected request volume and average token usage.
-	</p>
+<SettingsSection
+	id="workload-planning"
+	title="Workload planning"
+	description="Your expected request volume and average token use. Cost estimates for this project's models use it."
+>
 	{#if loading}
-		<p class="text-sm text-slate-500">Loading planning scenario…</p>
+		<p class="text-sm text-ink-subtle">Loading planning scenario…</p>
 	{:else}
-		<form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" onsubmit={save} oninvalidcapture={(event) => {
+		<form class="grid gap-4 sm:grid-cols-3" onsubmit={save} oninput={() => (message = null)} oninvalidcapture={(event) => {
 			const field = event.target as HTMLElement;
 			const advanced = field.closest("details");
 			if (advanced) advanced.open = true;
 		}}>
 			<fieldset disabled={readOnly} class="contents">
 			<label class="text-sm">
-				<span class="block font-medium mb-1">Requests per month</span>
+				<span class="mb-1 block font-medium text-ink">Requests per month</span>
 				{#if requestPeriod === "day"}
 					<input class="form-input w-full" type="number" value={requestsPerMonth} readonly />
-					<span class="mt-1 block text-xs text-slate-500">Calculated from the daily schedule in Advanced.</span>
+					<span class="mt-1 block text-xs text-ink-subtle">Calculated from the daily schedule in Advanced.</span>
 				{:else}
 					<input class="form-input w-full" type="number" min="0" step="any" bind:value={requestsPerPeriod} required />
 				{/if}
 			</label>
 			<label class="text-sm">
-				<span class="block font-medium mb-1">Average input tokens per request</span>
+				<span class="mb-1 block font-medium text-ink">Input tokens per request</span>
 				<input class="form-input w-full" type="number" min="0" step="any" bind:value={inputTokensPerRequest} required />
 			</label>
 			<label class="text-sm">
-				<span class="block font-medium mb-1">Average output tokens per request</span>
+				<span class="mb-1 block font-medium text-ink">Output tokens per request</span>
 				<input class="form-input w-full" type="number" min="0" step="any" bind:value={outputTokensPerRequest} required />
 			</label>
-			<details class="sm:col-span-2 lg:col-span-3">
-				<summary class="cursor-pointer text-sm font-medium">Advanced</summary>
-				<div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<details class="sm:col-span-3">
+				<summary class="cursor-pointer text-sm font-medium text-ink-muted hover:text-ink">Advanced: daily volume, name, assumptions</summary>
+				<div class="mt-3 grid gap-4 sm:grid-cols-3">
 					<label class="text-sm">
-						<span class="block font-medium mb-1">Request period</span>
+						<span class="mb-1 block font-medium text-ink">Request period</span>
 						<select class="form-input w-full" value={requestPeriod} onchange={changeRequestPeriod}>
 							<option value="month">Per month</option>
 							<option value="day">Per day</option>
@@ -159,33 +173,44 @@
 					</label>
 					{#if requestPeriod === "day"}
 						<label class="text-sm">
-							<span class="block font-medium mb-1">Requests per day</span>
+							<span class="mb-1 block font-medium text-ink">Requests per day</span>
 							<input class="form-input w-full" type="number" min="0" step="any" bind:value={requestsPerPeriod} required />
 						</label>
 						<label class="text-sm">
-							<span class="block font-medium mb-1">Active days per month</span>
+							<span class="mb-1 block font-medium text-ink">Active days per month</span>
 							<input class="form-input w-full" type="number" min="1" max="31" step="any" bind:value={daysPerMonth} required />
 						</label>
 					{/if}
 					<label class="text-sm">
-						<span class="block font-medium mb-1">Scenario name</span>
+						<span class="mb-1 block font-medium text-ink">Scenario name</span>
 						<input class="form-input w-full" bind:value={name} maxlength="120" />
 					</label>
-					<label class="text-sm sm:col-span-2 lg:col-span-3">
-						<span class="block font-medium mb-1">Assumptions (optional, one per line)</span>
-						<textarea class="form-input w-full min-h-20" bind:value={assumptions}></textarea>
+					<label class="text-sm sm:col-span-3">
+						<span class="mb-1 block font-medium text-ink">Assumptions (optional, one per line)</span>
+						<textarea class="form-input min-h-20 w-full" bind:value={assumptions}></textarea>
 					</label>
 				</div>
 			</details>
-			<div class="sm:col-span-2 lg:col-span-3 flex items-center gap-3">
-				<button aria-busy={saving} class="btn btn--primary text-sm" type="submit" disabled={saving}>
-					{saving ? "Saving…" : "Save planning scenario"}
-				</button>
-				{#if message}<p class="text-sm text-emerald-600">{message}</p>{/if}
-				{#if error}<p class="text-sm text-red-600" role="alert">{error}</p>{/if}
-			</div>
+			{#if !readOnly}
+				<div class="flex flex-wrap items-center justify-end gap-2 sm:col-span-3">
+					{#if error}
+						<p class="mr-auto text-sm text-danger" role="alert">{error}</p>
+					{:else if message}
+						<p class="mr-auto text-sm text-emerald-700 dark:text-emerald-400" role="status">{message}</p>
+					{/if}
+					{#if dirty}
+						<button type="button" class="btn btn--ghost text-sm" disabled={saving} onclick={cancel}>Cancel</button>
+					{/if}
+					<button aria-busy={saving} class="btn btn--primary text-sm" type="submit" disabled={saving || !dirty}>
+						{saving ? "Saving…" : "Save planning scenario"}
+					</button>
+				</div>
+			{/if}
 			</fieldset>
 		</form>
-		{#if readOnly}<p class="mt-3 text-xs text-slate-500">You can view this scenario, but project.update is required to edit it.</p>{/if}
+		{#if readOnly}
+			{#if error}<p class="mt-3 text-sm text-danger" role="alert">{error}</p>{/if}
+			<p class="mt-3 text-xs text-ink-subtle">You can view this scenario; changing it needs permission to update the project.</p>
+		{/if}
 	{/if}
-</section>
+</SettingsSection>

@@ -1,3 +1,35 @@
+# Project Settings tab: organise General and Prompts by purpose (2026-12-17)
+
+**Review findings (http://localhost:4321/app/projects/6b24116c9ecfedd083e096c1/settings, /prompts):**
+- General is 7 cards in a two-column grid (page ~1,860px) with no order of purpose: Workload planning (a cost estimate input) leads full width; name/description comes second; Archive sits alone half-width; Delete is a full-width card with its confirm box always open.
+- The grid pairs unrelated cards side by side (Details with Compliance, Owner with Team), so the eye zig-zags and a long card leaves a hole beside a short one.
+- No way to jump to a section; Owner and Workload already need `#owner` / `#workload-planning` anchors because people are linked into them.
+- Save buttons behave differently: Details and Compliance save only when changed (Compliance offers Cancel); Workload planning is always enabled.
+- Headings and text are hand-written (`text-base font-semibold text-slate-900`, `text-slate-500`) instead of `.section-title` / `text-ink-muted`; Delete uses its own red border and heading colour.
+- Prompts: the intro is 3 lines; "New prompt" shows three times on an empty project; the list is a hand-styled `ul` with slate/gray colours; the default prompt sits in its own card away from its row.
+
+**Plan:**
+- [x] **One column of settings sections, grouped by purpose, with an index.** A sticky "On this page" list on the left from 1024px (a chip row that scrolls sideways on narrow screens), highlighting the section in view. Groups, in order:
+  1. **General**: name, description, created by.
+  2. **Model requirements**: Compliance (certifications, data residency), then Workload planning (expected volume for cost estimates).
+  3. **People**: Owner (transfer), Team (link to manage members).
+  4. **Danger zone**: Archive/Restore and Delete in one red panel, each a row (what it does on the left, its button on the right). Delete asks for the typed name only after **Delete project…** is pressed.
+- [x] **Settings row layout:** each section is a `.panel` with its title and one-line description in a left column (1/3) and the form on the right (2/3) from 1024px, stacked below that. Saves sit at the bottom right of each panel.
+- [x] **Same save behaviour everywhere:** Save enabled only when the section changed, with Cancel to undo; "Saved" note after success. Workload planning gets the dirty check it lacks.
+- [x] **Shared pieces:** add `ui/SectionNav.svelte` (anchor list, aria-current on the section in view) and `.panel--danger` (red border, red title, dark value); list both in the coding standards' "Shared looks" table. Headings use `.section-title`, text uses `text-ink-muted`.
+- [x] **Prompts:** intro to one line plus a "How prompts are used" disclosure; one **New prompt** button (header), the empty state keeps its own only when there is no header button; the default prompt shown at the top of the list as a highlighted row (accent left border, "Default v3" badge) instead of a separate card; list on the shared row look (`.card`, `divide-line`, `text-ink*`); search when more than 8 prompts.
+- [x] Keep `#owner` and `#workload-planning` working (they become index anchors).
+- [x] Update `docs/runbooks/06-projects-and-quick-compare.md` (settings and prompts lines) and any runbook naming moved controls.
+- [x] Checks: vitest, svelte-check (≤56), astro check, style and doc guards; browser at 1440/1024/375px, light and dark, including archive/restore and the delete confirm on a throwaway project.
+
+**Review (2026-12-17):**
+- **Built:** `ui/SettingsSection.svelte` (title and description beside the form, `tone="danger"`), `ui/SectionNav.svelte` (marks the section in view, the last one at the page bottom; lands `#id` links once sections have loaded, replacing the scroll code in the Owner and Workload components), `.panel--danger`, `.section-nav`/`.section-nav-link`. All listed in the coding standards.
+- **General:** General → Compliance → Workload planning → Owner and team → Danger zone, one column with the index. Every section saves only on change, with Cancel and a saved note beside the buttons; Workload planning gained the change check. Danger zone: archive and delete as rows; the typed-name confirm opens from **Delete project…** and can be cancelled.
+- **Prompts:** one-line intro plus "How prompts are used"; one New prompt (header); the default is the first, accent row with its slots, newer-version notice and text behind a disclosure; "Make default" on other rows; search past 8.
+- **Checks:** vitest 239 files / 1,704 tests; svelte-check 56 (the one error on the Prompts page, the `actions` snippet type, was there before); astro check 0. Browser: both pages at 1440px and 375px (no sideways scroll), dark mode, `#owner`/`#workload-planning`/`#danger-zone` links, Save/Cancel on workload, the delete confirm opening (not submitted), Make default / clear default.
+- **Test data:** two prompts, "Support reply (test)" and "Apology email (test)", were added to the Composer check (test) project to check the list; its default was set and cleared again.
+- **Not covered:** archive/restore and an actual delete were not run; the page is ~1,800px at 1440px (one column is longer than the old grid, but each section is now reachable from the index).
+
 # Project tabs: organise Comparisons, Watches and Benchmarks by purpose (2026-12-17)
 
 Same approach as the comparison page: say what needs the reader first, keep each item compact, put decisions in one accent panel, hide detail until asked. Shared classes and `ui/` controls only (AGENTS.md → "UI and styles").

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsSection from "../ui/SettingsSection.svelte";
 	import { updateProject } from "../../lib/find/project-api";
 	import type { Project, ProjectCompliance } from "../../lib/find/types";
 
@@ -75,12 +76,11 @@
 	}
 </script>
 
-<section class="card p-5" aria-labelledby="project-compliance-title">
-	<h2 id="project-compliance-title" class="text-base font-semibold text-slate-900 dark:text-white mb-1">Compliance</h2>
-	<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-		Models in this project must meet these. Comparisons and benchmarks only offer models that do, and a run with
-		any other model is refused. Models with no listed certification are treated as not meeting it.
-	</p>
+<SettingsSection
+	id="compliance"
+	title="Compliance"
+	description="Models in this project must meet these. Comparisons and benchmarks only offer models that do, and a run with any other model is refused. A model with no listed certification counts as not meeting it."
+>
 	<form class="space-y-4" onsubmit={save}>
 		<fieldset class="space-y-2">
 			<legend class="sr-only">Required certifications</legend>
@@ -94,15 +94,15 @@
 						onchange={(event) => setFramework(framework.key, event.currentTarget.checked)}
 					/>
 					<span>
-						<span class="font-medium text-slate-900 dark:text-white">{framework.label}</span>
-						<span class="block text-xs text-slate-500 dark:text-slate-400">{framework.hint}</span>
+						<span class="font-medium text-ink">{framework.label}</span>
+						<span class="block text-xs text-ink-subtle">{framework.hint}</span>
 					</span>
 				</label>
 			{/each}
 		</fieldset>
 		<div>
-			<label for="project-residency" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-				Data residency <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+			<label for="project-residency" class="block text-sm font-medium text-ink mb-1">
+				Data residency <span class="font-normal text-ink-subtle">(optional)</span>
 			</label>
 			<input
 				id="project-residency"
@@ -113,15 +113,15 @@
 				oninput={() => (saved = false)}
 				disabled={saving || !canManage}
 			/>
-			<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Regions, separated by commas. A model must serve every one.</p>
+			<p class="mt-1 text-xs text-ink-subtle">Regions, separated by commas. A model must serve every one.</p>
 		</div>
-		{#if error}
-			<p class="text-sm text-danger" role="alert">{error}</p>
-		{:else if saved}
-			<p class="text-sm text-emerald-600 dark:text-emerald-400">Requirements saved.</p>
-		{/if}
 		{#if canManage}
-			<div class="flex justify-end gap-2">
+			<div class="flex flex-wrap items-center justify-end gap-2">
+				{#if error}
+					<p class="mr-auto text-sm text-danger" role="alert">{error}</p>
+				{:else if saved}
+					<p class="mr-auto text-sm text-emerald-700 dark:text-emerald-400" role="status">Requirements saved.</p>
+				{/if}
 				{#if dirty}
 					<button type="button" class="btn btn--ghost text-sm" disabled={saving} onclick={() => reset(compliance)}>Cancel</button>
 				{/if}
@@ -130,7 +130,7 @@
 				</button>
 			</div>
 		{:else}
-			<p class="text-xs text-slate-500 dark:text-slate-400">Only the project owner or an organization admin can change these.</p>
+			<p class="text-xs text-ink-subtle">Only the project owner or an organization admin can change these.</p>
 		{/if}
 	</form>
-</section>
+</SettingsSection>
