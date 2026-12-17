@@ -85,8 +85,8 @@
 		return null;
 	});
 
-	const hubProjectHref = $derived(
-		projectId ? FIND_ROUTES.hubProject(projectId) : FIND_ROUTES.hub,
+	const projectHref = $derived(
+		projectId ? FIND_ROUTES.project(projectId) : FIND_ROUTES.hub,
 	);
 
 	$effect(() => {
@@ -127,7 +127,6 @@
 			{orgId}
 			{projectId}
 			{activeTeamId}
-			projectName={displayName}
 		/>
 	{/if}
 	<div class={isProject ? "project-canvas app-page-padding" : "min-w-0"}>
@@ -149,7 +148,7 @@
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 					{#if hasBreadcrumbTrail}
 						<li class="truncate max-w-48">
-							<a href={hubProjectHref} class="hover:text-primary font-medium">{displayName}</a>
+							<a href={projectHref} class="hover:text-primary font-medium">{displayName}</a>
 						</li>
 						{#each breadcrumbTrail as item, index}
 							<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
@@ -168,7 +167,7 @@
 						{/each}
 					{:else if projectStepLabel}
 						<li class="truncate max-w-48">
-							<a href={hubProjectHref} class="hover:text-primary font-medium">{displayName}</a>
+							<a href={projectHref} class="hover:text-primary font-medium">{displayName}</a>
 						</li>
 						<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 						<li
@@ -213,7 +212,7 @@
 		{#if isHub || isNew || headerActions}
 		<div class="flex items-center gap-2 shrink-0">
 			{#if isHub}
-				<a href={FIND_ROUTES.new} class="btn btn--secondary text-sm whitespace-nowrap">
+				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm whitespace-nowrap">
 					New project
 				</a>
 			{:else if isNew}

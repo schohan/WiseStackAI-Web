@@ -7,7 +7,7 @@
 		formatBenchmarkCount,
 		type ProjectBenchmark,
 	} from "../../lib/find";
-	import ProjectAccordionList from "./ProjectAccordionList.svelte";
+	import ProjectListRows from "./ProjectListRows.svelte";
 	import ProjectSortControl from "./ProjectSortControl.svelte";
 	import {
 		computeProjectStats,
@@ -24,26 +24,18 @@
 		orgId: string;
 		initialFilter?: ProjectListFilter;
 		activeTeamId: string;
-		/** When true, expanding a project previews it in the detail panel. The title still opens the project. */
-		selectable?: boolean;
+		/** Drops the card, for use inside a sidebar. */
 		embedded?: boolean;
-		/** Currently selected project id (controlled, only used when `selectable`). */
-		selectedId?: string | null;
-		/** Called with a project id when a row is selected. */
-		onselect?: (projectId: string) => void;
-		/** Called with the loaded, filtered projects after each load/filter change. */
-		onloaded?: (projects: Project[]) => void;
+		/** Project whose page is open: highlighted, and listed even when archived. */
+		activeProjectId?: string | null;
 	}
 
 	let {
 		orgId,
 		initialFilter = "active",
 		activeTeamId,
-		selectable = false,
 		embedded = false,
-		selectedId = null,
-		onselect,
-		onloaded,
+		activeProjectId = null,
 	}: Props = $props();
 
 	let projects = $state<Project[]>([]);
@@ -57,7 +49,7 @@
 
 	const filteredProjects = $derived(
 		sortProjectsForList(
-			projects.filter((w) => projectMatchesFilter(w, filter)),
+			projects.filter((w) => w._id === activeProjectId || projectMatchesFilter(w, filter)),
 			sortMode,
 		),
 	);
@@ -92,14 +84,6 @@
 		load();
 	});
 
-	$effect(() => {
-		if (!loading) onloaded?.(filteredProjects);
-	});
-
-	function selectProject(projectId: string) {
-		onselect?.(projectId);
-	}
-
 	onMount(() => {
 		sortMode = readProjectSortMode();
 		const onSort = (event: Event) => {
@@ -112,8 +96,9 @@
 
 	function setFilter(next: ProjectListFilter) {
 		filter = next;
+		// Only the projects list page keeps the filter in its URL; a sidebar leaves the page URL alone.
+		if (embedded) return;
 		const url = new URL(window.location.href);
-		url.searchParams.delete("tab");
 		if (next === "active") {
 			url.searchParams.delete("filter");
 		} else {
@@ -137,17 +122,6 @@
 </script>
 
 <div class={embedded ? "" : "card p-5"}>
-	{#if !embedded}
-		<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-			<div>
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Projects</h2>
-				<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-					Active projects and archived projects for historical reporting.
-				</p>
-			</div>
-		</div>
-	{/if}
-
 	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 		<div class="flex flex-wrap items-center gap-2">
 		{#if projectStats.archived > 0 || filter === "archived"}
@@ -215,12 +189,9 @@
 			{/if}
 		</div>
 	{:else}
-		<ProjectAccordionList
-			{orgId}
+		<ProjectListRows
 			projects={filteredProjects}
-			previewId={selectable ? selectedId : null}
-			onPreview={selectable ? selectProject : undefined}
-			variant="rich"
+			{activeProjectId}
 			{benchmarksByProject}
 		/>
 	{/if}

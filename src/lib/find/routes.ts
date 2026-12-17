@@ -26,18 +26,6 @@ export const FIND_ROUTES = {
 		}
 		return "/app/projects";
 	},
-	/** Deep-link to a specific project selected on the master-detail hub. */
-	hubProject: (
-		projectId: string,
-		filter?: LegacyProjectListFilter,
-		tab?: ProjectDetailTab,
-	) => {
-		const params = new URLSearchParams({ project: projectId });
-		const normalized = normalizeProjectListFilter(filter);
-		if (normalized === "archived") params.set("filter", "archived");
-		if (tab && tab !== "overview") params.set("tab", tab);
-		return `/app/projects?${params.toString()}`;
-	},
 	/** @deprecated Prefer `new` or `hubWithFilter`. Maps catalog → new, projects → hub. */
 	hubTab: (tab: FindHubTab, options?: { filter?: LegacyProjectListFilter }) => {
 		if (tab === "catalog") {
@@ -206,3 +194,19 @@ export function migrateFindPath(pathname: string, search = ""): string | null {
 }
 
 export type { ProjectListFilter };
+
+const PROJECT_DETAIL_TABS: readonly string[] = [...PROJECT_STAGES, "settings", "datasets"];
+
+/**
+ * The project page a retired `/app/projects?project=<id>[&tab=<tab>]` preview link now opens, or null
+ * when the query names no project. An unknown tab opens the project overview.
+ */
+export function legacyProjectPreviewHref(search: URLSearchParams): string | null {
+	const projectId = search.get("project")?.trim();
+	if (!projectId) return null;
+	const id = encodeURIComponent(projectId);
+	const tab = search.get("tab");
+	return tab && PROJECT_DETAIL_TABS.includes(tab)
+		? FIND_ROUTES.projectDetailTab(id, tab as ProjectDetailTab)
+		: FIND_ROUTES.project(id);
+}

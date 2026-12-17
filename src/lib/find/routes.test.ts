@@ -3,6 +3,7 @@ import {
 	FIND_ROUTES,
 	benchmarksHref,
 	isProjectsPath,
+	legacyProjectPreviewHref,
 	projectSectionFromPath,
 	projectTargetFromPath,
 } from "./routes";
@@ -28,11 +29,17 @@ describe("FIND_ROUTES", () => {
 		expect(FIND_ROUTES.hubWithFilter("all")).toBe("/app/projects");
 	});
 
-	it("builds a hub deep-link to a selected project", () => {
-		expect(FIND_ROUTES.hubProject("ws1")).toBe("/app/projects?project=ws1");
-		expect(FIND_ROUTES.hubProject("ws1", "archived")).toBe(
-			"/app/projects?project=ws1&filter=archived",
-		);
+	it("sends a retired ?project= preview link to the project page", () => {
+		const href = (query: string) => legacyProjectPreviewHref(new URLSearchParams(query));
+		expect(href("project=ws1")).toBe("/app/projects/ws1");
+		expect(href("project=ws1&filter=archived")).toBe("/app/projects/ws1");
+		expect(href("project=ws1&tab=benchmark")).toBe("/app/projects/ws1/benchmark");
+		expect(href("project=ws1&tab=settings")).toBe("/app/projects/ws1/settings");
+		expect(href("project=ws1&tab=overview")).toBe("/app/projects/ws1");
+		expect(href("project=ws1&tab=nope")).toBe("/app/projects/ws1");
+		expect(href("project=a/b")).toBe("/app/projects/a%2Fb");
+		expect(href("filter=archived")).toBeNull();
+		expect(href("project=")).toBeNull();
 	});
 
 	it("builds project-scoped benchmark results", () => {

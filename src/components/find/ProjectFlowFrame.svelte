@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
-	import { FIND_ROUTES, type ProjectListFilter } from "../../lib/find";
+	import type { ProjectListFilter } from "../../lib/find";
 	import ProjectListPanel from "./ProjectListPanel.svelte";
 
 	interface Props {
@@ -18,10 +18,6 @@
 		initialFilter = "active",
 		children,
 	}: Props = $props();
-
-	function openProject(projectId: string) {
-		window.location.href = FIND_ROUTES.hubProject(projectId);
-	}
 </script>
 
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
@@ -30,9 +26,7 @@
 			{orgId}
 			{activeTeamId}
 			{initialFilter}
-			selectable
-			selectedId={selectedProjectId}
-			onselect={openProject}
+			activeProjectId={selectedProjectId}
 		/>
 	</aside>
 

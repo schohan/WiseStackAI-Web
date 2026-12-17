@@ -1,3 +1,29 @@
+# One project URL and one project list (2026-12-17)
+
+**Goal:** a project had two pages: a preview panel at `/app/projects?project=<id>` and the workspace at
+`/app/projects/<id>`. Keep the workspace (it has the full stage workflow) as the only project URL. The
+landing page becomes a plain project list with no preview, so it no longer looks like a project page.
+Every project page uses the landing's card-style project list as its sidebar.
+
+Decided with the user: keep the workspace content and full checklist; card list on every project page.
+
+- [x] `/app/projects?project=<id>` redirects (301) to `/app/projects/<id>`, keeping `tab` as the stage page
+- [x] `/app/projects` renders the full-width list (`FindModelsHub`); New project is primary again
+- [x] Delete the preview (`ProjectsHubPage`, `ProjectDetailPanel`) and `FIND_ROUTES.hubProject`
+- [x] Breadcrumbs and the create-project page link to `/app/projects/<id>`
+- [x] `ProjectListPanel`: `activeProjectId` highlight replaces preview selection; keeps the open project listed when archived
+- [x] `ProjectSubNav`: card container around `ProjectListPanel` (rich rows, no nested work items); drawer on phones unchanged
+- [x] `ProjectAccordionList`: drop the compact variant and preview props, now unused
+- [x] Runbook, tests; check landing, overview, a stage page, phone drawer, old URL redirect
+- [x] Project sidebar collapses to a rail on desktop, like the app nav; the choice is saved and restored before first paint
+
+**Review (2026-12-17):** done, not committed. Route tests cover the old-URL redirect (stage tab, settings, unknown
+tab, encoded id). 221 tests pass; svelte-check total fell from 66 to 65 errors, none in changed files. In the
+browser: `?project=` lands on `/app/projects/<id>`; the landing is a full-width list with one Projects heading;
+overview and Shortlist share the card sidebar; the phone drawer opens; collapse persists across pages and expands back.
+Not checked: an archived project's own page (it should stay listed in the sidebar).
+
+
 # Projects page: clearer start actions and lighter layout (2026-12-16)
 
 **Goal:** the New Quick Compare / New benchmark tiles look like list items (white on white, chevron) but act
