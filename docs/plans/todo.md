@@ -1,3 +1,17 @@
+# Scenario filters that match no models (2026-12-18, built)
+
+Choosing Named Entity Recognition in the benchmark wizard opened Models on "Extract entities (0)".
+
+**Root cause:** task rules in `discovery-categories.ts` need specialist tags ("Named Entity Recognition", "PII Detection", "Summarization", "Code"), and no model in the 611-model catalogue carries them; general models have modality tags only. 18 of the 32 scenarios opened empty, not just this one. Loosening the rules would label general models as specialists in the registry, which `discovery-categories.test.ts` rules out; dropping only the task would list embedding models for Document Q&A.
+
+- [x] `resolveScenarioDiscovery` (`src/lib/find/scenario-discovery.ts`): the scenario's own task if any model on offer matches, else the closest general task, else every model.
+- [x] The shortlist editor opens on that filter, and its note says when no model is tagged for the scenario's task. A filter changed by hand is kept.
+- [x] Tests: every scenario in the catalogue against a representative set of models, and each fallback path.
+- [x] Runbook 08.
+
+**Review:** all 32 scenarios list models in the wizard (the smallest is Reranking, 14); Named Entity Recognition lists 313. Show all, Only models that fit and Reset filters work; checked at phone width and in dark mode. svelte-check is unchanged (54 existing errors). Nothing was submitted, and the test draft was discarded.
+
+
 # Benchmark setup wizard: one clear path to a run (2026-12-18, built)
 
 Reviewed `/app/projects/<id>/benchmark/new` at 1440px, 375px and dark, on a blank start and on a saved draft (Speech Transcription scenario, 2 models, the Named Entity Recognition sample, 12 cases). Code: `BenchmarkCreationWizard.svelte` (1,306 lines), `BenchmarkCreationStepper`, `BenchmarkDatasetPicker`, `BenchmarkMetricsChecklist`, `BenchmarkRunConfig`, `BenchmarkSummaryRail`, `BenchmarkPromptPicker`, `ScenarioCardGrid`. The model shortlist editor (1,106 lines, shared with Find) is left for its own review.

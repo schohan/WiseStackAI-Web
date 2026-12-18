@@ -21,6 +21,7 @@
 	import FilterSlider from "../registry/FilterSlider.svelte";
 	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
 	import { complianceGaps, filterModels, type ComplianceRequirementsInput } from "../../lib/find/model-filter";
+	import { resolveScenarioDiscovery } from "../../lib/find/scenario-discovery";
 	import { modelAccessGap, pricedHost, type ModelAccess } from "../../lib/find/model-access";
 	import { fetchModelAccess, modelAccessGapLabel } from "../../lib/find/model-access-api";
 	import {
@@ -161,28 +162,33 @@
 	let categoryId = $state("");
 	let taskId = $state("");
 	let discoveryError = $state(false);
-	/** The scenario task last applied, so a new scenario re-seeds the filter but a manual change sticks. */
-	let appliedDiscoveryKey: string | null = null;
+	/** The scenario's task, or the general one that covers it when no model on offer is tagged for it. */
+	const scenarioDiscovery = $derived(resolveScenarioDiscovery(
+		initialDiscovery,
+		discoveryCategories,
+		layered.allowed
+			.filter((model) => !requireImageInput || imageModelIds.has(model._id))
+			.map((model) => model.discoveryCapabilities ?? []),
+	));
+	/** The scenario filter last applied, so a new scenario re-seeds the filter but a manual change sticks. */
+	let appliedDiscovery = { key: "", categoryId: "", taskId: "" };
 
-	// Start from the scenario's task once categories load, and again when the scenario changes.
-	// Ids the admin removed are skipped. General (null) clears the filter.
+	// Start from the scenario's task once categories load, and again when the scenario changes, or when
+	// the models on offer change which task fits and the person hasn't picked another. General (null) clears it.
 	$effect(() => {
 		if (discoveryCategories.length === 0) return;
-		const key = initialDiscovery ? `${initialDiscovery.categoryId}/${initialDiscovery.taskId ?? ""}` : "";
-		if (key === appliedDiscoveryKey) return;
-		const firstApply = appliedDiscoveryKey === null;
-		appliedDiscoveryKey = key;
-		if (!initialDiscovery) {
-			if (!firstApply) {
-				categoryId = "";
-				taskId = "";
-			}
-			return;
-		}
-		const category = discoveryCategories.find((entry) => entry.id === initialDiscovery.categoryId);
-		if (!category) return;
-		categoryId = category.id;
-		taskId = category.tasks.some((entry) => entry.id === initialDiscovery.taskId) ? initialDiscovery.taskId ?? "" : "";
+		const next = {
+			key: initialDiscovery ? `${initialDiscovery.categoryId}/${initialDiscovery.taskId ?? ""}` : "",
+			categoryId: scenarioDiscovery?.categoryId ?? "",
+			taskId: scenarioDiscovery?.taskId ?? "",
+		};
+		untrack(() => {
+			const changedByHand = categoryId !== appliedDiscovery.categoryId || taskId !== appliedDiscovery.taskId;
+			if (next.key === appliedDiscovery.key && changedByHand) return;
+			appliedDiscovery = next;
+			categoryId = next.categoryId;
+			taskId = next.taskId;
+		});
 	});
 
 	onMount(() => {
@@ -253,18 +259,13 @@
 	const discoveryCapabilities = (model: RegistryModelForMatch) => model.discoveryCapabilities ?? [];
 	const availableDiscovery = $derived(countDiscoveryMatches(layered.allowed, discoveryCategories, discoveryCapabilities));
 	/** The task filter still shows the scenario's task, so the list is narrowed to the scenario. */
-	const scenarioFilterOn = $derived(Boolean(initialDiscovery && categoryId === initialDiscovery.categoryId && taskId === (initialDiscovery.taskId ?? "")));
-	const scenarioTasks = $derived.by(() => {
-		if (!initialDiscovery) return null;
-		const category = discoveryCategories.find((entry) => entry.id === initialDiscovery.categoryId);
-		return category?.tasks.filter((entry) => !initialDiscovery.taskId || entry.id === initialDiscovery.taskId) ?? null;
-	});
-	const outsideScenario = $derived(scenarioTasks
-		? filterModels(rangeModels, { complianceOf: () => undefined, discoveryCapabilitiesOf: discoveryCapabilities, scenarioTasks }).outsideScenario
+	const scenarioFilterOn = $derived(Boolean(scenarioDiscovery && categoryId === scenarioDiscovery.categoryId && taskId === scenarioDiscovery.taskId));
+	const outsideScenario = $derived(scenarioDiscovery
+		? filterModels(rangeModels, { complianceOf: () => undefined, discoveryCapabilitiesOf: discoveryCapabilities, scenarioTasks: scenarioDiscovery.tasks }).outsideScenario
 		: 0);
 
 	function showScenarioFit(on: boolean) {
-		if (on && initialDiscovery) changeDiscovery(initialDiscovery.categoryId, initialDiscovery.taskId ?? "");
+		if (on && scenarioDiscovery) changeDiscovery(scenarioDiscovery.categoryId, scenarioDiscovery.taskId);
 		else changeDiscovery("", "");
 	}
 	const discoveryCounts = $derived(countDiscoveryMatches(
@@ -532,10 +533,13 @@
 			{layered.hiddenByProject} {layered.hiddenByProject === 1 ? "model is" : "models are"} hidden because {layered.hiddenByProject === 1 ? "it doesn't" : "they don't"} meet this project's compliance requirements.
 		</p>
 	{/if}
-	{#if initialDiscovery && scenarioTasks && !loading}
+	{#if scenarioDiscovery && !loading}
 		<p class="text-xs text-slate-600 dark:text-slate-400" role="note">
-			{#if scenarioFilterOn}
-				Showing models that fit this scenario.{#if outsideScenario > 0}{" "}{outsideScenario} more {outsideScenario === 1 ? "is" : "are"} hidden.{/if}
+			{#if !scenarioDiscovery.categoryId}
+				No models are tagged "{scenarioDiscovery.untagged}", so this scenario doesn't narrow the list.
+			{:else if scenarioFilterOn}
+				{#if scenarioDiscovery.untagged}
+					No models are tagged "{scenarioDiscovery.untagged}", so this shows the closest models instead.{:else}Showing models that fit this scenario.{/if}{#if outsideScenario > 0}{" "}{outsideScenario} more {outsideScenario === 1 ? "is" : "are"} hidden.{/if}
 				<button type="button" class="ml-1 font-medium text-primary hover:underline" onclick={() => showScenarioFit(false)}>Show all</button>
 			{:else}
 				Showing models outside this scenario too.
