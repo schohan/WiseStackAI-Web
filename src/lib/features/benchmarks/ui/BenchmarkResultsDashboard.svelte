@@ -62,6 +62,7 @@
 		isFailedResult,
 		isLowScoreResult,
 		LOW_SCORE,
+		lowScoreSummary,
 		modelScoreChips,
 		sortSampleGroups,
 		statusLabel,
@@ -269,15 +270,17 @@
 		activeTab = tab;
 		writeHash();
 	}
+	/** Low scores and Failed list the worst example first; All goes back to dataset order. */
 	function setShow(show: RecordView) {
-		updateCaseFilters({ show });
+		updateCaseFilters({ show, lowMetric: null });
+		recordOrder = show === "all" ? "dataset" : "lowest";
 		writeHash();
 	}
 	$effect(() => {
 		const sync = () => {
 			const view = viewFromHash();
 			activeTab = view.tab;
-			if (view.tab === "records") updateCaseFilters({ show: view.show });
+			if (view.tab === "records" && view.show !== caseFilters.show) setShow(view.show);
 		};
 		window.addEventListener("hashchange", sync);
 		return () => window.removeEventListener("hashchange", sync);
@@ -287,9 +290,9 @@
 	let comparisonBaselineId = $state<string | null>(null);
 	let comparisonHelpOpen = $state(false);
 	let resultsComplete = $state(false);
-	const defaultCaseFilters: CaseFilters = { show: "all", modelId: "all", tag: "all", status: "all", minScore: null };
+	const defaultCaseFilters: CaseFilters = { show: "all", lowMetric: null, modelId: "all", tag: "all", status: "all", minScore: null };
 	let caseFilters = $state<CaseFilters>({ ...defaultCaseFilters, show: initialView.show });
-	let recordOrder = $state<RecordOrder>("dataset");
+	let recordOrder = $state<RecordOrder>(initialView.show === "all" ? "dataset" : "lowest");
 	let casePage = $state(0);
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
 	let canonicalLinkBusy = $state(false);
@@ -421,7 +424,13 @@
 	const filtersSet = $derived(moreFiltersSet > 0 || caseFilters.modelId !== "all" || caseFilters.show !== "all");
 	function clearFilters() {
 		updateCaseFilters(defaultCaseFilters);
+		recordOrder = "dataset";
 		writeHash();
+	}
+	const lowSummary = $derived(lowScoreSummary(results));
+	/** A score as shown to people: a hallucination rate reads as the rate, not its complement. */
+	function displayedScore(metric: string, effective: number): number {
+		return metric === "hallucinationRate" ? 1 - effective : effective;
 	}
 
 	const availableTags = $derived(
@@ -1461,6 +1470,12 @@
 					</div>
 				</div>
 
+				{#if lowScoreCount > 0}
+					<p class="text-sm text-ink-muted">
+						{lowScoreCount} {lowScoreCount === 1 ? "example" : "examples"} scored low on at least one measure.
+						<button type="button" class="link" onclick={() => { setShow("low"); selectTab("records"); }}>Review low scores →</button>
+					</p>
+				{/if}
 				{#if missingProjections && !exampleRun && recommendations.length > 0}
 					{#if projectId && planningEnabled}
 						<a class="link text-sm" href={`${FIND_ROUTES.projectSettings(projectId)}#workload-planning`}>Estimate monthly cost: set up workload planning →</a>
@@ -1583,10 +1598,43 @@
 						</label>
 					</div>
 				</details>
+				{#if caseFilters.show === "low" && lowSummary.answers > 0}
+					<div class="panel panel--muted text-sm text-ink-muted">
+						<p>
+							<strong class="text-ink">{lowSummary.answers} low {lowSummary.answers === 1 ? "answer" : "answers"}</strong>
+							in {lowSummary.examples} {lowSummary.examples === 1 ? "example" : "examples"}: a score under {Math.round(LOW_SCORE * 100)}%.
+							Each example shows every model's answer.
+						</p>
+						<p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+							<span>Low on</span>
+							{#each lowSummary.byMetric as { metric, count } (metric)}
+								<button
+									type="button"
+									class="link {caseFilters.lowMetric === metric ? 'font-semibold underline' : ''}"
+									aria-pressed={caseFilters.lowMetric === metric}
+									onclick={() => updateCaseFilters({ lowMetric: caseFilters.lowMetric === metric ? null : metric })}
+								>{comparisonMetricLabel(metric)} {count}</button>
+							{/each}
+						</p>
+						{#if lowSummary.byModel.length > 1}
+							<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+								<span>From</span>
+								{#each lowSummary.byModel as { modelId, count } (modelId)}
+									<button
+										type="button"
+										class="link {caseFilters.modelId === modelId ? 'font-semibold underline' : ''}"
+										aria-pressed={caseFilters.modelId === modelId}
+										onclick={() => updateCaseFilters({ modelId: caseFilters.modelId === modelId ? "all" : modelId })}
+									>{modelName(modelId)} {count}</button>
+								{/each}
+							</p>
+						{/if}
+					</div>
+				{/if}
 				<p class="text-sm text-ink-muted">
 					{recordGroups.length} {recordGroups.length === 1 ? "example" : "examples"} ·
-					{filteredCases.length} {filteredCases.length === 1 ? "answer" : "answers"} ·
-					Scores under {Math.round(LOW_SCORE * 100)}% are marked low.
+					{filteredCases.length} {filteredCases.length === 1 ? "answer" : "answers"}
+					{#if caseFilters.show !== "low"}· Scores under {Math.round(LOW_SCORE * 100)}% are marked low.{/if}
 					{#if filtersSet}<button type="button" class="link ml-1" onclick={clearFilters}>Clear filters</button>{/if}
 				</p>
 				{#if visibleCases.length > 0}
@@ -1610,7 +1658,13 @@
 										<span class="mt-2 flex flex-wrap gap-1.5">
 											{#each modelScoreChips(executions) as chip (chip.modelId)}
 												<span class="badge {chip.failed || chip.low ? 'badge--danger' : 'badge--neutral'}">
-													{modelName(chip.modelId)}{chip.score == null ? "" : ` ${Math.round(chip.score * 100)}%`}{chip.failed ? " · Failed" : chip.low ? " · Low" : ""}
+													{#if chip.failed}
+														{modelName(chip.modelId)} · Failed
+													{:else if chip.low && chip.weakest}
+														{modelName(chip.modelId)} · {comparisonMetricLabel(chip.weakest.metric)} {Math.round(displayedScore(chip.weakest.metric, chip.weakest.value) * 100)}%
+													{:else}
+														{modelName(chip.modelId)}{chip.score == null ? "" : ` ${Math.round(chip.score * 100)}%`}
+													{/if}
 												</span>
 											{/each}
 										</span>

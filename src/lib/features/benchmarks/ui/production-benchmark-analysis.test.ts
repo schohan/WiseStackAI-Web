@@ -3,6 +3,7 @@ import {
 	filterResults,
 	groupResultsBySample,
 	isLowScoreResult,
+	lowScoreSummary,
 	modelScoreChips,
 	sortSampleGroups,
 	statusLabel,
@@ -27,18 +28,36 @@ const result = (overrides: Partial<ProductionBenchmarkResult>): ProductionBenchm
 });
 
 describe("production benchmark analysis", () => {
-	it("shows only low-scoring or failed records when asked", () => {
+	it("shows whole examples that have a low-scoring or failed answer", () => {
 		const results = [
-			result({ _id: "ok", scores: { accuracy: 0.9 } }),
-			result({ _id: "low", scores: { accuracy: 0.9, answer_relevancy: 0.2 } }),
-			result({ _id: "hallucinating", scores: { hallucinationRate: 0.5 } }),
-			result({ _id: "failed", status: "failed", scores: {} }),
+			result({ _id: "ok", sampleIndex: 0, scores: { accuracy: 0.9 } }),
+			result({ _id: "low", sampleIndex: 1, scores: { accuracy: 0.9, answer_relevancy: 0.2 } }),
+			result({ _id: "beside-low", sampleIndex: 1, modelId: "model-b", scores: { accuracy: 0.95, answer_relevancy: 0.9 } }),
+			result({ _id: "hallucinating", sampleIndex: 2, scores: { hallucinationRate: 0.5 } }),
+			result({ _id: "failed", sampleIndex: 3, status: "failed", scores: {} }),
 		];
 		const base = { modelId: "all", tag: "all", status: "all", minScore: null };
-		expect(filterResults(results, { ...base, show: "low" }).map((r) => r._id)).toEqual(["low", "hallucinating"]);
+		expect(filterResults(results, { ...base, show: "low" }).map((r) => r._id)).toEqual(["low", "beside-low", "hallucinating"]);
+		expect(filterResults(results, { ...base, show: "low", lowMetric: "answer_relevancy" }).map((r) => r._id)).toEqual(["low", "beside-low"]);
+		expect(filterResults(results, { ...base, show: "low", modelId: "model-b" })).toEqual([]);
 		expect(filterResults(results, { ...base, show: "failed" }).map((r) => r._id)).toEqual(["failed"]);
-		expect(filterResults(results, { ...base, show: "all" })).toHaveLength(4);
+		expect(filterResults(results, { ...base, show: "all" })).toHaveLength(5);
 		expect(isLowScoreResult(result({ scores: { hallucinationRate: 0.1 } }))).toBe(false);
+	});
+
+	it("summarises where the low answers are", () => {
+		const summary = lowScoreSummary([
+			result({ sampleIndex: 0, modelId: "a", scores: { accuracy: 0.4, answer_relevancy: 0.1 } }),
+			result({ sampleIndex: 0, modelId: "b", scores: { accuracy: 0.9, answer_relevancy: 0.2 } }),
+			result({ sampleIndex: 1, modelId: "b", scores: { accuracy: 0.9, answer_relevancy: 0.3 } }),
+			result({ sampleIndex: 2, modelId: "a", scores: { accuracy: 0.9, answer_relevancy: 0.9 } }),
+		]);
+		expect(summary).toEqual({
+			answers: 3,
+			examples: 2,
+			byMetric: [{ metric: "answer_relevancy", count: 3 }, { metric: "accuracy", count: 1 }],
+			byModel: [{ modelId: "b", count: 2 }, { modelId: "a", count: 1 }],
+		});
 	});
 
 	it("summarises each model's answers to an example", () => {
@@ -48,8 +67,8 @@ describe("production benchmark analysis", () => {
 			result({ _id: "b1", modelId: "b", status: "failed", scores: {} }),
 		]);
 		expect(chips).toEqual([
-			{ modelId: "a", score: 0.85, low: true, failed: false },
-			{ modelId: "b", score: null, low: false, failed: true },
+			{ modelId: "a", score: 0.85, low: true, failed: false, weakest: { metric: "answer_relevancy", value: 0.6 } },
+			{ modelId: "b", score: null, low: false, failed: true, weakest: null },
 		]);
 	});
 

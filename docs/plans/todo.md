@@ -1,3 +1,33 @@
+# Low scores view: why it's low, with the other answers beside it (2026-12-18, built)
+
+Scope: Records with **Show: Low scores** (`#low-scores`) on a run's results: `BenchmarkResultsDashboard.svelte` and the helpers in `production-benchmark-analysis.ts`. Failed uses the same path and gets the same fixes.
+
+**Review findings:**
+- **The other answers disappear.** The filter drops answers one by one before they're grouped into examples. Example 6 lists only "GPT-6.3 Astra · Low", and opening it shows only that answer: GLM's passing answer to the same question is hidden, so you can't see what a good answer looked like or whether only one model struggled.
+- **"82% · Low" contradicts itself.** The chip shows the answer's average (82%), but it's low because one score (Accuracy 64.3%) is under 65%. The row never says which score.
+- **No pattern.** Seven rows, but nothing says where the trouble is: which score fails most (here Answer relevancy, on 12 of 13 low answers) or whether one model has more low answers than the other.
+- **Order.** Low scores keeps dataset order; the worst example isn't first unless you change Order.
+- **Getting here.** The Overview, where you decide, never mentions low scores. You find them only by opening Records and picking Low scores.
+- Layout, phone width and dark mode hold up; nothing to fix there.
+
+**Plan:**
+- [x] **Keep whole examples.** In Low scores and Failed, an example is shown when any answer is low (or failed), with all its models' answers, in the row's badges and when opened. The Model filter still narrows answers. Helper and tests.
+- [x] **Say which score.** A low answer's badge names its weakest score: "GPT-6.3 Astra · Accuracy 64%" (red); others keep their average ("Z.ai: GLM 5.3 Flash 83%", neutral). The opened answer already marks low scores.
+- [x] **Where it's low.** Above the list in Low scores: one line, "13 low answers in 7 examples · Answer relevancy 12, Accuracy 2 · <model> 7, <model> 6" (this run's counts). Each count after the first dot is a link that narrows the list (the metric to answers low on that score, the model to that model). Helper and tests.
+- [x] **Worst first.** Choosing Low scores (or opening `#low-scores`) sorts lowest score first; the Order select still changes it.
+- [x] **From the Overview.** Under the results table: "7 examples scored low on at least one measure → Review low scores" linking to `#low-scores` (only when there are some).
+- [x] Runbook 08 updated.
+- [x] Checks: vitest, svelte-check (no new errors), astro check; browser at 1440px and 375px, light and dark: example 6 with both answers, the summary links, `#low-scores` sorted worst first, the Overview link, and All unchanged.
+
+**Review (built):**
+- `filterResults` applies Model, tag, status and minimum to answers, then in Low scores and Failed keeps every remaining answer of an example that has a match. Example 6 now shows "OpenAI: GPT-6.3 Astra · Accuracy 64%" (red) beside "Z.ai: GLM 5.3 Flash (TEE) 89%", and both answers open. With a model chosen, only that model's answers count and show.
+- Summary panel (`.panel--muted`): "13 low answers in 7 examples", "Low on Answer relevancy 12 · Accuracy 2", "From OpenAI: GPT-6.3 Astra 7 · Z.ai: GLM 5.3 Flash (TEE) 6"; each is a toggle (`aria-pressed`). Accuracy narrows to examples 7 and 6.
+- Choosing Low scores, opening `#low-scores` or following the Overview link ("7 examples scored low on at least one measure. Review low scores →") sorts lowest first; All and Clear filters go back to dataset order. The general line drops "Scores under 65%…" in this view, since the panel says it.
+- A hallucination rate is shown as the rate on a badge, not its complement.
+- Helpers `weakestScore`, `lowScoreSummary`, `lowMetric`, and `weakest` on the chips, with tests (10 in the file).
+- Checked: vitest, svelte-check (errors per file same as main), astro check; browser at 1440px and 375px, light and dark: Overview link, worst-first order, both answers in example 6, the metric and model links on and off, back to All. On a phone the longest badges wrap to two lines; still readable.
+
+
 # Run Records tab: scan, filter, compare (2026-12-18, built)
 
 Scope: the Records and Low scores tabs of a run's results (`BenchmarkResultsDashboard.svelte`, the `records` and `low-scores` branches), `BenchmarkCaseDetail.svelte` (also used by the examples showcase) and the filter helpers in `production-benchmark-analysis.ts`.

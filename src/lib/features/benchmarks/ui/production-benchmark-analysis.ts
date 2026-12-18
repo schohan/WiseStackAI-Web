@@ -22,6 +22,8 @@ export type RecordView = "all" | "low" | "failed";
 
 export interface CaseFilters {
 	show?: RecordView;
+	/** With `show: "low"`: only examples with an answer low on this score. */
+	lowMetric?: string | null;
 	modelId: string;
 	tag: string;
 	status: string;
@@ -87,11 +89,24 @@ export function averageScore(result: ProductionBenchmarkResult): number | null {
 	return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
 }
 
+/** The answer's lowest score, counted so that higher is better. */
+export function weakestScore(result: ProductionBenchmarkResult): { metric: string; value: number } | null {
+	let weakest: { metric: string; value: number } | null = null;
+	for (const [metric, raw] of Object.entries(result.scores)) {
+		if (!Number.isFinite(raw)) continue;
+		const value = effectiveScore(metric, raw);
+		if (!weakest || value < weakest.value) weakest = { metric, value };
+	}
+	return weakest;
+}
+
 export interface ModelScoreChip {
 	modelId: string;
 	score: number | null;
 	low: boolean;
 	failed: boolean;
+	/** For a low answer, the score that made it low (the lowest over attempts). */
+	weakest: { metric: string; value: number } | null;
 }
 
 /** One summary per model for an example's row: its mean score over attempts, and whether any was low or failed. */
@@ -104,11 +119,19 @@ export function modelScoreChips(executions: ProductionBenchmarkResult[]): ModelS
 	}
 	return [...byModel].map(([modelId, list]) => {
 		const scores = list.map(averageScore).filter((value): value is number => value != null);
+		const low = list.some(isLowScoreResult);
+		const weakest = low
+			? list
+				.map(weakestScore)
+				.filter((item): item is { metric: string; value: number } => item != null)
+				.reduce((lowest, item) => (item.value < lowest.value ? item : lowest))
+			: null;
 		return {
 			modelId,
 			score: scores.length ? scores.reduce((total, value) => total + value, 0) / scores.length : null,
-			low: list.some(isLowScoreResult),
+			low,
 			failed: list.some(isFailedResult),
+			weakest,
 		};
 	});
 }
@@ -143,15 +166,58 @@ export function filterResults(
 	results: ProductionBenchmarkResult[],
 	filters: CaseFilters,
 ): ProductionBenchmarkResult[] {
-	return results.filter((result) => {
-		if (filters.show === "low" && !isLowScoreResult(result)) return false;
-		if (filters.show === "failed" && !isFailedResult(result)) return false;
+	const kept = results.filter((result) => {
 		if (filters.modelId !== "all" && result.modelId !== filters.modelId) return false;
 		if (filters.tag !== "all" && !resultTags(result).includes(filters.tag)) return false;
 		if (filters.status !== "all" && resultStatus(result) !== filters.status) return false;
 		const score = scoreFor(result);
 		return filters.minScore == null || (score != null && score >= filters.minScore);
 	});
+	if (!filters.show || filters.show === "all") return kept;
+	// Low scores and Failed keep whole examples, so a weak answer is read beside the others.
+	const matches = (result: ProductionBenchmarkResult) =>
+		filters.show === "failed"
+			? isFailedResult(result)
+			: filters.lowMetric
+				? isLowOn(result, filters.lowMetric)
+				: isLowScoreResult(result);
+	const samples = new Set(kept.filter(matches).map((result) => result.sampleIndex));
+	return kept.filter((result) => samples.has(result.sampleIndex));
+}
+
+function isLowOn(result: ProductionBenchmarkResult, metric: string): boolean {
+	const value = result.scores[metric];
+	return Number.isFinite(value) && effectiveScore(metric, value!) < LOW_SCORE;
+}
+
+export interface LowScoreSummary {
+	answers: number;
+	examples: number;
+	/** Scores answers were low on, most often first. */
+	byMetric: { metric: string; count: number }[];
+	/** Models with low answers, most first. */
+	byModel: { modelId: string; count: number }[];
+}
+
+/** Where a run's low answers are: how many, on which scores, from which models. */
+export function lowScoreSummary(results: ProductionBenchmarkResult[]): LowScoreSummary {
+	const low = results.filter(isLowScoreResult);
+	const metrics = new Map<string, number>();
+	const models = new Map<string, number>();
+	for (const result of low) {
+		models.set(result.modelId, (models.get(result.modelId) ?? 0) + 1);
+		for (const metric of Object.keys(result.scores)) {
+			if (isLowOn(result, metric)) metrics.set(metric, (metrics.get(metric) ?? 0) + 1);
+		}
+	}
+	const sorted = <K extends string>(map: Map<string, number>, key: K) =>
+		[...map].sort(([, a], [, b]) => b - a).map(([id, count]) => ({ [key]: id, count }) as Record<K, string> & { count: number });
+	return {
+		answers: low.length,
+		examples: new Set(low.map((result) => result.sampleIndex)).size,
+		byMetric: sorted(metrics, "metric"),
+		byModel: sorted(models, "modelId"),
+	};
 }
 
 export function paginate<T>(items: T[], page: number, pageSize: number): T[] {
