@@ -7,6 +7,15 @@ import type { ProjectBenchmark } from "./types";
 
 export type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 
+/** The badge class for each tone. */
+export const TONE_BADGE: Record<Tone, string> = {
+	success: "badge--success",
+	warning: "badge--warning",
+	danger: "badge--danger",
+	info: "badge--info",
+	neutral: "badge--neutral",
+};
+
 /** The fields of a comparison these views read. */
 export interface ComparisonLike {
 	_id: string;

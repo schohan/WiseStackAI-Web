@@ -2,6 +2,7 @@
 import AppLayout from "../../../layouts/AppLayout.astro";
 import FindModelsHub from "../../../components/find/FindModelsHub.svelte";
 import { legacyProjectPreviewHref } from "../../../lib/find";
+import { readProjectHubFilter } from "../../../lib/find/project-card";
 import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
@@ -22,7 +23,7 @@ if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const filterParam = Astro.url.searchParams.get("filter");
-const initialFilter = filterParam === "archived" ? "archived" : "active";
+const initialFilter = readProjectHubFilter(filterParam);
 ---
 <AppLayout title="Projects — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>

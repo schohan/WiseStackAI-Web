@@ -14,6 +14,7 @@ import { attachCreators } from "../../../../../lib/modules/auth/creator-profiles
 import { QuickCompareRepository } from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.repository";
 import { InferenceRegistryService } from "../../../../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 import { BenchmarkService } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.service";
+import { findAccessibleProject } from "../../../../../lib/modules/projects/project-access";
 import {
   BenchmarkNotFoundError,
   BenchmarkLimitError,
@@ -90,6 +91,34 @@ export async function GET({
   const includeRuns = url.searchParams.get("includeRuns") === "true";
   const archivedOnly = url.searchParams.get("archived") === "true";
   const effectiveStatus = archivedOnly ? "archived" : status;
+
+  // ?projectIds=a,b&includeRuns=true: several projects' benchmarks as each project's page lists them
+  // (definitions with their runs, approvals without a benchmark), for the Projects page.
+  const projectIdsParam = url.searchParams.get("projectIds");
+  if (projectIdsParam !== null && includeRuns) {
+    const raw = [...new Set(projectIdsParam.split(",").map((id) => id.trim()).filter(Boolean))];
+    if (raw.length > 200 || raw.some((id) => !ObjectId.isValid(id))) {
+      return jsonResponse({ error: "Send up to 200 valid projectIds", code: "VALIDATION_ERROR" }, 400);
+    }
+    try {
+      const service = new BenchmarkService(db, orgId);
+      const actorId = new ObjectId(session.user.id);
+      const lists = await Promise.all(
+        raw.map(async (id) => {
+          const project = new ObjectId(id);
+          if (!(await findAccessibleProject(db, orgId, actorId, project))) return [];
+          const grouped = await service.listDefinitionsWithRuns(project, { archived: false });
+          return grouped.map(({ definition, runs }) => ({
+            ...toCustomerBenchmark(definition),
+            runs: runs.map((run) => toCustomerBenchmark(run)),
+          }));
+        }),
+      );
+      return jsonResponse({ benchmarks: lists.flat() });
+    } catch {
+      return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
+    }
+  }
 
   try {
     const service = new BenchmarkService(db, orgId);

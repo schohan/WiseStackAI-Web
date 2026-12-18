@@ -155,3 +155,16 @@ export function formatPricePer1k(price: number | null): string {
 export function compareNewModelQuery(watch: PromptWatchView, inferenceId: string): Record<string, string> {
   return { from: watch.quickCompareId, models: [watch.model.inferenceId, inferenceId].join(",") };
 }
+
+/** Model choice watch counts for the Projects page, keyed by project id; empty when drift is off or can't be read. */
+export async function fetchPromptWatchSummaries(
+  orgId: string,
+  projectIds: string[],
+): Promise<Record<string, import("./find/project-tab-views").WatchSummary>> {
+  if (projectIds.length === 0) return {};
+  const params = new URLSearchParams({ projectIds: projectIds.join(",") });
+  const res = await fetch(`/api/orgs/${orgId}/prompt-watches/summary?${params}`).catch(() => null);
+  if (!res?.ok) return {};
+  const data = (await res.json().catch(() => ({}))) as { summaries?: Record<string, import("./find/project-tab-views").WatchSummary> };
+  return data.summaries ?? {};
+}

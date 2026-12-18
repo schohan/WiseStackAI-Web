@@ -6,7 +6,7 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
 	import { formatProjectRelativeTime } from "../../lib/find/project-home";
-	import type { Tone } from "../../lib/find/project-tab-views";
+	import { TONE_BADGE, type Tone } from "../../lib/find/project-tab-views";
 
 	/**
 	 * One comparison or benchmark in a project list: what it is, what it produced, what it needs
@@ -42,13 +42,7 @@
 		extra?: Snippet;
 	} = $props();
 
-	const TONE: Record<Tone, string> = {
-		success: "badge--success",
-		warning: "badge--warning",
-		danger: "badge--danger",
-		info: "badge--info",
-		neutral: "badge--neutral",
-	};
+	const TONE = TONE_BADGE;
 	const updatedLabel = $derived(updatedAt ? formatProjectRelativeTime(updatedAt) : "");
 </script>
 

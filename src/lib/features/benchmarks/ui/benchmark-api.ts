@@ -5,6 +5,27 @@ import {
 import type { ProjectBenchmark, ProjectBenchmarkRun } from "../../../find/types";
 
 /** Fetch all benchmarks for the active team and group by project id. */
+/**
+ * Each project's benchmarks as its Benchmarks tab lists them: definitions with their runs, and
+ * approvals made without a benchmark. Archived ones are left out. Keyed by project id.
+ */
+export async function loadBenchmarksForProjects(
+	orgId: string,
+	projectIds: string[],
+): Promise<Record<string, ProjectBenchmark[]>> {
+	if (projectIds.length === 0) return {};
+	const params = new URLSearchParams({ projectIds: projectIds.join(","), includeRuns: "true" });
+	const res = await fetch(`/api/orgs/${orgId}/benchmarks?${params}`);
+	if (!res.ok) return {};
+	const data = (await res.json()) as { benchmarks: Record<string, unknown>[] };
+	const grouped: Record<string, ProjectBenchmark[]> = {};
+	for (const raw of data.benchmarks ?? []) {
+		const projectId = raw.projectId ? String(raw.projectId) : "";
+		if (projectId) (grouped[projectId] ??= []).push(benchmarkRecordToProjectBenchmark(raw));
+	}
+	return grouped;
+}
+
 export async function loadBenchmarksByProject(
 	orgId: string,
 	teamId: string,

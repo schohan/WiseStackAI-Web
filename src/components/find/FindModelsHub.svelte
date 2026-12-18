@@ -1,13 +1,13 @@
 <script lang="ts">
 	import FindModelsShell from "./FindModelsShell.svelte";
 	import ProjectListPanel from "./ProjectListPanel.svelte";
-	import type { ProjectListFilter } from "../../lib/find";
+	import type { ProjectHubFilter } from "../../lib/find/project-card";
 
 	interface Props {
 		orgId: string;
 		activeTeamId: string;
 		activeTeamName?: string;
-		initialFilter?: ProjectListFilter;
+		initialFilter?: ProjectHubFilter;
 	}
 
 	let { orgId, activeTeamId, activeTeamName, initialFilter = "active" }: Props = $props();

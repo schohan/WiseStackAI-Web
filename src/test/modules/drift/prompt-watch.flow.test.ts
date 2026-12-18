@@ -120,6 +120,14 @@ describe("rules", () => {
 });
 
 describe("model choice watch", () => {
+  it("lists the watches of several projects at once, and only theirs", async () => {
+    const service = new PromptWatchService(db, orgId);
+    const watch = await service.enable(await comparison(), {}, ctx);
+    expect((await service.listByProjects([projectId])).map((item) => item._id.toString())).toEqual([watch._id.toString()]);
+    expect(await service.listByProjects([new ObjectId()])).toEqual([]);
+    expect(await service.listByProjects([])).toEqual([]);
+  });
+
   it("watches the chosen answer, charges one credit per check, and reads an unchanged answer as the same", async () => {
     const id = await comparison();
     const service = new PromptWatchService(db, orgId);

@@ -1,3 +1,29 @@
+# Projects page: organise the landing page by what needs attention (2026-12-17)
+
+**Review findings (http://localhost:4321/app/projects):**
+- **Counts disagree with the project tabs.** Composer check (test) shows Watches 0 (its Watches tab: 3 watching), because the card counts only approved-model watches, not model choice watches. It shows Benchmarks 4 (its Benchmarks tab: 2 open), because archived benchmarks are counted. "Model choices 4" repeats Comparisons when every comparison has a choice.
+- **Nothing says where to look first.** Each card has one status badge (Awaiting approval, In progress…); answer changes to review, new models found, failed runs and changes requested don't show anywhere on the page. The card's hint covers only "Compare models" / "Choose a model".
+- **Cards are mostly filler:** four equal tiles (often 0), "No description yet." on every card without one, owner initials, a gear icon. The useful facts (approved model, running now) sit below the tiles.
+- **Toolbar:** Name/Recent sort; Active/Archived only appears once something is archived; no search; the "2 total · 5 benchmarks" line mixes projects with benchmarks and counts archived ones.
+- **Styles:** hand-written card, tile, empty-state and skeleton colours (`slate`/`gray`) instead of `.card`, `.stat`, `text-ink*`, `border-line`.
+
+**Plan:**
+- [x] **Counts that match the tabs:** comparisons (non-archived, as now), watches = model choice watches on + approved-model watches on, benchmarks = open (not archived, not a no-benchmark decision). Add a per-project watch summary to the server: `GET /api/orgs/<org>/prompt-watches/summary?projectIds=` → `{ watching, answerChanges, newModels }` per project (drift flag and access as the project Watches tab; empty when off). One request for the page, like the comparisons summary.
+- [x] **"Needs you" panel** (accent, top of the page, only when something waits): one row per item across projects, most urgent first, each linking to the right tab: approvals waiting or changes requested (→ Benchmarks), answer changes to review (→ Watches), runs failed (→ Comparisons/Benchmarks), comparisons with no model chosen (→ Comparisons). Shows the first 5 with "Show all N".
+- [x] **Toolbar:** segmented filter "All · Needs attention · Archived" with counts (Archived only when there are any); sort Name/Recent; search past 8 projects. The facts line becomes "N projects" only.
+- [x] **Cards, rebuilt on `.card`:** name and status badge; description only when there is one; one **next step** line (same wording and tone as the tabs: Choose a model, Awaiting approval, 2 answer changes to review, Running 3 of 21…) linking to the right tab; a single facts line ("4 comparisons · 3 watched · 2 benchmarks", zeros left out); the approved model when there is one; footer with owner and updated time. Settings stays reachable from the card's ⋯ menu instead of a bare gear. Empty projects keep "Compare models" as their next step.
+- [x] Shared styles throughout (`.card`, `.badge`, `.panel--accent`, `.segmented`, `text-ink*`, `border-line`); skeleton and empty state too.
+- [x] Logic in `src/lib/find/project-card.ts` (next step, attention items, counts) with tests; update its existing tests.
+- [x] Update `docs/runbooks/06-projects-and-quick-compare.md` (Projects page) and `13-drift-watch.md` (the new summary route).
+- [x] Checks: vitest, svelte-check (≤56), astro check, style and doc guards; browser at 1440/1024/375px, light and dark, with an archived project and a project with nothing in it.
+
+**Review (2026-12-17):**
+- **Counts fixed at the source.** The card's benchmark count came from the team-wide list, which returns each run as its own item and leaves out approvals without a benchmark (so Composer check showed 4 benchmarks, 0 watches, and no-benchmark approvals were invisible). The page now loads `benchmarks?projectIds=&includeRuns=true` (the Benchmarks tab's grouping, access-checked per project) and the new `prompt-watches/summary` route (`PromptWatchService.listByProjects` + the Watches tab's `watchSummary`). Composer check now reads 4 comparisons · 3 watched · 2 benchmarks, as its tabs do.
+- **Built:** "Needs you" accent panel (most urgent first, 5 then "Show all"), filter All · Needs attention · Archived with counts (`?filter=attention` works on load), sort, search past 8, cards on `.card` with status, next step badge linking to the tab, facts line, approved model, owner · updated, Settings. `TONE_BADGE` shared from `project-tab-views.ts`. Benchmark drafts count as attention, as on the Benchmarks tab.
+- **Deviation:** Settings is a small text link in the card footer, not a ⋯ menu, since it is the card's only other action.
+- **Checks:** vitest 239 files / 1,705 tests (card tests rewritten, a `listByProjects` test added); svelte-check 56 (none new); astro check 0. Browser: 1440px light and dark, 375px (no sideways scroll), the attention filter and its URL.
+- **Not covered:** no archived project in the dev data to see the Archived filter; the Needs you "Show all" needs more than 5 items. `ProjectSwitcher`, `InProgressProjectsStrip` and `BenchmarkProjectPicker` still use the team-wide `loadBenchmarksByProject` (runs counted as benchmarks there too).
+
 # Project Settings tab: organise General and Prompts by purpose (2026-12-17)
 
 **Review findings (http://localhost:4321/app/projects/6b24116c9ecfedd083e096c1/settings, /prompts):**

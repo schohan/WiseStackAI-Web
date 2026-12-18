@@ -112,6 +112,16 @@ export class PromptWatchService {
     return this.col().find({ organizationId: this.orgId, projectId }).sort({ updatedAt: -1 }).limit(200).toArray();
   }
 
+  /** Watches of many projects at once (the Projects page), newest first. */
+  async listByProjects(projectIds: ObjectId[]): Promise<PromptWatchDocument[]> {
+    if (projectIds.length === 0) return [];
+    return this.col()
+      .find({ organizationId: this.orgId, projectId: { $in: projectIds } })
+      .sort({ updatedAt: -1 })
+      .limit(2000)
+      .toArray();
+  }
+
   /** The open `output_changed` alert of each watch, keyed by watch id. */
   async openAlerts(watchIds: ObjectId[]): Promise<Map<string, DriftAlertDocument>> {
     if (watchIds.length === 0) return new Map();

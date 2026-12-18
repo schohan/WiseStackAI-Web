@@ -1,10 +1,12 @@
 /**
- * What a project card on the Projects page shows: what the project holds, what is happening now, and at
- * most one hint for the simplest next thing (compare models, then choose one). No required journey.
+ * What a project card on the Projects page shows: its state, the one next step that most needs the
+ * reader, a facts line counted as on the project's tabs, and the items for the page's "Needs you"
+ * panel. No required journey.
  */
 import { pendingProposal } from "./pending-proposal";
 import { FIND_ROUTES } from "./routes";
 import { isArchivedProject } from "./project-stats";
+import type { Tone, WatchSummary } from "./project-tab-views";
 import type { Project, ProjectBenchmark } from "./types";
 
 /** Quick Compare counts for one project (see `fetchQuickCompareSummaries`). */
@@ -17,18 +19,40 @@ export interface ProjectCardQuickCompares {
 	lastUpdatedAt: string;
 }
 
+/** Model choice watch counts for one project (see `fetchPromptWatchSummaries`). */
+export type ProjectCardWatches = Pick<WatchSummary, "watching" | "answerChanges" | "newModels">;
+
+/** What the Projects page lists: active projects, those that need the reader, or archived ones. */
+export type ProjectHubFilter = "active" | "attention" | "archived";
+
+export function readProjectHubFilter(value: string | null): ProjectHubFilter {
+	return value === "archived" || value === "attention" ? value : "active";
+}
+
 export type ProjectCardTone = "neutral" | "info" | "warning" | "success";
+
+export type AttentionKind = "changes-requested" | "awaiting-approval" | "answer-changed" | "run-failed" | "choose-model" | "new-models" | "draft";
+
+/** Something in a project that waits on the reader, with where to act on it. */
+export interface AttentionItem {
+	kind: AttentionKind;
+	label: string;
+	tone: Tone;
+	href: string;
+}
 
 export interface ProjectCardView {
 	status: { label: string; tone: ProjectCardTone };
-	/** The simplest useful next step, or null when there is nothing obvious to suggest. */
-	hint: { label: string; href: string } | null;
+	/** The most urgent thing to do, else running work, else "Compare models" on an empty project. */
+	next: { label: string; tone: Tone; href: string } | null;
+	/** Most urgent first; empty for an archived project. */
+	attention: AttentionItem[];
+	/** "4 comparisons", "3 watched", "2 benchmarks"; zeros left out. */
+	facts: string[];
 	comparisonCount: number;
-	/** Comparisons with a model chosen. */
-	choiceCount: number;
-	/** Real benchmarks; a decision made without one is not counted. */
+	/** Open benchmarks; approvals without a benchmark are not counted. */
 	benchmarkCount: number;
-	/** Approved models with drift watch on. */
+	/** Model choice watches on, plus approved models with drift watch on. */
 	watchCount: number;
 	/** Quick Compares and benchmark runs queued or running now. */
 	runningCount: number;
@@ -38,6 +62,13 @@ export interface ProjectCardView {
 	ownerLabel: string | null;
 	/** Latest change to the project or anything in it. */
 	lastActivityAt: string;
+}
+
+/** Most urgent first: decisions sent back, then waiting decisions, changed answers, failures, choices, news, drafts. */
+const ATTENTION_ORDER: AttentionKind[] = ["changes-requested", "awaiting-approval", "answer-changed", "run-failed", "choose-model", "new-models", "draft"];
+
+function plural(count: number, one: string, many = `${one}s`): string {
+	return `${count} ${count === 1 ? one : many}`;
 }
 
 function isActiveStatus(status: string): boolean {
@@ -73,8 +104,11 @@ export function buildProjectCardView(
 	project: Project,
 	benchmarks: ProjectBenchmark[] = [],
 	quickCompares: ProjectCardQuickCompares | null = null,
+	watches: ProjectCardWatches | null = null,
 ): ProjectCardView {
-	const realBenchmarks = benchmarks.filter((benchmark) => benchmark.kind !== "decision");
+	const id = project._id;
+	const archived = isArchivedProject(project);
+	const realBenchmarks = benchmarks.filter((benchmark) => benchmark.kind !== "decision" && benchmark.kind !== "run");
 	const runningRuns = realBenchmarks.reduce(
 		(count, benchmark) => count + (benchmark.runs ?? []).filter((run) => isActiveStatus(run.status)).length,
 		0,
@@ -83,42 +117,62 @@ export function buildProjectCardView(
 
 	const approved = benchmarks
 		.filter((benchmark) => benchmark.approvedModel && !benchmark.approvedModel.supersededAt)
-		.sort(
-			(a, b) =>
-				Date.parse(b.approvedModel!.acceptedAt) - Date.parse(a.approvedModel!.acceptedAt),
-		)[0];
-	const awaitingApproval =
-		!approved && benchmarks.some((benchmark) => pendingProposal(benchmark) !== null);
+		.sort((a, b) => Date.parse(b.approvedModel!.acceptedAt) - Date.parse(a.approvedModel!.acceptedAt))[0];
 	const driftWatchOn = Boolean(approved?.driftWatch?.enabled);
 	const comparisonCount = quickCompares?.total ?? 0;
-	const choiceCount = quickCompares?.withChoice ?? 0;
-	const watchCount = benchmarks.filter(
+	const approvedWatches = benchmarks.filter(
 		(benchmark) => benchmark.approvedModel && !benchmark.approvedModel.supersededAt && benchmark.driftWatch?.enabled,
 	).length;
+	const watchCount = (watches?.watching ?? 0) + approvedWatches;
+
+	const pending = benchmarks.map(pendingProposal).filter((item) => item !== null);
+	const changesRequested = pending.filter((item) => item.proposal.status === "changes_requested").length;
+	const awaiting = pending.length - changesRequested;
+	const failed = realBenchmarks.filter((benchmark) => benchmark.runs?.[0]?.status === "failed").length;
+	const drafts = realBenchmarks.filter((benchmark) => benchmark.status === "draft").length;
+	const noChoice = Math.max(0, (quickCompares?.completed ?? 0) - (quickCompares?.withChoice ?? 0));
+
+	const attention: AttentionItem[] = [];
+	if (!archived) {
+		const benchmarksHref = FIND_ROUTES.projectBenchmarks(id);
+		const watchesHref = FIND_ROUTES.projectWatches(id);
+		if (changesRequested) attention.push({ kind: "changes-requested", label: changesRequested === 1 ? "Changes requested" : `${changesRequested} with changes requested`, tone: "danger", href: benchmarksHref });
+		if (awaiting) attention.push({ kind: "awaiting-approval", label: `${awaiting} awaiting approval`, tone: "warning", href: benchmarksHref });
+		if (watches?.answerChanges) attention.push({ kind: "answer-changed", label: `${plural(watches.answerChanges, "answer change")} to review`, tone: "warning", href: watchesHref });
+		if (failed) attention.push({ kind: "run-failed", label: failed === 1 ? "Benchmark run failed" : `${failed} benchmark runs failed`, tone: "danger", href: benchmarksHref });
+		if (noChoice) attention.push({ kind: "choose-model", label: noChoice === 1 ? "Choose a model" : `Choose a model in ${noChoice} comparisons`, tone: "warning", href: FIND_ROUTES.project(id) });
+		if (watches?.newModels) attention.push({ kind: "new-models", label: `${plural(watches.newModels, "new model")} to compare`, tone: "info", href: watchesHref });
+		if (drafts) attention.push({ kind: "draft", label: drafts === 1 ? "Finish the benchmark draft" : `Finish ${drafts} benchmark drafts`, tone: "info", href: benchmarksHref });
+		attention.sort((a, b) => ATTENTION_ORDER.indexOf(a.kind) - ATTENTION_ORDER.indexOf(b.kind));
+	}
+
+	const empty = comparisonCount === 0 && realBenchmarks.length === 0;
+	let next: ProjectCardView["next"] = null;
+	if (archived) next = null;
+	else if (attention[0]) next = { label: attention[0].label, tone: attention[0].tone, href: attention[0].href };
+	else if (runningCount > 0) next = { label: `${runningCount} running now`, tone: "info", href: FIND_ROUTES.project(id) };
+	else if (empty) next = { label: "Compare models", tone: "neutral", href: FIND_ROUTES.projectQuickCompareNew(id) };
 
 	let status: ProjectCardView["status"];
-	if (isArchivedProject(project)) status = { label: "Archived", tone: "neutral" };
+	if (archived) status = { label: "Archived", tone: "neutral" };
 	else if (runningCount > 0) status = { label: "Running", tone: "info" };
-	else if (awaitingApproval) status = { label: "Awaiting approval", tone: "warning" };
-	else if (approved && driftWatchOn) status = { label: "Watching", tone: "success" };
+	else if (approved && watchCount > 0) status = { label: "Watching", tone: "success" };
 	else if (approved) status = { label: "Approved", tone: "success" };
-	else if (comparisonCount === 0 && realBenchmarks.length === 0) status = { label: "Not started", tone: "neutral" };
+	else if (empty) status = { label: "Not started", tone: "neutral" };
 	else status = { label: "In progress", tone: "info" };
 
-	let hint: ProjectCardView["hint"] = null;
-	if (!isArchivedProject(project)) {
-		if (comparisonCount === 0 && realBenchmarks.length === 0) {
-			hint = { label: "Compare models", href: FIND_ROUTES.projectQuickCompareNew(project._id) };
-		} else if (choiceCount === 0 && (quickCompares?.completed ?? 0) > 0) {
-			hint = { label: "Choose a model", href: FIND_ROUTES.project(project._id) };
-		}
-	}
+	const facts = [
+		comparisonCount ? plural(comparisonCount, "comparison") : null,
+		watchCount ? `${watchCount} watched` : null,
+		realBenchmarks.length ? plural(realBenchmarks.length, "benchmark") : null,
+	].filter((fact): fact is string => fact !== null);
 
 	return {
 		status,
-		hint,
+		next,
+		attention,
+		facts,
 		comparisonCount,
-		choiceCount,
 		benchmarkCount: realBenchmarks.length,
 		watchCount,
 		runningCount,
@@ -131,10 +185,7 @@ export function buildProjectCardView(
 			project.creator?.email?.trim() ||
 			null,
 		lastActivityAt:
-			latest(
-				project.updatedAt,
-				quickCompares?.lastUpdatedAt,
-				...benchmarks.map((benchmark) => benchmark.updatedAt),
-			) || project.updatedAt,
+			latest(project.updatedAt, quickCompares?.lastUpdatedAt, ...benchmarks.map((benchmark) => benchmark.updatedAt)) ||
+			project.updatedAt,
 	};
 }
