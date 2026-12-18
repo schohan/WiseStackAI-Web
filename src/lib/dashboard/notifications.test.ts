@@ -40,6 +40,22 @@ describe("buildDashboardNotifications", () => {
 	});
 });
 
+describe("buildDashboardNotifications run records", () => {
+	it("links a finished run straight to its results", () => {
+		const [item] = buildDashboardNotifications([], [
+			{
+				_id: { toString: () => "run1" },
+				name: "June run",
+				status: "completed",
+				projectId: { toString: () => "ws2" },
+				definitionId: { toString: () => "def1" },
+				completedAt: new Date("2026-06-03T10:00:00.000Z"),
+			},
+		]);
+		expect(item.href).toBe("/app/projects/ws2/benchmark/def1/runs/run1");
+	});
+});
+
 describe("driftAlertTitle", () => {
 	it("names the project and the scenario of the watched approval", () => {
 		expect(driftAlertTitle({ projectName: "Support bot", scenarioId: "DOC_QA" })).toBe("Support bot · Document Q&A");

@@ -1,3 +1,41 @@
+# Benchmark page: where it stands, then setup and runs (2026-12-18, built)
+
+Scope: one benchmark's page (`/app/projects/<id>/benchmark/<benchmarkId>`, `ProjectBenchmarkDetailPage.svelte`). The project's Benchmarks list was reworked with the other tabs (1d249b37) and holds up. The run results page (`BenchmarkResultsDashboard.svelte`, 1,613 lines) is its own review next.
+
+**Review findings:**
+- **It doesn't say where the benchmark stands.** The list says "Awaiting approval" (a pick from run #1 waits for an approver), but this page never mentions it: the watch card still says "Approve a model from the results" and offers a second primary button, "Review results and approve a model". Approved, changes requested and running look the same in the header too: no status badge except Draft.
+- **No result on the page.** To see who won you must open the run; the page shows setup and a run list but not the leading model, its score or cost.
+- **Too many equal actions.** Header: View latest results (primary), Run again, ⋯ (Copy to new benchmark, Archive, Delete); setup card: Copy and edit (the same copy again); watch card: another primary. Delete uses the browser's `confirm()`.
+- **Order.** Setup (what you configured, rarely changed) comes before what happened (runs) and what's next (approval, watch).
+- **Styles.** Hand-written `slate`/`gray`/`sky` panels, run list, archived banner, error box and ⋯ menu (22 places); the ⋯ menu is a `<details>` with ghost buttons instead of the shared `.menu-panel`.
+- **Dashboard link bounce.** Recent activity lists run records by id, so its links open `/benchmark/<runId>` and redirect to the run; link runs straight to their results.
+
+**Plan:**
+- [x] **Status header.** Name, then one status badge from the same rules as the list's next step (Draft, Running, Awaiting approval, Changes requested, Approved, Watching, Run failed), and one line of facts: "2 models · Chat Assistant — Sample v1 · 1 run · updated 19h ago".
+- [x] **"Where it stands" panel first** (`.panel--accent` when something waits on the reader, `.panel` otherwise), one state at a time:
+  - Awaiting approval: the proposed model and tier, who proposed it and when, **Review** (approvers) or "Waiting for an approver" (proposer), linking to the run's approval.
+  - Changes requested: the note and **Open results**.
+  - Approved: the model, tier, date, and the watch switch (the current watch card, folded in).
+  - Results, nothing proposed: the leading model with its score and cost, **Review results** (primary).
+  - Running: progress and Cancel (today's "Current run" card, restyled).
+  - Draft: what's missing and **Continue setup**.
+- [x] **One primary action** per state (in that panel); the header keeps **Run again** (secondary) and ⋯ (Copy to new benchmark, Archive/Restore, Delete). Drop the setup card's duplicate "Copy and edit". Delete and discard ask in a new shared `ui/ConfirmDialog.svelte` (listed in the coding standards) in place of the browser's `confirm()`.
+- [x] **Order:** Where it stands → Run history → Setup (collapsed to a two-line summary with **Show setup** on phones).
+- [x] **Shared styles:** `.panel`, `.badge--*`, `.notice--*`, `.menu-panel`/`.menu-item`, role colours; the run list as `divide-line` rows like the project lists.
+- [x] **Dashboard activity:** a run record links to `projectBenchmarkRunResults(project, definition, run)` and is titled with its benchmark's name (`notifications.ts`, test).
+- [x] Runbook 08 (benchmarks) updated for the page layout.
+- [x] Checks: vitest, svelte-check (≤56), astro check; browser at 1440px and 375px, light and dark, for awaiting approval (this project), a draft (Another project), and an archived benchmark.
+
+**Review (built):**
+- `benchmark-standing.ts` (`benchmarkStanding`, `STANDING_BADGE`; 6 tests) gives the header badge and the panel. It reads the proposal from the benchmark and its runs with `pendingProposal`, as the list does, so "text gen model" now reads Awaiting approval on both.
+- "Where it stands" panel: one state, one main action; `.panel--accent` only when the next step is the reader's (draft, failed, changes requested, results to choose from, never run). Awaiting approval links to the run with **Open the proposal**; the page does not know whether the reader may approve, so it says who reviews instead of offering Approve.
+- The watch panel shows once a model is approved, or when a drift alert link (`?driftAlert=`) is followed, since that panel opens the alert.
+- Header: Run again (secondary) and ⋯ (`.menu-panel`; items close the menu). Delete/discard use the new `ui/ConfirmDialog.svelte` (native `<dialog>`, listed in the coding standards). Every completed run has **View results**; "Copy and edit" moved into the Setup heading.
+- Setup stays a full panel at the bottom on phones too (folding it behind "Show setup" saved little once it moved last).
+- Dashboard activity: run records link to `/benchmark/<definition>/runs/<run>` (test added).
+- Checked in the browser: awaiting approval and a draft at 1440px; 375px dark with no horizontal scroll; ⋯ menu; delete and discard dialogs opened and cancelled (nothing deleted); dashboard activity links. Not seen live: approved, watching, running, failed and archived states (no such benchmark here); covered by the state tests.
+
+
 # Dashboard: what needs you first, true numbers, shared look (2026-12-18, built)
 
 **Review findings (`/app`, `src/components/app/DashboardView.svelte`, `GET /api/orgs/<org>/dashboard`):**

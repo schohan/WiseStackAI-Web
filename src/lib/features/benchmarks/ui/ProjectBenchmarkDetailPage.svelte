@@ -3,6 +3,9 @@
 	import FindModelsProjectLayout from "../../../../components/find/FindModelsProjectLayout.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
 	import DecisionWithoutBenchmarkView from "./DecisionWithoutBenchmarkView.svelte";
+	import ConfirmDialog from "../../../../components/ui/ConfirmDialog.svelte";
+	import { benchmarkStanding, STANDING_BADGE } from "./benchmark-standing";
+	import { TONE_BADGE } from "../../../find/project-tab-views";
 	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
 	import {
 		FIND_ROUTES,
@@ -13,6 +16,7 @@
 		approvedModelModelLabel,
 		approvedModelTierLabel,
 		formatProjectHomeDate,
+		formatProjectRelativeTime,
 	} from "../../../find/project-home";
 	import {
 		cancelBenchmarkRun,
@@ -142,43 +146,45 @@
 		};
 	});
 
-	const driftEmptyMessage = $derived.by(() => {
-		if (!definition || definition.approvedModel || completedRun) return undefined;
-		if (definition.status === "draft") {
-			return "Finish setup and run this benchmark. Once a model from its results is approved, you can watch it for changes.";
-		}
-		return "Run this benchmark first. Once a model from its results is approved, you can watch it for changes.";
+	const standing = $derived(definition ? benchmarkStanding(definition, runs, missingSetup) : null);
+	const badge = $derived(standing ? STANDING_BADGE[standing.kind] : null);
+	/** The watch panel also opens a drift alert linked with `?driftAlert=`, approved or not. */
+	let linkedDriftAlert = $state(false);
+	const facts = $derived.by(() => {
+		if (!definition) return "";
+		const parts = [
+			modelIds.length ? `${modelIds.length} ${modelIds.length === 1 ? "model" : "models"}` : null,
+			dataset ? `${dataset.name} v${definition.datasetVersion ?? 1}` : null,
+			runs.length ? `${runs.length} ${runs.length === 1 ? "run" : "runs"}` : null,
+			`updated ${formatProjectRelativeTime(definition.updatedAt)}`,
+		];
+		return parts.filter(Boolean).join(" · ");
 	});
+	let confirmingDelete = $state(false);
+	let moreMenu = $state<HTMLDetailsElement>();
 
-	const driftNextAction = $derived.by(() => {
-		if (!definition || definition.status === "archived" || definition.approvedModel) return undefined;
-		if (completedRun) {
-			return {
-				label: "Review results and approve a model",
-				href: FIND_ROUTES.projectBenchmarkRunResults(
-					projectId,
-					definitionId,
-					completedRun._id,
-				),
-			};
-		}
-		// A draft's "Continue setup" is the page's primary action, in the header.
-		if (definition.status === "draft") return undefined;
-		if (
-			canRun &&
-			!rerunBlocked &&
-			(definition.defaultConfig?.metrics.length ?? 0) > 0
-		) {
-			return {
-				label: actionLoading ? "Starting…" : "Re-run",
-				disabled: actionLoading,
-				onclick: () => {
-					void handleRerun();
-				},
-			};
-		}
-		return undefined;
-	});
+	/** Close the ⋯ menu, then act. */
+	function fromMenu(action: () => unknown) {
+		if (moreMenu) moreMenu.open = false;
+		void action();
+	}
+	const discarding = $derived(definition?.status === "draft" && runs.length === 0);
+
+	function runNumberOf(runId: string | undefined) {
+		return runViews.find(({ run }) => run._id === runId)?.runNumber;
+	}
+
+	function runResultsHref(runId: string) {
+		return FIND_ROUTES.projectBenchmarkRunResults(projectId, definitionId, runId);
+	}
+
+	/** A run's headline score: the first metric of the benchmark, as a percentage when it is a share. */
+	function leaderScore(scores: Record<string, number>) {
+		const metric = metrics.find((id) => typeof scores[id] === "number") ?? Object.keys(scores)[0];
+		if (!metric) return null;
+		const value = scores[metric]!;
+		return `${metricLabel(metric)} ${value <= 1 ? `${(value * 100).toFixed(1)}%` : value.toFixed(2)}`;
+	}
 
 	async function load() {
 		loading = true;
@@ -386,14 +392,7 @@
 
 	async function handleDelete() {
 		if (!definition || !canRun) return;
-		const isDraft = definition.status === "draft" && runs.length === 0;
-		const activeRun = runs.some((run) => run.status === "queued" || run.status === "running");
-		const message = isDraft
-			? `Discard “${definition.name}”? This draft has not been run and will be permanently removed.`
-			: activeRun
-				? `Delete “${definition.name}”? In-progress runs will be cancelled, and the benchmark will be permanently removed.`
-				: `Delete “${definition.name}”? This permanently removes the benchmark and its runs.`;
-		if (!confirm(message)) return;
+		const isDraft = discarding;
 		actionLoading = true;
 		actionError = null;
 		try {
@@ -401,6 +400,7 @@
 			else await deleteBenchmarkDefinition(orgId, definitionId);
 			window.location.href = benchmarksHref(projectId);
 		} catch (err) {
+			confirmingDelete = false;
 			actionError =
 				err instanceof Error
 					? err.message
@@ -450,6 +450,10 @@
 	}
 
 	$effect(() => {
+		linkedDriftAlert = new URLSearchParams(window.location.search).has("driftAlert");
+	});
+
+	$effect(() => {
 		orgId;
 		projectId;
 		definitionId;
@@ -494,129 +498,123 @@
 >
 
 	{#if loading}
-		<p role="status" class="text-sm text-slate-500">Loading benchmark…</p>
+		<p role="status" class="text-sm text-ink-muted">Loading benchmark…</p>
 	{:else if error}
-		<div class="card p-4 text-sm text-red-600 dark:text-red-400">
-			<p role="alert">{error}</p>
-			<button type="button" class="btn btn--secondary mt-3 text-sm" onclick={load}>Retry</button>
+		<div class="notice notice--danger" role="alert">
+			{error}
+			<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
 		</div>
 	{:else if definition && definition.kind === "decision"}
 		<h1 class="page-title mb-5 wrap-anywhere">{definition.name}</h1>
 		<DecisionWithoutBenchmarkView {orgId} {projectId} decision={definition} onchanged={() => void load()} />
-	{:else if definition}
+	{:else if definition && standing && badge}
 		{@const description = benchmarkDescription(definition.description)}
 		<header class="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
 			<div class="min-w-0 flex-1 basis-60">
-				<h1 class="page-title wrap-anywhere">
-					{definition.name}
-					{#if isDraft}<span class="badge badge--warning ml-1 align-middle text-xs">Draft</span>{/if}
-				</h1>
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<h1 class="page-title wrap-anywhere">{definition.name}</h1>
+					<span class="badge {TONE_BADGE[badge.tone]}">{badge.label}</span>
+				</div>
+				<p class="mt-1 text-sm text-ink-subtle">{facts}</p>
 				{#if description}
-					<p class="mt-1 max-w-2xl wrap-anywhere text-sm text-slate-600 dark:text-slate-400">{description}</p>
+					<p class="mt-1 max-w-2xl wrap-anywhere text-sm text-ink-muted">{description}</p>
 				{/if}
 			</div>
-			{#if latestCompleted || canRun}
+			{#if canRun}
 				<div class="flex flex-wrap items-start gap-2">
-					{#if isDraft && canRun}
-						<a href={draftHref} class="btn btn--primary">Continue setup</a>
-					{/if}
-					{#if latestCompleted}
-						<a href={latestCompleted.primaryActionHref} class="btn {isDraft ? 'btn--secondary' : 'btn--primary'}">View latest results</a>
-					{/if}
-					{#if canStartRun}
-						<button aria-busy={actionLoading} type="button" class="btn {isDraft || latestCompleted ? 'btn--secondary' : 'btn--primary'}" disabled={actionLoading || copying} onclick={handleRerun}>
-							{actionLoading ? "Starting…" : runs.length ? "Run again" : "Run benchmark"}
+					{#if canStartRun && runs.length > 0 && standing.kind !== "failed"}
+						<button aria-busy={actionLoading} type="button" class="btn btn--secondary" disabled={actionLoading || copying} onclick={handleRerun}>
+							{actionLoading ? "Starting…" : "Run again"}
 						</button>
 					{/if}
-					{#if canRun}
-						<details class="relative">
-							<summary class="btn btn--secondary btn--icon list-none" aria-label="More actions">
-								<svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-									<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
-								</svg>
-							</summary>
-							<div class="absolute right-0 z-20 mt-1 grid w-52 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900">
-								<button aria-busy={copying} type="button" class="btn btn--ghost justify-start px-2 text-left whitespace-nowrap" disabled={actionLoading || copying} onclick={handleCopy}>
+					<details class="relative" bind:this={moreMenu}>
+						<summary class="btn btn--secondary btn--icon list-none" aria-label="More actions">
+							<svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+								<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+							</svg>
+						</summary>
+						<div class="menu-panel absolute right-0 mt-1 w-56">
+							{#if !isDraft}
+								<button aria-busy={copying} type="button" class="menu-item" disabled={actionLoading || copying} onclick={() => fromMenu(handleCopy)}>
 									{copying ? "Creating draft…" : "Copy to new benchmark"}
 								</button>
-								<button type="button" class="btn btn--ghost justify-start px-2 text-left" disabled={actionLoading || copying} onclick={handleArchive}>
-									{definition.status === "archived" ? "Restore" : "Archive"}
-								</button>
-								<button type="button" class="btn btn--ghost justify-start px-2 text-left text-danger" disabled={actionLoading || copying} onclick={handleDelete}>
-									{definition.status === "draft" && runs.length === 0 ? "Discard" : "Delete"}
-								</button>
-							</div>
-						</details>
-					{/if}
+							{/if}
+							<button type="button" class="menu-item" disabled={actionLoading || copying} onclick={() => fromMenu(handleArchive)}>
+								{definition.status === "archived" ? "Restore" : "Archive"}
+							</button>
+							<button type="button" class="menu-item menu-item--danger border-t border-line" disabled={actionLoading || copying} onclick={() => fromMenu(() => (confirmingDelete = true))}>
+								{discarding ? "Discard draft" : "Delete"}
+							</button>
+						</div>
+					</details>
 				</div>
 			{/if}
 		</header>
 
-		{#if definition.status === "archived"}
-			<div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-slate-300">
-				This benchmark is archived and hidden from the active list. Restore it to run it again.
-			</div>
-		{/if}
-
 		{#if actionError}
-			<div role="alert" class="mb-4 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
+			<div role="alert" class="notice notice--danger mb-4">
 				{actionError}
 				{#if actionError.toLowerCase().includes("credit")}
-					<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
-						Add credits
-					</a>
+					<a href="/app/settings/billing" class="link ml-1">Add credits</a>
 				{/if}
 			</div>
 		{/if}
 
-		{#if liveRunViews.length > 0}
-			<section class="mb-6 rounded-xl border border-sky-200 bg-sky-50/50 p-4 dark:border-sky-900/50 dark:bg-sky-950/20 sm:p-5" aria-labelledby="benchmark-progress-title">
-				<h2 id="benchmark-progress-title" class="mb-3 text-base font-semibold">
-					{liveRunViews.length === 1 ? "Current run" : "Current runs"}
-				</h2>
-				<ul class="space-y-3">
+		<!-- Where it stands: one state, with its one main action. -->
+		{@const waitsOnReader = ["draft", "failed", "changes", "results", "ready"].includes(standing.kind)}
+		<section class="panel mb-6 {waitsOnReader ? 'panel--accent' : ''}" aria-labelledby="standing-title">
+			<p class="eyebrow {waitsOnReader ? 'eyebrow--accent' : ''}">Where it stands</p>
+			{#if standing.kind === "archived"}
+				<h2 id="standing-title" class="section-title">Archived</h2>
+				<p class="mt-1 text-sm text-ink-muted">This benchmark is hidden from the active list. Restore it to run it again.</p>
+				{#if canRun}
+					<button type="button" class="btn btn--secondary mt-3" disabled={actionLoading} onclick={handleArchive}>Restore</button>
+				{/if}
+			{:else if standing.kind === "draft"}
+				<h2 id="standing-title" class="section-title">Setup isn't finished</h2>
+				<p class="mt-1 text-sm text-ink-muted">
+					{#if standing.missing.length}
+						Add {new Intl.ListFormat("en", { type: "conjunction" }).format(standing.missing)} to run this benchmark.
+					{:else}
+						Everything a run needs is set. Review the setup and start the first run.
+					{/if}
+				</p>
+				{#if canRun}
+					<a href={draftHref} class="btn btn--primary mt-3">Continue setup</a>
+				{/if}
+			{:else if standing.kind === "running"}
+				<h2 id="standing-title" class="section-title">{standing.runs.length === 1 ? "A run is in progress" : `${standing.runs.length} runs are in progress`}</h2>
+				<ul class="mt-3 space-y-3">
 					{#each liveRunViews as { run, runNumber, statusClass, statusLabel, triggerLabel, dateLabel } (run._id)}
 						{@const percent = progressPercent(run.progress)}
-						<li class="rounded-lg border border-slate-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900 sm:p-4">
+						<li class="rounded-lg border border-line bg-surface p-3 sm:p-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="min-w-0">
 									<div class="flex flex-wrap items-center gap-2">
-										<h3 class="text-sm font-semibold">Run #{runNumber}</h3>
-										<span class="badge {statusClass} text-xs" role="status">{statusLabel}</span>
+										<h3 class="text-sm font-semibold text-ink">Run #{runNumber}</h3>
+										<span class="badge {statusClass}" role="status">{statusLabel}</span>
 									</div>
-									<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">{triggerLabel} · {dateLabel}</p>
+									<p class="mt-1 text-xs text-ink-subtle">{triggerLabel} · {dateLabel}</p>
 								</div>
 								{#if canRun}
-									<button
-										type="button"
-										class="btn btn--secondary btn--sm"
-										aria-label={`Cancel run #${runNumber}`}
-										disabled={actionLoading}
-										onclick={() => handleCancelRun(run._id)}
-									>
+									<button type="button" class="btn btn--secondary btn--sm" aria-label={`Cancel run #${runNumber}`} disabled={actionLoading} onclick={() => handleCancelRun(run._id)}>
 										Cancel run
 									</button>
 								{/if}
 							</div>
-
 							{#if run.status === "running" && percent != null && run.progress}
-								<div class="mt-3 flex flex-wrap justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
+								<div class="mt-3 flex flex-wrap justify-between gap-2 text-sm text-ink-muted">
 									<p>{run.progress.completed} of {run.progress.total} executions processed</p>
 									<p class="font-medium tabular-nums">{percent}%</p>
 								</div>
-								<progress
-									class="mt-1.5 block h-2 w-full accent-brand-600"
-									value={Math.max(percent, 0)}
-									max="100"
-									aria-label={`Run #${runNumber} progress`}
-								></progress>
+								<div class="meter mt-1.5" role="progressbar" aria-label={`Run #${runNumber} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+									<span class="meter-fill" style="width: {Math.max(percent, 0)}%"></span>
+								</div>
 							{:else}
-								<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
-									{run.status === "queued" ? "Waiting to start" : "Waiting for the first progress update"}
-								</p>
+								<p class="mt-3 text-sm text-ink-muted">{run.status === "queued" ? "Waiting to start" : "Waiting for the first progress update"}</p>
 							{/if}
 							{#if run.errorMessage}
-								<div class="notice notice--warning mt-3 flex flex-wrap items-center justify-between gap-2 p-2.5 text-sm">
+								<div class="notice notice--warning mt-3 flex flex-wrap items-center justify-between gap-2">
 									<p role="status" class="min-w-0 break-words">{run.errorMessage}</p>
 									<button type="button" class="btn btn--secondary btn--sm" disabled={actionLoading} onclick={load}>Refresh progress</button>
 								</div>
@@ -624,97 +622,95 @@
 						</li>
 					{/each}
 				</ul>
-			</section>
-		{/if}
-
-		<section class="card mb-6" aria-labelledby="benchmark-setup-title">
-			<div class="card-header flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-				<h2 id="benchmark-setup-title" class="text-base font-semibold">Benchmark setup</h2>
-				{#if missingSetup.length && definition.status !== "archived"}
-					<p class="text-sm text-amber-700 dark:text-amber-300">Add {new Intl.ListFormat("en", { type: "conjunction" }).format(missingSetup)} to run this benchmark.</p>
+			{:else if standing.kind === "failed"}
+				{@const failed = runViews.find(({ run }) => run._id === standing.run._id)}
+				<h2 id="standing-title" class="section-title">Run #{failed?.runNumber} failed</h2>
+				<p class="mt-1 break-words text-sm text-ink-muted">{failed?.failureMessage}</p>
+				<div class="mt-3 flex flex-wrap items-center gap-3">
+					{#if canStartRun}
+						<button aria-busy={actionLoading} type="button" class="btn btn--primary" disabled={actionLoading || copying} onclick={handleRerun}>
+							{actionLoading ? "Starting…" : "Run again"}
+						</button>
+					{/if}
+					{#if failed?.failureNeedsCredits}
+						<a href="/app/settings/billing" class="link text-sm">Add credits</a>
+					{/if}
+				</div>
+			{:else if standing.kind === "awaiting" || standing.kind === "changes"}
+				{@const number = runNumberOf(standing.runId)}
+				<h2 id="standing-title" class="section-title">
+					{standing.kind === "awaiting" ? "Waiting for approval" : "Changes requested"}:
+					{lookupModelName(standing.proposal.modelId) ?? "a model"}
+					<span class="font-normal text-ink-muted">· {approvedModelTierLabel(standing.proposal.tier)}</span>
+				</h2>
+				<p class="mt-1 text-sm text-ink-muted">
+					Proposed {formatProjectHomeDate(standing.proposal.proposedAt)}{number ? ` from run #${number}` : ""}.
+					{standing.kind === "awaiting"
+						? "Someone with approval rights reviews it on the run's results; once approved it becomes the model you watch."
+						: "Read the reviewer's note, then change the pick or the reason on the run's results."}
+				</p>
+				{#if standing.kind === "changes" && standing.proposal.reviewNote}
+					<blockquote class="mt-2 border-l-2 border-line pl-3 text-sm text-ink">{standing.proposal.reviewNote}</blockquote>
 				{/if}
-			</div>
-			<dl class="card-body grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
-				<div class="min-w-0">
-					<dt class="font-medium text-slate-600 dark:text-slate-400">Prompt</dt>
-					{#if definition.promptChoice}
-						<dd class="mt-1 wrap-anywhere">
-							{promptInfo?.name ?? (promptInfoError ? "Prompt unavailable" : "Prompt")}
-							<span class="text-slate-600 dark:text-slate-400"> · v{definition.promptChoice.version}</span>
-						</dd>
-						{#if promptInfo && promptInfo.latest > definition.promptChoice.version}
-							<dd class="mt-0.5 text-slate-600 dark:text-slate-400">
-								v{promptInfo.latest} is available{#if canRun && definition.status !== "archived"} ·
-									<button aria-busy={promptUpdating} type="button" class="font-medium text-brand-700 hover:underline disabled:opacity-50 dark:text-brand-300" disabled={promptUpdating} onclick={useLatestPrompt}>
-										{promptUpdating ? "Switching…" : `Use v${promptInfo.latest}`}
-									</button>{/if}
-							</dd>
-						{/if}
+				{#if standing.runId}
+					<a href={runResultsHref(standing.runId)} class="btn {standing.kind === 'changes' ? 'btn--primary' : 'btn--secondary'} mt-3">
+						{standing.kind === "changes" ? "Open results" : "Open the proposal"}
+					</a>
+				{/if}
+			{:else if standing.kind === "approved" || standing.kind === "watching"}
+				<h2 id="standing-title" class="section-title">
+					Approved: {driftSavedModel?.modelName ?? lookupModelName(standing.approved.modelId) ?? "a model"}
+					<span class="font-normal text-ink-muted">· {driftSavedModel?.tierLabel}</span>
+				</h2>
+				<p class="mt-1 text-sm text-ink-muted">
+					{driftSavedModel?.savedAtLabel ? `Approved ${driftSavedModel.savedAtLabel}` : "Approved"}{#if driftSavedModel?.sourceRun}
+						from <a href={driftSavedModel.sourceRun.href} class="link">{driftSavedModel.sourceRun.label}</a>{/if}.
+					{standing.kind === "watching" ? "It is watched for changes below." : "Turn on a watch below to hear when it changes."}
+				</p>
+			{:else if standing.kind === "results"}
+				{@const number = runNumberOf(standing.run._id)}
+				<h2 id="standing-title" class="section-title">Run #{number} is done: choose a model</h2>
+				<p class="mt-1 text-sm text-ink-muted">
+					{#if standing.leader}
+						{lookupModelName(standing.leader.modelId) ?? "The top model"} leads{#if leaderScore(standing.leader.scores)} ({leaderScore(standing.leader.scores)}){/if}
+						of {standing.run.summary?.modelResults.length} models. Review the results and submit one for approval.
 					{:else}
-						<dd class="mt-1 text-slate-600 dark:text-slate-400">No prompt. Dataset inputs are sent as they are.</dd>
+						Review the results and submit a model for approval.
 					{/if}
-				</div>
-				<div class="min-w-0">
-					<dt class="font-medium text-slate-600 dark:text-slate-400">Models{modelIds.length ? ` (${modelIds.length})` : ""}</dt>
-					<dd class="mt-1">
-						{#if modelIds.length}
-							<ul class="space-y-0.5">
-								{#each modelIds as id (id)}
-									<li class="wrap-anywhere">{lookupModelName(id) ?? "Model name unavailable"}</li>
-								{/each}
-							</ul>
-						{:else}
-							<span class="text-amber-700 dark:text-amber-300">No models selected</span>
-						{/if}
-					</dd>
-				</div>
-				<div class="min-w-0">
-					<dt class="font-medium text-slate-600 dark:text-slate-400">Dataset</dt>
-					<dd class="mt-1 wrap-anywhere">
-						{#if definition.datasetId}
-							{dataset?.name ?? "Dataset details unavailable"}
-						{:else}
-							<span class="text-amber-700 dark:text-amber-300">No dataset selected</span>
-						{/if}
-						{#if definition.datasetVersion}<span class="text-slate-600 dark:text-slate-400"> · v{definition.datasetVersion}</span>{/if}
-					</dd>
-					{#if datasetExampleCount != null}
-						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{examplesLabel(datasetExampleCount)}</dd>
-					{/if}
-				</div>
-				<div class="min-w-0">
-					<dt class="font-medium text-slate-600 dark:text-slate-400">Metrics</dt>
-					<dd class="mt-1 wrap-anywhere">
-						{#if metrics.length}
-							{metrics.map(metricLabel).join(", ")}
-						{:else}
-							<span class="text-amber-700 dark:text-amber-300">No metrics selected</span>
-						{/if}
-					</dd>
-					{#if (definition.defaultConfig?.runsPerSample ?? 1) > 1}
-						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{definition.defaultConfig?.runsPerSample} attempts per example and model</dd>
-					{/if}
-				</div>
-			</dl>
-			{#if canRun && !isDraft}
-				<div class="flex flex-wrap items-center gap-x-3 border-t border-(--card-border) px-4 py-2 sm:px-5">
-					<button aria-busy={copying} type="button" class="btn btn--ghost -ml-2 px-2" disabled={actionLoading || copying} onclick={handleCopy}>
-						{copying ? "Creating draft…" : "Copy and edit"}
+				</p>
+				<a href={runResultsHref(standing.run._id)} class="btn btn--primary mt-3">Review results</a>
+			{:else}
+				<h2 id="standing-title" class="section-title">Not run yet</h2>
+				<p class="mt-1 text-sm text-ink-muted">Run it to score each model on the dataset.</p>
+				{#if canStartRun}
+					<button aria-busy={actionLoading} type="button" class="btn btn--primary mt-3" disabled={actionLoading || copying} onclick={handleRerun}>
+						{actionLoading ? "Starting…" : "Run benchmark"}
 					</button>
-					<p class="text-sm text-slate-600 dark:text-slate-400">Create a draft with these settings.</p>
-				</div>
+				{/if}
 			{/if}
 		</section>
 
-		{#if !isDraft || runs.length}
+		{#if definition.approvedModel || linkedDriftAlert}
+			<section class="mb-6">
+				<DriftWatchPanel
+					{orgId}
+					benchmarkId={definitionId}
+					{projectId}
+					hasSavedModel={Boolean(definition.approvedModel)}
+					driftWatch={definition.driftWatch}
+					savedModel={driftSavedModel}
+					onupdated={handleDriftWatchUpdated}
+				/>
+			</section>
+		{/if}
+
+		{#if runs.length}
 			<section class="mb-6" aria-labelledby="benchmark-history-title">
-				<h2 id="benchmark-history-title" class="scroll-mt-20 mb-3 text-base font-semibold">Run history</h2>
+				<h2 id="benchmark-history-title" class="section-title mb-3 scroll-mt-20">Run history</h2>
 				{#if history.length === 0}
-					<p class="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
-						{liveRunViews.length ? "Runs appear here once they finish." : "No runs yet."}
-					</p>
+					<p class="rounded-card border border-dashed border-line p-4 text-sm text-ink-muted">Runs appear here once they finish.</p>
 				{:else}
-					<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
+					<ul class="divide-y divide-line rounded-card border border-line bg-surface">
 						{#each history as runView (runView.run._id)}
 							{@const isLatestCompleted = runView.run._id === latestCompleted?.run._id}
 							{@const runExampleCount = exampleCount(runView.run.datasetId, runView.run.datasetVersion)}
@@ -722,10 +718,10 @@
 								<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 									<div class="min-w-0">
 										<div class="flex flex-wrap items-center gap-2">
-											<h3 class="text-sm font-semibold">Run #{runView.runNumber}</h3>
-											<span class="badge {runView.statusClass} text-xs">{isLatestCompleted ? "Latest completed" : runView.statusLabel}</span>
+											<h3 class="text-sm font-semibold text-ink">Run #{runView.runNumber}</h3>
+											<span class="badge {runView.statusClass}">{isLatestCompleted ? "Latest completed" : runView.statusLabel}</span>
 										</div>
-										<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
+										<p class="mt-1 text-xs text-ink-subtle">
 											{runView.triggerLabel} · {runView.dateLabel}
 											{#if runView.run.status === "completed" && runView.run.summary?.modelResults.length}
 												· {runView.resultsLabel}
@@ -739,22 +735,15 @@
 											{/if}
 										</p>
 									</div>
-									{#if runView.run.status === "completed" && !isLatestCompleted}
-										<a
-											href={runView.primaryActionHref}
-											class="btn btn--secondary btn--sm"
-											aria-label={`View results for run #${runView.runNumber}`}
-										>View results</a>
+									{#if runView.run.status === "completed"}
+										<a href={runView.primaryActionHref} class="link text-sm" aria-label={`View results for run #${runView.runNumber}`}>View results</a>
 									{/if}
 								</div>
-								{#if runView.failureMessage}
-									<details open={runView.run._id === runViews[0]?.run._id} class="mt-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
-										<summary class="cursor-pointer font-medium">Failure details</summary>
-										<p class="mt-1 break-words">{runView.failureMessage}</p>
-										<p class="mt-1 break-words text-xs">Run ID <code class="select-all">{runView.run._id}</code></p>
-										{#if runView.failureNeedsCredits}
-											<a href="/app/settings/billing" class="mt-1 inline-block font-medium text-primary hover:underline">Add credits</a>
-										{/if}
+								{#if runView.failureMessage && standing.kind !== "failed"}
+									<details class="mt-2 text-sm">
+										<summary class="cursor-pointer font-medium text-danger">Failure details</summary>
+										<p class="mt-1 break-words text-ink-muted">{runView.failureMessage}</p>
+										<p class="mt-1 break-words text-xs text-ink-subtle">Run ID <code class="select-all">{runView.run._id}</code></p>
 									</details>
 								{/if}
 							</li>
@@ -762,21 +751,96 @@
 					</ul>
 				{/if}
 			</section>
-
-			<section class="mb-6">
-				<DriftWatchPanel
-					{orgId}
-					benchmarkId={definitionId}
-					{projectId}
-					hasSavedModel={Boolean(definition.approvedModel)}
-					driftWatch={definition.driftWatch}
-					emptyMessage={driftEmptyMessage}
-					nextAction={driftNextAction}
-					showSetupSteps={Boolean(completedRun)}
-					savedModel={driftSavedModel}
-					onupdated={handleDriftWatchUpdated}
-				/>
-			</section>
 		{/if}
+
+		<section class="panel" aria-labelledby="benchmark-setup-title">
+			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<h2 id="benchmark-setup-title" class="section-title">Setup</h2>
+				{#if canRun && !isDraft && definition.status !== "archived"}
+					<button aria-busy={copying} type="button" class="link text-sm" disabled={actionLoading || copying} onclick={handleCopy}>
+						{copying ? "Creating draft…" : "Copy and edit"}
+					</button>
+				{/if}
+			</div>
+			<dl class="mt-3 grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+				<div class="min-w-0">
+					<dt class="font-medium text-ink-muted">Prompt</dt>
+					{#if definition.promptChoice}
+						<dd class="mt-1 wrap-anywhere text-ink">
+							{promptInfo?.name ?? (promptInfoError ? "Prompt unavailable" : "Prompt")}
+							<span class="text-ink-muted"> · v{definition.promptChoice.version}</span>
+						</dd>
+						{#if promptInfo && promptInfo.latest > definition.promptChoice.version}
+							<dd class="mt-0.5 text-ink-muted">
+								v{promptInfo.latest} is available{#if canRun && definition.status !== "archived"} ·
+									<button aria-busy={promptUpdating} type="button" class="link" disabled={promptUpdating} onclick={useLatestPrompt}>
+										{promptUpdating ? "Switching…" : `Use v${promptInfo.latest}`}
+									</button>{/if}
+							</dd>
+						{/if}
+					{:else}
+						<dd class="mt-1 text-ink-muted">No prompt. Dataset inputs are sent as they are.</dd>
+					{/if}
+				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-ink-muted">Models{modelIds.length ? ` (${modelIds.length})` : ""}</dt>
+					<dd class="mt-1 text-ink">
+						{#if modelIds.length}
+							<ul class="space-y-0.5">
+								{#each modelIds as id (id)}
+									<li class="wrap-anywhere">{lookupModelName(id) ?? "Model name unavailable"}</li>
+								{/each}
+							</ul>
+						{:else}
+							<span class="text-amber-700 dark:text-amber-300">No models selected</span>
+						{/if}
+					</dd>
+				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-ink-muted">Dataset</dt>
+					<dd class="mt-1 wrap-anywhere text-ink">
+						{#if definition.datasetId}
+							{dataset?.name ?? "Dataset details unavailable"}
+						{:else}
+							<span class="text-amber-700 dark:text-amber-300">No dataset selected</span>
+						{/if}
+						{#if definition.datasetVersion}<span class="text-ink-muted"> · v{definition.datasetVersion}</span>{/if}
+					</dd>
+					{#if datasetExampleCount != null}
+						<dd class="mt-0.5 text-ink-muted">{examplesLabel(datasetExampleCount)}</dd>
+					{/if}
+				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-ink-muted">Metrics</dt>
+					<dd class="mt-1 wrap-anywhere text-ink">
+						{#if metrics.length}
+							{metrics.map(metricLabel).join(", ")}
+						{:else}
+							<span class="text-amber-700 dark:text-amber-300">No metrics selected</span>
+						{/if}
+					</dd>
+					{#if (definition.defaultConfig?.runsPerSample ?? 1) > 1}
+						<dd class="mt-0.5 text-ink-muted">{definition.defaultConfig?.runsPerSample} attempts per example and model</dd>
+					{/if}
+				</div>
+			</dl>
+		</section>
+
+		<ConfirmDialog
+			bind:open={confirmingDelete}
+			title={discarding ? `Discard “${definition.name}”?` : `Delete “${definition.name}”?`}
+			confirmLabel={discarding ? "Discard draft" : "Delete benchmark"}
+			tone="danger"
+			busy={actionLoading}
+			onconfirm={handleDelete}
+		>
+			{#if discarding}
+				This draft has not been run. It will be removed for good.
+			{:else if liveRunViews.length}
+				Runs in progress are cancelled, and the benchmark and its runs are removed for good.
+			{:else}
+				The benchmark and its {runs.length} {runs.length === 1 ? "run" : "runs"} are removed for good.
+			{/if}
+		</ConfirmDialog>
 	{/if}
 </FindModelsProjectLayout>

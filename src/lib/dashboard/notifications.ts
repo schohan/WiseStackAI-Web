@@ -22,6 +22,8 @@ interface BenchmarkNotificationSource {
 	name?: string;
 	status: string;
 	projectId?: { toString(): string };
+	/** Set on run records ("kind: run"): the benchmark the run belongs to. */
+	definitionId?: { toString(): string };
 	completedAt?: Date;
 	createdAt?: Date;
 	recommendations?: {
@@ -94,9 +96,12 @@ export function buildDashboardNotifications(
 			type: "benchmark_completed",
 			title: name,
 			message,
-			href: projectId
-				? FIND_ROUTES.projectBenchmarkResults(projectId, benchmarkId)
-				: FIND_ROUTES.benchmarkResults(benchmarkId),
+			// A run record opens its own results; a benchmark opens its page.
+			href: projectId && benchmark.definitionId
+				? FIND_ROUTES.projectBenchmarkRunResults(projectId, benchmark.definitionId.toString(), benchmarkId)
+				: projectId
+					? FIND_ROUTES.projectBenchmarkResults(projectId, benchmarkId)
+					: FIND_ROUTES.benchmarkResults(benchmarkId),
 			severity: "info",
 			occurredAt,
 		});
