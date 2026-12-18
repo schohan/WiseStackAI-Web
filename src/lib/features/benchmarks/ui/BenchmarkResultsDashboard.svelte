@@ -1,6 +1,7 @@
 <script lang="ts">
 	import "../../../../styles/features/benchmarks.css";
 	import type { Snippet } from "svelte";
+	import { tick } from "svelte";
 	import FindModelsJourneyBanner from "../../../../components/find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
 	import Tabs from "../../../../components/ui/Tabs.svelte";
@@ -10,11 +11,10 @@
 	import RecommendationApprovalPanel from "./RecommendationApprovalPanel.svelte";
 	import FieldAccuracyGrid from "./FieldAccuracyGrid.svelte";
 	import BenchmarkCaseDetail from "./BenchmarkCaseDetail.svelte";
-	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
+	import { benchmarkMetricDescription, benchmarkMetricLabel, OVERLAP_METRICS } from "./metric-labels";
+	import { scoreReason } from "./score-reasons";
 	import { TICKET_ROUTING_METRICS } from "../workflows/runs/ticket-routing";
 	import { SMOKE_ROW_LIMIT } from "../../golden-datasets/workflows/datasets/dataset-profile";
-	import ResponseUsage from "../../../../components/shared/ResponseUsage.svelte";
-	import { usageFromStoredMetrics } from "../../../provider-usage";
 	import { FIND_ROUTES } from "../../../find";
 	import { criteriaChecklist } from "./criteria-checklist";
 	import {
@@ -254,16 +254,19 @@
 	 * The open tab lives in the URL hash so it survives a reload and can be shared:
 	 * `#records`, or `#low-scores` for Records showing only low scores.
 	 */
-	function viewFromHash(): { tab: RunTab; show: RecordView } {
+	function viewFromHash(): { tab: RunTab; show: RecordView; example: number | null } {
 		const hash = typeof window === "undefined" ? "" : window.location.hash.slice(1);
-		if (hash === "low-scores") return { tab: "records", show: "low" };
-		return { tab: hash === "records" ? "records" : "overview", show: "all" };
+		const match = /^(records|low-scores)(?:\/(\d+))?$/.exec(hash);
+		if (!match) return { tab: "overview", show: "all", example: null };
+		const example = match[2] ? Number(match[2]) - 1 : null;
+		return { tab: "records", show: match[1] === "low-scores" ? "low" : "all", example };
 	}
 	const initialView = viewFromHash();
 	let activeTab = $state<RunTab>(initialView.tab);
 	function writeHash() {
 		const url = new URL(window.location.href);
-		url.hash = activeTab === "overview" ? "" : caseFilters.show === "low" ? "low-scores" : "records";
+		const list = caseFilters.show === "low" ? "low-scores" : "records";
+		url.hash = activeTab === "overview" ? "" : expandedSample == null ? list : `${list}/${expandedSample + 1}`;
 		history.replaceState(history.state, "", url);
 	}
 	function selectTab(tab: RunTab) {
@@ -281,11 +284,16 @@
 			const view = viewFromHash();
 			activeTab = view.tab;
 			if (view.tab === "records" && view.show !== caseFilters.show) setShow(view.show);
+			if (view.tab === "records" && view.example !== expandedSample) pendingExample = view.example;
 		};
 		window.addEventListener("hashchange", sync);
 		return () => window.removeEventListener("hashchange", sync);
 	});
 	let expandedSample = $state<number | null>(null);
+	/** An example named in the URL (`#records/6`), opened once the results have loaded. */
+	let pendingExample = $state<number | null>(initialView.example);
+	/** Which answer of the open example the expected-output marks follow. */
+	let highlightIndex = $state(0);
 	let inspectedResultId = $state<string | null>(null);
 	let comparisonBaselineId = $state<string | null>(null);
 	let comparisonHelpOpen = $state(false);
@@ -310,7 +318,6 @@
 		budget: "Lowest cost",
 		balanced: "Best value",
 	};
-	const metricLabels = new Map<string, string>(BENCHMARK_METRIC_DEFINITIONS.map(({ id, label }) => [id, label]));
 
 	const evaluatedModelIdSet = $derived.by(() => {
 		const ids = new Set<string>();
@@ -501,13 +508,7 @@
 		return best;
 	});
 
-	function comparisonMetricLabel(metric: string): string {
-		if (metric.startsWith("field:")) return `Field: ${metric.slice("field:".length)}`;
-		if (metric === "routing_valid_output") return "Invalid output";
-		if (metric === "accuracy") return "Accuracy";
-		if (metric === "formatCompliance") return "Format compliance";
-		return metricLabels.get(metric) ?? metric.replace(/_/g, " ");
-	}
+	const comparisonMetricLabel = benchmarkMetricLabel;
 
 	function comparisonDelta(modelId: string, metric: string): number | null {
 		if (!routingRun) return regressionDelta(results, modelId, baselineModelId, metric);
@@ -648,6 +649,22 @@
 		} finally {
 			loading = false;
 		}
+	}
+
+	/** "20 ms · 35 tokens (11 in, 24 out) · $0.001048", from what the run stored. */
+	function usageLine(metadata: Record<string, unknown>): string {
+		const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+		const latency = number(metadata.latencyMs);
+		const total = number(metadata.tokenCount);
+		const input = number(metadata.promptTokens);
+		const output = number(metadata.completionTokens);
+		const cost = number(metadata.cost);
+		const split = input != null && output != null ? ` (${input} in, ${output} out)` : "";
+		return [
+			latency != null ? `${latency} ms` : null,
+			total != null ? `${total} tokens${split}` : null,
+			cost ? formatUsd(cost) : null,
+		].filter(Boolean).join(" · ");
 	}
 
 	function formatUsd(value: number): string {
@@ -799,6 +816,37 @@
 	function rollupFor(modelId: string): { totalCost: number; avgLatency: number } {
 		return modelRollups[modelId] ?? { totalCost: 0, avgLatency: 0 };
 	}
+
+	/** Open an example (or close with null), keeping its page, the URL and the marks in step. */
+	async function openExample(sampleIndex: number | null, scroll = false) {
+		expandedSample = sampleIndex;
+		inspectedResultId = null;
+		highlightIndex = 0;
+		if (sampleIndex != null) {
+			const position = recordGroups.findIndex((group) => group.sampleIndex === sampleIndex);
+			if (position >= 0) casePage = Math.floor(position / casePageSize);
+		}
+		writeHash();
+		if (sampleIndex == null || !scroll) return;
+		await tick();
+		document.getElementById(`benchmark-example-${sampleIndex}`)?.scrollIntoView({ block: "start" });
+	}
+
+	/** The open example's neighbours in the list as it is filtered and sorted now. */
+	const exampleNeighbours = $derived.by(() => {
+		const position = recordGroups.findIndex((group) => group.sampleIndex === expandedSample);
+		return {
+			previous: position > 0 ? recordGroups[position - 1]!.sampleIndex : null,
+			next: position >= 0 && position < recordGroups.length - 1 ? recordGroups[position + 1]!.sampleIndex : null,
+		};
+	});
+
+	$effect(() => {
+		if (pendingExample == null || loading || results.length === 0) return;
+		const example = pendingExample;
+		pendingExample = null;
+		if (results.some((result) => result.sampleIndex === example)) void openExample(example, true);
+	});
 
 	function updateCaseFilters(update: Partial<CaseFilters>) {
 		caseFilters = { ...caseFilters, ...update };
@@ -1357,10 +1405,10 @@
 										<strong>Order and scores.</strong> Models are listed by the run’s quality scoring rules, the leader first.
 										Each metric column shows that model’s average score.
 										{#if comparisonMetrics.includes("accuracy")}
-											Accuracy measures how closely answers match what’s expected.
+											Reference overlap is the share of the expected answer’s words found in the model’s answer, so a correct answer worded differently scores lower.
 										{/if}
 										{#if comparisonMetrics.includes("formatCompliance")}
-											Format compliance measures how well responses follow the required format.
+											JSON format compliance checks that responses are valid JSON of the expected shape.
 										{/if}
 									</li>
 									<li>
@@ -1642,15 +1690,12 @@
 						{#each visibleCases as { sampleIndex, executions } (sampleIndex)}
 							{@const sample = executions[0]}
 							{@const expanded = expandedSample === sampleIndex}
-							<li>
+							<li id="benchmark-example-{sampleIndex}" class="scroll-mt-20">
 								<button
 									type="button"
 									class="card-body benchmark-record-toggle"
 									aria-expanded={expanded}
-									onclick={() => {
-										expandedSample = expanded ? null : sampleIndex;
-										inspectedResultId = null;
-									}}
+									onclick={() => openExample(expanded ? null : sampleIndex)}
 								>
 									<span class="block min-w-0">
 										<span class="card-meta block font-medium">Example {sampleIndex + 1}</span>
@@ -1677,6 +1722,9 @@
 											input={sample.input}
 											showInput={false}
 											expectedOutput={sample.expectedOutput}
+											highlightMissing={!routingRun && (benchmark?.config.metrics ?? []).some((metric) => OVERLAP_METRICS.has(metric))}
+											{highlightIndex}
+											onhighlight={(index) => (highlightIndex = index)}
 											routing={routingRun}
 											inspectedOutputId={inspectedResultId ? `benchmark-result-${inspectedResultId}` : null}
 											outputs={executions.map((item) => ({
@@ -1686,22 +1734,33 @@
 												scores: routingRun ? item.scores : undefined,
 											}))}
 										>
+											{#snippet meta()}
+												{@const tags = resultTags(sample)}
+												{#if tags.length > 0 || sample.caseId}
+													<p class="flex flex-wrap items-center gap-1.5 text-xs text-ink-subtle">
+														{#each tags as tag (tag)}<span class="badge badge--neutral">{tag}</span>{/each}
+														{#if sample.caseId}<span class="ml-1">Case {sample.caseId}</span>{/if}
+													</p>
+												{/if}
+											{/snippet}
 											{#snippet outputSummary(index)}
 												{@const item = executions[index]}
-												<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-													{#if isFailedResult(item)}
-														<span class="badge badge--danger">{statusLabel(resultStatus(item))}</span>
-													{/if}
+												{#if isFailedResult(item)}
+													<span class="badge badge--danger mt-1">{statusLabel(resultStatus(item))}</span>
+												{/if}
+												<ul class="mt-1 space-y-1.5 text-sm">
 													{#each Object.entries(item.scores) as [metric, score] (metric)}
 														{#if !routingRun || !Object.hasOwn(TICKET_ROUTING_METRICS, metric)}
 															{@const low = effectiveScore(metric, score) < LOW_SCORE}
-															<span class="text-ink-muted">
-																{comparisonMetricLabel(metric)}
+															{@const reason = scoreReason(metric, item)}
+															<li>
+																<span class="text-ink-muted" title={benchmarkMetricDescription(metric) || undefined}>{comparisonMetricLabel(metric)}</span>
 																<strong class={low ? "text-red-700 dark:text-red-300" : "text-ink"}>{formatScore(score)}{low ? " · Low" : ""}</strong>
-															</span>
+																{#if reason}<span class="block text-xs text-ink-subtle">{reason}</span>{/if}
+															</li>
 														{/if}
 													{/each}
-												</p>
+												</ul>
 											{/snippet}
 											{#snippet executionDetails(index)}
 												{@const item = executions[index]}
@@ -1729,20 +1788,12 @@
 														<p class="text-sm text-ink-subtle">Criteria not checked: {checklist.reason}.</p>
 													{/if}
 													{#if !exampleRun}
-														<p class="text-xs text-ink-subtle">
-															{[
-																`${item.metadata.latencyMs} ms`,
-																item.metadata.tokenCount ? `${item.metadata.tokenCount} tokens` : null,
-																item.metadata.cost ? formatUsd(Number(item.metadata.cost)) : null,
-															].filter(Boolean).join(" · ")}
-														</p>
+														<p class="text-xs text-ink-subtle">{usageLine(item.metadata)}</p>
 													{/if}
+													{#if evidence || kind === "rag" || kind === "agent"}
 													<details>
 														<summary class="link inline-block text-sm">Details</summary>
 														<div class="mt-2 space-y-3">
-															{#if !exampleRun}
-																<ResponseUsage latencyMs={item.metadata.latencyMs} usage={usageFromStoredMetrics(item.metadata)} estimatedCostUsd={item.metadata.cost} />
-															{/if}
 															{#if kind === "rag" || kind === "agent"}
 																<div>
 																	<p class="text-sm font-medium text-ink">{kind === "rag" ? "Retrieved context and citations" : "Agent trajectory"}</p>
@@ -1757,9 +1808,15 @@
 															{/if}
 														</div>
 													</details>
+													{/if}
 												</div>
 											{/snippet}
 										</BenchmarkCaseDetail>
+										<nav class="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-line pt-3" aria-label="Examples">
+											<button type="button" class="btn btn--secondary btn--sm justify-self-start" disabled={exampleNeighbours.previous == null} onclick={() => openExample(exampleNeighbours.previous, true)}>← Previous<span class="max-sm:sr-only"> example</span></button>
+											<button type="button" class="btn btn--ghost btn--sm" onclick={() => openExample(null, true)}>Hide</button>
+											<button type="button" class="btn btn--secondary btn--sm justify-self-end" disabled={exampleNeighbours.next == null} onclick={() => openExample(exampleNeighbours.next, true)}>Next<span class="max-sm:sr-only"> example</span> →</button>
+										</nav>
 									</div>
 								{/if}
 							</li>

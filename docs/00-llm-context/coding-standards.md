@@ -80,6 +80,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | What waits on the reader across projects (dashboard, Projects page) | `components/find/NeedsYouPanel.svelte` |
 | Asking before a delete or discard (never the browser's `confirm()`) | `components/ui/ConfirmDialog.svelte` |
 | Inline message | `.notice` + `.notice--danger`, `--warning`, `--success`, `--info`; `.text-error` for a line under a field |
+| Words picked out in a passage (e.g. expected words an answer missed) | `<mark class="text-mark">` |
 | Status label | `.badge` + `.badge--success`, `--warning`, `--danger`, `--info`, `--neutral` |
 | Tabs | `components/ui/Tabs.svelte` (`.tab-list`, `.tab`, `.tab-count`) |
 | 2–4 exclusive views or filters | `components/ui/SegmentedControl.svelte` (`.segmented`, `.segmented-item`, `.segmented--sm`) |

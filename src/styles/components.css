@@ -644,6 +644,11 @@ html[data-busy]::after {
   @apply text-sm text-red-700 dark:text-red-300;
 }
 
+/* Words picked out inside a passage, e.g. expected words an answer missed. */
+.text-mark {
+  @apply rounded-sm bg-amber-100 px-0.5 text-amber-950 dark:bg-amber-500/25 dark:text-amber-100;
+}
+
 /* ─── Segmented control ─── (components/ui/SegmentedControl.svelte) */
 /* Two to four mutually exclusive views or filters: "Side by side | All responses". */
 

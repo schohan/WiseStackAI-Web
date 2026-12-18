@@ -6,7 +6,7 @@
 	import ConfirmDialog from "../../../../components/ui/ConfirmDialog.svelte";
 	import { benchmarkStanding, STANDING_BADGE } from "./benchmark-standing";
 	import { TONE_BADGE } from "../../../find/project-tab-views";
-	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
+	import { benchmarkMetricLabel } from "./metric-labels";
 	import {
 		FIND_ROUTES,
 		benchmarksHref,
@@ -89,7 +89,6 @@
 	const metrics = $derived(definition?.defaultConfig?.metrics ?? []);
 	const dataset = $derived(definition?.datasetId ? datasets[definition.datasetId] : undefined);
 	const datasetExampleCount = $derived(exampleCount(definition?.datasetId, definition?.datasetVersion));
-	const metricLabels = new Map<string, string>(BENCHMARK_METRIC_DEFINITIONS.map(({ id, label }) => [id, label]));
 
 	const isDraft = $derived(definition?.status === "draft");
 	/** Setup a run needs that this benchmark lacks, in setup order. */
@@ -231,11 +230,7 @@
 		return `${count} dataset ${count === 1 ? "example" : "examples"}`;
 	}
 
-	function metricLabel(id: string) {
-		if (id === "accuracy") return "Accuracy";
-		if (id === "formatCompliance") return "Format compliance";
-		return metricLabels.get(id) ?? id.replaceAll("_", " ");
-	}
+	const metricLabel = benchmarkMetricLabel;
 
 	function benchmarkDescription(description?: string) {
 		// Earlier example copies included these instructions in the saved description.

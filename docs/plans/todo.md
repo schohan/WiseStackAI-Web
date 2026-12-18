@@ -1,3 +1,35 @@
+# Record detail: why each score is what it is (2026-12-18, built)
+
+Scope: an opened example in a run's Records (`BenchmarkResultsDashboard.svelte`, the `outputSummary` and `executionDetails` snippets, and `BenchmarkCaseDetail.svelte`, shared with the examples showcase).
+
+**Review findings:**
+- **Scores aren't explained.** Example 6 shows "Accuracy 64.3% · Low" with nothing on what that means or why. "Accuracy" is the page's own name for the metric the catalogue calls **Reference overlap** ("deterministic token coverage against the expected text", `BENCHMARK_METRIC_DEFINITIONS`): the share of the expected answer's words found in the output. So a correct answer that words things differently scores "low accuracy". The table and badges repeat the misleading name.
+- **The reason is in raw JSON.** Judge metrics do carry a reason (`evaluatorEvidence.metrics.answer_relevancy.reason`), but it's only in the "Evaluator evidence" JSON under Details. Overlap metrics have no evidence at all, though the missing words are easy to compute: here 9 of 14 expected words were found (64.3%), missing "and", "the", "finance", "business", "partner".
+- **Details repeats itself.** The usage line ("20 ms · 35 tokens · $0.001048") is followed in Details by a grid of the same latency, total tokens and cost, plus input and output tokens.
+- **What the example is.** Its tags ("chat_assistant", "approvals") and case id aren't shown, though tags are a filter.
+- **Moving around.** After reading a long example, **Hide** is back at the top, and there is no next or previous example; you close it, find the next row and open that. An opened example can't be linked to (the URL says `#records`).
+- Layout at phone width and dark mode were checked with the Records rework; they hold up.
+
+**Plan:**
+- [x] **Real metric names everywhere.** `comparisonMetricLabel` uses the catalogue labels (Reference overlap, Completeness…) instead of renaming `accuracy` to "Accuracy"; the table, badges, low-score summary and detail all follow. Each metric name in the detail has its catalogue description as a tooltip (`title`) and in the "How to read" help.
+- [x] **A reason under each score.** In an opened answer, each score gets one short line: for overlap metrics (`accuracy`, `completeness`), "Missing from the answer: and, the, finance, business, partner" (or "Uses every word of the expected answer"); for judge metrics, the judge's `reason`; for criteria, the existing checklist. The word list uses the scorer's own tokenizer, moved from `benchmark-engine.ts` to a shared helper both import, with tests.
+- [x] **Expected words highlighted.** When an answer is open, the expected output marks the words that answer missed (`<mark>`, amber, with a dark value), so the gap is visible at a glance; with two models, the mark follows the answer you point at or focus.
+- [x] **One usage line.** Keep "20 ms · 35 tokens (11 in, 24 out) · $0.001048"; drop the repeated grid from Details, which keeps the evaluator evidence and retrieved context.
+- [x] **What it is.** Above the expected output: the example's tags as badges and its case id in small text.
+- [x] **Moving around.** Opened examples get **Previous** / **Next example** at the bottom and **Hide** there too; the URL becomes `#records/6`, so an example can be linked and reopens on load (the list scrolls to it).
+- [x] Runbook 08 updated.
+- [x] Checks: vitest, svelte-check (no new errors), astro check; browser at 1440px and 375px, light and dark: example 6 (both answers, the missing words, the highlight), a judge reason, Next/Previous, a `#records/6` link opened fresh, and the examples showcase.
+
+**Review (built):**
+- Names: `benchmarkMetricLabel` / `benchmarkMetricDescription` (`metric-labels.ts`, tests) replace the two local label functions on the results and benchmark pages, so `accuracy` reads "Reference overlap" as in setup; JSON format compliance takes its catalogue name too. Each score's name in an answer has the description as its tooltip, and the "How to read" help explains overlap.
+- Reasons: `scoreReason` (`score-reasons.ts`, tests) gives one line per score. Example 6: "Missing from the answer: and, the, finance, business, partner." under Reference overlap 64.3%, and the judge's reason under Answer relevancy ("mock judge" in this mock run). Long lists stop at 12 words "and N more".
+- Scorer and page share `overlapTokens` (`workflows/runtime/text-overlap.ts`, tests); `benchmark-engine.ts` imports it, so the words listed are the ones the score counted.
+- Highlight: the expected output marks the missed words with a new shared `.text-mark` (amber, dark value; listed in the coding standards) for the answer being pointed at, tapped or focused, which gets an amber border; a line under it says whose answer the marks follow. Only in runs scored with an overlap metric; the showcase passes nothing and is unchanged.
+- One usage line with the token split; Details now holds only retrieved context and evaluator evidence (and is left out when there are neither). This also removed the two old `ResponseUsage` type errors (svelte-check: 2 fewer than main).
+- Tags and case id above the expected output. Previous / Hide / Next under an open example, following the list as filtered and sorted, on one line on phones ("← Previous", "Next →"). `#records/6` or `#low-scores/6` opens and scrolls to that example on load, and the URL follows as you move.
+- Checked: vitest, svelte-check, astro check; browser at 1440px and 375px, light and dark: `#records/6` fresh, the marks moving between the two answers, Next to example 7 and back, Hide, the benchmark page ("Reference overlap, Answer relevancy"), and the showcase (inputs still shown, no marks).
+
+
 # Low scores view: why it's low, with the other answers beside it (2026-12-18, built)
 
 Scope: Records with **Show: Low scores** (`#low-scores`) on a run's results: `BenchmarkResultsDashboard.svelte` and the helpers in `production-benchmark-analysis.ts`. Failed uses the same path and gets the same fixes.

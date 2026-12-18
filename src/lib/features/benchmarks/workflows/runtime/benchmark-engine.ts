@@ -3,6 +3,7 @@ import { canonicalJson, type ExpectedToolCall, type NormalizedRecord } from "./d
 import { FIELD_METRICS, roundTo, scoreFields, summaryScoreKeys, type FieldSpec } from "./field-scoring";
 import { JUDGE_METRIC_IDS } from "./metric-ids";
 import { RETRIEVAL_METRICS, rankedIdsFromOutput, scoreRetrieval } from "./retrieval-scoring";
+import { overlapTokens } from "./text-overlap";
 
 export type MatchingMode = "ordered" | "flexible" | "dag";
 
@@ -43,15 +44,11 @@ export const KNOWN_METRICS = new Set([
   ...FIELD_METRICS,
 ]);
 
-function tokens(value: string): Set<string> {
-  return new Set(value.toLowerCase().match(/[a-z0-9]+/g) ?? []);
-}
-
 function textSimilarity(actual: string, expected: string): number {
   if (!expected.trim()) return actual.trim() ? 1 : 0;
-  const want = tokens(expected);
+  const want = overlapTokens(expected);
   if (want.size === 0) return actual.trim() ? 1 : 0;
-  const got = tokens(actual);
+  const got = overlapTokens(actual);
   let overlap = 0;
   for (const token of want) if (got.has(token)) overlap += 1;
   return roundTo(overlap / want.size, 4);

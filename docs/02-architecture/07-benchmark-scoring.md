@@ -122,6 +122,8 @@ flowchart TD
   J -- yes --> JM["scoreJudgeMetrics<br/>(section 4)"] --> DONE
 ```
 
+Token overlap (`accuracy`, shown as "Reference overlap", and `completeness`) is the share of the expected text's distinct words (letters and digits, case ignored) found in the answer: `overlapTokens` in `src/lib/features/benchmarks/workflows/runtime/text-overlap.ts`. The run results page uses the same helper to list and mark the words an answer missed.
+
 Retrieval cases return straight after deterministic scoring; they never call the judge.
 
 ## 4. Judge metrics

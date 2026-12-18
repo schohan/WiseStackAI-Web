@@ -2,6 +2,8 @@ export type OptionalTaskKind = "rag" | "structured" | "agent" | "generic";
 
 export interface ProductionBenchmarkResult {
 	_id: string;
+	/** The dataset case this answers, when the run recorded it. */
+	caseId?: string;
 	modelId: string;
 	sampleIndex: number;
 	runIndex: number;
