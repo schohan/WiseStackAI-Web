@@ -451,16 +451,16 @@
 								<div
 									role="menu"
 									id={`match-menu-${trial._id}`}
-									class="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+									class="menu-panel absolute right-0 mt-1 w-56"
 								>
-									<a role="menuitem" href={matchHref(trial._id)} class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60">
+									<a role="menuitem" href={matchHref(trial._id)} class="menu-item">
 										{trial.status === "completed" ? "View results" : "View comparison"}
 									</a>
 									{#if winner?.text}
 										<button
 											type="button"
 											role="menuitem"
-											class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+											class="menu-item"
 											onclick={(event) => openExchange(trial._id, (event.currentTarget as HTMLElement).closest("[data-match-menu]")?.querySelector("button") ?? null)}
 										>
 											View chosen answer
@@ -470,7 +470,7 @@
 										<button
 											type="button"
 											role="menuitem"
-											class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-gray-700 dark:text-slate-200 dark:hover:bg-gray-700/60"
+											class="menu-item border-t border-line"
 											disabled={actingId === trial._id}
 											onclick={() => archiveMatch(trial)}
 										>
@@ -479,7 +479,7 @@
 										<button
 											type="button"
 											role="menuitem"
-											class="block w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40"
+											class="menu-item menu-item--danger"
 											disabled={actingId === trial._id}
 											onclick={() => removeMatch(trial)}
 										>

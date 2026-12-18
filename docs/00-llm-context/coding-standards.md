@@ -76,6 +76,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | Actions that lose data or access (archive, delete), last on the page | `.panel .panel--danger` (or `SettingsSection tone="danger"`) |
 | A settings page: titled sections with what each does beside its form | `components/ui/SettingsSection.svelte`, one per section, ids for links |
 | "On this page" links to a long page's sections | `components/ui/SectionNav.svelte` (`.section-nav`, `.section-nav-link`) |
+| A dropdown menu (⋯ actions, the project switcher) | `.menu-panel` (place it with `absolute right-0 mt-1 w-48`), `.menu-item` (`aria-current` marks the current one), `.menu-item--danger`, `.menu-divider` |
 | Inline message | `.notice` + `.notice--danger`, `--warning`, `--success`, `--info`; `.text-error` for a line under a field |
 | Status label | `.badge` + `.badge--success`, `--warning`, `--danger`, `--info`, `--neutral` |
 | Tabs | `components/ui/Tabs.svelte` (`.tab-list`, `.tab`, `.tab-count`) |

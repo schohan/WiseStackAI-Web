@@ -6,6 +6,7 @@ import {
 	legacyProjectPreviewHref,
 	legacyProjectStageHref,
 	projectSectionFromPath,
+	projectSectionHref,
 	projectTargetFromPath,
 } from "./routes";
 
@@ -121,5 +122,25 @@ describe("projectTargetFromPath", () => {
 			matchId: "m1",
 		});
 		expect(projectTargetFromPath("/app/projects/ws1/compare/new")).toEqual({});
+	});
+});
+
+describe("projectSectionHref", () => {
+	it("keeps the section when switching project", () => {
+		expect(projectSectionHref("/app/projects/a/watches", "b")).toBe("/app/projects/b/watches");
+		expect(projectSectionHref("/app/projects/a/settings", "b")).toBe("/app/projects/b/settings");
+		expect(projectSectionHref("/app/projects/a/datasets?dataset=d1", "b")).toBe("/app/projects/b/datasets");
+	});
+
+	it("goes to the list from a page inside a section", () => {
+		expect(projectSectionHref("/app/projects/a/benchmark/x/runs/r", "b")).toBe("/app/projects/b/benchmark");
+		expect(projectSectionHref("/app/projects/a/prompts/p1", "b")).toBe("/app/projects/b/prompts");
+		expect(projectSectionHref("/app/projects/a/compare/c1", "b")).toBe("/app/projects/b");
+	});
+
+	it("goes to the project home from its home or an unknown page", () => {
+		expect(projectSectionHref("/app/projects/a", "b")).toBe("/app/projects/b");
+		expect(projectSectionHref("/app/projects/a/shortlist/s1", "b")).toBe("/app/projects/b");
+		expect(projectSectionHref("/app/projects/a/monitor", "b")).toBe("/app/projects/b/watches");
 	});
 });

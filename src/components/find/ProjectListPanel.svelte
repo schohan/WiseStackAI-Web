@@ -4,15 +4,12 @@
 	 * sorted and searchable. Counts match each project's tabs.
 	 */
 	import { onMount } from "svelte";
-	import { listProjects } from "../../lib/find/project-api";
-	import { loadBenchmarksForProjects } from "../../lib/features/benchmarks/ui/benchmark-api";
-	import { FIND_ROUTES, type ProjectBenchmark } from "../../lib/find";
+	import { FIND_ROUTES } from "../../lib/find";
+	import { loadProjectSummaries } from "../../lib/find/project-summaries";
 	import ProjectCard from "./ProjectCard.svelte";
 	import SegmentedControl from "../ui/SegmentedControl.svelte";
-	import { buildProjectCardView, type AttentionItem, type ProjectCardView, type ProjectHubFilter } from "../../lib/find/project-card";
-	import { fetchQuickCompareSummaries, type QuickCompareProjectSummary } from "../../lib/quick-compare-api";
-	import { fetchPromptWatchSummaries } from "../../lib/prompt-watch-api";
-	import { matchesSearch, SEARCH_THRESHOLD, TONE_BADGE, type WatchSummary } from "../../lib/find/project-tab-views";
+	import type { AttentionItem, ProjectCardView, ProjectHubFilter } from "../../lib/find/project-card";
+	import { matchesSearch, SEARCH_THRESHOLD, TONE_BADGE } from "../../lib/find/project-tab-views";
 	import ProjectSortControl from "./ProjectSortControl.svelte";
 	import {
 		isArchivedProject,
@@ -32,9 +29,7 @@
 	let { orgId, initialFilter = "active", activeTeamId }: Props = $props();
 
 	let projects = $state<Project[]>([]);
-	let benchmarksByProject = $state<Record<string, ProjectBenchmark[]>>({});
-	let quickComparesByProject = $state<Record<string, QuickCompareProjectSummary>>({});
-	let watchesByProject = $state<Record<string, WatchSummary>>({});
+	let views = $state.raw(new Map<string, ProjectCardView>());
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	// svelte-ignore state_referenced_locally
@@ -43,19 +38,6 @@
 	let query = $state("");
 	let showAllAttention = $state(false);
 
-	const views = $derived(
-		new Map<string, ProjectCardView>(
-			projects.map((project) => [
-				project._id,
-				buildProjectCardView(
-					project,
-					benchmarksByProject[project._id] ?? [],
-					quickComparesByProject[project._id] ?? null,
-					watchesByProject[project._id] ?? null,
-				),
-			]),
-		),
-	);
 	const active = $derived(projects.filter((project) => !isArchivedProject(project)));
 	const archivedCount = $derived(projects.length - active.length);
 	const needingAttention = $derived(active.filter((project) => (views.get(project._id)?.attention.length ?? 0) > 0));
@@ -91,18 +73,9 @@
 		loading = true;
 		error = null;
 		try {
-			const list = await listProjects(orgId, activeTeamId);
-			const ids = list.map((project) => project._id);
-			// Cards wait for every count so numbers don't jump from 0.
-			const [benchmarks, comparisons, watches] = await Promise.all([
-				loadBenchmarksForProjects(orgId, ids).catch(() => ({})),
-				fetchQuickCompareSummaries(orgId, ids),
-				fetchPromptWatchSummaries(orgId, ids),
-			]);
-			projects = list;
-			benchmarksByProject = benchmarks;
-			quickComparesByProject = comparisons;
-			watchesByProject = watches;
+			const summaries = await loadProjectSummaries(orgId, activeTeamId);
+			projects = summaries.map((item) => item.project);
+			views = new Map(summaries.map((item) => [item.project._id, item.view]));
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load projects";
 		} finally {

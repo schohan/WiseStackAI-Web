@@ -240,3 +240,27 @@ export function legacyProjectStageHref(
 			: FIND_ROUTES.projectDetailTab(id, page);
 	return `${base}${search}`;
 }
+
+/** Project sections a page can belong to, by their first path segment after the project id. */
+const SECTION_OF: Record<string, string> = {
+	watches: "watches",
+	benchmark: "benchmark",
+	datasets: "datasets",
+	settings: "settings",
+	prompts: "prompts",
+	// Retired stage URLs, redirected by legacyProjectStageHref.
+	monitor: "watches",
+	decide: "benchmark",
+	prompt: "prompts",
+};
+
+/**
+ * The same section of another project: from `/app/projects/a/watches` to `/app/projects/b/watches`.
+ * A page inside a section (a comparison, a benchmark, a prompt) maps to its list; anything else to
+ * the project home.
+ */
+export function projectSectionHref(pathname: string, projectId: string): string {
+	const segment = pathname.match(/^\/app\/projects\/[^/]+\/([^/?#]+)/)?.[1] ?? "";
+	const section = SECTION_OF[segment];
+	return section ? `/app/projects/${projectId}/${section}` : FIND_ROUTES.project(projectId);
+}

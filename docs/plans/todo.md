@@ -1,3 +1,31 @@
+# Project switcher: same counts, same section, what needs you (2026-12-18, built)
+
+**Review findings (`src/components/find/ProjectSwitcher.svelte`, the project crumb's menu on every project page):**
+- **Wrong and thin numbers.** Each row says "N benchmarks" from the team-wide benchmark list, which returns every run as its own item and leaves out approvals without a benchmark (the bug fixed on the Projects page). Comparisons, watches and anything waiting aren't shown, so a comparison-only project reads "No benchmarks".
+- **Surprising destination.** A row links to `getProjectResumeUrl`: the latest benchmark's draft wizard or a running benchmark's page (and the "latest" can be a run record), else the project home. Switching from Watches doesn't land on the other project's Watches.
+- **Order:** alphabetical only; the current project sits wherever its name falls, and recently used projects aren't nearer the top.
+- **Keyboard:** Tab only; no Up/Down between rows. Search starts past 6 projects (8 everywhere else).
+- **Styles:** hand-written `slate`/`gray` panel, rows and skeletons; every ⋯ menu in the app hand-writes the same panel.
+
+**Plan:**
+- [x] **One loader for project summaries:** `src/lib/find/project-summaries.ts` loads projects, comparison, watch and benchmark summaries once per page (the Projects page's three requests) and builds each `ProjectCardView`. The Projects page and the switcher both use it, so their numbers match the tabs.
+- [x] **Rows:** name, then the facts line ("4 comparisons · 3 watched · 2 benchmarks", or "Not started"), and an amber badge with the count of things waiting ("5 need you") when there are any. Current project first, marked; the rest by latest activity; with a search term, matches by name.
+- [x] **Same section:** a row opens the other project at the section you are on: Comparisons, Watches, Benchmarks, Datasets, Settings or Prompts; from a comparison or benchmark page, its tab. A pure function `projectSectionHref(pathname, projectId)` with tests replaces `getProjectResumeUrl` here.
+- [x] **Keyboard:** Up/Down move between the search box and rows, Home/End jump, Escape closes and returns focus (as now). Search past 8 projects (`SEARCH_THRESHOLD`).
+- [x] **Shared menu look:** add `.menu-panel` and `.menu-item` (with `aria-current` state) to `components.css`, list them in the coding standards, and use them here and in the ⋯ menus of `ProjectWorkRow` users (Comparisons, Benchmarks lists).
+- [x] Footer unchanged: All projects · New project.
+- [x] Update `docs/runbooks/06-projects-and-quick-compare.md` (switcher line).
+- [x] Checks: vitest, svelte-check (≤56), astro check, guards; browser at 1440px and 375px, light and dark, from Comparisons, Watches, a comparison page and Settings.
+
+**Review (built):**
+- `src/lib/find/project-summaries.ts` (`loadProjectSummaries`, plus `loadProjectSummariesOnce` for the switcher) feeds both the Projects page and the switcher; the switcher no longer uses the team-wide `loadBenchmarksByProject`, `getProjectResumeUrl` or `formatProjectCardSummary` (still used by the dashboard strip and the benchmark project picker).
+- Rows show the facts line and the most urgent waiting item as a toned badge (`TONE_BADGE`; hover lists all) rather than a count, which read oddly ("1 needs you" for 5 approvals).
+- `projectSectionHref` keeps Watches, Benchmarks, Datasets, Settings and Prompts (`projectSectionFromPath` only knows the four tabs); 3 tests in `routes.test.ts`.
+- Opening focuses the search box, else the current project, once the list has loaded. On phones the panel is `fixed` across the screen under the crumb (it ran off the right edge when anchored to the crumb).
+- `.menu-panel`, `.menu-item`, `.menu-item--danger`, `.menu-divider` in `components.css`, listed in the coding standards; the Comparisons and Benchmarks ⋯ menus use them.
+- Checked in the browser: from Watches (row links to `/watches`), Settings (`/settings`), a comparison page (project home); keyboard Down/End/Home/Escape with focus back on the chevron; 1440px light and dark; 375px with no horizontal scroll; the Comparisons ⋯ menu.
+
+
 # Projects page: organise the landing page by what needs attention (2026-12-17)
 
 **Review findings (http://localhost:4321/app/projects):**

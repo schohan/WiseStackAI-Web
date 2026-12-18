@@ -202,23 +202,23 @@
 						<div
 							id="eval-menu-{view.benchmark._id}"
 							role="menu"
-							class="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+							class="menu-panel absolute right-0 mt-1 w-48"
 						>
 							<a
 								role="menuitem"
 								href={FIND_ROUTES.projectBenchmarkDetail(projectId, view.benchmark._id)}
-								class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+								class="menu-item"
 								onclick={() => (openMenuId = null)}
 							>
 								Manage
 							</a>
 							{#if hasResult}
-								<a role="menuitem" href={view.primaryActionHref} class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60" onclick={() => (openMenuId = null)}>
+								<a role="menuitem" href={view.primaryActionHref} class="menu-item" onclick={() => (openMenuId = null)}>
 									View latest results
 								</a>
 							{/if}
 							{#if runCount}
-								<a role="menuitem" href={`${detailHref}#benchmark-history-title`} class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60" onclick={() => (openMenuId = null)}>
+								<a role="menuitem" href={`${detailHref}#benchmark-history-title`} class="menu-item" onclick={() => (openMenuId = null)}>
 									Run history ({runCount})
 								</a>
 							{/if}
@@ -226,7 +226,7 @@
 								<a
 									role="menuitem"
 									href={view.secondaryActionHref}
-									class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+									class="menu-item"
 									onclick={() => (openMenuId = null)}
 								>
 									{view.secondaryActionLabel}
@@ -236,7 +236,7 @@
 								<button
 									type="button"
 									role="menuitem"
-									class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+									class="menu-item"
 									disabled={actingId === view.benchmark._id}
 									onclick={() => archiveBenchmark(view.benchmark)}
 								>
@@ -245,7 +245,7 @@
 								<button
 									type="button"
 									role="menuitem"
-									class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-gray-700 dark:text-red-400 dark:hover:bg-red-950/40"
+									class="menu-item menu-item--danger border-t border-line"
 									disabled={actingId === view.benchmark._id}
 									onclick={() => removeBenchmark(view.benchmark)}
 								>
