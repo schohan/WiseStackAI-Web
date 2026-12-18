@@ -17,7 +17,11 @@ export interface ProductionBenchmarkResult {
 	evaluatorEvidence?: unknown;
 }
 
+/** Which records the Records list shows. */
+export type RecordView = "all" | "low" | "failed";
+
 export interface CaseFilters {
+	show?: RecordView;
 	modelId: string;
 	tag: string;
 	status: string;
@@ -55,6 +59,81 @@ export function taskKindFor(result: ProductionBenchmarkResult): OptionalTaskKind
 	return "generic";
 }
 
+/** A score where higher is better: a hallucination rate counts against the model. */
+export function effectiveScore(metric: string, value: number): number {
+	return metric === "hallucinationRate" ? 1 - value : value;
+}
+
+/** Below this a score is marked low, in the record list and the Low scores view. */
+export const LOW_SCORE = 0.65;
+
+/** The record failed: the call errored or its output could not be scored. */
+export function isFailedResult(result: ProductionBenchmarkResult): boolean {
+	return resultStatus(result) !== "completed";
+}
+
+/** Any of the record's scores is below `LOW_SCORE`. */
+export function isLowScoreResult(result: ProductionBenchmarkResult): boolean {
+	return Object.entries(result.scores).some(
+		([metric, value]) => Number.isFinite(value) && effectiveScore(metric, value) < LOW_SCORE,
+	);
+}
+
+/** Mean of the record's scores, each counted so that higher is better. */
+export function averageScore(result: ProductionBenchmarkResult): number | null {
+	const values = Object.entries(result.scores)
+		.filter(([, value]) => Number.isFinite(value))
+		.map(([metric, value]) => effectiveScore(metric, value));
+	return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
+}
+
+export interface ModelScoreChip {
+	modelId: string;
+	score: number | null;
+	low: boolean;
+	failed: boolean;
+}
+
+/** One summary per model for an example's row: its mean score over attempts, and whether any was low or failed. */
+export function modelScoreChips(executions: ProductionBenchmarkResult[]): ModelScoreChip[] {
+	const byModel = new Map<string, ProductionBenchmarkResult[]>();
+	for (const result of executions) {
+		const list = byModel.get(result.modelId);
+		if (list) list.push(result);
+		else byModel.set(result.modelId, [result]);
+	}
+	return [...byModel].map(([modelId, list]) => {
+		const scores = list.map(averageScore).filter((value): value is number => value != null);
+		return {
+			modelId,
+			score: scores.length ? scores.reduce((total, value) => total + value, 0) / scores.length : null,
+			low: list.some(isLowScoreResult),
+			failed: list.some(isFailedResult),
+		};
+	});
+}
+
+export type RecordOrder = "dataset" | "lowest";
+
+/** Examples in dataset order, or with the lowest-scoring answer first (unscored last). */
+export function sortSampleGroups<T extends ProductionBenchmarkResult>(
+	groups: { sampleIndex: number; executions: T[] }[],
+	order: RecordOrder,
+): { sampleIndex: number; executions: T[] }[] {
+	if (order === "dataset") return groups;
+	const lowest = (executions: T[]) => {
+		const scores = executions.map(averageScore).filter((value): value is number => value != null);
+		return scores.length ? Math.min(...scores) : Number.POSITIVE_INFINITY;
+	};
+	return [...groups].sort((left, right) =>
+		lowest(left.executions) - lowest(right.executions) || left.sampleIndex - right.sampleIndex);
+}
+
+/** A record status as people read it. */
+export function statusLabel(status: string): string {
+	return status ? status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ") : status;
+}
+
 export function scoreFor(result: ProductionBenchmarkResult): number | null {
 	const values = Object.values(result.scores).filter(Number.isFinite);
 	return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
@@ -65,6 +144,8 @@ export function filterResults(
 	filters: CaseFilters,
 ): ProductionBenchmarkResult[] {
 	return results.filter((result) => {
+		if (filters.show === "low" && !isLowScoreResult(result)) return false;
+		if (filters.show === "failed" && !isFailedResult(result)) return false;
 		if (filters.modelId !== "all" && result.modelId !== filters.modelId) return false;
 		if (filters.tag !== "all" && !resultTags(result).includes(filters.tag)) return false;
 		if (filters.status !== "all" && resultStatus(result) !== filters.status) return false;

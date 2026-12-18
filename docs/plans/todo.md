@@ -1,3 +1,36 @@
+# Run Records tab: scan, filter, compare (2026-12-18, built)
+
+Scope: the Records and Low scores tabs of a run's results (`BenchmarkResultsDashboard.svelte`, the `records` and `low-scores` branches), `BenchmarkCaseDetail.svelte` (also used by the examples showcase) and the filter helpers in `production-benchmark-analysis.ts`.
+
+**Review findings:**
+- **Rows say nothing until opened.** Each row is "Example 3 · 2 executions" and the question, then **Show**. No model's score or a failure shows, so finding the examples where models disagree or fail means opening all 12 one by one.
+- **Two lists for one job.** Low scores is a second list of the same records, capped at 8 (`slice(0, 8)`), so its tab count "8" is the cap, not the real number. Its **View record** jumps to Records and loses the low-score view.
+- **Filters.** Four equal boxes take a full row on desktop and four rows on a phone before any record. Tag has no choices in this run ("All tags" only). Status lists raw values ("completed"). "Minimum average score" wants 0–1 while every score shows as a %. There's no way to clear them, and "No executions match these filters" offers nothing.
+- **Opened record.** The input shows twice (row and "Input" box). Expected output sits in a narrow left column with the model outputs stacked on the right, so the outputs can't be compared side by side. Each output has "· Attempt 1" (one attempt per example here), a "Completed" badge, and a five-figure usage grid (latency, input, output and total tokens, cost) before its scores.
+- **Words.** "executions", "model executions" and "Attempt" are engine words. Score colours (green/amber/red) have no legend, and the overview table no longer uses them.
+- **Styles.** `BenchmarkCaseDetail` and `ResponseUsage` use hand-picked `slate`/`gray`; the filter labels use `text-xs` instead of `.form-label`; the pager is hand-built in one line.
+
+**Plan:**
+- [x] **One list: Records with a "Show" choice.** A `SegmentedControl` **All · Low scores · Failed** (Failed only when some records failed) over one list. Low scores uses every record below 65%, not the first 8. The Low scores tab goes; `#low-scores` opens Records with Low scores chosen. Tabs: Overview · Records (count).
+- [x] **Rows you can scan.** Each row: "Example 3", the input (two lines), and one chip per model with its average score ("GPT-6.3 Astra 79%"). A chip under 65% is red with a "Low" label, a failed call says "Failed". The row keeps **Show**/**Hide**. Sorting by **Dataset order** or **Lowest score first**.
+- [x] **Filters that fit.** The Show choice and a **Model** select stay in view. Tag and status move behind a **More filters** disclosure, each shown only when it has more than one value; statuses in words ("Completed", "Invalid output"). Minimum score becomes a % field. A **Clear filters** link appears when any is set, and the empty state offers it too.
+- [x] **Opened record.** Drop the repeated Input box (the row shows the full input once open). Expected output full width, then the model outputs side by side (one column on phones), each with: model name, "Attempt N" only when the run has more than one attempt, a status badge only when not completed, the scores line, the output, then one usage line ("18 ms · 49 tokens · $0.0014") with the token breakdown in **Details** next to the evaluator evidence and criteria.
+- [x] **Scores.** Keep the colour but explain it: one line above the list, "Scores under 65% are marked low", and the "Low" text on the chip so colour isn't the only signal.
+- [x] **Words:** "executions" → "answers" ("12 examples · 24 answers"); "No executions match" → "No records match these filters."
+- [x] **Styles:** role colours in `BenchmarkCaseDetail` and `ResponseUsage` (also used by the examples showcase and three other places, checked there), `.form-label` on filters, a shared pager row.
+- [x] Runbook 08 updated; tests for the new low-score and sorting helpers.
+- [x] Checks: vitest, svelte-check (no new errors), astro check; browser at 1440px and 375px, light and dark: Records with each Show choice, a filter cleared from the empty state, an opened record, `#low-scores` from an old link, and the examples showcase page that shares the record detail.
+
+**Review (built):**
+- Tabs are Overview · Records. `#low-scores` opens Records with **Low scores** chosen, and choosing it writes `#low-scores` back, so old and new links agree. The Show counts are in examples ("Low scores (7)"), matching the rows; the old tab's 8 was the cap.
+- Rows: "Example 7", the input (full once opened, so the separate Input box is gone here; the showcase still shows it via `showInput`), and a badge per model, "OpenAI: GPT-6.3 Astra 30% · Low" in red, neutral otherwise. Lowest score first puts examples 7, 12, 3 on top in the test run.
+- Filters: Show (`SegmentedControl`), Model (only with 2+ models) and Order in one row, side by side on phones; Tag and Status under More filters only when they have choices (none in this run), statuses in words; the minimum is a %. Clear filters in the summary line and the empty state ("No low scores in this run." when that's the case).
+- Opened record: expected output full width, answers in two columns from a wide container (one on phones); each answer leads with its scores (low ones say "Low"), "Attempt N" only with several attempts, a status badge only when it failed, then criteria, "18 ms · 44 tokens · $0.001088" and Details.
+- Helpers in `production-benchmark-analysis.ts` (`effectiveScore`, `LOW_SCORE`, `isLowScoreResult`, `isFailedResult`, `averageScore`, `modelScoreChips`, `sortSampleGroups`, `statusLabel`, `show` in `CaseFilters`) with 4 new tests.
+- Styles: role colours in `BenchmarkCaseDetail` and `ResponseUsage`, `.form-label` filters, `divide-line`; the pager is restyled in place (one use, so no new shared class).
+- Checked: vitest, svelte-check (errors per file same as main), astro check; browser at 1440px and 375px, light and dark: All, Low scores, an old `#low-scores` link, Lowest first, a 99% minimum with Clear filters from the empty state, opened records, and the ticket-routing showcase (`/app/examples/benchmarks/TOPIC_CLASSIFICATION`), whose outputs now sit side by side.
+
+
 # Run results page: the decision first, then the evidence (2026-12-18, built)
 
 Scope: one run's results (`/benchmark/<id>/runs/<runId>`: `ProjectBenchmarkRunResultsPage.svelte` around `BenchmarkResultsDashboard.svelte`, 1,613 lines, with `BenchmarkSteps`, `RecommendationApprovalPanel`, the comparison table, case filters and record detail).

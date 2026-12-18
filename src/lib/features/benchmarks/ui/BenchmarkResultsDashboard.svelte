@@ -1,10 +1,10 @@
 <script lang="ts">
 	import "../../../../styles/features/benchmarks.css";
 	import type { Snippet } from "svelte";
-	import { tick } from "svelte";
 	import FindModelsJourneyBanner from "../../../../components/find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
 	import Tabs from "../../../../components/ui/Tabs.svelte";
+	import SegmentedControl from "../../../../components/ui/SegmentedControl.svelte";
 	import BenchmarkDecisionRecord from "./BenchmarkDecisionRecord.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
 	import RecommendationApprovalPanel from "./RecommendationApprovalPanel.svelte";
@@ -56,8 +56,17 @@
 		type RunModelSnapshot,
 	} from "../../../modules/platform-models/run-model";
 	import {
+		effectiveScore,
 		filterResults,
 		groupResultsBySample,
+		isFailedResult,
+		isLowScoreResult,
+		LOW_SCORE,
+		modelScoreChips,
+		sortSampleGroups,
+		statusLabel,
+		type RecordOrder,
+		type RecordView,
 		inputPreview,
 		modelMetricStats,
 		paginate,
@@ -239,22 +248,37 @@
 	let siblingRuns = $state<ProjectBenchmarkRun[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	type RunTab = "overview" | "low-scores" | "records";
-	const RUN_TABS: readonly RunTab[] = ["overview", "low-scores", "records"];
-	/** The open tab lives in the URL hash so it survives a reload and can be shared. */
-	function tabFromHash(): RunTab {
+	type RunTab = "overview" | "records";
+	/**
+	 * The open tab lives in the URL hash so it survives a reload and can be shared:
+	 * `#records`, or `#low-scores` for Records showing only low scores.
+	 */
+	function viewFromHash(): { tab: RunTab; show: RecordView } {
 		const hash = typeof window === "undefined" ? "" : window.location.hash.slice(1);
-		return RUN_TABS.includes(hash as RunTab) ? (hash as RunTab) : "overview";
+		if (hash === "low-scores") return { tab: "records", show: "low" };
+		return { tab: hash === "records" ? "records" : "overview", show: "all" };
 	}
-	let activeTab = $state<RunTab>(tabFromHash());
-	function selectTab(tab: RunTab) {
-		activeTab = tab;
+	const initialView = viewFromHash();
+	let activeTab = $state<RunTab>(initialView.tab);
+	function writeHash() {
 		const url = new URL(window.location.href);
-		url.hash = tab === "overview" ? "" : tab;
+		url.hash = activeTab === "overview" ? "" : caseFilters.show === "low" ? "low-scores" : "records";
 		history.replaceState(history.state, "", url);
 	}
+	function selectTab(tab: RunTab) {
+		activeTab = tab;
+		writeHash();
+	}
+	function setShow(show: RecordView) {
+		updateCaseFilters({ show });
+		writeHash();
+	}
 	$effect(() => {
-		const sync = () => (activeTab = tabFromHash());
+		const sync = () => {
+			const view = viewFromHash();
+			activeTab = view.tab;
+			if (view.tab === "records") updateCaseFilters({ show: view.show });
+		};
 		window.addEventListener("hashchange", sync);
 		return () => window.removeEventListener("hashchange", sync);
 	});
@@ -263,8 +287,9 @@
 	let comparisonBaselineId = $state<string | null>(null);
 	let comparisonHelpOpen = $state(false);
 	let resultsComplete = $state(false);
-	const defaultCaseFilters: CaseFilters = { modelId: "all", tag: "all", status: "all", minScore: null };
-	let caseFilters = $state<CaseFilters>({ ...defaultCaseFilters });
+	const defaultCaseFilters: CaseFilters = { show: "all", modelId: "all", tag: "all", status: "all", minScore: null };
+	let caseFilters = $state<CaseFilters>({ ...defaultCaseFilters, show: initialView.show });
+	let recordOrder = $state<RecordOrder>("dataset");
 	let casePage = $state(0);
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
 	let canonicalLinkBusy = $state(false);
@@ -380,15 +405,24 @@
 	const missingProjections = $derived(recommendations.some((rec) =>
 		(rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost) == null));
 
-	const lowScoreFindings = $derived(
-		results
-			.flatMap((result) =>
-				Object.entries(result.scores)
-					.filter(([metric, value]) => effectiveScore(metric, value) < 0.65)
-					.map(([metric, value]) => ({ result, metric, value })),
-			)
-			.slice(0, 8),
+	/** Counted in examples, like the list they filter. */
+	const lowScoreCount = $derived(new Set(results.filter(isLowScoreResult).map((result) => result.sampleIndex)).size);
+	const failedCount = $derived(new Set(results.filter(isFailedResult).map((result) => result.sampleIndex)).size);
+	const showOptions = $derived([
+		{ id: "all" as const, label: "All" },
+		{ id: "low" as const, label: `Low scores (${lowScoreCount})` },
+		...(failedCount > 0 ? [{ id: "failed" as const, label: `Failed (${failedCount})` }] : []),
+	]);
+	/** Several attempts per example: only then do answers say which attempt they are. */
+	const multipleAttempts = $derived((benchmark?.config.runsPerSample ?? 1) > 1);
+	const moreFiltersSet = $derived(
+		[caseFilters.tag !== "all", caseFilters.status !== "all", caseFilters.minScore != null].filter(Boolean).length,
 	);
+	const filtersSet = $derived(moreFiltersSet > 0 || caseFilters.modelId !== "all" || caseFilters.show !== "all");
+	function clearFilters() {
+		updateCaseFilters(defaultCaseFilters);
+		writeHash();
+	}
 
 	const availableTags = $derived(
 		[...new Set(results.flatMap((result) => resultTags(result)))].sort(),
@@ -397,7 +431,7 @@
 		[...new Set(results.map((result) => resultStatus(result)))].sort(),
 	);
 	const filteredCases = $derived(filterResults(results, caseFilters));
-	const recordGroups = $derived(groupResultsBySample(filteredCases));
+	const recordGroups = $derived(sortSampleGroups(groupResultsBySample(filteredCases), recordOrder));
 	const casePageSize = 20;
 	const totalCasePages = $derived(Math.max(1, Math.ceil(recordGroups.length / casePageSize)));
 	const visibleCases = $derived(paginate(recordGroups, Math.min(casePage, totalCasePages - 1), casePageSize));
@@ -607,8 +641,8 @@
 		}
 	}
 
-	function effectiveScore(metric: string, value: number): number {
-		return metric === "hallucinationRate" ? 1 - value : value;
+	function formatUsd(value: number): string {
+		return `$${value < 0.01 ? value.toFixed(6) : value.toFixed(4)}`;
 	}
 
 	function formatScore(value: number): string {
@@ -763,16 +797,6 @@
 		inspectedResultId = null;
 	}
 
-	async function viewRecord(result: BenchmarkResult) {
-		updateCaseFilters(defaultCaseFilters);
-		const index = groupResultsBySample(results).findIndex((group) => group.sampleIndex === result.sampleIndex);
-		casePage = Math.floor(Math.max(0, index) / casePageSize);
-		expandedSample = result.sampleIndex;
-		inspectedResultId = result._id;
-		selectTab("records");
-		await tick();
-		document.getElementById(`benchmark-result-${result._id}`)?.focus();
-	}
 
 	$effect(() => {
 		if (!projectId || embedded) return;
@@ -1119,7 +1143,6 @@
 			idPrefix="run"
 			tabs={[
 				{ id: "overview", label: "Overview" },
-				{ id: "low-scores", label: "Low scores", count: lowScoreFindings.length || null },
 				{ id: "records", label: "Records", count: uniqueInputCount || null },
 			]}
 			selected={activeTab}
@@ -1498,68 +1521,76 @@
 
 
 			</div>
-		{:else if activeTab === "low-scores"}
-			<section class="card" aria-labelledby="benchmark-errors-heading">
-				<div class="card-header">
-					<h2 id="benchmark-errors-heading" class="section-title">Low scores</h2>
-					{#if lowScoreFindings.length > 0}
-						<p class="mt-1 text-sm text-ink-muted">Open a record to review the output and evaluator evidence.</p>
-					{/if}
-				</div>
-				<div class="card-body space-y-2">
-					{#each lowScoreFindings as finding (`${finding.result._id}-${finding.metric}`)}
-						<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
-							<div class="min-w-0">
-								<p class="text-sm font-medium wrap-anywhere">{inputPreview(finding.result.input)}</p>
-								<p class="mt-1 text-sm text-ink-muted">
-									{modelName(finding.result.modelId)} · {comparisonMetricLabel(finding.metric)}
-									<span class="font-medium text-red-700 dark:text-red-400">{formatScore(finding.value)}</span>
-								</p>
-							</div>
-							<button type="button" class="btn btn--secondary text-sm" onclick={() => viewRecord(finding.result)}>
-								View record
-							</button>
-						</div>
-					{:else}
-						<p class="text-sm text-ink-muted">No low-scoring records in the loaded results.</p>
-					{/each}
-				</div>
-			</section>
 		{:else if activeTab === "records"}
 			<div class="space-y-3">
-				<div class="card p-4">
-					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-						<label class="text-xs text-ink-muted">Model
-							<select class="form-input mt-1 w-full text-sm" value={caseFilters.modelId} onchange={(event) => updateCaseFilters({ modelId: event.currentTarget.value })}>
-								<option value="all">All models</option>
-								{#each sortedModelResults as model (model.modelId)}
-									<option value={model.modelId}>{modelName(model.modelId)}</option>
-								{/each}
+				<div class="flex flex-wrap items-end justify-between gap-3">
+					<SegmentedControl label="Records to show" options={showOptions} value={caseFilters.show ?? "all"} onChange={setShow} size="sm" />
+					<div class="grid w-full grid-cols-2 items-end gap-3 sm:flex sm:w-auto">
+						{#if sortedModelResults.length > 1}
+							<label class="form-label">
+								Model
+								<select class="form-input mt-1 sm:w-auto" value={caseFilters.modelId} onchange={(event) => updateCaseFilters({ modelId: event.currentTarget.value })}>
+									<option value="all">All models</option>
+									{#each sortedModelResults as model (model.modelId)}
+										<option value={model.modelId}>{modelName(model.modelId)}</option>
+									{/each}
+								</select>
+							</label>
+						{/if}
+						<label class="form-label">
+							Order
+							<select class="form-input mt-1 sm:w-auto" bind:value={recordOrder} onchange={() => (casePage = 0)}>
+								<option value="dataset">Dataset order</option>
+								<option value="lowest">Lowest score first</option>
 							</select>
-						</label>
-						<label class="text-xs text-ink-muted">Tag
-							<select class="form-input mt-1 w-full text-sm" value={caseFilters.tag} onchange={(event) => updateCaseFilters({ tag: event.currentTarget.value })}>
-								<option value="all">All tags</option>
-								{#each availableTags as tag (tag)}<option value={tag}>{tag}</option>{/each}
-							</select>
-						</label>
-						<label class="text-xs text-ink-muted">Status
-							<select class="form-input mt-1 w-full text-sm" value={caseFilters.status} onchange={(event) => updateCaseFilters({ status: event.currentTarget.value })}>
-								<option value="all">All statuses</option>
-								{#each resultStatuses as status (status)}<option value={status}>{status}</option>{/each}
-							</select>
-						</label>
-						<label class="text-xs text-ink-muted">Minimum average score
-							<input class="form-input mt-1 w-full text-sm" type="number" min="0" max="1" step="0.05" value={caseFilters.minScore ?? ""} oninput={(event) => updateCaseFilters({ minScore: event.currentTarget.value === "" ? null : Number(event.currentTarget.value) })} />
 						</label>
 					</div>
-					<p class="mt-3 text-sm text-ink-muted">
-						{recordGroups.length} matching {recordGroups.length === 1 ? "example" : "examples"} ·
-						{filteredCases.length} model {filteredCases.length === 1 ? "execution" : "executions"}
-					</p>
 				</div>
+				<details class="text-sm" open={moreFiltersSet > 0}>
+					<summary class="link inline-block">More filters{moreFiltersSet ? ` (${moreFiltersSet})` : ""}</summary>
+					<div class="mt-2 grid gap-3 sm:grid-cols-3">
+						{#if availableTags.length > 1}
+							<label class="form-label">
+								Tag
+								<select class="form-input mt-1" value={caseFilters.tag} onchange={(event) => updateCaseFilters({ tag: event.currentTarget.value })}>
+									<option value="all">All tags</option>
+									{#each availableTags as tag (tag)}<option value={tag}>{tag}</option>{/each}
+								</select>
+							</label>
+						{/if}
+						{#if resultStatuses.length > 1}
+							<label class="form-label">
+								Status
+								<select class="form-input mt-1" value={caseFilters.status} onchange={(event) => updateCaseFilters({ status: event.currentTarget.value })}>
+									<option value="all">All statuses</option>
+									{#each resultStatuses as status (status)}<option value={status}>{statusLabel(status)}</option>{/each}
+								</select>
+							</label>
+						{/if}
+						<label class="form-label">
+							Average score at least (%)
+							<input
+								class="form-input mt-1"
+								type="number"
+								inputmode="numeric"
+								min="0"
+								max="100"
+								step="5"
+								placeholder="Any"
+								value={caseFilters.minScore == null ? "" : Math.round(caseFilters.minScore * 100)}
+								oninput={(event) => updateCaseFilters({ minScore: event.currentTarget.value === "" ? null : Number(event.currentTarget.value) / 100 })}
+							/>
+						</label>
+					</div>
+				</details>
+				<p class="text-sm text-ink-muted">
+					{recordGroups.length} {recordGroups.length === 1 ? "example" : "examples"} ·
+					{filteredCases.length} {filteredCases.length === 1 ? "answer" : "answers"} ·
+					Scores under {Math.round(LOW_SCORE * 100)}% are marked low.
+					{#if filtersSet}<button type="button" class="link ml-1" onclick={clearFilters}>Clear filters</button>{/if}
+				</p>
 				{#if visibleCases.length > 0}
-					<ul class="card divide-y divide-(--card-border)" aria-label="Benchmark records">
+					<ul class="card divide-y divide-line" aria-label="Benchmark records">
 						{#each visibleCases as { sampleIndex, executions } (sampleIndex)}
 							{@const sample = executions[0]}
 							{@const expanded = expandedSample === sampleIndex}
@@ -1573,52 +1604,60 @@
 										inspectedResultId = null;
 									}}
 								>
-									<div class="min-w-0">
-										<p class="card-meta font-medium">Example {sampleIndex + 1} · {executions.length} {executions.length === 1 ? "execution" : "executions"}</p>
-										<p class="mt-1 line-clamp-2 wrap-anywhere">{inputPreview(sample.input)}</p>
-									</div>
-									<span class="font-semibold text-brand-700 dark:text-brand-300">{expanded ? "Hide" : "Show"}</span>
+									<span class="block min-w-0">
+										<span class="card-meta block font-medium">Example {sampleIndex + 1}</span>
+										<span class="mt-1 block wrap-anywhere text-ink {expanded ? 'whitespace-pre-wrap' : 'line-clamp-2'}">{inputPreview(sample.input)}</span>
+										<span class="mt-2 flex flex-wrap gap-1.5">
+											{#each modelScoreChips(executions) as chip (chip.modelId)}
+												<span class="badge {chip.failed || chip.low ? 'badge--danger' : 'badge--neutral'}">
+													{modelName(chip.modelId)}{chip.score == null ? "" : ` ${Math.round(chip.score * 100)}%`}{chip.failed ? " · Failed" : chip.low ? " · Low" : ""}
+												</span>
+											{/each}
+										</span>
+									</span>
+									<span class="self-start font-semibold text-brand-700 dark:text-brand-300">{expanded ? "Hide" : "Show"}</span>
 								</button>
 								{#if expanded}
-									<div class="border-t border-(--card-border) p-4">
+									<div class="border-t border-line p-4">
 										<BenchmarkCaseDetail
 											input={sample.input}
+											showInput={false}
 											expectedOutput={sample.expectedOutput}
 											routing={routingRun}
 											inspectedOutputId={inspectedResultId ? `benchmark-result-${inspectedResultId}` : null}
 											outputs={executions.map((item) => ({
 												id: `benchmark-result-${item._id}`,
-												label: `${modelName(item.modelId)} · Attempt ${item.runIndex + 1}`,
+												label: multipleAttempts ? `${modelName(item.modelId)} · Attempt ${item.runIndex + 1}` : modelName(item.modelId),
 												output: item.actualOutput,
 												scores: routingRun ? item.scores : undefined,
 											}))}
 										>
+											{#snippet outputSummary(index)}
+												{@const item = executions[index]}
+												<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+													{#if isFailedResult(item)}
+														<span class="badge badge--danger">{statusLabel(resultStatus(item))}</span>
+													{/if}
+													{#each Object.entries(item.scores) as [metric, score] (metric)}
+														{#if !routingRun || !Object.hasOwn(TICKET_ROUTING_METRICS, metric)}
+															{@const low = effectiveScore(metric, score) < LOW_SCORE}
+															<span class="text-ink-muted">
+																{comparisonMetricLabel(metric)}
+																<strong class={low ? "text-red-700 dark:text-red-300" : "text-ink"}>{formatScore(score)}{low ? " · Low" : ""}</strong>
+															</span>
+														{/if}
+													{/each}
+												</p>
+											{/snippet}
 											{#snippet executionDetails(index)}
 												{@const item = executions[index]}
 												{@const kind = taskKindFor(item)}
 												{@const evidence = item.evaluatorEvidence ?? item.metadata.evaluatorEvidence}
 												{@const checklist = criteriaChecklist(evidence)}
-												<div class="mt-3 space-y-3 border-t border-(--card-border) pt-3">
-													<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-														<span class="badge badge--neutral capitalize">{resultStatus(item)}</span>
-														{#each Object.entries(item.scores) as [metric, score] (metric)}
-															{#if !routingRun || !Object.hasOwn(TICKET_ROUTING_METRICS, metric)}
-																			<span>{comparisonMetricLabel(metric)} <strong class={scoreClass(score, metric)}>{formatScore(score)}</strong></span>
-															{/if}
-														{/each}
-													</div>
-													{#if !exampleRun}
-														<ResponseUsage latencyMs={item.metadata.latencyMs} usage={usageFromStoredMetrics(item.metadata)} estimatedCostUsd={item.metadata.cost} />
-													{/if}
-													{#if kind === "rag" || kind === "agent"}
-														<details>
-															<summary class="text-sm font-medium">{kind === "rag" ? "Retrieved context and citations" : "Agent trajectory"}</summary>
-															<pre class="mt-2 max-h-72 overflow-auto rounded bg-surface-muted p-2 text-xs">{JSON.stringify(kind === "rag" ? { contexts: item.metadata.contexts, citations: item.metadata.citations } : item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
-														</details>
-													{/if}
+												<div class="mt-3 space-y-3 border-t border-line pt-3">
 													{#if checklist?.scored}
 														<section aria-label="Criteria met" class="space-y-1">
-															<p class="text-sm font-medium">Meets {checklist.met} of {checklist.total} criteria</p>
+															<p class="text-sm font-medium text-ink">Meets {checklist.met} of {checklist.total} criteria</p>
 															<ul class="space-y-1">
 																{#each checklist.verdicts as verdict, index (index)}
 																	<li class="flex items-start gap-2 text-sm">
@@ -1635,12 +1674,35 @@
 													{:else if checklist}
 														<p class="text-sm text-ink-subtle">Criteria not checked: {checklist.reason}.</p>
 													{/if}
-													{#if evidence}
-														<details>
-															<summary class="text-sm font-medium">Evaluator evidence</summary>
-															<pre class="mt-2 max-h-72 overflow-auto rounded bg-surface-muted p-2 text-xs">{JSON.stringify(evidence, null, 2)}</pre>
-														</details>
+													{#if !exampleRun}
+														<p class="text-xs text-ink-subtle">
+															{[
+																`${item.metadata.latencyMs} ms`,
+																item.metadata.tokenCount ? `${item.metadata.tokenCount} tokens` : null,
+																item.metadata.cost ? formatUsd(Number(item.metadata.cost)) : null,
+															].filter(Boolean).join(" · ")}
+														</p>
 													{/if}
+													<details>
+														<summary class="link inline-block text-sm">Details</summary>
+														<div class="mt-2 space-y-3">
+															{#if !exampleRun}
+																<ResponseUsage latencyMs={item.metadata.latencyMs} usage={usageFromStoredMetrics(item.metadata)} estimatedCostUsd={item.metadata.cost} />
+															{/if}
+															{#if kind === "rag" || kind === "agent"}
+																<div>
+																	<p class="text-sm font-medium text-ink">{kind === "rag" ? "Retrieved context and citations" : "Agent trajectory"}</p>
+																	<pre class="mt-1 max-h-72 overflow-auto rounded bg-surface-muted p-2 text-xs">{JSON.stringify(kind === "rag" ? { contexts: item.metadata.contexts, citations: item.metadata.citations } : item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
+																</div>
+															{/if}
+															{#if evidence}
+																<div>
+																	<p class="text-sm font-medium text-ink">Evaluator evidence</p>
+																	<pre class="mt-1 max-h-72 overflow-auto rounded bg-surface-muted p-2 text-xs">{JSON.stringify(evidence, null, 2)}</pre>
+																</div>
+															{/if}
+														</div>
+													</details>
 												</div>
 											{/snippet}
 										</BenchmarkCaseDetail>
@@ -1649,10 +1711,24 @@
 							</li>
 						{/each}
 					</ul>
+				{:else}
+					<div class="card p-8 text-center">
+						<p class="text-sm text-ink-muted">
+							{caseFilters.show === "low" && !moreFiltersSet && caseFilters.modelId === "all"
+								? "No low scores in this run."
+								: "No records match these filters."}
+						</p>
+						{#if filtersSet}
+							<button type="button" class="btn btn--secondary btn--sm mt-3" onclick={clearFilters}>Clear filters</button>
+						{/if}
+					</div>
 				{/if}
-				{#if filteredCases.length === 0}<div class="card p-8 text-center text-sm text-ink-subtle">No executions match these filters.</div>{/if}
 				{#if totalCasePages > 1}
-					<div class="flex items-center justify-between text-sm"><button class="btn btn--secondary" disabled={casePage === 0} onclick={() => (casePage -= 1)}>Previous</button><span>Page {Math.min(casePage + 1, totalCasePages)} of {totalCasePages}</span><button class="btn btn--secondary" disabled={casePage >= totalCasePages - 1} onclick={() => (casePage += 1)}>Next</button></div>
+					<nav class="flex items-center justify-between gap-3 text-sm text-ink-muted" aria-label="Record pages">
+						<button type="button" class="btn btn--secondary btn--sm" disabled={casePage === 0} onclick={() => (casePage -= 1)}>Previous</button>
+						<span>Page {Math.min(casePage + 1, totalCasePages)} of {totalCasePages}</span>
+						<button type="button" class="btn btn--secondary btn--sm" disabled={casePage >= totalCasePages - 1} onclick={() => (casePage += 1)}>Next</button>
+					</nav>
 				{/if}
 			</div>
 		{/if}

@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
 	filterResults,
 	groupResultsBySample,
+	isLowScoreResult,
+	modelScoreChips,
+	sortSampleGroups,
+	statusLabel,
 	inputPreview,
 	regressionDelta,
 	scoreStats,
@@ -23,6 +27,47 @@ const result = (overrides: Partial<ProductionBenchmarkResult>): ProductionBenchm
 });
 
 describe("production benchmark analysis", () => {
+	it("shows only low-scoring or failed records when asked", () => {
+		const results = [
+			result({ _id: "ok", scores: { accuracy: 0.9 } }),
+			result({ _id: "low", scores: { accuracy: 0.9, answer_relevancy: 0.2 } }),
+			result({ _id: "hallucinating", scores: { hallucinationRate: 0.5 } }),
+			result({ _id: "failed", status: "failed", scores: {} }),
+		];
+		const base = { modelId: "all", tag: "all", status: "all", minScore: null };
+		expect(filterResults(results, { ...base, show: "low" }).map((r) => r._id)).toEqual(["low", "hallucinating"]);
+		expect(filterResults(results, { ...base, show: "failed" }).map((r) => r._id)).toEqual(["failed"]);
+		expect(filterResults(results, { ...base, show: "all" })).toHaveLength(4);
+		expect(isLowScoreResult(result({ scores: { hallucinationRate: 0.1 } }))).toBe(false);
+	});
+
+	it("summarises each model's answers to an example", () => {
+		const chips = modelScoreChips([
+			result({ _id: "a1", modelId: "a", scores: { accuracy: 0.8, answer_relevancy: 0.6 } }),
+			result({ _id: "a2", modelId: "a", runIndex: 1, scores: { accuracy: 1, answer_relevancy: 1 } }),
+			result({ _id: "b1", modelId: "b", status: "failed", scores: {} }),
+		]);
+		expect(chips).toEqual([
+			{ modelId: "a", score: 0.85, low: true, failed: false },
+			{ modelId: "b", score: null, low: false, failed: true },
+		]);
+	});
+
+	it("sorts examples by their lowest answer, unscored last", () => {
+		const groups = [
+			{ sampleIndex: 0, executions: [result({ scores: { accuracy: 0.9 } })] },
+			{ sampleIndex: 1, executions: [result({ scores: {} })] },
+			{ sampleIndex: 2, executions: [result({ scores: { accuracy: 0.3 } }), result({ scores: { accuracy: 1 } })] },
+		];
+		expect(sortSampleGroups(groups, "lowest").map((g) => g.sampleIndex)).toEqual([2, 0, 1]);
+		expect(sortSampleGroups(groups, "dataset")).toBe(groups);
+	});
+
+	it("labels statuses in words", () => {
+		expect(statusLabel("completed")).toBe("Completed");
+		expect(statusLabel("timed_out")).toBe("Timed out");
+	});
+
 	it("filters optional tags, statuses, and aggregate score without requiring them", () => {
 		const results = [
 			result({ tags: ["checkout"], status: "passed" }),
