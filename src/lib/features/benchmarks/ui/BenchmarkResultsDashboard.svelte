@@ -4,7 +4,7 @@
 	import { tick } from "svelte";
 	import FindModelsJourneyBanner from "../../../../components/find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
-	import BenchmarkSteps from "./BenchmarkSteps.svelte";
+	import Tabs from "../../../../components/ui/Tabs.svelte";
 	import BenchmarkDecisionRecord from "./BenchmarkDecisionRecord.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
 	import RecommendationApprovalPanel from "./RecommendationApprovalPanel.svelte";
@@ -203,6 +203,8 @@
 		embedded?: boolean;
 		onback: () => void;
 		headerActions?: Snippet;
+		/** Reports the run's number among its benchmark's runs, once known. */
+		onrunnumber?: (runNumber: number | null) => void;
 	}
 
 	let {
@@ -214,6 +216,7 @@
 		embedded = false,
 		onback,
 		headerActions,
+		onrunnumber,
 	}: Props = $props();
 
 	let projectName = $state<string | undefined>(undefined);
@@ -236,7 +239,25 @@
 	let siblingRuns = $state<ProjectBenchmarkRun[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let activeTab = $state<"overview" | "errors" | "records">("overview");
+	type RunTab = "overview" | "low-scores" | "records";
+	const RUN_TABS: readonly RunTab[] = ["overview", "low-scores", "records"];
+	/** The open tab lives in the URL hash so it survives a reload and can be shared. */
+	function tabFromHash(): RunTab {
+		const hash = typeof window === "undefined" ? "" : window.location.hash.slice(1);
+		return RUN_TABS.includes(hash as RunTab) ? (hash as RunTab) : "overview";
+	}
+	let activeTab = $state<RunTab>(tabFromHash());
+	function selectTab(tab: RunTab) {
+		activeTab = tab;
+		const url = new URL(window.location.href);
+		url.hash = tab === "overview" ? "" : tab;
+		history.replaceState(history.state, "", url);
+	}
+	$effect(() => {
+		const sync = () => (activeTab = tabFromHash());
+		window.addEventListener("hashchange", sync);
+		return () => window.removeEventListener("hashchange", sync);
+	});
 	let expandedSample = $state<number | null>(null);
 	let inspectedResultId = $state<string | null>(null);
 	let comparisonBaselineId = $state<string | null>(null);
@@ -334,6 +355,28 @@
 			?? recommendations.find((item) => item.modelId === proposal.modelId);
 		return { proposal, modelName: rec?.modelName ?? proposal.modelId };
 	});
+	/** The Decision panel's heading, by where the decision stands. */
+	const decision = $derived.by(() => {
+		const proposal = visibleProposal?.proposal;
+		const approvedName = benchmark?.approvedModel
+			? recommendations.find((rec) => rec.modelId === benchmark?.approvedModel?.modelId)?.modelName ?? modelName(benchmark.approvedModel.modelId)
+			: null;
+		if (proposal?.status === "proposed") {
+			return { accent: false, title: "Waiting for approval", lead: "The pick below waits for someone with approval rights. Once approved it becomes the model you watch for changes." };
+		}
+		if (proposal?.status === "changes_requested") {
+			return { accent: true, title: "Changes requested", lead: "Read the reviewer's note, then update the reason or submit another pick." };
+		}
+		if (proposal?.status === "rejected") {
+			return { accent: true, title: "The pick was not approved", lead: "Submit another pick from this run, or run the benchmark again." };
+		}
+		if (approvedName) {
+			return { accent: false, title: `Approved: ${approvedName}`, lead: "This is the model you use for this scenario. Watch it below to hear when it changes." };
+		}
+		return linkedProjectId
+			? { accent: true, title: "Choose a model to approve", lead: "Each pick is the best model on one measure. Submit one for approval; once approved it becomes the model you watch." }
+			: { accent: true, title: "Choose a model", lead: "Each pick is the best model on one measure. Select one to record your decision." };
+	});
 	const missingProjections = $derived(recommendations.some((rec) =>
 		(rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost) == null));
 
@@ -398,6 +441,21 @@
 			counts.set(result.modelId, count);
 		}
 		return counts;
+	});
+
+	/** A sample run's models were never called; its note shows once above the table. */
+	const mockRun = $derived(Boolean(benchmark?.modelSnapshots?.length) && benchmark!.modelSnapshots!.every((item) => item.runner === "mock"));
+	/** The best model on each metric, shown in bold; none when models tie. */
+	const bestByMetric = $derived.by(() => {
+		const best = new Map<string, string>();
+		for (const metric of comparisonMetrics) {
+			const scored = comparisonRows.filter((row) => typeof row.scores[metric] === "number");
+			if (scored.length < 2) continue;
+			const values = scored.map((row) => effectiveScore(metric, row.scores[metric]!));
+			const top = Math.max(...values);
+			if (values.filter((value) => value === top).length === 1) best.set(metric, scored[values.indexOf(top)]!.modelId);
+		}
+		return best;
 	});
 
 	function comparisonMetricLabel(metric: string): string {
@@ -560,7 +618,7 @@
 	function scoreClass(value: number, metric: string): string {
 		const effective = effectiveScore(metric, value);
 		if (effective >= 0.8) return "text-emerald-600 dark:text-emerald-400";
-		if (effective >= 0.65) return "text-yellow-600 dark:text-yellow-400";
+		if (effective >= 0.65) return "text-amber-600 dark:text-amber-400";
 		return "text-red-600 dark:text-red-400";
 	}
 
@@ -711,7 +769,7 @@
 		casePage = Math.floor(Math.max(0, index) / casePageSize);
 		expandedSample = result.sampleIndex;
 		inspectedResultId = result._id;
-		activeTab = "records";
+		selectTab("records");
 		await tick();
 		document.getElementById(`benchmark-result-${result._id}`)?.focus();
 	}
@@ -904,6 +962,47 @@
 		return stop;
 	});
 
+	const RUN_STATUS: Record<Benchmark["status"], { label: string; badge: string }> = {
+		queued: { label: "Queued", badge: "badge--info" },
+		running: { label: "Running", badge: "badge--info" },
+		completed: { label: "Completed", badge: "badge--success" },
+		failed: { label: "Failed", badge: "badge--danger" },
+		cancelled: { label: "Cancelled", badge: "badge--neutral" },
+	};
+	/** Runs are numbered from the first; the runs API lists them newest first. */
+	const runNumber = $derived.by(() => {
+		const index = siblingRuns.findIndex((run) => run._id === benchmark?._id);
+		return index >= 0 ? siblingRuns.length - index : null;
+	});
+	$effect(() => onrunnumber?.(runNumber));
+	const latestRunHref = $derived.by(() => {
+		const latest = siblingRuns[0];
+		const project = projectId || benchmark?.projectId;
+		if (!latest || !benchmark?.definitionId || !project || latest._id === benchmark._id) return null;
+		return FIND_ROUTES.projectBenchmarkRunResults(project, benchmark.definitionId, latest._id);
+	});
+	const runFacts = $derived.by(() => {
+		if (!benchmark) return "";
+		const when = benchmark.completedAt ?? benchmark.startedAt ?? benchmark.createdAt;
+		const models = benchmark.modelIds.length;
+		return [
+			when ? formatProjectHomeDate(when) : null,
+			models ? `${models} ${models === 1 ? "model" : "models"}` : null,
+			uniqueInputCount ? `${uniqueInputCount} ${uniqueInputCount === 1 ? "example" : "examples"}` : null,
+			`Dataset v${benchmark.datasetVersion}`,
+			scenarioLabel(benchmark.scenarioId, "No scenario"),
+		].filter(Boolean).join(" · ");
+	});
+
+	let moreMenu = $state<HTMLDetailsElement>();
+	let collectionDialog = $state<HTMLDialogElement>();
+	function openCollectionDialog() {
+		if (moreMenu) moreMenu.open = false;
+		collectionNote = null;
+		collectionError = null;
+		collectionDialog?.showModal();
+	}
+
 	const runProgressPct = $derived(
 		benchmark?.progress
 			? progressPercent(benchmark.progress as { completed: number; total: number })
@@ -916,34 +1015,48 @@
 		<FindModelsJourneyBanner projectId={projectId || undefined} projectName={projectName} />
 	{/if}
 
-	<div class="mb-5 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 sm:flex sm:flex-wrap">
-		<button
-			class="btn btn--ghost btn--icon {embedded ? '-ml-1.5' : ''}"
-			onclick={onback}
-			aria-label={embedded ? "Back to benchmark" : "Back to benchmarks"}
-		>
-			<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-			</svg>
-		</button>
-		<div class="min-w-0 flex-1">
-			<h1 class="page-title wrap-anywhere">
-				{benchmark?.name ?? (embedded ? "Run results" : "Benchmark Results")}
-			</h1>
-			{#if benchmark}
-				<p class="text-sm text-slate-500 dark:text-slate-400 {embedded ? 'mt-0.5' : 'mt-1'}">
-					{scenarioLabel(benchmark.scenarioId, "No scenario")} · Dataset v{benchmark.datasetVersion}
-				</p>
+	<header class="mb-5 flex items-start justify-between gap-3">
+		<div class="flex min-w-0 flex-1 items-start gap-2">
+			{#if !embedded}
+				<button class="btn btn--ghost btn--icon" onclick={onback} aria-label="Back to benchmarks">
+					<svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+					</svg>
+				</button>
 			{/if}
+			<div class="min-w-0">
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<h1 class="page-title wrap-anywhere">
+						{runNumber ? `Run #${runNumber} · ` : ""}{benchmark?.name ?? (embedded ? "Run results" : "Benchmark Results")}
+					</h1>
+					{#if benchmark}
+						<span class="badge {RUN_STATUS[benchmark.status]?.badge ?? 'badge--neutral'}">{RUN_STATUS[benchmark.status]?.label ?? benchmark.status}</span>
+					{/if}
+				</div>
+				{#if benchmark}
+					<p class="mt-1 text-sm text-ink-subtle">{runFacts}</p>
+				{/if}
+				{#if latestRunHref}
+					<a href={latestRunHref} class="link mt-1 inline-block text-sm">See the latest run →</a>
+				{/if}
+			</div>
 		</div>
-		{#if benchmark && !loading && !error && headerActions}
-			<div class="col-start-2">{@render headerActions()}</div>
+		{#if benchmark && !loading && !error}
+			<details class="relative shrink-0" bind:this={moreMenu}>
+				<summary class="btn btn--secondary btn--icon list-none" aria-label="More actions">
+					<svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+					</svg>
+				</summary>
+				<div class="menu-panel absolute right-0 mt-1 w-60">
+					{#if headerActions}{@render headerActions()}{/if}
+					{#if collectionModelIds.length > 0}
+						<button type="button" class="menu-item" onclick={openCollectionDialog}>Add a model to a collection</button>
+					{/if}
+				</div>
+			</details>
 		{/if}
-	</div>
-
-	{#if benchmark && projectId && !loading}
-		<BenchmarkSteps {benchmark} />
-	{/if}
+	</header>
 	{#if error}
 		<div class="card p-6 text-center">
 			<p class="text-sm text-danger mb-3">{error}</p>
@@ -959,65 +1072,69 @@
 			</div>
 		</div>
 	{:else if benchmark && benchmark.status !== "completed"}
-		<div class="card p-12 text-center">
-			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2 capitalize">
-				Benchmark {benchmark.status}
-			</h2>
-			{#if benchmark.status === "failed"}
-				{@const failureMessage = benchmark.errorMessage?.trim() || BENCHMARK_INTERNAL_FAILURE_MESSAGE}
-				<p class="text-sm text-danger">{failureMessage}</p>
-				{#if isInsufficientCreditsFailure(failureMessage)}
-					<a href="/app/settings/billing" class="mt-3 inline-block text-sm font-medium text-primary hover:underline">
-						Add credits
-					</a>
-				{/if}
-				{#if canRerun}
-					<div class="mt-4">
-						<button aria-busy={rerunBusy}
-							type="button"
-							class="btn btn--primary text-sm"
-							disabled={rerunBusy}
-							onclick={rerunBenchmark}
-						>
+		{#if benchmark.status === "failed"}
+			{@const failureMessage = benchmark.errorMessage?.trim() || BENCHMARK_INTERNAL_FAILURE_MESSAGE}
+			<section class="panel" aria-labelledby="run-state-title">
+				<h2 id="run-state-title" class="section-title">This run failed</h2>
+				<p class="notice notice--danger mt-3" role="alert">{failureMessage}</p>
+				<div class="mt-4 flex flex-wrap items-center gap-2">
+					{#if canRerun}
+						<button aria-busy={rerunBusy} type="button" class="btn btn--primary" disabled={rerunBusy} onclick={rerunBenchmark}>
 							{rerunBusy ? "Starting…" : "Run again"}
 						</button>
-						{#if rerunError}
-							<p class="mt-2 text-sm text-danger">{rerunError}</p>
-						{/if}
+					{/if}
+					{#if isInsufficientCreditsFailure(failureMessage)}
+						<a href="/app/settings/billing" class="btn btn--secondary">Add credits</a>
+					{/if}
+				</div>
+				{#if rerunError}<p class="text-error mt-2" role="alert">{rerunError}</p>{/if}
+			</section>
+		{:else}
+			<section class="panel" aria-labelledby="run-state-title">
+				<h2 id="run-state-title" class="section-title">
+					{benchmark.status === "cancelled" ? "This run was cancelled" : benchmark.status === "queued" ? "Waiting to start" : "Running"}
+				</h2>
+				{#if benchmark.status !== "cancelled"}
+					<p class="mt-1 text-sm text-ink-muted">Results appear here when the run finishes. This page updates on its own.</p>
+				{/if}
+				{#if runProgressPct != null}
+					<div class="mt-4 max-w-sm">
+						<div class="meter" role="progressbar" aria-label="Run progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={runProgressPct}>
+							<span class="meter-fill" style="width: {runProgressPct}%"></span>
+						</div>
+						<p class="mt-2 text-xs text-ink-subtle">
+							{runProgressPct}% complete{#if benchmark.progress} · {benchmark.progress.completed} of {benchmark.progress.total} calls{/if}
+						</p>
 					</div>
 				{/if}
-			{:else}
-				<p class="text-sm text-slate-500 dark:text-slate-400">
-					Results will appear after the run completes. This page refreshes automatically.
-				</p>
-			{/if}
-			{#if runProgressPct != null}
-				<div class="mt-6 max-w-xs mx-auto">
-					<div class="h-2 rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden">
-						<div class="h-full bg-primary transition-all" style="width: {runProgressPct}%"></div>
-					</div>
-					<p class="text-xs text-slate-500 mt-2">{runProgressPct}% complete</p>
-				</div>
-			{/if}
-		</div>
+			</section>
+		{/if}
 	{:else if benchmark}
 		{#if exampleRun}
-			<p class="card mb-6 p-4 text-sm">Saved example results. Cost and latency are unavailable for this copy.</p>
+			<p class="notice notice--info mb-5">Saved example results. Cost and latency are not available for this copy.</p>
 		{/if}
-		<div class="mb-4 flex border-b border-slate-200 dark:border-gray-700">
-			{#each [{ id: "overview", label: "Overview" }, { id: "errors", label: "Errors" }, { id: "records", label: "Records" }] as tab (tab.id)}
-				<button
-					class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px {activeTab === tab.id ? 'border-primary text-primary' : 'border-transparent text-slate-500'}"
-					onclick={() => (activeTab = tab.id as typeof activeTab)}
-				>
-					{tab.label}
-				</button>
-			{/each}
-		</div>
-
+		<Tabs
+			class="mb-5"
+			label="Run results sections"
+			idPrefix="run"
+			tabs={[
+				{ id: "overview", label: "Overview" },
+				{ id: "low-scores", label: "Low scores", count: lowScoreFindings.length || null },
+				{ id: "records", label: "Records", count: uniqueInputCount || null },
+			]}
+			selected={activeTab}
+			onSelect={selectTab}
+		/>
+		<div role="tabpanel" id="run-panel-{activeTab}" aria-labelledby="run-tab-{activeTab}">
 		{#if activeTab === "overview"}
 			<div class="space-y-6">
-				{#if visibleProposal}
+				{#if recommendationsByModel.size > 0 || visibleProposal || benchmark.approvedModel}
+					<section class="panel {decision.accent ? 'panel--accent' : ''}" aria-labelledby="decision-title">
+						<p class="eyebrow {decision.accent ? 'eyebrow--accent' : ''}">Decision</p>
+						<h2 id="decision-title" class="section-title">{decision.title}</h2>
+						<p class="mt-1 text-sm text-ink-muted">{decision.lead}</p>
+						{#if visibleProposal}
+						<div class="mt-4">
 					<RecommendationApprovalPanel
 						{orgId}
 						{benchmarkId}
@@ -1032,84 +1149,124 @@
 							}
 						}}
 					/>
+						</div>
+						{/if}
+
+						{#if recommendationsByModel.size > 0}
+							{#if visibleProposal?.proposal.status === "proposed" || benchmark.approvedModel}
+								<details class="mt-4">
+									<summary class="link cursor-pointer text-sm">Other picks from this run ({recommendationsByModel.size})</summary>
+									<div class="mt-3">
+										{@render picks(benchmark)}
+									</div>
+								</details>
+							{:else}
+								<div class="mt-4">{@render picks(benchmark)}</div>
+							{/if}
+						{/if}
+						{#if benchmark.approvedModel}
+							{#if linkedProjectId && benchmark.datasetId && benchmark.datasetVersion && !benchmark.canonicalDataset}
+								<div class="mt-4 rounded-lg border border-line bg-surface p-4">
+									<p class="text-sm font-medium text-ink">Reuse this run's dataset for drift re-benchmarks</p>
+									<p class="mt-1 text-sm text-ink-muted">
+										This run used dataset version {benchmark.datasetVersion}. Link it so a drift re-benchmark can use it automatically.
+									</p>
+									<button aria-busy={canonicalLinkBusy} type="button" class="btn btn--secondary btn--sm mt-3" disabled={canonicalLinkBusy} onclick={linkRunDataset}>
+										{canonicalLinkBusy ? "Linking…" : "Link run dataset"}
+									</button>
+									{#if canonicalLinkError}
+										<p role="alert" class="text-error mt-2">{canonicalLinkError}</p>
+									{/if}
+								</div>
+							{/if}
+							<div class="mt-4">
+								<DriftWatchPanel
+									{orgId}
+									{benchmarkId}
+									{projectId}
+									compact
+									hasSavedModel={projectHasSavedModel}
+									driftWatch={projectDriftWatch}
+									savedModel={driftSavedModel}
+									onupdated={(watch) => {
+										projectDriftWatch = watch;
+										projectHasSavedModel = true;
+									}}
+								/>
+							</div>
+						{/if}
+						{#if benchmark.recommendation || benchmark.approvedModel}
+							<div class="mt-4">
+								<BenchmarkDecisionRecord
+									{orgId}
+									{benchmarkId}
+									showComments={!visibleProposal}
+									version={`${benchmark.recommendation?.status ?? ""}:${benchmark.recommendation?.reviewedAt ?? ""}:${benchmark.approvedModel?.acceptedAt ?? ""}`}
+								/>
+							</div>
+						{/if}
+					</section>
 				{/if}
 
-				{#if recommendationsByModel.size > 0}
-					<section class="space-y-3" aria-labelledby="benchmark-recommendations-heading">
-						<div>
-							<h2 id="benchmark-recommendations-heading" class="text-base font-semibold">Model recommendations</h2>
-							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-								{linkedProjectId ? "Select a model to submit it for approval. Once approved it becomes your monitoring baseline." : "Select a model to record your decision."}
-							</p>
-						</div>
+				{#snippet picks(run: Benchmark)}
 						<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
 							{#each recommendationsByModel as [modelId, tiers] (modelId)}
-								{@const savedTier = benchmark.approvedModel?.tier ?? benchmark.recommendations?.selectedTier}
+								{@const savedTier = run.approvedModel?.tier ?? run.recommendations?.selectedTier}
 								{@const rec = tiers.find((item) => modelId === selectedModelId && item.tier === savedTier)
 									?? tiers.find((item) => item.tier === "balanced") ?? tiers[0]}
 								{@const monthly = rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost}
-								<div class="card flex min-w-0 flex-col p-4">
+								<div class="flex min-w-0 flex-col rounded-lg border border-line bg-surface p-4">
 									<div class="flex flex-wrap gap-1.5">
 										{#each tiers as { tier } (tier)}
 											<span class="badge {tier === 'performance' ? 'badge--info' : tier === 'budget' ? 'badge--success' : 'badge--neutral'}">{tierLabels[tier]}</span>
 										{/each}
 										{#if linkedProjectId && pendingProposal?.modelId === modelId}
 											<span class="badge badge--warning">Awaiting approval</span>
-										{:else if modelId === selectedModelId && (!linkedProjectId || benchmark.approvedModel?.modelId === modelId)}
+										{:else if modelId === selectedModelId && (!linkedProjectId || run.approvedModel?.modelId === modelId)}
 											<span class="badge badge--info">{linkedProjectId ? "Monitoring baseline" : "Selected"}</span>
 										{/if}
 									</div>
-									<h3 class="mt-2 wrap-anywhere text-base font-semibold">{rec.modelName}</h3>
+									<h3 class="mt-2 wrap-anywhere text-base font-semibold text-ink">{rec.modelName}</h3>
 									<dl class="my-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm tabular-nums">
 										{#if !exampleRun && rec.observedTestRunCostUsd != null}
-											<dt class="text-slate-600 dark:text-slate-400">Run cost</dt><dd class="text-right">${rec.observedTestRunCostUsd.toFixed(6)}</dd>
+											<dt class="text-ink-muted">Run cost</dt><dd class="text-right">${rec.observedTestRunCostUsd.toFixed(6)}</dd>
 										{/if}
 										{#if !exampleRun && modelRollups[modelId]}
-											<dt class="text-slate-600 dark:text-slate-400">Mean latency</dt><dd class="text-right">{modelRollups[modelId].avgLatency} ms</dd>
+											<dt class="text-ink-muted">Mean latency</dt><dd class="text-right">{modelRollups[modelId].avgLatency} ms</dd>
 										{/if}
 										{#if monthly != null}
-											<dt class="text-slate-600 dark:text-slate-400">Projected monthly</dt><dd class="text-right">${monthly.toFixed(2)}</dd>
+											<dt class="text-ink-muted">Projected monthly</dt><dd class="text-right">${monthly.toFixed(2)}</dd>
 										{/if}
 										{#if rec.projectedCostPerRequestUsd != null}
-											<dt class="text-slate-600 dark:text-slate-400">Projected per request</dt><dd class="text-right">${rec.projectedCostPerRequestUsd.toFixed(6)}</dd>
+											<dt class="text-ink-muted">Projected per request</dt><dd class="text-right">${rec.projectedCostPerRequestUsd.toFixed(6)}</dd>
 										{/if}
 										{#if rec.projectedAnnualCostUsd != null}
-											<dt class="text-slate-600 dark:text-slate-400">Projected annual</dt><dd class="text-right">${rec.projectedAnnualCostUsd.toFixed(2)}</dd>
+											<dt class="text-ink-muted">Projected annual</dt><dd class="text-right">${rec.projectedAnnualCostUsd.toFixed(2)}</dd>
 										{/if}
 									</dl>
 									<button
 										type="button"
 										class="btn btn--secondary mt-auto self-start"
-										aria-label={`${modelId === selectedModelId ? "Update reason for" : "Select this model:"} ${rec.modelName}`}
+										aria-label={`${modelId === selectedModelId ? "Update reason for" : (linkedProjectId ? "Submit for approval:" : "Select this model:")} ${rec.modelName}`}
 										onclick={() => (selectingTier = rec.tier)}
 									>
-										{modelId === selectedModelId ? "Update reason" : "Select this model"}
+										{modelId === selectedModelId ? "Update reason" : linkedProjectId ? "Submit for approval" : "Select this model"}
 									</button>
 								</div>
 							{/each}
 						</div>
-						{#if missingProjections && !exampleRun}
-							{#if projectId && planningEnabled}
-								<a class="inline-block text-sm font-medium text-brand-700 underline dark:text-brand-300" href={`${FIND_ROUTES.projectSettings(projectId)}#workload-planning`}>
-									Set up workload to estimate production costs
-								</a>
-							{:else}
-								<p class="text-sm text-slate-600 dark:text-slate-400">Production cost estimates require workload planning.</p>
-							{/if}
-						{/if}
-					</section>
-				{/if}
+				{/snippet}
 
 				<div class="card overflow-hidden">
 					<div class="card-header">
 						<div class="flex flex-wrap items-center justify-between gap-3">
 							<div>
 								<div class="flex items-center gap-2">
-									<h2 class="text-base font-semibold text-slate-900 dark:text-white">Model Comparison</h2>
+									<h2 class="section-title">Results by model</h2>
 									<button
 										type="button"
-										class="inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
-										aria-label="Help for Model Comparison"
+										class="btn btn--ghost btn--icon size-7 min-h-0 p-0"
+										aria-label="How to read these results"
 										aria-expanded={comparisonHelpOpen}
 										aria-controls="model-comparison-help"
 										onclick={() => (comparisonHelpOpen = !comparisonHelpOpen)}
@@ -1120,7 +1277,7 @@
 									</button>
 								</div>
 								{#if uniqueInputCount > 0}
-									<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+									<p class="mt-1 text-sm text-ink-muted">
 										{uniqueInputCount} {uniqueInputCount === 1 ? "dataset example" : "dataset examples"}
 										{#if !routingRun && primaryMetric && scoredCounts.length > 0}
 											{@const minimum = Math.min(...scoredCounts)}
@@ -1135,7 +1292,7 @@
 									</p>
 								{/if}
 							</div>
-							<label class="w-full text-sm text-slate-600 sm:w-auto dark:text-slate-300">
+							<label class="w-full text-sm text-ink-muted sm:w-auto">
 								Compare against
 								<select
 									class="form-input mt-1 block w-full max-w-xs text-sm"
@@ -1152,9 +1309,9 @@
 						<div
 							id="model-comparison-help"
 							hidden={!comparisonHelpOpen}
-							class="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300"
+							class="panel panel--muted mt-3 space-y-2 text-sm text-ink-muted"
 						>
-							<h3 class="font-semibold text-slate-900 dark:text-white">How to read this comparison</h3>
+							<h3 class="font-semibold text-ink">How to read this comparison</h3>
 							<p>Each row summarizes one model’s results on the dataset used for this run.</p>
 							<ul class="list-disc space-y-2 pl-5">
 								{#if routingRun}
@@ -1165,7 +1322,7 @@
 									</li>
 								{:else}
 									<li>
-										<strong>Rank and scores.</strong> Rank orders models by the run’s quality scoring rules.
+										<strong>Order and scores.</strong> Models are listed by the run’s quality scoring rules, the leader first.
 										Each metric column shows that model’s average score.
 										{#if comparisonMetrics.includes("accuracy")}
 											Accuracy measures how closely answers match what’s expected.
@@ -1192,25 +1349,28 @@
 									{#if linkedProjectId}Selecting a model saves it as your monitoring baseline.{/if}
 								</p>
 							{/if}
-							<p>Open <strong>Records</strong> to inspect individual inputs, outputs, and scores. Open <strong>Errors</strong> to see low-scoring records.</p>
+							<p>The best score in each column is in bold. Open <strong>Records</strong> to inspect individual inputs, outputs and scores, and <strong>Low scores</strong> for the weakest answers.</p>
 						</div>
 						{#if routingRun}
-							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Routing counts include each ticket attempt. Failed calls are shown separately from invalid output.</p>
+							<p class="mt-1 text-xs text-ink-subtle">Routing counts include each ticket attempt. Failed calls are shown separately from invalid output.</p>
 						{/if}
 						{#if pendingModelIds.length > 0}
-							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+							<p class="mt-1 text-xs text-ink-subtle">
 								Scores are from models that completed a run on this dataset.
 							</p>
 						{/if}
 					</div>
-					<p class="px-4 pt-2 text-xs text-slate-600 sm:hidden dark:text-slate-400">Scroll the table to see more metrics.</p>
+					{#if mockRun}
+						<p class="px-4 pt-3 text-xs text-ink-subtle sm:px-5">Sample run: no provider was called, so scores, cost and latency are made up.</p>
+					{/if}
+					<p class="px-4 pt-2 text-xs text-ink-subtle sm:hidden">Scroll the table to see more metrics.</p>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the table.) -->
 					<div class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600" role="region" aria-label="Model comparison scores" tabindex="0">
 						<table class="benchmark-comparison">
 							<thead>
 								<tr>
 									<th scope="col" class="benchmark-comparison-model text-left">Model</th>
-									{#if !routingRun}<th scope="col" class="text-right">Rank</th>{/if}
+
 									{#each comparisonMetrics as metric (metric)}
 										<th scope="col" class="text-right">{comparisonMetricLabel(metric)}{#if !routingRun && metric === primaryMetric}<span class="block text-xs font-normal">95% CI</span>{/if}</th>
 									{/each}
@@ -1228,16 +1388,25 @@
 									{@const routing = routingCounts.get(result.modelId)}
 									<tr>
 										<th scope="row" class="benchmark-comparison-model text-left font-normal">
-											<p class="font-medium text-slate-900 dark:text-white">{modelName(result.modelId)}</p>
-											<p class="card-meta mt-0.5 wrap-anywhere">{modelDetail(result.modelId)}</p>
-											{#if result.modelId === baselineModelId}
-												<span class="badge badge--info mt-1">Comparison baseline</span>
+											<p class="font-medium text-ink">{modelName(result.modelId)}</p>
+											{#if !mockRun}
+												<p class="card-meta mt-0.5 wrap-anywhere">{modelDetail(result.modelId)}</p>
 											{/if}
+											<span class="mt-1 flex flex-wrap gap-1">
+												{#if !routingRun && result.rank === 1 && !result.selfJudged}<span class="badge badge--success">Leading</span>{/if}
+												{#if !routingRun && (result.selfJudged || result.rank === 0)}<span class="badge badge--neutral" title="Judged by itself, so left out of the ranking">Self-judged</span>{/if}
+												{#if benchmark.approvedModel?.modelId === result.modelId}
+													<span class="badge badge--success">Approved</span>
+												{:else if pendingProposal?.modelId === result.modelId}
+													<span class="badge badge--warning">Proposed</span>
+												{/if}
+												{#if result.modelId === baselineModelId}<span class="badge badge--info">Comparison baseline</span>{/if}
+											</span>
 										</th>
-										{#if !routingRun}<td class="text-right">{result.selfJudged || result.rank === 0 ? "Self-judged" : `#${result.rank}`}</td>{/if}
+
 										{#each comparisonMetrics as metric (metric)}
 											{@const delta = comparisonDelta(result.modelId, metric)}
-											<td class="text-right font-mono {scoreClass(result.scores[metric] ?? 0, metric)}">
+											<td class="text-right font-mono {!routingRun && bestByMetric.get(metric) === result.modelId ? 'font-semibold text-ink' : 'text-ink-muted'}">
 												{#if routingRun && metric === "routing_valid_output"}
 													{resultsComplete ? routing?.invalid ?? 0 : "—"}
 												{:else if routingRun && (metric === "routing_ticket_pass" || metric === "routing_queue_match")}
@@ -1269,6 +1438,14 @@
 					</div>
 				</div>
 
+				{#if missingProjections && !exampleRun && recommendations.length > 0}
+					{#if projectId && planningEnabled}
+						<a class="link text-sm" href={`${FIND_ROUTES.projectSettings(projectId)}#workload-planning`}>Estimate monthly cost: set up workload planning →</a>
+					{:else}
+						<p class="text-sm text-ink-muted">Monthly cost estimates need workload planning.</p>
+					{/if}
+				{/if}
+
 				<FieldAccuracyGrid
 					models={sortedModelResults.map((row) => ({ modelId: row.modelId, name: modelName(row.modelId), scores: row.scores ?? {} }))}
 				/>
@@ -1276,26 +1453,26 @@
 				{#if pendingModelIds.length > 0}
 					<div class="card overflow-hidden">
 						<div class="card-header">
-							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">
+							<h2 class="section-title">
 								Not evaluated
 							</h2>
-							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+							<p class="mt-1 text-sm text-ink-muted">
 								These models were added to the benchmark and have not been run against the
 								dataset. A completed run is required before they receive scores or can be
 								selected for this benchmark.
 							</p>
 						</div>
-						<ul class="divide-y divide-slate-100 dark:divide-gray-800">
+						<ul class="divide-y divide-line">
 							{#each pendingModelIds as modelId (modelId)}
 								<li class="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
 									<div class="min-w-0">
-										<p class="font-medium text-slate-900 dark:text-white">
+										<p class="font-medium text-ink">
 											{modelName(modelId)}
 										</p>
-										<p class="text-xs text-slate-500 dark:text-slate-400">
+										<p class="text-xs text-ink-subtle">
 											{modelDetail(modelId)}
 										</p>
-										<p class="text-xs text-slate-500 dark:text-slate-400">
+										<p class="text-xs text-ink-subtle">
 											{providerName(modelId)}
 										</p>
 									</div>
@@ -1304,7 +1481,7 @@
 							{/each}
 						</ul>
 						{#if projectId && benchmark.definitionId}
-							<div class="border-t border-slate-200 px-6 py-4 dark:border-gray-700">
+							<div class="border-t border-line px-6 py-4">
 								<a
 									class="btn btn--secondary text-sm inline-flex"
 									href={FIND_ROUTES.projectBenchmarkDetail(
@@ -1319,143 +1496,22 @@
 					</div>
 				{/if}
 
-				{#if collectionModelIds.length > 0}
-					{@const chosenModelId = collectionModelIds.includes(collectionModelId)
-						? collectionModelId
-						: collectionModelIds[0]}
-					<form
-						class="card flex flex-wrap items-center gap-2 p-4"
-						onsubmit={(event) => {
-							event.preventDefault();
-							void addModelToCollection();
-						}}
-					>
-						<p class="text-sm text-slate-600 dark:text-slate-300">
-							Add to a collection
-						</p>
-						<label class="sr-only" for="collection-model">Model</label>
-						<select
-							id="collection-model"
-							class="max-w-64 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
-							value={chosenModelId}
-							onchange={(event) => {
-								collectionModelId = event.currentTarget.value;
-								collectionNote = null;
-								collectionError = null;
-							}}
-						>
-							{#each collectionModelIds as modelId (modelId)}
-								<option value={modelId}>{modelName(modelId)}</option>
-							{/each}
-						</select>
-						{#if activeTeamId}
-							<label class="sr-only" for="eval-collection">Collection</label>
-							<select
-								id="eval-collection"
-								bind:value={collectionId}
-								class="max-w-56 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
-								onchange={() => {
-									collectionNote = null;
-									collectionError = null;
-								}}
-							>
-								<option value="">Choose a collection</option>
-								{#each collections as collection (collection._id)}
-									<option value={collection._id}>{collection.name}</option>
-								{/each}
-							</select>
-							<label class="sr-only" for="eval-new-collection-name">New collection</label>
-							<input
-								id="eval-new-collection-name"
-								bind:value={newCollectionName}
-								placeholder="New collection"
-								class="w-40 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
-								oninput={() => {
-									collectionNote = null;
-									collectionError = null;
-								}}
-							/>
-							<button aria-busy={collectionBusy}
-								type="submit"
-								class="btn text-sm"
-								disabled={collectionBusy || (!collectionId && !newCollectionName.trim())}
-							>
-								{collectionBusy ? "Adding…" : "Add"}
-							</button>
-						{:else}
-							<p class="text-sm text-slate-500 dark:text-slate-400">
-								Select a team in the header to add models to a collection.
-							</p>
-						{/if}
-						{#if collectionNote}
-							<p class="text-xs text-slate-500 dark:text-slate-400">{collectionNote}</p>
-						{/if}
-						{#if collectionError}
-							<p class="text-sm text-danger">{collectionError}</p>
-						{/if}
-					</form>
-				{/if}
 
-				{#if linkedProjectId && benchmark.approvedModel && benchmark.datasetId && benchmark.datasetVersion && !benchmark.canonicalDataset}
-					<div class="card p-4">
-						<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
-							Reuse this run’s dataset for drift re-benchmark
-						</p>
-						<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
-							This run used dataset version {benchmark.datasetVersion}. Link that version as the
-							canonical dataset so drift re-benchmark can use it automatically.
-						</p>
-						<button aria-busy={canonicalLinkBusy}
-							type="button"
-							class="btn btn--secondary text-sm"
-							disabled={canonicalLinkBusy}
-							onclick={linkRunDataset}
-						>
-							{canonicalLinkBusy ? "Linking…" : "Link run dataset"}
-						</button>
-						{#if canonicalLinkError}
-							<p role="alert" class="mt-2 text-sm text-red-600 dark:text-red-400">{canonicalLinkError}</p>
-						{/if}
-					</div>
-				{/if}
-				<DriftWatchPanel
-					{orgId}
-					{benchmarkId}
-					{projectId}
-					hasSavedModel={projectHasSavedModel}
-					driftWatch={projectDriftWatch}
-					emptyMessage={pendingProposal
-						? "You can watch this model for changes once it is approved."
-						: "Pick a model above and get it approved. Then you can watch it for changes."}
-					savedModel={driftSavedModel}
-					onupdated={(watch) => {
-						projectDriftWatch = watch;
-						projectHasSavedModel = true;
-					}}
-				/>
-				{#if benchmark.recommendation || benchmark.approvedModel}
-					<BenchmarkDecisionRecord
-						{orgId}
-						{benchmarkId}
-						showComments={!visibleProposal}
-						version={`${benchmark.recommendation?.status ?? ""}:${benchmark.recommendation?.reviewedAt ?? ""}:${benchmark.approvedModel?.acceptedAt ?? ""}`}
-					/>
-				{/if}
 			</div>
-		{:else if activeTab === "errors"}
+		{:else if activeTab === "low-scores"}
 			<section class="card" aria-labelledby="benchmark-errors-heading">
 				<div class="card-header">
-					<h2 id="benchmark-errors-heading" class="text-base font-semibold">Low-scoring results</h2>
+					<h2 id="benchmark-errors-heading" class="section-title">Low scores</h2>
 					{#if lowScoreFindings.length > 0}
-						<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Open a record to review the output and evaluator evidence.</p>
+						<p class="mt-1 text-sm text-ink-muted">Open a record to review the output and evaluator evidence.</p>
 					{/if}
 				</div>
 				<div class="card-body space-y-2">
 					{#each lowScoreFindings as finding (`${finding.result._id}-${finding.metric}`)}
-						<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 dark:border-gray-700">
+						<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
 							<div class="min-w-0">
 								<p class="text-sm font-medium wrap-anywhere">{inputPreview(finding.result.input)}</p>
-								<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+								<p class="mt-1 text-sm text-ink-muted">
 									{modelName(finding.result.modelId)} · {comparisonMetricLabel(finding.metric)}
 									<span class="font-medium text-red-700 dark:text-red-400">{formatScore(finding.value)}</span>
 								</p>
@@ -1465,7 +1521,7 @@
 							</button>
 						</div>
 					{:else}
-						<p class="text-sm text-slate-600 dark:text-slate-400">No low-scoring records in the loaded results.</p>
+						<p class="text-sm text-ink-muted">No low-scoring records in the loaded results.</p>
 					{/each}
 				</div>
 			</section>
@@ -1473,7 +1529,7 @@
 			<div class="space-y-3">
 				<div class="card p-4">
 					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-						<label class="text-xs text-slate-600 dark:text-slate-300">Model
+						<label class="text-xs text-ink-muted">Model
 							<select class="form-input mt-1 w-full text-sm" value={caseFilters.modelId} onchange={(event) => updateCaseFilters({ modelId: event.currentTarget.value })}>
 								<option value="all">All models</option>
 								{#each sortedModelResults as model (model.modelId)}
@@ -1481,23 +1537,23 @@
 								{/each}
 							</select>
 						</label>
-						<label class="text-xs text-slate-600 dark:text-slate-300">Tag
+						<label class="text-xs text-ink-muted">Tag
 							<select class="form-input mt-1 w-full text-sm" value={caseFilters.tag} onchange={(event) => updateCaseFilters({ tag: event.currentTarget.value })}>
 								<option value="all">All tags</option>
 								{#each availableTags as tag (tag)}<option value={tag}>{tag}</option>{/each}
 							</select>
 						</label>
-						<label class="text-xs text-slate-600 dark:text-slate-300">Status
+						<label class="text-xs text-ink-muted">Status
 							<select class="form-input mt-1 w-full text-sm" value={caseFilters.status} onchange={(event) => updateCaseFilters({ status: event.currentTarget.value })}>
 								<option value="all">All statuses</option>
 								{#each resultStatuses as status (status)}<option value={status}>{status}</option>{/each}
 							</select>
 						</label>
-						<label class="text-xs text-slate-600 dark:text-slate-300">Minimum average score
+						<label class="text-xs text-ink-muted">Minimum average score
 							<input class="form-input mt-1 w-full text-sm" type="number" min="0" max="1" step="0.05" value={caseFilters.minScore ?? ""} oninput={(event) => updateCaseFilters({ minScore: event.currentTarget.value === "" ? null : Number(event.currentTarget.value) })} />
 						</label>
 					</div>
-					<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">
+					<p class="mt-3 text-sm text-ink-muted">
 						{recordGroups.length} matching {recordGroups.length === 1 ? "example" : "examples"} ·
 						{filteredCases.length} model {filteredCases.length === 1 ? "execution" : "executions"}
 					</p>
@@ -1557,7 +1613,7 @@
 													{#if kind === "rag" || kind === "agent"}
 														<details>
 															<summary class="text-sm font-medium">{kind === "rag" ? "Retrieved context and citations" : "Agent trajectory"}</summary>
-															<pre class="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-2 text-xs dark:bg-gray-800/50">{JSON.stringify(kind === "rag" ? { contexts: item.metadata.contexts, citations: item.metadata.citations } : item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
+															<pre class="mt-2 max-h-72 overflow-auto rounded bg-surface-muted p-2 text-xs">{JSON.stringify(kind === "rag" ? { contexts: item.metadata.contexts, citations: item.metadata.citations } : item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
 														</details>
 													{/if}
 													{#if checklist?.scored}
@@ -1570,19 +1626,19 @@
 																		<span>
 																			<span class="sr-only">{verdict.met ? "Met:" : "Not met:"}</span>
 																			{verdict.criterion}
-																			{#if verdict.reason}<span class="block text-xs text-slate-500 dark:text-slate-400">{verdict.reason}</span>{/if}
+																			{#if verdict.reason}<span class="block text-xs text-ink-subtle">{verdict.reason}</span>{/if}
 																		</span>
 																	</li>
 																{/each}
 															</ul>
 														</section>
 													{:else if checklist}
-														<p class="text-sm text-slate-500 dark:text-slate-400">Criteria not checked: {checklist.reason}.</p>
+														<p class="text-sm text-ink-subtle">Criteria not checked: {checklist.reason}.</p>
 													{/if}
 													{#if evidence}
 														<details>
 															<summary class="text-sm font-medium">Evaluator evidence</summary>
-															<pre class="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-2 text-xs dark:bg-gray-800/50">{JSON.stringify(evidence, null, 2)}</pre>
+															<pre class="mt-2 max-h-72 overflow-auto rounded bg-surface-muted p-2 text-xs">{JSON.stringify(evidence, null, 2)}</pre>
 														</details>
 													{/if}
 												</div>
@@ -1594,12 +1650,92 @@
 						{/each}
 					</ul>
 				{/if}
-				{#if filteredCases.length === 0}<div class="card p-8 text-center text-sm text-slate-500">No executions match these filters.</div>{/if}
+				{#if filteredCases.length === 0}<div class="card p-8 text-center text-sm text-ink-subtle">No executions match these filters.</div>{/if}
 				{#if totalCasePages > 1}
 					<div class="flex items-center justify-between text-sm"><button class="btn btn--secondary" disabled={casePage === 0} onclick={() => (casePage -= 1)}>Previous</button><span>Page {Math.min(casePage + 1, totalCasePages)} of {totalCasePages}</span><button class="btn btn--secondary" disabled={casePage >= totalCasePages - 1} onclick={() => (casePage += 1)}>Next</button></div>
 				{/if}
 			</div>
 		{/if}
+		</div>
+	{/if}
+	{#if collectionModelIds.length > 0}
+		{@const chosenModelId = collectionModelIds.includes(collectionModelId) ? collectionModelId : collectionModelIds[0]}
+		<dialog
+			bind:this={collectionDialog}
+			aria-labelledby="collection-dialog-title"
+			class="m-auto w-[min(28rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-5 text-ink shadow-xl backdrop:bg-black/50"
+		>
+			<h2 id="collection-dialog-title" class="section-title">Add a model to a collection</h2>
+			<p class="mt-1 text-sm text-ink-muted">Collections keep models you want to reuse in later comparisons and benchmarks.</p>
+			{#if activeTeamId}
+				<form
+					class="mt-4 grid gap-3"
+					onsubmit={(event) => {
+						event.preventDefault();
+						void addModelToCollection();
+					}}
+				>
+					<label class="form-label" for="collection-model">Model</label>
+					<select
+						id="collection-model"
+						class="form-input"
+						value={chosenModelId}
+						onchange={(event) => {
+							collectionModelId = event.currentTarget.value;
+							collectionNote = null;
+							collectionError = null;
+						}}
+					>
+						{#each collectionModelIds as modelId (modelId)}
+							<option value={modelId}>{modelName(modelId)}</option>
+						{/each}
+					</select>
+					<label class="form-label" for="eval-collection">Collection</label>
+					<select
+						id="eval-collection"
+						bind:value={collectionId}
+						class="form-input"
+						onchange={() => {
+							collectionNote = null;
+							collectionError = null;
+						}}
+					>
+						<option value="">Choose a collection</option>
+						{#each collections as collection (collection._id)}
+							<option value={collection._id}>{collection.name}</option>
+						{/each}
+					</select>
+					<label class="form-label" for="eval-new-collection-name">Or a new collection</label>
+					<input
+						id="eval-new-collection-name"
+						bind:value={newCollectionName}
+						placeholder="New collection name"
+						class="form-input"
+						oninput={() => {
+							collectionNote = null;
+							collectionError = null;
+						}}
+					/>
+					{#if collectionNote}
+						<p class="notice notice--success" role="status">{collectionNote}</p>
+					{/if}
+					{#if collectionError}
+						<p class="notice notice--danger" role="alert">{collectionError}</p>
+					{/if}
+					<div class="mt-2 flex justify-end gap-2">
+						<button type="button" class="btn btn--secondary" onclick={() => collectionDialog?.close()}>Close</button>
+						<button aria-busy={collectionBusy} type="submit" class="btn btn--primary" disabled={collectionBusy || (!collectionId && !newCollectionName.trim())}>
+							{collectionBusy ? "Adding…" : "Add"}
+						</button>
+					</div>
+				</form>
+			{:else}
+				<p class="mt-3 text-sm text-ink-muted">Select a team in the header to add models to a collection.</p>
+				<div class="mt-4 flex justify-end">
+					<button type="button" class="btn btn--secondary" onclick={() => collectionDialog?.close()}>Close</button>
+				</div>
+			{/if}
+		</dialog>
 	{/if}
 </div>
 

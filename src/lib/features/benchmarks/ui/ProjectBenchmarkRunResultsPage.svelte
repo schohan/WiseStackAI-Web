@@ -30,6 +30,7 @@
 
 	let projectName = $state<string | undefined>(undefined);
 	let definitionName = $state<string>("Benchmark");
+	let runNumber = $state<number | null>(null);
 
 	const breadcrumbTrail = $derived([
 		{ label: "Benchmarks", href: benchmarksHref(projectId) },
@@ -37,7 +38,7 @@
 			label: definitionName,
 			href: FIND_ROUTES.projectBenchmarkDetail(projectId, definitionId),
 		},
-		{ label: "Run results" },
+		{ label: runNumber ? `Run #${runNumber}` : "Run results" },
 	]);
 
 	function goBack() {
@@ -86,11 +87,12 @@
 		{activeTeamId}
 		{planningEnabled}
 		embedded
+		onrunnumber={(n) => (runNumber = n)}
 		onback={goBack}
 	>
 		{#snippet headerActions()}
 			{#if canRun}
-				<CopyBenchmarkButton {orgId} {projectId} benchmarkId={definitionId} {runId} />
+				<CopyBenchmarkButton {orgId} {projectId} benchmarkId={definitionId} {runId} menuItem />
 			{/if}
 		{/snippet}
 	</BenchmarkResultsDashboard>

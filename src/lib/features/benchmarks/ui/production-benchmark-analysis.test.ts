@@ -53,8 +53,12 @@ describe("production benchmark analysis", () => {
 	it("shows text-only inputs directly and preserves other input fields", () => {
 		expect(inputPreview('{"text":"Route this ticket"}')).toBe("Route this ticket");
 		expect(inputPreview("Plain text")).toBe("Plain text");
-		const structured = '{"text":"Route this ticket","queue":"billing"}';
-		expect(inputPreview(structured)).toBe(structured);
+		expect(inputPreview('{"prompt":"Can I expense a chair?"}')).toBe("Can I expense a chair?");
+		expect(inputPreview('{"question":"Who approves travel?","context":"Policy v2"}')).toBe("question: Who approves travel?\ncontext: Policy v2");
+		expect(inputPreview('{"items":[1,2]}')).toBe('items: [1,2]');
+		expect(inputPreview("[1,2]")).toBe("[1,2]");
+		// Every field is kept, one readable line each.
+		expect(inputPreview('{"text":"Route this ticket","queue":"billing"}')).toBe("text: Route this ticket\nqueue: billing");
 	});
 
 	it("calculates confidence and direction-aware baseline deltas", () => {

@@ -1,3 +1,39 @@
+# Run results page: the decision first, then the evidence (2026-12-18, built)
+
+Scope: one run's results (`/benchmark/<id>/runs/<runId>`: `ProjectBenchmarkRunResultsPage.svelte` around `BenchmarkResultsDashboard.svelte`, 1,613 lines, with `BenchmarkSteps`, `RecommendationApprovalPanel`, the comparison table, case filters and record detail).
+
+**Review findings:**
+- **Which run?** The header says the benchmark's name and "Model Drift Detection · Dataset v1"; the run number, date and status appear nowhere (the crumb says "Run results"). A back arrow repeats the breadcrumb; "Copy to new benchmark" sits alone top right as a text button.
+- **The stepper.** Dataset → Models → Run → Review → Approve takes a row on desktop and three on a phone, to say what the "Awaiting approval" card right under it says again. Now that the benchmark page shows where it stands, it adds nothing here.
+- **The decision is split.** The proposal card (with Discussion) is at the top; "Model recommendations" (one card, "Update reason") below it says "Select a model to submit it for approval" though one is already submitted; the **Decision record** is a disclosure at the very bottom; the watch card repeats the benchmark page's ("You can watch this model once it is approved").
+- **The evidence is hard to read.** The comparison table doesn't mark the leader or the proposed model; "Mock runner · … was not called" under every model; Rank repeats the row order; scores are red, amber and green with no legend (50.0% red for both models). On a phone it scrolls sideways with the model column wrapping to four lines.
+- **Tabs.** "Errors" lists low-scoring results, not errors. Records and low scores show raw JSON (`{"prompt":"…"}`): `inputPreview` only unwraps `{"text": …}`. The tab isn't in the URL, and they are plain buttons, not the shared `Tabs`.
+- **Loose pieces.** "Add to a collection" is a bare form strip between the table and the watch card. "Set up workload to estimate production costs" floats under the recommendation.
+- **Styles.** 53 hand-written `slate`/`gray` uses in the dashboard, 12 in the approval panel; skeletons and not-completed states hand-built.
+
+**Plan:**
+- [x] **Header:** "Run #1 · text gen model", status badge (Completed, Running, Failed), "Dec 17, 2026 · 2 models · 12 examples · Chat Assistant — Sample v1". Breadcrumb ends "Run #1"; drop the back arrow; actions: ⋯ (Copy to new benchmark, Add to a collection) and, for a later run, a "Latest run" link.
+- [x] **Drop the stepper** on this page (it stays where setup happens, the wizard).
+- [x] **One Decision panel first** (`.panel--accent` when the reader acts): no proposal → the recommended picks (performance, balanced, budget) as choices with **Submit for approval**; proposed → the model, reason, who and when, Approve/Request changes for approvers or Withdraw/Update reason for the proposer, with the discussion; approved → the model and the watch switch (the watch card folded in). The decision record (timeline) becomes a "History" disclosure inside it.
+- [x] **Results table:** leader and proposed model marked with badges; Rank column folded into the row order; the mock note once above the table ("Sample run: no provider was called"); score colours explained by a one-line legend, or dropped for plain numbers with the best per column in bold. On phones the model column sticks and names stop wrapping to four lines.
+- [x] **Tabs** on the shared `Tabs` with the tab in the URL (`#overview`, `#low-scores`, `#records`); "Errors" renamed **Low scores** with a count. `inputPreview` shows a single text field of any name (`prompt`, `input`, `question`), else `key: value` lines; tests.
+- [x] **Loose pieces:** "Add to a collection" moves into the ⋯ menu as a dialog; the workload link moves under the table as "Estimate monthly cost" (only when planning is on).
+- [x] **Running and failed runs:** shared `.panel`, `.meter` and `.notice--danger` instead of the hand-built card.
+- [x] **Styles:** shared classes and role colours across the dashboard and approval panel.
+- [x] Runbook 08 updated.
+- [x] Checks: vitest, svelte-check (≤56), astro check; browser at 1440px and 375px, light and dark, for this awaiting-approval run (as proposer), a run with no proposal, and the Low scores and Records tabs. Approving as a second user isn't possible here; the approver view is checked by reading its state.
+
+**Review (built):**
+- Header: "Run #1 · text gen model", status badge, "Dec 17, 2026 · 2 models · 12 examples · Dataset v1 · Model Drift Detection"; breadcrumb "Run #1" (the dashboard reports the number through `onrunnumber`); an older run links to the latest. The back arrow shows only outside the project layout. ⋯ holds Copy to new benchmark (`CopyBenchmarkButton menuItem`) and Add a model to a collection, now a native `<dialog>` with labelled fields. The stepper is gone; this page was its last user (the wizard has its own steps), so `BenchmarkSteps.svelte` and `benchmark-steps.ts` with its test are deleted.
+- Decision panel: eyebrow "Decision" and a title per state (Choose a model to approve / Waiting for approval / Changes requested / The pick was not approved / Approved: model). The proposal card, the picks (collapsed as "Other picks from this run" while a proposal waits or after approval), the watch switch and dataset link (approved only) and the decision record now sit in it. The picks' button says **Submit for approval** in a project.
+- Table: "Results by model"; Rank column dropped, **Leading** / **Proposed** / **Approved** / **Self-judged** badges; red/amber/green scores replaced by the best per column in bold (none on a tie); one sample-run note instead of "Mock runner" under each model; "Estimate monthly cost" link under the table when projections are missing.
+- Tabs: shared `Tabs` (Overview, Low scores 8, Records 12), one `tabpanel`; `#low-scores` and `#records` in the URL, read on load and on `hashchange`.
+- Running and failed: `.panel` with `.meter` progress (with calls done of total) or `.notice--danger` and Run again / Add credits.
+- Styles: no `slate`/`gray` left in the dashboard or the approval panel; role colours, `.section-title`, `.panel--muted` help, `.notice--info` for saved examples.
+- Kept as is: the decision record keeps its "Decision record" name (it is used on other pages); the Records tab's score colours stay (they mark each record's verdict).
+- Checked: vitest, svelte-check (errors per file same as main), astro check; browser at 1440px and 375px, light and dark, as the proposer on the awaiting-approval run: menu, dialog, tabs and hash, no horizontal overflow, the ⋯ menu stays on screen. The approver's buttons come from the unchanged approval panel and weren't tried with a second user.
+
+
 # Benchmark page: where it stands, then setup and runs (2026-12-18, built)
 
 Scope: one benchmark's page (`/app/projects/<id>/benchmark/<benchmarkId>`, `ProjectBenchmarkDetailPage.svelte`). The project's Benchmarks list was reworked with the other tabs (1d249b37) and holds up. The run results page (`BenchmarkResultsDashboard.svelte`, 1,613 lines) is its own review next.

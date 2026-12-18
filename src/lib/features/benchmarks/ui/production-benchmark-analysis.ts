@@ -89,14 +89,25 @@ export function groupResultsBySample<T extends ProductionBenchmarkResult>(result
 		.map(([sampleIndex, executions]) => ({ sampleIndex, executions }));
 }
 
+/**
+ * A dataset input as people read it. JSON with one text field (`text`, `prompt`, `input`, a
+ * question…) shows that text; other JSON objects show one `key: value` line per field; anything
+ * else is shown as it is.
+ */
 export function inputPreview(input: string): string {
+	let parsed: unknown;
 	try {
-		const parsed = JSON.parse(input);
-		if (parsed && typeof parsed.text === "string" && Object.keys(parsed).length === 1) return parsed.text;
+		parsed = JSON.parse(input);
 	} catch {
-		// Plain text is already readable.
+		return input; // Plain text is already readable.
 	}
-	return input;
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return input;
+	const entries = Object.entries(parsed as Record<string, unknown>);
+	if (entries.length === 1 && typeof entries[0]![1] === "string") return entries[0]![1] as string;
+	if (entries.length === 0) return input;
+	return entries
+		.map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`)
+		.join("\n");
 }
 
 export function scoreStats(results: ProductionBenchmarkResult[], metric: string): ScoreStats | null {

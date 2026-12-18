@@ -122,7 +122,7 @@
 	<div class="flex flex-wrap items-center gap-2">
 		<span class="badge {badgeClass}">{badge}</span>
 		<h2 {id} class="text-base font-semibold wrap-anywhere">
-			{modelName} <span class="font-normal text-slate-600 dark:text-slate-400">· {tierLabel}</span>
+			{modelName} <span class="font-normal text-ink-muted">· {tierLabel}</span>
 		</h2>
 	</div>
 {/snippet}
@@ -131,7 +131,7 @@
 	{#if proposal.withoutBenchmark}
 		<div class="notice notice--warning mt-3 p-3 text-sm">
 			<p class="font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
-			<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-slate-800 dark:text-slate-100">{proposal.withoutBenchmark.reason}</p>
+			<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-ink">{proposal.withoutBenchmark.reason}</p>
 			{#if quickCompareHref}
 				<a class="link mt-2 inline-block" href={quickCompareHref}>See the comparison it was picked from</a>
 			{/if}
@@ -152,32 +152,32 @@
 {#if proposal.status === "proposed"}
 	<section class="card border-amber-300 p-4 dark:border-amber-700" aria-labelledby="{panelId}-approval-heading">
 		{@render heading("Awaiting approval", "badge--warning", `${panelId}-approval-heading`)}
-		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+		<p class="mt-1 text-sm text-ink-muted">
 			Proposed {formatProjectHomeDate(proposal.proposedAt)}. It becomes the monitoring baseline once approved.
 		</p>
 		{@render evidence()}
 		{#if replaces.length > 0}
-			<div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-900" role="note">
+			<div class="mt-3 rounded-lg border border-line bg-surface-muted p-3 text-sm" role="note">
 				<p class="font-medium">Approving this replaces the current approval for this scenario:</p>
 				<ul class="mt-1 space-y-0.5">
 					{#each replaces as previous (previous.benchmarkId)}
 						<li class="wrap-anywhere">
 							{previous.modelName}
-							<span class="text-slate-600 dark:text-slate-400">
+							<span class="text-ink-muted">
 								· {previous.name}{previous.approvedAt ? ` · approved ${formatProjectHomeDate(previous.approvedAt)}` : ""}
 							</span>
 						</li>
 					{/each}
 				</ul>
 				{#if replaces.some((previous) => previous.watched)}
-					<p class="mt-1 text-slate-600 dark:text-slate-400">Its drift watch moves to this model.</p>
+					<p class="mt-1 text-ink-muted">Its drift watch moves to this model.</p>
 				{/if}
 			</div>
 		{/if}
 
 		{#if access.canReview}
 			<label class="mt-3 block text-sm font-medium">
-				Review note <span class="font-normal text-slate-500">(required to reject or request changes)</span>
+				Review note <span class="font-normal text-ink-subtle">(required to reject or request changes)</span>
 				<textarea class="form-input mt-1 w-full" rows="2" bind:value={note} disabled={busy !== null}></textarea>
 			</label>
 			<div class="mt-3 flex flex-wrap gap-2">
@@ -194,13 +194,13 @@
 			</div>
 		{:else if access.isProposer}
 			<div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-				<p class="text-sm text-slate-600 dark:text-slate-400">
+				<p class="text-sm text-ink-muted">
 					You submitted this decision. Someone else with approval rights needs to approve it.
 				</p>
 				{@render withdrawButton()}
 			</div>
 		{:else}
-			<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">An approver needs to review this decision.</p>
+			<p class="mt-3 text-sm text-ink-muted">An approver needs to review this decision.</p>
 		{/if}
 		{#if error}
 			<p role="alert" class="mt-2 text-sm text-danger">{error}</p>
@@ -211,7 +211,7 @@
 	<section class="card border-amber-300 p-4 dark:border-amber-700" aria-labelledby="{panelId}-changes-heading">
 		{@render heading("Changes requested", "badge--warning", `${panelId}-changes-heading`)}
 		{#if proposal.reviewNote}
-			<div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-900">
+			<div class="mt-3 rounded-lg border border-line bg-surface-muted p-3 text-sm">
 				<p class="font-medium">What the approver asked for</p>
 				<p class="mt-1 whitespace-pre-wrap wrap-anywhere">{proposal.reviewNote}</p>
 			</div>
@@ -229,7 +229,7 @@
 			</div>
 		{:else}
 			{@render evidence()}
-			<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">Waiting for the proposer to update and resubmit it.</p>
+			<p class="mt-3 text-sm text-ink-muted">Waiting for the proposer to update and resubmit it.</p>
 		{/if}
 		{#if error}
 			<p role="alert" class="mt-2 text-sm text-danger">{error}</p>
@@ -242,6 +242,6 @@
 		{#if proposal.status === "rejected" && proposal.reviewNote}
 			<p class="mt-2 text-sm wrap-anywhere"><span class="font-medium">Reviewer note:</span> {proposal.reviewNote}</p>
 		{/if}
-		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Select a model below to submit a new decision.</p>
+		<p class="mt-1 text-sm text-ink-muted">Select a model below to submit a new decision.</p>
 	</section>
 {/if}
