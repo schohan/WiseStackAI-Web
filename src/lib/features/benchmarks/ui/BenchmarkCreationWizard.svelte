@@ -1300,7 +1300,7 @@
 					disabled={!scenarioId || wizardBusy}
 					onclick={continueFromScenario}
 				>
-					Continue to models
+					<span>Continue <span class="max-sm:sr-only">to models</span></span>
 				</button>
 			{:else if currentStep === "models" && shortlistOnly}
 				<button
@@ -1319,7 +1319,7 @@
 					disabled={selectedModelIds.size === 0 || wizardBusy || !modelsLoaded}
 					onclick={continueFromModels}
 				>
-					Continue to dataset
+					<span>Continue <span class="max-sm:sr-only">to dataset</span></span>
 				</button>
 			{:else if currentStep === "dataset"}
 				<div class="flex flex-col items-end gap-1.5">
@@ -1329,7 +1329,7 @@
 						disabled={wizardBusy || !hasReadyDataset}
 						onclick={continueFromDataset}
 					>
-						Continue to run
+						<span>Continue <span class="max-sm:sr-only">to run</span></span>
 					</button>
 					{#if datasetContinueHint}
 						<p class="text-xs text-ink-subtle text-right max-w-xs">

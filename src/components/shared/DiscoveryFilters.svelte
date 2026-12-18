@@ -30,7 +30,7 @@
 
 {#snippet chip(label: string, category: string, task: string, active: boolean, count?: number, available?: number)}
 	<button type="button"
-		class="badge cursor-pointer select-none transition-colors disabled:cursor-default disabled:opacity-50 {active ? 'badge--info' : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+		class="badge cursor-pointer select-none transition-colors disabled:cursor-default disabled:opacity-50 {active ? 'badge--info' : 'badge--neutral hover:text-ink'}"
 		aria-pressed={active}
 		disabled={!active && (loading || (Boolean(task) && count === 0 && !available))}
 		onclick={() => change(category, task, label, count, available)}>
@@ -82,7 +82,7 @@
 				</div>
 			</div>
 		{:else}
-			<p class="text-xs font-medium text-slate-600 dark:text-slate-400">Category</p>
+			<p class="text-xs font-medium text-ink-muted">Category</p>
 			<div class="flex flex-wrap gap-1.5" role="group" aria-label="Model categories">
 				{@render chip("All models", "", "", !selected, counts?.all, availableCounts?.all)}
 				{#each categories as category (category.id)}
@@ -90,8 +90,8 @@
 				{/each}
 			</div>
 			{#if selected}
-				<p class="text-xs font-medium text-slate-600 dark:text-slate-400">Task</p>
-				{#if selected.description}<p class="text-sm text-slate-600 dark:text-slate-400">{selected.description}</p>{/if}
+				<p class="text-xs font-medium text-ink-muted">Task</p>
+				{#if selected.description}<p class="text-sm text-ink-muted">{selected.description}</p>{/if}
 				<div class="flex flex-wrap gap-1.5" role="group" aria-label="Tasks in {selected.label}">
 					{@render chip("All tasks", categoryId, "", !taskId, counts?.categories[categoryId], availableCounts?.categories[categoryId])}
 					{#each selected.tasks as task (task.id)}

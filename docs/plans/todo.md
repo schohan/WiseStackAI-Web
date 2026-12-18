@@ -1,3 +1,32 @@
+# Model shortlist editor: pick models without losing your place (2026-12-18, built)
+
+Reviewed `src/components/find/BenchmarkModelShortlistEditor.svelte` (about 1,100 lines) in its three layouts: the benchmark wizard's Models step (Named Entity Recognition), a new Quick Compare, and Edit and rerun on a finished comparison. 1440px for all three; 375px in dark for the wizard only. Shared parts: `ModelCollectionAccordion`, `MoreFilters`, `DiscoveryFilters`, `CapabilityFilterTiers`, `FilterSlider` (the last four are also used by the registry).
+
+**Findings**
+1. Picking a model moves it to the top. "Recommended" lists chosen models first and re-sorts on each click: choosing the 23rd row moved it to row 1, out of the visible list. Picking several similar models means finding your place each time.
+2. "Recommended" isn't a recommendation. `sortModelRows` orders it by context window, so with nothing chosen its first 14 rows are the same as "Largest context".
+3. Search needs an exact run of characters. "gpt 5.4" finds nothing though "GPT-5.4" is listed; "google flash" and "openai/gpt" also find nothing.
+4. Prices are per 1K tokens at 4 decimals, so cheap models lose theirs: "$0.0000 / $0.0001 / 1K" for GLM 5.3 Flash (batch). The registry table shows prices per 1M.
+5. Edit and rerun shows two result lists at once: with the catalog open, typing in "Search to add a model" lists matches under the box and filters the catalog below it too.
+6. On a phone the selected models sit below the whole list (about 1,550px down), and the wizard footer's "Continue to dataset" wraps to its own line. That footer is from today's wizard rework: I checked it on Dataset and Run but not on Models.
+7. "Reads images" is on 210 of 313 rows, as a hand-written badge.
+8. In Quick Compare, sort and category are inside More filters; the wizard shows them outside.
+9. Dead code: the only caller of the plain `workflow` layout passes `showStepNav={false}`, and nobody passes `promptDetail` or `modelsDetail`, so the Prompt / Models navigator never renders.
+10. Hand-written colours on 49 lines here and 20 in `ModelCollectionAccordion`; three copies of the model row.
+
+**Plan**
+- [x] Keep rows still: choosing a model no longer re-sorts the list. The Selected panel is where chosen models are gathered.
+- [x] Drop "Recommended"; offer Largest context (default), Lowest input price and Name. Tests in the `model-pricing` suite.
+- [x] Search by words in any order across name, creator and id, ignoring punctuation ("gpt 5.4", "google flash", "openai/gpt"), as a tested helper used by every list and count.
+- [x] Prices per 1M tokens in rows and the price sliders, with enough digits that a priced model never reads as $0. Check every other user of `formatPerKPrice` and the slider formatters before changing them.
+- [x] Edit and rerun: one result list at a time. While the catalog is open, search only filters it.
+- [x] Phone: a "N selected" button above the list that opens the selected models there; shorten the wizard footer so its main button stays on one line on every step.
+- [x] "Reads images" becomes muted text on the facts line; keep `.badge--info` off rows.
+- [x] Quick Compare shows sort next to the match count, like the wizard (shared `SegmentedControl`, a select on phones). Category stays in More filters there, since the scenario above it already sets it.
+- [x] One `ModelPickRow.svelte` for catalog, collection and search rows; remove the unused navigator and its props.
+- [x] Role colours and shared classes in this file, `ModelCollectionAccordion` and the small shared filter parts (check the registry pages, which use them too).
+- [x] Runbooks that describe choosing models, a todo review, and checks: vitest, svelte-check against main, astro check; browser at 1440 and 375, light and dark, in all three layouts and on the registry, with no runs submitted.
+
 # Scenario filters that match no models (2026-12-18, built)
 
 Choosing Named Entity Recognition in the benchmark wizard opened Models on "Extract entities (0)".
@@ -10,6 +39,18 @@ Choosing Named Entity Recognition in the benchmark wizard opened Models on "Extr
 - [x] Runbook 08.
 
 **Review:** all 32 scenarios list models in the wizard (the smallest is Reranking, 14); Named Entity Recognition lists 313. Show all, Only models that fit and Reset filters work; checked at phone width and in dark mode. svelte-check is unchanged (54 existing errors). Nothing was submitted, and the test draft was discarded.
+
+**Review (built):**
+- Order: `sortModelRows` no longer looks at what is chosen. Picking the 26th row in the wizard left it where it was (moved 0px). Largest context is the default, then Lowest input price and Name.
+- Search: `matchesModelSearch` (`model-search.ts`, tests) is used by the list and the filter counts. "gpt 5.4" finds 4 models, "google flash" 10, "openai/gpt" 51; each found none before.
+- Prices: `formatPer1MPrice` / `formatModelPrice`. GLM 5.3 Flash (batch) reads "$0.02 in / $0.07 out per 1M". The registry's price filter, its model cards and the detail page used 1K beside a 1M table or host range, so they moved to 1M too. Stored values and filter values are still per 1K.
+- Edit and rerun: the quick list under the search box hides while the catalog is open, and the placeholder says "Search the catalog below".
+- Phone: "2 selected · Show" above the list opens the selected models, with Clear; the side panel is hidden there. The wizard's button reads "Continue" under `sm` (full label for screen readers), so the footer is one line on Models.
+- Quick Compare has the sort beside the match count. Phones get a select in every layout.
+- `ModelPickRow.svelte` replaces the three row copies; the unused navigator and its props are gone. Role colours in the editor, the collections list and the shared filters; the slider uses the line and brand tokens.
+- Also: splitting a button label left a double gap in "Continue  to dataset", and the same in the Previous / Next example buttons on run results. Fixed in both.
+- Seen, not changed: `CandidateModelList.svelte` and `registry/ModelDetail.svelte` aren't imported anywhere.
+- Checked: vitest, svelte-check against main, astro check; browser: the wizard and a new Quick Compare at 1440px light and 375px dark, Edit and rerun and the registry filters at 1440px light, the registry at 375px dark. No run was submitted.
 
 
 # Benchmark setup wizard: one clear path to a run (2026-12-18, built)

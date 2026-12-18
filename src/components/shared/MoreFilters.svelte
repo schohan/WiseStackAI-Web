@@ -38,14 +38,14 @@
 			</button>
 		{/each}
 		{#if onReset}
-			<button type="button" class="ml-auto shrink-0 text-xs font-medium text-primary hover:underline" onclick={onReset}>
+			<button type="button" class="ml-auto shrink-0 text-xs link" onclick={onReset}>
 				Reset filters
 			</button>
 		{/if}
 	</div>
 	<div id={panelId} hidden={!open}>
 		{#if open}
-			<div class="space-y-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+			<div class="panel space-y-4">
 				{@render children()}
 			</div>
 		{/if}

@@ -19,7 +19,7 @@
 		<div>
 			<p
 				class="{compact
-					? 'text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5'
+					? 'text-[11px] font-semibold uppercase tracking-wide text-ink-subtle mb-1.5'
 					: 'form-label mb-1.5'}"
 			>
 				{tier.label}
@@ -32,8 +32,8 @@
 						class="badge cursor-pointer select-none transition-colors {selected.includes(cap)
 							? 'badge--info'
 							: count === 0
-								? 'bg-slate-50 text-slate-400 dark:bg-gray-900 dark:text-slate-600 cursor-default'
-								: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+								? 'badge--neutral cursor-default opacity-50'
+								: 'badge--neutral hover:text-ink'}"
 						aria-pressed={selected.includes(cap)}
 						disabled={(loading || count === 0) && !selected.includes(cap)}
 						onclick={() => onToggle(cap)}

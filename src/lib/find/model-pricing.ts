@@ -14,34 +14,41 @@ export function hasKnownPrice(pricing: PerKPricing): boolean {
 	);
 }
 
-/** "$0.0025 / $0.0150 / 1K", or "Price varies (router)" when the catalog has no fixed price. */
-export function formatPerKPrice(pricing: PerKPricing): string {
-	if (!hasKnownPrice(pricing)) return "Price varies (router)";
-	return `$${pricing.input1kTokens.toFixed(4)} / $${pricing.output1kTokens.toFixed(4)} / 1K`;
+/** A price stored per 1K tokens, shown per 1M: "$2.50". Small prices keep enough digits never to read as $0. */
+export function formatPer1MPrice(per1k: number): string {
+	const price = per1k * 1_000;
+	if (price <= 0) return "$0";
+	if (price < 0.01) return `$${Number(price.toPrecision(2))}`;
+	return `$${price.toFixed(2)}`;
 }
 
-export type ModelSort = "recommended" | "context" | "input-price";
+/** "$2.50 in / $15.00 out per 1M", or "Price varies (router)" when the catalog has no fixed price. */
+export function formatModelPrice(pricing: PerKPricing): string {
+	if (!hasKnownPrice(pricing)) return "Price varies (router)";
+	return `${formatPer1MPrice(pricing.input1kTokens)} in / ${formatPer1MPrice(pricing.output1kTokens)} out per 1M`;
+}
+
+export type ModelSort = "context" | "input-price" | "name";
+
+export const MODEL_SORTS: { id: ModelSort; label: string }[] = [
+	{ id: "context", label: "Largest context" },
+	{ id: "input-price", label: "Lowest input price" },
+	{ id: "name", label: "Name" },
+];
 
 interface SortableRow {
-	modelId: string;
+	modelName: string;
 	pricing: PerKPricing;
 	contextWindow: number;
 }
 
 /**
- * Orders catalog rows. Every sort puts models without a fixed price last. "recommended" also
- * puts already-chosen models first, then the largest context.
+ * Orders catalog rows. The order never depends on what is chosen, so rows stay put as people pick.
+ * Except by name, models without a fixed price come last.
  */
-export function sortModelRows<T extends SortableRow>(
-	rows: T[],
-	sort: ModelSort,
-	chosen: ReadonlySet<string> = new Set(),
-): T[] {
+export function sortModelRows<T extends SortableRow>(rows: T[], sort: ModelSort): T[] {
 	return [...rows].sort((a, b) => {
-		if (sort === "recommended") {
-			const chosenDiff = Number(chosen.has(b.modelId)) - Number(chosen.has(a.modelId));
-			if (chosenDiff !== 0) return chosenDiff;
-		}
+		if (sort === "name") return a.modelName.localeCompare(b.modelName, "en", { numeric: true });
 		const knownDiff = Number(hasKnownPrice(b.pricing)) - Number(hasKnownPrice(a.pricing));
 		if (knownDiff !== 0) return knownDiff;
 		if (sort === "input-price") {

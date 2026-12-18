@@ -29,11 +29,11 @@
 
 <div class="space-y-2">
 	<div class="flex items-center justify-between gap-2">
-		<label for={id} class="text-sm font-medium text-slate-700 dark:text-slate-300">
+		<label for={id} class="text-sm font-medium text-ink-muted">
 			{label}
 		</label>
 		<span
-			class="text-xs font-semibold tabular-nums text-slate-900 dark:text-white min-w-[4rem] text-right"
+			class="text-xs font-semibold tabular-nums text-ink min-w-[4rem] text-right"
 			aria-live="polite"
 		>
 			{display}
@@ -62,11 +62,7 @@
 		border-radius: 9999px;
 		appearance: none;
 		cursor: pointer;
-		background: #e2e8f0;
-	}
-
-	:global(.dark) .filter-range {
-		background: #374151;
+		background: var(--color-line);
 	}
 
 	.filter-range::-webkit-slider-thumb {
@@ -75,7 +71,7 @@
 		height: 1rem;
 		border-radius: 9999px;
 		border: 2px solid white;
-		background: #4f46e5;
+		background: var(--color-brand-600);
 		box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
 	}
 
@@ -84,7 +80,7 @@
 		height: 1rem;
 		border-radius: 9999px;
 		border: 2px solid white;
-		background: #4f46e5;
+		background: var(--color-brand-600);
 		box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
 	}
 </style>

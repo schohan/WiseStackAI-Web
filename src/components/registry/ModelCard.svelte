@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatPer1MPrice } from "../../lib/find/model-pricing";
 	interface RegistryInferenceRow {
 		inferenceId: string;
 		name: string;
@@ -38,10 +39,8 @@
 	);
 	const leaderboardScores = $derived(model.leaderboardScores ?? {});
 
-	function formatPrice(price: number): string {
-		if (price === 0) return "—";
-		if (price < 0.001) return `$${price.toFixed(4)}`;
-		return `$${price.toFixed(3)}`;
+	function formatPrice(per1k: number): string {
+		return per1k === 0 ? "—" : formatPer1MPrice(per1k);
 	}
 
 	function formatPer1m(price: number): string {
@@ -130,13 +129,13 @@
 
 		<div class="grid grid-cols-2 gap-2 mb-3 text-xs">
 			<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
-				<span class="text-slate-500 dark:text-slate-400">Input / 1K</span>
+				<span class="text-slate-500 dark:text-slate-400">Input / 1M</span>
 				<p class="font-semibold text-slate-900 dark:text-white">
 					{formatPrice(pricing.input1kTokens)}
 				</p>
 			</div>
 			<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
-				<span class="text-slate-500 dark:text-slate-400">Output / 1K</span>
+				<span class="text-slate-500 dark:text-slate-400">Output / 1M</span>
 				<p class="font-semibold text-slate-900 dark:text-white">
 					{formatPrice(pricing.output1kTokens)}
 				</p>

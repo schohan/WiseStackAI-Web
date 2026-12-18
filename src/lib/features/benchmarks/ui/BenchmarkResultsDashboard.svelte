@@ -1813,9 +1813,9 @@
 											{/snippet}
 										</BenchmarkCaseDetail>
 										<nav class="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-line pt-3" aria-label="Examples">
-											<button type="button" class="btn btn--secondary btn--sm justify-self-start" disabled={exampleNeighbours.previous == null} onclick={() => openExample(exampleNeighbours.previous, true)}>← Previous<span class="max-sm:sr-only"> example</span></button>
+											<button type="button" class="btn btn--secondary btn--sm justify-self-start" disabled={exampleNeighbours.previous == null} onclick={() => openExample(exampleNeighbours.previous, true)}><span>← Previous <span class="max-sm:sr-only">example</span></span></button>
 											<button type="button" class="btn btn--ghost btn--sm" onclick={() => openExample(null, true)}>Hide</button>
-											<button type="button" class="btn btn--secondary btn--sm justify-self-end" disabled={exampleNeighbours.next == null} onclick={() => openExample(exampleNeighbours.next, true)}>Next<span class="max-sm:sr-only"> example</span> →</button>
+											<button type="button" class="btn btn--secondary btn--sm justify-self-end" disabled={exampleNeighbours.next == null} onclick={() => openExample(exampleNeighbours.next, true)}><span>Next <span class="max-sm:sr-only">example</span> →</span></button>
 										</nav>
 									</div>
 								{/if}

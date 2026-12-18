@@ -6,8 +6,11 @@
 	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
 	import MoreFilters from "../shared/MoreFilters.svelte";
 	import { matchesDiscoveryTasks, type DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
-	import { formatPerKPrice, sortModelRows, type ModelSort } from "../../lib/find/model-pricing";
+	import { formatModelPrice, MODEL_SORTS, sortModelRows, type ModelSort } from "../../lib/find/model-pricing";
+	import { matchesModelSearch } from "../../lib/find/model-search";
+	import SegmentedControl from "../ui/SegmentedControl.svelte";
 	import ModelCollectionAccordion from "./ModelCollectionAccordion.svelte";
+	import ModelPickRow from "./ModelPickRow.svelte";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
@@ -19,7 +22,6 @@
 	import type { ProjectMatchResult } from "../../lib/find";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "../registry/FilterSlider.svelte";
-	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
 	import { complianceGaps, filterModels, type ComplianceRequirementsInput } from "../../lib/find/model-filter";
 	import { resolveScenarioDiscovery } from "../../lib/find/scenario-discovery";
 	import { modelAccessGap, pricedHost, type ModelAccess } from "../../lib/find/model-access";
@@ -54,7 +56,7 @@
 		showRangeFilters?: boolean;
 		selectionHint?: string;
 		/**
-		 * `workflow` puts prompt and models behind tabs and keeps the selection rail beside both.
+		 * `workflow` shows the prompt or the models, whichever `step` says; the parent draws the steps.
 		 * `split` stacks the catalog and collections, with selection on the side.
 		 */
 		layout?: "split" | "workflow";
@@ -65,10 +67,6 @@
 		quickCompareCreation?: boolean;
 		step?: "prompt" | "models";
 		onStepChange?: (step: "prompt" | "models") => void;
-		/** Numbered Prompt / Models navigator. Turn off when the parent draws the flow. */
-		showStepNav?: boolean;
-		promptDetail?: string;
-		modelsDetail?: string;
 		/** Shown on the models step so the prompt stays in view while choosing models. */
 		promptPreview?: string;
 		/** The cases or the Quick Compare have images: offer only models that read images. */
@@ -98,11 +96,8 @@
 		leading,
 		asideFooter,
 		quickCompareCreation = false,
-		step,
+		step = "prompt",
 		onStepChange,
-		showStepNav = true,
-		promptDetail,
-		modelsDetail,
 		promptPreview = "",
 		requireImageInput = false,
 		initialDiscovery = null,
@@ -200,9 +195,10 @@
 	});
 
 	let searchQuery = $state("");
-	let internalStep = $state<"prompt" | "models">("prompt");
 	let browseCatalog = $state(false);
 	let showCollections = $state(false);
+	/** Phones: the selected models, opened above the list instead of far below it. */
+	let showSelected = $state(false);
 	let collectionCount = $state<number | null>(null);
 	let providerFilter = $state("");
 	let capabilityFilters = $state<string[]>([]);
@@ -218,7 +214,7 @@
 	let minContextTokens = $state(0);
 	let maxPriceInput = $state(REGISTRY_PRICE_INPUT_MAX);
 	let maxPriceOutput = $state(REGISTRY_PRICE_OUTPUT_MAX);
-	let sortBy = $state<ModelSort>("recommended");
+	let sortBy = $state<ModelSort>("context");
 	let loadedCollectionRowsById = $state<Map<string, ProjectMatchResult[]>>(new Map());
 
 	const maxPriceInputCap = $derived(
@@ -234,10 +230,7 @@
 	const modelCreator = (model: RegistryModelForMatch) => model.provider?.name ?? "Unknown";
 
 	function matchesSearch(model: RegistryModelForMatch) {
-		const q = searchQuery.trim().toLowerCase();
-		if (!q) return true;
-		const name = model.displayName ?? model.identifier;
-		return name.toLowerCase().includes(q) || modelCreator(model).toLowerCase().includes(q);
+		return matchesModelSearch(searchQuery, [model.displayName, modelCreator(model), model.identifier]);
 	}
 
 	const tasks = $derived(discoveryCategories.find((entry) => entry.id === categoryId)?.tasks
@@ -295,7 +288,7 @@
 
 	const catalogRows = $derived.by(() => {
 		const rows = filteredModels.map(catalogModelToRow);
-		return sortModelRows(rows, showRangeFilters ? sortBy : "recommended", shortlistedIds);
+		return sortModelRows(rows, sortBy);
 	});
 
 	const matchById = $derived.by(() => {
@@ -308,17 +301,10 @@
 		return map;
 	});
 
-	const displayCatalogRows = $derived.by(() => {
-		const q = searchQuery.trim().toLowerCase();
-		return catalogRows.filter((r) => {
-			if (providerFilter && r.providerName !== providerFilter) return false;
-			if (!q) return true;
-			return (
-				r.modelName.toLowerCase().includes(q) ||
-				r.providerName.toLowerCase().includes(q)
-			);
-		});
-	});
+	const displayCatalogRows = $derived(catalogRows.filter((row) =>
+		(!providerFilter || row.providerName === providerFilter)
+			&& matchesModelSearch(searchQuery, [row.modelName, row.providerName, row.inferenceId]),
+	));
 
 	const shortlistedRows = $derived.by(() => {
 		const rows: ProjectMatchResult[] = [];
@@ -345,30 +331,6 @@
 	const matchingProviders = $derived(
 		[...providerCounts.keys()].sort((a, b) => a.localeCompare(b)),
 	);
-
-	const activeStep = $derived(step ?? internalStep);
-
-	const flowSteps = $derived([
-		{
-			id: "prompt",
-			label: "Prompt",
-			detail: promptDetail ?? "Write what each model will answer",
-		},
-		{
-			id: "models",
-			label: "Models",
-			detail:
-				modelsDetail ??
-				(shortlistedIds.size > 0
-					? `${shortlistedIds.size} selected`
-					: "Choose models to compare"),
-		},
-	]);
-
-	function setStep(next: "prompt" | "models") {
-		internalStep = next;
-		onStepChange?.(next);
-	}
 
 	const moreFilterChips = $derived.by(() => {
 		const chips = capabilityFilters.map((capability) => ({
@@ -429,14 +391,18 @@
 		else onAdd(modelId);
 	}
 
-	function formatPrice(pricing: { input1kTokens: number; output1kTokens: number }): string {
-		return formatPerKPrice(pricing);
-	}
-
 	function formatContextWindow(tokens: number): string {
 		if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
 		if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(0)}K`;
-		return tokens > 0 ? tokens.toString() : "—";
+		return tokens.toString();
+	}
+
+	function modelFacts(row: ProjectMatchResult): string {
+		return [
+			formatModelPrice(row.pricing),
+			row.contextWindow > 0 ? `${formatContextWindow(row.contextWindow)} context` : null,
+			imageModelIds.has(row.modelId) ? "Reads images" : null,
+		].filter(Boolean).join(" · ");
 	}
 
 	function handleCollectionRowsLoaded(
@@ -514,13 +480,13 @@
 		counts={loading ? undefined : discoveryCounts} availableCounts={availableDiscovery}
 		refinements={refinementNames} {loading} compact onChange={changeDiscovery} />
 	{#if discoveryError}
-		<p class="text-sm text-slate-600 dark:text-slate-400">Task categories are unavailable.</p>
+		<p class="text-sm text-ink-muted">Task categories are unavailable.</p>
 	{/if}
 {/snippet}
 
 {#snippet filterNotes()}
 	{#if layered.hiddenByOrg > 0}
-		<p class="text-xs text-slate-600 dark:text-slate-400" role="note">
+		<p class="text-xs text-ink-muted" role="note">
 			Hidden by your organization's model access:
 			{[
 				layered.hiddenByOrgList.creator ? `${layered.hiddenByOrgList.creator} by the creator list` : "",
@@ -529,21 +495,21 @@
 		</p>
 	{/if}
 	{#if layered.hiddenByProject > 0}
-		<p class="text-xs text-slate-600 dark:text-slate-400" role="note">
+		<p class="text-xs text-ink-muted" role="note">
 			{layered.hiddenByProject} {layered.hiddenByProject === 1 ? "model is" : "models are"} hidden because {layered.hiddenByProject === 1 ? "it doesn't" : "they don't"} meet this project's compliance requirements.
 		</p>
 	{/if}
 	{#if scenarioDiscovery && !loading}
-		<p class="text-xs text-slate-600 dark:text-slate-400" role="note">
+		<p class="text-xs text-ink-muted" role="note">
 			{#if !scenarioDiscovery.categoryId}
 				No models are tagged "{scenarioDiscovery.untagged}", so this scenario doesn't narrow the list.
 			{:else if scenarioFilterOn}
 				{#if scenarioDiscovery.untagged}
 					No models are tagged "{scenarioDiscovery.untagged}", so this shows the closest models instead.{:else}Showing models that fit this scenario.{/if}{#if outsideScenario > 0}{" "}{outsideScenario} more {outsideScenario === 1 ? "is" : "are"} hidden.{/if}
-				<button type="button" class="ml-1 font-medium text-primary hover:underline" onclick={() => showScenarioFit(false)}>Show all</button>
+				<button type="button" class="ml-1 link" onclick={() => showScenarioFit(false)}>Show all</button>
 			{:else}
 				Showing models outside this scenario too.
-				<button type="button" class="ml-1 font-medium text-primary hover:underline" onclick={() => showScenarioFit(true)}>Only models that fit</button>
+				<button type="button" class="ml-1 link" onclick={() => showScenarioFit(true)}>Only models that fit</button>
 			{/if}
 		</p>
 	{/if}
@@ -584,32 +550,20 @@
 			{#if quickCompareCreation}
 				{@render discoveryFilters()}
 			{/if}
-			<div class={quickCompareCreation ? "grid gap-4 sm:grid-cols-2" : "sm:max-w-xs"}>
-				<div>
-					<label for="model-provider-filter" class="form-label text-xs">Model creator</label>
-					<select id="model-provider-filter" class="form-select text-sm" bind:value={providerFilter}>
-						<option value="">All creators</option>
-						{#each matchingProviders as provider (provider)}
-							<option value={provider}>{provider} ({providerCounts.get(provider)})</option>
-						{/each}
-						{#if providerFilter && !providerCounts.has(providerFilter)}
-							<option value={providerFilter}>{providerFilter} (0)</option>
-						{/if}
-					</select>
-				</div>
-				{#if quickCompareCreation}
-					<div>
-						<label for="quick-compare-model-sort" class="form-label text-xs">Sort models</label>
-						<select id="quick-compare-model-sort" class="form-select text-sm" bind:value={sortBy}>
-							<option value="recommended">Recommended</option>
-							<option value="context">Largest context</option>
-							<option value="input-price">Lowest input price</option>
-						</select>
-					</div>
-				{/if}
+			<div class="sm:max-w-xs">
+				<label for="model-provider-filter" class="form-label text-xs">Model creator</label>
+				<select id="model-provider-filter" class="form-select text-sm" bind:value={providerFilter}>
+					<option value="">All creators</option>
+					{#each matchingProviders as provider (provider)}
+						<option value={provider}>{provider} ({providerCounts.get(provider)})</option>
+					{/each}
+					{#if providerFilter && !providerCounts.has(providerFilter)}
+						<option value={providerFilter}>{providerFilter} (0)</option>
+					{/if}
+				</select>
 			</div>
 			<section class="space-y-2" aria-label="Capabilities">
-				<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Capabilities</h3>
+				<h3 class="text-sm font-semibold text-ink">Capabilities</h3>
 				<CapabilityFilterTiers
 					selected={capabilityFilters}
 					counts={capabilityCounts}
@@ -618,7 +572,7 @@
 				/>
 			</section>
 			{#if showRangeFilters}
-				<div class="grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 dark:border-gray-700">
+				<div class="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
 					<FilterSlider
 						id="shortlist-filter-context-min"
 						label="Minimum context window"
@@ -630,10 +584,10 @@
 					/>
 					<div class="space-y-3">
 						<div>
-							<p class="text-sm font-medium text-slate-700 dark:text-slate-300">
-								Price per 1K tokens
+							<p class="text-sm font-medium text-ink-muted">
+								Price per 1M tokens
 							</p>
-							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+							<p class="text-[11px] text-ink-subtle mt-0.5">
 								The right end of each slider means no limit.
 							</p>
 						</div>
@@ -661,49 +615,29 @@
 		</MoreFilters>
 		<div class="card flex flex-col min-h-0 overflow-hidden">
 			<div
-				class="shrink-0 border-b border-slate-200 dark:border-gray-700 px-4 py-3 bg-slate-50/80 dark:bg-gray-800/40"
+				class="shrink-0 border-b border-line px-4 py-3 bg-surface-muted"
 			>
-				<div class="flex items-start justify-between gap-3">
+				<div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
 					<div>
 						<div role="status">
-							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">
+							<h2 class="text-sm font-semibold text-ink">
 								{loading ? "Loading models…" : `${displayCatalogRows.length} matching model${displayCatalogRows.length === 1 ? "" : "s"}`}
 							</h2>
 						</div>
 						{#if !quickCompareCreation}
-							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+							<p class="mt-0.5 text-xs text-ink-subtle">
 								{selectionHint}
 							</p>
 						{/if}
 					</div>
-					{#if showRangeFilters && !quickCompareCreation}
-						<div class="segmented segmented--sm" role="group" aria-label="Sort models">
-							<button
-								type="button"
-								class="segmented-item"
-								aria-pressed={sortBy === "recommended"}
-								onclick={() => (sortBy = "recommended")}
-							>
-								Recommended
-							</button>
-							<button
-								type="button"
-								class="segmented-item"
-								aria-pressed={sortBy === "context"}
-								onclick={() => (sortBy = "context")}
-							>
-								Largest context
-							</button>
-							<button
-								type="button"
-								class="segmented-item"
-								aria-pressed={sortBy === "input-price"}
-								onclick={() => (sortBy = "input-price")}
-							>
-								Lowest input price
-							</button>
-						</div>
-					{/if}
+					<div class="max-sm:hidden">
+						<SegmentedControl size="sm" label="Sort models" options={MODEL_SORTS} value={sortBy} onChange={(sort) => (sortBy = sort)} />
+					</div>
+					<select class="form-select w-full text-sm sm:hidden" aria-label="Sort models" bind:value={sortBy}>
+						{#each MODEL_SORTS as sort (sort.id)}
+							<option value={sort.id}>{sort.label}</option>
+						{/each}
+					</select>
 				</div>
 			</div>
 
@@ -711,15 +645,15 @@
 				{#if loading}
 					<div class="space-y-2 p-4">
 						{#each Array(6) as _}
-							<div class="h-12 bg-slate-100 dark:bg-gray-800 rounded-lg animate-pulse"></div>
+							<div class="h-12 bg-line/60 rounded-lg animate-pulse"></div>
 						{/each}
 					</div>
 				{:else if displayCatalogRows.length === 0}
-					<div class="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+					<div class="p-8 text-center text-sm text-ink-subtle">
 						{#if filtersActive}
 							No models match your filters.
 							{#if lastMatchingRefinement?.categoryId === categoryId && lastMatchingRefinement?.taskId === taskId}
-								<button type="button" class="ml-2 text-xs font-medium text-primary hover:underline" onclick={restoreLastMatchingRefinement}>Restore last matching filters</button>
+								<button type="button" class="ml-2 text-xs link" onclick={restoreLastMatchingRefinement}>Restore last matching filters</button>
 							{/if}
 						{:else if hiddenForImages > 0}
 							No models that read images are available. {hiddenForImages} {hiddenForImages === 1 ? "model is" : "models are"} hidden because {hiddenForImages === 1 ? "it can't" : "they can't"} read images.
@@ -728,61 +662,19 @@
 						{/if}
 					</div>
 				{:else}
-					<div class="divide-y divide-slate-100 dark:divide-gray-800">
+					<div class="divide-y divide-line">
 						{#each displayCatalogRows as match (`${match.inferenceId ?? match.modelId}:${match.providerName}`)}
-							{@const selected = shortlistedIds.has(match.modelId)}
-							<button
-								type="button"
-								class="w-full flex items-center gap-3 px-4 py-3 text-left transition-colors
-									{selected
-									? 'bg-primary/5 ring-1 ring-inset ring-primary/30'
-									: 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
-								aria-pressed={selected}
-								onclick={() => toggleModel(match.modelId)}
-							>
-								<span
-									class="w-4 h-4 shrink-0 rounded border flex items-center justify-center
-										{selected
-										? 'border-primary bg-primary text-white'
-										: 'border-slate-300 dark:border-gray-600'}"
-									aria-hidden="true"
-								>
-									{#if selected}
-										<svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor">
-											<path
-												d="M10.28 2.28a.75.75 0 00-1.06-1.06L4.5 5.94 2.78 4.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.06 0l4.75-4.75z"
-											/>
-										</svg>
-									{/if}
-								</span>
-								<div class="flex-1 min-w-0">
-									<div class="flex items-center gap-2 flex-wrap">
-										<span class="text-sm font-medium text-slate-900 dark:text-white">
-											{match.modelName}
-										</span>
-										<span class="text-xs text-slate-500 dark:text-slate-400"
-											>{match.providerName}</span
-										>
-										{#if imageModelIds.has(match.modelId)}
-											<span class="rounded-full bg-sky-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
-												Reads images
-											</span>
-										{/if}
-									</div>
-									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-										{formatPrice(match.pricing)} · {formatContextWindow(match.contextWindow)} ctx
-									</p>
-								</div>
-								{#if quickCompareCreation}
-									<span aria-hidden="true" class="shrink-0 text-sm font-medium {selected ? 'text-primary' : 'text-slate-600 dark:text-slate-300'}">
-										{selected ? "Added" : "Add"}
-									</span>
-								{/if}
-							</button>
+							<ModelPickRow
+								name={match.modelName}
+								creator={match.providerName}
+								facts={modelFacts(match)}
+								selected={shortlistedIds.has(match.modelId)}
+								onToggle={() => toggleModel(match.modelId)}
+							/>
 						{/each}
 					</div>
 					{#if hiddenForImages > 0}
-						<p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 dark:border-gray-800 dark:text-slate-400" role="note">
+						<p class="border-t border-line px-4 py-2 text-xs text-ink-subtle" role="note">
 							{hiddenForImages} {hiddenForImages === 1 ? "model is" : "models are"} hidden because {hiddenForImages === 1 ? "it can't" : "they can't"} read images.
 						</p>
 					{/if}
@@ -796,13 +688,13 @@
 	<div class="space-y-3">
 		{#if layout === "workflow"}
 			<div class="flex items-center justify-between gap-3">
-				<p class="text-sm text-slate-600 dark:text-slate-300">
+				<p class="text-sm text-ink-muted">
 					Open a collection and add its models to this comparison.
 				</p>
 				{#if collectionCount != null && collectionCount > 0}
 					<a
 						href={REGISTRY_ROUTES.collections()}
-						class="shrink-0 text-xs font-medium text-primary hover:underline"
+						class="shrink-0 text-xs link"
 					>
 						Manage
 					</a>
@@ -826,20 +718,71 @@
 	</div>
 {/snippet}
 
+{#snippet selectedList()}
+	<ul class="divide-y divide-line">
+		{#each shortlistedRows as match (match.modelId)}
+			<li class="flex items-start gap-2 px-3 py-2.5 group">
+				<div class="flex-1 min-w-0">
+					<p class="text-sm font-medium text-ink truncate">
+						{match.modelName}
+					</p>
+					<p class="text-xs text-ink-subtle truncate">
+						{match.providerName}
+					</p>
+				</div>
+				<button
+					type="button"
+					class="shrink-0 p-1 rounded text-ink-subtle hover:bg-surface-muted hover:text-red-700 dark:hover:text-red-300"
+					aria-label="Remove {match.modelName}"
+					onclick={() => onRemove(match.modelId)}
+				>
+					<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+						<path
+							d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
+						/>
+					</svg>
+				</button>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+<!-- Under `lg` the side panel would sit below the whole list, so the selection opens here instead. -->
+{#snippet phoneSelection()}
+	{#if shortlistedRows.length > 0}
+		<div class="card overflow-hidden lg:hidden">
+			<div class="flex items-center justify-between gap-2 px-4 py-2">
+				<button
+					type="button"
+					class="link text-sm"
+					aria-expanded={showSelected}
+					onclick={() => (showSelected = !showSelected)}
+				>
+					{shortlistedRows.length} selected · {showSelected ? "Hide" : "Show"}
+				</button>
+				<button type="button" class="btn btn--ghost btn--sm" disabled={loading} onclick={() => onClear?.()}>Clear</button>
+			</div>
+			{#if showSelected}
+				<div class="border-t border-line">{@render selectedList()}</div>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet selectionAside()}
 	<aside
-		class="w-full card flex flex-col min-h-0 overflow-hidden lg:sticky lg:top-4
+		class="w-full card flex-col min-h-0 overflow-hidden lg:sticky lg:top-4 {layout === 'workflow' && !quickCompareCreation ? 'flex' : 'hidden lg:flex'}
 			{quickCompareCreation ? 'lg:max-h-[28rem]' : layout === 'workflow'
 			? 'lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100vh-6rem)]'
 			: 'lg:w-72 shrink-0 lg:max-h-[calc(100vh-8rem)]'}"
 		aria-label="Selected models"
 	>
 		<div
-			class="shrink-0 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-gray-700 px-4 py-3 bg-slate-50/80 dark:bg-gray-800/40"
+			class="shrink-0 flex items-center justify-between gap-2 border-b border-line px-4 py-3 bg-surface-muted"
 		>
 			<div>
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">{quickCompareCreation ? "Selected models" : "Selected"}</h2>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+				<h2 class="text-sm font-semibold text-ink">{quickCompareCreation ? "Selected models" : "Selected"}</h2>
+				<p class="text-xs text-ink-subtle mt-0.5">
 					{shortlistedRows.length} model{shortlistedRows.length === 1 ? "" : "s"}
 				</p>
 			</div>
@@ -857,47 +800,22 @@
 			{#if loading}
 				<div class="space-y-2 p-4">
 					{#each Array(3) as _}
-						<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
+						<div class="h-10 bg-line/60 rounded animate-pulse"></div>
 					{/each}
 				</div>
 			{:else if shortlistedRows.length === 0}
 				<div class="p-6 text-center">
-					<p class="text-xs text-slate-500 dark:text-slate-400">
+					<p class="text-xs text-ink-subtle">
 						{quickCompareCreation ? "Add models to build your comparison." : "No models selected yet. Choose from the catalog or a collection."}
 					</p>
 				</div>
 			{:else}
-				<ul class="divide-y divide-slate-100 dark:divide-gray-800">
-					{#each shortlistedRows as match (match.modelId)}
-						<li class="flex items-start gap-2 px-3 py-2.5 group">
-							<div class="flex-1 min-w-0">
-								<p class="text-sm font-medium text-slate-900 dark:text-white truncate">
-									{match.modelName}
-								</p>
-								<p class="text-xs text-slate-500 dark:text-slate-400 truncate">
-									{match.providerName}
-								</p>
-							</div>
-							<button
-								type="button"
-								class="shrink-0 p-1 rounded text-slate-400 hover:text-danger hover:bg-danger/10"
-								aria-label="Remove {match.modelName}"
-								onclick={() => onRemove(match.modelId)}
-							>
-								<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-									<path
-										d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"
-									/>
-								</svg>
-							</button>
-						</li>
-					{/each}
-				</ul>
+				{@render selectedList()}
 			{/if}
 		</div>
 
 		{#if asideFooter && !quickCompareCreation}
-			<div class="shrink-0 border-t border-slate-200 dark:border-gray-700 p-4 space-y-3 bg-white dark:bg-gray-900">
+			<div class="shrink-0 border-t border-line p-4 space-y-3 bg-surface">
 				{@render asideFooter()}
 			</div>
 		{/if}
@@ -913,7 +831,7 @@
 		<div class="space-y-4">
 			<div class="min-w-0">
 				<h3 id="quick-compare-models-heading" tabindex="-1" class="text-lg font-semibold">Choose models</h3>
-				<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+				<p class="mt-1 text-sm text-ink-muted">
 					{requireImageInput ? "Showing models that read images, since files are attached." : "Pick two or more to compare. Filter by what the models can do."}
 				</p>
 			</div>
@@ -925,6 +843,7 @@
 						<button type="button" class="segmented-item"
 							aria-pressed={showCollections} onclick={() => (showCollections = true)}>Collections</button>
 					</div>
+					{@render phoneSelection()}
 					{#if showCollections}
 						{@render collectionsBody()}
 					{:else}
@@ -935,45 +854,38 @@
 			</div>
 		</div>
 		{#if asideFooter}
-			<div class="sticky bottom-0 z-10 rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-4 dark:border-gray-700 dark:bg-gray-900">
+			<div class="sticky bottom-0 z-10 rounded-card border border-line bg-surface p-3 shadow-sm sm:p-4">
 				{@render asideFooter()}
 			</div>
 		{/if}
 	</div>
 {:else if layout === "workflow"}
 	<div class="space-y-4">
-		{#if showStepNav}
-			<MatchFlowNav
-				steps={flowSteps}
-				current={activeStep}
-				onselect={(id) => setStep(id === "models" ? "models" : "prompt")}
-			/>
-		{/if}
 		<div
-			class="grid grid-cols-1 items-start gap-4 {activeStep === 'models'
+			class="grid grid-cols-1 items-start gap-4 {step === 'models'
 				? ''
 				: 'lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6'}"
 		>
 		<div class="min-w-0 lg:col-start-1 lg:row-start-1 space-y-4">
-			<div class={activeStep === "prompt" ? "space-y-4" : "hidden"}>
+			<div class={step === "prompt" ? "space-y-4" : "hidden"}>
 				{#if leading}
 					{@render leading()}
 				{/if}
 				<div class="flex justify-end">
-					<button type="button" class="btn btn--secondary text-sm" onclick={() => setStep("models")}>
+					<button type="button" class="btn btn--secondary text-sm" onclick={() => onStepChange?.("models")}>
 						Choose models
 					</button>
 				</div>
 			</div>
 
-			<div class={activeStep === "models" ? "space-y-4" : "hidden"}>
+			<div class={step === "models" ? "space-y-4" : "hidden"}>
 				{#if promptPreview.trim()}
-					<p class="flex items-baseline gap-2 text-sm text-slate-500 dark:text-slate-400">
+					<p class="flex items-baseline gap-2 text-sm text-ink-subtle">
 						<span class="min-w-0 truncate">{promptPreview}</span>
 						<button
 							type="button"
-							class="shrink-0 font-medium text-primary hover:underline"
-							onclick={() => setStep("prompt")}
+							class="shrink-0 link"
+							onclick={() => onStepChange?.("prompt")}
 						>
 							Edit
 						</button>
@@ -982,29 +894,29 @@
 
 				<section aria-label="Models in this run">
 					<div class="flex flex-wrap items-center justify-between gap-2">
-						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">In this run</h3>
+						<h3 class="text-sm font-semibold text-ink">In this run</h3>
 					</div>
 					{#if shortlistedRows.length === 0}
-						<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+						<p class="mt-2 text-sm text-ink-subtle">
 							None yet. Search below to add a model.
 						</p>
 					{:else}
 						<ul
-							class="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-gray-800 dark:border-gray-700 dark:bg-gray-900"
+							class="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface"
 						>
 							{#each shortlistedRows as match (match.modelId)}
 								<li class="flex items-center justify-between gap-3 px-4 py-3">
 									<div class="min-w-0">
-										<p class="truncate text-sm font-medium text-slate-900 dark:text-white">
+										<p class="truncate text-sm font-medium text-ink">
 											{match.modelName}
 										</p>
-										<p class="truncate text-xs text-slate-500 dark:text-slate-400">
+										<p class="truncate text-xs text-ink-subtle">
 											{match.providerName}
 										</p>
 									</div>
 									<button
 										type="button"
-										class="shrink-0 text-xs font-medium text-slate-500 hover:text-red-600 dark:text-slate-400"
+										class="shrink-0 text-xs font-medium text-ink-subtle hover:text-red-700 dark:hover:text-red-300"
 										onclick={() => onRemove(match.modelId)}
 									>
 										Remove
@@ -1021,38 +933,28 @@
 						id="workflow-model-search"
 						type="search"
 						bind:value={searchQuery}
-						placeholder="Search to add a model"
+						placeholder={browseCatalog ? "Search the catalog below" : "Search to add a model"}
 						class="form-input w-full"
 					/>
-					{#if searchQuery.trim()}
+					{#if searchQuery.trim() && !browseCatalog}
 						<ul
-							class="mt-2 max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white dark:divide-gray-800 dark:border-gray-700 dark:bg-gray-900"
+							class="mt-2 max-h-64 divide-y divide-line overflow-y-auto rounded-card border border-line bg-surface"
 						>
 							{#each displayCatalogRows.slice(0, 8) as match (`${match.inferenceId ?? match.modelId}:${match.providerName}`)}
-								{@const selected = shortlistedIds.has(match.modelId)}
 								<li>
-									<button
-										type="button"
-										class="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-gray-800/60"
-										aria-pressed={selected}
-										onclick={() => toggleModel(match.modelId)}
-									>
-										<span class="min-w-0">
-											<span class="block truncate text-sm font-medium text-slate-900 dark:text-white">
-												{match.modelName}
-											</span>
-											<span class="block truncate text-xs text-slate-500">{match.providerName}</span>
-										</span>
-										<span class="shrink-0 text-xs font-medium {selected ? 'text-primary' : 'text-slate-400'}">
-											{selected ? "Added" : "Add"}
-										</span>
-									</button>
+									<ModelPickRow
+										name={match.modelName}
+										creator={match.providerName}
+										facts={modelFacts(match)}
+										selected={shortlistedIds.has(match.modelId)}
+										onToggle={() => toggleModel(match.modelId)}
+									/>
 								</li>
 							{:else}
-								<li class="px-4 py-3 text-sm text-slate-500">No models match that search.</li>
+								<li class="px-4 py-3 text-sm text-ink-subtle">No models match that search.</li>
 							{/each}
 							{#if displayCatalogRows.length > 8}
-								<li class="px-4 py-2 text-xs text-slate-500">
+								<li class="px-4 py-2 text-xs text-ink-subtle">
 									{displayCatalogRows.length - 8} more. Keep typing, or browse the catalog.
 								</li>
 							{/if}
@@ -1063,7 +965,7 @@
 				<div class="flex flex-wrap gap-4 text-sm">
 					<button
 						type="button"
-						class="font-medium text-primary hover:underline"
+						class="link"
 						aria-expanded={browseCatalog}
 						onclick={() => (browseCatalog = !browseCatalog)}
 					>
@@ -1071,7 +973,7 @@
 					</button>
 					<button
 						type="button"
-						class="font-medium text-slate-600 hover:underline dark:text-slate-300"
+						class="link"
 						aria-expanded={showCollections}
 						onclick={() => (showCollections = !showCollections)}
 					>
@@ -1094,7 +996,7 @@
 			</div>
 		</div>
 
-		{#if activeStep !== "models"}
+		{#if step !== "models"}
 			{@render selectionAside()}
 		{/if}
 		</div>
@@ -1102,6 +1004,7 @@
 {:else}
 	<div class="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start">
 		<div class="flex-1 min-w-0 space-y-4 w-full">
+			{@render phoneSelection()}
 			{@render catalogBody()}
 			{@render collectionsBody()}
 		</div>

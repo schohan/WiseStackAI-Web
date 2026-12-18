@@ -6,6 +6,7 @@
 		type ModelCollectionSummary,
 	} from "../../lib/registry/model-collection-api";
 	import type { ProjectMatchResult } from "../../lib/find";
+	import ModelPickRow from "./ModelPickRow.svelte";
 
 	interface Props {
 		orgId: string;
@@ -148,8 +149,8 @@
 		Select a team in the header to browse saved model collections.
 	</p>
 {:else if loadingCollections}
-	<div class="rounded-lg border border-slate-200 dark:border-gray-700 px-4 py-3">
-		<p class="text-sm text-slate-500 dark:text-slate-400">Loading collections…</p>
+	<div class="rounded-lg border border-line px-4 py-3">
+		<p class="text-sm text-ink-subtle">Loading collections…</p>
 	</div>
 {:else if collections.length > 0}
 	<div class="space-y-2">
@@ -158,7 +159,7 @@
 				<p class="eyebrow">
 					Saved collections
 				</p>
-				<a href={REGISTRY_ROUTES.collections()} class="text-xs text-primary hover:underline">
+				<a href={REGISTRY_ROUTES.collections()} class="link text-xs">
 					Manage
 				</a>
 			</div>
@@ -169,15 +170,15 @@
 			{@const rows = collectionRows.get(col._id) ?? []}
 			{@const loading = loadingCollectionIds.has(col._id)}
 			{@const selectedInCol = selectedCountInCollection(rows)}
-			<div class="rounded-lg border border-slate-200 dark:border-gray-700 overflow-hidden">
+			<div class="rounded-lg border border-line overflow-hidden">
 				<button
 					type="button"
-					class="w-full flex items-center gap-3 px-4 py-3 text-left bg-slate-50/80 dark:bg-gray-800/40 hover:bg-slate-100 dark:hover:bg-gray-800/60 transition-colors"
+					class="w-full flex items-center gap-3 px-4 py-3 text-left bg-surface-muted hover:bg-surface-accent transition-colors"
 					aria-expanded={expanded}
 					onclick={() => toggleExpanded(col._id)}
 				>
 					<svg
-						class="w-4 h-4 shrink-0 text-slate-400 transition-transform {expanded
+						class="w-4 h-4 shrink-0 text-ink-subtle transition-transform {expanded
 							? 'rotate-90'
 							: ''}"
 						viewBox="0 0 20 20"
@@ -191,8 +192,8 @@
 						/>
 					</svg>
 					<div class="flex-1 min-w-0">
-						<p class="text-sm font-medium text-slate-900 dark:text-white truncate">{col.name}</p>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						<p class="text-sm font-medium text-ink truncate">{col.name}</p>
+						<p class="text-xs text-ink-subtle mt-0.5">
 							{col.inferenceIds.length} model{col.inferenceIds.length === 1 ? "" : "s"}
 							{#if expanded && rows.length > 0}
 								· {selectedInCol} selected
@@ -202,20 +203,20 @@
 				</button>
 
 				{#if expanded}
-					<div class="border-t border-slate-200 dark:border-gray-700">
+					<div class="border-t border-line">
 						{#if loading}
-							<div class="px-4 py-3 text-sm text-slate-500">Loading models…</div>
+							<div class="px-4 py-3 text-sm text-ink-subtle">Loading models…</div>
 						{:else if rows.length === 0}
-							<div class="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
+							<div class="px-4 py-3 text-sm text-ink-subtle">
 								{includeCatalogMatches
 									? "This collection has no catalog models to select."
 									: "No additional models in this collection."}
 							</div>
 						{:else}
 							<div
-								class="flex items-center justify-between gap-2 px-4 py-2 border-b border-slate-100 dark:border-gray-800 bg-white dark:bg-gray-900/20"
+								class="flex items-center justify-between gap-2 px-4 py-2 border-b border-line bg-surface/20"
 							>
-								<span class="text-xs text-slate-500 dark:text-slate-400">
+								<span class="text-xs text-ink-subtle">
 									{rows.length} model{rows.length === 1 ? "" : "s"}
 								</span>
 								<button
@@ -227,42 +228,14 @@
 									{rows.length > 0 && selectedInCol === rows.length ? "All selected" : "Select all"}
 								</button>
 							</div>
-							<div class="divide-y divide-slate-100 dark:divide-gray-800 {listMaxClass} overflow-y-auto">
+							<div class="divide-y divide-line {listMaxClass} overflow-y-auto">
 								{#each rows as row (row.modelId)}
-									{@const selected = selectedIds.has(row.modelId)}
-									<button
-										type="button"
-										class="w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors
-											{selected
-											? 'bg-primary/5'
-											: 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
-										aria-pressed={selected}
-										onclick={() => onToggle(row.modelId)}
-									>
-										<span
-											class="w-4 h-4 shrink-0 rounded border flex items-center justify-center
-												{selected
-												? 'border-primary bg-primary text-white'
-												: 'border-slate-300 dark:border-gray-600'}"
-											aria-hidden="true"
-										>
-											{#if selected}
-												<svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor">
-													<path
-														d="M10.28 2.28a.75.75 0 00-1.06-1.06L4.5 5.94 2.78 4.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.06 0l4.75-4.75z"
-													/>
-												</svg>
-											{/if}
-										</span>
-										<div class="flex-1 min-w-0">
-											<p class="text-sm font-medium text-slate-900 dark:text-white truncate">
-												{row.modelName}
-											</p>
-											<p class="text-xs text-slate-500 dark:text-slate-400 truncate">
-												{row.providerName}
-											</p>
-										</div>
-									</button>
+									<ModelPickRow
+										name={row.modelName}
+										creator={row.providerName}
+										selected={selectedIds.has(row.modelId)}
+										onToggle={() => onToggle(row.modelId)}
+									/>
 								{/each}
 							</div>
 						{/if}
@@ -272,12 +245,12 @@
 		{/each}
 	</div>
 {:else if showEmpty}
-	<div class="rounded-lg border border-slate-200 dark:border-gray-700 px-4 py-8 text-center">
-		<p class="text-sm font-medium text-slate-900 dark:text-white">No saved collections</p>
-		<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+	<div class="rounded-lg border border-line px-4 py-8 text-center">
+		<p class="text-sm font-medium text-ink">No saved collections</p>
+		<p class="text-xs text-ink-subtle mt-1">
 			Save a set of models in the registry, then select that set here.
 		</p>
-		<a href={REGISTRY_ROUTES.collections()} class="inline-block mt-3 text-xs text-primary hover:underline">
+		<a href={REGISTRY_ROUTES.collections()} class="inline-block mt-3 link text-xs">
 			Manage collections
 		</a>
 	</div>

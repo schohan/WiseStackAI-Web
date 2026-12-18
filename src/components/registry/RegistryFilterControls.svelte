@@ -121,7 +121,7 @@
 	<section class="space-y-3">
 		<div>
 			<p class="text-sm font-semibold text-slate-900 dark:text-white">
-				Price per 1K tokens
+				Price per 1M tokens
 			</p>
 			<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
 				The right end of each slider means no limit.

@@ -840,7 +840,6 @@
 						showRangeFilters
 						requireImageInput={attachmentDraft.length > 0}
 						layout="workflow"
-						showStepNav={false}
 						step={flowStep === "prompt" ? "prompt" : "models"}
 						onStepChange={(next) => (flowStep = next)}
 						promptPreview={promptDraft}

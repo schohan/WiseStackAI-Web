@@ -83,6 +83,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | Words picked out in a passage (e.g. expected words an answer missed) | `<mark class="text-mark">` |
 | Status label | `.badge` + `.badge--success`, `--warning`, `--danger`, `--info`, `--neutral` |
 | Tabs | `components/ui/Tabs.svelte` (`.tab-list`, `.tab`, `.tab-count`) |
+| A model to add to or remove from a selection | `components/find/ModelPickRow.svelte` |
 | 2–4 exclusive views or filters | `components/ui/SegmentedControl.svelte` (`.segmented`, `.segmented-item`, `.segmented--sm`) |
 | On/off setting that applies at once | `components/ui/Switch.svelte` (`.switch`); a checkbox when saved with a form |
 | Multi-select filters | `.chip` with `aria-pressed` |

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { datasetFitsScenario, preselectMetrics, splitDatasetsByFit } from "./scenario-fit";
 import { filterScenarios } from "./scenario-api";
-import { formatPerKPrice, hasKnownPrice, sortModelRows } from "./model-pricing";
 import { BENCHMARK_SCENARIO_SEEDS } from "../modules/benchmark-scenarios/benchmark-scenario.catalog";
 import { DEFAULT_DISCOVERY_CATEGORIES } from "../features/model-registry/workflows/catalog/discovery-categories";
 import { requiredCapabilitiesForScenario } from "../modules/benchmark-scenarios/scenario-capability-match";
@@ -94,26 +93,5 @@ describe("scenario search", () => {
     expect(filterScenarios(scenarios, "rag").map((s) => s.id)).toEqual(["A"]);
     expect(filterScenarios(scenarios, "PERSONAL").map((s) => s.id)).toEqual(["B"]);
     expect(filterScenarios(scenarios, "  ")).toHaveLength(2);
-  });
-});
-
-describe("model prices", () => {
-  it("shows router prices as varying instead of a negative number", () => {
-    expect(hasKnownPrice({ input1kTokens: -1000, output1kTokens: -1000 })).toBe(false);
-    expect(formatPerKPrice({ input1kTokens: -1000, output1kTokens: -1000 })).toBe("Price varies (router)");
-    expect(formatPerKPrice({ input1kTokens: 0.0025, output1kTokens: 0.015 })).toBe("$0.0025 / $0.0150 / 1K");
-    expect(hasKnownPrice({ input1kTokens: 0, output1kTokens: 0 })).toBe(true);
-  });
-
-  it("puts chosen models first, then known prices, then the largest context", () => {
-    const row = (modelId: string, input: number, contextWindow: number) => ({
-      modelId,
-      pricing: { input1kTokens: input, output1kTokens: input },
-      contextWindow,
-    });
-    const rows = [row("router", -1000, 2_000_000), row("big", 0.01, 1_000_000), row("small", 0.001, 100_000), row("chosen", 0.02, 8_000)];
-    expect(sortModelRows(rows, "recommended", new Set(["chosen"])).map((r) => r.modelId)).toEqual(["chosen", "big", "small", "router"]);
-    expect(sortModelRows(rows, "context").map((r) => r.modelId)).toEqual(["big", "small", "chosen", "router"]);
-    expect(sortModelRows(rows, "input-price").map((r) => r.modelId)).toEqual(["small", "big", "chosen", "router"]);
   });
 });

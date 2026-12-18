@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatPer1MPrice } from "../../lib/find/model-pricing";
 	import AddToScenarioModelSelection from "../find/AddToScenarioModelSelection.svelte";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import {
@@ -132,10 +133,8 @@
 			: [],
 	);
 
-	function formatPrice(price: number): string {
-		if (price === 0) return "—";
-		if (price < 0.001) return `$${price.toFixed(4)}`;
-		return `$${price.toFixed(3)}`;
+	function formatPrice(per1k: number): string {
+		return per1k === 0 ? "—" : formatPer1MPrice(per1k);
 	}
 
 	function formatPer1m(price: number): string {
@@ -357,7 +356,7 @@
 
 			<div class="card">
 				<div class="card-header">
-					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Pricing (per 1K tokens)</h2>
+					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Pricing (per 1M tokens)</h2>
 					{#if enrichment.priceRangeInputPer1m && enrichment.priceRangeOutputPer1m && (enrichment.priceRangeInputPer1m.min !== enrichment.priceRangeInputPer1m.max || enrichment.priceRangeOutputPer1m.min !== enrichment.priceRangeOutputPer1m.max)}
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 							Across hosts: {formatPer1m(enrichment.priceRangeInputPer1m.min)}–{formatPer1m(enrichment.priceRangeInputPer1m.max)} in /

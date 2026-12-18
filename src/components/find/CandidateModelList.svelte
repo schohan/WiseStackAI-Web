@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatPerKPrice } from "../../lib/find/model-pricing";
+	import { formatModelPrice } from "../../lib/find/model-pricing";
 	import type { ProjectMatchResult } from "../../lib/find";
 
 	interface Props {
@@ -65,7 +65,7 @@
 	}
 
 	function formatPrice(pricing: { input1kTokens: number; output1kTokens: number }): string {
-		return formatPerKPrice(pricing);
+		return formatModelPrice(pricing);
 	}
 
 	function formatContextWindow(tokens: number): string {

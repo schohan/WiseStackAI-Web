@@ -1,3 +1,5 @@
+import { formatPer1MPrice } from "../../lib/find/model-pricing";
+
 /** Shared bounds for registry filter sliders (sidebar + query building). */
 export const REGISTRY_CONTEXT_MAX = 2_000_000;
 export const REGISTRY_CONTEXT_STEP = 4_000;
@@ -50,11 +52,11 @@ export function formatContextFilterValue(tokens: number): string {
 	return `${tokens}+`;
 }
 
+/** Slider values are per 1K tokens, as stored; they are shown per 1M, like the prices beside them. */
 export function formatPriceFilterMax(price: number, ceiling: number): string {
 	if (price >= ceiling) return "Any";
 	if (price <= 0) return "$0";
-	if (price < 0.001) return `≤ $${price.toFixed(4)}`;
-	return `≤ $${price.toFixed(3)}`;
+	return `≤ ${formatPer1MPrice(price)}`;
 }
 
 export function formatLeaderboardScoreFilterMin(percent: number): string {
