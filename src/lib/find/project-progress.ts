@@ -1,5 +1,3 @@
-import { FIND_ROUTES, resumeBenchmarkCandidatesHref } from "./routes";
-import { formatBenchmarkCount } from "./project-stats";
 import { pendingProposal } from "./pending-proposal";
 import {
 	JOURNEY_STEPS,
@@ -87,33 +85,6 @@ export function getProjectJourneyStepId(
 	return PROGRESS_STAGE_TO_JOURNEY[getProjectProgress(project, benchmarks).stage];
 }
 
-export function getProjectResumeUrl(
-	project: Project,
-	benchmarks: ProjectBenchmark[] = [],
-): string {
-	if (benchmarks.length === 0) {
-		return FIND_ROUTES.project(project._id);
-	}
-
-	const sorted = [...benchmarks].sort(
-		(a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-	);
-	const latest = sorted[0]!;
-
-	if (latest.status === "draft") {
-		return resumeBenchmarkCandidatesHref(project._id, latest._id);
-	}
-
-	const activeRun = (latest.runs ?? []).find(
-		(r) => r.status === "running" || r.status === "queued",
-	);
-	if (activeRun) {
-		return FIND_ROUTES.projectBenchmarkDetail(project._id, latest._id);
-	}
-
-	return FIND_ROUTES.project(project._id);
-}
-
 export function progressStageClass(stage: ProjectProgressStage): string {
 	switch (stage) {
 		case "monitoring":
@@ -129,21 +100,4 @@ export function progressStageClass(stage: ProjectProgressStage): string {
 		default:
 			return "badge--neutral";
 	}
-}
-
-export function formatProjectCardSummary(
-	_project: Project,
-	benchmarks: ProjectBenchmark[] = [],
-): string {
-	let running = 0;
-	for (const benchmark of benchmarks) {
-		running += (benchmark.runs ?? []).filter(
-			(r) => r.status === "running" || r.status === "queued",
-		).length;
-	}
-	const base = formatBenchmarkCount(benchmarks.length);
-	if (running > 0) {
-		return `${base} · ${running} running`;
-	}
-	return base;
 }

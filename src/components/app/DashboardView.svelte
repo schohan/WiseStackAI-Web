@@ -1,55 +1,41 @@
 <script lang="ts">
+	/**
+	 * The dashboard: what waits on the reader across projects first, then the most recently active
+	 * projects, a few counts, recent activity and plan usage. Project numbers come from the same
+	 * summaries as the Projects page, so they match each project's tabs.
+	 */
 	import PlanUsageLimitsPanel from "../billing/PlanUsageLimitsPanel.svelte";
 	import type { PlanUsageSummary } from "../../lib/features/billing/workflows/accounts/billing.service";
-	import DashboardNotificationsPanel from "./DashboardNotificationsPanel.svelte";
-	import RecentlyUpdatedProjectsStrip from "../find/RecentlyUpdatedProjectsStrip.svelte";
-	import type { RecentProjectItem } from "../find/RecentlyUpdatedProjectsStrip.svelte";
-	import { FIND_ROUTES, formatProjectStatsSubtitle } from "../../lib/find";
-	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
+	import NeedsYouPanel from "../find/NeedsYouPanel.svelte";
+	import { FIND_ROUTES } from "../../lib/find";
+	import { isArchivedProject } from "../../lib/find/project-stats";
+	import { loadProjectSummaries, type ProjectSummary } from "../../lib/find/project-summaries";
+	import { formatProjectRelativeTime } from "../../lib/find/project-home";
+	import { TONE_BADGE } from "../../lib/find/project-tab-views";
 	import type { DashboardNotification } from "../../lib/dashboard/notifications";
 
 	interface Props {
 		orgId: string;
 		userName: string;
 		activeTeamId?: string;
-		activeTeamName?: string;
-		/** When false, the Team Members stat card is hidden (e.g. for viewer role). */
+		/** When false, the members count is hidden (e.g. for viewers). */
 		showMembersCard?: boolean;
-		/** Org admins / billing.view: show plan limits and upgrade path */
+		/** Org admins / billing.view: show plan limits and upgrade path. */
 		showPlanUsage?: boolean;
 	}
 
-	let {
-		orgId,
-		userName,
-		activeTeamId,
-		activeTeamName,
-		showMembersCard = true,
-		showPlanUsage = false,
-	}: Props = $props();
-
-	interface ProjectStats {
-		total: number;
-		archived: number;
-		benchmarkCount: number;
-	}
-
-	interface DashboardStats {
-		projects: ProjectStats;
-		members: { total: number };
-		datasets: { total: number };
-		collections: { total: number };
-	}
+	let { orgId, userName, activeTeamId, showMembersCard = true, showPlanUsage = false }: Props = $props();
 
 	interface DashboardData {
-		stats: DashboardStats;
-		recentProjects: RecentProjectItem[];
-		gettingStarted: { hasProject: boolean };
+		members: { total: number };
 		notifications: DashboardNotification[];
 		planUsage: PlanUsageSummary | null;
 	}
 
+	const RECENT_LIMIT = 5;
+
 	let data = $state<DashboardData | null>(null);
+	let summaries = $state.raw<ProjectSummary[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
@@ -57,19 +43,27 @@
 	let restoreLoading = $state(false);
 	let restoreError = $state<string | null>(null);
 
-	let showGettingStarted = $derived(
-		!loading && data !== null && !data.gettingStarted.hasProject,
+	const active = $derived(summaries.filter(({ project }) => !isArchivedProject(project)));
+	const recent = $derived(
+		[...active]
+			.sort((a, b) => (Date.parse(b.view.lastActivityAt) || 0) - (Date.parse(a.view.lastActivityAt) || 0))
+			.slice(0, RECENT_LIMIT),
 	);
-
-	let recentProjects = $derived(data?.recentProjects ?? []);
-	let notifications = $derived(data?.notifications ?? []);
-	let planUsage = $derived(showPlanUsage ? (data?.planUsage ?? null) : null);
+	const totals = $derived(
+		active.reduce(
+			(sum, { view }) => ({ comparisons: sum.comparisons + view.comparisonCount, watches: sum.watches + view.watchCount }),
+			{ comparisons: 0, watches: 0 },
+		),
+	);
+	const firstRun = $derived(!loading && !error && data !== null && summaries.length === 0);
+	const notifications = $derived(data?.notifications ?? []);
+	const planUsage = $derived(showPlanUsage ? (data?.planUsage ?? null) : null);
 
 	$effect(() => {
-		fetchDashboard();
+		void load();
 	});
 
-	async function fetchDashboard() {
+	async function load() {
 		loading = true;
 		error = null;
 		accountDeleted = false;
@@ -84,7 +78,12 @@
 				error = body?.error ?? `Failed to load dashboard (${res.status})`;
 				return;
 			}
-			data = await res.json();
+			const [dashboard, projectSummaries] = await Promise.all([
+				res.json() as Promise<DashboardData>,
+				activeTeamId ? loadProjectSummaries(orgId, activeTeamId) : Promise.resolve([]),
+			]);
+			data = dashboard;
+			summaries = projectSummaries;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load dashboard";
 		} finally {
@@ -97,173 +96,147 @@
 		restoreLoading = true;
 		try {
 			const res = await fetch("/api/account/restore", { method: "POST" });
-			const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
+			const body = (await res.json().catch(() => null)) as { error?: string } | null;
 			if (!res.ok) {
 				restoreError = body?.error ?? "Failed to restore account.";
-				restoreLoading = false;
 				return;
 			}
 			accountDeleted = false;
-			restoreLoading = false;
-			fetchDashboard();
+			void load();
 		} catch (e) {
 			restoreError = e instanceof Error ? e.message : "Failed to restore account.";
+		} finally {
 			restoreLoading = false;
 		}
 	}
 
-	const baseStatCards = [
-		{
-			key: "projects",
-			label: "Projects",
-			icon: "M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75",
-			href: FIND_ROUTES.hub,
-			color: "text-purple-600 dark:text-purple-400",
-		},
-		{
-			key: "collections",
-			label: "Model Collections",
-			icon: "M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z",
-			href: REGISTRY_ROUTES.collections(),
-			color: "text-sky-600 dark:text-sky-400",
-		},
-		{
-			key: "members",
-			label: "Team Members",
-			icon: "M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
-			href: "/app/members",
-			color: "text-amber-600 dark:text-amber-400",
-		},
-	] as const;
-
-	const statCards = $derived(
-		showMembersCard ? baseStatCards : baseStatCards.filter((c) => c.key !== "members"),
-	);
-
-	function getStatValue(key: string): number {
-		if (!data) return 0;
-		switch (key) {
-			case "projects": return data.stats.projects.total;
-			case "collections": return data.stats.collections.total;
-			case "members": return data.stats.members.total;
-			default: return 0;
-		}
+	function activityLabel(type: DashboardNotification["type"]): string {
+		if (type === "drift") return "Watch";
+		if (type === "benchmark_running") return "Running";
+		return "Benchmark";
 	}
 
-	function getStatSub(key: string): string | null {
-		if (!data) return null;
-		if (key === "projects") {
-			return formatProjectStatsSubtitle(data.stats.projects);
-		}
-		if (key === "collections" && data.stats.collections.total > 0) {
-			return "View and manage";
-		}
-		return null;
+	function activityBadge(severity: DashboardNotification["severity"]): string {
+		if (severity === "critical") return "badge--danger";
+		if (severity === "warning") return "badge--warning";
+		return "badge--info";
+	}
+
+	/** The header bell holds every notification; this asks it to open. */
+	function openNotifications(event: MouseEvent) {
+		// Keep this click from reaching the bell's "click outside closes" handler.
+		event.stopPropagation();
+		window.dispatchEvent(new CustomEvent("ws-open-notifications"));
 	}
 </script>
 
 <div class="space-y-6">
-	<div>
-		<h1 class="page-title">
-			Welcome back, {userName}
-		</h1>
-		{#if activeTeamName}
-			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-				Active Team: <strong>{activeTeamName}</strong>
-			</p>
-		{/if}
-	</div>
+	<h1 class="page-title">Welcome back, {userName}</h1>
 
 	{#if accountDeleted}
-		<div class="notice notice--warning p-6">
-			<h2 class="text-lg font-semibold text-amber-900 dark:text-amber-100">Account deleted</h2>
-			<p class="mt-2 text-sm text-slate-700 dark:text-slate-300">
+		<div class="notice notice--warning">
+			<p class="font-semibold">Account deleted</p>
+			<p class="mt-1">
 				Your account has been deleted. You can restore it now to continue using the app with the same account, or sign up again later with a new account.
 			</p>
-			<div class="mt-4 flex flex-wrap items-center gap-3">
-				<button aria-busy={restoreLoading}
-					type="button"
-					onclick={handleRestoreAccount}
-					disabled={restoreLoading}
-					class="btn btn--primary"
-				>
-					{restoreLoading ? "Restoring…" : "Restore account"}
-				</button>
-			</div>
+			<button type="button" class="btn btn--primary mt-3" aria-busy={restoreLoading} disabled={restoreLoading} onclick={handleRestoreAccount}>
+				{restoreLoading ? "Restoring…" : "Restore account"}
+			</button>
 			{#if restoreError}
-				<p class="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">{restoreError}</p>
+				<p class="text-error mt-2" role="alert">{restoreError}</p>
 			{/if}
 		</div>
 	{:else if error}
-		<div class="card card-body">
-			<div class="flex items-center gap-3 text-danger">
-				<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-				</svg>
-				<p class="text-sm">{error}</p>
-				<button class="btn btn--ghost text-sm ml-auto" onclick={fetchDashboard}>Retry</button>
-			</div>
+		<div class="notice notice--danger" role="alert">
+			{error}
+			<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
 		</div>
+	{:else if loading}
+		<div class="space-y-4" role="status" aria-label="Loading dashboard">
+			<div class="h-28 animate-pulse rounded-card border border-line bg-surface-muted"></div>
+			<div class="h-48 animate-pulse rounded-card border border-line bg-surface-muted"></div>
+		</div>
+	{:else if firstRun}
+		<section class="panel panel--accent p-6" aria-labelledby="first-run-title">
+			<p class="eyebrow eyebrow--accent">Get started</p>
+			<h2 id="first-run-title" class="section-title">Create your first project</h2>
+			<p class="mt-1 max-w-xl text-sm text-ink-muted">
+				A project holds one use of AI in your product, such as support replies or document Q&amp;A. Inside it you compare models on your prompts, choose one and watch it.
+			</p>
+			<a href={FIND_ROUTES.new} class="btn btn--primary mt-4">Create project</a>
+		</section>
+	{:else}
+		<NeedsYouPanel summaries={active} emptyText="Nothing needs you right now." />
+
+		<section class="panel" aria-labelledby="recent-projects-title">
+			<div class="flex items-center justify-between gap-3">
+				<h2 id="recent-projects-title" class="section-title">Recent projects</h2>
+				<a href={FIND_ROUTES.hub} class="link text-sm">All projects →</a>
+			</div>
+			<ul class="mt-3 divide-y divide-line rounded-lg border border-line bg-surface">
+				{#each recent as { project, view } (project._id)}
+					<li>
+						<a href={FIND_ROUTES.project(project._id)} class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-surface-muted">
+							<span class="min-w-0 flex-1">
+								<span class="block wrap-anywhere text-sm font-medium text-ink">{project.name}</span>
+								<span class="block text-xs text-ink-subtle">
+									{view.facts.join(" · ") || "Nothing yet"} · {formatProjectRelativeTime(view.lastActivityAt)}
+								</span>
+							</span>
+							<span class="badge {TONE_BADGE[view.status.tone]} shrink-0">{view.status.label}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+
+		<dl class="grid grid-cols-2 gap-3 {showMembersCard ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}">
+			<div class="stat">
+				<dt class="stat-label">Projects</dt>
+				<dd class="stat-value">{active.length}</dd>
+			</div>
+			<div class="stat">
+				<dt class="stat-label">Comparisons</dt>
+				<dd class="stat-value">{totals.comparisons}</dd>
+			</div>
+			<div class="stat">
+				<dt class="stat-label">Watched model choices</dt>
+				<dd class="stat-value">{totals.watches}</dd>
+			</div>
+			{#if showMembersCard && data}
+				<div class="stat">
+					<dt class="stat-label">Organization members</dt>
+					<dd class="stat-value">{data.members.total}</dd>
+					<dd class="stat-note"><a href="/app/members" class="link">Manage</a></dd>
+				</div>
+			{/if}
+		</dl>
+
+		{#if notifications.length > 0}
+			<section class="panel" aria-labelledby="activity-title">
+				<div class="flex items-center justify-between gap-3">
+					<h2 id="activity-title" class="section-title">Recent activity</h2>
+					<button type="button" class="link text-sm" onclick={openNotifications}>All notifications</button>
+				</div>
+				<ul class="mt-3 divide-y divide-line">
+					{#each notifications as item (item.id)}
+						<li>
+							<a href={item.href} class="-mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-surface-muted">
+								<span class="badge {activityBadge(item.severity)} shrink-0">{activityLabel(item.type)}</span>
+								<span class="min-w-0 flex-1">
+									<span class="block truncate text-sm font-medium text-ink">{item.title}</span>
+									<span class="mt-0.5 block line-clamp-2 text-xs text-ink-muted">{item.message}</span>
+								</span>
+								<span class="shrink-0 text-xs tabular-nums text-ink-subtle">{formatProjectRelativeTime(item.occurredAt)}</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 	{/if}
 
-	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-		{#each statCards as card}
-			<a href={card.href} class="card card-body hover:shadow-md group">
-				{#if loading}
-					<div class="animate-pulse space-y-3">
-						<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-20"></div>
-						<div class="h-8 bg-slate-200 dark:bg-gray-700 rounded w-12"></div>
-					</div>
-				{:else}
-					<div class="flex items-start justify-between">
-						<div>
-							<p class="text-sm font-medium text-slate-500 dark:text-slate-400">{card.label}</p>
-							<p class="text-3xl font-bold text-slate-900 dark:text-white mt-1">
-								{getStatValue(card.key)}
-							</p>
-							{#if getStatSub(card.key)}
-								<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{getStatSub(card.key)}</p>
-							{/if}
-						</div>
-						<div class="{card.color} opacity-80 group-hover:opacity-100 transition-opacity">
-							<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" d={card.icon} />
-							</svg>
-						</div>
-					</div>
-				{/if}
-			</a>
-		{/each}
-	</div>
-
-	<RecentlyUpdatedProjectsStrip projects={recentProjects} {loading} />
-
-	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-		<div class="{showGettingStarted ? 'lg:col-span-2' : 'lg:col-span-3'}">
-			<DashboardNotificationsPanel {notifications} {loading} />
-		</div>
-
-		{#if showGettingStarted}
-			<div class="card">
-				<div class="card-header">
-					<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting started</h2>
-				</div>
-				<div class="card-body">
-					<a
-						href={FIND_ROUTES.hub}
-						class="inline-flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
-					>
-						Projects
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-						</svg>
-					</a>
-				</div>
-			</div>
-		{/if}
-	</div>
-
-	{#if showPlanUsage}
-		<PlanUsageLimitsPanel {planUsage} loading={loading} compact={false} />
+	{#if showPlanUsage && !accountDeleted}
+		<PlanUsageLimitsPanel {planUsage} {loading} compact={false} />
 	{/if}
 </div>

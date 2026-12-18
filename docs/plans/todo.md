@@ -1,3 +1,32 @@
+# Dashboard: what needs you first, true numbers, shared look (2026-12-18, built)
+
+**Review findings (`/app`, `src/components/app/DashboardView.svelte`, `GET /api/orgs/<org>/dashboard`):**
+- **Nothing tells you what to do.** The page opens with three count cards (Projects, Model Collections, Team Members) that take a whole phone screen, then recent projects, then a notifications list. Approvals waiting, answer changes, failed runs, comparisons without a model choice: none of it shows here, though the Projects page now works it out.
+- **Wrong counts.** "Projects 3 · 5 benchmarks" and "Composer check (test) · 4 benchmarks" (its tab says 2): the API counts runs as benchmarks from the team-wide list and leaves out comparisons and watches, the bug fixed on the Projects page and switcher. Recent-project links use `getProjectResumeUrl` ("Another project" opens a benchmark draft wizard).
+- **Dead-end links.** A drift notification for a model-choice watch has no benchmark, so it links to the Projects list instead of the project's Watches.
+- **Two feeds.** "Notifications" here is a different list from the bell (`/api/orgs/<org>/notifications`): different items, no read state, and the bell's are the ones people act on.
+- **Leftovers.** The API returns `monitoringProjects` and `driftAccess` nobody reads, counts datasets it never shows, and logs the whole response at info (plan usage included). `InProgressProjectsStrip.svelte` is no longer used. "Team Members" counts the whole organization's members. "Active Team: General" repeats the team picker beside it. The empty-org "Getting started" card is just a link to Projects.
+- **Styles.** Hand-written `slate`/`gray` cards and skeletons, decorative purple/sky/amber icons; the recent-project tiles turn light grey in dark mode.
+
+**Plan:**
+- [x] **Needs you first.** Move the Projects page's "Needs you" panel into `src/components/find/NeedsYouPanel.svelte` and put it at the top of the dashboard, fed by `loadProjectSummaries` (same items, same links, five then "Show all" to `/app/projects?filter=attention`). When nothing waits, one quiet line: "Nothing needs you right now."
+- [x] **Recent projects.** The five most recently active projects as compact rows with the cards' facts line and status badge, linking to each project's home; "All projects →". Same data, so the numbers match the tabs.
+- [x] **Recent activity.** Keep a short list (5) under its honest name, with links that land: drift alerts on the project's Watches (or the benchmark when there is one), completed benchmarks on their results. "See all" opens the bell's list. Shared relative-time helper instead of the two copies.
+- [x] **Counts row, smaller.** Replace the three big cards with one `.stat` row: projects, comparisons, watches, organization members (when allowed). Drop Model Collections here (it stays in the sidebar).
+- [x] **Empty organization.** A proper first-run panel: "Create your first project" (primary button to New project) and one line on what a project is, instead of the Getting started link.
+- [x] **API clean-up.** The dashboard API returns only notifications and plan usage; drop the project stats, `monitoringProjects`, `driftAccess`, the datasets count and the info log of the whole body. Delete `InProgressProjectsStrip.svelte`, and `RecentlyUpdatedProjectsStrip.svelte` once replaced.
+- [x] **Styles.** Shared classes only (`.panel`, `.stat`, `.badge--*`, `.link`, role colours); title "Welcome back, <name>" without the team line. Plan usage stays at the bottom for billing viewers.
+- [x] Docs: runbook for the dashboard (find it or note it in 06), coding standards entry for `NeedsYouPanel`.
+- [x] Checks: vitest, svelte-check (≤56), astro check; browser at 1440px and 375px, light and dark, with attention items and with none, and an empty team.
+
+**Review (built):**
+- `NeedsYouPanel.svelte` is shared by the dashboard and the Projects page; both load `loadProjectSummaries`, so the dashboard's project facts and counts match the tabs (Composer check: 4 comparisons · 3 watched · 2 benchmarks, not "4 benchmarks").
+- Recent projects link to the project home (not the old "resume" guess). Counts row: projects, comparisons, watched model choices, organization members (with Manage). Model Collections dropped here.
+- Recent activity (5): a model choice watch's alert now links to the project's Watches (`notifications.ts`, test added). "All notifications" opens the header bell via a `ws-open-notifications` window event; the button stops the click so the bell's click-outside doesn't close it at once.
+- API returns only `members`, `notifications`, `planUsage`; it no longer logs the whole body at info, and errors are logged. Removed `InProgressProjectsStrip`, `RecentlyUpdatedProjectsStrip`, `DashboardNotificationsPanel`, and helpers left without callers (`computeProjectStats`, `toProjectViews`, `formatProjectStatsSubtitle`, `getProjectResumeUrl`, `formatProjectCardSummary`) with their tests. `loadBenchmarksByProject` stays for `BenchmarkProjectPicker`.
+- Checked in the browser: 1440px light and dark, 375px with no horizontal scroll, every link's target, the bell opening from "All notifications", and the Projects page's panel unchanged. Not checked: the first-run panel (no empty team to hand).
+
+
 # Project switcher: same counts, same section, what needs you (2026-12-18, built)
 
 **Review findings (`src/components/find/ProjectSwitcher.svelte`, the project crumb's menu on every project page):**

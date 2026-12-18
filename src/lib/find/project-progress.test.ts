@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-	formatProjectCardSummary,
 	getBenchmarkProgress,
 	getProjectProgress,
-	getProjectResumeUrl,
 } from "./project-progress";
 import type { Project, ProjectBenchmark } from "./types";
 
@@ -108,63 +106,5 @@ describe("getProjectProgress", () => {
 			},
 		];
 		expect(getProjectProgress(base, evs).stage).toBe("saved");
-	});
-});
-
-describe("formatProjectCardSummary", () => {
-	it("describes empty project", () => {
-		expect(formatProjectCardSummary(base, [])).toBe("No benchmarks yet");
-	});
-
-	it("describes benchmark count", () => {
-		expect(formatProjectCardSummary(base, [evalBase])).toBe("1 benchmark");
-	});
-
-	it("includes running count when applicable", () => {
-		const evs = [
-			{
-				...evalBase,
-				runs: [{ _id: "run-1", status: "running", createdAt: "", updatedAt: "" }],
-			},
-		];
-		expect(formatProjectCardSummary(base, evs)).toBe("1 benchmark · 1 running");
-	});
-});
-
-describe("getProjectResumeUrl", () => {
-	it("links to project when no benchmarks", () => {
-		expect(getProjectResumeUrl(base, [])).toBe("/app/projects/ws1");
-	});
-
-	it("links to wizard when draft has models selected", () => {
-		const evs = [{ ...evalBase, shortlistedModelIds: ["m1"], scenarioId: "sc-1" }];
-		expect(getProjectResumeUrl(base, evs)).toContain(
-			"/app/projects/ws1/benchmark/new?benchmarkId=eval-1",
-		);
-	});
-
-	it("links to benchmark detail when a run is active", () => {
-		const evs = [
-			{
-				...evalBase,
-				status: "active",
-				runs: [{ _id: "run-1", status: "queued", createdAt: "", updatedAt: "" }],
-			},
-		];
-		expect(getProjectResumeUrl(base, evs)).toBe(
-			"/app/projects/ws1/benchmark/eval-1",
-		);
-	});
-
-	it("links to project overview when evaluated but idle", () => {
-		const evs = [
-			{
-				...evalBase,
-				_id: "eval-abc",
-				status: "active",
-				runs: [{ _id: "run-1", status: "completed", createdAt: "", updatedAt: "" }],
-			},
-		];
-		expect(getProjectResumeUrl(base, evs)).toBe("/app/projects/ws1");
 	});
 });

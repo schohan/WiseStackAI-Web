@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-	computeProjectStats,
 	countDriftMonitoredBenchmarks,
 	formatBenchmarkCount,
-	formatProjectStatsSubtitle,
 	isArchivedProject,
 	normalizeProjectListFilter,
 	sortProjectsForList,
@@ -62,30 +60,6 @@ describe("projectMatchesFilter", () => {
 	});
 });
 
-describe("computeProjectStats", () => {
-	it("counts active and archived projects separately", () => {
-		const stats = computeProjectStats([
-			base,
-			{ ...base, _id: "ws2" },
-			archived,
-		]);
-		expect(stats.total).toBe(2);
-		expect(stats.archived).toBe(1);
-		expect(stats.benchmarkCount).toBe(0);
-	});
-
-	it("sums benchmark counts across active projects", () => {
-		const stats = computeProjectStats(
-			[base, { ...base, _id: "ws2" }],
-			{
-				ws1: [{ _id: "e1" } as never, { _id: "e2" } as never],
-				ws2: [{ _id: "e3" } as never],
-			},
-		);
-		expect(stats.benchmarkCount).toBe(3);
-	});
-});
-
 describe("drift monitoring helpers", () => {
 	const monitoredEval = {
 		_id: "e1",
@@ -137,27 +111,5 @@ describe("formatBenchmarkCount", () => {
 		expect(formatBenchmarkCount(0)).toBe("No benchmarks yet");
 		expect(formatBenchmarkCount(1)).toBe("1 benchmark");
 		expect(formatBenchmarkCount(3)).toBe("3 benchmarks");
-	});
-});
-
-describe("formatProjectStatsSubtitle", () => {
-	it("returns benchmark count when present", () => {
-		expect(
-			formatProjectStatsSubtitle({
-				total: 2,
-				archived: 0,
-				benchmarkCount: 5,
-			}),
-		).toBe("5 benchmarks");
-	});
-
-	it("returns null when no benchmarks", () => {
-		expect(
-			formatProjectStatsSubtitle({
-				total: 2,
-				archived: 0,
-				benchmarkCount: 0,
-			}),
-		).toBeNull();
 	});
 });

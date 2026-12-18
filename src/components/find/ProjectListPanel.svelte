@@ -5,11 +5,12 @@
 	 */
 	import { onMount } from "svelte";
 	import { FIND_ROUTES } from "../../lib/find";
-	import { loadProjectSummaries } from "../../lib/find/project-summaries";
+	import { loadProjectSummaries, type ProjectSummary } from "../../lib/find/project-summaries";
+	import NeedsYouPanel from "./NeedsYouPanel.svelte";
 	import ProjectCard from "./ProjectCard.svelte";
 	import SegmentedControl from "../ui/SegmentedControl.svelte";
-	import type { AttentionItem, ProjectCardView, ProjectHubFilter } from "../../lib/find/project-card";
-	import { matchesSearch, SEARCH_THRESHOLD, TONE_BADGE } from "../../lib/find/project-tab-views";
+	import type { ProjectCardView, ProjectHubFilter } from "../../lib/find/project-card";
+	import { matchesSearch, SEARCH_THRESHOLD } from "../../lib/find/project-tab-views";
 	import ProjectSortControl from "./ProjectSortControl.svelte";
 	import {
 		isArchivedProject,
@@ -29,30 +30,18 @@
 	let { orgId, initialFilter = "active", activeTeamId }: Props = $props();
 
 	let projects = $state<Project[]>([]);
-	let views = $state.raw(new Map<string, ProjectCardView>());
+	let summaries = $state.raw<ProjectSummary[]>([]);
+	const views = $derived(new Map<string, ProjectCardView>(summaries.map((item) => [item.project._id, item.view])));
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	// svelte-ignore state_referenced_locally
 	let filter = $state<ProjectHubFilter>(initialFilter);
 	let sortMode = $state<ProjectSortMode>("name");
 	let query = $state("");
-	let showAllAttention = $state(false);
 
 	const active = $derived(projects.filter((project) => !isArchivedProject(project)));
 	const archivedCount = $derived(projects.length - active.length);
 	const needingAttention = $derived(active.filter((project) => (views.get(project._id)?.attention.length ?? 0) > 0));
-
-	/** Every waiting item across projects, most urgent first, then the most recently active project. */
-	const attentionItems = $derived(
-		needingAttention
-			.flatMap((project) => (views.get(project._id)?.attention ?? []).map((item, rank) => ({ ...item, rank, project })))
-			.sort(
-				(a, b) =>
-					a.rank - b.rank ||
-					Date.parse(views.get(b.project._id)?.lastActivityAt ?? "") - Date.parse(views.get(a.project._id)?.lastActivityAt ?? ""),
-			),
-	);
-	const shownAttention = $derived(showAllAttention ? attentionItems : attentionItems.slice(0, 5));
 
 	const filterOptions = $derived([
 		{ id: "active" as const, label: `All (${active.length})` },
@@ -73,9 +62,8 @@
 		loading = true;
 		error = null;
 		try {
-			const summaries = await loadProjectSummaries(orgId, activeTeamId);
+			summaries = await loadProjectSummaries(orgId, activeTeamId);
 			projects = summaries.map((item) => item.project);
-			views = new Map(summaries.map((item) => [item.project._id, item.view]));
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load projects";
 		} finally {
@@ -104,37 +92,11 @@
 		else url.searchParams.set("filter", next);
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
-
-	function itemKey(item: AttentionItem & { project: Project }) {
-		return `${item.project._id}-${item.kind}`;
-	}
 </script>
 
 <div class="space-y-6">
-	{#if !loading && !error && attentionItems.length > 0}
-		<section class="panel panel--accent" aria-labelledby="needs-you-title">
-			<p class="eyebrow eyebrow--accent">Needs you</p>
-			<h2 id="needs-you-title" class="section-title">
-				{attentionItems.length} {attentionItems.length === 1 ? "thing waits" : "things wait"} across {needingAttention.length}
-				{needingAttention.length === 1 ? "project" : "projects"}
-			</h2>
-			<ul class="mt-3 divide-y divide-line rounded-lg border border-line bg-surface">
-				{#each shownAttention as item (itemKey(item))}
-					<li>
-						<a href={item.href} class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-surface-muted">
-							<span class="badge {TONE_BADGE[item.tone]}">{item.label}</span>
-							<span class="min-w-0 flex-1 wrap-anywhere text-sm font-medium text-ink">{item.project.name}</span>
-							<span class="hidden text-xs text-ink-subtle sm:inline" aria-hidden="true">Open →</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-			{#if attentionItems.length > 5}
-				<button type="button" class="link mt-2 text-sm" aria-expanded={showAllAttention} onclick={() => (showAllAttention = !showAllAttention)}>
-					{showAllAttention ? "Show fewer" : `Show all ${attentionItems.length}`}
-				</button>
-			{/if}
-		</section>
+	{#if !loading && !error}
+		<NeedsYouPanel {summaries} />
 	{/if}
 
 	<div class="flex flex-wrap items-center justify-between gap-3">

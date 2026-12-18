@@ -23,5 +23,5 @@ const showPlanUsage = ctx.isSuperadmin || (ctx.permissionKeys?.includes("billing
 ---
 <AppLayout title="Dashboard — WiseStackAI" userEmail={session.user?.email} orgName={ctx.isSuperadmin && !ctx.orgId ? "All organizations" : ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<DashboardView client:load orgId={orgId} userName={userName} showMembersCard={showMembersCard} showPlanUsage={showPlanUsage} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} />
+	<DashboardView client:load orgId={orgId} userName={userName} showMembersCard={showMembersCard} showPlanUsage={showPlanUsage} activeTeamId={ctx.activeTeamId} />
 </AppLayout>

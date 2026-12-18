@@ -67,6 +67,15 @@
 	$effect(() => {
 		void load();
 	});
+
+	/** Other pages (the dashboard's "All notifications") open the panel with this event. */
+	$effect(() => {
+		const onOpenRequest = () => {
+			if (!open) toggle();
+		};
+		window.addEventListener("ws-open-notifications", onOpenRequest);
+		return () => window.removeEventListener("ws-open-notifications", onOpenRequest);
+	});
 </script>
 
 <svelte:document onclick={onDocumentClick} onkeydown={onKey} />

@@ -1,13 +1,6 @@
 import type { ProjectDocument } from "../modules/projects/project.schema";
 import type { Project, ProjectBenchmark } from "./types";
 
-export interface ProjectStats {
-	/** Non-archived projects. */
-	total: number;
-	archived: number;
-	benchmarkCount: number;
-}
-
 export function formatBenchmarkCount(count: number): string {
 	if (count === 0) return "No benchmarks yet";
 	return `${count} benchmark${count === 1 ? "" : "s"}`;
@@ -46,30 +39,6 @@ export function projectDocumentToView(project: ProjectDocument): Project {
 		createdAt: project.createdAt.toISOString(),
 		updatedAt: project.updatedAt.toISOString(),
 	};
-}
-
-export function toProjectViews(projects: ProjectDocument[]): Project[] {
-	return projects.map(projectDocumentToView);
-}
-
-export function computeProjectStats(
-	projects: Project[],
-	benchmarksByProject: Record<string, ProjectBenchmark[]> = {},
-): ProjectStats {
-	let total = 0;
-	let archived = 0;
-	let benchmarkCount = 0;
-
-	for (const project of projects) {
-		if (isArchivedProject(project)) {
-			archived++;
-			continue;
-		}
-		total++;
-		benchmarkCount += (benchmarksByProject[project._id] ?? []).length;
-	}
-
-	return { total, archived, benchmarkCount };
 }
 
 export function projectMatchesFilter(
@@ -129,11 +98,6 @@ export function writeProjectSortMode(mode: ProjectSortMode): void {
 	if (typeof window !== "undefined") {
 		window.dispatchEvent(new CustomEvent("ws-project-sort", { detail: mode }));
 	}
-}
-
-export function formatProjectStatsSubtitle(stats: ProjectStats): string | null {
-	if (stats.benchmarkCount === 0) return null;
-	return formatBenchmarkCount(stats.benchmarkCount);
 }
 
 export function projectHasDriftMonitoring(benchmarks: ProjectBenchmark[] = []): boolean {
