@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ConfirmDialog from "../../../../components/ui/ConfirmDialog.svelte";
 	import { filterModels } from "../../../find/model-filter";
 	import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
 	import { fetchModelAccess } from "../../../find/model-access-api";
@@ -45,7 +46,7 @@
 	import BenchmarkSummaryRail from "./BenchmarkSummaryRail.svelte";
 	import ScenarioCardGrid from "../../../../components/scenarios/ScenarioCardGrid.svelte";
 	import { listBenchmarkScenarios } from "../../../find/scenario-api";
-	import { preselectMetrics } from "../../../find/scenario-fit";
+	import { datasetFitsScenario, preselectMetrics } from "../../../find/scenario-fit";
 	import type { BenchmarkScenarioSummary, ProjectCompliance } from "../../../find/types";
 	import { fetchCollectionEvalModels } from "../../../registry/model-collection-api";
 	import {
@@ -220,11 +221,24 @@
 		BENCHMARK_CREATION_STEPS.find((s) => s.id === currentStep) ?? BENCHMARK_CREATION_STEPS[0],
 	);
 
+	const scenario = $derived(
+		scenarios.find((item) => item.id === scenarioId) ?? null,
+	);
 	const stepGate = $derived({
 		hasScenario: scenarioId !== "",
 		modelCount: selectedModelIds.size,
 		hasDataset: hasReadyDataset,
+		runsSupported: scenario?.runsSupported !== false,
 	});
+	const shortlistOnly = $derived(scenario?.runsSupported === false);
+	// A saved draft of a shortlist-only scenario reopens on Models, where its setup ends.
+	$effect(() => {
+		if (shortlistOnly && (currentStep === "dataset" || currentStep === "run")) currentStep = "models";
+	});
+	/** The attached dataset isn't one the scenario's datasets would list as a fit. */
+	const datasetMismatch = $derived(
+		Boolean(scenario && selectedDataset && hasReadyDataset && !datasetFitsScenario(selectedDataset, scenario)),
+	);
 
 	const stepAccess = $derived(
 		BENCHMARK_CREATION_STEPS.map((step) => ({
@@ -245,9 +259,6 @@
 		if (selectedModelIds.size === 0) currentStep = "models";
 	}
 
-	const scenario = $derived(
-		scenarios.find((item) => item.id === scenarioId) ?? null,
-	);
 	const runCases = $derived(casesToRun(sampleCount, runConfig.caseLimit));
 	const isQuickCheck = $derived(runConfig.caseLimit !== undefined && runCases < sampleCount);
 	const estimate = $derived(
@@ -577,6 +588,20 @@
 		void goToStep("dataset");
 	}
 
+	/** Shortlist-only scenarios: save the shortlist as a draft and go back to the benchmarks. */
+	async function finishShortlist() {
+		if (wizardBusy) return;
+		error = null;
+		submitting = true;
+		try {
+			await persistDraftAndModels();
+			window.location.href = FIND_ROUTES.projectBenchmarks(projectId);
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to save the shortlist";
+			submitting = false;
+		}
+	}
+
 	function selectDataset(dataset: DatasetDisplay, version?: number) {
 		markDraftEdited();
 		const selection = selectReadyDatasetVersion(dataset, version);
@@ -757,13 +782,10 @@
 		currentStep = BENCHMARK_CREATION_STEPS[idx - 1].id;
 	}
 
+	let confirmDiscard = $state(false);
+
 	async function discardDraft() {
 		if (!canDiscardDraft || wizardBusy) return;
-		const name = benchmarkName.trim();
-		const message = name
-			? `Discard “${name}”? This draft has not been run and will be permanently removed.`
-			: "Discard this draft? It has not been run and will be permanently removed.";
-		if (!confirm(message)) return;
 		discarding = true;
 		error = null;
 		try {
@@ -899,7 +921,7 @@
 		<p role="alert" class="mb-3 text-sm text-danger">{error}</p>
 		<button type="button" class="btn btn--secondary" onclick={initializeDraft}>Retry</button>
 	{:else}
-		<p role="status" class="text-sm text-slate-600 dark:text-slate-400">Loading your saved setup…</p>
+		<p role="status" class="text-sm text-ink-muted">Loading your saved setup…</p>
 	{/if}
 {:else}
 <div>
@@ -907,22 +929,22 @@
 
 	<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h2 class="text-xl font-semibold text-slate-900 dark:text-white">
+			<h2 class="section-title">
 				Step {stepIndex(currentStep) + 1} · {currentStepMeta.label}
 			</h2>
-			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+			<p class="mt-1 text-sm text-ink-muted">
 				{currentStepMeta.description}
 			</p>
 		</div>
 			{#if draftStarted && draftSaved !== null}
-				<p role="status" class="text-sm text-slate-500 dark:text-slate-400">
+				<p role="status" class="text-sm text-ink-subtle">
 					{draftSaved ? "Draft saved in this browser" : "Draft could not be saved in this browser"}
 				</p>
 			{/if}
 		</div>
 
 	{#if copiedFrom}
-		<p class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900">
+		<p class="panel panel--muted mb-4 text-sm text-ink">
 			Copied from <span class="font-semibold">{copiedFrom.name}</span>{#if copiedFrom.runNumber} · Run #{copiedFrom.runNumber}{/if}
 		</p>
 	{/if}
@@ -934,21 +956,18 @@
 	{/if}
 
 	{#if currentStep === "models" && sourceMatch?.unavailableModels?.length}
-		<p role="status" class="mb-3 text-sm text-amber-700 dark:text-amber-300">Choose replacements for unavailable models from the comparison: {sourceMatch.unavailableModels.join(", ")}.</p>
+		<p role="status" class="notice notice--warning mb-4 px-4 py-3 text-sm">Choose replacements for unavailable models from the comparison: {sourceMatch.unavailableModels.join(", ")}.</p>
 	{/if}
 	{#if currentStep === "models" && preselectNote}
-		<p role="status" class="mb-3 text-sm text-slate-600 dark:text-slate-300">{preselectNote}</p>
+		<p role="status" class="mb-3 text-sm text-ink-muted">{preselectNote}</p>
 	{/if}
 	{#if currentStep === "models" && modelLoadAttempted && !modelsLoaded && !modelsLoading}
 		<button type="button" class="btn btn--secondary mb-4 text-sm" onclick={loadModels}>Retry loading models</button>
 	{/if}
 
 	{#if error}
-		<div
-			class="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 mb-5"
-			role="alert"
-		>
-			<p class="text-sm text-danger">
+		<div class="notice notice--danger mb-5 px-4 py-3" role="alert">
+			<p class="text-sm">
 				{error}
 				{#if error.toLowerCase().includes("credit")}
 					<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
@@ -968,10 +987,12 @@
 			disabled={wizardBusy}
 			allowBlank={false}
 		/>
-		{#if scenario?.runsSupported === false}
-			<p class="mt-4 text-sm text-amber-800 dark:text-amber-200">Benchmark runs can't call these models yet. You can shortlist and compare them now.</p>
-		{/if}
 	{:else if currentStep === "models"}
+		{#if shortlistOnly}
+			<p role="status" class="notice notice--info mb-4 px-4 py-3 text-sm">
+				Runs can't call {scenario?.title} models yet, so there's no dataset or run to set up. Shortlist the models you want, then choose Done to keep them as a draft.
+			</p>
+		{/if}
 		<BenchmarkModelShortlistEditor
 			{orgId}
 			{activeTeamId}
@@ -995,7 +1016,7 @@
 	<div class="min-w-0">
 	{#if currentStep === "dataset"}
 		{#if scenarioId === TICKET_ROUTING_SCENARIO_ID}
-			<p class="mb-3 text-sm text-slate-600 dark:text-slate-400">
+			<p class="mb-3 text-sm text-ink-muted">
 				For exact routing checks, use structured output cases with expected <code>topic</code> and <code>queue</code> strings. Include your routing rules in the input or context.
 			</p>
 		{/if}
@@ -1023,14 +1044,18 @@
 				: undefined}
 		/>
 	{:else if currentStep === "run"}
-		<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-6">
-			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Ready to run</h2>
+		{#if datasetMismatch}
+			<p role="status" class="notice notice--warning mb-4 px-4 py-3 text-sm">
+				{selectedDataset?.name} isn't a {scenario?.title} dataset, so the metrics below come from its cases rather than from the scenario. Choose another dataset if you meant to test {scenario?.title}.
+			</p>
+		{/if}
+		<div class="panel p-6">
 			<div class="form-group">
 				<label class="form-label" for="eval-title">Benchmark name</label>
 				<input id="eval-title" type="text" class="form-input" bind:value={benchmarkName} oninput={markDraftEdited} maxlength={120} disabled={wizardBusy} />
 			</div>
 			<div class="form-group mt-3">
-				<label class="form-label" for="eval-description">Description <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span></label>
+				<label class="form-label" for="eval-description">Description <span class="font-normal text-ink-subtle">(optional)</span></label>
 				<textarea
 					id="eval-description"
 					class="form-input"
@@ -1041,12 +1066,12 @@
 					placeholder="What decision should this run support?"
 				></textarea>
 			</div>
-			<div class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-6">
+			<div class="mt-6 border-t border-line pt-6">
 				{#if metricsLoading}
-					<p class="text-sm text-slate-500 dark:text-slate-400">Loading suggested metrics…</p>
+					<p class="text-sm text-ink-subtle">Loading suggested metrics…</p>
 				{:else}
 					{#if datasetWarnings.length}
-						<ul class="mb-4 space-y-1 text-xs text-amber-800 dark:text-amber-200">
+						<ul class="notice notice--warning mb-4 space-y-1 px-4 py-3 text-xs">
 							{#each datasetWarnings as warning (warning)}
 								<li>{warning}</li>
 							{/each}
@@ -1095,13 +1120,13 @@
 						disabled={wizardBusy}
 					/>
 					{#if needsJudge}
-						<label class="mt-4 block text-sm font-medium text-slate-900 dark:text-white" for="judge-model">
+						<label class="mt-4 block text-sm font-medium text-ink" for="judge-model">
 							Judge model
 						</label>
 						{#if copiedJudge && modelsLoaded && !judgeChoices.some((model) => model._id === copiedJudge?.modelId)}
-							<p class="mt-1 text-sm text-amber-800 dark:text-amber-200">The copied judge model is unavailable. Select a replacement.</p>
+							<p class="mt-1 text-sm text-amber-700 dark:text-amber-300">The copied judge model is unavailable. Select a replacement.</p>
 						{/if}
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-2">
+						<p class="text-xs text-ink-subtle mt-0.5 mb-2">
 							Scores faithfulness and factual correctness. A candidate used as the judge is left out of the automatic rank.
 						</p>
 						<select
@@ -1119,49 +1144,54 @@
 							{/each}
 						</select>
 					{/if}
+					{#if sampleCount <= QUICK_CHECK_CASES}
+						<div class="mt-6 mb-5">
+							<p class="text-sm font-semibold text-ink">Run size</p>
+							<p class="mt-0.5 text-xs text-ink-subtle">All {sampleCount} cases. With this few, a full run is already quick.</p>
+						</div>
+					{:else}
 					<fieldset class="mt-6 mb-5">
-						<legend class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Run size</legend>
+						<legend class="mb-2 text-sm font-semibold text-ink">Run size</legend>
 						<div class="grid gap-2 sm:grid-cols-2">
 							<label class="card p-3 flex gap-2 cursor-pointer {isQuickCheck ? 'ring-2 ring-primary bg-primary/5' : ''}">
-								<input type="radio" name="run-size" checked={isQuickCheck} disabled={wizardBusy || sampleCount <= QUICK_CHECK_CASES} onchange={() => setRunSize(true)} />
+								<input type="radio" name="run-size" checked={isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(true)} />
 								<span>
-									<span class="block text-sm font-medium text-slate-900 dark:text-white">Quick check</span>
-									<span class="block text-xs text-slate-500 dark:text-slate-400">
-										{sampleCount <= QUICK_CHECK_CASES ? `This dataset has ${sampleCount} cases, so a full run is already quick.` : `The first ${QUICK_CHECK_CASES} cases. Cheaper, for a first look.`}
-									</span>
+									<span class="block text-sm font-medium text-ink">Quick check</span>
+									<span class="block text-xs text-ink-subtle">The first {QUICK_CHECK_CASES} cases. Cheaper, for a first look.</span>
 								</span>
 							</label>
 							<label class="card p-3 flex gap-2 cursor-pointer {!isQuickCheck ? 'ring-2 ring-primary bg-primary/5' : ''}">
 								<input type="radio" name="run-size" checked={!isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(false)} />
 								<span>
-									<span class="block text-sm font-medium text-slate-900 dark:text-white">Full run</span>
-									<span class="block text-xs text-slate-500 dark:text-slate-400">All {sampleCount} cases. Use this for a decision.</span>
+									<span class="block text-sm font-medium text-ink">Full run</span>
+									<span class="block text-xs text-ink-subtle">All {sampleCount} cases. Use this for a decision.</span>
 								</span>
 							</label>
 						</div>
 					</fieldset>
+					{/if}
 					<fieldset>
-						<legend class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Profile</legend>
+						<legend class="text-sm font-semibold text-ink mb-2">Profile</legend>
 						<div class="grid gap-2 sm:grid-cols-2">
 							{#each RUN_PROFILES as profile (profile.id)}
 								<label class="card p-3 flex gap-2 cursor-pointer {runProfile === profile.id ? 'ring-2 ring-primary bg-primary/5' : ''}">
 									<input type="radio" name="run-profile" checked={runProfile === profile.id} disabled={wizardBusy} onchange={() => setRunProfile(profile.id)} />
 									<span>
-										<span class="block text-sm font-medium text-slate-900 dark:text-white">{profile.label}</span>
-										<span class="block text-xs text-slate-500 dark:text-slate-400">{profile.detail}</span>
+										<span class="block text-sm font-medium text-ink">{profile.label}</span>
+										<span class="block text-xs text-ink-subtle">{profile.detail}</span>
 									</span>
 								</label>
 							{/each}
 						</div>
 						{#if runProfile === "custom"}
-							<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Custom: you changed repetitions or temperature under Advanced.</p>
+							<p class="mt-2 text-xs text-ink-subtle">Custom: you changed repetitions or temperature under Advanced.</p>
 						{/if}
 					</fieldset>
-					<fieldset class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-4">
-						<legend class="text-sm font-semibold text-slate-900 dark:text-white">
-							Limits <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+					<fieldset class="mt-6 border-t border-line pt-4">
+						<legend class="text-sm font-semibold text-ink">
+							Limits <span class="font-normal text-ink-subtle">(optional)</span>
 						</legend>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-3">
+						<p class="text-xs text-ink-subtle mt-0.5 mb-3">
 							Models over a limit still run, but are not recommended. Both are measured in this run.
 						</p>
 						<div class="grid gap-3 sm:grid-cols-2">
@@ -1175,10 +1205,10 @@
 							</div>
 						</div>
 					</fieldset>
-					<details class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-4" bind:open={advancedOpen}>
-						<summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">
+					<details class="mt-6 border-t border-line pt-4" bind:open={advancedOpen}>
+						<summary class="cursor-pointer text-sm font-semibold text-ink">
 							Advanced
-							<span class="ml-1 font-normal text-slate-500 dark:text-slate-400">
+							<span class="ml-1 font-normal text-ink-subtle">
 								· {runConfig.runsPerSample || 1}× per case{runConfig.temperature !== undefined ? `, temperature ${runConfig.temperature}` : ""}{runConfig.seed !== undefined ? `, seed ${runConfig.seed}` : ""}{runConfig.budget?.maxCostUsd !== undefined ? `, cap $${runConfig.budget.maxCostUsd}` : ""}
 							</span>
 						</summary>
@@ -1208,7 +1238,7 @@
 				{#if submitting}
 					<div class="mt-8 text-center">
 						<div class="mx-auto w-10 h-10 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3"></div>
-						<p class="text-sm font-medium text-slate-900 dark:text-white">
+						<p class="text-sm font-medium text-ink">
 							Submitting benchmark job…
 						</p>
 					</div>
@@ -1221,14 +1251,22 @@
 			models={railModels}
 			onRemoveModel={currentStep === "run" ? undefined : removeModel}
 			{datasetLabel}
+			scoredMetrics={currentStep === "run" ? selectedMetrics : undefined}
 			{estimate}
 			disabled={wizardBusy}
 		/>
 	</div>
 	{/if}
 
-	<div class="sticky bottom-0 z-10 mt-8 -mx-1 flex items-center justify-between gap-4 border-t border-slate-200 bg-white/95 px-1 py-3 backdrop-blur dark:border-gray-700 dark:bg-gray-950/95">
-		<div class="flex items-center gap-3">
+	<div class="sticky bottom-0 z-10 mt-8 -mx-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-canvas/95 px-1 py-3 backdrop-blur">
+		<p class="order-first w-full truncate text-xs text-ink-muted sm:order-none sm:w-auto sm:text-sm" aria-live="polite">
+			{[
+				`${selectedModelIds.size} model${selectedModelIds.size === 1 ? "" : "s"}`,
+				...(currentStep === "dataset" && selectedDataset && hasReadyDataset ? [`${selectedDataset.name} v${selectedDatasetVersion}`] : []),
+				...(estimate !== null ? [`${runCases} cases`, `~${estimate.toLocaleString()} credits`] : []),
+			].join(" · ")}
+		</p>
+		<div class="flex items-center gap-3 sm:order-first">
 			<button
 				type="button"
 				class="btn btn--secondary"
@@ -1238,17 +1276,21 @@
 				Back
 			</button>
 			{#if canDiscardDraft}
-				<button aria-busy={discarding} type="button" class="link text-sm text-slate-500 dark:text-slate-400" disabled={wizardBusy} onclick={discardDraft}>
+				<button aria-busy={discarding} type="button" class="link whitespace-nowrap text-sm" disabled={wizardBusy} onclick={() => (confirmDiscard = true)}>
 					{discarding ? "Discarding…" : "Discard draft"}
 				</button>
+				<ConfirmDialog
+					bind:open={confirmDiscard}
+					title={benchmarkName.trim() ? `Discard “${benchmarkName.trim()}”?` : "Discard this draft?"}
+					confirmLabel="Discard draft"
+					tone="danger"
+					busy={discarding}
+					onconfirm={discardDraft}
+				>
+					<p>This draft has not been run. It will be permanently removed.</p>
+				</ConfirmDialog>
 			{/if}
 		</div>
-		<p class="hidden sm:block text-sm text-slate-600 dark:text-slate-300" aria-live="polite">
-			{[
-				`${selectedModelIds.size} model${selectedModelIds.size === 1 ? "" : "s"}`,
-				...(estimate !== null ? [`${runCases} cases`, `~${estimate.toLocaleString()} credits`] : []),
-			].join(" · ")}
-		</p>
 
 		<div class="flex gap-2">
 			{#if currentStep === "scenario"}
@@ -1259,6 +1301,16 @@
 					onclick={continueFromScenario}
 				>
 					Continue to models
+				</button>
+			{:else if currentStep === "models" && shortlistOnly}
+				<button
+					aria-busy={submitting}
+					type="button"
+					class="btn btn--primary"
+					disabled={selectedModelIds.size === 0 || wizardBusy || !modelsLoaded}
+					onclick={finishShortlist}
+				>
+					{submitting ? "Saving…" : "Done"}
 				</button>
 			{:else if currentStep === "models"}
 				<button
@@ -1271,11 +1323,6 @@
 				</button>
 			{:else if currentStep === "dataset"}
 				<div class="flex flex-col items-end gap-1.5">
-					{#if selectedDataset && hasReadyDataset}
-						<p class="text-right text-sm text-slate-600 dark:text-slate-300">
-							{selectedDataset.name} · v{selectedDatasetVersion} · {sampleCount} records
-						</p>
-					{/if}
 					<button
 						type="button"
 						class="btn btn--primary"
@@ -1285,7 +1332,7 @@
 						Continue to run
 					</button>
 					{#if datasetContinueHint}
-						<p class="text-xs text-slate-500 dark:text-slate-400 text-right max-w-xs">
+						<p class="text-xs text-ink-subtle text-right max-w-xs">
 							{datasetContinueHint}
 						</p>
 					{/if}

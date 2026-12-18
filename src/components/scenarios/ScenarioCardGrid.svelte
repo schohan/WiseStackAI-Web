@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { benchmarkMetricLabel } from "../../lib/features/benchmarks/ui/metric-labels";
 	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
 	import { filterScenarios } from "../../lib/find/scenario-api";
 
@@ -60,7 +61,7 @@
 			</select>
 		</div>
 		{#if loading}
-			<div class="card p-6 text-sm text-slate-500 dark:text-slate-400">Loading scenarios…</div>
+			<div class="card p-6 text-sm text-ink-subtle">Loading scenarios…</div>
 		{:else}
 			<div
 				class="grid gap-2 sm:grid-cols-2 {layout === 'side' ? 'xl:grid-cols-3' : 'lg:grid-cols-3'} max-h-[24rem] overflow-y-auto p-0.5"
@@ -76,8 +77,8 @@
 						onclick={() => onselect(null)}
 						{disabled}
 					>
-						<p class="text-sm font-semibold text-slate-900 dark:text-white">Blank</p>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
+						<p class="text-sm font-semibold text-ink">Blank</p>
+						<p class="text-xs text-ink-subtle mt-0.5 line-clamp-2">
 							Start empty. You can set a scenario later.
 						</p>
 					</button>
@@ -91,34 +92,34 @@
 						onclick={() => onselect(scenario)}
 						{disabled}
 					>
-						<p class="text-sm font-semibold leading-snug text-slate-900 dark:text-white">{scenario.title}</p>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+						<p class="text-sm font-semibold leading-snug text-ink">{scenario.title}</p>
+						<p class="text-xs text-ink-subtle mt-0.5 truncate">
 							{scenario.category}{scenario.runsSupported === false ? " · Shortlist only" : ""}
 						</p>
-						<p class="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">{scenario.description}</p>
+						<p class="text-xs text-ink-muted mt-1 line-clamp-2">{scenario.description}</p>
 					</button>
 				{:else}
-					<p class="text-sm text-slate-500 dark:text-slate-400 sm:col-span-full">No scenarios match.</p>
+					<p class="text-sm text-ink-subtle sm:col-span-full">No scenarios match.</p>
 				{/each}
 			</div>
 		{/if}
 	</div>
 
 	<aside class="card p-4 h-fit" aria-live="polite">
-		<h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">
+		<h3 class="text-sm font-semibold text-ink mb-2">
 			{selected ? selected.title : "Scenario preview"}
 		</h3>
 		{#if selected}
-			<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">{selected.description}</p>
+			<p class="text-sm text-ink-muted mb-3">{selected.description}</p>
 			{#if selected.runsSupported === false}
-				<p class="mb-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+				<p class="notice notice--warning mb-3 px-3 py-2 text-xs">
 					Benchmark runs can't call these models yet. The project can still shortlist and compare them.
 				</p>
 			{/if}
 			<p class="eyebrow mb-1">
 				What a good dataset looks like
 			</p>
-			<p class="text-sm text-slate-700 dark:text-slate-300 mb-3">
+			<p class="text-sm text-ink-muted mb-3">
 				{selected.goldenDatasetRequirements ?? "Input and expected output samples."}
 			</p>
 			{#if selected.evalMetrics.length > 0}
@@ -127,12 +128,12 @@
 				</p>
 				<div class="flex flex-wrap gap-1.5">
 					{#each selected.evalMetrics as metric (metric)}
-						<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">{metric}</span>
+						<span class="badge badge--neutral">{benchmarkMetricLabel(metric)}</span>
 					{/each}
 				</div>
 			{/if}
 		{:else}
-			<p class="text-sm text-slate-500 dark:text-slate-400">
+			<p class="text-sm text-ink-subtle">
 				No scenario. Benchmarks here pick metrics from the dataset you attach.
 			</p>
 		{/if}

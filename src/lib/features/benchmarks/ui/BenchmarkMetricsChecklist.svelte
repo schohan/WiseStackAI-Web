@@ -66,8 +66,10 @@
 
 <div class="space-y-3">
 	<div>
-		<p class="text-sm font-medium text-slate-900 dark:text-white">Benchmark metrics</p>
-		<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+		<p class="text-sm font-medium text-ink">
+			Benchmark metrics <span class="font-normal text-ink-subtle">· {allOptions.filter(isSelected).length} of {allOptions.length} selected</span>
+		</p>
+		<p class="mt-0.5 text-xs text-ink-subtle">
 			{#if suggestedMetrics.length}
 				Suggested from your dataset. Add or remove metrics before running.
 			{:else}
@@ -80,16 +82,12 @@
 		{#each allOptions as metric (metric)}
 			<button
 				type="button"
-				class="badge cursor-pointer select-none transition-colors px-2.5 py-1 text-xs
-					{isSelected(metric)
-					? 'badge--info'
-					: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}
-					{disabled ? 'opacity-50 cursor-not-allowed' : ''}"
+				class="chip gap-1.5 {disabled ? 'cursor-not-allowed opacity-50' : ''}"
 				disabled={disabled}
 				aria-pressed={isSelected(metric)}
 				onclick={() => toggle(metric)}
 			>
-				{formatLabel(metric)}
+				<span aria-hidden="true" class="w-3 text-center">{isSelected(metric) ? "✓" : "+"}</span>{formatLabel(metric)}
 			</button>
 		{/each}
 	</div>

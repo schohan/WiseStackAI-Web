@@ -60,14 +60,14 @@
 </script>
 
 <fieldset class="space-y-4" {disabled}>
-	<legend class="text-sm font-medium text-slate-900 dark:text-white">Run controls</legend>
-	<p class="text-xs text-slate-500 dark:text-slate-400">
+	<legend class="text-sm font-medium text-ink">Run controls</legend>
+	<p class="text-xs text-ink-subtle">
 		Sampling changes the answers you score. Limits cap how hard the run is allowed to work. Each
 		help icon explains when to change that control and which value a blank field keeps.
 	</p>
 
 	<div class="space-y-2">
-		<p class="text-xs font-medium text-slate-700 dark:text-slate-300">Sampling</p>
+		<p class="text-xs font-medium text-ink-muted">Sampling</p>
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div class="form-group">
 				<div class="flex items-center gap-1">
@@ -138,7 +138,7 @@
 	</div>
 
 	<div class="space-y-2">
-		<p class="text-xs font-medium text-slate-700 dark:text-slate-300">Limits</p>
+		<p class="text-xs font-medium text-ink-muted">Limits</p>
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div class="form-group">
 				<div class="flex items-center gap-1">

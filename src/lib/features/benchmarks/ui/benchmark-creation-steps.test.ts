@@ -35,6 +35,14 @@ describe("canSelectBenchmarkStep", () => {
 		expect(canSelectBenchmarkStep("run", ready)).toBe(true);
 		expect(benchmarkStepBlockedReason("run", ready)).toBeNull();
 	});
+
+	it("ends setup at Models for a shortlist-only scenario", () => {
+		const shortlistOnly: BenchmarkStepGate = { hasScenario: true, modelCount: 2, hasDataset: true, runsSupported: false };
+		expect(canSelectBenchmarkStep("models", shortlistOnly)).toBe(true);
+		expect(canSelectBenchmarkStep("dataset", shortlistOnly)).toBe(false);
+		expect(canSelectBenchmarkStep("run", shortlistOnly)).toBe(false);
+		expect(benchmarkStepBlockedReason("dataset", shortlistOnly)).toBe("Runs can't call these models yet");
+	});
 });
 
 describe("defaultBenchmarkName", () => {

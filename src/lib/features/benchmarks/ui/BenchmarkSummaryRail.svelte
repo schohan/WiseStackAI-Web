@@ -1,11 +1,14 @@
 <script lang="ts">
 	import type { BenchmarkScenarioSummary } from "../../../find/types";
+	import { benchmarkMetricLabel } from "./metric-labels";
 
 	interface Props {
 		scenario: BenchmarkScenarioSummary | null;
 		models: Array<{ id: string; name: string }>;
 		onRemoveModel?: (id: string) => void;
 		datasetLabel?: string | null;
+		/** The metrics this run will score, once chosen; until then the scenario's suggestions show. */
+		scoredMetrics?: string[];
 		/** Credits for the run as configured; null until a dataset is chosen. */
 		estimate: number | null;
 		disabled?: boolean;
@@ -16,6 +19,7 @@
 		models,
 		onRemoveModel,
 		datasetLabel = null,
+		scoredMetrics,
 		estimate,
 		disabled = false,
 	}: Props = $props();
@@ -25,38 +29,46 @@
 	<section>
 		<h2 class="eyebrow mb-1">Scenario</h2>
 		{#if scenario}
-			<p class="text-sm font-semibold text-slate-900 dark:text-white">{scenario.title}</p>
-			<p class="text-xs text-slate-500 dark:text-slate-400">{scenario.category}</p>
+			<p class="text-sm font-semibold text-ink">{scenario.title}</p>
+			<p class="text-xs text-ink-subtle">{scenario.category}</p>
 			{#if scenario.goldenDatasetRequirements}
-				<p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{scenario.goldenDatasetRequirements}</p>
+				<p class="mt-2 text-sm text-ink-muted">{scenario.goldenDatasetRequirements}</p>
 			{/if}
-			{#if scenario.evalMetrics.length}
-				<div class="mt-2 flex flex-wrap gap-1.5">
-					{#each scenario.evalMetrics as metric (metric)}
-						<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">{metric}</span>
+		{:else}
+			<p class="text-sm text-ink-muted">No scenario yet.</p>
+		{/if}
+	</section>
+
+	{#if scoredMetrics || scenario?.evalMetrics.length}
+		<section>
+			<h2 class="eyebrow mb-1">{scoredMetrics ? `Scored by (${scoredMetrics.length})` : "Suggested metrics"}</h2>
+			{#if scoredMetrics?.length === 0}
+				<p class="text-sm text-ink-subtle">No metric chosen yet.</p>
+			{:else}
+				<div class="flex flex-wrap gap-1.5">
+					{#each scoredMetrics ?? scenario?.evalMetrics ?? [] as metric (metric)}
+						<span class="badge badge--neutral">{benchmarkMetricLabel(metric)}</span>
 					{/each}
 				</div>
 			{/if}
-		{:else}
-			<p class="text-sm text-slate-600 dark:text-slate-300">No scenario yet.</p>
-		{/if}
-	</section>
+		</section>
+	{/if}
 
 	<section>
 		<h2 class="eyebrow mb-1">
 			Models ({models.length})
 		</h2>
 		{#if models.length === 0}
-			<p class="text-sm text-slate-500 dark:text-slate-400">None yet.</p>
+			<p class="text-sm text-ink-subtle">None yet.</p>
 		{:else}
 			<ul class="space-y-1">
 				{#each models as model (model.id)}
-					<li class="flex items-center justify-between gap-2 text-sm text-slate-800 dark:text-slate-200">
+					<li class="flex items-center justify-between gap-2 text-sm text-ink">
 						<span class="min-w-0 truncate" title={model.name}>{model.name}</span>
 						{#if onRemoveModel}
 							<button
 								type="button"
-								class="shrink-0 text-slate-400 hover:text-danger disabled:opacity-50"
+								class="shrink-0 text-ink-subtle hover:text-red-700 disabled:opacity-50 dark:hover:text-red-300"
 								aria-label="Remove {model.name}"
 								{disabled}
 								onclick={() => onRemoveModel?.(model.id)}
@@ -70,12 +82,12 @@
 
 	<section>
 		<h2 class="eyebrow mb-1">Dataset</h2>
-		<p class="text-sm text-slate-800 dark:text-slate-200">{datasetLabel ?? "Not chosen yet"}</p>
+		<p class="text-sm text-ink">{datasetLabel ?? "Not chosen yet"}</p>
 	</section>
 
-	<section class="border-t border-slate-200 dark:border-gray-700 pt-4">
+	<section class="border-t border-line pt-4">
 		<h2 class="eyebrow mb-1">Estimate</h2>
-		<p class="text-sm font-semibold text-slate-900 dark:text-white">
+		<p class="text-sm font-semibold text-ink">
 			{estimate === null ? "After you choose a dataset" : `~${estimate.toLocaleString()} credits`}
 		</p>
 	</section>

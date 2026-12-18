@@ -83,12 +83,12 @@
 </script>
 
 <fieldset class="mb-5">
-	<legend class="text-sm font-semibold text-slate-900 dark:text-white mb-1">Prompt</legend>
-	<p class="mb-2 text-xs text-slate-500 dark:text-slate-400">
+	<legend class="text-sm font-semibold text-ink mb-1">Prompt</legend>
+	<p class="mb-2 text-xs text-ink-subtle">
 		Sent with every case, on this run and on re-runs of this benchmark. A new version is only used once you pick it.
 	</p>
 	{#if loading}
-		<p class="text-sm text-slate-500 dark:text-slate-400">Loading prompts…</p>
+		<p class="text-sm text-ink-subtle">Loading prompts…</p>
 	{:else}
 		<div class="flex flex-wrap gap-2">
 			<label class="sr-only" for="{fieldId}-prompt">Prompt</label>
@@ -126,14 +126,14 @@
 			<p role="alert" class="mt-2 text-sm text-danger">{loadError}</p>
 		{/if}
 		{#if value && selected && value.version < selected.version}
-			<p class="mt-2 text-xs text-slate-600 dark:text-slate-400">v{selected.version} is the latest version of this prompt.</p>
+			<p class="mt-2 text-xs text-ink-muted">v{selected.version} is the latest version of this prompt.</p>
 		{/if}
 		{#if bodyError}
 			<p role="alert" class="mt-2 text-sm text-danger">{bodyError}</p>
 		{:else if body}
 			<details class="mt-2">
-				<summary class="cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">Show the prompt</summary>
-				<pre class="mt-1 max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded bg-slate-50 p-3 text-xs dark:bg-gray-800">{body}</pre>
+				<summary class="cursor-pointer link text-xs">Show the prompt</summary>
+				<pre class="mt-1 max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded bg-surface-muted p-3 text-xs">{body}</pre>
 			</details>
 		{/if}
 		{#if problem}

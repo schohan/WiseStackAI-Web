@@ -122,11 +122,11 @@
 	{#if matchPrompt}
 		<details class="card p-4" open={!selectedDatasetId}>
 			<summary class="cursor-pointer font-semibold">Prompt from the comparison</summary>
-			<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Choose a dataset below{canCreate ? ", or turn this prompt into test cases" : ""}.</p>
-			<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{matchPrompt.prompt}</pre>
+			<p class="mt-2 text-sm text-ink-muted">Choose a dataset below{canCreate ? ", or turn this prompt into test cases" : ""}.</p>
+			<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-surface-muted p-3 text-sm">{matchPrompt.prompt}</pre>
 			{#if matchPrompt.context}
 				<p class="mt-2 text-sm font-medium">Context</p>
-				<pre class="wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{matchPrompt.context}</pre>
+				<pre class="wrap-anywhere whitespace-pre-wrap rounded bg-surface-muted p-3 text-sm">{matchPrompt.context}</pre>
 			{/if}
 			<div class="mt-3 flex flex-wrap items-center gap-2">
 				{#if canCreate}<button type="button" class="btn btn--secondary btn--sm" onclick={startFromMatch}>Create cases from this prompt</button>{/if}
@@ -136,7 +136,7 @@
 		</details>
 	{/if}
 	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Choose a dataset</h2>
+		<h2 class="text-lg font-semibold text-ink">Choose a dataset</h2>
 		<div class="flex flex-wrap items-center gap-2">
 			{#if libraryHref}<a class="btn btn--ghost text-sm" href={libraryHref}>Open library</a>{/if}
 			{#if canCreate}<DatasetAddButton onadd={openCreate} />{/if}
@@ -148,15 +148,15 @@
 	{/if}
 
 	{#if scenario?.goldenDatasetRequirements}
-		<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-900/40 px-4 py-3">
+		<div class="rounded-lg border border-line bg-surface-muted px-4 py-3">
 			<p class="eyebrow">What a good dataset looks like</p>
-			<p class="mt-1 text-sm text-slate-700 dark:text-slate-300">{scenario.goldenDatasetRequirements}</p>
+			<p class="mt-1 text-sm text-ink-muted">{scenario.goldenDatasetRequirements}</p>
 		</div>
 	{/if}
 
 	<div class="card overflow-hidden">
 		<div
-			class="px-4 py-3 border-b border-slate-200 dark:border-gray-700 bg-slate-50/80 dark:bg-gray-800/40 space-y-3"
+			class="px-4 py-3 border-b border-line bg-surface-muted space-y-3"
 		>
 			<div class="flex flex-col sm:flex-row sm:items-end gap-3">
 				<div class="flex-1">
@@ -176,12 +176,12 @@
 			{#if loading}
 				<div class="p-6 space-y-2">
 					{#each Array(4) as _}
-						<div class="h-14 bg-slate-100 dark:bg-gray-800 rounded-lg animate-pulse"></div>
+						<div class="h-14 bg-surface-muted rounded-lg animate-pulse"></div>
 					{/each}
 				</div>
 			{:else if filteredDatasets.length === 0}
 				<div class="p-8 text-center">
-					<p class="text-sm text-slate-600 dark:text-slate-400 mb-1">
+					<p class="text-sm text-ink-muted mb-1">
 						{#if datasets.length === 0}
 							No datasets yet.
 						{:else}
@@ -189,10 +189,10 @@
 						{/if}
 					</p>
 					{#if datasets.length === 0 && canCreate && matchPrompt}
-						<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Start from your comparison prompt. A few more cases are drafted for you.</p>
+						<p class="mb-3 text-xs text-ink-subtle">Start from your comparison prompt. A few more cases are drafted for you.</p>
 						<button type="button" class="btn btn--primary" onclick={startFromMatch}>Create cases from this prompt</button>
 					{:else if datasets.length === 0 && canCreate}
-						<p class="text-xs text-slate-500 dark:text-slate-400">Use Add dataset to get started.</p>
+						<p class="text-xs text-ink-subtle">Use Add dataset to get started.</p>
 					{/if}
 				</div>
 			{:else if scenario}
@@ -200,7 +200,7 @@
 				{#if groups.fitting.length}
 					{@render rows(groups.fitting)}
 				{:else}
-					<div class="px-4 pb-3 text-sm text-slate-600 dark:text-slate-400">
+					<div class="px-4 pb-3 text-sm text-ink-muted">
 						No datasets fit this scenario yet.
 						{#if canCreate}
 							<button type="button" class="link" onclick={() => openCreate("templates")}>Start from its sample</button>
@@ -209,7 +209,7 @@
 					</div>
 				{/if}
 				{#if groups.other.length}
-					<p class="eyebrow px-4 pt-3 pb-1 border-t border-slate-100 dark:border-gray-800">Other datasets</p>
+					<p class="eyebrow px-4 pt-3 pb-1 border-t border-line">Other datasets</p>
 					{@render rows(groups.other)}
 				{/if}
 			{:else}

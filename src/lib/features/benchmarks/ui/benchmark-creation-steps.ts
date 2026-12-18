@@ -29,7 +29,7 @@ export const BENCHMARK_CREATION_STEPS: BenchmarkCreationStep[] = [
 	{
 		id: "run",
 		label: "Run",
-		description: "Name the benchmark, choose metrics from your dataset and submit the job.",
+		description: "Check what will be scored and how, then submit.",
 	},
 ];
 
@@ -42,7 +42,11 @@ export interface BenchmarkStepGate {
 	hasScenario: boolean;
 	modelCount: number;
 	hasDataset: boolean;
+	/** False for "Shortlist only" scenarios: runs can't call their models yet, so setup ends at Models. */
+	runsSupported?: boolean;
 }
+
+export const SHORTLIST_ONLY_REASON = "Runs can't call these models yet";
 
 export function canSelectBenchmarkStep(
 	step: BenchmarkCreationStepId,
@@ -51,6 +55,7 @@ export function canSelectBenchmarkStep(
 	if (step === "scenario") return true;
 	if (!gate.hasScenario) return false;
 	if (step === "models") return true;
+	if (gate.runsSupported === false) return false;
 	if (step === "dataset") return gate.modelCount > 0;
 	return gate.modelCount > 0 && gate.hasDataset;
 }
@@ -61,6 +66,7 @@ export function benchmarkStepBlockedReason(
 ): string | null {
 	if (canSelectBenchmarkStep(step, gate)) return null;
 	if (!gate.hasScenario) return "Choose a scenario first";
+	if (gate.runsSupported === false) return SHORTLIST_ONLY_REASON;
 	if (gate.modelCount <= 0) return "Select at least one model first";
 	return "Attach a dataset first";
 }

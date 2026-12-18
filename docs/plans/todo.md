@@ -1,3 +1,39 @@
+# Benchmark setup wizard: one clear path to a run (2026-12-18, built)
+
+Reviewed `/app/projects/<id>/benchmark/new` at 1440px, 375px and dark, on a blank start and on a saved draft (Speech Transcription scenario, 2 models, the Named Entity Recognition sample, 12 cases). Code: `BenchmarkCreationWizard.svelte` (1,306 lines), `BenchmarkCreationStepper`, `BenchmarkDatasetPicker`, `BenchmarkMetricsChecklist`, `BenchmarkRunConfig`, `BenchmarkSummaryRail`, `BenchmarkPromptPicker`, `ScenarioCardGrid`. The model shortlist editor (1,106 lines, shared with Find) is left for its own review.
+
+**What gets in the way**
+1. A "Shortlist only" scenario can be submitted. Speech Transcription says on step 1 that runs can't call these models yet, then lets you attach a text dataset and press Submit benchmark. Nothing later repeats the warning.
+2. The scenario and dataset can disagree without a word. The dataset step lists the NER sample under "Other datasets" (not a fit), and the run step suggests metrics from the dataset (Reference overlap, Line-item F1, …), while the rail still shows the scenario's metrics (word_error_rate, latency).
+3. Metric chips don't show which are on. Selected chips are a faint blue tint, unselected ones grey; no count, no check.
+4. Quick check is offered on a 12-case dataset while its own text says a full run is already quick.
+5. The step heading says the same thing three times: stepper "Run", "Step 4 · Run", then a panel titled "Ready to run". Step 4's description talks about naming, which is the first field.
+6. On a phone the stepper is a four-row list (about 180px) before any content, and the sticky footer is cramped: "Discard draft" breaks over two lines, the dataset name wraps beside the button, and on step 3 the Add dataset button shows through it.
+7. Hand-written colours: about 80 `slate-`/`gray-`/`blue-` classes across these files (36 in the wizard), and the error box, copied-from note and amber lines are page-local looks instead of `.notice--*`.
+
+**Plan**
+- [x] Shortlist-only scenarios stop at Models: Dataset and Run are locked with the reason "Runs can't call these models yet", the Models step shows that as a `.notice--info`, and the footer's button reads "Done" (back to the benchmarks list, draft kept). `canSelectBenchmarkStep` gains the rule, with tests.
+- [x] Say when the dataset doesn't fit the scenario: on the run step, a `.notice--warning` "Named Entity Recognition — Sample isn't a Speech Transcription dataset, so its metrics are used instead of the scenario's." The rail lists the metrics that will actually be scored (the selected ones), not the scenario's.
+- [x] Metric chips use the shared toggle look (`.segmented-item`-style pressed state or checkbox chips with a check), with "3 of 8 selected" next to the label.
+- [x] Hide Quick check when the dataset is at or under the quick-check size; show just "All 12 cases".
+- [x] One heading per step: drop the "Ready to run" panel title, use `.section-title` for "Step 4 · Run", and reword step 4's description to "Check what will be scored, then submit."
+- [x] Phone: a compact stepper ("Step 3 of 4 · Dataset" with a thin progress bar) under `sm`; footer keeps Back and the primary button on one line, puts the count/dataset line above them, and Discard draft moves into the step header's line.
+- [x] Replace hand-written colours in these files with role colours (`text-ink*`, `border-line`, `bg-surface*`) and `.notice--*` for the error, copied-from and amber notes.
+- [x] Runbook 08 (`docs/runbooks/08-benchmark-runs.md`, setup section), review, checks: vitest, svelte-check against main, astro check, browser at 1440/375, light and dark, on the blank start, this draft, and a runnable scenario through to the run step (without submitting).
+
+**Review (built):**
+- Shortlist-only: `canSelectBenchmarkStep` locks Dataset and Run when `runsSupported` is false, with the reason "Runs can't call these models yet" (test added). Models shows a `.notice--info`, and its button is **Done** (saves the draft, back to the benchmarks list). The Speech Transcription draft that used to sit on Run with Submit now reopens on Models. Step 1 keeps the scenario preview's own warning (my extra notice there repeated it, so it was dropped).
+- Fit: on Run, "Chat Assistant — Sample isn't a Named Entity Recognition dataset, so the metrics below come from its cases…" (`datasetFitsScenario`, the same rule the dataset list uses). The summary panel shows "Scored by (n)" with the selected metrics on Run, and "Suggested metrics" before; both now use catalogue names ("Word error rate", "Precision"), as does the scenario preview.
+- Metrics are shared `.chip`s with `aria-pressed` and a ✓ / +, and "3 of 10 selected" by the label.
+- Run size: 12 cases shows "All 12 cases. With this few, a full run is already quick." instead of a disabled Quick check.
+- Headings: "Ready to run" removed; step titles use `.section-title`; step 4 reads "Check what will be scored and how, then submit." The run form is a `.panel`.
+- Phone: the four-row stepper is a progress bar (step number for screen readers; the heading names the step). Footer: the summary line sits above, Back / Discard draft / the main button share one line; the dataset name joined the summary line.
+- Colours: role colours (`text-ink*`, `border-line`, `bg-surface*`, `bg-canvas` for the footer) and `.notice--*` replace the hand-written slate/gray in the wizard, stepper, rail, dataset picker, prompt picker, metrics list and scenario grid. Remaining amber lines are status text with dark values.
+- Also: Discard draft used the browser's `confirm()`; it now uses the shared `ConfirmDialog`.
+- Found, not fixed (shortlist editor, out of scope): Named Entity Recognition opens Models filtered to "Extract entities (0)", so nothing matches until Reset filters.
+- Checked: vitest, svelte-check (same as main), astro check; browser at 1440px and 375px, light and dark: the shortlist-only draft (locked steps, Done), a fresh Named Entity Recognition draft in the test project through to Run with the Chat Assistant sample (warning, chips, count, rail, run size), the phone stepper and footer on Dataset and Run, and Discard draft through the dialog (the test draft is gone). Nothing was submitted.
+
+
 # Record detail: why each score is what it is (2026-12-18, built)
 
 Scope: an opened example in a run's Records (`BenchmarkResultsDashboard.svelte`, the `outputSummary` and `executionDetails` snippets, and `BenchmarkCaseDetail.svelte`, shared with the examples showcase).

@@ -19,11 +19,19 @@
 	}
 
 	let { currentStep, access, busy = false, onselect }: Props = $props();
+	const currentIndex = $derived(BENCHMARK_CREATION_STEPS.findIndex((step) => step.id === currentStep));
 
 </script>
 
-<nav aria-label="New benchmark progress" class="mb-8" aria-busy={busy}>
-	<ol class="flex flex-col gap-1 sm:flex-row sm:items-center">
+<nav aria-label="New benchmark progress" class="mb-6 sm:mb-8" aria-busy={busy}>
+	<!-- Phones: a progress bar only (the step heading below names the step); Back and the footer button move between steps. -->
+	<div class="sm:hidden">
+		<p class="sr-only">Step {currentIndex + 1} of {BENCHMARK_CREATION_STEPS.length}</p>
+		<div class="meter" aria-hidden="true">
+			<div class="meter-fill" style="width: {((currentIndex + 1) / BENCHMARK_CREATION_STEPS.length) * 100}%"></div>
+		</div>
+	</div>
+	<ol class="hidden sm:flex sm:flex-row sm:items-center">
 		{#each BENCHMARK_CREATION_STEPS as step, index (step.id)}
 			{@const gate = access[index]}
 			{@const isActive = step.id === currentStep}
@@ -36,7 +44,7 @@
 					type="button"
 					class="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors
 						focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600
-						{canJump ? 'hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer' : ''}
+						{canJump ? 'hover:bg-surface-muted cursor-pointer' : ''}
 						{isActive ? 'cursor-default' : ''}
 						{locked ? 'cursor-not-allowed' : ''}"
 					aria-current={isActive ? "step" : undefined}
@@ -53,8 +61,8 @@
 							: isComplete
 								? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
 								: locked
-									? 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'
-									: 'bg-slate-200 text-slate-700 dark:bg-gray-700 dark:text-slate-300'}"
+									? 'bg-surface-muted text-ink-subtle'
+									: 'bg-surface-muted text-ink-muted'}"
 						aria-hidden="true"
 					>
 						{isComplete ? "✓" : index + 1}
@@ -65,8 +73,8 @@
 								{isActive
 								? 'text-brand-700 dark:text-brand-300'
 								: locked
-									? 'text-slate-400 dark:text-slate-500'
-									: 'text-slate-700 dark:text-slate-300'}"
+									? 'text-ink-subtle'
+									: 'text-ink-muted'}"
 						>
 							{step.label}
 						</span>
@@ -78,7 +86,7 @@
 				{#if index < BENCHMARK_CREATION_STEPS.length - 1}
 					<span
 						class="mx-1 hidden h-px min-w-4 flex-1 sm:block
-							{access[index + 1]?.unlocked ? 'bg-brand-600' : 'bg-slate-200 dark:bg-gray-700'}"
+							{access[index + 1]?.unlocked ? 'bg-brand-600' : 'bg-line'}"
 						aria-hidden="true"
 					></span>
 				{/if}

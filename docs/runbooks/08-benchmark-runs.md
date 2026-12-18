@@ -6,7 +6,7 @@ A member scores shortlisted models on a dataset. The run costs credits up front 
 
 ## Code path
 
-1. Wizard: `src/pages/app/projects/[projectId]/benchmark/new.astro` → `src/lib/features/benchmarks/ui/BenchmarkCreationWizard.svelte`. The steps are Scenario, Models, Dataset (see 07) and Run.
+1. Wizard: `src/pages/app/projects/[projectId]/benchmark/new.astro` → `src/lib/features/benchmarks/ui/BenchmarkCreationWizard.svelte`. The steps are Scenario, Models, Dataset (see 07) and Run. A later step stays locked until the earlier ones are set (`canSelectBenchmarkStep` in `benchmark-creation-steps.ts`). A "Shortlist only" scenario (`runsSupported: false`, the audio ones) ends at Models: Dataset and Run are locked with "Runs can't call these models yet", and **Done** saves the shortlist as a draft and returns to the benchmarks list; a saved draft of one reopens on Models. On Run, a dataset that doesn't fit the scenario (`datasetFitsScenario`) gets a warning, the summary panel lists the metrics that will be scored, and a dataset at or under the quick-check size shows only "All N cases". Discard draft asks in the shared `ConfirmDialog`.
 2. Estimate: `src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/estimate.ts`.
 3. Run: `src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/run.ts` → `BenchmarkService.runBenchmark` in `src/lib/features/benchmarks/workflows/runs/benchmark.service.ts`:
    - checks state, personal data, prompt slots, the judge and case files, then deducts credits; costs are in `src/lib/features/billing/workflows/accounts/credit-costs.ts`
