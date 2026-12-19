@@ -97,6 +97,10 @@ export interface GoldenSynthesisJobDocument {
   /** Project the committed dataset belongs to. */
   projectId?: ObjectId;
   resultDatasetId?: ObjectId;
+  /** The dataset version the cases were saved in. */
+  resultVersion?: number;
+  /** Set while the drafts are being saved, so two saves can't both charge. */
+  savingAt?: Date;
   /** from_images: the extraction dataset the pre-filled cases are added to. */
   targetDatasetId?: ObjectId;
   fieldSchema?: DatasetField[];

@@ -40,7 +40,7 @@ export function imageDraftSample(
     input: draft.input,
     expected: { type: "equals", value: (draft.extractedFields ?? {}) as JsonValue },
     environment: {},
-    metadata: { synthesis: synthesisMetadata },
+    metadata: { synthesis: { ...synthesisMetadata, ...(draft.unread ? { unread: true } : {}) } },
     tags: [],
     files: [file],
     reviewed: false,

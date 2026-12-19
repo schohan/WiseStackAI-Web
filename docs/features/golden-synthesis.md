@@ -25,7 +25,7 @@ Modes:
 | --- | --- | --- | --- |
 | `from_contexts` | Pasted context groups | Draft cases | Charged on commit |
 | `from_documents` | Uploaded `.pdf`, `.txt`, `.md`, `.docx` | Draft cases | Charged on commit |
-| `from_images` | Document images of a field extraction dataset | One case per image, fields pre-filled by a vision model, file attached; commit appends to that dataset | Charged on commit |
+| `from_images` | Document images of a field extraction dataset | One case per image, fields pre-filled by a vision model, file attached; the worker appends them to that dataset | Charged when added; unread images are free |
 | `draft_cases` | An example prompt and context | Up to `CASE_DRAFT_MAX` (5) cases, edited in the dataset form | Charged when the drafts become ready |
 | `draft_criteria` | `criteriaDescription` (10–2000 chars) and task type | Draft criteria for the editor (at most `DATASET_CRITERIA_MAX` kept) | Free |
 
@@ -44,11 +44,17 @@ Steps:
    `INFERENCE_MODE=mock`), and records drafts with provenance in `metadata.synthesis`. The job ends at
    `ready_for_review` with `creditsCharged` set from the actual draft count.
 6. `POST datasets/synthesis-jobs/[jobId]/commit` (`dataset.create`) needs `ready_for_review` and at least one
-   sample. It deducts `creditsCharged` (reason `golden_synthesis`), then creates the dataset (or appends to the
-   target dataset for `from_images`), and marks the job `committed`.
+   sample. It claims the job, deducts `creditsCharged` (reason `golden_synthesis`), creates the dataset, and marks the
+   job `committed`. If the save fails the credits are given back and the job stays `ready_for_review`.
+7. `from_images` skips step 6's request: the worker commits the stored drafts itself (`savePrefilled`), because they
+   are checked on the dataset's review screen. The commit route, without `samples`, tries again after a failed save.
 
 Invariants:
 
+- A job is charged at most once, and only one save of it runs at a time (`claimSave`).
+- An image that can't be read becomes a record with empty fields and `metadata.synthesis.unread`. The job fails only
+  when no image could be read.
+- Images can't be scanned for PII, so `from_images` is refused when the org requires a clean scan.
 - Drafts are not a dataset until commit. `draft_cases` and `draft_criteria` jobs are never committed and are left
   out of the drafts list.
 - A `draft_cases` job that runs out of credits when charging fails with no drafts.
@@ -58,10 +64,12 @@ Invariants:
 ### List, poll, cancel
 
 - `GET datasets/synthesis-jobs?projectId=` (`dataset.read`) lists the caller's open drafts in a project.
+- `GET datasets/[datasetId]/image-batches` (`dataset.create`) lists the caller's unfinished image batches for a dataset,
+  with what a new one may spend. They are left out of the project's drafts list.
 - `GET datasets/synthesis-jobs/[jobId]` (`dataset.read`) returns the job and drafts. A running job whose queue job
   is gone is marked failed (`reconcileWithJob`).
 - `DELETE datasets/synthesis-jobs/[jobId]` (`dataset.create`) sets the queue job's cancel flag (a waiting job
-  stops at once) and marks the job `cancelled`.
+  stops at once) and marks the job `cancelled`. 409 once its cases are saved or being saved.
 
 ## Access
 
@@ -116,6 +124,7 @@ File size limits come from the shared file-storage settings.
 | `lib/features/golden-synthesis/workflows/synthesis/image-prefill.ts` | Image field pre-fill |
 | `lib/features/golden-synthesis/workflows/synthesis/document-text.ts` | PDF, DOCX and text extraction |
 | `components/datasets/intake/` | Intake UI |
+| `components/datasets/DatasetImageBatch.svelte`, `ImageBatchStatus.svelte` | Adding document images, and a batch's progress |
 | `pages/api/orgs/[orgId]/datasets/synthesis-jobs/` | Tenant job routes |
 
 ## Not built

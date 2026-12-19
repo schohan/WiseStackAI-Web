@@ -29,6 +29,10 @@ import {
 } from "./synthesis-prompts";
 
 export const SYNTHESIS_MAX_ATTEMPTS = 3;
+/** Images read at the same time. */
+export const IMAGES_AT_ONCE = 4;
+/** Wait before asking a busy provider again; doubles each time. */
+const RETRY_DELAY_MS = 500;
 /** Sections each document gets in a mock run; mock runs don't read the files. */
 export const MOCK_CHUNKS_PER_DOCUMENT = 8;
 const DEFAULT_CASE_COUNT = 3;
@@ -111,6 +115,7 @@ async function ask<T>(
       if (deps.signal.aborted) throw deps.signal.reason;
       const retryable = error instanceof ModelReplyError || (error instanceof ChatError && error.retryable);
       if (!retryable || attempt >= SYNTHESIS_MAX_ATTEMPTS) throw error;
+      if (error instanceof ChatError) await abortableDelay(RETRY_DELAY_MS * 2 ** (attempt - 1), deps.signal);
     }
   }
 }
@@ -150,8 +155,8 @@ async function draftCases(job: SynthesisJob, deps: SynthesisDeps): Promise<Synth
 }
 
 /**
- * One draft per image. An unreadable reply leaves that case's fields empty for the person
- * labelling it; a rejected request fails the job.
+ * One draft per image, in order. An image that can't be read keeps its place with empty fields,
+ * marked `unread`, for the person reviewing it. The job fails only when none could be read.
  */
 async function prefillImages(job: SynthesisJob, documents: SourceDocument[], deps: SynthesisDeps): Promise<SynthesisDraft[]> {
   const fields: DatasetField[] = job.fieldSchema ?? [];
@@ -159,12 +164,13 @@ async function prefillImages(job: SynthesisJob, documents: SourceDocument[], dep
     throw new SynthesisError("from_images needs document images and a field schema");
   }
   const input = job.extractionPrompt || DEFAULT_EXTRACTION_PROMPT;
-  const draft = (document: SourceDocument, extractedFields: Record<string, unknown>): SynthesisDraft => ({
+  const draft = (document: SourceDocument, extractedFields: Record<string, unknown> | null): SynthesisDraft => ({
     input,
     expectedOutput: "",
     sourceFile: document.name,
     documentId: document.id,
-    extractedFields,
+    extractedFields: extractedFields ?? {},
+    ...(extractedFields ? {} : { unread: true }),
   });
 
   await deps.onProgress("generating", 0.1);
@@ -174,19 +180,32 @@ async function prefillImages(job: SynthesisJob, documents: SourceDocument[], dep
   }
 
   const prompt = prefillPrompt(job.extractionPrompt, fields);
-  const drafts: SynthesisDraft[] = [];
-  for (const [index, document] of documents.entries()) {
-    deps.signal.throwIfAborted();
-    const data = await readOrFail(deps, document);
-    const image = { type: "image_url", image_url: { url: `data:${document.mimeType || "image/png"};base64,${data.toString("base64")}` } };
-    let values: Record<string, unknown> = {};
-    try {
-      values = await ask(deps, prompt, (reply) => parseFields(reply, fields), { temperature: 0, attachments: [image] });
-    } catch (error) {
-      if (!(error instanceof ModelReplyError)) throw error;
+  const drafts = new Array<SynthesisDraft>(documents.length);
+  const errors: unknown[] = [];
+  let next = 0;
+  let finished = 0;
+  const readNext = async (): Promise<void> => {
+    while (next < documents.length) {
+      const index = next++;
+      const document = documents[index]!;
+      let values: Record<string, unknown> | null = null;
+      try {
+        const data = await readOrFail(deps, document);
+        const image = { type: "image_url", image_url: { url: `data:${document.mimeType || "image/png"};base64,${data.toString("base64")}` } };
+        values = await ask(deps, prompt, (reply) => parseFields(reply, fields), { temperature: 0, attachments: [image] });
+      } catch (error) {
+        if (deps.signal.aborted) throw deps.signal.reason;
+        errors.push(error);
+      }
+      drafts[index] = draft(document, values);
+      finished += 1;
+      await deps.onProgress("generating", 0.1 + (0.85 * finished) / documents.length);
     }
-    drafts.push(draft(document, values));
-    await deps.onProgress("generating", 0.1 + (0.85 * (index + 1)) / documents.length);
+  };
+  await Promise.all(Array.from({ length: Math.min(IMAGES_AT_ONCE, documents.length) }, readNext));
+  if (errors.length === documents.length) {
+    const reason = errors.find((error) => !(error instanceof ModelReplyError));
+    throw reason ?? new SynthesisError("The model couldn't read any of these images. Check that they show a document, or choose a stronger image model.");
   }
   return drafts;
 }

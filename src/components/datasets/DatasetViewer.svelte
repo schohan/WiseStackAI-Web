@@ -50,7 +50,8 @@
 		canDelete: boolean;
 		onback: () => void;
 		useHref?: (version: number) => string;
-		onversionuploaded: () => void;
+		/** Loads the dataset again; this page is mounted anew when its version changed. */
+		onversionuploaded: () => void | Promise<void>;
 		/** Details changed here, such as the name or what the dataset tests. */
 		onchanged: (changes: Partial<Dataset>) => void;
 		ondeleted: () => void;
@@ -70,11 +71,23 @@
 		return typeof window !== "undefined" && new URLSearchParams(window.location.search).has("review");
 	}
 
-	/** Opens the review screen at one record, or at the next one to review. */
-	function startReview(caseId = "next") {
+	function reviewAddress(caseId: string) {
 		const url = new URL(window.location.href);
 		url.searchParams.set("review", caseId);
 		history.pushState({ review: true }, "", url);
+	}
+
+	/** Records were added in a new version: loads it, and opens the review there when asked. */
+	async function showAdded(reviewCaseId?: string) {
+		// The page mounted for the new version reads the address.
+		if (reviewCaseId) reviewAddress(reviewCaseId);
+		await onversionuploaded();
+		if (reviewCaseId && hasReviewParam()) labelling = true;
+	}
+
+	/** Opens the review screen at one record, or at the next one to review. */
+	function startReview(caseId = "next") {
+		reviewAddress(caseId);
 		labelling = true;
 		window.scrollTo(0, 0);
 	}
@@ -317,8 +330,7 @@
 		{/if}
 
 		{#if extraction && canEdit}
-			<div class="flex flex-wrap items-center gap-3">
-				<DatasetImageBatch {orgId} datasetId={dataset._id} teamId={dataset.teamId} onadded={() => onversionuploaded()} />
+			<DatasetImageBatch {orgId} projectId={dataset.projectId ?? ""} datasetId={dataset._id} teamId={dataset.teamId} onadded={showAdded}>
 				{#if dataset.currentVersion > 0}
 					<button type="button" class="btn {unreviewedCases > 0 ? 'btn--primary' : 'btn--secondary'} btn--sm" onclick={() => startReview()}>Review records</button>
 					{#if unreviewedCases > 0 && selectedVersion === dataset.currentVersion}
@@ -327,7 +339,7 @@
 						</p>
 					{/if}
 				{/if}
-			</div>
+			</DatasetImageBatch>
 		{/if}
 
 		{#if dataset.currentVersion > 0}

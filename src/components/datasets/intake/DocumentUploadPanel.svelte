@@ -1,4 +1,6 @@
 <script lang="ts">
+	import FileDropZone from "../../ui/FileDropZone.svelte";
+
 	export interface UploadedDoc {
 		documentId: string;
 		originalName: string;
@@ -18,7 +20,6 @@
 	/** Files that didn't upload stay listed until retried or dismissed. */
 	let failed = $state<Array<{ file: File; reason: string }>>([]);
 	let current = $state<string | null>(null);
-	let dragOver = $state(false);
 
 	async function upload(files: File[]) {
 		if (busy || files.length === 0) return;
@@ -47,40 +48,15 @@
 
 <section class="space-y-3" aria-labelledby="source-documents-title">
 	<h3 id="source-documents-title" class="section-title">Documents</h3>
-	<div
-		class="rounded-lg border-2 border-dashed p-6 text-center {dragOver ? 'border-line-accent bg-surface-accent' : 'border-line'}"
-		role="region"
-		aria-label="Drop documents here"
-		ondragover={(event) => {
-			event.preventDefault();
-			dragOver = true;
-		}}
-		ondragleave={() => (dragOver = false)}
-		ondrop={(event) => {
-			event.preventDefault();
-			dragOver = false;
-			void upload(Array.from(event.dataTransfer?.files ?? []));
-		}}
-	>
-		<label class="btn btn--secondary cursor-pointer text-sm focus-within:ring-2 focus-within:ring-brand-500" class:opacity-50={busy}>
-			{documents.length > 0 ? "Add more documents" : "Choose documents"}
-			<input
-				type="file"
-				accept=".pdf,.txt,.md,.docx"
-				multiple
-				class="sr-only"
-				disabled={busy}
-				onchange={(event) => {
-					const input = event.currentTarget;
-					const files = Array.from(input.files ?? []);
-					// Cleared so the same file can be chosen again.
-					input.value = "";
-					void upload(files);
-				}}
-			/>
-		</label>
-		<p class="mt-2 text-sm text-ink-subtle" aria-live="polite">{current ? `Uploading ${current}…` : "PDF, DOCX, TXT or MD. You can drop them here."}</p>
-	</div>
+	<FileDropZone
+		label="Drop documents here"
+		button={documents.length > 0 ? "Add more documents" : "Choose documents"}
+		accept=".pdf,.txt,.md,.docx"
+		hint={current ? `Uploading ${current}…` : "PDF, DOCX, TXT or MD. You can drop them here."}
+		multiple
+		disabled={busy}
+		onfiles={(files) => void upload(files)}
+	/>
 
 	{#if documents.length > 0 || failed.length > 0}
 		<ul class="divide-y divide-line rounded-lg border border-line text-sm">

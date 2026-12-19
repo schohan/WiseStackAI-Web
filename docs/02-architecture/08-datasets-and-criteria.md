@@ -95,7 +95,7 @@ Notes:
 |---|---|---|---|
 | `from_contexts` | Pasted text groups (PII scanned) | Draft cases | Per golden, on commit |
 | `from_documents` | Uploaded documents | Draft cases | Per golden + per document, on commit |
-| `from_images` | Document images of a field extraction dataset | One extraction case per image, field values pre-filled by a vision model | Per golden + per image, on commit |
+| `from_images` | Document images of a field extraction dataset | One extraction case per image, field values pre-filled by a vision model | Per golden + per image read, when the worker adds them |
 | `draft_criteria` | A description of a good answer | Draft criteria | Free |
 | `draft_cases` | One example prompt (and optional shared context) | Up to 5 starter cases (the UI asks for 3) | Per drafted case, when the draft is ready |
 
@@ -103,7 +103,7 @@ Notes:
 
 **Draft cases.** In the "start from a prompt" path (`components/datasets/intake/PromptCaseBuilder.svelte`), the app queues a `draft_cases` job as soon as the form opens, if the org can afford it. The worker asks the platform model for input and expected-output pairs that follow the example prompt (`casePrompt`, `parseCases`); mock mode returns "Variation N of: …" placeholders (`mockCases`). When the draft is ready the service charges credits per drafted case. The user edits the cases, adds their own (up to 50), and saves them with the dataset form, which creates the dataset.
 
-The commit flow for the other modes:
+`from_images` has no commit request: the worker adds the records and charges for them, and people check them on the dataset's review screen. The commit flow for the other modes:
 
 ```mermaid
 sequenceDiagram
@@ -114,7 +114,7 @@ sequenceDiagram
   participant W as Worker (golden_synthesis job)
   participant GDS as GoldenDatasetService
 
-  User->>UI: upload documents / images or paste contexts
+  User->>UI: upload documents or paste contexts
   UI->>SVC: createJob(mode, ...)
   SVC->>W: queue golden_synthesis job
   W->>W: read documents, draft cases with the platform model
@@ -122,8 +122,8 @@ sequenceDiagram
   SVC->>SVC: map drafts to cases, creditsCharged computed
   User->>UI: review, edit, keep or drop drafts
   UI->>SVC: commitJob(samples)
-  SVC->>SVC: deduct credits
-  SVC->>GDS: createDataset or appendSamples (new version)
+  SVC->>SVC: claim the job, deduct credits (given back if the save fails)
+  SVC->>GDS: createDataset
   SVC->>SVC: link documents, audit "dataset.synthesis.committed"
 ```
 

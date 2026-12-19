@@ -18,8 +18,11 @@ export function goldenSynthesisJobHandler(db: Db, fetchFn?: FetchLike): JobHandl
       const synthesis = service(payload);
       const jobId = new ObjectId(payload.synthesisJobId);
       const job = await synthesis.loadForRun(jobId);
-      // Cancelled, or already finished by an earlier attempt.
-      if (!job) return;
+      // Cancelled, or already finished by an earlier attempt, which may have stopped before saving.
+      if (!job) {
+        await synthesis.savePrefilled(jobId);
+        return;
+      }
       const log = workflowLog("synthesis", { step: "job.run", orgId: payload.organizationId, jobId: payload.synthesisJobId });
       log.info({ mode: job.mode, mock: payload.mock }, "synthesis started");
 
@@ -45,6 +48,8 @@ export function goldenSynthesisJobHandler(db: Db, fetchFn?: FetchLike): JobHandl
       });
       await synthesis.recordResult(jobId, result);
       log.info("synthesis ready for review");
+      // Image records are checked on their dataset's review screen, so they are added right away.
+      await synthesis.savePrefilled(jobId);
     },
 
     async onEnd(job, outcome, error) {

@@ -5,6 +5,9 @@ import {
   type SynthesisJobStatus,
 } from "./golden-synthesis.schema";
 
+/** A save that has held its claim this long was cut off, so another may take over. */
+export const SAVE_CLAIM_MS = 2 * 60_000;
+
 export class GoldenSynthesisJobRepository {
   constructor(
     private db: Db,
@@ -36,11 +39,57 @@ export class GoldenSynthesisJobRepository {
         createdBy,
         projectId,
         status: { $nin: ["committed", "cancelled"] },
-        // Criteria and case drafts are edited in place, not listed as datasets being generated.
-        mode: { $nin: ["draft_criteria", "draft_cases"] },
+        // Criteria and case drafts are edited in place, and image batches show on their dataset's page.
+        mode: { $nin: ["draft_criteria", "draft_cases", "from_images"] },
       },
       { projection: { _id: 1, datasetName: 1, status: 1 } },
     ).sort({ _id: -1 }).toArray();
+  }
+
+  /** One person's image batches for a dataset that are running, failed or not saved yet, oldest first. */
+  async listImageBatches(targetDatasetId: ObjectId, createdBy: ObjectId): Promise<ObjectId[]> {
+    const jobs = await this.col().find(
+      {
+        organizationId: this.orgId,
+        createdBy,
+        targetDatasetId,
+        mode: "from_images",
+        status: { $nin: ["committed", "cancelled"] },
+      },
+      { projection: { _id: 1 } },
+    ).sort({ _id: 1 }).toArray();
+    return jobs.map((job) => job._id);
+  }
+
+  private notSaving(now = new Date()) {
+    return { $or: [{ savingAt: { $exists: false } }, { savingAt: { $lt: new Date(now.getTime() - SAVE_CLAIM_MS) } }] };
+  }
+
+  /** Takes a ready job for saving, or null when it isn't ready or another save has it. */
+  async claimSave(id: ObjectId): Promise<GoldenSynthesisJobDocument | null> {
+    const now = new Date();
+    return await this.col().findOneAndUpdate(
+      { _id: id, organizationId: this.orgId, status: "ready_for_review", ...this.notSaving(now) },
+      { $set: { savingAt: now, updatedAt: now }, $unset: { errorMessage: "" } },
+      { returnDocument: "after" },
+    );
+  }
+
+  /** Lets go of a save that failed. `errorMessage` is kept on the job for the person to read. */
+  async releaseSave(id: ObjectId, errorMessage: string): Promise<void> {
+    await this.col().updateOne(
+      { _id: id, organizationId: this.orgId, status: "ready_for_review" },
+      { $set: { errorMessage, updatedAt: new Date() }, $unset: { savingAt: "" } },
+    );
+  }
+
+  /** Cancels a job unless its cases are saved or being saved. False when it was too late. */
+  async cancel(id: ObjectId): Promise<boolean> {
+    const result = await this.col().updateOne(
+      { _id: id, organizationId: this.orgId, status: { $ne: "committed" }, ...this.notSaving() },
+      { $set: { status: "cancelled", updatedAt: new Date() } },
+    );
+    return result.matchedCount === 1;
   }
 
   async update(

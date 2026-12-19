@@ -60,12 +60,13 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
   }
 
-  if (!Array.isArray(body.samples)) {
-    return jsonResponse({ error: "samples array is required", code: "VALIDATION_ERROR" }, 400);
+  // Without samples the stored drafts are saved, which only image batches allow.
+  if (body.samples !== undefined && !Array.isArray(body.samples)) {
+    return jsonResponse({ error: "samples must be an array", code: "VALIDATION_ERROR" }, 400);
   }
 
   try {
-    const samples = GoldenDatasetService.parseSamples(body.samples, "json");
+    const samples = body.samples === undefined ? null : GoldenDatasetService.parseSamples(body.samples as unknown[], "json");
     const service = new GoldenSynthesisService(db, orgId);
     const dataset = await service.commitJob(new ObjectId(jobId), samples, {
       headers: request.headers,

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import GuideSlideOver from "../shared/GuideSlideOver.svelte";
 	import { caseReview } from "./case-review";
+	import { couldNotBeRead } from "./image-batch";
 	import { expectedLabel, expectedText, inputText } from "./record-text";
 	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 
@@ -302,7 +303,7 @@
 			<section>
 				<h3 class="eyebrow">Expected fields</h3>
 				{#if record?.reviewed === false}
-					<p class="mt-1 text-xs text-amber-800 dark:text-amber-200">A model filled these in, and nobody has checked them yet.</p>
+					<p class="mt-1 text-xs text-amber-800 dark:text-amber-200">{couldNotBeRead(record) ? "The model couldn't read this image. Fill in the fields with Review." : "A model filled these in, and nobody has checked them yet."}</p>
 				{/if}
 				<dl class="mt-1.5 divide-y divide-line rounded-lg border border-line">
 					{#each extraction.fields as field (field.name)}

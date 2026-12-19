@@ -18,6 +18,8 @@ export interface SynthesisDraft {
   /** from_images: the source document the fields were read from, and the values read. */
   documentId?: string;
   extractedFields?: Record<string, unknown>;
+  /** from_images: the model couldn't read this image, so its fields are empty. */
+  unread?: boolean;
 }
 
 export interface LegacySynthesisDraft {

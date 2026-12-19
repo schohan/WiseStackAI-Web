@@ -9,7 +9,7 @@ import type { RunModelSnapshot } from "../../../../modules/platform-models/run-m
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
-import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
+import { CREDIT_USAGE_RECORDS_COLLECTION, InsufficientCreditsError, type CreditUsageRecordDocument } from "../../../billing/workflows/accounts/billing.schema";
 import {
   assertGenerationAffordable,
   GENERATION_CREDIT_REASON,
@@ -21,7 +21,14 @@ import {
   estimateSynthesisCredits,
 } from "../../../billing/workflows/accounts/credit-costs";
 import { getFileStorageProvider } from "../../../../modules/file-storage";
-import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
+import {
+  DatasetFormatError,
+  DatasetLimitError,
+  DatasetNotFoundError,
+  DatasetStorageLimitError,
+  type GoldenDatasetDocument,
+  type GoldenDatasetSample,
+} from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
 import { JobQueueRepository } from "../../../../modules/job-queue/job-queue.repository";
 import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
@@ -29,7 +36,7 @@ import { GOLDEN_SYNTHESIS_JOB, goldenSynthesisActiveKey, type GoldenSynthesisJob
 import type { SourceDocument, SynthesisResult } from "./synthesis-runner";
 import { DatasetSourceDocumentRepository } from "./dataset-source-document.repository";
 import { mapSynthesisDraft, normalizeSynthesisDraft, synthesisMetadataFor } from "./synthesis-draft";
-import { GoldenSynthesisJobRepository } from "./golden-synthesis-job.repository";
+import { GoldenSynthesisJobRepository, SAVE_CLAIM_MS } from "./golden-synthesis-job.repository";
 import { CaseFileService, isImageMimeType } from "../../../golden-datasets/workflows/case-files/case-files";
 import { criteriaList, datasetTaskTypeLabel, DATASET_CRITERIA_MAX, type DatasetField } from "../../../../dataset-task-types";
 import { IMAGE_PREFILL_MAX, extractionPromptFor, imageDraftSample } from "./image-prefill";
@@ -394,9 +401,11 @@ export class GoldenSynthesisService {
       return file ? imageDraftSample(draft, id, file, metadata) : mapSynthesisDraft(draft, id, metadata);
     });
 
+    // An image that couldn't be read isn't charged.
+    const unread = draftsOf(result).filter((draft) => draft.unread).length;
     const creditsCharged =
-      draftSamples.length * CREDIT_COSTS.goldenSynthesisPerGolden +
-      (job.documentIds?.length ?? 0) * CREDIT_COSTS.goldenSynthesisPerDocument;
+      (draftSamples.length - unread) * CREDIT_COSTS.goldenSynthesisPerGolden +
+      ((job.documentIds?.length ?? 0) - unread) * CREDIT_COSTS.goldenSynthesisPerDocument;
 
     // Atomic, so a cancel that lands while this runs is kept.
     await this.jobRepo.claimReadyForReview(jobId, { draftSamples, progress: 1, creditsCharged });
@@ -411,11 +420,16 @@ export class GoldenSynthesisService {
     if (await this.loadForRun(jobId)) await this.jobRepo.setStatus(jobId, "cancelled");
   }
 
+  /**
+   * Saves a ready job's cases and charges for them, once: a save that fails gives the credits
+   * back, and a second save at the same moment is refused. Image batches always save the stored
+   * drafts (`samples` is ignored), because people correct those on the review screen.
+   */
   async commitJob(
     jobId: ObjectId,
-    samples: GoldenDatasetSample[],
+    samples: GoldenDatasetSample[] | null,
     ctx: SynthesisContext,
-  ) {
+  ): Promise<GoldenDatasetDocument> {
     const job = await this.reconcileWithJob(jobId);
     if (job.mode === "draft_criteria") {
       throw new SynthesisJobInvalidStateError("A criteria draft is saved on its dataset, not committed");
@@ -428,60 +442,41 @@ export class GoldenSynthesisService {
         `Job must be ready_for_review to commit (current: ${job.status})`,
       );
     }
-
-    if (samples.length === 0) {
+    const rows = job.mode === "from_images" ? (job.draftSamples as GoldenDatasetSample[]) : samples ?? [];
+    if (rows.length === 0) {
       throw new SynthesisJobInvalidStateError("At least one sample is required to commit");
     }
-
-    if (job.creditsCharged > 0) {
-      const billing = new BillingService(this.db, this.orgId);
-      await billing.deductCredits(
-        job.creditsCharged,
-        "golden_synthesis",
-        {
-          referenceId: job._id.toString(),
-          attribution: {
-            activityId: job._id.toString(),
-            teamId: job.teamId,
-            projectId: job.projectId ?? null,
-            createdBy: ctx.actorId,
-          },
-        },
-        ctx,
-      );
-      await warnIfNearBudget(this.db, this.orgId);
+    if (!(await this.jobRepo.claimSave(jobId))) {
+      throw new SynthesisJobInvalidStateError("These records are already being saved.");
     }
 
     const metadata = synthesisMetadataFor(
       jobId.toString(), job.provider, job.model, job.completedAt?.toISOString(),
     );
-    const stamped: GoldenDatasetSample[] = samples.map((sample) => ({
+    const stamped: GoldenDatasetSample[] = rows.map((sample) => ({
       ...sample,
-      metadata: { ...sample.metadata, synthesis: metadata },
+      metadata: { ...sample.metadata, synthesis: { ...metadata, ...(couldNotRead(sample) ? { unread: true } : {}) } },
     }));
 
-    const datasetService = new GoldenDatasetService(this.db, this.orgId);
-    const dataset = job.targetDatasetId
-      ? await datasetService.appendSamples(job.targetDatasetId, stamped, ctx)
-      : await datasetService.createDataset(
-      {
-        projectId: job.projectId?.toString() ?? "",
-        name: job.datasetName ?? "Synthesized dataset",
-        description: job.datasetDescription,
-        format: "json",
-      },
-      stamped,
-      ctx,
-    );
-
-    if (job.documentIds?.length) {
-      await this.docRepo.linkToDataset(job.documentIds, dataset._id);
+    let dataset: GoldenDatasetDocument;
+    try {
+      await this.chargeOnce(job, ctx);
+      dataset = await this.saveCases(job, stamped, ctx);
+    } catch (err) {
+      await this.refundUnsaved(job);
+      await this.jobRepo.releaseSave(jobId, saveFailureMessage(err));
+      throw err;
     }
+    await warnIfNearBudget(this.db, this.orgId);
 
     await this.jobRepo.setStatus(jobId, "committed", {
       resultDatasetId: dataset._id,
+      resultVersion: dataset.currentVersion,
       draftSamples: stamped,
     });
+    if (job.documentIds?.length) {
+      await this.docRepo.linkToDataset(job.documentIds, dataset._id);
+    }
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -490,7 +485,7 @@ export class GoldenSynthesisService {
         action: "dataset.synthesis.committed",
         resourceType: "goldenSynthesisJob",
         resourceId: job._id,
-        after: { datasetId: dataset._id.toString(), sampleCount: samples.length },
+        after: { datasetId: dataset._id.toString(), sampleCount: stamped.length },
         headers: ctx.headers,
       }),
     );
@@ -498,13 +493,106 @@ export class GoldenSynthesisService {
     return dataset;
   }
 
+  /**
+   * Adds a finished image batch to its dataset, from the worker, as the person who started it.
+   * Never throws for a save that failed: the reason stays on the job, and the read values too.
+   */
+  async savePrefilled(jobId: ObjectId): Promise<void> {
+    const job = await this.jobRepo.findById(jobId);
+    if (job?.mode !== "from_images" || job.status !== "ready_for_review") return;
+    try {
+      await this.commitJob(jobId, null, { actorId: job.createdBy, headers: new Headers() });
+    } catch (err) {
+      workflowLog("synthesis", { step: "service.savePrefilled", orgId: this.orgId.toString(), jobId: jobId.toString() })
+        .warn(workflowErrorFields(err), "image batch not added");
+    }
+  }
+
+  /** True when an image batch was read but not added, and nothing is adding it now. */
+  async needsSave(job: GoldenSynthesisJobDocument): Promise<boolean> {
+    if (job.mode !== "from_images" || job.status !== "ready_for_review") return false;
+    if (job.savingAt && Date.now() - job.savingAt.getTime() < SAVE_CLAIM_MS) return false;
+    return !(await this.queue.getActiveByKey(goldenSynthesisActiveKey(job._id.toString())));
+  }
+
+  private async saveCases(job: GoldenSynthesisJobDocument, samples: GoldenDatasetSample[], ctx: SynthesisContext) {
+    const datasetService = new GoldenDatasetService(this.db, this.orgId);
+    if (!job.targetDatasetId) {
+      return datasetService.createDataset(
+        {
+          projectId: job.projectId?.toString() ?? "",
+          name: job.datasetName ?? "Synthesized dataset",
+          description: job.datasetDescription,
+          format: "json",
+        },
+        samples,
+        ctx,
+      );
+    }
+    // An earlier save that was cut off may have added them already.
+    const dataset = await datasetService.getDataset(job.targetDatasetId);
+    if (!dataset) throw new DatasetNotFoundError(job.targetDatasetId.toString());
+    if (dataset.currentVersion > 0) {
+      const found = await datasetService.getVersionSamples(dataset._id, dataset.currentVersion, 0, 100, samples[0]!.id);
+      if (found.samples.some((sample) => sample.id === samples[0]!.id)) return dataset;
+    }
+    return datasetService.appendSamples(job.targetDatasetId, samples, ctx);
+  }
+
+  /** Credits this job has been charged and not given back. */
+  private async netCharge(jobId: ObjectId): Promise<number> {
+    const [row] = await this.db
+      .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
+      .aggregate<{ net: number }>([
+        { $match: { organizationId: this.orgId, referenceId: jobId.toString() } },
+        { $group: { _id: null, net: { $sum: "$amount" } } },
+      ])
+      .toArray();
+    return Math.max(0, -(row?.net ?? 0));
+  }
+
+  private async chargeOnce(job: GoldenSynthesisJobDocument, ctx: SynthesisContext): Promise<void> {
+    if (job.creditsCharged <= 0 || (await this.netCharge(job._id)) > 0) return;
+    await new BillingService(this.db, this.orgId).deductCredits(
+      job.creditsCharged,
+      GENERATION_CREDIT_REASON,
+      {
+        referenceId: job._id.toString(),
+        attribution: {
+          activityId: job._id.toString(),
+          teamId: job.teamId,
+          projectId: job.projectId ?? null,
+          createdBy: ctx.actorId,
+        },
+      },
+      ctx,
+    );
+  }
+
+  private async refundUnsaved(job: GoldenSynthesisJobDocument): Promise<void> {
+    const charged = await this.netCharge(job._id);
+    if (charged <= 0) return;
+    await new BillingService(this.db, this.orgId).addCredits(charged, "refund", {
+      referenceId: job._id.toString(),
+      attribution: {
+        activityId: job._id.toString(),
+        teamId: job.teamId,
+        projectId: job.projectId ?? null,
+        createdBy: job.createdBy,
+        spendReason: GENERATION_CREDIT_REASON,
+      },
+    });
+  }
+
   async cancelJob(jobId: ObjectId, ctx: SynthesisContext): Promise<void> {
     const job = await this.jobRepo.findById(jobId);
     if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
 
+    if (!(await this.jobRepo.cancel(jobId))) {
+      throw new SynthesisJobInvalidStateError("Too late to cancel: the records are already being saved.");
+    }
     const queued = await this.queue.getActiveByKey(goldenSynthesisActiveKey(jobId.toString()));
     if (queued) await this.queue.requestCancel(queued._id);
-    await this.jobRepo.setStatus(jobId, "cancelled", { progress: job.progress });
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -540,6 +628,9 @@ export class GoldenSynthesisService {
     prompt: string;
     fileIds: ObjectId[];
   }> {
+    if ((await getPiiPolicy(this.db, this.orgId)).requireCleanScan) {
+      throw new SynthesisJobInvalidStateError(IMAGES_NEED_SCAN_MESSAGE);
+    }
     if (!input.datasetId || !ObjectId.isValid(input.datasetId)) {
       throw new SynthesisJobInvalidStateError("Choose the dataset to add the documents to");
     }
@@ -614,6 +705,12 @@ function isRunning(status: SynthesisJobStatus): boolean {
   return RUNNING_STATUSES.includes(status);
 }
 
+/** True when the model couldn't read this case's image. */
+function couldNotRead(sample: GoldenDatasetSample): boolean {
+  const synthesis = sample.metadata?.synthesis;
+  return typeof synthesis === "object" && synthesis !== null && (synthesis as { unread?: unknown }).unread === true;
+}
+
 function draftsOf(result: SynthesisResult) {
   return "draftSamples" in result ? result.draftSamples : [];
 }
@@ -621,6 +718,22 @@ function draftsOf(result: SynthesisResult) {
 /** Image pre-fill runs on the image model; every other mode on the text model. */
 function synthesisUseCase(mode: SynthesisMode): "imageSynthesis" | "goldenSynthesis" {
   return mode === "from_images" ? "imageSynthesis" : "goldenSynthesis";
+}
+
+/** Images can't be scanned for personal data, so an org that requires a clean scan can't send them to a model. */
+export const IMAGES_NEED_SCAN_MESSAGE =
+  "Your organization requires a clean personal-data scan before anything goes to a model, and images can't be scanned. An org admin can change this in Settings → Governance.";
+
+/** What went wrong with a save, when the person can act on it. */
+function saveFailureMessage(err: unknown): string {
+  const readable =
+    err instanceof InsufficientCreditsError ||
+    err instanceof DatasetLimitError ||
+    err instanceof DatasetStorageLimitError ||
+    err instanceof DatasetFormatError ||
+    err instanceof DatasetNotFoundError ||
+    err instanceof SynthesisJobInvalidStateError;
+  return readable ? (err as Error).message : "The records couldn't be saved. Try again.";
 }
 
 /** Shown in place of the runner's `model_required` failure when no synthesis model is set. */

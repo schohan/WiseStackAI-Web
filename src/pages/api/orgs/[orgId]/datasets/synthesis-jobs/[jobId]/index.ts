@@ -35,6 +35,8 @@ function serializeJob(job: {
   creditsCharged: number;
   errorMessage?: string;
   resultDatasetId?: ObjectId;
+  resultVersion?: number;
+  documentIds?: ObjectId[];
   datasetName?: string;
   model?: RunModelSnapshot;
 }) {
@@ -51,6 +53,9 @@ function serializeJob(job: {
     creditsCharged: job.creditsCharged,
     errorMessage: job.errorMessage,
     resultDatasetId: job.resultDatasetId?.toString(),
+    resultVersion: job.resultVersion,
+    // Lets a failed image batch start again without uploading the images twice.
+    ...(job.mode === "from_images" ? { fileIds: (job.documentIds ?? []).map(String) } : {}),
     datasetName: job.datasetName,
   };
 }
@@ -81,7 +86,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   try {
     const service = new GoldenSynthesisService(db, orgId);
     const job = await service.getJob(new ObjectId(jobId));
-    return jsonResponse(serializeJob(job));
+    return jsonResponse({ ...serializeJob(job), needsSave: await service.needsSave(job) });
   } catch (err) {
     if (err instanceof SynthesisJobNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
@@ -121,6 +126,9 @@ export async function DELETE({ params, request }: APIContext): Promise<Response>
     });
     return jsonResponse({ cancelled: true });
   } catch (err) {
+    if (err instanceof SynthesisJobInvalidStateError) {
+      return jsonResponse({ error: err.message, code: "SYNTHESIS_INVALID" }, 409);
+    }
     if (err instanceof SynthesisJobNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }

@@ -81,6 +81,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | A watched thing on the Watches page: name, status, switches, details | `components/drift/WatchRow.svelte` with `WatchSwitch.svelte` |
 | A short form in a native `<dialog>` | `.dialog` |
 | A panel that slides in from the right (guide, record, add form) | `components/shared/GuideSlideOver.svelte` (`wide` for forms). It handles Escape, focus and stacked panels; ask before closing unsaved work with `ConfirmDialog` |
+| Choosing files by button or by dropping them | `components/ui/FileDropZone.svelte` |
 | A `<details>` menu that closes on an outside click or Escape | `use:dismissable` (`lib/dismissable.ts`) |
 | Asking before a delete or discard (never the browser's `confirm()`) | `components/ui/ConfirmDialog.svelte` |
 | Inline message | `.notice` + `.notice--danger`, `--warning`, `--success`, `--info`; `.text-error` for a line under a field |

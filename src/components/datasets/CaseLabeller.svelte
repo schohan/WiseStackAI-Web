@@ -9,6 +9,7 @@
 	import SegmentedControl from "../ui/SegmentedControl.svelte";
 	import { expectedObject, type DatasetField } from "../../lib/dataset-task-types";
 	import { documentText } from "./case-review";
+	import { couldNotBeRead } from "./image-batch";
 	import {
 		emptyRow,
 		expectedFromEdits,
@@ -28,6 +29,7 @@
 		expected?: { type: string; value?: unknown };
 		files?: Array<{ fileId: string; name: string; mimeType: string }>;
 		reviewed?: boolean;
+		metadata?: unknown;
 	}
 
 	interface Props {
@@ -377,6 +379,7 @@
 					{/if}
 				</div>
 				{#if conflict}<p class="notice notice--warning mb-4" role="alert">{conflict}</p>{/if}
+				{#if couldNotBeRead(current)}<p class="notice notice--info mb-4">The model couldn't read this image, so its fields are empty. Fill them in yourself.</p>{/if}
 				<div class="grid gap-5 lg:grid-cols-2">
 					<div class="min-w-0 space-y-3">
 						{#each current.files ?? [] as file (file.fileId)}

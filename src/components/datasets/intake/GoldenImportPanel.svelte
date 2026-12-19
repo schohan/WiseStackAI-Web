@@ -12,6 +12,7 @@
 	import { GOLDEN_DATASET_CASE_KINDS } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 	import { hasNoExpectedAnswer, readDatasetFile } from "../../../lib/features/golden-datasets/workflows/datasets/dataset-rows";
 	import { expectedText, inputText } from "../record-text";
+	import FileDropZone from "../../ui/FileDropZone.svelte";
 
 	interface Props {
 		samples: Sample[];
@@ -53,7 +54,6 @@
 	/** The file looked like logged requests, so both readings are offered. */
 	let looksLikeLogs = $state(false);
 	let fileError = $state<string | null>(null);
-	let dragOver = $state(false);
 
 	const unanswered = $derived(file && !productionLogs ? samples.filter(hasNoExpectedAnswer).length : 0);
 
@@ -166,37 +166,14 @@
 			</fieldset>
 		{/if}
 	{:else if samples.length === 0}
-		<div
-			class="rounded-lg border-2 border-dashed p-6 text-center {dragOver ? 'border-line-accent bg-surface-accent' : 'border-line'}"
-			role="region"
-			aria-label="Drop a file here"
-			ondrop={(event) => {
-				event.preventDefault();
-				dragOver = false;
-				const dropped = event.dataTransfer?.files[0];
-				if (dropped) void chooseFile(dropped);
-			}}
-			ondragover={(event) => {
-				event.preventDefault();
-				dragOver = true;
-			}}
-			ondragleave={() => (dragOver = false)}
-		>
-			<label class="btn btn--primary cursor-pointer text-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2">
-				Choose a file
-				<input
-					type="file"
-					accept=".json,.csv,.jsonl"
-					class="sr-only"
-					onchange={(event) => {
-						const input = event.currentTarget;
-						const chosen = input.files?.[0];
-						if (chosen) void chooseFile(chosen);
-					}}
-				/>
-			</label>
-			<p class="mt-2 text-sm text-ink-subtle">CSV, JSON or JSONL. You can drop it here.</p>
-		</div>
+		<FileDropZone
+			label="Drop a file here"
+			button="Choose a file"
+			accept=".json,.csv,.jsonl"
+			hint="CSV, JSON or JSONL. You can drop it here."
+			primary
+			onfiles={([file]) => void chooseFile(file)}
+		/>
 		<p class="text-sm text-ink-muted">
 			No file? <button type="button" class="link" onclick={addManualSample}>Write the records here</button>
 		</p>

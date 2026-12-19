@@ -61,16 +61,25 @@ function monthStart(now = new Date()): Date {
 	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-/** Credits drafting and generation charged this calendar month (UTC). */
+/** Credits drafting and generation used this calendar month (UTC), less what was given back. */
 export async function generationSpentThisMonth(db: Db, orgId: ObjectId, now = new Date()): Promise<number> {
 	const [row] = await db
 		.collection(CREDIT_USAGE_RECORDS_COLLECTION)
 		.aggregate<{ spent: number }>([
-			{ $match: { organizationId: orgId, reason: GENERATION_CREDIT_REASON, createdAt: { $gte: monthStart(now) }, amount: { $lt: 0 } } },
-			{ $group: { _id: null, spent: { $sum: { $abs: "$amount" } } } },
+			{
+				$match: {
+					organizationId: orgId,
+					createdAt: { $gte: monthStart(now) },
+					$or: [
+						{ reason: GENERATION_CREDIT_REASON, amount: { $lt: 0 } },
+						{ reason: "refund", spendReason: GENERATION_CREDIT_REASON },
+					],
+				},
+			},
+			{ $group: { _id: null, spent: { $sum: { $multiply: ["$amount", -1] } } } },
 		])
 		.toArray();
-	return row?.spent ?? 0;
+	return Math.max(0, row?.spent ?? 0);
 }
 
 export async function getAiDefaults(db: Db, orgId: ObjectId): Promise<AiDefaults> {

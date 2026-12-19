@@ -124,7 +124,7 @@ describe("runSynthesis, live", () => {
     expect(result).toEqual({
       draftSamples: [
         { input: "Read the receipt.", expectedOutput: "", sourceFile: "r1.png", documentId: "f1", extractedFields: { total: "$4.00" } },
-        { input: "Read the receipt.", expectedOutput: "", sourceFile: "r2.jpg", documentId: "f2", extractedFields: {} },
+        { input: "Read the receipt.", expectedOutput: "", sourceFile: "r2.jpg", documentId: "f2", extractedFields: {}, unread: true },
       ],
     });
     expect(complete.options[0]).toMatchObject({
@@ -132,6 +132,35 @@ describe("runSynthesis, live", () => {
       attachments: [{ type: "image_url", image_url: { url: `data:image/png;base64,${Buffer.from("f1").toString("base64")}` } }],
     });
     expect(run.progress.at(-1)).toBeCloseTo(0.95);
+  });
+
+  it("reads up to 4 images at once, keeps their order, and goes on when some fail", async () => {
+    const images: SourceDocument[] = Array.from({ length: 9 }, (_, i) => ({ id: `f${i}`, name: `r${i}.png`, mimeType: "image/png" }));
+    let running = 0;
+    let most = 0;
+    const complete: Complete = async (_prompt, { attachments }) => {
+      most = Math.max(most, ++running);
+      const id = Buffer.from(JSON.stringify(attachments).split("base64,")[1]!.split('"')[0]!, "base64").toString();
+      // Later images answer first.
+      await new Promise((resolve) => setTimeout(resolve, 20 - 2 * Number(id.slice(1))));
+      running -= 1;
+      if (id === "f2") throw new ChatError("too large", 400);
+      return JSON.stringify({ total: id });
+    };
+    const readDocument = async (doc: SourceDocument) => (doc.id === "f5" ? Promise.reject(new Error("gone")) : Buffer.from(doc.id));
+    const result = await runSynthesis(job({ mode: "from_images", fieldSchema: [{ name: "total", type: "text" }] }), images, deps({ complete, readDocument }));
+    const drafts = "draftSamples" in result ? result.draftSamples : [];
+    expect(most).toBe(4);
+    expect(drafts.map((draft) => draft.documentId)).toEqual(images.map((image) => image.id));
+    expect(drafts.filter((draft) => draft.unread).map((draft) => draft.documentId)).toEqual(["f2", "f5"]);
+    expect(drafts[8]!.extractedFields).toEqual({ total: "f8" });
+  });
+
+  it("fails an image batch only when no image could be read, with the provider's reason", async () => {
+    const images: SourceDocument[] = [{ id: "f1", name: "a.png", mimeType: "image/png" }, { id: "f2", name: "b.png", mimeType: "image/png" }];
+    const batch = job({ mode: "from_images", fieldSchema: [{ name: "total", type: "text" }] });
+    await expect(runSynthesis(batch, images, deps({ complete: model("no json") }))).rejects.toThrow("couldn't read any of these images");
+    await expect(runSynthesis(batch, images, deps({ complete: model(new ChatError("bad key", 401)) }))).rejects.toThrow("bad key");
   });
 
   it("fails with the document's name when it holds no text or can't be read", async () => {

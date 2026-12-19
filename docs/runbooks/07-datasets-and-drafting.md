@@ -19,10 +19,10 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
 4. A worker (`ROLE=worker` or `ROLE=all`) runs `src/lib/features/golden-synthesis/workflows/synthesis/synthesis-job.ts`:
    - `src/lib/features/golden-synthesis/workflows/synthesis/synthesis-runner.ts` runs the mode: criteria and case drafts, image pre-fill, or goldens from pasted contexts or uploaded documents. Prompts and reply parsers are in `src/lib/features/golden-synthesis/workflows/synthesis/synthesis-prompts.ts`; document Q&A chunking and distractors in `src/lib/features/golden-synthesis/workflows/synthesis/qa-cases.ts`.
    - Uploaded documents are read from storage; PDF and DOCX text comes from `src/lib/features/golden-synthesis/workflows/synthesis/document-text.ts`.
-   - Each model call is tried up to 3 times on a bad reply, a 429 or a 5xx.
+   - Each model call is tried up to 3 times on a bad reply, a 429 or a 5xx, with a short wait after a provider error.
    - `recordResult` stores the drafts. The page polls the job; a job that has gone quiet with no queued job left is failed (`reconcileWithJob`).
    - Drafted cases are charged 2 credits each, once, when they are ready (`claimReadyForReview`).
-   - Generated datasets are charged on commit: 2 credits a case plus 1 a document.
+   - Generated datasets are charged on commit: 2 credits a case plus 1 a document. `commitJob` claims the job first (`savingAt`), charges once per job, and gives the credits back (ledger reason `refund`, same `referenceId`) when the save fails.
    - Both charges use ledger reason `golden_synthesis` and can trigger the 80% budget warning (`warnIfNearBudget`).
 5. Save: `src/pages/api/orgs/[orgId]/datasets/index.ts` → `GoldenDatasetService` in `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.service.ts`. The dataset count is checked against `maxGoldenDatasets` (unlimited unless a billing override sets it). Personal data is scanned on save.
 
@@ -30,6 +30,7 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
    - **Versions:** a new version is added only while the dataset is still at the version it was made from; otherwise the save gets 409 `VERSION_CONFLICT`. Adding cases (drafts, "save as test case") tries again on the newer version, up to 3 times.
    - **Reviewing records** (`src/components/datasets/CaseLabeller.svelte`, opened by **Review records** or a record's **Review** / **Edit answer**, `?review=<record id>` in the address): for datasets that extract fields. A save changes only the fields the person edited (`src/components/datasets/labelling.ts`) and marks the record reviewed; with no edits it sends no answer, so the stored one stays as it is. A field set to `null` or an empty list "should be blank": a model that gives a value there scores 0 for it. A field missing from the answer is not scored.
    - **Where a review is saved:** the current version, in place, unless a benchmark run has used it (queued, running or completed). Then the first save starts a new version. `PATCH …/cases/<id>` gets 409 `CASE_CONFLICT` when the record's answer changed since it was opened, and 409 `VERSION_CONFLICT` when the dataset moved to another version. The page then shows the newer values and keeps the person's edits.
+   - **Adding document images** (`src/components/datasets/DatasetImageBatch.svelte`, for datasets that extract fields): up to 50 images. The drawer reads its limits from `src/pages/api/orgs/[orgId]/datasets/[datasetId]/image-batches.ts`, uploads the images when the person starts, then queues a `from_images` job. The worker reads 4 images at a time and adds the records itself (`savePrefilled`), so the page can be closed. Each image read costs 3 credits; one that couldn't be read is added with empty fields, marked "Couldn't be read", and isn't charged. The dataset page shows the batch to the person who started it until it is added or dismissed (`src/components/datasets/ImageBatchStatus.svelte`).
    - **Search:** `?q=` on `src/pages/api/orgs/[orgId]/datasets/[datasetId]/versions.ts` searches every record of the version: id, input, context, expected answer and tags (`src/lib/features/golden-datasets/workflows/datasets/case-search.ts`).
    - **Delete:** refused while any benchmark uses the dataset, or has runs that did. `src/lib/features/golden-datasets/workflows/datasets/dataset-usage.ts` lists them.
 
@@ -37,11 +38,11 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
 
 | Collection or key | Notes |
 | --- | --- |
-| `goldenSynthesisJobs` | `mode`, `status`, `model`, `creditsEstimated`, `creditsCharged`, `draftSamples` |
+| `goldenSynthesisJobs` | `mode`, `status`, `model`, `creditsEstimated`, `creditsCharged`, `draftSamples`, `savingAt` (a save in progress; taken over after 2 minutes), `resultVersion` |
 | `goldenDatasets`, `goldenDatasetVersions` | Saved datasets; cases live on the version. `{datasetId, version}` is unique (migration 048) |
 | `datasetSourceDocuments` | Uploaded documents for generation |
 | `jobQueue` | `type: "golden_synthesis"`, `status`, `attempts`, `lastError`. Finished jobs are deleted after 7 days |
-| `creditUsageRecords` | Reason `golden_synthesis` |
+| `creditUsageRecords` | Reason `golden_synthesis`; `refund` with `spendReason: "golden_synthesis"` when a save failed |
 | `systemConfig` (org) `aiDefaults.*` | Per-generation cap, monthly budget |
 
 ## Settings
@@ -80,11 +81,14 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 | Drafted cases are off-topic or wrong | Weak model for drafting | Choose a stronger Text model; cases are marked "Drafted, check it" |
 | Stays "queued" | No worker is running | Start one; the job runs when it does |
 | "No text could be read from X" | A scanned PDF (images only) or an empty file | Upload a text PDF, DOCX or text file |
+| "Your organization requires a clean personal-data scan…" when adding images | The personal-data policy; images can't be scanned | Change it in Settings → Governance, or type the records in |
+| "The N images were read, but the records haven't been added" | The save failed; the reason is under it and in `errorMessage` | Fix the reason, then **Add the records**. The images aren't read again |
+| "The N images couldn't be read" | No image could be read: a provider error, or a model that can't read images | Check the Image model (see 02), then **Try again**. The images aren't uploaded again |
 | Every draft is sample text | `INFERENCE_MODE` is `mock` | Set `INFERENCE_MODE=live` and restart the worker |
 
 ## Undo
 
-Delete or archive the dataset from the library. Credits for drafts and commits aren't refunded.
+Delete or archive the dataset from the library. Credits for drafts and commits aren't refunded, except when the save itself failed.
 
 ## Two versions with one number
 

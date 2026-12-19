@@ -1,3 +1,52 @@
+# Add document images: make it work, show the cost, survive failures (2026-12-19, built)
+
+Reviewed "Add document images" on a field extraction dataset (`DatasetImageBatch.svelte`, the `files` and `synthesis-jobs` routes, the `from_images` mode of the generation service and runner) at 1440 and 375px. Uploads, jobs and saves were stood in for. One real request was sent to the job route, which refused it before creating anything.
+
+**Findings**
+1. The flow can't work (seen). The page doesn't send `projectId`, and the job route needs it: 400 "projectId is required". The images are uploaded first, so each try leaves stored files behind. `wisestackai_dev` has no generation jobs at all, of any kind.
+2. No cost is shown. Each image costs 3 credits (from the code: 2 a record, 1 a file), up to 150 a batch. The Generate drawer shows its cost and the balance.
+3. Credits are taken before the records are saved (from the code, `commitJob`). If saving then fails, for example on the storage limit, the credits stay spent, and trying again charges again. Two saves of one job at the same moment can both charge. This also affects Generate from documents.
+4. If one file fails to upload, everything stops (seen). The message doesn't name the file ("Files can be up to 10 MB"), and Retry uploads every file again.
+5. If saving the records fails, the only way on is to start over: upload and read every image again (seen).
+6. One rejected image fails the whole batch while reading (from the code), even after 49 were read.
+7. An image whose reply can't be read is added with no fields, and nothing says so (from the code). Those fields now count as "not scored".
+8. Cancel is disabled while images are read (seen), and leaving the page doesn't ask. The abandoned page keeps checking, then saves the records and takes the credits (seen).
+9. Coming back, the page shows nothing about the running job (seen). It appears on the Datasets list as "Dataset generation" with the dataset's own name. Opening it leads to the Generate drawer's question and answer form. Editing an answer there saves the fields as plain text, which can't be scored by field (from the code).
+10. One failed status check ends the flow with an error while the job carries on (from the code).
+11. Only a count of the chosen images is shown: no names, previews, or way to remove one. The same image can be added twice. Over 50, the rest are dropped (seen).
+12. PDFs can't be added here, although records and the review screen accept them.
+13. After adding, nothing says how many records were added or starts the review.
+14. An organization that requires a clean personal-data scan refuses pasted text before it goes to a model. Images can't be scanned, and the page doesn't say they are sent to a model unscanned.
+15. The form is an inline card with its own colours and a plain browser file input. It pushes Review records and the records down, and focus stays on the page body. The other ways to add records use a drawer.
+16. Images are uploaded and read one at a time, so 50 images take 50 waits in a row.
+
+**Plan**
+- [x] 1. Send `projectId`. Check the dataset, fields, limits and credits before any upload. Test the route with the exact request the page sends, so the two can't drift apart again.
+- [x] 2. Take credits and save as one step that can be repeated: claim the job first, charge once per job, and give the credits back if saving fails. Covers Generate from documents too. Tests for a failed save, a retry and two saves at once.
+- [x] 3. Move the form into the shared drawer (`GuideSlideOver`), with the upload panel Generate already uses, made to accept images: drop, names, small previews, Remove, and Retry for each failed file. Files already uploaded aren't sent again.
+- [x] 4. Skip an image that is already in the batch, and say which were left out over 50.
+- [x] 5. Show "Up to 36 credits for 12 images · 299,902 left" before starting, and why it can't start when it can't.
+- [x] 6. Say that a model reads the images and that they aren't scanned for personal data. Refuse them when the organization requires a clean scan, as pasted text is.
+- [x] 7. Read up to 4 images at a time. One that fails doesn't stop the rest: its record arrives empty, marked "Couldn't be read", and isn't charged. Fail the job only when none could be read.
+- [x] 8. Have the worker add the records when reading ends, so closing the page is safe. Say so on the progress view, with Cancel.
+- [x] 9. Show a running or failed batch on the dataset page, with progress, Cancel or Retry. Keep image batches off the Datasets list, so they never open in the question and answer form.
+- [x] 10. Keep checking after a failed status check, and stop when the page is closed.
+- [x] 11. When done: "12 records added in v4. 1 couldn't be read." with Review records as the main button, opening the first new record.
+- [x] 12. Use the shared classes; check focus, phone and dark mode. Update runbook 07 and `docs/features/golden-synthesis.md`, then run the full checks and the browser check.
+
+**Not planned (needs its own decision):** PDFs. Pre-filling one means turning pages into images or using only models that read PDFs. Until then the drawer says to attach PDFs through a file upload.
+
+**Review**
+- Built as planned, with one change: images upload when the person presses **Read N images**, not when they are chosen. So the credits, limits and file checks come first, and a batch that is abandoned leaves no files behind.
+- The request the page sends is now a test (`image-batch-flow.test.ts`): start, read in the worker, add and charge. It also covers a failed save and a second try, three saves at once, a save that was cut off, credits running out, and a late cancel.
+- A failed save gives the credits back, for Generate from documents too. The monthly generation budget counts those refunds.
+- `FileDropZone.svelte` is the new shared drop box. The document and dataset-file uploads use it too.
+- A second fix on the way: cancelling a job whose records were already saved used to mark it cancelled. It is now refused.
+- Checked at 1440 and 375px, light and dark, with uploads, jobs and saves stood in for. No real image was read by a model, and no credits were spent.
+- Still open: PDFs, and batches are shown only to the person who started them.
+
+---
+
 # Label cases screen: save only what changed, keep edits, finish clearly (2026-12-19, built)
 
 Reviewed the Label cases screen of a field extraction dataset (`CaseLabeller.svelte`, `labelling.ts`, the `cases/[caseId]` route) at 1440 and 375px, light and dark, with stand-in cases and writes blocked. No real case was labelled.
