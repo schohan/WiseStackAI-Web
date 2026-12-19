@@ -268,7 +268,7 @@
 			<p>The images are sent to the model as they are. They aren't scanned for personal data.</p>
 		</div>
 
-		<div class="sticky -bottom-4 -mx-5 -mb-4 space-y-3 border-t border-line bg-surface px-5 py-3">
+		<div class="drawer-footer">
 			{#if error}<p class="notice notice--danger" role="alert">{error}</p>{/if}
 			{#if cannotAfford}
 				<p class="notice notice--warning" role="status">

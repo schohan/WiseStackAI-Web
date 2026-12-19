@@ -96,6 +96,10 @@ export interface GoldenSynthesisJobDocument {
   datasetDescription?: string;
   /** Project the committed dataset belongs to. */
   projectId?: ObjectId;
+  /** Questions the person removed while checking. They stay in `draftSamples` so they can be put back. */
+  removedIds?: string[];
+  /** Goes up with each change made while checking, so two open pages can't overwrite each other. */
+  reviewRevision?: number;
   resultDatasetId?: ObjectId;
   /** The dataset version the cases were saved in. */
   resultVersion?: number;
@@ -139,6 +143,8 @@ export interface CreateSynthesisJobInput {
   caseContext?: string;
   caseCount?: number;
   name: string;
+  /** Start even when a dataset already has this name; it can be changed while checking the questions. */
+  allowTakenName?: boolean;
   description?: string;
   teamId?: string | null;
   projectId: string;
@@ -162,6 +168,14 @@ export class SynthesisJobInvalidStateError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "SynthesisJobInvalidStateError";
+  }
+}
+
+/** The questions were changed somewhere else since this page loaded them. */
+export class SynthesisReviewConflictError extends Error {
+  constructor() {
+    super("These questions were changed in another tab or by someone else.");
+    this.name = "SynthesisReviewConflictError";
   }
 }
 

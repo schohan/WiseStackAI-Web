@@ -18,6 +18,7 @@ import { InsufficientCreditsError } from "../../../../../../../lib/features/bill
 import {
   SynthesisJobInvalidStateError,
   SynthesisJobNotFoundError,
+  SynthesisReviewConflictError,
 } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { GoldenSynthesisService } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
 
@@ -60,7 +61,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
   }
 
-  // Without samples the stored drafts are saved, which only image batches allow.
+  // Without samples the stored drafts are saved, with the changes made while checking them.
   if (body.samples !== undefined && !Array.isArray(body.samples)) {
     return jsonResponse({ error: "samples must be an array", code: "VALIDATION_ERROR" }, 400);
   }
@@ -71,7 +72,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     const dataset = await service.commitJob(new ObjectId(jobId), samples, {
       headers: request.headers,
       actorId: new ObjectId(session.user.id),
-    });
+    }, typeof body.revision === "number" ? body.revision : undefined);
 
     return jsonResponse(
       {
@@ -84,6 +85,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   } catch (err) {
     if (err instanceof SynthesisJobNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
+    }
+    if (err instanceof SynthesisReviewConflictError) {
+      return jsonResponse({ error: err.message, code: "REVIEW_CONFLICT" }, 409);
     }
     if (err instanceof SynthesisJobInvalidStateError || err instanceof DatasetFormatError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);

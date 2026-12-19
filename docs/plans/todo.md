@@ -1,3 +1,58 @@
+# Checking generated questions: score what was corrected, and never get stuck (2026-12-19, built)
+
+Reviewed the step that checks generated questions before they are saved (`SynthesisReviewTable.svelte` inside `DatasetIntakeShell.svelte`, the commit route, "Dataset generation" on the Datasets list, and what benchmarks read from the saved records) at 1440 and 375px, light and dark. The generated questions and every save were stood in for.
+
+**Findings**
+1. Corrected answers are ignored by scoring (seen, and in the code). Questions from documents store the answer twice, as `expected` and as `reference`. Editing changes only `expected`: the save sent "Corrected answer." with the reference still "Answer 1.". The AI-judged scores and the sample runner read `reference` first (`dataset-normalizer.ts`, `judge-metrics.ts`), so they compare with the answer the person replaced.
+2. A name that is already taken is a dead end (seen). The name is refused only at Save, and this step shows it as plain text, so it can't be changed. The only way out is to generate again. Credits are no longer lost when this happens.
+3. "Can't be answered" can't be changed (seen). Giving such a question a real answer keeps it marked unanswerable, so the refusal score rewards a model for saying it doesn't know.
+4. A blank answer saves as "the answer is empty" (seen). Elsewhere, no answer means "don't compare". Turning off expected answers before generating makes every record like this (from the code).
+5. Edits live only in the open panel (seen). Close, a reload or a signed-out session loses them, and reopening shows the model's version. The panel warns on Close, but there is no way to save and finish later.
+6. Questions can be paired with the wrong passages (from the code). When the model returns a row without a question or answer, it is skipped and the later ones move up, so they get another question's passages and type.
+7. If saving the records fails after the dataset is created, an empty dataset keeps the name (from the code, `createDataset`). The next try is then refused as a duplicate.
+8. The question about the right passage isn't answered: "Its 3 passages" doesn't say which one holds the answer (seen), though the record stores it and the record panel shows it.
+9. The cost isn't shown here, and removing questions doesn't lower it (from the code). People pay for every question generated, at Save.
+10. Save is turned off with no reason when a question is blank or all are removed (seen). With 100 questions, the blank one has to be found by scrolling.
+11. Remove is final (seen): no undo, and focus is lost.
+12. Finished and failed generations can't be discarded (seen). A failed one opened from the list offers only Close, with no way to try again, so it stays on the list for good.
+13. All questions are in one long list, up to 20 for each document, with no filter by document or type and nothing that marks one as checked.
+14. Answers longer than three lines are cut off in a small box (seen).
+15. Fewer questions than asked for isn't mentioned (from the code).
+16. What the dataset tests is saved by a second request, and a failure there is hidden (from the code). The dataset then lacks its type, which benchmarks use to suggest scores. The description isn't shown at this step.
+17. The panel says "Dataset generation" when reopened and "Generate a dataset" the first time, and shows the model's name alone on a line with no label (seen).
+
+**Plan**
+- [x] 1. Keep the answer and the reference the same when a question is edited, in one shared function. Add a check on the server too, so an old page can't save them apart.
+- [x] 2. Add a read-only query to runbook 07 that finds records saved with a corrected answer and an old reference, and how to fix them.
+- [x] 3. Make the name and description editable at this step, and save them with the records. A taken name is shown beside the field, before Save where possible.
+- [x] 4. Add "Can't be answered" as a checkbox on each question. Ticking it sets the standard answer; unticking asks for a real one.
+- [x] 5. Save a blank answer as "no expected answer", and say so under the field.
+- [x] 6. Keep edits on the job as they are made, so closing is safe and reopening continues. Warn when the same generation was changed in another tab.
+- [x] 7. Match each returned question to its own task, and leave out only the broken one. Say "18 of 20 questions were written".
+- [x] 8. Remove the empty dataset when its first version can't be saved.
+- [x] 9. Record what the dataset tests in the same save.
+- [x] 10. Show which passage holds the answer, open by default for the question being checked.
+- [x] 11. Show "40 credits when you save · 299,902 left". Charge only for the questions kept, plus the documents read.
+- [x] 12. Filter by document and type, and show "To fix (2)". A blocked Save says why and goes to the first problem.
+- [x] 13. Undo after Remove, with focus kept in place. Answer boxes grow with their text.
+- [x] 14. Discard for finished and failed generations, with a question first. Try again for a failed one, using the same documents or text.
+- [x] 15. Use one title for the panel, and label the model ("Written by GPT X").
+- [x] 16. Check focus, phone and dark mode. Tests for each save rule, runbook 07 and `docs/features/golden-synthesis.md` updated, then the full checks and the browser check.
+
+**Decision:** people pay only for the questions they keep, plus the documents read.
+
+**Review**
+- `review-edits.ts` holds the rules the screen and the server share. `finishReviewed` runs on every save, so the answer and its reference can't differ, even from an old page.
+- Changes are kept on the job (`PATCH …/synthesis-jobs/<id>`) with a revision number. A page that missed a change gets "Load the latest".
+- `SynthesisReview.svelte` replaces `SynthesisReviewTable.svelte`. New shared pieces: `.drawer-footer` and `use:autogrow`.
+- Differs from the plan: the passage with the answer is always shown under its question, instead of opening for the one being checked. The checkbox reads "Its passages can't answer this". Discard is inside the panel, not on the list.
+- Tests: `review-flow.test.ts` (routes, saving, charging, retry), `synthesis-review.test.ts`, and one for matching questions to tasks. All 1,865 tests pass, no new type errors.
+- Browser check with stand-in data at 1440, 1024 and 375px, light and dark: name conflict, kept, failed and conflicting changes, undo, filters, discard and try again.
+- Not checked: a real model writing the questions, and a real save from the browser.
+- `wisestackai_dev` has no records with an old reference. Runbook 07 has the query for other databases.
+
+---
+
 # Add document images: make it work, show the cost, survive failures (2026-12-19, built)
 
 Reviewed "Add document images" on a field extraction dataset (`DatasetImageBatch.svelte`, the `files` and `synthesis-jobs` routes, the `from_images` mode of the generation service and runner) at 1440 and 375px. Uploads, jobs and saves were stood in for. One real request was sent to the job route, which refused it before creating anything.

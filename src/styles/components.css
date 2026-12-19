@@ -646,6 +646,11 @@ html[data-busy]::after {
   @apply border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100;
 }
 
+/* The buttons of a form in a slide-over (GuideSlideOver), kept in view at its bottom. */
+.drawer-footer {
+  @apply sticky -bottom-4 -mx-5 -mb-4 mt-6 space-y-3 border-t border-line bg-surface px-5 py-3;
+}
+
 /* Error text under a field or beside a button. */
 .text-error {
   @apply text-sm text-red-700 dark:text-red-300;

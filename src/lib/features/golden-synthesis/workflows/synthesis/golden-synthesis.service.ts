@@ -24,6 +24,7 @@ import { getFileStorageProvider } from "../../../../modules/file-storage";
 import {
   DatasetFormatError,
   DatasetLimitError,
+  DatasetNameConflictError,
   DatasetNotFoundError,
   DatasetStorageLimitError,
   type GoldenDatasetDocument,
@@ -39,6 +40,7 @@ import { mapSynthesisDraft, normalizeSynthesisDraft, synthesisMetadataFor } from
 import { GoldenSynthesisJobRepository, SAVE_CLAIM_MS } from "./golden-synthesis-job.repository";
 import { CaseFileService, isImageMimeType } from "../../../golden-datasets/workflows/case-files/case-files";
 import { criteriaList, datasetTaskTypeLabel, DATASET_CRITERIA_MAX, type DatasetField } from "../../../../dataset-task-types";
+import { applyReviewEdits, finishReviewed, type ReviewPatch } from "./review-edits";
 import { IMAGE_PREFILL_MAX, extractionPromptFor, imageDraftSample } from "./image-prefill";
 import {
   isAllowedDocumentUpload,
@@ -55,6 +57,7 @@ import {
   type SynthesisMode,
   SynthesisJobInvalidStateError,
   SynthesisJobNotFoundError,
+  SynthesisReviewConflictError,
   SourceDocumentNotFoundError,
 } from "./golden-synthesis.schema";
 
@@ -151,6 +154,14 @@ export class GoldenSynthesisService {
       ...DEFAULT_SYNTHESIS_OPTIONS,
       ...input.options,
     };
+
+    if (
+      REVIEWED_MODES.includes(input.mode) &&
+      !input.allowTakenName &&
+      (await new GoldenDatasetService(this.db, this.orgId).nameTaken(new ObjectId(input.projectId), input.name))
+    ) {
+      throw new SynthesisJobInvalidStateError(`A dataset in this project is already called "${input.name.trim()}". Choose another name.`);
+    }
 
     const images = input.mode === "from_images" ? await this.imageTarget(input) : null;
     const documentIds = images
@@ -422,15 +433,17 @@ export class GoldenSynthesisService {
 
   /**
    * Saves a ready job's cases and charges for them, once: a save that fails gives the credits
-   * back, and a second save at the same moment is refused. Image batches always save the stored
-   * drafts (`samples` is ignored), because people correct those on the review screen.
+   * back, and a second save at the same moment is refused. Without `samples` the stored drafts are
+   * saved, less the ones removed while checking; image batches always do that. `revision` is the
+   * last change the person saw, so a save never takes in changes made elsewhere unseen.
    */
   async commitJob(
     jobId: ObjectId,
     samples: GoldenDatasetSample[] | null,
     ctx: SynthesisContext,
+    revision?: number,
   ): Promise<GoldenDatasetDocument> {
-    const job = await this.reconcileWithJob(jobId);
+    let job = await this.reconcileWithJob(jobId);
     if (job.mode === "draft_criteria") {
       throw new SynthesisJobInvalidStateError("A criteria draft is saved on its dataset, not committed");
     }
@@ -442,24 +455,23 @@ export class GoldenSynthesisService {
         `Job must be ready_for_review to commit (current: ${job.status})`,
       );
     }
-    const rows = job.mode === "from_images" ? (job.draftSamples as GoldenDatasetSample[]) : samples ?? [];
-    if (rows.length === 0) {
-      throw new SynthesisJobInvalidStateError("At least one sample is required to commit");
-    }
-    if (!(await this.jobRepo.claimSave(jobId))) {
-      throw new SynthesisJobInvalidStateError("These records are already being saved.");
-    }
+    const claimed = await this.jobRepo.claimSave(jobId);
+    if (!claimed) throw new SynthesisJobInvalidStateError("These records are already being saved.");
+    job = claimed;
 
-    const metadata = synthesisMetadataFor(
-      jobId.toString(), job.provider, job.model, job.completedAt?.toISOString(),
-    );
-    const stamped: GoldenDatasetSample[] = rows.map((sample) => ({
-      ...sample,
-      metadata: { ...sample.metadata, synthesis: { ...metadata, ...(couldNotRead(sample) ? { unread: true } : {}) } },
-    }));
-
+    let stamped: GoldenDatasetSample[];
     let dataset: GoldenDatasetDocument;
     try {
+      if (revision !== undefined && revision !== (job.reviewRevision ?? 0)) throw new SynthesisReviewConflictError();
+      const rows = rowsToSave(job, samples);
+      if (job.mode !== "from_images") job = { ...job, creditsCharged: reviewedCredits(rows.length, job.documentIds?.length ?? 0) };
+      const metadata = synthesisMetadataFor(
+        jobId.toString(), job.provider, job.model, job.completedAt?.toISOString(),
+      );
+      stamped = rows.map((sample) => ({
+        ...sample,
+        metadata: { ...sample.metadata, synthesis: { ...metadata, ...(couldNotRead(sample) ? { unread: true } : {}) } },
+      }));
       await this.chargeOnce(job, ctx);
       dataset = await this.saveCases(job, stamped, ctx);
     } catch (err) {
@@ -472,6 +484,7 @@ export class GoldenSynthesisService {
     await this.jobRepo.setStatus(jobId, "committed", {
       resultDatasetId: dataset._id,
       resultVersion: dataset.currentVersion,
+      creditsCharged: job.creditsCharged,
       draftSamples: stamped,
     });
     if (job.documentIds?.length) {
@@ -491,6 +504,70 @@ export class GoldenSynthesisService {
     );
 
     return dataset;
+  }
+
+  /** Stores what a person changed while checking the questions, so it is there when they come back. */
+  async saveReview(jobId: ObjectId, revision: number, patch: ReviewPatch): Promise<{ revision: number; nameTaken: boolean }> {
+    const job = await this.jobRepo.findById(jobId);
+    if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
+    if (!REVIEWED_MODES.includes(job.mode) || job.status !== "ready_for_review") {
+      throw new SynthesisJobInvalidStateError("These questions can't be changed any more.");
+    }
+    const samples = job.draftSamples.map((draft, index) => normalizeSynthesisDraft(draft, `${jobId}:${index + 1}`));
+    const edited = applyReviewEdits(samples, job.removedIds ?? [], patch.edits);
+    // Compares the revision again as it writes, so nothing made in between is lost.
+    const saved = await this.jobRepo.saveReview(jobId, revision, {
+      draftSamples: edited.samples,
+      removedIds: edited.removedIds,
+      ...(patch.name !== undefined ? { datasetName: patch.name } : {}),
+      ...(patch.description !== undefined ? { datasetDescription: patch.description } : {}),
+    });
+    if (!saved) throw new SynthesisReviewConflictError();
+    return { revision: revision + 1, nameTaken: await this.reviewNameTaken(saved) };
+  }
+
+  /** What the review screen needs besides the drafts, or null when the job isn't at that step. */
+  async reviewState(job: GoldenSynthesisJobDocument) {
+    if (!REVIEWED_MODES.includes(job.mode) || job.status !== "ready_for_review") return null;
+    return {
+      revision: job.reviewRevision ?? 0,
+      removedIds: job.removedIds ?? [],
+      description: job.datasetDescription ?? "",
+      nameTaken: await this.reviewNameTaken(job),
+      documentCount: job.documentIds?.length ?? 0,
+      requestedCount: (job.documentIds?.length ?? job.contexts?.length ?? 0) * job.options.maxGoldensPerContext,
+    };
+  }
+
+  private async reviewNameTaken(job: GoldenSynthesisJobDocument): Promise<boolean> {
+    if (!job.projectId || !job.datasetName) return false;
+    return new GoldenDatasetService(this.db, this.orgId).nameTaken(job.projectId, job.datasetName);
+  }
+
+  /** Starts a failed generation again from the same text or documents, in place of the failed one. */
+  async retryJob(jobId: ObjectId, ctx: SynthesisContext): Promise<GoldenSynthesisJobDocument> {
+    const job = await this.jobRepo.findById(jobId);
+    if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
+    if (!REVIEWED_MODES.includes(job.mode) || job.status !== "failed") {
+      throw new SynthesisJobInvalidStateError("Only a failed generation can be tried again.");
+    }
+    const started = await this.createJob(
+      {
+        mode: job.mode,
+        provider: job.provider,
+        options: job.options,
+        contexts: job.contexts,
+        documentIds: job.documentIds?.map(String),
+        name: job.datasetName ?? "Generated dataset",
+        allowTakenName: true,
+        description: job.datasetDescription,
+        teamId: job.teamId?.toString() ?? null,
+        projectId: job.projectId!.toString(),
+      },
+      ctx,
+    );
+    await this.jobRepo.cancel(jobId);
+    return started;
   }
 
   /**
@@ -521,9 +598,11 @@ export class GoldenSynthesisService {
       return datasetService.createDataset(
         {
           projectId: job.projectId?.toString() ?? "",
-          name: job.datasetName ?? "Synthesized dataset",
-          description: job.datasetDescription,
+          name: job.datasetName?.trim() ?? "Synthesized dataset",
+          description: job.datasetDescription?.trim() || undefined,
           format: "json",
+          // Generated questions always come with the text they were written from.
+          taskType: "document_qa",
         },
         samples,
         ctx,
@@ -705,6 +784,33 @@ function isRunning(status: SynthesisJobStatus): boolean {
   return RUNNING_STATUSES.includes(status);
 }
 
+/** Modes whose questions a person checks, then saves as a new dataset. */
+const REVIEWED_MODES: readonly SynthesisMode[] = ["from_contexts", "from_documents"];
+
+/** Generated questions are charged for the ones kept, plus the documents read for them. */
+function reviewedCredits(kept: number, documents: number): number {
+  return estimateSynthesisCredits({ contextCount: kept, documentCount: documents, maxGoldensPerContext: 1 });
+}
+
+/** The records a save stores, or why it can't. */
+function rowsToSave(job: GoldenSynthesisJobDocument, samples: GoldenDatasetSample[] | null): GoldenDatasetSample[] {
+  if (job.mode === "from_images") return job.draftSamples as GoldenDatasetSample[];
+  const removed = new Set(job.removedIds ?? []);
+  const rows = (
+    samples ??
+    job.draftSamples
+      .map((draft, index) => normalizeSynthesisDraft(draft, `${job._id}:${index + 1}`))
+      .filter((sample) => !removed.has(sample.id))
+  ).map(finishReviewed);
+  if (rows.length === 0) throw new SynthesisJobInvalidStateError("Keep at least one question to save.");
+  const blank = rows.filter((sample) => sample.input === "").length;
+  if (blank > 0) {
+    throw new SynthesisJobInvalidStateError(blank === 1 ? "1 question is blank. Write it or remove it." : `${blank} questions are blank. Write them or remove them.`);
+  }
+  if (job.datasetName !== undefined && !job.datasetName.trim()) throw new SynthesisJobInvalidStateError("Name the dataset.");
+  return rows;
+}
+
 /** True when the model couldn't read this case's image. */
 function couldNotRead(sample: GoldenDatasetSample): boolean {
   const synthesis = sample.metadata?.synthesis;
@@ -729,6 +835,7 @@ function saveFailureMessage(err: unknown): string {
   const readable =
     err instanceof InsufficientCreditsError ||
     err instanceof DatasetLimitError ||
+    err instanceof DatasetNameConflictError ||
     err instanceof DatasetStorageLimitError ||
     err instanceof DatasetFormatError ||
     err instanceof DatasetNotFoundError ||

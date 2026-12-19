@@ -21,7 +21,9 @@
 	import ContextBuilderPanel from "./ContextBuilderPanel.svelte";
 	import SynthesisOptionsForm from "./SynthesisOptionsForm.svelte";
 	import SynthesisJobProgress from "./SynthesisJobProgress.svelte";
-	import SynthesisReviewTable from "./SynthesisReviewTable.svelte";
+	import SynthesisReview from "./SynthesisReview.svelte";
+	import type { ReviewState } from "./synthesis-review";
+	import ConfirmDialog from "../../ui/ConfirmDialog.svelte";
 	import DatasetGuideButton from "../DatasetGuideButton.svelte";
 	import type { DatasetGuideId } from "../../../lib/datasets/dataset-guides";
 	import type { IntakeMode, Sample } from "./types";
@@ -40,7 +42,9 @@
 		enabledModes?: IntakeMode[];
 		onsave: (datasetId?: string) => void;
 		oncancel: () => void;
-		/** True while closing would lose work: typed records, uploaded documents, edits to generated records. */
+		/** Closes the form at once, when there is nothing left to lose. Defaults to `oncancel`. */
+		ondone?: () => void;
+		/** True while closing would lose work: typed records, uploaded documents, edits that couldn't be kept. */
 		unsaved?: boolean;
 	}
 
@@ -55,6 +59,7 @@
 		enabledModes,
 		onsave,
 		oncancel,
+		ondone,
 		unsaved = $bindable(false),
 	}: Props = $props();
 
@@ -113,8 +118,10 @@
 	let jobStatus = $state("idle");
 	let jobProgress = $state(0);
 	let jobError = $state<string | undefined>();
-	let draftSamples = $state<Sample[]>([]);
-	let reviewEdited = $state(false);
+	let draftSamples = $state.raw<Sample[]>([]);
+	let review = $state.raw<ReviewState | null>(null);
+	let reviewUnsaved = $state(false);
+	let askDiscard = $state(false);
 	let synthesisModelLabel = $state<string | null>(null);
 	let pollTimer: ReturnType<typeof setTimeout> | null = null;
 	let pollRequest: AbortController | undefined;
@@ -150,7 +157,7 @@
 
 	// Generating is offered only in forms that open on it, so the balance is read once.
 	// svelte-ignore state_referenced_locally
-	if (initialMode !== "import" && !resumeSynthesisJobId) void loadAllowance();
+	if (initialMode !== "import") void loadAllowance();
 
 	function suggestName(fileName: string) {
 		if (name.trim() && name !== suggestedName) return;
@@ -182,8 +189,8 @@
 	const typedName = $derived(name.trim() !== "" && name !== suggestedName);
 	$effect(() => {
 		if (synthesisJobId) {
-			// A running or finished generation is kept and can be opened again; only edits are lost.
-			unsaved = reviewEdited && jobStatus === "ready_for_review";
+			// A running or finished generation is kept and can be opened again; edits are kept as they are made.
+			unsaved = reviewUnsaved;
 			return;
 		}
 		unsaved =
@@ -196,17 +203,6 @@
 			uploadingDocuments ||
 			contexts.length > 0;
 	});
-
-	const canCommitSynthesis = $derived(
-		jobStatus === "ready_for_review" &&
-			draftSamples.length > 0 &&
-			draftSamples.every(
-				(s) =>
-					(typeof s.input !== "string" || s.input.trim().length > 0) &&
-					(!("value" in s.expected) || s.expected.value !== null),
-			) &&
-			!uploading,
-	);
 
 	const guideId = $derived.by((): DatasetGuideId => {
 		if (isNewVersion) return "new-version";
@@ -237,16 +233,18 @@
 				datasetName?: string;
 				errorMessage?: string;
 				draftSamples?: Sample[];
+				review?: ReviewState | null;
 				modelLabel?: string;
 			};
 			if (request.signal.aborted) return;
 			pollError = false;
-			if (showingResumedJob) name = data.datasetName ?? "";
+			name = data.datasetName ?? name;
+			draftSamples = data.draftSamples ?? [];
+			review = data.review ?? null;
 			jobStatus = data.status;
 			jobProgress = data.progress ?? 0;
 			jobError = data.errorMessage;
 			synthesisModelLabel = data.modelLabel ?? synthesisModelLabel;
-			if (data.draftSamples && !reviewEdited) draftSamples = data.draftSamples;
 			if (["ready_for_review", "failed", "cancelled", "committed"].includes(data.status)) return;
 			pollTimer = setTimeout(() => void pollJob(jobId, request), 2000);
 		} catch {
@@ -370,37 +368,34 @@
 		jobError = undefined;
 		synthesisModelLabel = null;
 		draftSamples = [];
-		reviewEdited = false;
+		review = null;
 		void loadAllowance();
 	}
 
-	async function handleCommitSynthesis() {
-		if (!canCommitSynthesis || !synthesisJobId) return;
+	/** The questions changed somewhere else: shows them as they are now. */
+	function reloadReview() {
+		if (!synthesisJobId) return;
+		reviewUnsaved = false;
+		jobStatus = "idle";
+		startPolling(synthesisJobId);
+	}
+
+	/** A failed generation again, from the same documents or text. */
+	async function handleRetry() {
+		if (!synthesisJobId || uploading) return;
 		uploading = true;
 		uploadError = null;
 		try {
-			const res = await fetch(
-				`/api/orgs/${orgId}/datasets/synthesis-jobs/${synthesisJobId}/commit`,
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ samples: draftSamples }),
-				},
-			);
-			const data = (await res.json()) as { datasetId?: string; error?: string };
-			if (!res.ok) throw new Error(data.error ?? "Could not save the dataset");
-			stopPolling();
-			if (data.datasetId && taskType) {
-				// Generated datasets record what they test; a failure here leaves the dataset usable.
-				await fetch(`/api/orgs/${orgId}/datasets/${data.datasetId}`, {
-					method: "PUT",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ taskType }),
-				}).catch(() => undefined);
-			}
-			onsave(data.datasetId);
+			const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${synthesisJobId}/retry`, { method: "POST" });
+			const data = (await res.json()) as { jobId?: string; error?: string };
+			if (!res.ok || !data.jobId) throw new Error(data.error ?? "Could not start again");
+			synthesisJobId = data.jobId;
+			jobStatus = "queued";
+			jobProgress = 0;
+			jobError = undefined;
+			startPolling(data.jobId);
 		} catch (err) {
-			uploadError = err instanceof Error ? err.message : "Could not save the dataset";
+			uploadError = err instanceof Error ? err.message : "Could not start again";
 		} finally {
 			uploading = false;
 		}
@@ -412,21 +407,26 @@
 		if (fallback) mode = fallback;
 	});
 
+	const done = () => (ondone ?? oncancel)();
+
 	async function handleCancelJob() {
 		if (!synthesisJobId || uploading) return;
+		const discarding = jobStatus === "failed";
 		uploading = true;
 		uploadError = null;
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${synthesisJobId}`, {
 				method: "DELETE",
 			});
-			if (!res.ok) throw new Error("Could not cancel generation");
+			if (!res.ok) throw new Error(discarding ? "Could not discard this generation" : "Could not cancel generation");
 			stopPolling();
-			jobStatus = "cancelled";
+			if (discarding) done();
+			else jobStatus = "cancelled";
 		} catch (err) {
 			uploadError = err instanceof Error ? err.message : "Could not cancel generation";
 		} finally {
 			uploading = false;
+			askDiscard = false;
 		}
 	}
 </script>
@@ -475,7 +475,7 @@
 
 	<div class="space-y-6">
 		{#if synthesisJobId}
-			{#if name}<h3 class="section-title">{name}</h3>{/if}
+			{#if name && jobStatus !== "ready_for_review"}<h3 class="section-title">{name}</h3>{/if}
 			{#if showingResumedJob && jobStatus === "idle" && !pollError}
 				<p role="status" class="text-sm text-ink-subtle">Loading generation progress…</p>
 			{/if}
@@ -567,19 +567,12 @@
 			/>
 		{/if}
 
-		{#if synthesisModelLabel}
-			<p class="text-sm text-ink-muted">{synthesisModelLabel}</p>
+		{#if synthesisModelLabel && jobStatus !== "ready_for_review"}
+			<p class="text-sm text-ink-muted">Model: {synthesisModelLabel}</p>
 		{/if}
 
 		{#if jobStatus === "queued" || jobStatus === "parsing" || jobStatus === "generating"}
 			<p class="text-sm text-ink-muted">You can close this and come back: it stays at the top of the Datasets page.</p>
-		{/if}
-
-		{#if jobStatus === "ready_for_review"}
-			<SynthesisReviewTable samples={draftSamples} onsampleschange={(s) => {
-				draftSamples = s;
-				reviewEdited = true;
-			}} />
 		{/if}
 
 		{#if contextPiiWarning}
@@ -589,7 +582,22 @@
 		{/if}
 	</div>
 
-	<div class="mt-6 space-y-3 {embedded && !replaces ? 'sticky -bottom-4 -mx-5 -mb-4 border-t border-line bg-surface px-5 py-3' : ''}">
+	{#if synthesisJobId && jobStatus === "ready_for_review" && review}
+		<SynthesisReview
+			jobUrl="/api/orgs/{orgId}/datasets/synthesis-jobs/{synthesisJobId}"
+			drafts={draftSamples}
+			{review}
+			datasetName={name}
+			modelLabel={synthesisModelLabel}
+			balance={allowance?.balance ?? null}
+			bind:unsaved={reviewUnsaved}
+			{onsave}
+			onclose={oncancel}
+			ondiscarded={done}
+			onreload={reloadReview}
+		/>
+	{:else}
+	<div class="{embedded && !replaces ? 'drawer-footer' : 'mt-6 space-y-3'}">
 		{#if uploadError}
 			<div class="notice notice--danger"><p role="alert">{uploadError}</p></div>
 		{/if}
@@ -598,6 +606,9 @@
 				{@const blocker = mode === "import" ? importBlocker : generateBlocker}
 				{#if blocker}<p class="mr-auto text-sm text-ink-muted" role="status">{blocker}</p>{/if}
 			{/if}
+			{#if synthesisJobId && jobStatus === "failed"}
+				<button type="button" class="btn btn--ghost mr-auto" disabled={uploading} onclick={() => (askDiscard = true)}>Discard</button>
+			{/if}
 			<button type="button" class="btn btn--secondary" onclick={oncancel} disabled={uploading}>
 				{synthesisJobId ? "Close" : "Cancel"}
 			</button>
@@ -605,10 +616,8 @@
 				<button type="button" aria-busy={uploading} class="btn btn--primary" disabled={!canSubmitImport} onclick={handleImportSubmit}>
 					{uploading ? "Saving…" : isNewVersion ? `Save as v${(replaces?.version ?? 0) + 1}` : "Save dataset"}
 				</button>
-			{:else if jobStatus === "ready_for_review"}
-				<button type="button" aria-busy={uploading} class="btn btn--primary" disabled={!canCommitSynthesis} onclick={handleCommitSynthesis}>
-					{uploading ? "Saving…" : "Save dataset"}
-				</button>
+			{:else if showingResumedJob && jobStatus === "failed"}
+				<button type="button" class="btn btn--primary" aria-busy={uploading} disabled={uploading} onclick={handleRetry}>Try again</button>
 			{:else if !showingResumedJob && (jobStatus === "failed" || jobStatus === "cancelled")}
 				<button type="button" class="btn btn--primary" onclick={editGeneration}>Change and try again</button>
 			{:else if !synthesisJobId}
@@ -618,7 +627,12 @@
 			{/if}
 		</div>
 	</div>
+	{/if}
 </div>
+
+<ConfirmDialog bind:open={askDiscard} title="Discard this generation?" confirmLabel="Discard" tone="danger" busy={uploading} onconfirm={handleCancelJob}>
+	It failed before any questions were ready, so nothing was charged.
+</ConfirmDialog>
 
 {#snippet details()}
 	<DatasetMetadataForm {name} {description} onNameChange={(v) => (name = v)} onDescriptionChange={(v) => (description = v)} />

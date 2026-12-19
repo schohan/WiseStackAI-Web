@@ -13,7 +13,6 @@ export { seededRng, type Rng };
 export type QuestionType = "lookup" | "multi_hop" | "unanswerable";
 
 export const CHUNK_TARGET_CHARS = 800;
-export const UNANSWERABLE_REFERENCE = "The provided context does not contain the answer.";
 
 const SENTENCE_END = /(?<=[.!?])\s+/;
 
@@ -160,7 +159,7 @@ export function taskPrompt(tasks: QaTask[], chunks: string[], sourceName: string
     "You write test questions for a document question-answering benchmark.",
     `The passages come from ${sourceName || "a document"}.`,
     `Write exactly ${tasks.length} questions, one per task, in the order given.`,
-    'Return a JSON array of objects with string keys "input" (the question) and ' +
+    'Return a JSON array of objects with the keys "task" (the task number), "input" (the question) and ' +
       '"expected_output" (a short, complete answer). Use only the passages.',
     "",
     "Tasks:",

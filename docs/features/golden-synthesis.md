@@ -43,10 +43,16 @@ Steps:
    extracts PDF/DOCX text (`document-text.ts`), calls the model (or returns sample drafts when
    `INFERENCE_MODE=mock`), and records drafts with provenance in `metadata.synthesis`. The job ends at
    `ready_for_review` with `creditsCharged` set from the actual draft count.
-6. `POST datasets/synthesis-jobs/[jobId]/commit` (`dataset.create`) needs `ready_for_review` and at least one
-   sample. It claims the job, deducts `creditsCharged` (reason `golden_synthesis`), creates the dataset, and marks the
-   job `committed`. If the save fails the credits are given back and the job stays `ready_for_review`.
-7. `from_images` skips step 6's request: the worker commits the stored drafts itself (`savePrefilled`), because they
+   Each document question names its task in the model's reply, so a question left out never shifts the passages of
+   the ones after it (`parseTaskGoldens`).
+6. A person checks the questions (`components/datasets/intake/SynthesisReview.svelte`). Each change is kept on the job
+   by `PATCH datasets/synthesis-jobs/[jobId]` with `{ revision, edits, name?, description? }`. A page that missed
+   another change gets 409 `REVIEW_CONFLICT`. Removed questions stay in `draftSamples` and are listed in `removedIds`.
+7. `POST datasets/synthesis-jobs/[jobId]/commit` (`dataset.create`) needs `ready_for_review` and at least one
+   question. It claims the job, charges for the questions kept and the documents read (reason `golden_synthesis`),
+   creates the dataset as document Q&A, and marks the job `committed`. `finishReviewed` (`review-edits.ts`) makes
+   `reference`, which the judges read, repeat the expected answer, and stores a blank answer as "expects nothing". If the save fails the credits are given back and the job stays `ready_for_review`.
+8. `from_images` skips steps 6 and 7: the worker commits the stored drafts itself (`savePrefilled`), because they
    are checked on the dataset's review screen. The commit route, without `samples`, tries again after a failed save.
 
 Invariants:
@@ -68,6 +74,8 @@ Invariants:
   with what a new one may spend. They are left out of the project's drafts list.
 - `GET datasets/synthesis-jobs/[jobId]` (`dataset.read`) returns the job and drafts. A running job whose queue job
   is gone is marked failed (`reconcileWithJob`).
+- `POST datasets/synthesis-jobs/[jobId]/retry` (`dataset.create`) starts a failed generation again from the same
+  documents or text, and cancels the failed job.
 - `DELETE datasets/synthesis-jobs/[jobId]` (`dataset.create`) sets the queue job's cancel flag (a waiting job
   stops at once) and marks the job `cancelled`. 409 once its cases are saved or being saved.
 
@@ -116,6 +124,7 @@ File size limits come from the shared file-storage settings.
 | Path | Role |
 | --- | --- |
 | `lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Upload, create and queue, record results, reconcile, commit, cancel |
+| `lib/features/golden-synthesis/workflows/synthesis/review-edits.ts` | Rules for changes made while checking questions |
 | `lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Modes, statuses, options, upload allow-list |
 | `lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job persistence |
 | `lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source documents |

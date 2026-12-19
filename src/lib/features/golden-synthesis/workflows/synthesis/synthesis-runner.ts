@@ -3,7 +3,6 @@ import type { DatasetField } from "../../../../dataset-task-types";
 import { extractDocumentText } from "./document-text";
 import type { GoldenSynthesisJobDocument } from "./golden-synthesis.schema";
 import {
-  UNANSWERABLE_REFERENCE,
   assembleContext,
   chunkText,
   planTasks,
@@ -11,6 +10,7 @@ import {
   seededRng,
   taskPrompt,
 } from "./qa-cases";
+import { UNANSWERABLE_REFERENCE } from "./review-edits";
 import type { SynthesisDraft } from "./synthesis-draft";
 import {
   DEFAULT_EXTRACTION_PROMPT,
@@ -25,6 +25,7 @@ import {
   parseCriteria,
   parseFields,
   parseGoldens,
+  parseTaskGoldens,
   prefillPrompt,
 } from "./synthesis-prompts";
 
@@ -263,17 +264,19 @@ async function generateGoldens(job: SynthesisJob, documents: SourceDocument[], d
       const rng = seededRng(`${job._id.toHexString()}:${index}`);
       const tasks = planTasks(questionMix(max, options.unanswerableShare, options.multiHopShare, rows.length), rows.length, rng);
       const answers = deps.complete
-        ? await ask(deps, taskPrompt(tasks, rows, source), (reply) => parseGoldens(reply, max))
+        ? await ask(deps, taskPrompt(tasks, rows, source), (reply) => parseTaskGoldens(reply, tasks.length))
         : tasks.map((task) => ({
             input: `(${task.questionType}) What does ${source} say in ${task.sourceChunks.map((i) => `section ${i + 1}`).join(" and ")}?`,
             expectedOutput: `Mock answer drawn from ${task.sourceChunks.map((i) => `section ${i + 1}`).join(" and ")}.`,
           }));
-      tasks.slice(0, answers.length).forEach((task, i) => {
+      tasks.forEach((task, i) => {
+        const answer = answers[i];
+        if (!answer) return;
         const { context, answerChunks } = assembleContext(task, index, chunksByDocument, options.contextChunks, rng);
         const answerable = task.questionType !== "unanswerable";
         drafts.push({
-          input: answers[i]!.input,
-          expectedOutput: includeExpected ? (answerable ? answers[i]!.expectedOutput : UNANSWERABLE_REFERENCE) : "",
+          input: answer.input,
+          expectedOutput: includeExpected ? (answerable ? answer.expectedOutput : UNANSWERABLE_REFERENCE) : "",
           context,
           sourceFile,
           questionType: task.questionType,

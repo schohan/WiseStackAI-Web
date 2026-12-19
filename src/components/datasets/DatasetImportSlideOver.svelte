@@ -39,7 +39,7 @@
 		generate: { title: "Generate a dataset", subtitle: "A model writes questions and answers from your documents or text. You check them before saving." },
 		templates: { title: "Start from a template", subtitle: "Ready-made records to try benchmarks with." },
 	};
-	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : promptSource ? "Create cases from your prompt" : panelCopy[intent].title);
+	const panelTitle = $derived(promptSource ? "Create cases from your prompt" : panelCopy[intent].title);
 	const panelSubtitle = $derived(promptSource
 		? "Your prompt is case 1, and a few more are drafted for you. Check the expected answers, then save."
 		: panelCopy[intent].subtitle);
@@ -89,7 +89,7 @@
 	}
 </script>
 
-<GuideSlideOver open wide title={panelTitle} subtitle={resumeSynthesisJobId ? undefined : panelSubtitle} onclose={requestClose}>
+<GuideSlideOver open wide title={panelTitle} subtitle={panelSubtitle} onclose={requestClose}>
 	{#if savedDatasetId}
 		<p class="text-sm" role="status">
 			{saveLookupError ? "Dataset saved. Could not open it." : "Opening saved dataset…"}
@@ -128,6 +128,7 @@
 			embedded
 			onsave={handleUploaded}
 			oncancel={requestClose}
+			ondone={onclose}
 			bind:unsaved
 		/>
 	{/if}

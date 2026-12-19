@@ -136,7 +136,7 @@
 
 	<section>
 		<h3 class="eyebrow mb-2">Cost</h3>
-		<p>2 credits for each question and 1 for each document, charged when you save.</p>
+		<p>2 credits for each question you keep and 1 for each document, charged when you save.</p>
 	</section>
 {:else if guideId === "contexts"}
 	<section>
@@ -153,7 +153,7 @@
 
 	<section>
 		<h3 class="eyebrow mb-2">Cost</h3>
-		<p>2 credits for each question, charged when you save.</p>
+		<p>2 credits for each question you keep, charged when you save.</p>
 	</section>
 {:else if guideId === "synthesis-review"}
 	<section>
@@ -164,13 +164,14 @@
 		<h3 class="eyebrow mb-2">What to check</h3>
 		<ul class="space-y-2 list-disc pl-4">
 			<li>Each question is one a real person would ask.</li>
-			<li>Each expected answer is right. Open the passages to check it.</li>
+			<li>Each expected answer is right. The passage it came from is under it.</li>
+			<li>Tick “Its passages can't answer this” when a good model should say it doesn't know.</li>
 			<li>Remove repeats and weak questions.</li>
 		</ul>
 	</section>
 
 	<section>
-		<p>Your changes are kept only when you save. Closing first asks you.</p>
+		<p>Your changes are kept as you make them, so you can close this and come back. You pay for the questions you keep, when you save.</p>
 	</section>
 {:else if guideId === "new-version"}
 	<section class="space-y-2">

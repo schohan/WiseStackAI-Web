@@ -65,6 +65,25 @@ export class GoldenSynthesisJobRepository {
     return { $or: [{ savingAt: { $exists: false } }, { savingAt: { $lt: new Date(now.getTime() - SAVE_CLAIM_MS) } }] };
   }
 
+  /** Stores changes made while checking, if nobody else made any since `revision`. Null when they did. */
+  async saveReview(
+    id: ObjectId,
+    revision: number,
+    patch: Pick<Partial<GoldenSynthesisJobDocument>, "draftSamples" | "removedIds" | "datasetName" | "datasetDescription">,
+  ): Promise<GoldenSynthesisJobDocument | null> {
+    return await this.col().findOneAndUpdate(
+      {
+        _id: id,
+        organizationId: this.orgId,
+        status: "ready_for_review",
+        reviewRevision: revision === 0 ? { $in: [0, null] as unknown as number[] } : revision,
+        ...this.notSaving(),
+      },
+      { $set: { ...patch, reviewRevision: revision + 1, updatedAt: new Date() } },
+      { returnDocument: "after" },
+    );
+  }
+
   /** Takes a ready job for saving, or null when it isn't ready or another save has it. */
   async claimSave(id: ObjectId): Promise<GoldenSynthesisJobDocument | null> {
     const now = new Date();

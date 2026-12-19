@@ -22,7 +22,7 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
    - Each model call is tried up to 3 times on a bad reply, a 429 or a 5xx, with a short wait after a provider error.
    - `recordResult` stores the drafts. The page polls the job; a job that has gone quiet with no queued job left is failed (`reconcileWithJob`).
    - Drafted cases are charged 2 credits each, once, when they are ready (`claimReadyForReview`).
-   - Generated datasets are charged on commit: 2 credits a case plus 1 a document. `commitJob` claims the job first (`savingAt`), charges once per job, and gives the credits back (ledger reason `refund`, same `referenceId`) when the save fails.
+   - Generated datasets are charged on commit: 2 credits for each question kept plus 1 a document. Changes made while checking (`src/components/datasets/intake/SynthesisReview.svelte`) are kept on the job as `draftSamples`, `removedIds` and `reviewRevision`. `commitJob` claims the job first (`savingAt`), charges once per job, and gives the credits back (ledger reason `refund`, same `referenceId`) when the save fails.
    - Both charges use ledger reason `golden_synthesis` and can trigger the 80% budget warning (`warnIfNearBudget`).
 5. Save: `src/pages/api/orgs/[orgId]/datasets/index.ts` → `GoldenDatasetService` in `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.service.ts`. The dataset count is checked against `maxGoldenDatasets` (unlimited unless a billing override sets it). Personal data is scanned on save.
 
@@ -84,6 +84,10 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 | "Your organization requires a clean personal-data scan…" when adding images | The personal-data policy; images can't be scanned | Change it in Settings → Governance, or type the records in |
 | "The N images were read, but the records haven't been added" | The save failed; the reason is under it and in `errorMessage` | Fix the reason, then **Add the records**. The images aren't read again |
 | "The N images couldn't be read" | No image could be read: a provider error, or a model that can't read images | Check the Image model (see 02), then **Try again**. The images aren't uploaded again |
+| "These questions were changed in another tab" | Two pages had the same generation open (`REVIEW_CONFLICT`) | **Load the latest**, then make the last change again |
+| "Another dataset in this project has this name" while checking questions | The name was taken after the generation started | Type another name; the questions are kept |
+| "18 of 20 questions were written" | The model left some out | Save those, or generate again. Only kept questions are charged |
+| Scores compare with an answer somebody corrected | Saved from the generation review before 2026-12-19 | See "Corrected answers with an old reference" |
 | Every draft is sample text | `INFERENCE_MODE` is `mock` | Set `INFERENCE_MODE=live` and restart the worker |
 
 ## Undo
@@ -126,3 +130,30 @@ db.auditLogs.find(
 ```
 
 Where the two answers differ in a way the person didn't intend, open the record with **Edit answer** and correct it. Values outside the dataset's fields can't be typed there: upload a corrected file as a new version.
+
+## Corrected answers with an old reference
+
+Before 2026-12-19, correcting a generated answer changed `expected` but not `reference`, which the AI judges compare with. This lists the records. It only reads:
+
+```js
+db.goldenDatasetVersions.aggregate([
+  { $unwind: "$samples" },
+  { $match: {
+    "samples.metadata.synthesis": { $exists: true }, "samples.reference": { $exists: true }, "samples.expected.type": "equals",
+    $expr: { $ne: ["$samples.reference", "$samples.expected.value"] },
+  } },
+  { $project: { datasetId: 1, version: 1, id: "$samples.id", reference: "$samples.reference", expected: "$samples.expected.value" } },
+])
+```
+
+`expected` is what the person typed. Back up the database, then correct each record listed, using its `_id` (the version), `id` and `expected`:
+
+```js
+db.goldenDatasetVersions.updateOne(
+  { _id: ObjectId("<_id>") },
+  { $set: { "samples.$[row].reference": "<expected>" } },
+  { arrayFilters: [{ "row.id": "<id>" }] },
+)
+```
+
+Run the benchmarks that use the version again: earlier scores used the old answer.

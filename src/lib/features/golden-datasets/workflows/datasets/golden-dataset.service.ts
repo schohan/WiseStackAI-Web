@@ -77,6 +77,11 @@ export class GoldenDatasetService {
     this.auditRepo = new AuditLogRepository(db);
   }
 
+  /** True when another dataset of the project already has this name. */
+  async nameTaken(projectId: ObjectId, name: string): Promise<boolean> {
+    return name.trim() !== "" && (await this.repo.findByNameInProject(projectId, name.trim())) !== null;
+  }
+
   async createDataset(
     input: CreateDatasetInput,
     samples: GoldenDatasetSample[],
@@ -110,30 +115,38 @@ export class GoldenDatasetService {
 
     const prepared = GoldenDatasetService.prepareStoredSamples(samples);
     const metadata = this.computeMetadata(prepared.samples, prepared.profile);
-    const versionDoc = await this.repo.createVersion({
-      datasetId: dataset._id,
-      organizationId: this.orgId,
-      version: 1,
-      samples: prepared.samples,
-      metadata,
-      storageSizeMb,
-      status: "ready",
-      createdBy: ctx.actorId,
-      createdAt: new Date(),
-    });
+    let updated: GoldenDatasetDocument | null;
+    try {
+      const versionDoc = await this.repo.createVersion({
+        datasetId: dataset._id,
+        organizationId: this.orgId,
+        version: 1,
+        samples: prepared.samples,
+        metadata,
+        storageSizeMb,
+        status: "ready",
+        createdBy: ctx.actorId,
+        createdAt: new Date(),
+      });
 
-    const versionRef: DatasetVersionRef = {
-      version: 1,
-      versionId: versionDoc._id,
-      sampleCount: metadata.sampleCount,
-      storageSizeMb,
-      status: "ready",
-      ...(metadata.piiScan ? { piiStatus: metadata.piiScan.status } : {}),
-      createdBy: ctx.actorId,
-      createdAt: versionDoc.createdAt,
-    };
+      const versionRef: DatasetVersionRef = {
+        version: 1,
+        versionId: versionDoc._id,
+        sampleCount: metadata.sampleCount,
+        storageSizeMb,
+        status: "ready",
+        ...(metadata.piiScan ? { piiStatus: metadata.piiScan.status } : {}),
+        createdBy: ctx.actorId,
+        createdAt: versionDoc.createdAt,
+      };
 
-    const updated = await this.repo.pushVersion(dataset._id, versionRef, 0);
+      updated = await this.repo.pushVersion(dataset._id, versionRef, 0);
+    } catch (err) {
+      // Without its records the dataset would only hold on to the name.
+      await this.repo.deleteVersionsByDataset(dataset._id);
+      await this.repo.delete(dataset._id);
+      throw err;
+    }
 
     await this.auditRepo.log(
       createAuditEntry({

@@ -11,6 +11,7 @@ import {
   parseCriteria,
   parseFields,
   parseGoldens,
+  parseTaskGoldens,
   prefillPrompt,
 } from "../../../lib/features/golden-synthesis/workflows/synthesis/synthesis-prompts";
 
@@ -88,6 +89,15 @@ describe("goldens and image fields", () => {
     ]);
     expect(parseGoldens(fenced({ goldens: rows }), 1)).toHaveLength(1);
     expect(() => parseGoldens("[]", 2)).toThrow(ModelReplyError);
+  });
+
+  it("keeps each question with its own task when one is missing", () => {
+    const q = (task: number | undefined, input: string) => ({ ...(task ? { task } : {}), input, expected_output: "A." });
+    const inputs = (rows: unknown[]) => parseTaskGoldens(JSON.stringify(rows), 3).map((golden) => golden?.input ?? null);
+    expect(inputs([q(1, "Q1?"), q(3, "Q3?")])).toEqual(["Q1?", null, "Q3?"]);
+    expect(inputs([q(1, "Q1?"), q(2, ""), q(3, "Q3?"), q(9, "Q9?")])).toEqual(["Q1?", null, "Q3?"]);
+    expect(inputs([q(undefined, "Q1?"), q(undefined, ""), q(undefined, "Q3?")])).toEqual(["Q1?", null, "Q3?"]);
+    expect(() => inputs([])).toThrow(ModelReplyError);
   });
 
   it("lists each field with its format", () => {

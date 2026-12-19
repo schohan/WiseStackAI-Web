@@ -73,6 +73,27 @@ export function parseGoldens(reply: string, limit: number): Array<{ input: strin
   return goldens;
 }
 
+/**
+ * One entry per task, in task order: null where the model left a question out. Each reply names its
+ * task, so a missing question never hands its passages to the next one; unnumbered replies go by place.
+ */
+export function parseTaskGoldens(reply: string, count: number): Array<{ input: string; expectedOutput: string } | null> {
+  const parsed = parseJson(stripFences(reply));
+  const rows = isRecord(parsed) ? parsed.goldens : parsed;
+  if (!Array.isArray(rows)) throw new ModelReplyError("model response was not a JSON list");
+  const goldens = new Array<{ input: string; expectedOutput: string } | null>(count).fill(null);
+  const numbered = rows.some((row) => isRecord(row) && row.task !== undefined);
+  rows.forEach((row, index) => {
+    if (!isRecord(row)) return;
+    const place = numbered ? Number(row.task) - 1 : index;
+    const input = text(row.input);
+    if (!Number.isInteger(place) || place < 0 || place >= count || goldens[place]) return;
+    if (input && typeof row.expected_output === "string") goldens[place] = { input, expectedOutput: row.expected_output.trim() };
+  });
+  if (goldens.every((golden) => golden === null)) throw new ModelReplyError("model response contained no goldens");
+  return goldens;
+}
+
 // Starter cases from one example prompt.
 
 export function casePrompt(prompt: string, context: string | undefined, taskLabel: string | undefined, count: number): string {
