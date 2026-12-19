@@ -10,8 +10,10 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
    - Both open `src/components/datasets/DatasetImportSlideOver.svelte`: upload and generate in `src/components/datasets/intake/DatasetIntakeShell.svelte`, templates in `src/components/datasets/SampleDatasetGallery.svelte`.
    - **Reading a file:** `src/lib/features/golden-datasets/workflows/datasets/dataset-rows.ts` is the only file parser. The form uses it for the preview and the API uses it to save, so keep it free of database and Node imports. It reads `input` + `expectedOutput`, DeepEval, Ragas, the typed shape and logged requests. A row with no expected answer expects nothing; scores that compare with one skip it.
 2. Draft from a prompt: `src/components/datasets/intake/PromptCaseBuilder.svelte`.
-   - It first reads `src/pages/api/orgs/[orgId]/datasets/generation-credits.ts` (balance and how much can be spent), then drafts 3 cases.
-   - Save rules: `src/lib/datasets/case-authoring.ts`.
+   - It shows the prompt as case 1 and reads `src/pages/api/orgs/[orgId]/datasets/generation-credits.ts` (balance and how much can be spent). Drafting starts only when the person presses **Draft 3 more cases**.
+   - Case 1 keeps the comparison's files and id. The files and the chosen model's answer come from the benchmark's `sourceMatch` (`src/lib/features/quick-compare/workflows/quick-compare/chosen-answer.ts`), so drafts made before 2026-12-19 have neither.
+   - Closing the panel or **Stop** cancels the job (`cancelDraftJob` in `src/lib/datasets/case-authoring.ts`). After 2 minutes the panel offers **Check again**, which waits for the same job. Closing the browser tab doesn't cancel it.
+   - Save rules: `src/components/datasets/intake/prompt-cases.ts`.
 3. Drafting and generating: `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/index.ts` → `GoldenSynthesisService.createJob` in `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts`:
    - picks the model with `resolvePlatformModel` (by input type, org first; see 02)
    - checks the estimate against the per-generation cap, the monthly budget and the balance (`assertGenerationAffordable` in `src/lib/modules/ai-defaults/ai-defaults.ts`)
@@ -51,8 +53,8 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 
 ## Test it
 
-- Unit: `npx vitest run src/lib/features/golden-synthesis src/test/modules/golden-synthesis src/lib/datasets src/test/modules/golden-datasets src/test/modules/ai-defaults`.
-- Manual: from a Quick Compare, create a benchmark, go to the Dataset step, and choose "Create cases from this prompt". Expect 3 drafted cases and "6 credits · N left"; then save.
+- Unit: `npx vitest run src/lib/features/golden-synthesis src/test/modules/golden-synthesis src/lib/datasets src/components/datasets src/test/modules/golden-datasets src/test/modules/ai-defaults`.
+- Manual: from a Quick Compare, create a benchmark, go to the Dataset step, and choose "Create cases from this prompt". Expect case 1 only and no charge. Press **Draft 3 more cases · 6 credits**, check the 3 cases, then save.
 
 ## Debug it
 
@@ -79,6 +81,7 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 | "…your organization has N" | Balance | Top up (see 09) |
 | "Organization has reached the dataset limit (N)" | A billing override sets `maxGoldenDatasets` | Raise or remove the override (see 09) |
 | Drafted cases are off-topic or wrong | Weak model for drafting | Choose a stronger Text model; cases are marked "Drafted, check it" |
+| "Drafting is taking longer than usual" | The model is slow, or no worker is running | **Check again**; it's the same draft, so it isn't charged twice |
 | Stays "queued" | No worker is running | Start one; the job runs when it does |
 | "No text could be read from X" | A scanned PDF (images only) or an empty file | Upload a text PDF, DOCX or text file |
 | "Your organization requires a clean personal-data scan…" when adding images | The personal-data policy; images can't be scanned | Change it in Settings → Governance, or type the records in |

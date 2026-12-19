@@ -81,6 +81,7 @@ type SynthesisJob = Pick<
   | "casePrompt"
   | "caseContext"
   | "caseCount"
+  | "caseExisting"
 >;
 
 /** Runs one synthesis job and returns its drafts. Mock when `deps.complete` is absent. */
@@ -150,7 +151,7 @@ async function draftCases(job: SynthesisJob, deps: SynthesisDeps): Promise<Synth
   const count = job.caseCount ?? DEFAULT_CASE_COUNT;
   if (!deps.complete) return mockCases(prompt, count);
   await deps.onProgress("generating", 0.3);
-  return ask(deps, casePrompt(prompt, job.caseContext?.trim() || undefined, job.taskLabel, count), (reply) => parseCases(reply, count), {
+  return ask(deps, casePrompt(prompt, job.caseContext?.trim() || undefined, job.taskLabel, count, job.caseExisting), (reply) => parseCases(reply, count), {
     temperature: 0.7,
   });
 }

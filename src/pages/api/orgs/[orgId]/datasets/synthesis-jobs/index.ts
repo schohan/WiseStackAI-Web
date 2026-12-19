@@ -114,6 +114,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         casePrompt: typeof body.casePrompt === "string" ? body.casePrompt : undefined,
         caseContext: typeof body.caseContext === "string" ? body.caseContext : undefined,
         caseCount: typeof body.caseCount === "number" ? body.caseCount : undefined,
+        caseExisting: Array.isArray(body.caseExisting) ? body.caseExisting.filter((text): text is string => typeof text === "string") : undefined,
         taskType: isDatasetTaskType(body.taskType) ? body.taskType : undefined,
         options: parseSynthesisOptions(body.options),
       },

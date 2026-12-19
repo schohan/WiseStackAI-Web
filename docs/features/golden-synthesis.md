@@ -26,7 +26,7 @@ Modes:
 | `from_contexts` | Pasted context groups | Draft cases | Charged on commit |
 | `from_documents` | Uploaded `.pdf`, `.txt`, `.md`, `.docx` | Draft cases | Charged on commit |
 | `from_images` | Document images of a field extraction dataset | One case per image, fields pre-filled by a vision model, file attached; the worker appends them to that dataset | Charged when added; unread images are free |
-| `draft_cases` | An example prompt and context | Up to `CASE_DRAFT_MAX` (5) cases, edited in the dataset form | Charged when the drafts become ready |
+| `draft_cases` | An example prompt, its context, and the cases already written (not to be repeated) | Up to `CASE_DRAFT_MAX` (5) cases, edited in the dataset form | Charged when the drafts become ready |
 | `draft_criteria` | `criteriaDescription` (10–2000 chars) and task type | Draft criteria for the editor (at most `DATASET_CRITERIA_MAX` kept) | Free |
 
 Steps:
@@ -63,6 +63,7 @@ Invariants:
 - Images can't be scanned for PII, so `from_images` is refused when the org requires a clean scan.
 - Drafts are not a dataset until commit. `draft_cases` and `draft_criteria` jobs are never committed and are left
   out of the drafts list.
+- Closing the dataset form while it drafts cancels the `draft_cases` job. One that isn't ready yet is never charged.
 - A `draft_cases` job that runs out of credits when charging fails with no drafts.
 - Statuses: `queued` → `parsing` → `generating` → `ready_for_review` → `committed`; also `failed`, `cancelled`.
 - `provider` on the job is always `"deepeval"`; it is only a label. Generation uses the resolved platform model.

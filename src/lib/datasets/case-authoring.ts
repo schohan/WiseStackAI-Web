@@ -73,34 +73,66 @@ async function readJson<T>(res: Response, fallback: string): Promise<T> {
 	return data;
 }
 
+/** The draft is still being written, or couldn't be checked. `jobId` picks it up again without paying twice. */
+export class DraftWaitError extends Error {
+	constructor(public jobId: string) {
+		super("Drafting is taking longer than usual.");
+		this.name = "DraftWaitError";
+	}
+}
+
+/** Stops a draft nobody will use. One that isn't ready yet is never charged. */
+export async function cancelDraftJob(orgId: string, jobId: string): Promise<void> {
+	await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${jobId}`, { method: "DELETE", keepalive: true }).catch(() => undefined);
+}
+
 /**
  * Starts a draft-only synthesis job (criteria or cases) and waits for it to be ready.
- * Throws a message fit to show when it fails, is cancelled, times out, or `isStopped()` turns true.
+ * Throws a message fit to show when it fails or is cancelled, and `DraftWaitError` when it takes too
+ * long; a status check that fails is tried again until then. When `isStopped()` turns true the job is
+ * cancelled, so drafts nobody will see aren't charged.
  */
 export async function runDraftJob(
 	orgId: string,
 	body: Record<string, unknown>,
-	options: { isStopped?: () => boolean; pollMs?: number; timeoutMs?: number; failure?: string } = {},
+	options: {
+		isStopped?: () => boolean;
+		pollMs?: number;
+		timeoutMs?: number;
+		failure?: string;
+		/** Waits for this job instead of starting one. */
+		jobId?: string;
+		/** Called once the job has started. `piiWarning` says what personal data was sent. */
+		onstart?: (started: { jobId: string; piiWarning?: string }) => void;
+	} = {},
 ): Promise<DraftJob> {
-	const { isStopped = () => false, pollMs = 1000, timeoutMs = 120_000, failure = "Drafting failed. Try again." } = options;
-	const started = await readJson<{ jobId: string }>(
-		await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(body),
-		}),
-		"Could not start drafting",
-	);
+	const { isStopped = () => false, pollMs = 1000, timeoutMs = 120_000, failure = "Drafting failed. Try again.", onstart } = options;
+	const jobsUrl = `/api/orgs/${orgId}/datasets/synthesis-jobs`;
+	let jobId = options.jobId;
+	if (!jobId) {
+		const started = await readJson<{ jobId: string; piiWarning?: string }>(
+			await fetch(jobsUrl, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(body),
+			}),
+			"Could not start drafting",
+		);
+		jobId = started.jobId;
+		if (!isStopped()) onstart?.(started);
+	}
 	const deadline = Date.now() + timeoutMs;
 	while (!isStopped()) {
-		const job = await readJson<DraftJob>(
-			await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${started.jobId}`),
-			"Could not check the draft",
-		);
-		if (job.status === "ready_for_review") return job;
-		if (job.status === "failed" || job.status === "cancelled") throw new Error(job.errorMessage ?? failure);
-		if (Date.now() > deadline) throw new Error("Drafting is taking too long. Try again.");
+		// A check that fails says nothing about the job, which carries on.
+		const job = await fetch(`${jobsUrl}/${jobId}`)
+			.then((res) => (res.ok ? (res.json() as Promise<DraftJob>) : null))
+			.catch(() => null);
+		if (isStopped()) break;
+		if (job?.status === "ready_for_review") return job;
+		if (job?.status === "failed" || job?.status === "cancelled") throw new Error(job.errorMessage ?? failure);
+		if (Date.now() > deadline) throw new DraftWaitError(jobId);
 		await new Promise((resolve) => setTimeout(resolve, pollMs));
 	}
+	await cancelDraftJob(orgId, jobId);
 	throw new Error("Drafting stopped.");
 }

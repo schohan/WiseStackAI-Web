@@ -95,7 +95,10 @@ function hasReference(sample: GoldenDatasetSample): boolean {
 	return Boolean(presented.reference?.trim());
 }
 
-export function metricPackForFamily(family: DatasetFamily, samples: GoldenDatasetSample[] = []): string[] {
+/** Answers here can be right in many wordings, so a judge checks what they say. */
+const JUDGED_TASK_TYPES: ReadonlySet<string | undefined> = new Set<DatasetTaskType>(["question_answering", "summarization"]);
+
+export function metricPackForFamily(family: DatasetFamily, samples: GoldenDatasetSample[] = [], taskType?: string): string[] {
 	switch (family) {
 		case "rag": {
 			const pack = ["faithfulness"];
@@ -113,6 +116,7 @@ export function metricPackForFamily(family: DatasetFamily, samples: GoldenDatase
 		case "retrieval":
 			return ["recall_at_5", "mrr", "ndcg_at_5"];
 		default:
+			if (JUDGED_TASK_TYPES.has(taskType) && samples.some(hasReference)) return ["factual_correctness"];
 			return ["accuracy", "completeness"];
 	}
 }
@@ -177,7 +181,7 @@ export function inferSuggestedMetrics(
 		return metricsFromSampleCatalog(dataset.sampleId, versionSamples);
 	}
 	if (family) {
-		const pack = metricPackForFamily(family, versionSamples ?? []);
+		const pack = metricPackForFamily(family, versionSamples ?? [], dataset.taskType);
 		const fromRows = versionSamples?.length ? metricsFromRowTags(versionSamples, family) : [];
 		return uniqueMetrics([...pack, ...fromRows], family, versionSamples);
 	}

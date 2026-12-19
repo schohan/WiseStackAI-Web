@@ -27,6 +27,9 @@ export const CASE_PROMPT_MAX = 20000;
 export const CASE_CONTEXT_MAX = 40000;
 /** Most cases one case draft writes. */
 export const CASE_DRAFT_MAX = 5;
+/** Inputs a case draft is told not to repeat, and how much of each it reads. */
+export const CASE_EXISTING_MAX = 50;
+export const CASE_EXISTING_CHARS = 500;
 
 /** Longest description of a good answer a criteria draft accepts. */
 export const CRITERIA_DESCRIPTION_MAX = 2000;
@@ -118,6 +121,8 @@ export interface GoldenSynthesisJobDocument {
   casePrompt?: string;
   caseContext?: string;
   caseCount?: number;
+  /** draft_cases: inputs the dataset already has, so the model writes different ones. */
+  caseExisting?: string[];
   executionJobId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -142,6 +147,8 @@ export interface CreateSynthesisJobInput {
   casePrompt?: string;
   caseContext?: string;
   caseCount?: number;
+  /** draft_cases: inputs already written, not to be repeated. */
+  caseExisting?: string[];
   name: string;
   /** Start even when a dataset already has this name; it can be changed while checking the questions. */
   allowTakenName?: boolean;

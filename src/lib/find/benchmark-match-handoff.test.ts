@@ -78,6 +78,18 @@ describe("creating a benchmark draft from a match", () => {
 		expect(createBenchmark.mock.calls[0][0].datasetId).toBeUndefined();
 	});
 
+	it("carries the comparison's files and the chosen model's answer", async () => {
+		const file = { fileId: "f1", name: "receipt.png", mimeType: "image/png", sizeBytes: 10 };
+		findMatch.mockResolvedValue({
+			...match, attachments: [file], winnerInferenceId: "provider/current",
+			outputs: [{ inferenceId: "provider/current", text: "Billing" }],
+		});
+		expect((await (await create()).json()).sourceMatch).toMatchObject({
+			attachments: [{ fileId: "f1", name: "receipt.png", mimeType: "image/png" }],
+			answer: { text: "Billing", modelName: "Current model" },
+		});
+	});
+
 	it.each([
 		["another project", { projectId: new ObjectId() }],
 		["another team", { teamId: new ObjectId() }],

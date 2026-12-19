@@ -96,9 +96,16 @@ export function parseTaskGoldens(reply: string, count: number): Array<{ input: s
 
 // Starter cases from one example prompt.
 
-export function casePrompt(prompt: string, context: string | undefined, taskLabel: string | undefined, count: number): string {
+export function casePrompt(
+  prompt: string,
+  context: string | undefined,
+  taskLabel: string | undefined,
+  count: number,
+  existing: readonly string[] = [],
+): string {
   const task = taskLabel ? `The task type is: ${taskLabel}.\n` : "";
   const shared = context ? `\nContext every case shares:\n${context}\n` : "";
+  const written = existing.length > 0 ? `\nInputs already written, not to be repeated or reworded:\n${existing.map((text) => `- ${text}`).join("\n")}\n` : "";
   return (
     "You write test cases for comparing AI models on one task.\n" +
     task +
@@ -108,7 +115,7 @@ export function casePrompt(prompt: string, context: string | undefined, taskLabe
     "For each input, write the answer a careful expert would give. It is the reference a grader compares " +
     "model answers against, so make it correct and complete, without filler.\n" +
     'Return JSON {"cases": [{"input": "...", "expected": "..."}]} and nothing else.\n\n' +
-    `Example input:\n${prompt}\n${shared}`
+    `Example input:\n${prompt}\n${shared}${written}`
   );
 }
 

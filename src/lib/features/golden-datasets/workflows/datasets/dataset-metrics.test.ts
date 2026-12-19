@@ -50,6 +50,17 @@ describe("inferSuggestedMetrics", () => {
 		expect(inferSuggestedMetrics({ taskType: "custom" })).toEqual(["rubric_score"]);
 	});
 
+	it("judges answers that can be worded many ways, and compares labels as text", () => {
+		const row = { id: "1", kind: "text_generation", input: "Ask", expected: { type: "equals", value: "Yes" }, environment: {}, metadata: {}, tags: [] };
+		const rows = [row] as unknown as Parameters<typeof inferSuggestedMetrics>[1];
+		const blank = [{ ...row, expected: { type: "contains", value: [] } }] as unknown as Parameters<typeof inferSuggestedMetrics>[1];
+		expect(inferSuggestedMetrics({ taskType: "question_answering" }, rows)).toEqual(["factual_correctness"]);
+		expect(inferSuggestedMetrics({ taskType: "summarization" }, rows)).toEqual(["factual_correctness"]);
+		expect(inferSuggestedMetrics({ taskType: "classification" }, rows)).toEqual(["accuracy", "completeness"]);
+		expect(inferSuggestedMetrics({}, rows)).toEqual(["accuracy", "completeness"]);
+		expect(inferSuggestedMetrics({ taskType: "question_answering" }, blank)).toEqual(["accuracy", "completeness"]);
+	});
+
 	it("returns empty array for custom uploads without criteria", () => {
 		expect(inferSuggestedMetrics({ isSample: false })).toEqual([]);
 		expect(inferSuggestedMetrics({ isSample: false }, [])).toEqual([]);

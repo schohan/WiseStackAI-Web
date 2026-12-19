@@ -11,10 +11,10 @@ Defined in `src/lib/dataset-task-types.ts`.
 | Task type | Typical use | Needs | Suggested metrics |
 |---|---|---|---|
 | `document_qa` | Answers grounded in documents | Passages and a reference answer | faithfulness, factual_correctness |
-| `question_answering` | Q&A, optionally about images (was `image_qa`) | Reference answer | factual_correctness or accuracy |
+| `question_answering` | Q&A, optionally about images (was `image_qa`) | Reference answer | factual_correctness (accuracy, completeness when no case has an answer) |
 | `field_extraction` | Pull fields out of documents or images | Field schema | field_accuracy, formatCompliance |
-| `classification` | Labels, routing | Expected label or topic/queue JSON | label_match or routing_* |
-| `summarization` | Summaries | Reference summary | accuracy, completeness |
+| `classification` | Labels, routing | Expected label or topic/queue JSON | label_match or routing_*; accuracy, completeness for labels typed as plain answers |
+| `summarization` | Summaries | Reference summary | factual_correctness |
 | `research` | Research agents, long answers | **Criteria** | rubric_score (+ factual_correctness with references) |
 | `retrieval` | Rank document ids | Relevant ids | recall_at_5, mrr, ndcg_at_5 |
 | `chat_agent` | Multi-turn and tool-using agents | Expected tool calls or outputs | task_success_rate, tool_accuracy |
@@ -101,7 +101,7 @@ Notes:
 
 `draft_criteria` and `draft_cases` are draft-only modes (`DRAFT_ONLY_SYNTHESIS_MODES`): their output is edited in place and never committed, and they are hidden from the drafts list.
 
-**Draft cases.** In the "start from a prompt" path (`components/datasets/intake/PromptCaseBuilder.svelte`), the app queues a `draft_cases` job as soon as the form opens, if the org can afford it. The worker asks the platform model for input and expected-output pairs that follow the example prompt (`casePrompt`, `parseCases`); mock mode returns "Variation N of: …" placeholders (`mockCases`). When the draft is ready the service charges credits per drafted case. The user edits the cases, adds their own (up to 50), and saves them with the dataset form, which creates the dataset.
+**Draft cases.** In the "start from a prompt" path (`components/datasets/intake/PromptCaseBuilder.svelte`), case 1 is the prompt, with the comparison's files and, on request, the answer of the model picked there. Nothing is spent until the person presses **Draft 3 more cases**, which queues a `draft_cases` job. It follows case 1 as it reads now, with the shared context, and lists the other cases (`caseExisting`) so they aren't written again. Closing the form or pressing **Stop** cancels the job, and a job that isn't ready yet is never charged. The worker asks the platform model for input and expected-output pairs that follow the example prompt (`casePrompt`, `parseCases`); mock mode returns "Variation N of: …" placeholders (`mockCases`). When the draft is ready the service charges credits per drafted case. The user edits the cases, adds their own (up to 50), and saves them with the dataset form, which creates the dataset. A blank optional answer is stored as nothing to compare (`contains: []`), and records a model drafted keep `metadata.source: "drafted"`, shown as a "Drafted" badge.
 
 `from_images` has no commit request: the worker adds the records and charges for them, and people check them on the dataset's review screen. The commit flow for the other modes:
 

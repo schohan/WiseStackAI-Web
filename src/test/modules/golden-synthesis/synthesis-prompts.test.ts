@@ -28,6 +28,11 @@ describe("case drafts", () => {
     expect(prompt).toContain("Ticket #4: refund");
     expect(prompt).toContain("Write 3 NEW inputs");
     expect(prompt).toContain('{"cases"');
+    expect(prompt).not.toContain("already written");
+  });
+
+  it("lists the cases already written", () => {
+    expect(casePrompt("Ask", undefined, undefined, 3, ["Ask about Peru"])).toMatch(/already written, not to be repeated[^]*- Ask about Peru/);
   });
 
   it("reads fenced JSON, skips blank cases and caps the count", () => {

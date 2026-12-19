@@ -6,6 +6,7 @@
 	import type { PromptCaseSource } from "../../../../components/datasets/intake/types";
 	import { readyDatasetVersions, type DatasetAddIntent, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
 	import DatasetImportSlideOver from "../../../../components/datasets/DatasetImportSlideOver.svelte";
+	import type { BenchmarkSourceMatch } from "../workflows/runs/benchmark.schema";
 	import type { BenchmarkScenarioSummary } from "../../../find/types";
 	import { scenarioTaskType, splitDatasetsByFit } from "../../../find/scenario-fit";
 
@@ -18,7 +19,7 @@
 		/** Lists datasets that fit this scenario first and says what a good dataset holds. */
 		scenario?: BenchmarkScenarioSummary | null;
 		libraryHref?: string;
-		matchPrompt?: { prompt: string; context?: string };
+		matchPrompt?: BenchmarkSourceMatch;
 		/** The name a dataset built from `matchPrompt` starts with. */
 		promptDatasetName?: string;
 		datasets: DatasetDisplay[];
@@ -92,6 +93,10 @@
 			prompt: matchPrompt.prompt,
 			...(matchPrompt.context ? { context: matchPrompt.context } : {}),
 			datasetName: promptDatasetName?.trim() ? `${promptDatasetName.trim()} cases` : "Cases from my prompt",
+			...(matchPrompt.attachments ? { files: matchPrompt.attachments } : {}),
+			...(matchPrompt.answer ? { answer: matchPrompt.answer } : {}),
+			matchId: matchPrompt.matchId,
+			takenNames: datasets.map((dataset) => dataset.name),
 			taskType: scenarioTaskType(scenario),
 		};
 	}

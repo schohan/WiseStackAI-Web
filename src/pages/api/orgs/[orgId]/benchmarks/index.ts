@@ -12,6 +12,7 @@ import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/bench
 import { toCustomerBenchmark } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
 import { attachCreators } from "../../../../../lib/modules/auth/creator-profiles";
 import { QuickCompareRepository } from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.repository";
+import { chosenAnswer } from "../../../../../lib/features/quick-compare/workflows/quick-compare/chosen-answer";
 import { InferenceRegistryService } from "../../../../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 import { BenchmarkService } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.service";
 import { findAccessibleProject } from "../../../../../lib/modules/projects/project-access";
@@ -319,6 +320,10 @@ export async function POST({
         prompt: match.prompt,
         context: match.context,
         unavailableModels: match.models.filter((model) => !resolved.byInferenceId[model.inferenceId]).map((model) => model.displayName),
+        ...(match.attachments?.length
+          ? { attachments: match.attachments.map(({ fileId, name, mimeType }) => ({ fileId, name, mimeType })) }
+          : {}),
+        ...chosenAnswer(match),
       };
     }
 

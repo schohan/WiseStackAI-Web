@@ -75,15 +75,15 @@
 
 <section class="space-y-3" aria-labelledby="criteria-title">
 	<div>
-		<h3 id="criteria-title" class="text-sm font-medium text-slate-900 dark:text-white">What a good answer does</h3>
-		<p class="text-xs text-slate-500 dark:text-slate-400">
+		<h3 id="criteria-title" class="section-title" tabindex="-1">What a good answer does</h3>
+		<p class="text-sm text-ink-muted">
 			Every answer is checked against each line, and models are ranked by how many they meet. A case can add its own in its rubric.
 		</p>
 	</div>
 
 	{#if projectId && !disabled}
-		<div class="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-gray-700">
-			<label for="criteria-description" class="block text-sm text-slate-700 dark:text-slate-300">
+		<div class="panel space-y-2">
+			<label for="criteria-description" class="form-label">
 				Describe a good answer in your own words, and we'll draft the list
 			</label>
 			<textarea
@@ -95,16 +95,16 @@
 				bind:value={description}
 			></textarea>
 			<div class="flex flex-wrap items-center gap-3">
-				<button aria-busy={drafting} type="button" class="btn btn--secondary text-sm" disabled={!canDraft} onclick={draft}>
+				<button aria-busy={drafting} type="button" class="btn btn--secondary btn--sm" disabled={!canDraft} onclick={draft}>
 					{drafting ? "Drafting…" : criteria.length > 0 ? "Draft again (replaces the list)" : "Draft criteria"}
 				</button>
-				{#if draftError}<span role="alert" class="text-sm text-danger">{draftError}</span>{/if}
+				{#if draftError}<span role="alert" class="text-error">{draftError}</span>{/if}
 			</div>
 		</div>
 	{/if}
 
 	{#if criteria.length === 0}
-		<p class="rounded-lg border border-dashed border-slate-300 px-3 py-3 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
+		<p class="rounded-lg border border-dashed border-line px-3 py-3 text-sm text-ink-muted">
 			No criteria yet. Draft them from a description, or add them one by one.
 		</p>
 	{:else}
@@ -123,7 +123,7 @@
 					/>
 					<button
 						type="button"
-						class="btn btn--ghost min-h-10 px-2 text-sm"
+						class="btn btn--ghost btn--sm min-h-10"
 						{disabled}
 						aria-label="Remove criterion {index + 1}"
 						onclick={() => remove(index)}
@@ -134,6 +134,6 @@
 	{/if}
 
 	{#if !disabled && criteria.length < DATASET_CRITERIA_MAX}
-		<button type="button" class="btn btn--ghost text-sm" onclick={add}>Add criterion</button>
+		<button type="button" class="btn btn--ghost btn--sm" onclick={add}>Add criterion</button>
 	{/if}
 </section>

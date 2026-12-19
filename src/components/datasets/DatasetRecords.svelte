@@ -2,7 +2,7 @@
 	import type { Snippet } from "svelte";
 	import DatasetRecordSlideOver from "./DatasetRecordSlideOver.svelte";
 	import { couldNotBeRead } from "./image-batch";
-	import { expectedText, inputText } from "./record-text";
+	import { expectedText, inputText, isDrafted } from "./record-text";
 	import { SEARCH_THRESHOLD } from "../../lib/find/project-tab-views";
 	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 	import { formatRunModel } from "../../lib/modules/platform-models/run-model";
@@ -210,6 +210,7 @@
 								<span class="line-clamp-2 whitespace-pre-line wrap-anywhere">{inputText(sample.input).slice(0, 400) || "—"}</span>
 							</button>
 							{#if sample.reviewed === false}<span class="badge badge--warning mt-1">{couldNotBeRead(sample) ? "Couldn't be read" : "To review"}</span>{/if}
+							{#if isDrafted(sample)}<span class="badge badge--neutral mt-1">Drafted</span>{/if}
 							<span class="mt-1 line-clamp-2 text-ink-muted wrap-anywhere sm:hidden">{answer(sample).slice(0, 400)}</span>
 						</td>
 						<td class="hidden py-2.5 pr-4 text-ink-muted sm:table-cell">

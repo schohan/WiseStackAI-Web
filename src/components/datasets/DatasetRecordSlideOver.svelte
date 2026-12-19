@@ -2,7 +2,7 @@
 	import GuideSlideOver from "../shared/GuideSlideOver.svelte";
 	import { caseReview } from "./case-review";
 	import { couldNotBeRead } from "./image-batch";
-	import { expectedLabel, expectedText, inputText } from "./record-text";
+	import { expectedLabel, expectedText, inputText, isDrafted } from "./record-text";
 	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 
 	interface Props {
@@ -144,6 +144,7 @@
 			const value = record[key];
 			if (isEmpty(value)) return [];
 			const text = textFor(key, value);
+			if (key === "expected" && !text.trim()) return [{ key, label: "Expected answer", text: "No expected answer" }];
 			if (key === "reference" && expectedText(record?.expected, true) === text) return [];
 			if (key === "expectedOutput") {
 				const expected = record.expected;
@@ -200,6 +201,10 @@
 		<button type="button" class="btn btn--sm {record?.reviewed === false ? 'btn--primary' : 'btn--secondary'}" onclick={onreview}>
 			{record?.reviewed === false ? "Review" : "Edit answer"}
 		</button>
+	{/if}
+
+	{#if isDrafted(record)}
+		<p class="flex flex-wrap items-center gap-2 text-sm text-ink-subtle"><span class="badge badge--neutral">Drafted</span> A model wrote this case from an example prompt.</p>
 	{/if}
 
 	{#if meta.length > 0}

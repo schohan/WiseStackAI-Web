@@ -1,3 +1,62 @@
+# Cases from your prompt: ask before spending, and score the right way (2026-12-19, built)
+
+Reviewed "Create cases from your prompt" (`PromptCaseBuilder.svelte`, opened from the Dataset step of a benchmark that started from a comparison), the case drafting job, and the scores a saved dataset gets. The panel was opened on its own at 1024 and 375px, light and dark. Drafted cases and every save were stood in for.
+
+**Findings**
+1. Opening the panel spends 6 credits (seen). Drafting starts at once, before the person has chosen what they are testing or said yes. The price shows only under the list.
+2. Closing while it drafts still charges (seen, and in the code). There is no warning, the job isn't cancelled, and it is charged when the cases are ready. Nobody can get those cases back: drafting jobs are left out of the Datasets list.
+3. One failed status check loses cases that get paid for (seen). The panel stops waiting after a single failed check, or after 2 minutes, while the job carries on and charges. Its button then drafts, and charges for, new ones.
+4. "What are you testing?" says it sets the default metrics, but four of its six choices suggest the same two (checked by running the code). Answer questions, Classify, Summarize and Chat all get Accuracy and Completeness. Both compare wording, so a good email worded differently scores low. The scores each type lists as its own (`defaultMetrics`) aren't used anywhere.
+5. A blank optional answer is saved as "the answer is empty" (from the code). Elsewhere it means "nothing to compare", and the records then say "No expected answer".
+6. The answer the person already picked isn't offered (from the code). Case 1 is the prompt from the comparison and always needs its answer written. "Save as test case" on the same comparison does suggest the chosen answer.
+7. Images and PDFs from the comparison are dropped without a word (from the code). The benchmark draft keeps only the prompt and context, so case 1 asks about a file that isn't there. "Save as test case" keeps the files.
+8. The shared context isn't shown (seen), though it is saved on every case and sent to the model.
+9. "Draft 3 more" ignores what is on screen (seen). It uses the original prompt, even after case 1 was rewritten, and the task chosen. It isn't told which cases exist, so it can write them again.
+10. A taken name is found only at Save (seen): "Dataset name … already exists in this scope", far from the field. The suggested name is the same every time, so a second try from the same benchmark always hits it.
+11. Remove is final, and focus is lost (seen).
+12. Long answers are cut off in a four-line box (seen: 96 of 536 pixels).
+13. Save is 2,471 pixels down on a phone with 4 cases (seen). It doesn't stay in view, and a blocked Save gives the reason but doesn't go to the case.
+14. Drafted cases lose their mark once saved (from the code). "Drafted, check it" shows only here; the saved records carry `source: "drafted"`, which no page shows.
+15. A personal-data warning isn't shown (from the code). The server returns one when the prompt holds personal data, and the panel ignores it.
+16. The panel still has its own look (seen): hand-made badges and greys, and the criteria editor too.
+17. Reloading the page loses the cases without a warning (from the code).
+
+**Plan**
+- [x] 1. Start with case 1 and a button: "Draft 3 more cases · 6 credits". Nothing is spent until it is pressed.
+- [x] 2. Put "What are you testing?" first, with the name, so drafting uses the right task.
+- [x] 3. Closing while drafting asks first, then cancels the job, so it isn't charged.
+- [x] 4. Keep waiting through failed checks. After a long wait or an error, "Check again" picks up the same job instead of paying for another.
+- [x] 5. Suggest scores by what is being tested. Answer questions and Summarize use the judged "factual correctness" instead of word overlap. Classify keeps exact comparison. Take Chat or agent off this panel, because these cases hold no tools or turns. Remove or use `defaultMetrics`, so there is one list.
+- [x] 6. Save a blank optional answer as "no expected answer", using the same rule as generated questions.
+- [x] 7. Offer the chosen answer for case 1 ("Use the answer you picked from GPT X"), to be checked, never filled in silently.
+- [x] 8. Carry the comparison's files to case 1 and mark the dataset as having images. Say that drafted cases have no files.
+- [x] 9. Show the shared context once, above the cases, with a way to edit or remove it.
+- [x] 10. Draft from case 1 as it reads now, and tell the model which cases exist.
+- [x] 11. Suggest a free name. A taken one is shown under the field, with focus on it.
+- [x] 12. Undo after Remove, with focus kept. Boxes grow with their text (`use:autogrow`).
+- [x] 13. Keep Save in view (`.drawer-footer`), and go to the first problem when it is blocked.
+- [x] 14. Show "Drafted" on the saved record and its panel, from the `source` it already carries. (The review screen can't be used: it only handles datasets that extract fields.)
+- [x] 15. Show the personal-data warning, and warn before a reload.
+- [x] 16. Use the shared styles here and in `CriteriaEditor.svelte`.
+- [x] 17. Check focus, phone and dark mode. Tests for drafting, cancelling, scores and saving, runbook 07 and `docs/features/golden-synthesis.md` updated, then the full checks and the browser check.
+
+**Decided:** build it with the new scores. step 5 changes the scores suggested for every new benchmark on an "Answer questions" or "Summarize" dataset, not only ones made here. Judged scoring adds half again to a run's base credits (`judgeScoring: 0.5`). Benchmarks already set up keep their scores.
+
+**Not planned:** keeping half-finished cases on the server. This is a short form, and the reload warning covers it.
+
+**Review (built 2026-12-19)**
+- Opening the panel sends nothing. Stop, or closing while it drafts, cancels the job, and a test proves a cancelled draft isn't charged.
+- A failed status check is tried again. After 2 minutes, "Check again" waits for the same job.
+- New benchmarks on "Answer questions" and "Summarize" datasets suggest factual correctness when cases have answers. Other types are unchanged. The unused `defaultMetrics` list is gone.
+- The benchmark draft now keeps the comparison's files and the chosen model's answer (`chosen-answer.ts`). Drafts made before this have neither.
+- Case 1 also keeps the comparison's id, like "Save as test case" does.
+- A taken name is checked against the project's datasets while typing, and again by the server on save.
+- Drafted records show a "Drafted" badge. A record with no answer says "No expected answer" in its panel, where the heading used to be left empty.
+- Checks: full tests and type checks pass with no new errors. The panel was used at 1024 and 375px, light and dark, with drafts and saves stood in for.
+- Not checked: a draft by a real model, a real save, and a judged run. Closing the browser tab while it drafts warns, but doesn't cancel the job.
+
+---
+
 # Checking generated questions: score what was corrected, and never get stuck (2026-12-19, built)
 
 Reviewed the step that checks generated questions before they are saved (`SynthesisReviewTable.svelte` inside `DatasetIntakeShell.svelte`, the commit route, "Dataset generation" on the Datasets list, and what benchmarks read from the saved records) at 1440 and 375px, light and dark. The generated questions and every save were stood in for.

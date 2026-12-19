@@ -221,6 +221,10 @@ export interface BenchmarkSourceMatch {
   prompt: string;
   context?: string;
   unavailableModels?: string[];
+  /** Files sent with the prompt, for the first case made from it. */
+  attachments?: Array<{ fileId: string; name: string; mimeType: string }>;
+  /** What the chosen model answered, offered as that case's expected answer. */
+  answer?: { text: string; modelName: string };
 }
 
 /**

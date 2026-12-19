@@ -78,6 +78,22 @@ describe("case drafts", () => {
     expect(await new GoldenSynthesisJobRepository(db, orgId).listDrafts(projectId, ctx.actorId)).toEqual([]);
   });
 
+  it("keeps the cases already written, without blanks or the example itself", async () => {
+    const job = await new GoldenSynthesisService(db, orgId).createJob(
+      { ...draftInput, caseExisting: [" ", draftInput.casePrompt, "x".repeat(600)] }, ctx,
+    );
+    expect(job.caseExisting).toEqual(["x".repeat(500)]);
+  });
+
+  it("doesn't charge for a draft cancelled before it was ready", async () => {
+    const service = new GoldenSynthesisService(db, orgId);
+    const job = await service.createJob(draftInput, ctx);
+    await service.cancelJob(job._id, ctx);
+    await service.recordResult(job._id, { draftSamples: [{ input: "What is the capital of Peru?", expectedOutput: "Lima" }] });
+    expect((await service.getJob(job._id)).status).toBe("cancelled");
+    expect((await db.collection("billingAccounts").findOne({ organizationId: orgId }))?.creditBalance).toBe(100);
+  });
+
   it("explains a missing synthesis model in words, not the runner's code", async () => {
     const service = new GoldenSynthesisService(db, orgId);
     const job = await service.createJob(draftInput, ctx);

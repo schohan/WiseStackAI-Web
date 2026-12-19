@@ -41,7 +41,7 @@
 	};
 	const panelTitle = $derived(promptSource ? "Create cases from your prompt" : panelCopy[intent].title);
 	const panelSubtitle = $derived(promptSource
-		? "Your prompt is case 1, and a few more are drafted for you. Check the expected answers, then save."
+		? "Your prompt is case 1. Add more yourself or have a model draft them, then check the expected answers."
 		: panelCopy[intent].subtitle);
 
 	const uploaderMode = $derived<IntakeMode>(
@@ -56,6 +56,7 @@
 
 	/** Set by the form while closing would lose something the person did. */
 	let unsaved = $state(false);
+	let drafting = $state(false);
 	let askDiscard = $state(false);
 
 	function requestClose() {
@@ -101,13 +102,11 @@
 		<PromptCaseBuilder
 			{orgId}
 			{projectId}
-			prompt={promptSource.prompt}
-			context={promptSource.context}
-			defaultName={promptSource.datasetName}
-			defaultTaskType={promptSource.taskType}
+			source={promptSource}
 			onsave={handleUploaded}
 			oncancel={requestClose}
 			bind:unsaved
+			bind:drafting
 		/>
 	{:else if intent === "templates"}
 		<SampleDatasetGallery
@@ -136,4 +135,5 @@
 
 <ConfirmDialog bind:open={askDiscard} title="Close without saving?" confirmLabel="Discard" tone="danger" onconfirm={onclose}>
 	What you added here hasn't been saved and will be lost.
+	{#if drafting}Drafting stops, and you aren't charged for it.{/if}
 </ConfirmDialog>

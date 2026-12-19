@@ -63,3 +63,8 @@ export function expectedLabel(expected: unknown): string {
 	if (type === "json_schema") return "Expected answer follows this JSON schema";
 	return "Expected answer";
 }
+
+/** True for a case a model wrote from an example prompt. */
+export function isDrafted(record: { metadata?: unknown } | null | undefined): boolean {
+	return isObject(record?.metadata) && record.metadata.source === "drafted";
+}

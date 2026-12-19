@@ -14,6 +14,14 @@ export type IntakeMode = "import" | "documents" | "contexts";
 export interface PromptCaseSource {
 	prompt: string;
 	context?: string;
+	/** Files sent with the prompt. They stay with its case. */
+	files?: GoldenDatasetSample["files"];
+	/** What the model picked in the comparison answered. Offered as the expected answer, never filled in. */
+	answer?: { text: string; modelName: string };
+	/** The comparison the prompt comes from. */
+	matchId?: string;
 	datasetName?: string;
+	/** Names this project's datasets already have. */
+	takenNames?: string[];
 	taskType?: DatasetTaskType;
 }

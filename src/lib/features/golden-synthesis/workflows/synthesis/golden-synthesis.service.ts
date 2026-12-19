@@ -46,6 +46,8 @@ import {
   isAllowedDocumentUpload,
   CASE_CONTEXT_MAX,
   CASE_DRAFT_MAX,
+  CASE_EXISTING_CHARS,
+  CASE_EXISTING_MAX,
   CASE_PROMPT_MAX,
   CRITERIA_DESCRIPTION_MAX,
   DRAFT_ONLY_SYNTHESIS_MODES,
@@ -186,7 +188,7 @@ export class GoldenSynthesisService {
       : criteriaDescription
         ? [criteriaDescription]
         : caseDraft
-          ? [caseDraft.casePrompt, caseDraft.caseContext ?? ""].filter(Boolean)
+          ? [caseDraft.casePrompt, caseDraft.caseContext ?? "", ...(caseDraft.caseExisting ?? [])].filter(Boolean)
           : [];
     if (pasted.length > 0) {
       const totals = scanTexts(pasted);
@@ -860,7 +862,7 @@ function criteriaDescriptionOf(input: CreateSynthesisJobInput): string {
 }
 
 /** The example prompt, context and count a case draft starts from, or why it can't be drafted. */
-function caseDraftOf(input: CreateSynthesisJobInput): { casePrompt: string; caseContext?: string; caseCount: number } {
+function caseDraftOf(input: CreateSynthesisJobInput): { casePrompt: string; caseContext?: string; caseCount: number; caseExisting?: string[] } {
   const casePrompt = input.casePrompt?.trim() ?? "";
   if (!casePrompt) throw new SynthesisJobInvalidStateError("A prompt is needed to draft cases");
   if (casePrompt.length > CASE_PROMPT_MAX) {
@@ -871,5 +873,14 @@ function caseDraftOf(input: CreateSynthesisJobInput): { casePrompt: string; case
     throw new SynthesisJobInvalidStateError(`Keep the context under ${CASE_CONTEXT_MAX} characters`);
   }
   const requested = Number.isInteger(input.caseCount) ? (input.caseCount as number) : 3;
-  return { casePrompt, ...(caseContext ? { caseContext } : {}), caseCount: Math.min(Math.max(requested, 1), CASE_DRAFT_MAX) };
+  const caseExisting = (input.caseExisting ?? [])
+    .map((text) => text.trim().slice(0, CASE_EXISTING_CHARS))
+    .filter((text) => text && text !== casePrompt.slice(0, CASE_EXISTING_CHARS))
+    .slice(0, CASE_EXISTING_MAX);
+  return {
+    casePrompt,
+    ...(caseContext ? { caseContext } : {}),
+    caseCount: Math.min(Math.max(requested, 1), CASE_DRAFT_MAX),
+    ...(caseExisting.length > 0 ? { caseExisting } : {}),
+  };
 }

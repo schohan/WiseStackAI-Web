@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	DraftWaitError,
 	authoredDatasetBlocker,
 	caseExpectedMissing,
 	expectedAnswerRequired,
@@ -77,5 +78,37 @@ describe("runDraftJob", () => {
 	it("throws the server's message when the job can't start", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "A prompt is needed to draft cases" }), { status: 400 })));
 		await expect(runDraftJob("org", {})).rejects.toThrow("A prompt is needed to draft cases");
+	});
+
+	it("keeps waiting when a status check fails", async () => {
+		let checks = 0;
+		vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+			if (url.endsWith("/synthesis-jobs")) return new Response(JSON.stringify({ jobId: "j1" }));
+			checks++;
+			if (checks === 1) return new Response("{}", { status: 500 });
+			if (checks === 2) throw new TypeError("Failed to fetch");
+			return new Response(JSON.stringify({ status: "ready_for_review", draftSamples: [1] }));
+		}));
+		expect((await runDraftJob("org", {}, { pollMs: 0 })).draftSamples).toEqual([1]);
+	});
+
+	it("hands back the job when it takes too long, and picks it up without starting another", async () => {
+		const calls = stubFetch([{ status: "generating" }, { status: "ready_for_review" }]);
+		const error = await runDraftJob("org", {}, { pollMs: 0, timeoutMs: -1 }).catch((err: unknown) => err);
+		expect(error).toBeInstanceOf(DraftWaitError);
+		expect((error as DraftWaitError).jobId).toBe("j1");
+		calls.length = 0;
+		await runDraftJob("org", {}, { pollMs: 0, jobId: "j1" });
+		expect(calls).toEqual(["/api/orgs/org/datasets/synthesis-jobs/j1"]);
+	});
+
+	it("cancels the job when stopped", async () => {
+		const requests: string[] = [];
+		vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+			requests.push(`${init?.method ?? "GET"} ${url.split("/").pop()}`);
+			return new Response(JSON.stringify({ jobId: "j1" }));
+		}));
+		await expect(runDraftJob("org", {}, { isStopped: () => true })).rejects.toThrow("stopped");
+		expect(requests).toEqual(["POST synthesis-jobs", "DELETE j1"]);
 	});
 });

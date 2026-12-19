@@ -208,7 +208,7 @@ The wizard pre-selects metrics from the dataset (`inferSuggestedMetrics` in `src
 - Field extraction with a field schema → `field_accuracy`, `formatCompliance` (plus `line_item_f1` when a field is a list).
 - Research and custom datasets (task types with `criteria: true`) → `rubric_score`, plus `factual_correctness` when cases have a reference answer.
 - Every case a topic/queue routing JSON → the `routing_*` metrics.
-- Otherwise, a metric pack for the dataset family: RAG → `faithfulness` + `factual_correctness` (or `answer_relevancy` without references); agent → `task_success_rate`, `tool_accuracy`; retrieval → `recall_at_5`, `mrr`, `ndcg_at_5`; safety → `label_match`; else `accuracy`, `completeness`. Sample datasets add their catalog metrics.
+- Otherwise, a metric pack for the dataset family: RAG → `faithfulness` + `factual_correctness` (or `answer_relevancy` without references); agent → `task_success_rate`, `tool_accuracy`; retrieval → `recall_at_5`, `mrr`, `ndcg_at_5`; safety → `label_match`; `question_answering` and `summarization` with reference answers → `factual_correctness`, because a right answer can be worded many ways; else `accuracy`, `completeness`, which both compare the wording. Sample datasets add their catalog metrics.
 
 `metricsForDispatch` then drops retriever metrics when cases have no passages, and tool metrics on output-only datasets.
 
