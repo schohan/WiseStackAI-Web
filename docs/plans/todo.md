@@ -1,3 +1,54 @@
+# Add dataset drawers: read files correctly, ask less, keep unsaved work (2026-12-19, built)
+
+Reviewed the three drawers opened by "Add dataset" on a project's Datasets page (`DatasetImportSlideOver.svelte`, `intake/`, `SampleDatasetGallery.svelte`) at 1440 and 375px, light and dark, with writes blocked. Nothing was uploaded, generated or imported.
+
+**Findings**
+1. A CSV is split at every comma, even inside quotes (seen). `"Hello, can you help?","Yes, of course"` is sent as input `"Hello` and expected `can you help?"`. No warning, and Save is on. Any dataset or new version uploaded from a CSV with commas in its text may hold cut records.
+2. A quoted CSV cell with a line break is refused as an invalid row (seen).
+3. Our own JSON template and the "Customer support" sample are refused: "must use the typed contract: id, kind, input, expected, environment, metadata, and tags" (seen). The format box above says rows need only `input` and `expectedOutput`.
+4. Cause of 1 to 3: the form has its own parser in `GoldenImportPanel.svelte`. The server's parser already handles quotes, line breaks, `expectedOutput`, and DeepEval and Ragas files, but uploads never reach that part of it.
+5. The file is the last thing asked for. On a phone the picker is about 1,750px down, below nine task cards, the name and the description.
+6. A click on the backdrop discards everything typed, without asking (seen). Escape doesn't close the drawer, focus stays on the page behind, and that page still scrolls.
+7. Edits made while reviewing generated records live only in the drawer (from the code). Closing it loses them.
+8. "Generate from documents" shows the upload format box and templates, which don't apply to it.
+9. Generation starts with jargon: "goldens", "chunks", "multi-hop", "distractors", "context groups". Three tuning fields sit open before the button.
+10. The cost can be wrong: 500 questions shows 1,000 credits though the server caps it at 20 per document. The credit balance isn't shown, and a disabled Generate button doesn't say why.
+11. If one of several documents fails to upload and a later one works, the error disappears (from the code). After a failed generation, "New generation" clears the uploaded documents.
+12. Templates: 26 entries with no search, 13 categories for them, scrolling inside a small box with half the drawer empty. "Add dataset" shows only after expanding a row.
+13. A template already in the project says "In library", and its "Add dataset" button opens the existing one instead of adding (from the code).
+14. Template previews show raw JSON, such as `{"prompt":"How many days…"}`.
+15. If templates fail to load, the list says "No templates match this filter." with no retry: the error is shown only in the gallery layout, which nothing uses (from the code). That layout is dead code.
+16. Hand-written greys, reds and panels instead of the shared classes; review fields have labels not tied to their inputs.
+
+**Plan**
+- [x] Move the server's row parsing into one shared module with no database imports, and use it in the form and on the server. Delete the form's parser.
+- [x] Accept the files we promise: CSV with quotes and line breaks, a byte-order mark, `input` + `expectedOutput`, and the DeepEval, Ragas and typed shapes. Errors name the row and what to change.
+- [x] Test every downloadable template and sample against the parser, so one can't be refused again.
+- [x] Upload asks in this order: file, a preview as text with the record count, what it tests, name (filled in from the file name), description folded. Format help is one line with template links.
+- [x] Runbook: a read-only check that lists stored records which look cut (an input that starts with an unclosed quote). It changes nothing.
+- [x] One drawer shell: Escape closes, focus moves in and returns, the page behind stays still. Closing with unsaved input asks first. Reuse the existing slide-over if it fits.
+- [x] Review of generated records: closing with edits asks first. Records show as text, with labelled fields and no raw kinds.
+- [x] Generate: documents first, then name, then questions per document. The question mix is folded under "Question mix" in plain words. "From contexts" becomes "Paste text".
+- [x] Show the capped cost next to the credit balance, and say why Generate is off.
+- [x] Keep every failed upload listed with its reason and a retry. Keep the documents after a failed generation.
+- [x] Templates: search, the drawer's own scroll, an Add button on each row, and "Open" with "Already added" for ones in the project. Fold the category filter if search makes it unnecessary.
+- [x] Template previews use `record-text.ts`. A load failure shows its reason and Retry. Delete the unused gallery layout.
+- [x] Shared classes throughout, dark values, 1440 and 375px. Update runbook 07 and the dataset guides.
+
+**Not planned (needs its own decision):** repairing records already cut by a CSV upload (the original file is needed, so upload it again as a new version), Excel files, saving review edits to the server as they are typed.
+
+**Review**
+- Parser: `dataset-rows.ts` is now the only one. The form previews with it and the API saves with it. Each downloadable template and sample has a test that uploads it as it is.
+- Found while sharing it, and fixed: a row with no expected answer got the question as its answer; an answer written as JSON in a CSV was dropped; older Ragas files (`question`, `contexts`) failed.
+- A row with no expected answer now expects nothing. The form counts such rows before saving.
+- Files of logged requests are recognised, and the person can switch how a file is read.
+- `GuideSlideOver` now handles Escape for the front panel only, keeps Tab inside and returns focus. The add drawer uses it.
+- Only choosing a file does not ask before closing; typed records, a typed name, uploaded documents and review edits do.
+- Deleted: the form's parser, `DatasetUploader.svelte`, the gallery layout, the template "samples" guide and `preview-text.ts`.
+- The template category filter is gone: search covers the category.
+- The read-only check for cut records found none in `wisestackai_dev` (6 versions with records). Other databases still need it (runbook 07).
+- Checked in the browser at 1440 and 375px, light and dark, with writes blocked or stood in for. No real upload, generation or import was run.
+
 # Project datasets: records first, safe versions, an honest delete (2026-12-19, built)
 
 Reviewed `src/components/datasets/DatasetManager.svelte`, `DatasetViewer.svelte`, `DatasetRecords.svelte`, `DatasetPiiPanel.svelte`, `DatasetTaskSettings.svelte` and the version form at `/app/projects/6b24116c9ecfedd083e096c1/datasets` (one sample dataset of 12 records; another project's dataset was opened by link). Writes were blocked.

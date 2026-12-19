@@ -1,4 +1,4 @@
-import { DatasetFormatError, type DatasetToolRef, type ExpectedAssertion, type FrozenObservation, type GoldenDatasetSample, type JsonObject, type JsonValue } from "./golden-dataset.schema";
+import { DatasetFormatError, GOLDEN_DATASET_CASE_KINDS, type DatasetToolRef, type ExpectedAssertion, type FrozenObservation, type GoldenDatasetSample, type JsonObject, type JsonValue } from "./golden-dataset.schema";
 import { profileSamples } from "./dataset-profile";
 
 type Row = Record<string, unknown>;
@@ -61,17 +61,39 @@ function equalsAssertion(value: JsonValue): ExpectedAssertion {
   return { type: "equals", value };
 }
 
+/**
+ * What a row without an expected answer expects: nothing. The question must never stand in for the
+ * answer; scores that compare with a reference skip the case.
+ */
+function expectedOrNone(value: JsonValue | undefined): ExpectedAssertion {
+  return value === undefined ? { type: "contains", value: [] } : equalsAssertion(value);
+}
+
+/** Text as it is, numbers and JSON as they are, and undefined for an empty cell. */
+function jsonValue(value: unknown): JsonValue | undefined {
+  return typeof value === "string" ? asString(value) : value === null ? undefined : (value as JsonValue | undefined);
+}
+
+function tagList(value: unknown): string[] | undefined {
+  return asStringList(typeof value === "string" ? value.replaceAll(";", "|") : value);
+}
+
+/** The row's own `kind`, when it names one. */
+function kindOf(row: Row): GoldenDatasetSample["kind"] | undefined {
+  const kind = asString(row.kind);
+  if (kind === undefined) return undefined;
+  const known = GOLDEN_DATASET_CASE_KINDS.find((item) => item === kind);
+  if (!known) throw new Error(`"kind" must be one of ${GOLDEN_DATASET_CASE_KINDS.join(", ")}`);
+  return known;
+}
+
 function canonicalKind(row: Row): boolean {
   return typeof row.kind === "string" && "expected" in row && "id" in row;
 }
 
-function slug(index: number, prefix: string): string {
-  return `${prefix}-${index + 1}`;
-}
-
 function observationFrom(row: Row): FrozenObservation | undefined {
   const response = asString(row.actual_output) ?? asString(row.actualOutput) ?? asString(row.response);
-  const retrieved = asStringList(row.retrieval_context) ?? asStringList(row.retrievalContext) ?? asStringList(row.retrieved_contexts);
+  const retrieved = asStringList(row.retrieval_context) ?? asStringList(row.retrievalContext) ?? asStringList(row.retrieved_contexts) ?? asStringList(row.contexts);
   const called = tools(row.tools_called ?? row.toolsCalled);
   const turns = Array.isArray(row.turns)
     ? row.turns.flatMap((turn) => {
@@ -102,9 +124,9 @@ function metadataFrom(row: Row): JsonObject {
 }
 
 function baseSample(index: number, row: Row, dialect: GoldenDatasetSample["sourceDialect"]): Omit<GoldenDatasetSample, "kind" | "input" | "expected"> & { id: string } {
-  const tags = asStringList(row.tags) ?? [];
+  const tags = tagList(row.tags) ?? tagList(row.evaluationCriteria) ?? tagList(row.evaluation_criteria) ?? [];
   return {
-    id: asString(row.id) ?? slug(index, dialect ?? "case"),
+    id: (typeof row.id === "number" ? String(row.id) : asString(row.id)) ?? `case-${index + 1}`,
     environment: (asObject(row.environment) ?? {}) as JsonObject,
     metadata: metadataFrom(row),
     tags,
@@ -135,7 +157,8 @@ export function detectDialect(rows: unknown[]): "wisestack" | "deepeval" | "raga
 function deepevalSample(row: Row, index: number): GoldenDatasetSample {
   const scenario = asString(row.scenario);
   const base = baseSample(index, row, "deepeval");
-  const reference = asString(row.expected_output) ?? asString(row.expectedOutput);
+  const answer = jsonValue(row.expected_output) ?? jsonValue(row.expectedOutput);
+  const reference = asString(answer);
   const contexts = asStringList(row.context);
   const expectedTools = tools(row.expected_tools ?? row.expectedTools);
   const expectedLabels = labels(row.expected_labels ?? row.expectedLabels);
@@ -148,7 +171,7 @@ function deepevalSample(row: Row, index: number): GoldenDatasetSample {
       kind: "chat",
       scenario,
       input: scenario,
-      expected: equalsAssertion(expectedOutcome ?? scenario),
+      expected: expectedOrNone(expectedOutcome),
       ...(expectedOutcome ? { expectedOutcome } : {}),
       ...(contexts ? { referenceContexts: contexts, context: contexts } : {}),
       ...(expectedLabels ? { expectedLabels } : {}),
@@ -156,14 +179,15 @@ function deepevalSample(row: Row, index: number): GoldenDatasetSample {
       ...(observation ? { observation } : {}),
     };
   }
-  const input = asString(row.input);
-  if (!input) throw new Error('missing "input" or "scenario"');
-  const kind = expectedTools ? "agent" : contexts ? "rag" : expectedLabels ? "structured_output" : "text_generation";
+  const input = jsonValue(row.input);
+  if (input === undefined) throw new Error('missing "input" or "scenario"');
+  const structured = expectedLabels !== undefined || (typeof answer === "object" && answer !== null);
+  const kind = kindOf(row) ?? (expectedTools ? "agent" : contexts ? "rag" : structured ? "structured_output" : "text_generation");
   return {
     ...base,
     kind,
     input,
-    expected: equalsAssertion(reference ?? (expectedLabels ? expectedLabels : input)),
+    expected: expectedOrNone(answer ?? expectedLabels),
     ...(reference ? { reference } : {}),
     ...(contexts ? { referenceContexts: contexts, context: contexts } : {}),
     ...(expectedTools ? { expectedTools } : {}),
@@ -190,11 +214,11 @@ function messageText(value: unknown): string {
 
 function ragasSample(row: Row, index: number): GoldenDatasetSample {
   const base = baseSample(index, row, "ragas");
-  const userInput = row.user_input ?? row.query ?? row.input;
+  const userInput = row.user_input ?? row.query ?? row.question ?? row.input;
   const multi = Array.isArray(userInput);
   const inputText = multi ? messageText(userInput) : asString(userInput);
   if (!inputText) throw new Error('missing "user_input", "query", or "input"');
-  const reference = asString(row.reference) ?? asString(row.expected_answer) ?? asString(row.expected_output) ?? asString(row.ground_truth);
+  const reference = asString(row.reference) ?? asString(row.expected_answer) ?? asString(row.expected_output) ?? asString(row.expectedOutput) ?? asString(row.ground_truth);
   const contexts = asStringList(row.reference_contexts);
   const expectedTools = tools(row.reference_tool_calls);
   const rubricObject = asObject(row.rubric) ?? asObject(row.rubrics);
@@ -206,7 +230,7 @@ function ragasSample(row: Row, index: number): GoldenDatasetSample {
       kind: expectedTools ? "agent" : "chat",
       input: multi ? (userInput as JsonValue) : inputText,
       ...(multi ? { scenario: inputText } : {}),
-      expected: equalsAssertion(reference ?? inputText),
+      expected: expectedOrNone(reference),
       ...(reference ? { reference, ...(expectedTools ? { expectedOutcome: reference } : {}) } : {}),
       ...(expectedTools ? { expectedTools } : {}),
       ...(contexts ? { referenceContexts: contexts, context: contexts } : {}),
@@ -218,7 +242,7 @@ function ragasSample(row: Row, index: number): GoldenDatasetSample {
     ...base,
     kind: contexts ? "rag" : "text_generation",
     input: inputText,
-    expected: equalsAssertion(reference ?? inputText),
+    expected: expectedOrNone(reference),
     ...(reference ? { reference } : {}),
     ...(contexts ? { referenceContexts: contexts, context: contexts } : {}),
     ...(rubric ? { rubric } : {}),
@@ -249,9 +273,8 @@ function productionLogSample(row: Row, index: number): GoldenDatasetSample {
     kind: "rag",
     input: query,
     context: chunks,
-    // Logs rarely carry a reference answer. An empty `contains` expects nothing, so the query is
-    // never mistaken for the answer and reference-based metrics are skipped.
-    expected: reference ? equalsAssertion(reference) : { type: "contains", value: [] },
+    // Logs rarely carry a reference answer.
+    expected: expectedOrNone(reference),
     ...(reference ? { reference } : {}),
     observation: { retrievedContexts: chunks, ...(answer ? { response: answer } : {}) },
   };
@@ -265,15 +288,15 @@ const DIALECT_SAMPLE: Record<ImportDialect, (row: Row, index: number) => GoldenD
   production_logs: productionLogSample,
 };
 
-export function importDialectRows(rows: unknown[], dialect: ImportDialect): GoldenDatasetSample[] {
+export function importDialectRows(rows: unknown[], dialect: ImportDialect, label: (index: number) => string): GoldenDatasetSample[] {
   if (rows.length === 0) throw new DatasetFormatError("Dataset must contain at least one test case");
   const samples = rows.map((row, index) => {
-    if (!isRow(row)) throw new DatasetFormatError(`row ${index + 1} must be an object`);
+    if (!isRow(row)) throw new DatasetFormatError(`${label(index)}: must be an object`);
     try {
       return DIALECT_SAMPLE[dialect](row, index);
     } catch (error) {
       const detail = error instanceof Error ? error.message : "invalid row";
-      throw new DatasetFormatError(`row ${index + 1}: ${detail}`);
+      throw new DatasetFormatError(`${label(index)}: ${detail}`);
     }
   });
   try {
@@ -284,9 +307,16 @@ export function importDialectRows(rows: unknown[], dialect: ImportDialect): Gold
   return samples;
 }
 
+/** Columns that hold text a person wrote. They stay text even when they look like JSON. */
+const TEXT_COLUMNS = new Set([
+  "input", "expectedOutput", "expected_output", "reference", "expected_answer", "ground_truth",
+  "query", "question", "answer", "response",
+]);
+
 /** Split a non-canonical CSV cell list on `|`, leaving JSON cells intact. */
 export function dialectCell(column: string, value: string): unknown {
   const trimmed = value.trim();
+  if (TEXT_COLUMNS.has(column)) return trimmed;
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
     try {
       return JSON.parse(trimmed) as unknown;

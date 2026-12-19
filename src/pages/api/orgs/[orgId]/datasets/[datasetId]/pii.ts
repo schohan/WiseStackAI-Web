@@ -22,7 +22,7 @@ function json(data: unknown, status = 200): Response {
 
 function errorResponse(err: unknown): Response {
   if (err instanceof DatasetNotFoundError) return json({ error: err.message, code: "NOT_FOUND" }, 404);
-  if (err instanceof DatasetFormatError) return json({ error: err.message.replace(/^Invalid dataset format: /, ""), code: "VALIDATION_ERROR" }, 400);
+  if (err instanceof DatasetFormatError) return json({ error: err.message, code: "VALIDATION_ERROR" }, 400);
   if (err instanceof DatasetVersionConflictError) return json({ error: err.message, code: "VERSION_CONFLICT" }, 409);
   if (err instanceof DatasetStorageLimitError) return json({ error: err.message, code: "STORAGE_LIMIT" }, 403);
   return json({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);

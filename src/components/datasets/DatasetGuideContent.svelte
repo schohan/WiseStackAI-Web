@@ -43,38 +43,9 @@
 			<li><code class="text-xs text-slate-700 dark:text-slate-300">input</code> — required prompt or user message.</li>
 			<li><code class="text-xs text-slate-700 dark:text-slate-300">expectedOutput</code> — required reference answer.</li>
 			<li>
-				<code class="text-xs text-slate-700 dark:text-slate-300">evaluationCriteria</code> — optional tags for
-				rubrics or filters.
+				<code class="text-xs text-slate-700 dark:text-slate-300">evaluationCriteria</code> — optional, kept as tags.
 			</li>
 		</ul>
-	</section>
-{:else if guideId === "samples"}
-	<section class="space-y-2">
-		<p>
-			Sample datasets are curated golden sets you can import in one click. Use them to explore benchmarks
-			before preparing your own domain data.
-		</p>
-	</section>
-
-	<section>
-		<h3 class="eyebrow mb-2">
-			How to import
-		</h3>
-		<ul class="space-y-2 list-disc pl-4">
-			<li>Browse by category and select a sample to preview its rows.</li>
-			<li>Choose the team that should own the imported dataset (when not fixed by the project).</li>
-			<li>Click import — the dataset appears in your project list and can be used in benchmarks.</li>
-		</ul>
-	</section>
-
-	<section>
-		<h3 class="eyebrow mb-2">
-			After import
-		</h3>
-		<p>
-			Imported samples are regular golden datasets. You can open them to review rows, add versions, or
-			attach them when running a benchmark.
-		</p>
 	</section>
 {:else if guideId === "detail"}
 	<section class="space-y-2">
@@ -111,173 +82,101 @@
 		</p>
 	</section>
 {:else if guideId === "import"}
-	<section class="space-y-2">
-		<p>
-			Import uploads a finished golden dataset file. Use this when you already have
-			<strong class="font-medium text-slate-800 dark:text-slate-200">input</strong> /
-			<strong class="font-medium text-slate-800 dark:text-slate-200">expectedOutput</strong> pairs prepared.
-		</p>
+	<section>
+		<p>Use this when you already have questions and the answers you expect.</p>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			Supported formats
-		</h3>
+		<h3 class="eyebrow mb-2">What the file needs</h3>
 		<ul class="space-y-2 list-disc pl-4">
-			<li><strong class="font-medium text-slate-800 dark:text-slate-200">JSON</strong> — array of row objects.</li>
-			<li><strong class="font-medium text-slate-800 dark:text-slate-200">CSV</strong> — columns for input, expected output, and optional criteria.</li>
-			<li><strong class="font-medium text-slate-800 dark:text-slate-200">JSONL</strong> — one JSON object per line.</li>
+			<li>A row for each record, with <strong class="font-medium text-ink">input</strong> (the question or prompt) and <strong class="font-medium text-ink">expectedOutput</strong> (the answer you expect).</li>
+			<li>In a CSV, text with commas or line breaks goes in double quotes. Spreadsheets do this for you when you save as CSV.</li>
+			<li>Column names can be in any order and any capitals. <strong class="font-medium text-ink">id</strong>, <strong class="font-medium text-ink">kind</strong> and <strong class="font-medium text-ink">tags</strong> are optional.</li>
 		</ul>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			Metadata
-		</h3>
-		<p>
-			Set a name, optional description, and scope (team, org-wide, or benchmark-scoped when available).
-			Download templates from the format help card on this page if you need a starting structure.
-		</p>
+		<h3 class="eyebrow mb-2">Also read as they are</h3>
+		<ul class="space-y-2 list-disc pl-4">
+			<li>DeepEval and Ragas files.</li>
+			<li>Logged requests from production, with the passages your search returned. You can switch how a file is read once it is chosen.</li>
+		</ul>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			Other tabs
-		</h3>
-		<p>
-			<strong class="font-medium text-slate-800 dark:text-slate-200">From documents</strong> and
-			<strong class="font-medium text-slate-800 dark:text-slate-200">From contexts</strong> generate draft
-			rows with AI instead of importing a finished file. Switch tabs if you want synthesis rather than a
-			direct upload.
-		</p>
+		<h3 class="eyebrow mb-2">Before you save</h3>
+		<ul class="space-y-2 list-disc pl-4">
+			<li>Check the first records shown under the file.</li>
+			<li>Say what you are testing, so benchmarks pick the right scores.</li>
+		</ul>
 	</section>
 {:else if guideId === "documents"}
-	<section class="space-y-2">
-		<p>
-			Upload source documents (PDFs, text files, etc.). Each document becomes one
-			<strong class="font-medium text-slate-800 dark:text-slate-200">context</strong> for synthesis — the
-			system extracts text and generates draft golden rows from it.
-		</p>
+	<section>
+		<p>A model reads your documents and writes questions with expected answers. Nothing is added until you have checked them and saved.</p>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			Workflow
-		</h3>
+		<h3 class="eyebrow mb-2">Steps</h3>
 		<ol class="space-y-2 list-decimal pl-4">
-			<li>Fill in dataset metadata (name, scope).</li>
-			<li>Upload one or more documents.</li>
-			<li>Set synthesis options (max goldens per document, whether to generate expected outputs).</li>
-			<li>Click <strong class="font-medium text-slate-800 dark:text-slate-200">Generate Goldens</strong> and wait for the job to finish.</li>
-			<li>Review and edit draft rows, then save the dataset.</li>
+			<li>Choose one or more documents: PDF, DOCX, TXT or MD. Scanned PDFs have no text to read.</li>
+			<li>Name the dataset and say how many questions to write for each document.</li>
+			<li>Choose <strong class="font-medium text-ink">Generate questions</strong>. You can close the panel while it runs.</li>
+			<li>Fix or remove questions, then save.</li>
 		</ol>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			Synthesis options
-		</h3>
+		<h3 class="eyebrow mb-2">Question mix</h3>
 		<ul class="space-y-2 list-disc pl-4">
-			<li>
-				<strong class="font-medium text-slate-800 dark:text-slate-200">Max goldens per context</strong> —
-				how many draft Q&amp;A rows to create per document.
-			</li>
-			<li>
-				<strong class="font-medium text-slate-800 dark:text-slate-200">Generate expected outputs</strong>
-				— include ground-truth answers in each draft row.
-			</li>
+			<li><strong class="font-medium text-ink">Can't be answered</strong>: the passage with the answer is left out. A good model says it doesn't know.</li>
+			<li><strong class="font-medium text-ink">Need two passages</strong>: the answer has to be put together from two places.</li>
+			<li>The rest are answered by one passage, mixed with others as a search would return them.</li>
 		</ul>
-		<p class="mt-2">Estimated credits scale with document count and max goldens per context.</p>
+	</section>
+
+	<section>
+		<h3 class="eyebrow mb-2">Cost</h3>
+		<p>2 credits for each question and 1 for each document, charged when you save.</p>
 	</section>
 {:else if guideId === "contexts"}
-	<section class="space-y-2">
-		<p>
-			<strong class="font-medium text-slate-800 dark:text-slate-200">Context groups</strong> are themed sets
-			of text chunks — background knowledge, docs, FAQs, product copy — used to synthesize draft golden
-			dataset rows automatically.
-		</p>
+	<section>
+		<p>Paste text you already have, such as a policy, an FAQ or product notes. A model writes questions with expected answers from it.</p>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			How to build groups
-		</h3>
+		<h3 class="eyebrow mb-2">Topics and passages</h3>
 		<ul class="space-y-2 list-disc pl-4">
-			<li>Click <strong class="font-medium text-slate-800 dark:text-slate-200">Add group</strong> for each themed topic.</li>
-			<li>Paste text into the group textarea.</li>
-			<li>
-				Separate multiple chunks within one group with a line containing only
-				<code class="text-xs text-slate-700 dark:text-slate-300">---</code>.
-			</li>
+			<li>Use one box for each topic. Each topic gets its own questions.</li>
+			<li>A line with only <code>---</code> splits a box into passages.</li>
 		</ul>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			Example
-		</h3>
-		<pre
-			class="text-xs rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-900/50 p-3 overflow-x-auto text-slate-700 dark:text-slate-300 whitespace-pre-wrap"
-		>Our API rate limit is 100 requests per minute.
----
-Authentication uses Bearer tokens.</pre>
-		<p class="mt-2">That is one context group with two chunks.</p>
-	</section>
-
-	<section>
-		<h3 class="eyebrow mb-2">
-			vs. From documents
-		</h3>
-		<p>
-			Both paths feed the same synthesis pipeline. Use contexts when you already have text to paste; use
-			documents when you have files to upload. Each group (or document) can produce up to
-			<strong class="font-medium text-slate-800 dark:text-slate-200">max goldens per context</strong> draft
-			rows for you to review before saving.
-		</p>
+		<h3 class="eyebrow mb-2">Cost</h3>
+		<p>2 credits for each question, charged when you save.</p>
 	</section>
 {:else if guideId === "synthesis-review"}
-	<section class="space-y-2">
-		<p>
-			Synthesis finished. Review each draft row before saving — edit inputs, expected outputs, or remove
-			rows you do not want in the final dataset.
-		</p>
+	<section>
+		<p>Benchmarks score models against these answers, so a wrong answer here gives wrong scores.</p>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			What to check
-		</h3>
+		<h3 class="eyebrow mb-2">What to check</h3>
 		<ul class="space-y-2 list-disc pl-4">
-			<li>Inputs should be realistic prompts a user might send.</li>
-			<li>Expected outputs should match your ground-truth standard.</li>
-			<li>Remove duplicates or low-quality drafts.</li>
+			<li>Each question is one a real person would ask.</li>
+			<li>Each expected answer is right. Open the passages to check it.</li>
+			<li>Remove repeats and weak questions.</li>
 		</ul>
 	</section>
 
 	<section>
-		<h3 class="eyebrow mb-2">
-			Save
-		</h3>
-		<p>
-			When satisfied, click <strong class="font-medium text-slate-800 dark:text-slate-200">Save Dataset</strong>.
-			Only rows with both input and expected output are kept.
-		</p>
+		<p>Your changes are kept only when you save. Closing first asks you.</p>
 	</section>
 {:else if guideId === "new-version"}
 	<section class="space-y-2">
 		<p>
 			The new file replaces every record in this dataset. Earlier versions stay, and benchmarks keep the
 			version they were set up with until you change it there.
-		</p>
-	</section>
-
-	<section>
-		<h3 class="eyebrow mb-2">
-			Import only
-		</h3>
-		<p>
-			New versions use the <strong class="font-medium text-slate-800 dark:text-slate-200">Import</strong> flow
-			(JSON, CSV, or JSONL). Synthesis tabs are not shown when versioning an existing dataset.
 		</p>
 	</section>
 

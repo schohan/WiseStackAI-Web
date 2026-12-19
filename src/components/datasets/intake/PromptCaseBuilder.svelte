@@ -30,9 +30,11 @@
 		defaultTaskType?: DatasetTaskType;
 		onsave: (datasetId: string) => void | Promise<void>;
 		oncancel: () => void;
+		/** True once cases were drafted or typed and not saved. */
+		unsaved?: boolean;
 	}
 
-	let { orgId, projectId, prompt, context, defaultName = "", defaultTaskType, onsave, oncancel }: Props = $props();
+	let { orgId, projectId, prompt, context, defaultName = "", defaultTaskType, onsave, oncancel, unsaved = $bindable(false) }: Props = $props();
 
 	const DRAFT_COUNT = 3;
 	/** Matches CREDIT_COSTS.goldenSynthesisPerGolden: drafting is charged per case drafted. */
@@ -99,6 +101,9 @@
 			return "Add what a good answer does, or an expected answer on every case.";
 		}
 		return null;
+	});
+	$effect(() => {
+		unsaved = samples.length > 1 || samples.some((sample) => !!textOf(expectedValueOf(sample)).trim()) || criteria.length > 0;
 	});
 	const draftedCount = $derived(samples.filter((sample) => sample.metadata.source === "drafted").length);
 

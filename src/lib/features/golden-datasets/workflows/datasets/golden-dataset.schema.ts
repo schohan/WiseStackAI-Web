@@ -344,7 +344,7 @@ export class DatasetVersionConflictError extends Error {
 
 export class DatasetFormatError extends Error {
   constructor(detail: string) {
-    super(`Invalid dataset format: ${detail}`);
+    super(detail);
     this.name = "DatasetFormatError";
   }
 }

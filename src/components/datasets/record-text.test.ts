@@ -19,6 +19,15 @@ describe("record text", () => {
 		expect(inputText({ order: { id: 1 } })).toBe('{"order":{"id":1}}');
 	});
 
+	it("leaves out passages and sources in a list, and keeps them in the full view", () => {
+		const input = { query: "What is the SLA?", retrieved_contexts: [{ id: "sla" }] };
+		expect(inputText(input)).toBe("What is the SLA?");
+		expect(inputText(input, true)).toContain("retrieved_contexts");
+		const expected = { type: "equals", value: { text: "99.9%", citations: ["sla"] } };
+		expect(expectedText(expected)).toBe("99.9%");
+		expect(expectedText(expected, true)).toContain("citations");
+	});
+
 	it("shows text answers as text and structured ones as JSON", () => {
 		expect(expectedText({ type: "equals", value: "20 days" })).toBe("20 days");
 		expect(expectedText({ type: "equals", value: { total: 9 } })).toBe('{"total":9}');

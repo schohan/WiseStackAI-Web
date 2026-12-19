@@ -1,5 +1,7 @@
 <script lang="ts">
-	import DatasetUploader from "./DatasetUploader.svelte";
+	import GuideSlideOver from "../shared/GuideSlideOver.svelte";
+	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
+	import DatasetIntakeShell from "./intake/DatasetIntakeShell.svelte";
 	import PromptCaseBuilder from "./intake/PromptCaseBuilder.svelte";
 	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
 	import type { DatasetAddIntent, DatasetDisplay } from "./dataset-display";
@@ -14,6 +16,8 @@
 		scenarioId?: string;
 		resumeSynthesisJobId?: string;
 		intent: DatasetAddIntent;
+		/** The button on a template the project already has. */
+		existingLabel?: string;
 		onimported: (dataset: DatasetDisplay) => void | Promise<void>;
 		onclose: () => void;
 	}
@@ -25,14 +29,15 @@
 		scenarioId,
 		resumeSynthesisJobId,
 		intent,
+		existingLabel = "Open",
 		onimported,
 		onclose,
 	}: Props = $props();
 
 	const panelCopy = {
-		upload: { title: "Upload a file", subtitle: "CSV, JSON, or JSONL with an input and an expected output on each row." },
-		generate: { title: "Generate a dataset", subtitle: "Generate records from documents or pasted context, then review them." },
-		templates: { title: "Start from a template", subtitle: "Import a ready-made dataset." },
+		upload: { title: "Upload a file", subtitle: "Questions with the answers you expect, in a CSV, JSON or JSONL file." },
+		generate: { title: "Generate a dataset", subtitle: "A model writes questions and answers from your documents or text. You check them before saving." },
+		templates: { title: "Start from a template", subtitle: "Ready-made records to try benchmarks with." },
 	};
 	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : promptSource ? "Create cases from your prompt" : panelCopy[intent].title);
 	const panelSubtitle = $derived(promptSource
@@ -49,8 +54,13 @@
 			: ["import"],
 	);
 
-	function handleBackdropKey(e: KeyboardEvent) {
-		if (e.key === "Escape") onclose();
+	/** Set by the form while closing would lose something the person did. */
+	let unsaved = $state(false);
+	let askDiscard = $state(false);
+
+	function requestClose() {
+		if (unsaved && !savedDatasetId) askDiscard = true;
+		else onclose();
 	}
 
 	let savedDatasetId = $state("");
@@ -79,78 +89,50 @@
 	}
 </script>
 
-<div class="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={panelTitle}>
-	<div
-		class="absolute inset-0 bg-black/40 backdrop-blur-sm"
-		role="button"
-		tabindex="-1"
-		onclick={onclose}
-		onkeydown={handleBackdropKey}
-	></div>
-
-	<div class="relative w-full max-w-2xl bg-white dark:bg-gray-900 shadow-elevated flex flex-col max-h-full">
-		<div
-			class="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 px-5 py-4 flex items-center justify-between gap-3"
-		>
-			<div class="min-w-0">
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">{panelTitle}</h2>
-				{#if !resumeSynthesisJobId}
-					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{panelSubtitle}</p>
-				{/if}
-			</div>
-			<button
-				type="button"
-				class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-md"
-				onclick={onclose}
-				aria-label="Close"
-			>
-				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-				</svg>
-			</button>
-		</div>
-
-		<div class="flex-1 overflow-y-auto px-5 py-4">
-			{#if savedDatasetId}
-				<p class="text-sm" role="status">
-					{saveLookupError ? "Dataset saved. Could not open it." : "Opening saved dataset…"}
-					{#if saveLookupError}
-						<button type="button" class="text-primary underline" onclick={() => handleUploaded(savedDatasetId)}>Retry</button>
-					{/if}
-				</p>
-			{:else if promptSource}
-				<PromptCaseBuilder
-					{orgId}
-					{projectId}
-					prompt={promptSource.prompt}
-					context={promptSource.context}
-					defaultName={promptSource.datasetName}
-					defaultTaskType={promptSource.taskType}
-					onsave={handleUploaded}
-					oncancel={onclose}
-				/>
-			{:else if intent === "templates"}
-				<SampleDatasetGallery
-					{orgId}
-					{projectId}
-					canCreate
-					scenarioIdFilter={scenarioId}
-					variant="accordion"
-					onimported={handleImported}
-				/>
-			{:else}
-				<DatasetUploader
-					{orgId}
-					{projectId}
-					{resumeSynthesisJobId}
-					initialMode={uploaderMode}
-					enabledModes={uploaderModes}
-					showPageHeader={false}
-					embedded
-					onsave={handleUploaded}
-					oncancel={onclose}
-				/>
+<GuideSlideOver open wide title={panelTitle} subtitle={resumeSynthesisJobId ? undefined : panelSubtitle} onclose={requestClose}>
+	{#if savedDatasetId}
+		<p class="text-sm" role="status">
+			{saveLookupError ? "Dataset saved. Could not open it." : "Opening saved dataset…"}
+			{#if saveLookupError}
+				<button type="button" class="link" onclick={() => handleUploaded(savedDatasetId)}>Retry</button>
 			{/if}
-		</div>
-	</div>
-</div>
+		</p>
+	{:else if promptSource}
+		<PromptCaseBuilder
+			{orgId}
+			{projectId}
+			prompt={promptSource.prompt}
+			context={promptSource.context}
+			defaultName={promptSource.datasetName}
+			defaultTaskType={promptSource.taskType}
+			onsave={handleUploaded}
+			oncancel={requestClose}
+			bind:unsaved
+		/>
+	{:else if intent === "templates"}
+		<SampleDatasetGallery
+			{orgId}
+			{projectId}
+			canCreate
+			scenarioIdFilter={scenarioId}
+			{existingLabel}
+			onimported={handleImported}
+		/>
+	{:else}
+		<DatasetIntakeShell
+			{orgId}
+			{projectId}
+			{resumeSynthesisJobId}
+			initialMode={uploaderMode}
+			enabledModes={uploaderModes}
+			embedded
+			onsave={handleUploaded}
+			oncancel={requestClose}
+			bind:unsaved
+		/>
+	{/if}
+</GuideSlideOver>
+
+<ConfirmDialog bind:open={askDiscard} title="Close without saving?" confirmLabel="Discard" tone="danger" onconfirm={onclose}>
+	What you added here hasn't been saved and will be lost.
+</ConfirmDialog>

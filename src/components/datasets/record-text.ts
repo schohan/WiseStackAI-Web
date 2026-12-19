@@ -19,7 +19,13 @@ function conversation(value: unknown): string | null {
 	return lines.every((line) => line !== null) ? lines.join("\n") : null;
 }
 
-/** The question or prompt itself. `{"prompt": "Hi"}` reads as "Hi"; chat messages read as a conversation. */
+/** The field that asks the question when an input also carries passages or other material. */
+const QUESTION_FIELDS = ["query", "question", "prompt"] as const;
+
+/**
+ * The question or prompt itself. `{"prompt": "Hi"}` reads as "Hi"; chat messages read as a conversation.
+ * In a list (not `pretty`), lists and objects that come with a question, such as passages, are left out.
+ */
 export function inputText(input: unknown, pretty = false): string {
 	if (input == null) return "";
 	if (typeof input !== "object") return String(input);
@@ -31,6 +37,9 @@ export function inputText(input: unknown, pretty = false): string {
 		if (values.length === 1 && (typeof values[0] !== "object" || conversation(values[0]) !== null)) {
 			return inputText(values[0], pretty);
 		}
+		const field = QUESTION_FIELDS.find((name) => typeof input[name] === "string");
+		const onlyMaterialBeside = Object.entries(input).every(([name, value]) => name === field || (typeof value === "object" && value !== null));
+		if (!pretty && field && onlyMaterialBeside) return String(input[field]);
 	}
 	return json(input, pretty);
 }
@@ -40,6 +49,8 @@ export function expectedText(expected: unknown, pretty = false): string {
 	if (!isObject(expected)) return typeof expected === "string" ? expected : expected == null ? "" : json(expected, pretty);
 	const value =
 		expected.type === "matches" ? expected.pattern : expected.type === "json_schema" ? expected.schema : "value" in expected ? expected.value : expected;
+	// An answer with its sources reads as the answer in a list.
+	if (!pretty && isObject(value) && typeof value.text === "string" && Array.isArray(value.citations)) return value.text;
 	if (expected.type === "contains" && Array.isArray(value)) return value.join(pretty ? "\n" : ", ");
 	return typeof value === "string" ? value : value == null ? "" : json(value, pretty);
 }

@@ -1,5 +1,5 @@
 <script module lang="ts">
-	/** A production-log file, sent as-is and mapped to cases on the server. */
+	/** A file of logged requests. The server reads the same text again when it is saved. */
 	export interface ProductionLogFile {
 		format: "json" | "csv" | "jsonl";
 		data: unknown[] | string;
@@ -10,16 +10,19 @@
 <script lang="ts">
 	import type { GoldenDatasetCaseKind, Sample } from "./types";
 	import { GOLDEN_DATASET_CASE_KINDS } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+	import { hasNoExpectedAnswer, readDatasetFile } from "../../../lib/features/golden-datasets/workflows/datasets/dataset-rows";
+	import { expectedText, inputText } from "../record-text";
 
 	interface Props {
 		samples: Sample[];
 		onsampleschange: (samples: Sample[]) => void;
-		onformatchange: (format: "json" | "csv" | "jsonl" | null) => void;
-		/** Offered on Document Q&A datasets. */
+		/** Lets the person read any file as logged requests, not just one that looks like it. */
 		allowProductionLogs?: boolean;
 		onproductionlogschange?: (file: ProductionLogFile | null) => void;
 		/** True while the cases are typed here rather than read from a file. */
 		onauthoredchange?: (authored: boolean) => void;
+		/** A file was read; its name can name the dataset. */
+		onfile?: (fileName: string) => void;
 		/** Whether a typed case needs an expected answer (not for checklist-graded task types). */
 		expectedRequired?: boolean;
 	}
@@ -27,14 +30,16 @@
 	let {
 		samples,
 		onsampleschange,
-		onformatchange,
 		allowProductionLogs = false,
 		onproductionlogschange,
 		onauthoredchange,
+		onfile,
 		expectedRequired = true,
 	}: Props = $props();
 
-	const kindLabels: Record<string, string> = {
+	const PREVIEW_RECORDS = 3;
+
+	const kindLabels: Record<GoldenDatasetCaseKind, string> = {
 		text_generation: "Text answer",
 		chat: "Chat conversation",
 		rag: "Answer from documents",
@@ -43,279 +48,190 @@
 		retrieval: "Retrieval",
 	};
 
-	let contents = $state<"cases" | "production_logs">("cases");
-	let logRows = $state(0);
-
-	let file = $state<File | null>(null);
-	let format = $state<"json" | "csv" | "jsonl" | null>(null);
-	let parseError = $state<string | null>(null);
+	let file = $state<{ name: string; format: ProductionLogFile["format"]; text: string } | null>(null);
+	let productionLogs = $state(false);
+	/** The file looked like logged requests, so both readings are offered. */
+	let looksLikeLogs = $state(false);
+	let fileError = $state<string | null>(null);
 	let dragOver = $state(false);
 
-	let previewSamples = $derived(samples.slice(0, 5));
+	const unanswered = $derived(file && !productionLogs ? samples.filter(hasNoExpectedAnswer).length : 0);
 
-	function detectFormat(f: File): "json" | "csv" | "jsonl" | null {
-		const ext = f.name.split(".").pop()?.toLowerCase();
-		if (ext === "json") return "json";
-		if (ext === "csv") return "csv";
-		if (ext === "jsonl") return "jsonl";
-		return null;
-	}
-
-	const kinds: readonly GoldenDatasetCaseKind[] = GOLDEN_DATASET_CASE_KINDS;
-
-	function createSample(
-		input: string,
-		expectedValue: string,
-		kind: GoldenDatasetCaseKind = "text_generation",
-		id = crypto.randomUUID(),
-	): Sample {
-		return {
-			id,
-			kind,
-			input,
-			expected: { type: "equals", value: expectedValue },
-			environment: {},
-			metadata: {},
-			tags: [],
-		};
-	}
-
-	function expectedText(sample: Sample): string {
-		const value = sample.expected.value;
-		return typeof value === "string" ? value : JSON.stringify(value);
-	}
-
-	function validateSamples(data: unknown[]): Sample[] {
-		const rows: Sample[] = [];
-		for (let i = 0; i < data.length; i++) {
-			const item = data[i] as Record<string, unknown>;
-			if (!item || typeof item !== "object") {
-				throw new Error(`Sample at index ${i} is not an object.`);
-			}
-			if (
-				typeof item.id !== "string" ||
-				!kinds.includes(item.kind as GoldenDatasetCaseKind) ||
-				!("input" in item) ||
-				!item.expected ||
-				typeof item.expected !== "object" ||
-				!item.environment ||
-				typeof item.environment !== "object" ||
-				!item.metadata ||
-				typeof item.metadata !== "object" ||
-				!Array.isArray(item.tags)
-			) {
-				throw new Error(
-					`Sample ${i + 1} must use the typed contract: id, kind, input, expected, environment, metadata, and tags.`,
-				);
-			}
-			rows.push(item as unknown as Sample);
-		}
-		return rows;
-	}
-
-	function parseCsv(text: string): Sample[] {
-		const lines = text.split("\n").filter((l) => l.trim());
-		if (lines.length < 2) throw new Error("CSV must have a header row and at least one data row.");
-		const header = lines[0].split(",").map((h) => h.trim().toLowerCase());
-		const inputIdx = header.indexOf("input");
-		const outputIdx = header.indexOf("expectedoutput");
-		if (inputIdx === -1 || outputIdx === -1) {
-			throw new Error('CSV header must contain "input" and "expectedOutput" columns.');
-		}
-		const kindIdx = header.indexOf("kind");
-		const idIdx = header.indexOf("id");
-		const result: Sample[] = [];
-		for (let i = 1; i < lines.length; i++) {
-			const cols = lines[i].split(",");
-			const input = cols[inputIdx]?.trim() ?? "";
-			const expected = cols[outputIdx]?.trim() ?? "";
-			const kind = (kindIdx >= 0 ? cols[kindIdx]?.trim() : "text_generation") as GoldenDatasetCaseKind;
-			if (!input || !expected || !kinds.includes(kind)) {
-				throw new Error(`Row ${i + 1}: input, expectedOutput, and a valid kind are required.`);
-			}
-			result.push(createSample(input, expected, kind, idIdx >= 0 ? cols[idIdx]?.trim() || undefined : undefined));
-		}
-		return result;
-	}
-
-	function parseJsonl(text: string): Sample[] {
-		const lines = text.split("\n").filter((l) => l.trim());
-		const result: Sample[] = [];
-		for (let i = 0; i < lines.length; i++) {
-			const item = JSON.parse(lines[i]);
-			result.push(...validateSamples([item]));
-		}
-		return result;
+	function formatOf(name: string): ProductionLogFile["format"] | null {
+		const extension = name.split(".").pop()?.toLowerCase();
+		return extension === "json" || extension === "csv" || extension === "jsonl" ? extension : null;
 	}
 
 	function clearFile() {
-		onauthoredchange?.(false);
 		file = null;
-		format = null;
-		parseError = null;
-		logRows = 0;
+		fileError = null;
+		productionLogs = false;
+		looksLikeLogs = false;
+		onauthoredchange?.(false);
 		onsampleschange([]);
-		onformatchange(null);
 		onproductionlogschange?.(null);
 	}
 
-	async function handleProductionLogs(text: string, fileFormat: "json" | "csv" | "jsonl") {
-		if (fileFormat === "json") {
-			const data = JSON.parse(text);
-			if (!Array.isArray(data)) throw new Error("JSON must be an array of logged requests.");
-			logRows = data.length;
-			onproductionlogschange?.({ format: "json", data, rows: data.length });
-			return;
-		}
-		const lines = text.split(/\r?\n/).filter((line) => line.trim());
-		logRows = fileFormat === "csv" ? Math.max(0, lines.length - 1) : lines.length;
-		if (logRows === 0) throw new Error("The file has no rows.");
-		onproductionlogschange?.({ format: fileFormat, data: text, rows: logRows });
-	}
-
-	async function handleFile(f: File) {
+	async function chooseFile(chosen: File) {
 		clearFile();
-		file = f;
-		format = detectFormat(f);
-
+		const format = formatOf(chosen.name);
 		if (!format) {
-			parseError = "Unsupported file type. Use .json, .csv, or .jsonl";
+			fileError = `${chosen.name} isn't a CSV, JSON or JSONL file. In Excel or Google Sheets, save or download the sheet as CSV.`;
 			return;
 		}
-
 		try {
-			const text = await f.text();
-			if (contents === "production_logs") {
-				await handleProductionLogs(text, format);
-				return;
-			}
-			let parsed: Sample[];
-			if (format === "json") {
-				const data = JSON.parse(text);
-				if (!Array.isArray(data)) throw new Error("JSON must be an array of samples.");
-				parsed = validateSamples(data);
-			} else if (format === "jsonl") {
-				parsed = parseJsonl(text);
-			} else {
-				parsed = parseCsv(text);
-			}
-			onsampleschange(parsed);
-			onformatchange(format);
-		} catch (err) {
-			parseError = err instanceof Error ? err.message : "Failed to parse file";
+			file = { name: chosen.name, format, text: await chosen.text() };
+		} catch {
+			fileError = `${chosen.name} couldn't be read. Choose it again.`;
+			return;
+		}
+		if (readFile()) {
+			looksLikeLogs = productionLogs;
+			onfile?.(chosen.name);
 		}
 	}
 
-	function truncate(value: unknown, maxLen: number): string {
-		const str = typeof value === "string" ? value : value == null ? "" : JSON.stringify(value);
-		return str.length <= maxLen ? str : str.slice(0, maxLen) + "...";
+	/** Reads the chosen file. Without `contents`, the parser decides what it holds. */
+	function readFile(contents?: "cases" | "production_logs"): boolean {
+		if (!file) return false;
+		fileError = null;
+		try {
+			const read = readDatasetFile(file.text, file.format, contents);
+			productionLogs = read.productionLogs;
+			onsampleschange(read.samples);
+			onproductionlogschange?.(
+				read.productionLogs
+					? { format: file.format, data: file.format === "json" ? (JSON.parse(file.text) as unknown[]) : file.text, rows: read.samples.length }
+					: null,
+			);
+			return true;
+		} catch (err) {
+			productionLogs = contents === "production_logs";
+			onsampleschange([]);
+			onproductionlogschange?.(null);
+			fileError = err instanceof Error ? err.message : "The file couldn't be read.";
+			return false;
+		}
+	}
+
+	function countOf(count: number, one: string, many: string): string {
+		return `${count.toLocaleString()} ${count === 1 ? one : many}`;
 	}
 
 	function addManualSample() {
-		const next = [...samples, createSample("", "")];
-		onsampleschange(next);
-		onformatchange("json");
+		fileError = null;
+		onsampleschange([
+			...samples,
+			{ id: crypto.randomUUID(), kind: "text_generation", input: "", expected: { type: "equals", value: "" }, environment: {}, metadata: {}, tags: [] },
+		]);
 		onauthoredchange?.(true);
 	}
 
 	function removeManualSample(index: number) {
 		const next = samples.filter((_, i) => i !== index);
 		onsampleschange(next);
-		if (next.length === 0) {
-			onformatchange(null);
-			onauthoredchange?.(false);
-		}
+		if (next.length === 0) onauthoredchange?.(false);
 	}
 </script>
 
-<div class="card p-5">
-	<h2 class="text-sm font-semibold text-ink mb-1">
-		{file ? "File" : "Choose a file"}
-	</h2>
-	{#if allowProductionLogs && !file}
-		<fieldset class="mb-3">
-			<legend class="text-sm text-ink mb-1">What's in the file?</legend>
-			<div class="flex flex-wrap gap-4 text-sm">
-				<label class="flex items-center gap-2">
-					<input type="radio" name="import-contents" value="cases" checked={contents === "cases"} onchange={() => (contents = "cases")} />
-					Test cases
-				</label>
-				<label class="flex items-center gap-2">
-					<input
-						type="radio"
-						name="import-contents"
-						value="production_logs"
-						checked={contents === "production_logs"}
-						onchange={() => (contents = "production_logs")}
-					/>
-					Production logs
-				</label>
+<section class="space-y-3" aria-label="Records">
+	{#if file}
+		<div class="flex items-center justify-between gap-3 rounded-lg bg-surface-muted px-3 py-2">
+			<div class="min-w-0">
+				<p class="truncate text-sm font-medium text-ink">{file.name}</p>
+				{#if !fileError}
+					<p class="text-sm text-ink-muted" role="status">
+						{productionLogs ? countOf(samples.length, "logged request", "logged requests") : countOf(samples.length, "record", "records")}
+					</p>
+				{/if}
 			</div>
-		</fieldset>
-	{/if}
-	{#if contents === "production_logs"}
-		<p class="text-xs text-ink-subtle mb-3">
-			One row per request: <code>query</code>, <code>retrieved_chunks</code> (a list, or <code>|</code>-separated in
-			CSV) and optional <code>answer</code>. Every model is asked again with the same chunks. Imported cases start
-			unreviewed.
-		</p>
-	{:else}
-		<p class="text-xs text-ink-subtle mb-3">
-			JSON and JSONL must contain typed samples. CSV maps <code>input</code>, <code>expectedOutput</code>, and optional <code>id</code>/<code>kind</code> to typed samples.
-		</p>
-	{/if}
-
-	{#if !file}
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<button type="button" class="btn btn--ghost btn--sm" onclick={clearFile}>Choose another</button>
+		</div>
+		{#if looksLikeLogs || allowProductionLogs}
+			<fieldset>
+				<legend class="text-sm font-medium text-ink">What's in the file?</legend>
+				<div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink">
+					<label class="flex items-center gap-2">
+						<input type="radio" name="import-contents" checked={!productionLogs} onchange={() => readFile("cases")} />
+						Questions with expected answers
+					</label>
+					<label class="flex items-center gap-2">
+						<input type="radio" name="import-contents" checked={productionLogs} onchange={() => readFile("production_logs")} />
+						Logged requests from production
+					</label>
+				</div>
+				{#if productionLogs}
+					<p class="mt-1 text-sm text-ink-muted">Each model is asked the same questions with the same passages. The records start unreviewed.</p>
+				{/if}
+			</fieldset>
+		{/if}
+	{:else if samples.length === 0}
 		<div
-			class="border-2 border-dashed rounded-lg p-8 text-center transition-colors {dragOver
-				? 'border-sky-400 bg-sky-50 dark:bg-sky-900/20'
-				: 'border-line'}"
-			ondrop={(e) => {
-				e.preventDefault();
+			class="rounded-lg border-2 border-dashed p-6 text-center {dragOver ? 'border-line-accent bg-surface-accent' : 'border-line'}"
+			role="region"
+			aria-label="Drop a file here"
+			ondrop={(event) => {
+				event.preventDefault();
 				dragOver = false;
-				const f = e.dataTransfer?.files[0];
-				if (f) void handleFile(f);
+				const dropped = event.dataTransfer?.files[0];
+				if (dropped) void chooseFile(dropped);
 			}}
-			ondragover={(e) => {
-				e.preventDefault();
+			ondragover={(event) => {
+				event.preventDefault();
 				dragOver = true;
 			}}
 			ondragleave={() => (dragOver = false)}
-			role="region"
-			aria-label="File upload drop zone"
 		>
-			<label class="btn btn--secondary text-sm cursor-pointer">
-				Choose file
+			<label class="btn btn--primary cursor-pointer text-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2">
+				Choose a file
 				<input
 					type="file"
 					accept=".json,.csv,.jsonl"
-					class="hidden"
-					onchange={(e) => {
-						const f = (e.currentTarget as HTMLInputElement).files?.[0];
-						if (f) void handleFile(f);
+					class="sr-only"
+					onchange={(event) => {
+						const input = event.currentTarget;
+						const chosen = input.files?.[0];
+						if (chosen) void chooseFile(chosen);
 					}}
 				/>
 			</label>
-			<p class="text-xs text-ink-subtle mt-2">Accepts .json, .csv, and .jsonl</p>
+			<p class="mt-2 text-sm text-ink-subtle">CSV, JSON or JSONL. You can drop it here.</p>
 		</div>
-		{#if contents === "cases" && samples.length === 0}
-		<div class="mt-3 flex items-center gap-3">
-			<span class="text-xs text-ink-subtle">Or write the records here:</span>
-			<button type="button" class="btn btn--secondary text-xs" onclick={addManualSample}>
-				Add a case
-			</button>
-		</div>
-		{/if}
-	{:else}
-		<div class="flex items-center justify-between bg-surface-muted rounded-lg p-3">
-			<div>
-				<p class="text-sm font-medium text-ink">{file.name}</p>
-				<p class="text-xs text-ink-subtle">
-					{format?.toUpperCase()} · {contents === "production_logs" ? `${logRows} logged requests` : `${samples.length} samples`}
-				</p>
-			</div>
-			<button class="text-ink-subtle hover:text-ink p-1" onclick={clearFile} aria-label="Remove file">×</button>
+		<p class="text-sm text-ink-muted">
+			No file? <button type="button" class="link" onclick={addManualSample}>Write the records here</button>
+		</p>
+	{/if}
+
+	{#if fileError}
+		<div class="notice notice--danger"><p role="alert">{fileError}</p></div>
+	{/if}
+
+	{#if unanswered > 0 && expectedRequired}
+		<p class="notice notice--warning">
+			{unanswered === samples.length
+				? "None of the records has an expected answer."
+				: `${countOf(unanswered, "record has", "records have")} no expected answer.`}
+			Scores that compare with one will skip {unanswered === 1 ? "it" : "them"}.
+		</p>
+	{/if}
+
+	{#if file && samples.length > 0}
+		<div>
+			<h3 class="eyebrow">First {Math.min(PREVIEW_RECORDS, samples.length) === 1 ? "record" : `${Math.min(PREVIEW_RECORDS, samples.length)} records`}</h3>
+			<ol class="mt-1 divide-y divide-line rounded-lg border border-line text-sm">
+				{#each samples.slice(0, PREVIEW_RECORDS) as sample (sample.id)}
+					<li class="px-3 py-2 wrap-anywhere">
+						<p class="line-clamp-2 font-medium text-ink">{inputText(sample.input)}</p>
+						<p class="line-clamp-2 text-ink-muted">
+							{#if productionLogs}
+								{countOf(Array.isArray(sample.context) ? sample.context.length : 1, "passage", "passages")}
+							{:else}
+								{hasNoExpectedAnswer(sample) ? "No expected answer" : `Expects: ${expectedText(sample.expected)}`}
+							{/if}
+						</p>
+					</li>
+				{/each}
+			</ol>
 		</div>
 	{/if}
 
@@ -330,7 +246,7 @@
 					</div>
 					<div class="grid gap-3 sm:grid-cols-2">
 						<div>
-							<label class="form-label text-xs" for={`manual-${sample.id}-input`}>Input <span class="text-danger">*</span></label>
+							<label class="form-label" for={`manual-${sample.id}-input`}>Input <span class="text-danger">*</span></label>
 							<textarea
 								id={`manual-${sample.id}-input`}
 								class="form-input w-full text-sm"
@@ -338,13 +254,13 @@
 								value={typeof sample.input === "string" ? sample.input : JSON.stringify(sample.input)}
 								oninput={(e) => {
 									const next = [...samples];
-									next[index] = { ...sample, input: (e.currentTarget as HTMLTextAreaElement).value };
+									next[index] = { ...sample, input: e.currentTarget.value };
 									onsampleschange(next);
 								}}
 							></textarea>
 						</div>
 						<div>
-							<label class="form-label text-xs" for={`manual-${sample.id}-expected`}>
+							<label class="form-label" for={`manual-${sample.id}-expected`}>
 								Expected answer {#if expectedRequired}<span class="text-danger">*</span>{:else}<span class="font-normal text-ink-subtle">(optional)</span>{/if}
 							</label>
 							<textarea
@@ -354,7 +270,7 @@
 								value={expectedText(sample)}
 								oninput={(e) => {
 									const next = [...samples];
-									next[index] = { ...sample, expected: { ...sample.expected, value: (e.currentTarget as HTMLTextAreaElement).value } };
+									next[index] = { ...sample, expected: { type: "equals", value: e.currentTarget.value } };
 									onsampleschange(next);
 								}}
 							></textarea>
@@ -364,7 +280,7 @@
 						<summary class="cursor-pointer text-xs text-ink-subtle">More</summary>
 						<div class="mt-2 grid gap-3 sm:grid-cols-2">
 							<div>
-								<label class="form-label text-xs" for={`manual-${sample.id}-kind`}>Answer type</label>
+								<label class="form-label" for={`manual-${sample.id}-kind`}>Answer type</label>
 								<select
 									id={`manual-${sample.id}-kind`}
 									class="form-input w-full text-sm"
@@ -375,11 +291,11 @@
 										onsampleschange(next);
 									}}
 								>
-									{#each kinds as kind}<option value={kind}>{kindLabels[kind] ?? kind}</option>{/each}
+									{#each GOLDEN_DATASET_CASE_KINDS as kind (kind)}<option value={kind}>{kindLabels[kind]}</option>{/each}
 								</select>
 							</div>
 							<div>
-								<label class="form-label text-xs" for={`manual-${sample.id}-tags`}>Tags</label>
+								<label class="form-label" for={`manual-${sample.id}-tags`}>Tags</label>
 								<input
 									id={`manual-${sample.id}-tags`}
 									class="form-input w-full text-sm"
@@ -387,7 +303,7 @@
 									value={sample.tags.join(", ")}
 									oninput={(e) => {
 										const next = [...samples];
-										next[index] = { ...sample, tags: (e.currentTarget as HTMLInputElement).value.split(",").map((tag) => tag.trim()).filter(Boolean) };
+										next[index] = { ...sample, tags: e.currentTarget.value.split(",").map((tag) => tag.trim()).filter(Boolean) };
 										onsampleschange(next);
 									}}
 								/>
@@ -399,33 +315,4 @@
 		</ol>
 		<button type="button" class="btn btn--ghost mt-2 text-xs" onclick={addManualSample}>Add another case</button>
 	{/if}
-
-	{#if parseError}
-		<div class="notice notice--danger mt-3 p-3">
-			<p role="alert">{parseError}</p>
-		</div>
-	{/if}
-
-	{#if file && previewSamples.length > 0}
-		<div class="mt-4 overflow-x-auto">
-			<table class="w-full text-sm">
-				<thead>
-					<tr class="border-b border-line">
-						<th class="text-left py-2 px-2 text-xs uppercase text-ink-subtle">Kind</th>
-						<th class="text-left py-2 px-2 text-xs uppercase text-ink-subtle">Input</th>
-						<th class="text-left py-2 px-2 text-xs uppercase text-ink-subtle">Expected</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each previewSamples as sample}
-						<tr class="border-b border-line">
-							<td class="py-2 px-2 text-xs text-ink-subtle">{sample.kind}</td>
-							<td class="py-2 px-2 max-w-xs truncate">{truncate(sample.input, 60)}</td>
-							<td class="py-2 px-2 max-w-xs truncate">{truncate(expectedText(sample), 60)}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	{/if}
-</div>
+</section>

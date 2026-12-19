@@ -1,3 +1,11 @@
+<script module lang="ts">
+	/** Open panels, the front one last: only that one answers Escape and Tab. */
+	const openPanels: symbol[] = [];
+
+	const FOCUSABLE =
+		'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]';
+</script>
+
 <script lang="ts">
 	import type { Snippet } from "svelte";
 
@@ -25,17 +33,41 @@
 		content?.scrollTo(0, 0);
 	});
 
+	const id = Symbol();
+	let panel = $state<HTMLElement | null>(null);
+
 	function onWindowKey(e: KeyboardEvent) {
-		if (open && e.key === "Escape") onclose();
+		if (!open || openPanels.at(-1) !== id) return;
+		// A dialog on top of the panel handles its own keys.
+		if (e.target instanceof Element && e.target.closest("dialog[open]")) return;
+		if (e.key === "Escape") onclose();
+		if (e.key === "Tab") keepFocusInside(e);
+	}
+
+	function keepFocusInside(e: KeyboardEvent) {
+		const items = [...(panel?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((item) => item.checkVisibility());
+		const first = items[0];
+		const last = items.at(-1);
+		if (!first || !last) return;
+		const active = document.activeElement;
+		const outside = !panel?.contains(active);
+		if (outside || active === (e.shiftKey ? first : last)) {
+			e.preventDefault();
+			(e.shiftKey ? last : first).focus();
+		}
 	}
 
 	$effect(() => {
 		if (!open || typeof document === "undefined") return;
 		const previous = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
+		const opener = document.activeElement;
+		openPanels.push(id);
 		closeButton?.focus();
 		return () => {
 			document.body.style.overflow = previous;
+			openPanels.splice(openPanels.indexOf(id), 1);
+			if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
 		};
 	});
 </script>
@@ -50,10 +82,11 @@
 			tabindex="-1"
 			aria-label="Close"
 			onclick={onclose}
-			onkeydown={onWindowKey}
+			onkeydown={() => {}}
 		></div>
 
 		<aside
+			bind:this={panel}
 			class="relative flex h-full w-full {wide
 				? 'max-w-2xl'
 				: 'max-w-md'} flex-col bg-surface shadow-elevated animate-guide-slide-in"

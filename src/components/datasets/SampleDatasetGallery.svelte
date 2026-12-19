@@ -1,10 +1,9 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import DatasetRecordSlideOver from "./DatasetRecordSlideOver.svelte";
-	import type { ExpectedAssertion, JsonValue } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
-	import {
-		expectedPreviewText,
-		jsonPreviewText,
-	} from "../../lib/features/golden-datasets/workflows/datasets/sample-catalog/preview-text";
+	import type { DatasetDisplay } from "./dataset-display";
+	import { expectedText, inputText } from "./record-text";
+	import { matchesSearch } from "../../lib/find/project-tab-views";
 
 	interface CatalogEntry {
 		id: string;
@@ -12,569 +11,181 @@
 		title: string;
 		description: string;
 		sampleCount: number;
-		format: string;
-		evaluationCriteria: string[];
 		category: string;
 	}
 
-	interface GoldenSampleRow {
-		input: JsonValue | string;
-		expected?: ExpectedAssertion;
-		expectedOutput?: string;
-		evaluationCriteria?: string[];
-	}
-
-	interface OrgDataset {
-		_id: string;
-		name: string;
-		projectId: string;
-		sampleId?: string;
-		isSample?: boolean;
-		currentVersion: number;
-		versions: Array<{ version: number; sampleCount: number }>;
-	}
+	type PreviewRow = Record<string, unknown>;
+	type Preview = { status: "loading" } | { status: "failed"; reason: string } | { status: "ready"; rows: PreviewRow[] };
+	type ProjectDataset = DatasetDisplay & { sampleId?: string };
 
 	interface Props {
 		orgId: string;
-		/** Templates are imported into this project. */
+		/** Templates are added to this project. */
 		projectId: string;
 		canCreate: boolean;
+		/** Shows this scenario's templates first, when it has any. */
 		scenarioIdFilter?: string;
-		/** After successful import; parent should refetch datasets. */
-		onimported?: (dataset: OrgDataset) => void | Promise<void>;
-		/** `gallery` = list + preview panel; `accordion` = collapsible rows for wizards. */
-		variant?: "gallery" | "accordion";
-		/** Auto-open first sample preview on load (gallery default). */
-		autoSelectFirst?: boolean;
+		/** The button on a template the project already has. */
+		existingLabel?: string;
+		/** Called with the new dataset, or the one the project already has. */
+		onimported: (dataset: DatasetDisplay) => void | Promise<void>;
 	}
 
-	let {
-		orgId,
-		projectId,
-		canCreate,
-		scenarioIdFilter,
-		onimported,
-		variant = "gallery",
-		autoSelectFirst = variant === "gallery",
-	}: Props = $props();
+	let { orgId, projectId, canCreate, scenarioIdFilter, existingLabel = "Open", onimported }: Props = $props();
 
 	let catalog = $state<CatalogEntry[]>([]);
-	let orgDatasets = $state<OrgDataset[]>([]);
+	let projectDatasets = $state<ProjectDataset[]>([]);
 	let loading = $state(true);
-	let listError = $state<string | null>(null);
+	let loadError = $state<string | null>(null);
+	let query = $state("");
 
-	let selectedSampleId = $state<string | null>(null);
-	let previewLoading = $state(false);
-	let previewError = $state<string | null>(null);
-	let previewEntry = $state<CatalogEntry | null>(null);
-	let previewRows = $state<GoldenSampleRow[]>([]);
+	let expandedId = $state<string | null>(null);
+	let previews = $state<Record<string, Preview>>({});
+	let adding = $state<string | null>(null);
+	let addError = $state<{ id: string; reason: string } | null>(null);
+	let record = $state<{ row: PreviewRow; title: string; subtitle: string } | null>(null);
 
-	let importLoading = $state(false);
-	let importError = $state<string | null>(null);
+	const added = $derived(new Map(projectDatasets.flatMap((dataset) => (dataset.sampleId ? [[dataset.sampleId, dataset] as const] : []))));
+	const visible = $derived(catalog.filter((entry) => matchesSearch(query, [entry.title, entry.description, entry.category])));
 
-	let expandedSampleId = $state<string | null>(null);
-	let recordOpen = $state(false);
-	let recordTitle = $state("Row");
-	let record = $state<Record<string, unknown> | null>(null);
-
-	function openRow(row: GoldenSampleRow, index: number) {
-		record = row as unknown as Record<string, unknown>;
-		recordTitle = `Row ${index + 1}`;
-		recordOpen = true;
+	async function readJson<T>(url: string, init?: RequestInit): Promise<T> {
+		const res = await fetch(url, init);
+		const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+		if (!res.ok) throw new Error(data.error ?? "Something went wrong. Try again.");
+		return data;
 	}
 
-	function closeRecord() {
-		recordOpen = false;
+	function reasonOf(error: unknown): string {
+		return error instanceof Error ? error.message : "Something went wrong. Try again.";
 	}
 
-	function onRowKey(event: KeyboardEvent, row: GoldenSampleRow, index: number) {
-		if (event.key !== "Enter" && event.key !== " ") return;
-		event.preventDefault();
-		openRow(row, index);
-	}
-
-	let categoryFilter = $state<string>("all");
-
-	let importedSampleIds = $derived(
-		new Set(
-			orgDatasets
-				.filter((d) => d.isSample && d.sampleId)
-				.map((d) => d.sampleId as string),
-		),
-	);
-
-	let categories = $derived.by(() => {
-		const uniq = [...new Set(catalog.map((c) => c.category))].sort();
-		return ["all", ...uniq];
-	});
-
-	let visibleCatalog = $derived.by(() => {
-		if (categoryFilter === "all") return catalog;
-		return catalog.filter((c) => c.category === categoryFilter);
-	});
-
-	function truncate(str: string, max: number): string {
-		if (str.length <= max) return str;
-		return str.slice(0, max) + "…";
-	}
-
-	function rowInput(row: GoldenSampleRow): string {
-		return jsonPreviewText(row.input);
-	}
-
-	function rowExpected(row: GoldenSampleRow): string {
-		if (typeof row.expectedOutput === "string" && row.expectedOutput.length > 0) {
-			return row.expectedOutput;
-		}
-		return expectedPreviewText(row.expected);
-	}
-
-	let catalogLoadedForOrgId = $state<string | null>(null);
-
-	async function loadAll(force = false) {
-		if (!orgId) return;
-		if (!force && catalogLoadedForOrgId === orgId) return;
-
-		const id = orgId;
-		const filter = categoryFilter;
+	async function load() {
 		loading = true;
-		listError = null;
+		loadError = null;
 		try {
-			const [cRes, dRes] = await Promise.all([
-				fetch("/api/sample-datasets"),
-				fetch(`/api/orgs/${orgId}/datasets?projectId=${encodeURIComponent(projectId)}`),
+			const [templates, project] = await Promise.all([
+				readJson<{ catalog: CatalogEntry[] }>("/api/sample-datasets"),
+				readJson<{ datasets: ProjectDataset[] }>(`/api/orgs/${orgId}/datasets?projectId=${encodeURIComponent(projectId)}`),
 			]);
-			if (!cRes.ok) {
-				const data = (await cRes.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? "Failed to load dataset templates");
-			}
-			const cData = (await cRes.json()) as { catalog: CatalogEntry[] };
-			const matching = cData.catalog.filter((entry) => entry.scenarioId === scenarioIdFilter);
-			catalog = matching.length ? matching : cData.catalog;
-
-			if (dRes.ok) {
-				const dData = (await dRes.json()) as { datasets: OrgDataset[] };
-				orgDatasets = dData.datasets;
-			} else {
-				orgDatasets = [];
-			}
-
-			const visible =
-				filter === "all"
-					? catalog
-					: catalog.filter((c) => c.category === filter);
-			if (autoSelectFirst) {
-				const pick = visible[0] ?? catalog[0];
-				if (pick) await selectSample(pick.id);
-			}
-			catalogLoadedForOrgId = id;
-		} catch (e) {
-			listError = e instanceof Error ? e.message : "Failed to load";
+			const matching = templates.catalog.filter((entry) => entry.scenarioId === scenarioIdFilter);
+			catalog = matching.length > 0 ? matching : templates.catalog;
+			projectDatasets = project.datasets;
+		} catch (error) {
+			loadError = reasonOf(error);
 		} finally {
 			loading = false;
 		}
 	}
 
-	function findImportedDataset(sampleId: string): OrgDataset | undefined {
-		return orgDatasets.find((d) => d.isSample && d.sampleId === sampleId);
-	}
-
-	async function selectSample(id: string) {
-		selectedSampleId = id;
-		importError = null;
-
-		if (variant === "accordion") {
-			expandedSampleId = expandedSampleId === id ? null : id;
-			if (expandedSampleId !== id) {
-				previewError = null;
-				previewEntry = null;
-				previewRows = [];
-				return;
-			}
-		}
-
-		previewLoading = true;
-		previewError = null;
-		const requestId = id;
+	async function loadPreview(id: string) {
+		previews[id] = { status: "loading" };
 		try {
-			const res = await fetch(`/api/sample-datasets/${encodeURIComponent(id)}`);
-			if (!res.ok) {
-				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? "Failed to load preview");
-			}
-			const data = (await res.json()) as {
-				entry: CatalogEntry;
-				preview: GoldenSampleRow[];
-			};
-			if (selectedSampleId !== requestId) return;
-			previewEntry = data.entry;
-			previewRows = data.preview;
-		} catch (e) {
-			if (selectedSampleId !== requestId) return;
-			previewError = e instanceof Error ? e.message : "Preview failed";
-			previewEntry = null;
-			previewRows = [];
-		} finally {
-			if (selectedSampleId === requestId) previewLoading = false;
+			const { preview } = await readJson<{ preview: PreviewRow[] }>(`/api/sample-datasets/${encodeURIComponent(id)}`);
+			previews[id] = { status: "ready", rows: preview };
+		} catch (error) {
+			previews[id] = { status: "failed", reason: reasonOf(error) };
 		}
 	}
 
-	async function useExistingImport() {
-		if (!selectedSampleId) return;
-		const existing = findImportedDataset(selectedSampleId);
-		if (existing) await onimported?.(existing);
+	function toggle(id: string) {
+		expandedId = expandedId === id ? null : id;
+		if (expandedId && previews[id]?.status !== "ready") void loadPreview(id);
 	}
 
-	function useTemplateLabel(sampleId: string): string {
-		if (importLoading && selectedSampleId === sampleId) return "Adding…";
-		return "Add dataset";
-	}
-
-	async function attachSample(entryId: string, event?: MouseEvent) {
-		event?.stopPropagation();
-		selectedSampleId = entryId;
-		importError = null;
-		if (importedSampleIds.has(entryId)) {
-			await useExistingImport();
-			return;
-		}
-		await importSelected();
-	}
-
-	async function importSelected() {
-		if (!canCreate || !selectedSampleId) return;
-		importLoading = true;
-		importError = null;
+	async function add(entry: CatalogEntry) {
+		if (adding) return;
+		adding = entry.id;
+		addError = null;
 		try {
-			const res = await fetch(`/api/orgs/${orgId}/datasets/from-sample`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ sampleId: selectedSampleId, projectId }),
-			});
-			const data = (await res.json().catch(() => ({}))) as Record<string, string> & OrgDataset;
-			if (!res.ok) {
-				throw new Error(data.error ?? `Import failed (${res.status})`);
-			}
-			const dataset = data as unknown as OrgDataset;
-			if (dataset._id) {
-				await loadAll(true);
-				await onimported?.(dataset);
-			}
-		} catch (e) {
-			importError = e instanceof Error ? e.message : "Import failed";
+			const dataset =
+				added.get(entry.id) ??
+				(await readJson<DatasetDisplay>(`/api/orgs/${orgId}/datasets/from-sample`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ sampleId: entry.id, projectId }),
+				}));
+			await onimported(dataset);
+		} catch (error) {
+			addError = { id: entry.id, reason: reasonOf(error) };
 		} finally {
-			importLoading = false;
+			adding = null;
 		}
 	}
 
-	$effect(() => {
-		const id = orgId;
-		if (!id || catalogLoadedForOrgId === id) return;
-		void loadAll();
-	});
+	onMount(() => void load());
 </script>
 
-<div class="space-y-6">
-	{#if variant === "gallery"}
-		<div class="space-y-4">
-			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-			<div>
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Dataset templates</h2>
-				<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-					Curated starters by use case — import to explore the product without uploading your own files.
-				</p>
-			</div>
-		</div>
-
-		<div class="flex flex-wrap gap-2">
-			{#each categories as cat (cat)}
-				<button
-					type="button"
-					class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors {categoryFilter === cat
-						? 'bg-primary text-white'
-						: 'bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-700'}"
-					onclick={() => {
-						categoryFilter = cat;
-						if (autoSelectFirst) {
-							const first = visibleCatalog[0];
-							if (first) void selectSample(first.id);
-						} else {
-							expandedSampleId = null;
-							selectedSampleId = null;
-							previewEntry = null;
-							previewRows = [];
-						}
-					}}
-				>
-					{cat === "all" ? "All categories" : cat}
-				</button>
-			{/each}
-		</div>
-		</div>
-	{:else}
-		<div class="card overflow-hidden">
-			<div
-				class="px-4 py-3 border-b border-slate-200 dark:border-gray-700 bg-slate-50/80 dark:bg-gray-800/40 flex flex-col sm:flex-row sm:items-end gap-3"
-			>
-				<div class="flex-1">
-					<p class="text-sm text-slate-600 dark:text-slate-400">
-						Expand a template to preview rows, then use it for your benchmark.
-					</p>
-				</div>
-				<div class="sm:w-48">
-					<label for="sample-category" class="form-label text-xs">Category</label>
-					<select
-						id="sample-category"
-						class="form-input text-sm"
-						bind:value={categoryFilter}
-						onchange={() => {
-							expandedSampleId = null;
-							selectedSampleId = null;
-							previewEntry = null;
-							previewRows = [];
-						}}
-					>
-						{#each categories as cat (cat)}
-							<option value={cat}>{cat === "all" ? "All categories" : cat}</option>
-						{/each}
-					</select>
-				</div>
-			</div>
-
-			{#if loading}
-				<div class="p-4 space-y-2">
-					{#each Array(4) as _, i (i)}
-						<div class="h-12 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
-					{/each}
-				</div>
-			{:else if visibleCatalog.length === 0}
-				<p class="text-sm text-slate-500 dark:text-slate-400 p-4">No templates match this filter.</p>
-			{:else}
-				<div class="divide-y divide-slate-200 dark:divide-gray-700 max-h-[min(52vh,32rem)] overflow-y-auto">
-					{#each visibleCatalog as entry (entry.id)}
-						{@const expanded = expandedSampleId === entry.id}
-						<div>
-							<div
-								class="flex items-center gap-3 px-4 py-3 transition-colors
-									{expanded ? 'bg-primary/5' : 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
-							>
-								<button
-									type="button"
-									class="flex flex-1 items-center gap-3 min-w-0 text-left"
-									aria-expanded={expanded}
-									onclick={() => selectSample(entry.id)}
-								>
-									<svg
-										class="w-4 h-4 shrink-0 text-slate-400 transition-transform {expanded ? 'rotate-90' : ''}"
-										viewBox="0 0 20 20"
-										fill="currentColor"
-										aria-hidden="true"
-									>
-										<path
-											fill-rule="evenodd"
-											d="M7.21 14.77a.75.75 0 01.02-1.06L10.94 10 7.23 6.29a.75.75 0 111.06-1.06l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-.02z"
-											clip-rule="evenodd"
-										/>
-									</svg>
-									<div class="flex-1 min-w-0">
-										<div class="flex items-center gap-2 flex-wrap">
-											<p class="text-sm font-medium text-slate-900 dark:text-white">{entry.title}</p>
-											<span class="text-xs text-slate-500 dark:text-slate-400">{entry.category}</span>
-											{#if importedSampleIds.has(entry.id)}
-												<span class="badge badge--success text-[10px]">In library</span>
-											{/if}
-										</div>
-										<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-											{entry.description}
-										</p>
-									</div>
-									<span class="text-xs text-slate-400 shrink-0 hidden sm:inline">{entry.sampleCount} records</span>
+{#if loading}
+	<div class="space-y-2" role="status" aria-label="Loading templates">
+		{#each Array(6) as _, i (i)}<div class="h-14 animate-pulse rounded-lg bg-surface-muted"></div>{/each}
+	</div>
+{:else if loadError}
+	<div class="notice notice--danger flex flex-wrap items-center justify-between gap-3">
+		<p role="alert">{loadError}</p>
+		<button type="button" class="btn btn--secondary btn--sm" onclick={load}>Retry</button>
+	</div>
+{:else}
+	<div class="space-y-3">
+		<input type="search" class="form-input text-sm" placeholder="Search {catalog.length} templates" aria-label="Search templates" bind:value={query} />
+		<ul class="divide-y divide-line rounded-card border border-line">
+			{#each visible as entry (entry.id)}
+				{@const expanded = expandedId === entry.id}
+				{@const exists = added.has(entry.id)}
+				{@const preview = previews[entry.id]}
+				<li>
+					<div class="flex items-start gap-3 px-4 py-3">
+						<button type="button" class="group min-w-0 flex-1 text-left" aria-expanded={expanded} aria-controls="template-{entry.id}" onclick={() => toggle(entry.id)}>
+							<span class="block text-sm font-medium text-ink group-hover:underline">{entry.title}</span>
+							<span class="mt-0.5 block text-sm text-ink-muted">{entry.description}</span>
+							<span class="mt-0.5 block text-xs text-ink-subtle">
+								{entry.category} · {entry.sampleCount} records · {expanded ? "Hide records" : "See records"}
+							</span>
+						</button>
+						<div class="flex shrink-0 flex-col items-end gap-1">
+							{#if exists || canCreate}
+								<button type="button" class="btn btn--secondary btn--sm" aria-busy={adding === entry.id} disabled={adding !== null}
+									aria-label="{exists ? existingLabel : 'Add'} {entry.title}" onclick={() => add(entry)}>
+									{adding === entry.id ? "Adding…" : exists ? existingLabel : "Add"}
 								</button>
-							</div>
-
-							{#if expanded}
-								<div class="px-4 pb-4 border-t border-slate-100 dark:border-gray-800 bg-white dark:bg-gray-900/20">
-									{#if previewLoading}
-										<p class="text-sm text-slate-500 py-3">Loading preview…</p>
-									{:else if previewError}
-										<p class="text-sm text-amber-800 dark:text-amber-100 py-3">{previewError}</p>
-									{:else if previewEntry}
-										<p class="text-xs text-slate-500 dark:text-slate-400 py-3">{previewEntry.description}</p>
-										<p class="eyebrow mb-2">
-											Preview (first {previewRows.length} rows)
-										</p>
-										<div class="overflow-x-auto border border-slate-200 dark:border-gray-700 rounded-lg mb-4">
-											<table class="w-full text-xs">
-												<thead>
-													<tr class="bg-slate-50 dark:bg-gray-800/80">
-														<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">#</th>
-														<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Input</th>
-														<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Expected</th>
-													</tr>
-												</thead>
-												<tbody>
-													{#each previewRows as row, i (i)}
-														<tr
-															class="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-gray-800 dark:hover:bg-gray-800/60"
-															tabindex="0"
-															role="button"
-															aria-label="View full row {i + 1}"
-															onclick={() => openRow(row, i)}
-															onkeydown={(event) => onRowKey(event, row, i)}
-														>
-															<td class="p-2 text-slate-400 align-top">{i + 1}</td>
-															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowInput(row), 120)}</td>
-															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowExpected(row), 120)}</td>
-														</tr>
-													{/each}
-												</tbody>
-											</table>
-										</div>
-										{#if canCreate}
-											<div class="flex justify-end">
-												<button
-													type="button"
-													class="btn btn--secondary text-xs"
-													disabled={importLoading}
-													onclick={(e) => attachSample(entry.id, e)}
-												>
-													{useTemplateLabel(entry.id)}
-												</button>
-											</div>
-										{/if}
-									{/if}
-								</div>
+							{/if}
+							{#if exists}<span class="text-xs text-ink-subtle">Already added</span>{/if}
+						</div>
+					</div>
+					{#if addError?.id === entry.id}
+						<p class="notice notice--danger mx-4 mb-3" role="alert">{addError.reason}</p>
+					{/if}
+					{#if expanded}
+						<div id="template-{entry.id}" class="px-4 pb-4">
+							{#if !preview || preview.status === "loading"}
+								<p class="text-sm text-ink-subtle" role="status">Loading records…</p>
+							{:else if preview.status === "failed"}
+								<p class="text-sm text-danger" role="alert">{preview.reason} <button type="button" class="link" onclick={() => loadPreview(entry.id)}>Retry</button></p>
+							{:else}
+								<ol class="divide-y divide-line rounded-lg border border-line bg-surface-muted text-sm">
+									{#each preview.rows as row, index (index)}
+										<li>
+											<button type="button" class="block w-full px-3 py-2 text-left wrap-anywhere hover:bg-surface-accent"
+												onclick={() => (record = { row, title: `Record ${index + 1}`, subtitle: entry.title })}>
+												<span class="line-clamp-2 text-ink">{inputText(row.input)}</span>
+												<span class="line-clamp-2 text-ink-muted">Expects: {expectedText(row.expected ?? row.expectedOutput)}</span>
+											</button>
+										</li>
+									{/each}
+								</ol>
+								{#if preview.rows.length < entry.sampleCount}
+									<p class="mt-1 text-xs text-ink-subtle">The first {preview.rows.length} of {entry.sampleCount}</p>
+								{/if}
 							{/if}
 						</div>
-					{/each}
-				</div>
-			{/if}
-		</div>
-	{/if}
-
-	{#if variant === "gallery"}
-		<div class="space-y-4 pt-2">
-		{#if listError}
-			<div class="notice notice--danger p-3 text-sm">
-				{listError}
-				<button type="button" class="underline ml-2" onclick={() => loadAll(true)}>Retry</button>
-			</div>
-		{/if}
-
-		{#if importError}
-			<div class="notice notice--warning p-3 text-sm">
-				{importError}
-			</div>
-		{/if}
-
-		{#if loading}
-			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-				{#each Array(6) as _, i (i)}
-					<div class="card p-4 animate-pulse h-24 bg-slate-100 dark:bg-gray-800 rounded-lg"></div>
-				{/each}
-			</div>
-		{:else if visibleCatalog.length === 0}
-			<p class="text-sm text-slate-500 dark:text-slate-400">No templates match this filter.</p>
-		{:else}
-			<div class="grid gap-5 lg:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]">
-				<div class="space-y-2 max-h-[min(36rem,58vh)] overflow-y-auto p-2">
-					{#each visibleCatalog as entry (entry.id)}
-						<button
-							type="button"
-							class="w-full text-left card p-3 transition-all {selectedSampleId === entry.id
-								? 'ring-2 ring-primary bg-primary/5'
-								: 'hover:shadow-sm'}"
-							onclick={() => selectSample(entry.id)}
-						>
-							<div class="flex items-start justify-between gap-2">
-								<div>
-									<p class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">{entry.title}</p>
-									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{entry.category}</p>
-								</div>
-								{#if importedSampleIds.has(entry.id)}
-									<span class="badge badge--success text-[10px] shrink-0">In library</span>
-								{/if}
-							</div>
-							<p class="text-xs text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">{entry.description}</p>
-							<span class="text-[10px] uppercase tracking-wide text-slate-400 mt-2 inline-block">{entry.sampleCount} records</span>
-						</button>
-					{/each}
-				</div>
-
-				<div class="card p-4 min-h-[20rem]">
-					{#if previewLoading}
-						<p class="text-sm text-slate-500">Loading preview…</p>
-					{:else if previewError}
-						<p class="text-sm text-amber-800 dark:text-amber-100">{previewError}</p>
-					{:else if previewEntry}
-						<div class="flex items-start justify-between gap-2 mb-3">
-							<div>
-								<h3 class="text-sm font-semibold text-slate-900 dark:text-white">{previewEntry.title}</h3>
-								<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{previewEntry.description}</p>
-							</div>
-						</div>
-						<p class="eyebrow mb-2">Preview (first {previewRows.length} rows)</p>
-						<div class="overflow-x-auto border border-slate-200 dark:border-gray-700 rounded-lg">
-							<table class="w-full text-xs">
-								<thead>
-									<tr class="bg-slate-50 dark:bg-gray-800/80">
-										<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">#</th>
-										<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Input</th>
-										<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Expected</th>
-									</tr>
-								</thead>
-								<tbody>
-									{#each previewRows as row, i (i)}
-										<tr
-											class="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-gray-800 dark:hover:bg-gray-800/60"
-											tabindex="0"
-											role="button"
-											aria-label="View full row {i + 1}"
-											onclick={() => openRow(row, i)}
-											onkeydown={(event) => onRowKey(event, row, i)}
-										>
-											<td class="p-2 text-slate-400 align-top">{i + 1}</td>
-											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowInput(row), 120)}</td>
-											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowExpected(row), 120)}</td>
-										</tr>
-									{/each}
-								</tbody>
-							</table>
-						</div>
-						{#if canCreate}
-							<div class="flex justify-end mt-3">
-								<button
-									type="button"
-									class="btn btn--secondary text-xs"
-									disabled={importLoading}
-									onclick={(e) => attachSample(previewEntry.id, e)}
-								>
-									{useTemplateLabel(previewEntry.id)}
-								</button>
-							</div>
-						{/if}
-					{:else}
-						<p class="text-sm text-slate-500">Select a template to preview.</p>
 					{/if}
-				</div>
-			</div>
-		{/if}
-		</div>
-	{:else if importError}
-		<div class="notice notice--warning p-3 text-sm">
-			{importError}
-		</div>
-	{/if}
+				</li>
+			{:else}
+				<li class="p-6 text-center text-sm text-ink-muted">
+					{#if query}No templates match. <button type="button" class="link" onclick={() => (query = "")}>Show all</button>{:else}There are no templates to show.{/if}
+				</li>
+			{/each}
+		</ul>
+	</div>
+{/if}
 
-	{#if !canCreate}
-		<p class="text-xs text-slate-500 dark:text-slate-400">You don’t have permission to import datasets. Ask an admin for dataset.create access.</p>
-	{/if}
-
-	<DatasetRecordSlideOver
-		open={recordOpen}
-		title={recordTitle}
-		subtitle={previewEntry?.title}
-		{record}
-		onclose={closeRecord}
-	/>
-</div>
+<DatasetRecordSlideOver open={record !== null} title={record?.title ?? ""} subtitle={record?.subtitle} record={record?.row ?? null} onclose={() => (record = null)} />

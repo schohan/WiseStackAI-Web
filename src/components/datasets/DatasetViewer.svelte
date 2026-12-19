@@ -1,5 +1,5 @@
 <script lang="ts">
-	import DatasetUploader from "./DatasetUploader.svelte";
+	import DatasetIntakeShell from "./intake/DatasetIntakeShell.svelte";
 	import DatasetRecords from "./DatasetRecords.svelte";
 	import DatasetTaskSettings from "./DatasetTaskSettings.svelte";
 	import DatasetImageBatch from "./DatasetImageBatch.svelte";
@@ -218,7 +218,7 @@
 		}}
 	/>
 {:else if addingVersion}
-	<DatasetUploader
+	<DatasetIntakeShell
 		{orgId}
 		projectId={dataset.projectId}
 		datasetId={dataset._id}

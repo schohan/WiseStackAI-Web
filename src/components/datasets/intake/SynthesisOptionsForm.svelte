@@ -8,119 +8,59 @@
 	interface Props {
 		maxGoldensPerContext: number;
 		includeExpectedOutput: boolean;
-		creditsEstimated: number;
 		onmaxchange: (v: number) => void;
 		onincludechange: (v: boolean) => void;
-		/** Set when generating from documents: each case gets the answer chunk(s) among distractors. */
+		/** Set when generating from documents: each question comes with passages that don't answer it too. */
 		documentQa?: DocumentQaOptions;
 		ondocumentqachange?: (v: DocumentQaOptions) => void;
 	}
 
-	let {
-		maxGoldensPerContext,
-		includeExpectedOutput,
-		creditsEstimated,
-		onmaxchange,
-		onincludechange,
-		documentQa,
-		ondocumentqachange,
-	}: Props = $props();
+	let { maxGoldensPerContext, includeExpectedOutput, onmaxchange, onincludechange, documentQa, ondocumentqachange }: Props = $props();
 
-	function clamp(value: number, min: number, max: number, fallback: number): number {
-		return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+	/** Reads a number box when the person leaves it, and shows the value that will be used. */
+	function readNumber(input: HTMLInputElement, fallback: number): number {
+		const value = input.value.trim() === "" ? Number.NaN : Math.round(Number(input.value));
+		const used = Number.isFinite(value) ? Math.min(Number(input.max), Math.max(Number(input.min), value)) : fallback;
+		input.value = String(used);
+		return used;
 	}
 
 	function update(patch: Partial<DocumentQaOptions>) {
 		if (documentQa) ondocumentqachange?.({ ...documentQa, ...patch });
 	}
 
-	const lookupShare = $derived(
-		documentQa ? Math.max(0, 100 - Math.round(documentQa.unanswerableShare * 100) - Math.round(documentQa.multiHopShare * 100)) : 0,
-	);
+	const unanswerable = $derived(documentQa ? Math.round(documentQa.unanswerableShare * 100) : 0);
+	const multiHop = $derived(documentQa ? Math.round(documentQa.multiHopShare * 100) : 0);
 </script>
 
-<div class="card p-5 space-y-4">
-	<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Generation options</h2>
-
+{#snippet numberBox(id: string, label: string, hint: string, value: number, min: number, max: number, step: number, onvalue: (value: number) => void)}
 	<div>
-		<label for="max-goldens" class="block text-sm text-slate-700 dark:text-slate-300 mb-1">
-			{documentQa ? "Questions per document" : "Max goldens per context"}
-		</label>
-		<input
-			id="max-goldens"
-			type="number"
-			min="1"
-			max="20"
-			class="form-input w-24"
-			value={maxGoldensPerContext}
-			oninput={(e) => onmaxchange(Number((e.currentTarget as HTMLInputElement).value) || 2)}
-		/>
+		<label for={id} class="form-label">{label}</label>
+		<div class="w-24">
+			<input {id} type="number" {min} {max} {step} class="form-input" aria-describedby="{id}-hint" {value}
+				onchange={(event) => onvalue(readNumber(event.currentTarget, value))} />
+		</div>
+		<p id="{id}-hint" class="mt-1 text-sm text-ink-subtle">{hint}</p>
 	</div>
+{/snippet}
 
-	{#if documentQa}
-		<fieldset class="space-y-3">
-			<legend class="text-sm font-medium text-slate-900 dark:text-white">Make it realistic</legend>
-			<p class="text-xs text-slate-500 dark:text-slate-400">
-				Each question gets the chunk that answers it mixed in with other chunks from your documents, like a retriever
-				returns. Every model sees the same chunks.
-			</p>
-			<div class="flex flex-wrap gap-4">
-				<div>
-					<label for="context-chunks" class="block text-sm text-slate-700 dark:text-slate-300 mb-1">Chunks per question</label>
-					<input
-						id="context-chunks"
-						type="number"
-						min="5"
-						max="10"
-						class="form-input w-24"
-						value={documentQa.contextChunks}
-						oninput={(e) => update({ contextChunks: clamp(Math.round(Number(e.currentTarget.value)), 5, 10, 6) })}
-					/>
-				</div>
-				<div>
-					<label for="unanswerable-share" class="block text-sm text-slate-700 dark:text-slate-300 mb-1">Unanswerable (%)</label>
-					<input
-						id="unanswerable-share"
-						type="number"
-						min="0"
-						max="50"
-						step="5"
-						class="form-input w-24"
-						aria-describedby="question-mix-hint"
-						value={Math.round(documentQa.unanswerableShare * 100)}
-						oninput={(e) => update({ unanswerableShare: clamp(Number(e.currentTarget.value), 0, 50, 15) / 100 })}
-					/>
-				</div>
-				<div>
-					<label for="multi-hop-share" class="block text-sm text-slate-700 dark:text-slate-300 mb-1">Multi-hop (%)</label>
-					<input
-						id="multi-hop-share"
-						type="number"
-						min="0"
-						max="50"
-						step="5"
-						class="form-input w-24"
-						aria-describedby="question-mix-hint"
-						value={Math.round(documentQa.multiHopShare * 100)}
-						oninput={(e) => update({ multiHopShare: clamp(Number(e.currentTarget.value), 0, 50, 20) / 100 })}
-					/>
-				</div>
-			</div>
-			<p id="question-mix-hint" class="text-xs text-slate-500 dark:text-slate-400">
-				Unanswerable questions leave out the chunk with the answer, so a good model says it doesn't know. Multi-hop
-				questions need two chunks. The other {lookupShare}% are answered by one chunk.
-			</p>
-		</fieldset>
-	{/if}
+<section class="space-y-4">
+	{@render numberBox("max-goldens", documentQa ? "Questions per document" : "Questions per topic", "1 to 20", maxGoldensPerContext, 1, 20, 1, onmaxchange)}
 
-	<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-		<input
-			type="checkbox"
-			checked={includeExpectedOutput}
-			onchange={(e) => onincludechange((e.currentTarget as HTMLInputElement).checked)}
-		/>
-		Generate expected outputs
-	</label>
-
-	<p class="text-xs text-slate-500">Estimated cost: <strong>{creditsEstimated}</strong> credits</p>
-</div>
+	<details>
+		<summary class="cursor-pointer text-sm text-ink-muted">
+			{documentQa ? `Question mix: ${unanswerable}% can't be answered, ${multiHop}% need two passages` : "More options"}
+		</summary>
+		<div class="mt-3 space-y-4 rounded-lg border border-line p-4">
+			{#if documentQa}
+				{@render numberBox("unanswerable-share", "Can't be answered (%)", "0 to 50. The passage with the answer is left out, so a good model says it doesn't know.", unanswerable, 0, 50, 5, (value) => update({ unanswerableShare: value / 100 }))}
+				{@render numberBox("multi-hop-share", "Need two passages (%)", "0 to 50. The answer has to be put together from two places.", multiHop, 0, 50, 5, (value) => update({ multiHopShare: value / 100 }))}
+				{@render numberBox("context-chunks", "Passages with each question", "5 to 10. The right passage is mixed with others from your documents, as a search would return them. Every model sees the same ones.", documentQa.contextChunks, 5, 10, 1, (value) => update({ contextChunks: value }))}
+			{/if}
+			<label class="flex items-center gap-2 text-sm text-ink">
+				<input type="checkbox" checked={includeExpectedOutput} onchange={(event) => onincludechange(event.currentTarget.checked)} />
+				Write the expected answers too
+			</label>
+		</div>
+	</details>
+</section>

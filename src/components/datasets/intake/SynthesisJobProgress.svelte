@@ -2,54 +2,33 @@
 	interface Props {
 		status: string;
 		progress: number;
-		message?: string;
 		errorMessage?: string;
 		oncancel?: () => void;
 	}
 
-	let { status, progress, message, errorMessage, oncancel }: Props = $props();
+	let { status, progress, errorMessage, oncancel }: Props = $props();
 
-	const phaseLabel = $derived.by(() => {
-		switch (status) {
-			case "queued":
-				return "Queued";
-			case "parsing":
-				return "Parsing documents";
-			case "generating":
-				return "Generating goldens";
-			case "ready_for_review":
-				return "Ready for review";
-			case "failed":
-				return "Failed";
-			case "cancelled":
-				return "Cancelled";
-			default:
-				return status;
-		}
-	});
+	const LABELS: Record<string, string> = {
+		queued: "Waiting to start",
+		parsing: "Reading your documents",
+		generating: "Writing questions",
+		ready_for_review: "Ready to review",
+		failed: "Generation failed",
+		cancelled: "Generation cancelled",
+		committed: "Saved",
+	};
+	const running = $derived(["queued", "parsing", "generating"].includes(status));
 </script>
 
-<div class="card p-5 space-y-3">
-	<div class="flex items-center justify-between">
-		<h2 class="text-sm font-semibold text-slate-900 dark:text-white">{phaseLabel}</h2>
-		{#if oncancel && status !== "ready_for_review" && status !== "failed" && status !== "cancelled"}
-			<button type="button" class="text-xs text-slate-500 hover:text-red-500" onclick={oncancel}>
-				Cancel
-			</button>
+<section class="panel space-y-3" aria-live="polite">
+	<div class="flex items-center justify-between gap-3">
+		<h3 class="section-title">{LABELS[status] ?? status}</h3>
+		{#if oncancel && running}
+			<button type="button" class="btn btn--ghost btn--sm" onclick={oncancel}>Cancel generation</button>
 		{/if}
 	</div>
-
-	<div class="h-2 bg-slate-100 dark:bg-gray-800 rounded-full overflow-hidden">
-		<div
-			class="h-full bg-sky-500 transition-all duration-300"
-			style="width: {Math.round(progress * 100)}%"
-		></div>
-	</div>
-
-	{#if message}
-		<p class="text-xs text-slate-500">{message}</p>
+	{#if running}
+		<div class="meter"><div class="meter-fill" style="width: {Math.round(progress * 100)}%"></div></div>
 	{/if}
-	{#if errorMessage}
-		<p class="text-sm text-red-600">{errorMessage}</p>
-	{/if}
-</div>
+	{#if errorMessage}<p class="text-sm text-danger">{errorMessage}</p>{/if}
+</section>

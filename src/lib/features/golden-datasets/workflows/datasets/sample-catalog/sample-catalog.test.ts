@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GOLDEN_DATASET_CASE_KINDS } from "../golden-dataset.schema";
 import { GoldenDatasetService } from "../golden-dataset.service";
 import { CURATED_SAMPLE_CATALOG as SAMPLE_DATASET_CATALOG, loadSamplePreview, loadSampleRows } from ".";
-import { expectedPreviewText, jsonPreviewText } from "./preview-text";
+import { expectedText, inputText } from "../../../../../../components/datasets/record-text";
 
 const TEMPLATED_INPUT = /Context chunk \d+|Doc excerpt \d+|Task \d+:|Meeting snippet \d+|Prompt variant \d+|Earnings note Q\d:|Policy Q\d:/i;
 
@@ -84,8 +84,8 @@ describe("curated sample catalog", () => {
       const preview = await loadSamplePreview(entry.id, 5);
       expect(preview.length).toBeGreaterThan(0);
       for (const row of preview) {
-        const input = jsonPreviewText(row.input);
-        const expected = expectedPreviewText(row.expected);
+        const input = inputText(row.input);
+        const expected = expectedText(row.expected);
         expect(input.length).toBeGreaterThan(0);
         expect(expected.length).toBeGreaterThan(0);
         expect(input.slice(0, 120)).toBeTypeOf("string");

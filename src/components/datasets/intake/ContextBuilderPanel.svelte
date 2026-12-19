@@ -1,58 +1,37 @@
 <script lang="ts">
 	interface Props {
-		contexts: string[][];
-		oncontextschange: (contexts: string[][]) => void;
+		texts: string[];
+		ontextschange: (texts: string[]) => void;
 	}
 
-	let { contexts, oncontextschange }: Props = $props();
-
-	function addGroup() {
-		oncontextschange([...contexts, [""]]);
-	}
-
-	function removeGroup(index: number) {
-		oncontextschange(contexts.filter((_, i) => i !== index));
-	}
-
-	function updateGroup(index: number, text: string) {
-		const chunks = text
-			.split("\n---\n")
-			.map((c) => c.trim())
-			.filter(Boolean);
-		const next = [...contexts];
-		next[index] = chunks.length > 0 ? chunks : [""];
-		oncontextschange(next);
-	}
+	let { texts, ontextschange }: Props = $props();
 </script>
 
-<div class="card p-5 space-y-4">
-	<div class="flex items-center justify-between">
-		<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Context groups</h2>
-		<button type="button" class="btn btn--secondary text-xs" onclick={addGroup}>Add group</button>
+<section class="space-y-3" aria-labelledby="pasted-text-title">
+	<div>
+		<h3 id="pasted-text-title" class="section-title">Your text</h3>
+		<p class="text-sm text-ink-muted">
+			Questions are written from what you paste. Use one box per topic; a line with only <code>---</code> splits a box into passages.
+		</p>
 	</div>
-	<p class="text-xs text-slate-500">
-		Each group is a themed set of text chunks. Separate chunks with a line containing only <code>---</code>.
-	</p>
-
-	{#if contexts.length === 0}
-		<p class="text-sm text-slate-500">No context groups yet. Add one to get started.</p>
-	{:else}
-		{#each contexts as group, i (i)}
-			<div class="border border-slate-200 dark:border-gray-700 rounded-lg p-3 space-y-2">
-				<div class="flex items-center justify-between">
-					<span class="text-xs font-medium text-slate-600">Group {i + 1}</span>
-					<button type="button" class="text-xs text-slate-400 hover:text-red-500" onclick={() => removeGroup(i)}>
-						Remove
-					</button>
-				</div>
-				<textarea
-					class="form-input w-full text-sm"
-					rows="4"
-					placeholder="Paste context chunks…"
-					value={group.join("\n---\n")}
-					oninput={(e) => updateGroup(i, (e.currentTarget as HTMLTextAreaElement).value)}
-				></textarea>
+	{#each texts as text, index (index)}
+		<div>
+			<div class="mb-1 flex items-center justify-between gap-2">
+				<label class="form-label mb-0" for="pasted-text-{index}">Topic {index + 1}</label>
+				{#if texts.length > 1}
+					<button type="button" class="btn btn--ghost btn--sm" aria-label="Remove topic {index + 1}"
+						onclick={() => ontextschange(texts.filter((_, i) => i !== index))}>Remove</button>
+				{/if}
 			</div>
-		{/each}
-	{/if}
-</div>
+			<textarea
+				id="pasted-text-{index}"
+				class="form-input w-full text-sm"
+				rows="6"
+				placeholder="Paste a policy, an FAQ or product notes"
+				value={text}
+				oninput={(event) => ontextschange(texts.with(index, event.currentTarget.value))}
+			></textarea>
+		</div>
+	{/each}
+	<button type="button" class="btn btn--secondary btn--sm" onclick={() => ontextschange([...texts, ""])}>Add another topic</button>
+</section>

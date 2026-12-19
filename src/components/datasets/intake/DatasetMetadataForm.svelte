@@ -9,35 +9,28 @@
 	let { name, description, onNameChange, onDescriptionChange }: Props = $props();
 </script>
 
-<div class="card p-5 space-y-4">
+<div class="space-y-3">
 	<div>
-		<label for="dataset-name" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-			Dataset Name <span class="text-danger">*</span>
-		</label>
+		<label for="dataset-name" class="form-label">Name <span class="text-danger">*</span></label>
 		<input
 			id="dataset-name"
 			type="text"
 			class="form-input w-full"
 			value={name}
-			oninput={(e) => onNameChange((e.currentTarget as HTMLInputElement).value)}
-			placeholder="e.g., Customer Support QA Pairs"
+			oninput={(e) => onNameChange(e.currentTarget.value)}
+			placeholder="e.g. Customer support questions"
 		/>
-		<p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-			Everyone who can open this project can use it.
-		</p>
 	</div>
-
-	<div>
-		<label for="dataset-desc" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-			Description
-		</label>
+	<details>
+		<summary class="cursor-pointer text-sm text-ink-muted">Add a description</summary>
+		<label for="dataset-desc" class="sr-only">Description</label>
 		<textarea
 			id="dataset-desc"
-			class="form-input w-full"
+			class="form-input mt-2 w-full"
 			rows="2"
 			value={description}
-			oninput={(e) => onDescriptionChange((e.currentTarget as HTMLTextAreaElement).value)}
-			placeholder="Optional description of this dataset"
+			oninput={(e) => onDescriptionChange(e.currentTarget.value)}
+			placeholder="What these records cover"
 		></textarea>
-	</div>
+	</details>
 </div>

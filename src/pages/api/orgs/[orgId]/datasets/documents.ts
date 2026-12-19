@@ -62,7 +62,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   if (file.size > fileStorage.maxFileSizeBytes) {
     return jsonResponse(
       {
-        error: `File exceeds maximum size of ${fileStorage.maxFileSizeBytes} bytes`,
+        error: `it is larger than ${Math.floor(fileStorage.maxFileSizeBytes / (1024 * 1024))} MB.`,
         code: "FILE_TOO_LARGE",
       },
       400,

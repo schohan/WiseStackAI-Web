@@ -1,6 +1,5 @@
 export type DatasetGuideId =
 	| "list"
-	| "samples"
 	| "detail"
 	| "import"
 	| "documents"
@@ -18,29 +17,25 @@ export const DATASET_GUIDE_META: Record<DatasetGuideId, DatasetGuideMeta> = {
 		title: "Project datasets",
 		subtitle: "Golden datasets linked to this project for model benchmarks.",
 	},
-	samples: {
-		title: "Browse sample datasets",
-		subtitle: "Import ready-made golden datasets to try benchmarks quickly.",
-	},
 	detail: {
 		title: "Dataset details",
 		subtitle: "Inspect versions, samples, and manage your golden dataset.",
 	},
 	import: {
-		title: "Import a golden dataset",
-		subtitle: "Upload JSON, CSV, or JSONL with input and expected output pairs.",
+		title: "Upload a file",
+		subtitle: "Questions with the answers you expect.",
 	},
 	documents: {
 		title: "Generate from documents",
-		subtitle: "Upload source files and synthesize draft golden rows automatically.",
+		subtitle: "A model writes questions; you check them.",
 	},
 	contexts: {
-		title: "Generate from contexts",
-		subtitle: "Paste themed text chunks and synthesize draft golden rows.",
+		title: "Generate from pasted text",
+		subtitle: "A model writes questions; you check them.",
 	},
 	"synthesis-review": {
-		title: "Review generated goldens",
-		subtitle: "Edit draft rows before saving them to your dataset.",
+		title: "Check the questions",
+		subtitle: "Fix or remove them before you save.",
 	},
 	"new-version": {
 		title: "Upload a new version",

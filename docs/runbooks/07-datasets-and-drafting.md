@@ -7,6 +7,8 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
 ## Code path
 
 1. Entry points: the benchmark wizard's dataset step (`src/lib/features/benchmarks/ui/BenchmarkDatasetPicker.svelte`) or the project's Datasets page (`src/pages/app/projects/[projectId]/datasets.astro`).
+   - Both open `src/components/datasets/DatasetImportSlideOver.svelte`: upload and generate in `src/components/datasets/intake/DatasetIntakeShell.svelte`, templates in `src/components/datasets/SampleDatasetGallery.svelte`.
+   - **Reading a file:** `src/lib/features/golden-datasets/workflows/datasets/dataset-rows.ts` is the only file parser. The form uses it for the preview and the API uses it to save, so keep it free of database and Node imports. It reads `input` + `expectedOutput`, DeepEval, Ragas, the typed shape and logged requests. A row with no expected answer expects nothing; scores that compare with one skip it.
 2. Draft from a prompt: `src/components/datasets/intake/PromptCaseBuilder.svelte`.
    - It first reads `src/pages/api/orgs/[orgId]/datasets/generation-credits.ts` (balance and how much can be spent), then drafts 3 cases.
    - Save rules: `src/lib/datasets/case-authoring.ts`.
@@ -62,6 +64,9 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | "This dataset has changed since you opened it" | Someone saved a version first | Reload and upload again |
+| "Each record needs "input" and "expectedOutput"…" | The file has other column names | Rename the columns it lists |
+| "CSV row N: expected 2 columns, found 3…" | Text with a comma isn't in double quotes | Quote it, or save as CSV from a spreadsheet |
+| Records start with a lone `"` and lack their endings | Uploaded from a CSV before 2026-12-19 | See "Records cut by an old CSV upload" |
 | A dataset can't be deleted | The benchmarks it lists use it, or their past runs did | Delete those benchmarks first |
 | `pnpm db:migrate` stops with "Some dataset versions are stored twice" | See "Two versions with one number" below | Fix those, then migrate again |
 | "No model is available for drafting…" | Nothing resolves for that input type | Org admin chooses one; otherwise see 02 |
@@ -87,3 +92,17 @@ Before migration 048, two saves at the same moment could both store, say, v2. Th
 3. `db.goldenDatasets.findOne({_id: ObjectId("<dataset id>")}, {versions: 1})` shows which `versionId` the dataset lists.
 4. If only one is listed, the other is left over from a save that failed: delete that document. If both are listed, ask the dataset's owner which cases are right, and remove the other document and its entry in `versions`.
 5. Run `pnpm db:migrate` again.
+
+## Records cut by an old CSV upload
+
+Until 2026-12-19 the upload form split CSV rows at every comma, even inside double quotes. `"Hello, can you help?","Yes"` was saved as the question `"Hello` and the answer `can you help?"`. This lists datasets with records that look cut. It only reads:
+
+```js
+db.goldenDatasetVersions.aggregate([
+  { $unwind: "$samples" },
+  { $match: { $or: [{ "samples.input": /^"[^"]*$/ }, { "samples.expected.value": /^"[^"]*$|^[^"]*"$/ }] } },
+  { $group: { _id: { datasetId: "$datasetId", version: "$version" }, records: { $sum: 1 }, example: { $first: "$samples.input" } } },
+])
+```
+
+Records can't be repaired in place, because the rest of the text was never stored. Upload the original file again with **New version**, then point the benchmarks that used it at the new version and run them again. A text that really does hold one double quote is also listed, so look at the example first.

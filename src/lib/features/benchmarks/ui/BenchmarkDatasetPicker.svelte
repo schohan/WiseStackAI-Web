@@ -248,6 +248,7 @@
 		{scenarioId}
 		intent={createIntent}
 		{promptSource}
+		existingLabel="Use"
 		resumeSynthesisJobId={resumeJobId}
 		{onimported}
 		onclose={closeCreate}

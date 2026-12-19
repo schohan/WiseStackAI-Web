@@ -10,7 +10,7 @@
 	<summary class="btn btn--primary cursor-pointer list-none">Add dataset</summary>
 	<div class="menu-panel absolute right-0 top-full mt-2 w-60">
 		{#each DATASET_ADD_OPTIONS as option (option.intent)}
-			<button type="button" class="menu-item" onclick={() => { menu.open = false; onadd(option.intent); }}>{option.label}</button>
+			<button type="button" class="menu-item" onclick={() => { menu.open = false; menu.querySelector("summary")?.focus(); onadd(option.intent); }}>{option.label}</button>
 		{/each}
 	</div>
 </details>
