@@ -23,6 +23,28 @@ export function watchTargetId(record: Pick<BenchmarkDocument, "_id" | "kind" | "
   return record.kind === "run" && record.definitionId ? record.definitionId : record._id;
 }
 
+/**
+ * An approval is written to a run and its definition, and either can hold the watch: the results page
+ * turns it on for the run, the benchmark page for the definition. They are one watch, so this finds
+ * every record that has it on for the model `record` approved, the definition first.
+ */
+export async function findApprovalWatches(
+  db: Db,
+  orgId: ObjectId,
+  record: Pick<BenchmarkDocument, "_id" | "definitionId" | "approvedModel">,
+): Promise<BenchmarkDocument[]> {
+  if (!record.approvedModel) return [];
+  const definitionId = record.definitionId ?? record._id;
+  const records = await db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).find({
+    organizationId: orgId,
+    $or: [{ _id: definitionId }, { definitionId }],
+    "approvedModel.modelId": record.approvedModel.modelId,
+    "approvedModel.supersededAt": { $exists: false },
+    "driftWatch.enabled": true,
+  }).toArray();
+  return records.sort((a, b) => Number(b._id.equals(definitionId)) - Number(a._id.equals(definitionId)));
+}
+
 /** Records the new approval was written to (the record and its definition). They are never replaced. */
 function ownIds(record: Pick<BenchmarkDocument, "_id" | "definitionId">): ObjectId[] {
   return record.definitionId ? [record._id, record.definitionId] : [record._id];

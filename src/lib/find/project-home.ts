@@ -39,7 +39,7 @@ export function datasetsUsedByProject(
 	);
 }
 
-/** Model name from the saved recommendation, when the benchmark still has it. */
+/** The approved model's name: from the recommendation, the approved run, or the approval itself. Never an id. */
 export function approvedModelModelLabel(benchmark: ProjectBenchmark): string | null {
 	const modelId = benchmark.approvedModel?.modelId;
 	const recommendations = benchmark.recommendations?.recommendations;
@@ -52,7 +52,11 @@ export function approvedModelModelLabel(benchmark: ProjectBenchmark): string | n
 			}
 		}
 	}
-	return null;
+	for (const run of benchmark.runs ?? []) {
+		const snapshot = run.modelSnapshots?.find((model) => model.modelId === modelId);
+		if (snapshot) return snapshot.displayName;
+	}
+	return benchmark.approvedModel?.withoutBenchmark?.modelName ?? null;
 }
 
 export function approvedModelTierLabel(tier: string | undefined): string {

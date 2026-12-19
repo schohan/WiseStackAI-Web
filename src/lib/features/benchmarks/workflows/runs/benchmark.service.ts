@@ -54,7 +54,7 @@ import {
   type BenchmarkFailureSource,
 } from "./benchmark-failure-message";
 import { benchmarkTrace } from "./benchmark-trace";
-import { findApprovalsToReplace, supersedePreviousApprovals } from "./approval-supersede";
+import { findApprovalWatches, findApprovalsToReplace, supersedePreviousApprovals } from "./approval-supersede";
 import { isSupersededApproval } from "../../../../find/approval-scope";
 import { BenchmarkPromptChoiceError } from "./prompt-choice";
 import { ProjectRepository } from "../../../../modules/projects/project.repository";
@@ -1678,6 +1678,13 @@ export class BenchmarkService {
     return updated;
   }
 
+  /** The watch on this record's approved model, which its run or its benchmark may hold. */
+  async approvalWatch(benchmark: BenchmarkDocument): Promise<BenchmarkDocument["driftWatch"]> {
+    if (benchmark.driftWatch?.enabled || isSupersededApproval(benchmark.approvedModel)) return benchmark.driftWatch;
+    const [watching] = await findApprovalWatches(this.db, this.orgId, benchmark);
+    return watching?.driftWatch ?? benchmark.driftWatch;
+  }
+
   async setDriftWatch(
     benchmarkId: ObjectId,
     input: {
@@ -1688,10 +1695,13 @@ export class BenchmarkService {
     },
     ctx: BenchmarkContext,
   ): Promise<BenchmarkDocument> {
-    const before = await this.repo.findById(benchmarkId);
-    if (!before) {
+    const requested = await this.repo.findById(benchmarkId);
+    if (!requested) {
       throw new BenchmarkNotFoundError(benchmarkId.toString());
     }
+    // The run and its benchmark share one watch: change the one that is on, never add a second.
+    const watching = await findApprovalWatches(this.db, this.orgId, requested);
+    const before = watching[0] ?? requested;
 
     if (input.enabled) {
       if (!before.approvedModel) {
@@ -1750,7 +1760,7 @@ export class BenchmarkService {
         ...(maxChallengers === undefined ? {} : { maxChallengers }),
       };
 
-      const updated = await this.repo.setDriftWatch(benchmarkId, config);
+      const updated = await this.repo.setDriftWatch(before._id, config);
       if (!updated) {
         throw new BenchmarkNotFoundError(benchmarkId.toString());
       }
@@ -1758,6 +1768,9 @@ export class BenchmarkService {
       return updated;
     }
 
+    for (const record of watching) {
+      if (!record._id.equals(benchmarkId)) await this.repo.setDriftWatch(record._id, null);
+    }
     const updated = await this.repo.setDriftWatch(benchmarkId, null);
     if (!updated) {
       throw new BenchmarkNotFoundError(benchmarkId.toString());

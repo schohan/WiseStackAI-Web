@@ -97,6 +97,21 @@ export class DriftRepository {
 			.findOne({ _id: id, organizationId: this.orgId });
 	}
 
+	/** Open alerts on a project's approved models (not its model choices), newest first. */
+	async openBenchmarkAlerts(projectId: ObjectId): Promise<DriftAlertDocument[]> {
+		return this.db
+			.collection<DriftAlertDocument>(DRIFT_ALERTS_COLLECTION)
+			.find({
+				organizationId: this.orgId,
+				projectId,
+				benchmarkId: { $exists: true },
+				status: { $in: ["new", "acknowledged"] },
+			})
+			.sort({ detectedAt: -1 })
+			.limit(100)
+			.toArray();
+	}
+
 	async upsertDetectedAlert(
 		input: Omit<DriftAlertDocument, "_id" | "createdAt" | "updatedAt" | "status">,
 	): Promise<{ alert: DriftAlertDocument; created: boolean }> {
@@ -132,6 +147,11 @@ export class DriftRepository {
 				{ $set: { ...set, updatedAt: new Date() } },
 				{ returnDocument: "after" },
 			);
+	}
+
+	/** The org's config if it has one. Reading a page must not create it; `getConfig` does. */
+	async findConfig(): Promise<DriftConfigDocument | null> {
+		return this.db.collection<DriftConfigDocument>(DRIFT_CONFIGS_COLLECTION).findOne({ organizationId: this.orgId });
 	}
 
 	async getConfig(): Promise<DriftConfigDocument> {

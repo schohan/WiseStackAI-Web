@@ -658,8 +658,7 @@
 					<span class="font-normal text-ink-muted">· {driftSavedModel?.tierLabel}</span>
 				</h2>
 				<p class="mt-1 text-sm text-ink-muted">
-					{driftSavedModel?.savedAtLabel ? `Approved ${driftSavedModel.savedAtLabel}` : "Approved"}{#if driftSavedModel?.sourceRun}
-						from <a href={driftSavedModel.sourceRun.href} class="link">{driftSavedModel.sourceRun.label}</a>{/if}.
+					{driftSavedModel?.savedAtLabel ? `Approved ${driftSavedModel.savedAtLabel}` : "Approved"}{#if driftSavedModel?.sourceRun}{" "}from <a href={driftSavedModel.sourceRun.href} class="link">{driftSavedModel.sourceRun.label}</a>{/if}.
 					{standing.kind === "watching" ? "It is watched for changes below." : "Turn on a watch below to hear when it changes."}
 				</p>
 			{:else if standing.kind === "results"}

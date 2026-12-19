@@ -4,6 +4,7 @@ import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import { BENCHMARKS_COLLECTION, type BenchmarkDocument } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import { BenchmarkService } from "../../../benchmarks/workflows/runs/benchmark.service";
 import { NotificationService } from "../../../../modules/notification/notification.service";
+import { FIND_ROUTES } from "../../../../find/routes";
 import { DriftRepository } from "./drift.repository";
 import type { DriftAlertDocument, DriftAlertStatus } from "./drift.schema";
 
@@ -155,7 +156,7 @@ export class DriftService {
 			eventType,
 			title: "Drift alert updated",
 			message: alert.message,
-			href: alert.projectId ? `/app/projects/${alert.projectId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}` : "/app/projects",
+			href: FIND_ROUTES.driftAlert({ id: alert._id.toString(), projectId: alert.projectId?.toString() }),
 			severity: alert.severity,
 			recipients: [],
 			data: { alertId: alert._id.toString(), status: alert.status },

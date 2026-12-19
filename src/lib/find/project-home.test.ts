@@ -65,6 +65,14 @@ describe("approvedModelModelLabel", () => {
 		expect(approvedModelTierLabel(chosen.approvedModel?.tier)).toBe("Performance");
 	});
 
+	it("falls back to the run's models, then the name stored with the approval", () => {
+		const approvedModel = { modelId: "m1", tier: "balanced", acceptedAt: "2026-01-01T00:00:00.000Z" };
+		const run = { _id: "r", status: "completed", createdAt: "x", updatedAt: "x", modelSnapshots: [{ modelId: "m1", displayName: "Run name" }] };
+		expect(approvedModelModelLabel(benchmark({ _id: "a", approvedModel, runs: [run] }))).toBe("Run name");
+		const withoutBenchmark = { reason: "r", quickCompareId: "q", modelName: "Picked name" };
+		expect(approvedModelModelLabel(benchmark({ _id: "b", approvedModel: { ...approvedModel, withoutBenchmark } }))).toBe("Picked name");
+	});
+
 	it("returns null when the recommendation name is missing", () => {
 		const chosen = benchmark({
 			_id: "ev",

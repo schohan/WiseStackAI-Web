@@ -45,12 +45,7 @@ export function buildDashboardNotifications(
 			type: "drift",
 			title: driftAlertTitle(alert),
 			message: alert.message,
-			// A model choice watch has no benchmark: its alerts are reviewed on the project's Watches.
-			href: alert.projectId && alert.benchmarkId
-				? `${FIND_ROUTES.projectBenchmarkDetail(alert.projectId, alert.benchmarkId)}?driftAlert=${encodeURIComponent(alert.alertId)}`
-				: alert.projectId
-					? FIND_ROUTES.projectWatches(alert.projectId)
-					: FIND_ROUTES.hub,
+			href: FIND_ROUTES.driftAlert({ id: alert.alertId, projectId: alert.projectId }),
 			severity: alert.severity,
 			occurredAt: alert.detectedAt,
 		});

@@ -8,7 +8,6 @@ import {
 	comparisonNextStep,
 	matchesSearch,
 	projectTabCounts,
-	sortWatches,
 	watchAttention,
 	watchedComparisons,
 	watchSummary,
@@ -32,7 +31,7 @@ function watch(overrides: Partial<PromptWatchView> = {}): PromptWatchView {
 	};
 }
 
-const check = (status: "same" | "changed" | "failed", finishedAt = "2026-12-17T12:00:00Z", acceptedAt: string | null = null) =>
+const check = (status: "same" | "changed" | "failed" | "skipped", finishedAt = "2026-12-17T12:00:00Z", acceptedAt: string | null = null) =>
 	({ id: "c", status, trigger: "manual" as const, queuedAt: finishedAt, finishedAt, creditsCharged: 1, text: null, similarity: 1, errorMessage: null, refunded: false, acceptedAt });
 
 const found = { inferenceId: "n1", displayName: "New", providerSlug: "z", price: 0.001, chosenPrice: 0.01, foundAt: "2026-12-17T12:00:00Z" };
@@ -97,21 +96,34 @@ describe("watches", () => {
 		expect(watchAttention(watch({ enabled: true, lastCheck: check("changed", undefined, "2026-12-17T13:00:00Z") }))).toEqual([]);
 		expect(watchAttention(watch({ newModels: { enabled: true, since: "x", lastScanAt: null, found: [found] } }))).toEqual(["new-models"]);
 		expect(watchAttention(watch({ enabled: false, lastCheck: check("failed") }))).toEqual([]);
+		expect(watchAttention(watch({ enabled: true, lastCheck: check("skipped") }))).toEqual(["check-skipped"]);
 	});
-	it("summarises and sorts", () => {
+	it("summarises", () => {
 		const list = [
 			watch({ id: "a", enabled: true, lastCheck: check("same", "2026-12-17T09:00:00Z") }),
 			watch({ id: "b", quickCompareId: "q2", newModels: { enabled: true, since: "x", lastScanAt: null, found: [found, found] }, updatedAt: "2026-12-17T11:00:00Z" }),
 			watch({ id: "c", quickCompareId: "q3" }),
 		];
 		expect(watchSummary(list)).toEqual({ watching: 2, answerChanges: 0, newModels: 2, lastCheckAt: "2026-12-17T09:00:00Z" });
-		const sorted = sortWatches(list);
-		expect(sorted.attention.map((item) => item.id)).toEqual(["b"]);
 		expect(watchedComparisons(list)).toEqual(new Set(["q1", "q2"]));
 	});
 });
 
 describe("tab counts", () => {
+	it("counts approved models that are watched, and their new alerts", () => {
+		const approvedModel = { modelId: "m", tier: "balanced", acceptedAt: "x" };
+		const benchmarks = [
+			{ _id: "1", approvedModel, driftWatch: { enabled: true } },
+			{ _id: "2", approvedModel, driftWatch: { enabled: true } },
+			{ _id: "3", approvedModel: { ...approvedModel, supersededAt: "y" }, driftWatch: { enabled: true } },
+		] as unknown as ProjectBenchmark[];
+		const alert = (benchmarkId: string, status: "new" | "acknowledged") =>
+			({ _id: benchmarkId + status, type: "pricing" as const, status, message: "", detectedAt: "x", benchmarkId });
+		expect(projectTabCounts({
+			benchmarks,
+			approvedAlerts: [alert("1", "new"), alert("1", "new"), alert("2", "acknowledged"), alert("3", "new")],
+		})).toMatchObject({ watches: 2, watchAlerts: 1 });
+	});
 	it("counts comparisons, watch alerts and benchmarks needing attention", () => {
 		const benchmarks = [
 			{ _id: "1", status: "draft" },

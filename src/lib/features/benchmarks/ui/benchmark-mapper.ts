@@ -142,15 +142,29 @@ export function benchmarkRunRecordToProjectRun(
 	};
 }
 
+/** The watch on a benchmark's approved model: its own, or the one turned on from the approved run. */
+function approvalWatch(raw: Record<string, unknown>, runs: Record<string, unknown>[] = []) {
+	type Approved = { modelId?: unknown; supersededAt?: unknown } | undefined;
+	const own = raw.driftWatch as Record<string, unknown> | undefined;
+	const approved = raw.approvedModel as Approved;
+	if (own?.enabled || !approved || approved.supersededAt) return own;
+	const run = runs.find((entry) => {
+		const copy = entry.approvedModel as Approved;
+		return copy && !copy.supersededAt && String(copy.modelId) === String(approved.modelId)
+			&& (entry.driftWatch as Record<string, unknown> | undefined)?.enabled;
+	});
+	return (run?.driftWatch as Record<string, unknown> | undefined) ?? own;
+}
+
 export function benchmarkRecordToProjectBenchmark(
 	raw: Record<string, unknown>,
 ): ProjectBenchmark {
-	const drift = raw.driftWatch as Record<string, unknown> | undefined;
+	const runsRaw = raw.runs as Record<string, unknown>[] | undefined;
+	const drift = approvalWatch(raw, runsRaw);
 	const canonical = raw.canonicalDataset as Record<string, unknown> | undefined;
 	const recommendations = raw.recommendations as Record<string, unknown> | undefined;
 	const defaultConfig = raw.defaultConfig as Record<string, unknown> | undefined;
 	const copiedFrom = raw.copiedFrom as ProjectBenchmark["copiedFrom"];
-	const runsRaw = raw.runs as Record<string, unknown>[] | undefined;
 
 	return {
 		_id: String(raw._id),

@@ -70,7 +70,7 @@ export async function GET({
       );
     }
 
-    return jsonResponse(toCustomerBenchmark(benchmark));
+    return jsonResponse(toCustomerBenchmark({ ...benchmark, driftWatch: await service.approvalWatch(benchmark) }));
   } catch (err) {
     console.error("[benchmarks.GET]", err);
     return jsonResponse(

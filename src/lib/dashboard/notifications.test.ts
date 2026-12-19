@@ -35,8 +35,8 @@ describe("buildDashboardNotifications", () => {
 		expect(items[0].id).toBe("eval-done:ev1");
 		expect(items[1].id).toBe("drift:a1");
 		expect(items[0].href).toContain("/app/projects/ws2/benchmark/ev1");
-		// A model choice watch's alert has no benchmark: it opens the project's Watches.
-		expect(items[1].href).toBe("/app/projects/ws1/watches");
+		// An alert opens its row on the project's Watches.
+		expect(items[1].href).toBe("/app/projects/ws1/watches?driftAlert=a1");
 	});
 });
 

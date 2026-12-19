@@ -1,3 +1,52 @@
+# Watches page: alerts in the right place, one kind of row (2026-12-19, built)
+
+Reviewed `src/components/find/ProjectWatchesPage.svelte`, `src/components/drift/ChoiceWatchPanel.svelte` and `src/components/find/DriftWatchPanel.svelte` at `/app/projects/6b24116c9ecfedd083e096c1/watches` (four model choices, one approved model, one open alert), at 1440px and 375px, light. The order (needs a look, other choices, approved models) and the row with two switches stay. Not seen on screen: a changed answer, a failed or skipped check, an approved model with its watch on, and a member who can't configure; findings on those are from the code.
+
+**Findings**
+1. Alert links open in the wrong place. The notification for a model choice links to `/watches?driftAlert=<id>`, but only the approved-model panel reads that parameter, and it doesn't check the alert is its own. The "Outage apology emails" alert showed inside the approved model's panel, headed "NEW_MODEL DRIFT · NEW", asking for a reason to dismiss. With several approved models each would show it (from the code). The right row stays closed.
+2. Open alerts on approved models are not shown here unless you arrive by such a link. The counts, "Needs a look" and the tab badge cover model choices only, so the page can read all zeros while an approved model has an alert (from the code).
+3. Turning New models off hides found models without settling them. "Outage apology emails" has the watch off, 19 found models in its details, an open alert, and "New models found: 0" at the top.
+4. The approved model is named "6b22e25b638b6b3d6360c6b1". The approval stores its name (`withoutBenchmark.modelName`), but `approvedModelModelLabel` only looks in benchmark recommendations.
+5. Approved models use a different layout: a card inside a card, headed "Watch for changes / Model changes", with a button where the rows above have a switch. The model name is small print.
+6. Choices that were never watched are missing. The list holds only comparisons with a watch record, so "of 4 model choices" counts records, not choices, and you can't turn on a first watch from here (from the code).
+7. The page says "on your organization's drift schedule" several times and never says what it is (daily here) or when it last ran. "Not checked yet" and "not scanned yet" look the same whether the next run is tonight or the scheduler has stopped. The schedule can only be changed inside an approved model's settings while its watch is on, though it applies to the whole organization.
+8. The Answer switch starts a paid check on every run. The cost is in a hover tooltip on the row, which touch screens never show, and no total is given.
+9. A skipped check (cost above the cap) shows a neutral "Check skipped" and is not under "Needs a look", although the watch isn't working.
+10. A row moves between the two groups as soon as its state changes. It is rebuilt there, so its open details and keyboard focus are lost (from the code).
+11. Four tiles say "3, 0, 0, 1d ago" above four rows that already show it. On a phone they push the first choice down to 727px, and each row is 155px tall because Details takes its own line.
+12. "Alert below similarity 0.85", "Confidence 100% · Registry data complete" are internal wording. New model prices are per 1K tokens; the rest of the app shows per 1M since the shortlist change.
+13. Hand-written colours, chips and panels in all three files; `.badge--*`, `.panel`, `.notice` and `.chip` exist.
+
+**Plan**
+- [x] Alert links: `?driftAlert=` opens the row it belongs to, scrolls to it and marks it. A panel shows an alert only when it is about that panel's model. An alert that is already settled says so.
+- [x] Alerts for approved models are loaded with the page and shown on their row. They count in "Needs a look" and in the tab badge, with tests.
+- [x] Turning New models off asks nothing, keeps the found list out of sight and resolves its open alert. Turning it on again starts from now. Server change, with tests.
+- [x] The approved model's real name: from the recommendation, else the stored approval name, else "Model name unavailable"; never an id. With tests.
+- [x] Approved models become the same row: model name, what it was approved from, status, one **Model changes** switch, Details. The panel on benchmark pages keeps its place and gets the same cleanup.
+- [x] List every current model choice, watched or not, with its switches off when there is no watch. "3 of 4 model choices" then counts choices.
+- [x] One line under the title replaces the tiles: "Checks run daily · last run Dec 18, 6:00 AM · 3 answer checks, 3 credits per run". It says so when a run is overdue. **Change schedule** there edits the organization's schedule for people who may, and says it applies to every project.
+- [x] The Answer switch shows "1 credit per check" as text on the row.
+- [x] Skipped checks count as needing a look, with the reason on the row.
+- [x] Groups are set when the page loads, and a row stays put and open while you work on it.
+- [x] Phones: Details sits beside the name, so a row takes two lines.
+- [x] Plain wording: "Alert when the answer is less than 85% similar". Alert headings such as "New models found". Prices per 1M tokens with the shared formatter.
+- [x] Role colours and shared classes in the three files.
+- [x] Runbooks 13 and 06, todo review and checks: vitest, svelte-check, astro check; browser at 1440px and 375px, light and dark, plus the three benchmark pages and the comparison page that share these panels. Changed, failed and skipped checks use stand-in data; no paid check.
+
+Not planned: changing how similarity is measured, what a check costs, or which models count as a match.
+
+**Review (built):**
+- Alerts: the page loads open alerts on approved models with everything else (`prompt-watches.ts`), and a linked alert opens only the row it is about (`alertRowKey`). Checked with the real "Outage apology emails" alert that used to open in the approved model's panel. The benchmark pages also ignore a linked alert about another model.
+- Every alert link is built by `FIND_ROUTES.driftAlert` and opens Watches at the right row. Dashboard links to comparison alerts used to open Watches without naming the alert, and updates to them linked to `/benchmark/undefined`.
+- Found while checking: the results page turned a watch on for the run, while Watches and the benchmark page only read the benchmark, so a model that was being watched showed as Off ("text gen model" here). Both now count as one watch, and alerts naming the run find their row. Where watches are stored is unchanged.
+- Finding 4 was partly wrong: this approval came from a benchmark run, so its name is in the run's model list. The name is now read from the recommendation, then the run, then the approval.
+- Rows: `WatchRow` and `WatchSwitch` are used by both panels. The alert itself is `DriftAlertNotice`, the organization's settings `DriftOrgSettings`; settings now have a Save button instead of saving on each change.
+- An acknowledged alert on an approved model stays on its row but no longer counts as needing a look.
+- The late-run warning is real on this setup: the organization's drift schedule has never run (`lastScheduledScanAt` is missing), so the "on" watches here aren't being checked. Nothing calls maintenance locally; see runbook 10.
+- The open alert on "Outage apology emails" predates the new rule, so it stays open until New models is turned on and off once.
+- Not done: no real watch, alert or schedule was changed, and no check was run.
+
+
 # Comparison results page: votes that count once, answers that all show (2026-12-18, built)
 
 Reviewed `src/components/quick-compare/QuickCompareResults.svelte` and the `Comparison*` parts at `/compare/6b246e869ecfedd083e097b0` (two models, one vote, a saved choice), at 1440px and 375px: Review, Results, All responses, blind review and Edit and rerun. The layout (header, prompt, tabs, decision panel) is the reference for other pages and stays. Not seen on screen: a run with failures, image answers, earlier runs, or more than two models; findings on those are from the code.

@@ -18,6 +18,7 @@ import {
 	type BenchmarkDocument,
 } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import { PROJECTS_COLLECTION, type ProjectDocument, type ProjectRequirements } from "../../../../modules/projects/project.schema";
+import { FIND_ROUTES } from "../../../../find/routes";
 import { DriftRepository } from "./drift.repository";
 import {
 	DRIFT_WATCH_SNAPSHOTS_COLLECTION,
@@ -327,11 +328,7 @@ export async function createAlert(
 	const result = await repo.upsertDetectedAlert(input);
 	if (!result.created) return 0;
 	const alert = result.alert;
-	const href = !alert.projectId
-		? "/app/projects"
-		: alert.quickCompareId
-			? `/app/projects/${alert.projectId}/watches?driftAlert=${alert._id}`
-			: `/app/projects/${alert.projectId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}`;
+	const href = FIND_ROUTES.driftAlert({ id: alert._id.toString(), projectId: alert.projectId?.toString() });
 	// The project owner and whoever turned drift watch on, when the org sends drift alerts in-app.
 	const watched = inApp && alert.benchmarkId
 		? await db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).findOne(

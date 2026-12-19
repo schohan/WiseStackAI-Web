@@ -1,3 +1,7 @@
+import type { DriftAlertView } from "./drift-alerts";
+import type { DriftScheduleView } from "./drift-schedule";
+import { formatPer1MPrice } from "./find/model-pricing";
+
 /** Browser calls for drift watches on a comparison's model choice. */
 
 export type PromptCheckStatus = "queued" | "running" | "same" | "changed" | "failed" | "skipped";
@@ -55,6 +59,26 @@ export interface PromptWatchAccess {
   canView: boolean;
   canConfigure: boolean;
   creditsPerCheck: number;
+  canConfigureApproved: boolean;
+  canSettleAlerts: boolean;
+  canEditSchedule: boolean;
+}
+
+/** A model choice nobody has turned a watch on for. */
+export interface UnwatchedChoiceView {
+  quickCompareId: string;
+  choiceName: string;
+  model: PromptWatchView["model"];
+}
+
+/** Everything the project's Watches page lists, except the approved models themselves. */
+export interface ProjectWatchesView {
+  watches: PromptWatchView[];
+  unwatched: UnwatchedChoiceView[];
+  approvedAlerts: DriftAlertView[];
+  /** Null until the organization turns its first watch on. */
+  schedule: DriftScheduleView | null;
+  access: PromptWatchAccess;
 }
 
 /** Why the watch can't be read: drift monitoring is off, or the member may not see drift data. */
@@ -109,7 +133,7 @@ export function acceptComparisonWatch(orgId: string, matchId: string) {
 }
 
 export function listProjectPromptWatches(orgId: string, projectId: string) {
-  return call<{ watches: PromptWatchView[]; access: PromptWatchAccess }>(`/api/orgs/${orgId}/projects/${projectId}/prompt-watches`);
+  return call<ProjectWatchesView>(`/api/orgs/${orgId}/projects/${projectId}/prompt-watches`);
 }
 
 /** One line on what the last check found, for a status chip. */
@@ -145,10 +169,9 @@ export function newModelsLabel(watch: PromptWatchView | null): string {
   return part.lastScanAt ? "Nothing new" : "Watching";
 }
 
-/** A price per 1K tokens (input plus output), or "no price". */
-export function formatPricePer1k(price: number | null): string {
-  if (price === null) return "no price";
-  return `$${price < 0.01 ? price.toFixed(4) : price.toFixed(3)} / 1K tokens`;
+/** Input plus output price, stored per 1K tokens and shown per 1M like the rest of the app. */
+export function formatCombinedPrice(per1k: number | null): string {
+  return per1k === null ? "no price" : `${formatPer1MPrice(per1k)} per 1M tokens, input + output`;
 }
 
 /** Query for the composer: the comparison to copy and the models to select, chosen model first. */

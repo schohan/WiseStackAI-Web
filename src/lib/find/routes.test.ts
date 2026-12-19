@@ -30,6 +30,8 @@ describe("FIND_ROUTES", () => {
 		expect(FIND_ROUTES.projectQuickCompareNew("ws1")).toBe("/app/projects/ws1/compare/new");
 		expect(FIND_ROUTES.projectQuickCompareDetail("ws1", "m1")).toBe("/app/projects/ws1/compare/m1");
 		expect(FIND_ROUTES.projectWatches("ws1")).toBe("/app/projects/ws1/watches");
+		expect(FIND_ROUTES.driftAlert({ id: "a1", projectId: "ws1" })).toBe("/app/projects/ws1/watches?driftAlert=a1");
+		expect(FIND_ROUTES.driftAlert({ id: "a1" })).toBe("/app/projects");
 		expect(FIND_ROUTES.projectPrompts("ws1")).toBe("/app/projects/ws1/prompts");
 	});
 

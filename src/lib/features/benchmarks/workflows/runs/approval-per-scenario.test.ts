@@ -17,7 +17,7 @@ vi.mock("../../../model-registry/workflows/catalog/inference-registry.service", 
 
 const { BenchmarkService } = await import("./benchmark.service");
 const { DecisionHistoryService, decisionStatusOf } = await import("./decision-history.service");
-const { describeReplacedApprovals, findApprovalsToReplace, watchToCarry } = await import("./approval-supersede");
+const { describeReplacedApprovals, findApprovalsToReplace, findApprovalWatches, watchToCarry } = await import("./approval-supersede");
 const { scenarioKey, isCurrentApproval } = await import("../../../../find/approval-scope");
 const { splitCurrentApproval, migration040ApprovalPerScenario } = await import("../../../../db/migrations/040-approval-per-scenario");
 
@@ -154,6 +154,27 @@ describe("approval per project and scenario", () => {
   it("takes the scenario from the Quick Compare, and General when it has none", async () => {
     expect((await decide(docQaMatch, "openai/gpt-a")).scenarioId).toBe("DOC_QA");
     expect((await decide(chatMatch, "openai/gpt-a")).scenarioId).toBeUndefined();
+  });
+
+  it("treats a run and its benchmark as one watch: shown from either, never doubled, off for both", async () => {
+    const definition = new ObjectId();
+    const run = new ObjectId();
+    const approvedModel = { modelId: modelA, tier: "balanced" as const, acceptedAt: new Date(), acceptedBy: approver.actorId };
+    const base = { organizationId: orgId, teamId: new ObjectId(), projectId: new ObjectId(), status: "active", createdAt: new Date(), updatedAt: new Date() };
+    const on = { enabled: true, enabledAt: new Date("2026-01-01"), types: ["pricing"] };
+    await db.collection("benchmarks").insertMany([
+      { ...base, _id: definition, kind: "definition", name: "B", approvedModel },
+      { ...base, _id: run, kind: "run", definitionId: definition, name: "B run", approvedModel, driftWatch: on },
+    ]);
+    const service = new BenchmarkService(db, orgId);
+    const load = async (_id: ObjectId) => (await db.collection("benchmarks").findOne({ _id })) as never;
+    expect(await service.approvalWatch(await load(definition))).toMatchObject({ enabled: true, types: ["pricing"] });
+    const watches = await findApprovalWatches(db, orgId, await load(definition));
+    expect(watches.map((record) => record._id)).toEqual([run]);
+
+    await service.setDriftWatch(definition, { enabled: false }, approver);
+    expect(await findApprovalWatches(db, orgId, await load(definition))).toEqual([]);
+    expect(await service.approvalWatch(await load(run))).toBeUndefined();
   });
 
   it("replaces the earlier approval in the same scenario only, keeps its history and moves its drift watch", async () => {

@@ -82,6 +82,13 @@ export function chosenAnswer(trial: QuickCompareDocument): {
   };
 }
 
+/** A model choice nobody has turned a watch on for. */
+export interface UnwatchedChoice {
+  quickCompareId: string;
+  choiceName: string;
+  model: PromptWatchModel;
+}
+
 /**
  * Drift watches on comparisons: the chosen model answers the comparison's prompt again on the drift
  * schedule, and an answer that differs from the baseline raises an `output_changed` alert.
@@ -110,6 +117,41 @@ export class PromptWatchService {
 
   async listByProject(projectId: ObjectId): Promise<PromptWatchDocument[]> {
     return this.col().find({ organizationId: this.orgId, projectId }).sort({ updatedAt: -1 }).limit(200).toArray();
+  }
+
+  /** Model choices in the project with no watch yet, newest first. Archived comparisons are left out. */
+  async unwatchedChoices(projectId: ObjectId): Promise<UnwatchedChoice[]> {
+    const watched = await this.col().distinct("quickCompareId", { organizationId: this.orgId, projectId });
+    const trials = await this.db
+      .collection<QuickCompareDocument>(QUICK_COMPARES_COLLECTION)
+      .find(
+        {
+          organizationId: this.orgId,
+          projectId,
+          _id: { $nin: watched },
+          winnerInferenceId: { $exists: true },
+          "choice.name": { $exists: true },
+          archivedAt: { $exists: false },
+        },
+        { projection: { winnerInferenceId: 1, choice: 1, models: 1, "runs.models": 1 } },
+      )
+      .sort({ "choice.chosenAt": -1 })
+      .limit(200)
+      .toArray();
+    return trials.map((trial) => {
+      const model = [trial.models, ...(trial.runs ?? []).map((run) => run.models)]
+        .flat()
+        .find((row) => row?.inferenceId === trial.winnerInferenceId);
+      return {
+        quickCompareId: trial._id.toString(),
+        choiceName: trial.choice!.name,
+        model: {
+          inferenceId: trial.winnerInferenceId!,
+          displayName: model?.displayName ?? trial.winnerInferenceId!,
+          providerSlug: model?.providerSlug ?? "",
+        },
+      };
+    });
   }
 
   /** Watches of many projects at once (the Projects page), newest first. */
@@ -165,7 +207,8 @@ export class PromptWatchService {
 
   /**
    * Turns the new model watch on or off. Turning it on starts counting new models from now, and
-   * creates the watch (answer check off) when the comparison has none.
+   * creates the watch (answer check off) when the comparison has none. Turning it off resolves its
+   * open alerts; the models already found stay on the watch for when it is turned on again.
    */
   async watchNewModels(quickCompareId: ObjectId, on: boolean, ctx: PromptWatchContext): Promise<PromptWatchDocument> {
     if (!on) {
@@ -175,6 +218,7 @@ export class PromptWatchService {
         { returnDocument: "after" },
       );
       if (!watch) throw new PromptWatchError("New models aren't watched for this comparison", "NOT_FOUND");
+      await this.resolveNewModelAlerts(watch._id, ctx.actorId);
       await this.logAudit(ctx, "drift.prompt_watch.disable", quickCompareId, { watchId: watch._id.toString(), part: "newModels" });
       return watch;
     }
@@ -207,13 +251,18 @@ export class PromptWatchService {
     );
     if (!watch) throw new PromptWatchError("That model isn't on this watch's list", "NOT_FOUND");
     if ((watch.newModels?.found.length ?? 0) === 0) {
-      await this.db.collection<DriftAlertDocument>(DRIFT_ALERTS_COLLECTION).updateMany(
-        { organizationId: this.orgId, promptWatchId: watch._id, type: "new_model", status: { $in: ["new", "acknowledged"] } },
-        { $set: { status: "resolved", resolvedBy: ctx.actorId, resolvedAt: now, updatedAt: now } },
-      );
+      await this.resolveNewModelAlerts(watch._id, ctx.actorId);
     }
     await this.logAudit(ctx, "drift.prompt_watch.dismiss_model", quickCompareId, { watchId: watch._id.toString(), inferenceId });
     return watch;
+  }
+
+  private async resolveNewModelAlerts(watchId: ObjectId, actorId: ObjectId) {
+    const now = new Date();
+    await this.db.collection<DriftAlertDocument>(DRIFT_ALERTS_COLLECTION).updateMany(
+      { organizationId: this.orgId, promptWatchId: watchId, type: "new_model", status: { $in: ["new", "acknowledged"] } },
+      { $set: { status: "resolved", resolvedBy: actorId, resolvedAt: now, updatedAt: now } },
+    );
   }
 
   /** Creates or refreshes the watch from the comparison's model choice, with one part's changes. */
@@ -317,7 +366,7 @@ export class PromptWatchService {
     if (input.maxCredits !== undefined && cost > input.maxCredits) {
       return this.setLastCheck(watch, {
         id: checkId, status: "skipped", trigger: input.trigger, queuedAt: now, finishedAt: now, creditsCharged: 0,
-        errorMessage: `A check costs ${cost} credits, above the drift cap of ${input.maxCredits}.`,
+        errorMessage: `A check costs ${cost} ${cost === 1 ? "credit" : "credits"}, above the drift cap of ${input.maxCredits}.`,
       });
     }
     // Claim the watch first, so two triggers can't both charge.

@@ -12,6 +12,7 @@ import { QUICK_COMPARES_COLLECTION } from "../../../lib/features/quick-compare/w
 import { DRIFT_ALERTS_COLLECTION, DRIFT_CONFIGS_COLLECTION } from "../../../lib/features/drift/workflows/watch/drift.schema.js";
 import { DRIFT_PROMPT_WATCHES_COLLECTION, PromptWatchError } from "../../../lib/features/drift/workflows/prompt-check/prompt-watch.schema.js";
 import { answerChanged, chosenAnswer, PromptWatchService, validThreshold } from "../../../lib/features/drift/workflows/prompt-check/prompt-watch.service.js";
+import { DriftRepository } from "../../../lib/features/drift/workflows/watch/drift.repository.js";
 import { queueDuePromptChecks } from "../../../lib/features/drift/workflows/prompt-check/prompt-check-scheduler.js";
 import { runDueDriftScans } from "../../../lib/features/drift/workflows/watch/drift-scheduler.js";
 import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
@@ -126,6 +127,32 @@ describe("model choice watch", () => {
     expect((await service.listByProjects([projectId])).map((item) => item._id.toString())).toEqual([watch._id.toString()]);
     expect(await service.listByProjects([new ObjectId()])).toEqual([]);
     expect(await service.listByProjects([])).toEqual([]);
+  });
+
+  it("lists choices nobody watches yet, without archived comparisons or ones with no choice", async () => {
+    const service = new PromptWatchService(db, orgId);
+    await service.enable(await comparison(), {}, ctx);
+    const unwatched = await comparison({ choice: { name: "Not watched", chosenAt: new Date() } });
+    await comparison({ archivedAt: new Date() });
+    await comparison({ winnerInferenceId: undefined, choice: undefined });
+    await comparison({ projectId: new ObjectId() });
+    expect(await service.unwatchedChoices(projectId)).toEqual([
+      { quickCompareId: unwatched.toString(), choiceName: "Not watched", model: { inferenceId: "acme/alpha", displayName: "Alpha", providerSlug: "acme" } },
+    ]);
+  });
+
+  it("lists open alerts on approved models only, and reads the schedule without creating one", async () => {
+    const repo = new DriftRepository(db, orgId);
+    expect(await repo.findConfig()).toBeNull();
+    expect(await db.collection(DRIFT_CONFIGS_COLLECTION).countDocuments({})).toBe(0);
+    const base = { organizationId: orgId, projectId, type: "pricing", message: "m", detectedAt: new Date() };
+    await db.collection(DRIFT_ALERTS_COLLECTION).insertMany([
+      { ...base, dedupeKey: "1", benchmarkId: new ObjectId(), status: "new" },
+      { ...base, dedupeKey: "2", benchmarkId: new ObjectId(), status: "dismissed" },
+      { ...base, dedupeKey: "3", quickCompareId: new ObjectId(), status: "new" },
+      { ...base, dedupeKey: "4", benchmarkId: new ObjectId(), status: "new", projectId: new ObjectId() },
+    ]);
+    expect((await repo.openBenchmarkAlerts(projectId)).map((alert) => alert.dedupeKey)).toEqual(["1"]);
   });
 
   it("watches the chosen answer, charges one credit per check, and reads an unchanged answer as the same", async () => {
@@ -346,6 +373,17 @@ describe("new model watch", () => {
     await expect(service.dismissNewModel(id, "acme/two", ctx)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  it("resolves the open alert when turned off, and keeps the models it found", async () => {
+    const id = await comparison();
+    const service = new PromptWatchService(db, orgId);
+    await service.watchNewModels(id, true, ctx);
+    await registry([{ id: "acme/alpha", price: 0.01 }, { id: "acme/one", price: 0.001, createdAt: later(1) }]);
+    await scanNewModelsForPromptWatches(db, orgId);
+    const off = await service.watchNewModels(id, false, ctx);
+    expect(off.newModels?.found.map((row) => row.inferenceId)).toEqual(["acme/one"]);
+    expect((await db.collection(DRIFT_ALERTS_COLLECTION).findOne({ type: "new_model" }))?.status).toBe("resolved");
+  });
+
   it("only reads models that can read images when the comparison had files", async () => {
     const id = await comparison({ attachments: [{ fileId: "f1", name: "a.png", mimeType: "image/png" }] });
     const service = new PromptWatchService(db, orgId);
@@ -371,6 +409,7 @@ describe("new model watch", () => {
     ]);
     const off = await service.watchNewModels(id, false, ctx);
     expect(off).toMatchObject({ enabled: true, newModels: { enabled: false } });
+    expect(off.newModels?.found).toEqual([]);
     expect(await scanNewModelsForPromptWatches(db, orgId)).toEqual({ watchesScanned: 0, alertsCreated: 0 });
 
     await service.watchNewModels(id, true, ctx);

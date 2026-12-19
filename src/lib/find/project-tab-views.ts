@@ -2,7 +2,9 @@
  * What each project tab shows first: the next step on each comparison, the comparison and
  * watch filters, what needs a look, and the counts beside the project's tabs.
  */
+import type { DriftAlertView } from "../drift-alerts";
 import type { PromptWatchView } from "../prompt-watch-api";
+import { isCurrentApproval } from "./approval-scope";
 import type { ProjectBenchmark } from "./types";
 
 export type Tone = "success" | "warning" | "danger" | "info" | "neutral";
@@ -119,7 +121,7 @@ export const SEARCH_THRESHOLD = 8;
 
 // ---- Watches -------------------------------------------------------------------------------
 
-export type WatchAttention = "answer-changed" | "new-models" | "check-failed";
+export type WatchAttention = "answer-changed" | "new-models" | "check-failed" | "check-skipped";
 
 /** Why a watch needs a look, most important first; empty when it does not. */
 export function watchAttention(watch: PromptWatchView): WatchAttention[] {
@@ -130,6 +132,7 @@ export function watchAttention(watch: PromptWatchView): WatchAttention[] {
 	}
 	if (watch.newModels?.enabled && watch.newModels.found.length > 0) reasons.push("new-models");
 	if (watch.enabled && check?.status === "failed") reasons.push("check-failed");
+	if (watch.enabled && check?.status === "skipped") reasons.push("check-skipped");
 	return reasons;
 }
 
@@ -137,6 +140,7 @@ export const WATCH_ATTENTION_LABELS: Record<WatchAttention, string> = {
 	"answer-changed": "Answer changed",
 	"new-models": "New models found",
 	"check-failed": "Check failed",
+	"check-skipped": "Check skipped",
 };
 
 export interface WatchSummary {
@@ -163,12 +167,20 @@ export function watchSummary(watches: readonly PromptWatchView[]): WatchSummary 
 	};
 }
 
-/** Watches that need a look first, then the rest, each group newest first. */
-export function sortWatches(watches: readonly PromptWatchView[]): { attention: PromptWatchView[]; rest: PromptWatchView[] } {
-	const newest = (a: PromptWatchView, b: PromptWatchView) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
-	const attention = watches.filter((watch) => watchAttention(watch).length > 0).sort(newest);
-	const rest = watches.filter((watch) => watchAttention(watch).length === 0).sort(newest);
-	return { attention, rest };
+/** Approved models the Watches page lists: current approvals on benchmarks that aren't archived. */
+export function currentApprovals(benchmarks: readonly ProjectBenchmark[]): ProjectBenchmark[] {
+	return benchmarks.filter((benchmark) => !benchmark.archivedAt && isCurrentApproval(benchmark.approvedModel));
+}
+
+/** Whether an alert is about this benchmark's approved model; one turned on from a run names the run. */
+export function isApprovalAlert(benchmark: ProjectBenchmark, alert: Pick<DriftAlertView, "benchmarkId">): boolean {
+	return alert.benchmarkId !== undefined
+		&& (alert.benchmarkId === benchmark._id || Boolean(benchmark.runs?.some((run) => run._id === alert.benchmarkId)));
+}
+
+/** An approved model needs a look while one of its alerts is new; acknowledging it is enough. */
+export function approvalNeedsLook(benchmark: ProjectBenchmark, alerts: readonly DriftAlertView[]): boolean {
+	return alerts.some((alert) => alert.status === "new" && isApprovalAlert(benchmark, alert));
 }
 
 // ---- Benchmarks ----------------------------------------------------------------------------
@@ -195,13 +207,17 @@ export function projectTabCounts(input: {
 	comparisons?: number | null;
 	watches?: readonly PromptWatchView[] | null;
 	benchmarks?: readonly ProjectBenchmark[] | null;
+	/** Open alerts on approved models. */
+	approvedAlerts?: readonly DriftAlertView[] | null;
 }): ProjectTabCounts {
 	const counts: ProjectTabCounts = {};
 	if (input.comparisons != null) counts.comparisons = input.comparisons;
-	if (input.watches) {
-		const summary = watchSummary(input.watches);
-		counts.watches = summary.watching;
-		counts.watchAlerts = input.watches.filter((watch) => watchAttention(watch).length > 0).length;
+	if (input.watches || input.approvedAlerts) {
+		const watches = input.watches ?? [];
+		const approved = currentApprovals(input.benchmarks ?? []);
+		counts.watches = watchSummary(watches).watching + approved.filter((benchmark) => benchmark.driftWatch?.enabled).length;
+		counts.watchAlerts = watches.filter((watch) => watchAttention(watch).length > 0).length
+			+ approved.filter((benchmark) => approvalNeedsLook(benchmark, input.approvedAlerts ?? [])).length;
 	}
 	if (input.benchmarks) {
 		counts.benchmarks = input.benchmarks.filter((benchmark) => benchmark.kind !== "decision" && benchmarkNeedsAttention(benchmark)).length;

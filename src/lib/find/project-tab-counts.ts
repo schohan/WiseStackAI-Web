@@ -19,9 +19,14 @@ export function loadProjectTabCounts(
 	if (!pending) {
 		pending = Promise.all([
 			access.quickCompare ? fetchQuickCompareSummaries(orgId, [projectId]).then((s) => s[projectId]?.total ?? 0) : null,
-			access.quickCompare ? listProjectPromptWatches(orgId, projectId).then((r) => r.watches).catch(() => null) : null,
+			access.quickCompare || access.benchmarks ? listProjectPromptWatches(orgId, projectId).catch(() => null) : null,
 			access.benchmarks ? listProjectBenchmarks(orgId, projectId).catch(() => null) : null,
-		]).then(([comparisons, watches, benchmarks]) => projectTabCounts({ comparisons, watches, benchmarks }));
+		]).then(([comparisons, watches, benchmarks]) => projectTabCounts({
+			comparisons,
+			watches: access.quickCompare ? watches?.watches : null,
+			benchmarks,
+			approvedAlerts: access.benchmarks ? watches?.approvedAlerts : null,
+		}));
 		// A failed load is retried on the next page.
 		pending.catch(() => cache.delete(key));
 		cache.set(key, pending);

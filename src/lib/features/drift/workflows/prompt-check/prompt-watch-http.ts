@@ -23,6 +23,12 @@ export interface PromptWatchAccess {
   canView: boolean;
   canConfigure: boolean;
   creditsPerCheck: number;
+  /** Turn an approved model's watch on or off. */
+  canConfigureApproved: boolean;
+  /** Acknowledge or dismiss an approved model's alert. */
+  canSettleAlerts: boolean;
+  /** Change the organization's drift schedule. */
+  canEditSchedule: boolean;
 }
 
 /**
@@ -47,6 +53,9 @@ export async function withPromptWatchAuth(context: APIContext, need: "view" | "c
     canView: keys.has("drift.view"),
     canConfigure: keys.has("drift.configure") && keys.has("quickCompare.run"),
     creditsPerCheck: PROMPT_CHECK_CREDITS,
+    canConfigureApproved: keys.has("benchmark.run"),
+    canSettleAlerts: keys.has("drift.configure"),
+    canEditSchedule: keys.has("org.manage"),
   };
   if (!access.featureEnabled) {
     return jsonResponse({ error: "Drift monitoring is not enabled for this organization", code: "FEATURE_DISABLED" }, 403);

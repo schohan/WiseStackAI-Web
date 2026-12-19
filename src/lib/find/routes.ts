@@ -96,6 +96,11 @@ export const FIND_ROUTES = {
 	/** Benchmark definition detail (job status hub). */
 	projectBenchmarkDetail: (projectId: string, definitionId: string) =>
 		`/app/projects/${projectId}/benchmark/${definitionId}`,
+	/** Where an alert is dealt with: the project's Watches, opened at the row it is about. */
+	driftAlert: (alert: { id: string; projectId?: string | null }) =>
+		alert.projectId
+			? `/app/projects/${alert.projectId}/watches?driftAlert=${encodeURIComponent(alert.id)}`
+			: "/app/projects",
 	projectBenchmarkRunResults: (
 		projectId: string,
 		definitionId: string,
