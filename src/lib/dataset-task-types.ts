@@ -250,7 +250,7 @@ export function extractionDatasetProblem(
 	samples: ReadonlyArray<{ expected?: unknown }>,
 ): string | null {
 	if (!fieldSchema || fieldSchema.length === 0) {
-		return "This extraction dataset has no fields defined. Add its fields on the dataset page before running.";
+		return "This dataset has no fields defined. Add its fields on the dataset page before running.";
 	}
 	const notObjects = samples.filter((sample) => !expectedObject(sample)).length;
 	if (notObjects > 0) {

@@ -1,275 +1,117 @@
 <script lang="ts">
+	/** The settings few runs need to change. Each is checked as it is typed; only a valid value reaches `config`. */
+	import { onDestroy } from "svelte";
 	import FieldHelp from "../../../../components/find/FieldHelp.svelte";
-
-	interface RunConfig {
-		runsPerSample: number;
-		temperature?: number;
-		seed?: number;
-		concurrency?: number;
-		budget?: { maxCostUsd?: number; maxTokens?: number };
-		timeoutSeconds?: number;
-		maxRetries?: number;
-		parameters?: Record<string, unknown>;
-	}
+	import {
+		MAX_CONCURRENCY,
+		readRunControls,
+		runControlLabel,
+		runControlProblem,
+		withRunControl,
+		type RunControlId,
+		type RunControls,
+	} from "../workflows/runs/run-controls";
 
 	interface Props {
-		config?: RunConfig;
-		parametersText?: string;
+		config: RunControls;
 		disabled?: boolean;
-		onchange: (config: RunConfig) => void;
+		onchange: (config: RunControls) => void;
+		/** The settings that can't be used as typed, by id. */
+		onproblems: (problems: Partial<Record<RunControlId, string>>) => void;
 	}
 
-	let { config = $bindable<RunConfig>({ runsPerSample: 1 }), parametersText = $bindable(), disabled = false, onchange }: Props = $props();
-	const displayedParametersText = $derived(
-		parametersText ?? (Object.keys(config.parameters ?? {}).length ? JSON.stringify(config.parameters, null, 2) : ""),
-	);
-	const parsedParameters = $derived(parseParameters(displayedParametersText));
+	let { config, disabled = false, onchange, onproblems }: Props = $props();
 
-	function numberValue(value: string): number | undefined {
-		if (!value.trim()) return undefined;
-		const number = Number(value);
-		return Number.isFinite(number) ? number : undefined;
+	const GROUPS: Array<{ title: string; note?: string; fields: Array<{ id: RunControlId; blank: string; used: string; why: string }> }> = [
+		{
+			title: "Answers",
+			fields: [
+				{ id: "runsPerSample", blank: "1", used: "1 to 10. Every answer costs credits, so 3 costs three times as much as 1.", why: "Ask more than once when answers vary. 3 or more shows whether a score holds up." },
+				{ id: "temperature", blank: "Provider's default", used: "Blank uses the provider's own, often 1. You can set 0 to 2.", why: "Use 0 to 0.3 when a case has one right answer, such as a label. Go higher to test variety, such as creative writing." },
+				{ id: "seed", blank: "None", used: "Blank sends none. Sent to providers that take one; Anthropic doesn't.", why: "Set one when you will run this again and want a change in score to come from the model or the dataset." },
+				{ id: "maxReplyTokens", blank: "Provider's default", used: "In tokens, about three quarters of a word each. Blank uses the provider's default; Anthropic stops at 1,024.", why: "Raise it when answers are cut off. Lower it to keep them short." },
+			],
+		},
+		{
+			title: "Running",
+			fields: [
+				{ id: "concurrency", blank: String(MAX_CONCURRENCY), used: `1 to ${MAX_CONCURRENCY}. Blank uses ${MAX_CONCURRENCY}, the fastest.`, why: "Lower it when a provider limits how many requests you can send." },
+				{ id: "timeoutSeconds", blank: "Provider's default", used: "In seconds, for each answer from the models you compare.", why: "Shorten it so a stuck call fails sooner. Lengthen it for long prompts or slow models." },
+				{ id: "maxRetries", blank: "2", used: "0 to 10. Blank tries twice more after a failure.", why: "Set 0 when the first failure should count against the model." },
+			],
+		},
+		{
+			title: "Stop an answer after",
+			note: "For cases where a model calls tools and can keep going. These apply to one answer, not the whole run.",
+			fields: [
+				{ id: "maxCostUsd", blank: "No limit", used: "In US dollars, per answer. An answer that goes over counts as failed.", why: "Set it when an answer can call tools many times." },
+				{ id: "maxTokens", blank: "No limit", used: "Per answer, counting every step it takes. An answer that goes over counts as failed.", why: "Use it to stop an answer that keeps generating or calling tools." },
+			],
+		},
+	];
+
+	/** What is being typed, kept as typed until it can be used. */
+	let typed = $state<Partial<Record<RunControlId, string>>>({});
+	const saved = $derived(readRunControls(config));
+
+	function read(text: string): number | undefined {
+		return text.trim() ? Number(text) : undefined;
 	}
 
-	function update(patch: Partial<RunConfig>) {
-		config = { ...config, ...patch };
-		onchange(config);
-	}
-
-	function parseParameters(value: string): { parameters?: Record<string, unknown>; error?: string } {
-		if (!value.trim()) return {};
-		try {
-			const parsed = JSON.parse(value);
-			if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") {
-				throw new Error("Parameters must be a JSON object.");
+	const problems = $derived.by(() => {
+		const found: Partial<Record<RunControlId, string>> = {};
+		for (const group of GROUPS) {
+			for (const { id } of group.fields) {
+				const text = typed[id];
+				const problem = runControlProblem(id, text === undefined ? saved[id] : read(text));
+				if (problem) found[id] = problem;
 			}
-			return { parameters: parsed as Record<string, unknown> };
-		} catch (error) {
-			return { error: error instanceof Error ? error.message : "Invalid JSON." };
 		}
+		return found;
+	});
+
+	$effect(() => onproblems(problems));
+	onDestroy(() => onproblems({}));
+
+	function type(id: RunControlId, text: string) {
+		typed[id] = text;
+		const value = read(text);
+		if (!runControlProblem(id, value)) onchange(withRunControl(config, id, value));
 	}
 
-	function updateParameters(value: string) {
-		parametersText = value;
-		if (!parsedParameters.error) update({ parameters: parsedParameters.parameters });
-	}
-
-	function inputValue(event: Event): string {
-		return (event.currentTarget as HTMLInputElement).value;
+	function leave(id: RunControlId) {
+		if (!problems[id]) delete typed[id];
 	}
 </script>
 
-<fieldset class="space-y-4" {disabled}>
-	<legend class="text-sm font-medium text-ink">Run controls</legend>
-	<p class="text-xs text-ink-subtle">
-		Sampling changes the answers you score. Limits cap how hard the run is allowed to work. Each
-		help icon explains when to change that control and which value a blank field keeps.
-	</p>
-
-	<div class="space-y-2">
-		<p class="text-xs font-medium text-ink-muted">Sampling</p>
-		<div class="grid gap-3 sm:grid-cols-2">
-			<div class="form-group">
-				<div class="flex items-center gap-1">
-					<label for="run-repetitions" class="form-label text-xs">Repetitions</label>
-					<FieldHelp
-						id="run-help-repetitions"
-						label="Repetitions"
-						used="Starts at 1, and stays between 1 and 10. Model calls and credits are models × samples × this number."
-						why="Send every sample to each model more than once when answers vary. 1 is a first comparison. 3 or more shows whether a score holds up across replies."
-					/>
-				</div>
-				<input
-					id="run-repetitions"
-					class="form-input text-sm"
-					type="number"
-					min="1"
-					max="10"
-					value={config.runsPerSample}
-					onchange={(event) =>
-						update({
-							runsPerSample: Math.max(1, Math.min(10, Number(inputValue(event)) || 1)),
-						})}
-				/>
+<div class="space-y-5">
+	{#each GROUPS as group (group.title)}
+		<fieldset class="space-y-2" {disabled}>
+			<legend class="eyebrow">{group.title}</legend>
+			{#if group.note}<p class="text-xs text-ink-subtle">{group.note}</p>{/if}
+			<div class="grid gap-3 sm:grid-cols-2">
+				{#each group.fields as field (field.id)}
+					<div>
+						<div class="mb-1 flex items-center gap-1">
+							<label for="run-{field.id}" class="form-label">{runControlLabel(field.id)}</label>
+							<FieldHelp id="run-help-{field.id}" label={runControlLabel(field.id)} used={field.used} why={field.why} />
+						</div>
+						<input
+							id="run-{field.id}"
+							class="form-input"
+							type="text"
+							inputmode="decimal"
+							placeholder={field.blank}
+							value={typed[field.id] ?? saved[field.id] ?? ""}
+							aria-invalid={problems[field.id] ? "true" : undefined}
+							aria-describedby={problems[field.id] ? `run-${field.id}-error` : undefined}
+							oninput={(event) => type(field.id, event.currentTarget.value)}
+							onblur={() => leave(field.id)}
+						/>
+						{#if problems[field.id]}<p id="run-{field.id}-error" class="text-error mt-1">{problems[field.id]}</p>{/if}
+					</div>
+				{/each}
 			</div>
-			<div class="form-group">
-				<div class="flex items-center gap-1">
-					<label for="run-temperature" class="form-label text-xs">Temperature</label>
-					<FieldHelp
-						id="run-help-temperature"
-						label="Temperature"
-						used="Blank leaves temperature unset, so the provider uses its own default, often 1. You can set 0–2."
-						why="Use 0 to 0.3 when a sample has a right answer, such as a label or an extraction, so the score reflects the model. Use a higher value when you are measuring variety, such as creative writing."
-					/>
-				</div>
-				<input
-					id="run-temperature"
-					class="form-input text-sm"
-					type="number"
-					min="0"
-					max="2"
-					step="0.1"
-					placeholder="Provider default"
-					value={config.temperature ?? ""}
-					onchange={(event) => update({ temperature: numberValue(inputValue(event)) })}
-				/>
-			</div>
-			<div class="form-group">
-				<div class="flex items-center gap-1">
-					<label for="run-seed" class="form-label text-xs">Seed</label>
-					<FieldHelp
-						id="run-help-seed"
-						label="Seed"
-						used="Blank leaves the seed unset, so each call is sampled on its own. A whole number is saved on the run as the sampling seed."
-						why="Set a seed when you will rerun this benchmark and want a score change to come from the model or the dataset."
-					/>
-				</div>
-				<input
-					id="run-seed"
-					class="form-input text-sm"
-					type="number"
-					step="1"
-					placeholder="None"
-					value={config.seed ?? ""}
-					onchange={(event) => update({ seed: numberValue(inputValue(event)) })}
-				/>
-			</div>
-		</div>
-	</div>
-
-	<div class="space-y-2">
-		<p class="text-xs font-medium text-ink-muted">Limits</p>
-		<div class="grid gap-3 sm:grid-cols-2">
-			<div class="form-group">
-				<div class="flex items-center gap-1">
-					<label for="run-concurrency" class="form-label text-xs">Concurrency</label>
-					<FieldHelp
-						id="run-help-concurrency"
-						label="Concurrency"
-						used="Blank runs up to 8 samples at a time. A number from 1 to 100 is saved on the run as the requested limit."
-						why="Lower it when a provider is rate-limiting the run. Raise it when a large dataset is waiting on the network and you want it to finish sooner."
-					/>
-				</div>
-				<input
-					id="run-concurrency"
-					class="form-input text-sm"
-					type="number"
-					min="1"
-					max="100"
-					placeholder="8"
-					value={config.concurrency ?? ""}
-					onchange={(event) => update({ concurrency: numberValue(inputValue(event)) })}
-				/>
-			</div>
-			<div class="form-group">
-				<div class="flex items-center gap-1">
-					<label for="run-timeout" class="form-label text-xs">Timeout (seconds)</label>
-					<FieldHelp
-						id="run-help-timeout"
-						label="Timeout (seconds)"
-						used="Blank waits up to 60 seconds for each model call. A number of seconds is saved on the run as the requested timeout."
-						why="Shorten it when a hung call should fail fast so the rest of the dataset can continue. Lengthen it for long prompts or slow models."
-					/>
-				</div>
-				<input
-					id="run-timeout"
-					class="form-input text-sm"
-					type="number"
-					min="1"
-					placeholder="60"
-					value={config.timeoutSeconds ?? ""}
-					onchange={(event) => update({ timeoutSeconds: numberValue(inputValue(event)) })}
-				/>
-			</div>
-			<div class="form-group">
-				<div class="flex items-center gap-1">
-					<label for="run-retries" class="form-label text-xs">Retries</label>
-					<FieldHelp
-						id="run-help-retries"
-						label="Retries"
-						used="Blank uses 2 retries: the first try, then up to 2 more. You can set 0–10."
-						why="Keep retries when a timeout, rate limit, or provider error should be tried again before that sample fails. Set 0 when the first failure should count."
-					/>
-				</div>
-				<input
-					id="run-retries"
-					class="form-input text-sm"
-					type="number"
-					min="0"
-					max="10"
-					placeholder="2"
-					value={config.maxRetries ?? ""}
-					onchange={(event) => update({ maxRetries: numberValue(inputValue(event)) })}
-				/>
-			</div>
-			<div class="form-group">
-				<div class="flex items-center gap-1">
-					<label for="run-max-cost" class="form-label text-xs">Max cost (USD)</label>
-					<FieldHelp
-						id="run-help-max-cost"
-						label="Max cost (USD)"
-						used="Blank leaves cost uncapped. The amount you enter fails a sample after its calls pass that many dollars."
-						why="Set a cap when samples call tools and can keep spending. A single reply is checked after it returns, so that one call can finish slightly over the cap."
-					/>
-				</div>
-				<input
-					id="run-max-cost"
-					class="form-input text-sm"
-					type="number"
-					min="0.01"
-					step="0.01"
-					placeholder="No cap"
-					value={config.budget?.maxCostUsd ?? ""}
-					onchange={(event) =>
-						update({
-							budget: { ...config.budget, maxCostUsd: numberValue(inputValue(event)) },
-						})}
-				/>
-			</div>
-			<div class="form-group">
-				<div class="flex items-center gap-1">
-					<label for="run-max-tokens" class="form-label text-xs">Max tokens</label>
-					<FieldHelp
-						id="run-help-max-tokens"
-						label="Max tokens"
-						used="Blank leaves tokens uncapped. The number fails a sample after its replies pass that many tokens. To cap one reply, set max_tokens under Provider parameters."
-						why="Use this to stop a sample that keeps generating or calling tools past a token budget."
-					/>
-				</div>
-				<input
-					id="run-max-tokens"
-					class="form-input text-sm"
-					type="number"
-					min="1"
-					placeholder="No cap"
-					value={config.budget?.maxTokens ?? ""}
-					onchange={(event) =>
-						update({
-							budget: { ...config.budget, maxTokens: numberValue(inputValue(event)) },
-						})}
-				/>
-			</div>
-		</div>
-	</div>
-
-	<div class="form-group block">
-		<div class="flex items-center gap-1">
-			<label for="run-parameters" class="form-label text-xs">Provider parameters (JSON object)</label>
-			<FieldHelp
-				id="run-help-parameters"
-				label="Provider parameters"
-				used="Blank sends no extra parameters. max_tokens in this object caps each reply. Anthropic uses 1024 when max_tokens is omitted. Temperature and Seed override those same keys in this object."
-				why="Use this for model API options that do not have a field above. The usual one is max_tokens, so answers stay short enough to score."
-			/>
-		</div>
-		<textarea
-			id="run-parameters"
-			class="form-input font-mono text-xs"
-			rows="3"
-			placeholder={'{"max_tokens": 512}'}
-			value={displayedParametersText}
-			oninput={(event) => updateParameters((event.currentTarget as HTMLTextAreaElement).value)}
-		></textarea>
-		{#if parsedParameters.error}<span class="text-xs text-danger">{parsedParameters.error}</span>{/if}
-	</div>
-</fieldset>
+		</fieldset>
+	{/each}
+</div>

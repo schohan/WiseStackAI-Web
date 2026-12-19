@@ -1,3 +1,65 @@
+# Benchmark setup, Run step: an honest price, a sensible judge, settings that work (2026-12-19, built)
+
+Reviewed the Run step of `/app/projects/<id>/benchmark/new` (`BenchmarkCreationWizard.svelte`, `BenchmarkMetricsChecklist.svelte`, `BenchmarkPromptPicker.svelte`, `BenchmarkRunConfig.svelte`), and what the server does with each setting. Used at 1280px light and 375px dark on a new "Content Writing" benchmark. The dataset and every save were stood in for, and the submit was answered with "Insufficient credits". No run was started.
+
+**Findings**
+1. Two judge scores are missing from the price. "Criteria met" and "Citation accuracy" call the judge on every answer, but neither the estimate nor the charge counts it (checked by running the pricing code): 2 models × 40 cases is 80 credits with Criteria met, 120 with Answer relevancy. The list of judge scores in `credit-costs.ts` is separate from the one the run uses.
+2. The judge is picked by alphabet (seen). Out of 612 models it chose "AionLabs: Aion 3.5", because that sorts first. The person isn't told, and the judge decides the ranking.
+3. The judge is one plain list of 612 models with no search or prices (seen). Its help says it "scores faithfulness and factual correctness", also when neither is chosen.
+4. Several Advanced settings do nothing (from the code). Seed, Timeout, and every provider parameter except `max_tokens` and temperature are saved but never reach the model. Concurrency is capped at 8, while its help says to raise it up to 100.
+5. Broken settings are sent anyway (seen). With half-written JSON, the error shows but Submit works and drops the parameters without a word. Temperature 9 and concurrency 50 were submitted as typed.
+6. Scores are offered that the server then refuses (from the code). Criteria met needs criteria and Field accuracy needs fields on the dataset. The person finds out only after Submit.
+7. Errors show at the top of the page, out of sight (seen): "Insufficient credits" was 1,123px above the window after pressing Submit at the bottom. Focus doesn't move.
+8. A bad limit isn't marked (seen). "2s" in Max average latency says nothing until Submit, and then only in that message at the top.
+9. The balance isn't shown (seen). Whether it covers the run is known only after Submit, though the server has a balance endpoint.
+10. Scores are ten names without an explanation (seen): "Reference overlap" beside "Reference completeness" and "Abstention". Each has a written description that isn't used here. Nothing says which ones use a judge and cost more.
+11. Nothing says what decides the ranking (from the code). Some scores never count towards it. With only Answer relevancy or Expected label chosen, every model ties on quality and the cheapest ranks first.
+12. Full run is the default and shows no price beside Quick check (seen), so the saving isn't visible. "Costs about 3×" on Consistency isn't a figure either.
+13. "Limits" appears twice with different meanings (seen): what to recommend, and under Advanced, what stops an answer. "Max cost (USD)" reads as a cap for the run, and the summary says "cap $5", but it applies to each answer.
+14. The order puts name and description first (seen), then prompt, scores, judge, size, profile, limits and Advanced in one panel. On a phone the page is 3,789px with Advanced open, and the summary comes last.
+15. A quick check is refused for problems in cases it won't run (from the code): the prompt, fields, criteria and files of the whole dataset are checked first.
+16. The prompt's blanks are checked against the first 100 cases only (from the code), and a prompt that failed to load can still be submitted.
+17. Submitting shows two spinners and a message under the panel (from the code), and "Submit benchmark" doesn't say it spends credits.
+18. The step has its own look (seen): hand-made choice cards, `form-input` on selects, amber text instead of notices, mixed legend styles.
+
+**Plan**
+- [x] 1. One list of judge scores for both the price and the run, so Criteria met and Citation accuracy are priced like the others. A test fails if they ever differ.
+- [x] 2. Choose the judge on purpose: the last one used in this project, else a short list of strong general models kept in code, never a model being compared. If none is available, ask. Say why it was picked.
+- [x] 3. A searchable judge picker with prices, suggested ones first, and help that names the scores it will give.
+- [x] 4. Make Seed, Timeout and provider parameters reach the model call, or remove them. Seed and Timeout: send them. Other provider parameters: keep only `max_tokens`, as its own "Longest answer" field. Concurrency: 1 to 8.
+- [x] 5. Check every field as it is typed, with the reason beside it. Submit waits for them, and the server refuses out-of-range values too.
+- [x] 6. Offer Criteria met and the field scores only when the dataset has criteria or fields. Otherwise show them greyed with the reason.
+- [x] 7. Show errors next to Submit, where the person is. Go to the field when one is at fault.
+- [x] 8. Show the balance with the estimate. When it doesn't cover the run, say so before Submit, with "Add credits" for those who can.
+- [x] 9. List scores in two groups, "Suggested for this dataset" and "More", each with its description, and mark the ones that use a judge.
+- [x] 10. Say which score ranks the models, and warn when none of those chosen can.
+- [x] 11. Put the credits on each choice: Quick check, Full run, Balanced, Consistency.
+- [x] 12. Rename: "Only recommend models under" for the first Limits, "Stop an answer after" for the second, with "per answer" on cost and tokens.
+- [x] 13. Order by what matters: scores and judge, size and answers per case, prompt, recommendation limits, Advanced, then name and description. On a phone the summary comes first, folded.
+- [x] 14. Check only the cases that will run.
+- [x] 15. Check the prompt against every case that will run, and block Submit while it can't be read.
+- [x] 16. One button, "Run benchmark · 80 credits", with one busy state.
+- [x] 17. Shared styles: one choice-card component (listed in the coding standards), `form-select`, notices and section titles. The task type picker uses it too.
+- [x] 18. Tests for pricing, judge choice, settings and checks; scoring doc and runbook 08 updated; keyboard, phone and dark mode; then the full checks and the browser check.
+
+**Decided:** Criteria met and Citation accuracy are charged like the other judge scores, 0.5 credits per answer (80 to 120 in the example), re-runs included.
+
+**Not planned:** pricing by which judge is chosen. Every judge costs the same 0.5 today; changing that is a billing decision of its own.
+
+**Review**
+- Price and run now share one list of judge scores (`runtime/metric-ids.ts`), with a test that compares it to the schema's.
+- `run-controls.ts` holds the limits for every setting. The form checks them as they are typed, and the server refuses a run outside them before any charge. A saved "cases at once" above 8 still runs, at 8.
+- Seed and timeout reach the model call (Anthropic takes no seed). Longest answer no longer cuts the judge's replies short, which it did before.
+- Step 2 differs a little from the plan: the project's last judge is kept only when it is on the suggested list. This project's last judge was "Aion 3.5", picked by alphabet, and would have come straight back.
+- `dataset-run-facts.ts` works out what a run can score and fill, for all cases and for the first 20. The Run step uses it, and the server now checks only the cases it will send.
+- Also fixed: a saved draft forgot "Quick check", so reloading turned it into a full run.
+- The browser check caught one bug the tests missed: the judge list was empty, because the filter looked for "text" and the catalog says "Text-to-text". The test now uses the catalog's words.
+- Phone, dataset of 40 cases, Advanced closed: 2,996px. It was 3,789px with Advanced open, so the two aren't a like-for-like comparison; with Advanced open it is 3,683px.
+- Not tried: a real save or a paid run from the new step, and the seed and timeout against a live provider (covered by tests with a stand-in). A worker running on its own needs a restart to pick up the runtime changes.
+
+
+---
+
 # Benchmark setup, Dataset step: the right dataset, scored the right way (2026-12-19, built)
 
 Reviewed the Dataset step of `/app/projects/<id>/benchmark/new` (`BenchmarkDatasetPicker.svelte`, its selection and loading code in `BenchmarkCreationWizard.svelte`, and the fit rules in `scenario-fit.ts`). Used at 1280px light and 375px dark on a new "Legal Document Summarization" benchmark. The dataset list and every save were stood in for. The panel for a prompt from a comparison was read in the code only.

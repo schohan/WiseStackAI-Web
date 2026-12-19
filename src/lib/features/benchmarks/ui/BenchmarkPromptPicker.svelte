@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getPromptVersion, listPromptTemplates, type PromptTemplateRecord } from "../../../prompt-template-api";
-	import { describeMissingSlots, missingTemplateSlots, type TemplateCase } from "../../../prompt-template-render";
+	import { describeMissingSlots, templateSlots } from "../../../prompt-template-render";
 
 	type PromptChoice = { templateId: string; version: number } | null;
 
@@ -11,15 +11,15 @@
 		value: PromptChoice;
 		/** The project's default prompt, labelled in the list. */
 		projectDefault?: { templateId: string; version: number } | null;
-		/** Cases to check the prompt's slots against (may be a first page of the dataset). */
-		samples?: TemplateCase[];
+		/** How many of the cases this run sends fill each of the prompt's blanks. */
+		slots?: { cases: number; slots: Record<string, number> } | null;
 		disabled?: boolean;
 		onchange: (choice: PromptChoice) => void;
-		/** Called with a reason when the dataset can't fill the prompt, or null when it can. */
+		/** Called with a reason when the run can't use the prompt, or null when it can. */
 		onproblem?: (problem: string | null) => void;
 	}
 
-	let { orgId, projectId, value, projectDefault = null, samples = [], disabled = false, onchange, onproblem }: Props = $props();
+	let { orgId, projectId, value, projectDefault = null, slots = null, disabled = false, onchange, onproblem }: Props = $props();
 	const fieldId = $props.id();
 
 	let prompts = $state<PromptTemplateRecord[]>([]);
@@ -31,13 +31,14 @@
 	const selected = $derived(value ? prompts.find((prompt) => prompt.id === value.templateId) ?? null : null);
 	const versions = $derived(selected?.versions.map((entry) => entry.version) ?? (value ? [value.version] : []));
 	const problem = $derived.by(() => {
-		if (!body || samples.length === 0) return null;
-		const missing = missingTemplateSlots(body, samples);
-		return missing.length ? describeMissingSlots(missing, samples.length) : null;
+		if (!body || !slots) return null;
+		const { cases, slots: filled } = slots;
+		const missing = templateSlots(body).flatMap((slot) => ((filled[slot] ?? 0) < cases ? [{ slot, cases: cases - (filled[slot] ?? 0) }] : []));
+		return missing.length ? describeMissingSlots(missing, cases) : null;
 	});
 
 	$effect(() => {
-		onproblem?.(problem);
+		onproblem?.(bodyError ?? (value && body === null ? "The prompt is still loading." : problem));
 	});
 
 	$effect(() => {
@@ -82,19 +83,19 @@
 	}
 </script>
 
-<fieldset class="mb-5">
-	<legend class="text-sm font-semibold text-ink mb-1">Prompt</legend>
+<fieldset id="run-prompt" tabindex="-1" class="outline-none">
+	<legend class="card-title">Prompt</legend>
 	<p class="mb-2 text-xs text-ink-subtle">
 		Sent with every case, on this run and on re-runs of this benchmark. A new version is only used once you pick it.
 	</p>
 	{#if loading}
 		<p class="text-sm text-ink-subtle">Loading prompts…</p>
 	{:else}
-		<div class="flex flex-wrap gap-2">
+		<div class="grid gap-2 sm:max-w-lg sm:grid-cols-[minmax(0,1fr)_auto]">
 			<label class="sr-only" for="{fieldId}-prompt">Prompt</label>
 			<select
 				id="{fieldId}-prompt"
-				class="form-input max-w-sm"
+				class="form-select"
 				value={value?.templateId ?? ""}
 				{disabled}
 				onchange={(event) => pickPrompt((event.currentTarget as HTMLSelectElement).value)}
@@ -111,7 +112,7 @@
 				<label class="sr-only" for="{fieldId}-version">Version</label>
 				<select
 					id="{fieldId}-version"
-					class="form-input w-auto"
+					class="form-select"
 					value={String(value.version)}
 					{disabled}
 					onchange={(event) => onchange({ templateId: value.templateId, version: Number((event.currentTarget as HTMLSelectElement).value) })}
@@ -123,13 +124,13 @@
 			{/if}
 		</div>
 		{#if loadError}
-			<p role="alert" class="mt-2 text-sm text-danger">{loadError}</p>
+			<p role="alert" class="text-error mt-2">{loadError}</p>
 		{/if}
 		{#if value && selected && value.version < selected.version}
 			<p class="mt-2 text-xs text-ink-muted">v{selected.version} is the latest version of this prompt.</p>
 		{/if}
 		{#if bodyError}
-			<p role="alert" class="mt-2 text-sm text-danger">{bodyError}</p>
+			<p role="alert" class="text-error mt-2">{bodyError}</p>
 		{:else if body}
 			<details class="mt-2">
 				<summary class="cursor-pointer link text-xs">Show the prompt</summary>
@@ -137,7 +138,7 @@
 			</details>
 		{/if}
 		{#if problem}
-			<p role="alert" class="mt-2 text-sm text-amber-800 dark:text-amber-200">{problem}</p>
+			<p role="alert" class="notice notice--warning mt-2">{problem}</p>
 		{/if}
 	{/if}
 </fieldset>

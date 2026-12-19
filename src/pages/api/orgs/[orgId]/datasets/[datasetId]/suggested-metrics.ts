@@ -8,6 +8,8 @@ import {
 	resolveTenantContext,
 } from "../../../../../../lib/middleware";
 import { GoldenDatasetService } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
+import { datasetRunFacts } from "../../../../../../lib/features/benchmarks/workflows/runs/dataset-run-facts";
+import { presentSample } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-profile";
 import { GoldenDatasetRepository } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.repository";
 import { inferSuggestedMetrics } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-metrics";
 import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
@@ -58,13 +60,16 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 		const dataset = await service.getDataset(id);
 		if (!dataset) throw new DatasetNotFoundError(datasetId);
 		const shouldReadRows = !dataset.isSample || !dataset.sampleId || dataset.sampleId === TICKET_ROUTING_SCENARIO_ID;
-		const versionDoc = shouldReadRows ? await new GoldenDatasetRepository(db, orgId).getVersionByNumber(id, version) : undefined;
+		const versionDoc = await new GoldenDatasetRepository(db, orgId).getVersionByNumber(id, version);
 		if (shouldReadRows && !versionDoc) throw new DatasetNotFoundError(`Version ${version} of dataset ${datasetId}`);
 		const suggestedMetrics = inferSuggestedMetrics(
 			{ isSample: dataset.isSample, sampleId: dataset.sampleId, taskType: dataset.taskType, fieldSchema: dataset.fieldSchema },
-			versionDoc?.samples,
+			shouldReadRows ? versionDoc?.samples : undefined,
 		);
-		return jsonResponse({ suggestedMetrics });
+		return jsonResponse({
+			suggestedMetrics,
+			...(versionDoc ? { run: datasetRunFacts(dataset, versionDoc.samples.map(presentSample)) } : {}),
+		});
 	} catch (err) {
 		if (err instanceof DatasetNotFoundError) {
 			return jsonResponse({ error: err.message, code: "DATASET_NOT_FOUND" }, 404);

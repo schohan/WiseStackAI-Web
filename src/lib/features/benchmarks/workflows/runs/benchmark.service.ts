@@ -48,6 +48,7 @@ import type { BenchmarkRunInput } from "../runtime/benchmark-runtime";
 import type { BenchmarkResultRow } from "../runtime/result-rows";
 import { BENCHMARK_RUN_JOB, benchmarkRunActiveKey, type BenchmarkRunJobPayload } from "./benchmark-job.schema";
 import { benchmarkRunInput } from "./benchmark-run-input";
+import { refusedRunControl } from "./run-controls";
 import {
   classifyBenchmarkFailure,
   BENCHMARK_INTERNAL_FAILURE_MESSAGE,
@@ -1894,11 +1895,14 @@ export class BenchmarkService {
     });
     await this.assertJudgeAllowed(config.judge?.modelId, definition.projectId);
     await this.checkBenchmarkLimit();
+    const refused = refusedRunControl(config);
+    if (refused) throw new BenchmarkInvalidStateError(definition.status, "run", refused);
 
-    // Resolve the prompt and check the dataset before a run record exists or credits move.
+    // Resolve the prompt and check the cases this run sends before a run record exists or credits move.
     const promptSnapshot = await this.resolvePromptSnapshot(definition, input.trigger);
-    const definitionSamples = (
-      (await this.datasetRepo.getVersionByNumber(definition.datasetId, definition.datasetVersion))?.samples ?? []
+    const definitionSamples = limitCases(
+      (await this.datasetRepo.getVersionByNumber(definition.datasetId, definition.datasetVersion))?.samples ?? [],
+      config.caseLimit,
     ).map(presentSample);
     if (promptSnapshot) {
       this.assertPromptFitsSamples(promptSnapshot, definitionSamples, definition.status);

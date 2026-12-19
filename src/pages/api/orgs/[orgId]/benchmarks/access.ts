@@ -7,6 +7,7 @@ import {
 import { getPermissionsForUserInOrg } from "../../../../../lib/middleware/rbac";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { isBenchmarksEnabled } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark-access";
+import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { hasPermission } from "../../../../../lib/permissions";
 
 export const prerender = false;
@@ -32,9 +33,13 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   const permissionKeys = await getPermissionsForUserInOrg(db, session.user.id, orgId);
   const permCtx = { permissionKeys, isSuperadmin };
 
+  const canRun = enabled && hasPermission(permCtx, "benchmark.run");
   return jsonResponse({
     enabled,
     canRead: enabled && hasPermission(permCtx, "benchmark.read"),
-    canRun: enabled && hasPermission(permCtx, "benchmark.run"),
+    canRun,
+    // Anyone who can spend the credits may see how many are left; running out says so anyway.
+    ...(canRun ? { creditBalance: await new BillingRepository(db, orgId).getBalance() } : {}),
+    canAddCredits: hasPermission(permCtx, "billing.manage"),
   });
 }

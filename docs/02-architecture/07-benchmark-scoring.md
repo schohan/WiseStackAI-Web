@@ -89,6 +89,8 @@ A run that fails before results are saved, or whose job ends without recording i
 
 ### Guards before submit
 
+All of these look only at the cases the run sends, so a quick check isn't refused for a problem in a later case. The Run step shows the same ones before anything is submitted (`dataset-run-facts.ts`, sent with the suggested metrics).
+
 | Guard | Where | Fails when |
 |---|---|---|
 | Prompt version | `prompt-choice.ts` | No prompt is pinned for the benchmark or project |
@@ -96,7 +98,8 @@ A run that fails before results are saved, or whose job ends without recording i
 | Criteria | same | A research or custom dataset has no criteria while `rubric_score` is selected |
 | Case files | `caseFileRunProblem` (`case-file-run.ts`) | A case references a file that is missing, or cases have images and a chosen model cannot read them |
 | Judge | `assertJudgeAllowed` | The chosen judge model is outside the org's model access list or the project's compliance rules |
-| Credits | `deductRunCredits` | Not enough credits for records × models × runs |
+| Settings | `refusedRunControl` (`run-controls.ts`) | A run setting is out of range, such as temperature 9 |
+| Credits | `deductRunCredits` | Not enough credits: 1 per answer (cases × models × answers per case), plus 0.5 when any score uses the judge |
 
 ## 3. Scoring one case
 
@@ -128,7 +131,7 @@ Retrieval cases return straight after deterministic scoring; they never call the
 
 ## 4. Judge metrics
 
-One judge model per run. Each metric asks the judge for JSON verdicts, then counts them. When a metric cannot be scored (no reference, no passages, no criteria) the case records `{"verdict": "not_scored", "reason": ...}` and the metric is left out of that case's scores, so it does not drag the average down.
+One judge model per run. The wizard starts with the judge the project used last when it is on the suggested list, else another suggested model, preferably from a different maker than the models compared, and never one of them (`ui/judge-choice.ts`; update its list as models change). Each metric asks the judge for JSON verdicts, then counts them. When a metric cannot be scored (no reference, no passages, no criteria) the case records `{"verdict": "not_scored", "reason": ...}` and the metric is left out of that case's scores, so it does not drag the average down.
 
 | Metric | Judge is asked | Score | Not scored when |
 |---|---|---|---|
@@ -183,7 +186,7 @@ flowchart TD
   E -- no --> Q6["quality = mean of remaining metrics<br/>excluding faithfulness, citation, relevancy,<br/>contextual_*, label_match, field:*"]
 ```
 
-Faithfulness, relevancy and retriever scores are diagnostics: they appear in the table but never decide the rank.
+Faithfulness, relevancy and retriever scores are diagnostics: they appear in the table but never decide the rank. `rankingMetrics` holds this order; the Run step uses it to say which score ranks the models, and to warn when none chosen can (they would then be ordered by cost).
 
 ## 6. Recommendations
 

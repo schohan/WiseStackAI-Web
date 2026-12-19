@@ -26,6 +26,8 @@
 		collectionId?: string;
 		/** `?scenarioId=`: a new benchmark starts with this scenario chosen. */
 		initialScenarioId?: string;
+		/** The judge this project's latest benchmark used. */
+		lastJudgeModelId?: string | null;
 	}
 
 	let {
@@ -40,6 +42,7 @@
 		initialBenchmarkId,
 		collectionId,
 		initialScenarioId,
+		lastJudgeModelId = null,
 	}: Props = $props();
 
 	let examplesOpen = $state(false);
@@ -123,6 +126,7 @@
 		{initialBenchmarkId}
 		{projectName}
 		{initialScenarioId}
+		{lastJudgeModelId}
 		{projectCompliance}
 		{projectDefaultPrompt}
 		{collectionId}

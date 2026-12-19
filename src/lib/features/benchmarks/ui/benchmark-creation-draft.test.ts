@@ -26,8 +26,7 @@ const runDraft: BenchmarkCreationDraft = {
 	metrics: ["accuracy", "faithfulness"],
 	metricsDatasetKey: "support-dataset:2",
 	judgeModelId: "judge-model",
-	parametersText: "{\"max_tokens\": ",
-	runConfig: { runsPerSample: 2, temperature: 0.5, parameters: { max_tokens: 500 } },
+	runConfig: { runsPerSample: 2, temperature: 0.5, caseLimit: 20, parameters: { max_tokens: 500 } },
 };
 
 beforeEach(() => {

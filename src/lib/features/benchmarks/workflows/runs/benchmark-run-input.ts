@@ -70,11 +70,13 @@ export function benchmarkRunInput(sources: RunInputSources): BenchmarkRunInput {
 
   const temperature = optionalNumber(config.temperature);
   const seed = optionalNumber(config.seed);
+  const timeoutSeconds = optionalNumber(config.timeoutSeconds);
   const inferenceSettings = {
     ...(config.inferenceSettings ?? {}),
     ...(config.parameters ?? {}),
     ...(temperature !== undefined ? { temperature } : {}),
     ...(seed !== undefined ? { seed } : {}),
+    ...(timeoutSeconds !== undefined ? { timeout_seconds: timeoutSeconds } : {}),
   };
   const maxCostUsd = optionalNumber(config.budget?.maxCostUsd);
   const maxTokens = optionalNumber(config.budget?.maxTokens);

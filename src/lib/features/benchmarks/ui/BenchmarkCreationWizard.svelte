@@ -3,7 +3,7 @@
 	import { filterModels } from "../../../find/model-filter";
 	import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
 	import { fetchModelAccess } from "../../../find/model-access-api";
-	import { onMount, untrack } from "svelte";
+	import { onMount, tick, untrack } from "svelte";
 	import BenchmarkCreationStepper from "./BenchmarkCreationStepper.svelte";
 	import BenchmarkModelShortlistEditor from "../../../../components/find/BenchmarkModelShortlistEditor.svelte";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
@@ -11,12 +11,18 @@
 	import BenchmarkDatasetPicker from "./BenchmarkDatasetPicker.svelte";
 	import BenchmarkMetricsChecklist from "./BenchmarkMetricsChecklist.svelte";
 	import BenchmarkRunConfig from "./BenchmarkRunConfig.svelte";
+	import BenchmarkJudgePicker from "./BenchmarkJudgePicker.svelte";
+	import ChoiceCard from "../../../../components/ui/ChoiceCard.svelte";
+	import { canJudge, startingJudge } from "./judge-choice";
+	import type { DatasetRunFacts } from "../workflows/runs/dataset-run-facts";
+	import type { RunControlId } from "../workflows/runs/run-controls";
 	import BenchmarkPromptPicker from "./BenchmarkPromptPicker.svelte";
 	import { FIND_ROUTES, type ProjectMatchResult } from "../../../find";
 	import { openBenchmarkCreationDraft, type BenchmarkCreationDraft } from "./benchmark-creation-draft";
 	import {
 		createDraftBenchmark,
 		createBenchmarkRun,
+		fetchBenchmarksAccess,
 		discardBenchmarkDraft,
 		updateBenchmarkDraft,
 		updateBenchmarkModelSelection,
@@ -84,6 +90,8 @@
 		projectCompliance?: ProjectCompliance | null;
 		/** The project's default prompt, labelled in the prompt list. */
 		projectDefaultPrompt?: { templateId: string; version: number } | null;
+		/** The judge this project's latest benchmark used. */
+		lastJudgeModelId?: string | null;
 	}
 
 	let {
@@ -100,6 +108,7 @@
 		collectionId,
 		projectCompliance = null,
 		projectDefaultPrompt = null,
+		lastJudgeModelId = null,
 	}: Props = $props();
 
 	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
@@ -130,7 +139,8 @@
 		const latency = read(maxLatencyText);
 		const perRequest = read(maxPerRequestText);
 		return {
-			valid: latency.valid && perRequest.valid,
+			latencyValid: latency.valid,
+			perRequestValid: perRequest.valid,
 			requirements: {
 				maxAvgLatencyMs: latency.value,
 				maxBudget: {
@@ -139,6 +149,10 @@
 				},
 			},
 		};
+	});
+	const limitProblems = $derived({
+		latency: parsedLimits.latencyValid ? null : "Enter milliseconds as a number above 0, or leave it empty.",
+		perRequest: parsedLimits.perRequestValid ? null : "Enter dollars as a number above 0, or leave it empty.",
 	});
 	let draftBenchmarkId = $state<string | null>(null);
 	let draftStatus = $state<string | null>(null);
@@ -191,11 +205,18 @@
 	/** The prompt every run sends; the server starts a new draft on the project default. */
 	let promptChoice = $state<{ templateId: string; version: number } | null>(null);
 	let promptProblem = $state<string | null>(null);
-	/** A first page of the dataset's cases, to check the prompt's slots before running. */
-	let datasetSamples = $state<GoldenDatasetSample[]>([]);
+	/** What a run of the dataset can score and fill, for all its cases and for a quick check. */
+	let runFacts = $state<DatasetRunFacts | null>(null);
 	let judgeModelId = $state("");
 	let runConfig = $state<Omit<BenchmarkConfig, "metrics" | "judge">>({ runsPerSample: 1 });
-	let runParametersText = $state<string>();
+	/** Advanced settings that can't be used as typed. */
+	let controlProblems = $state<Partial<Record<RunControlId, string>>>({});
+	/** Why the judge was picked, until the person picks one. */
+	let judgeReason = $state<string | null>(null);
+	let creditBalance = $state<number | null>(null);
+	let canAddCredits = $state(false);
+	/** The person pressed Run while something stopped it. */
+	let showBlocker = $state(false);
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -208,7 +229,7 @@
 		void fetchModelAccess(orgId).then((access) => (orgAccess = access));
 	});
 	const judgeChoices = $derived(
-		filterModels(allModels, {
+		filterModels(allModels.filter(canJudge), {
 			orgGap: (model) => modelAccessGap({ creatorSlug: model.creatorSlug ?? model.identifier.split("/")[0].toLowerCase(), hosts: model.hosts }, orgAccess),
 			compliance: projectCompliance,
 			complianceOf: (model) => model.compliance,
@@ -284,6 +305,51 @@
 			: null,
 	);
 	const runProfile = $derived(detectRunProfile(runConfig));
+	/** The facts for the cases this run sends. */
+	const facts = $derived(runFacts ? (isQuickCheck ? runFacts.quick : runFacts.all) : null);
+	const shortOfCredits = $derived(estimate !== null && creditBalance !== null && estimate > creditBalance);
+
+	/** What a choice would cost, with everything else as it is. */
+	function creditsFor(change: { cases?: number; runs?: number }): string {
+		const credits = estimateBenchmarkCredits(selectedModelIds.size, change.cases ?? runCases, evalChecksFromMetrics(selectedMetrics), {
+			runsPerSample: change.runs ?? Math.max(1, runConfig.runsPerSample || 1),
+		});
+		return `${credits.toLocaleString()} credits`;
+	}
+
+	/** The first thing that stops the run, and where to fix it. */
+	const runBlocker = $derived.by((): { message: string; target?: string } | null => {
+		if (facts?.problem) return { message: facts.problem };
+		if (selectedMetrics.length === 0) return { message: "Choose at least one score.", target: "run-scores" };
+		const blocked = selectedMetrics.find((metric) => facts?.blockedMetrics[metric]);
+		if (blocked) return { message: `${benchmarkMetricLabel(blocked)}: ${facts?.blockedMetrics[blocked]}`, target: "run-scores" };
+		if (modelsWithoutImages.length > 0) return { message: "Remove the models that can't read this dataset's images.", target: "run-images" };
+		if (needsJudge && !judgeChoices.some((model) => model._id === judgeModelId)) return { message: "Choose a judge model.", target: "run-judge" };
+		if (promptProblem) return { message: "This run can't use the prompt yet.", target: "run-prompt" };
+		if (limitProblems.latency) return { message: `Average latency: ${limitProblems.latency}`, target: "limit-latency" };
+		if (limitProblems.perRequest) return { message: `Cost per request: ${limitProblems.perRequest}`, target: "limit-per-request" };
+		const control = (Object.keys(controlProblems) as RunControlId[])[0];
+		if (control) return { message: controlProblems[control] ?? "", target: `run-${control}` };
+		return null;
+	});
+	$effect(() => {
+		if (!runBlocker) showBlocker = false;
+	});
+
+	async function goToBlocker(target?: string) {
+		if (!target) return;
+		if (target.startsWith("run-") && target.slice(4) in controlProblems) advancedOpen = true;
+		await tick();
+		const element = document.getElementById(target);
+		element?.scrollIntoView({ block: "center" });
+		element?.focus({ preventScroll: true });
+	}
+
+	async function refreshBalance() {
+		const access = await fetchBenchmarksAccess(orgId).catch(() => null);
+		creditBalance = access?.creditBalance ?? null;
+		canAddCredits = access?.canAddCredits ?? false;
+	}
 	const railModels = $derived(
 		[...selectedModelIds].map((id) => ({
 			id,
@@ -294,6 +360,15 @@
 		selectedDataset && hasReadyDataset ? `${selectedDataset.name} · v${selectedDatasetVersion} · ${caseCount(sampleCount)}` : null,
 	);
 	let advancedOpen = $state(false);
+	const advancedSummary = $derived(
+		[
+			runConfig.temperature !== undefined ? `temperature ${runConfig.temperature}` : null,
+			runConfig.seed !== undefined ? `seed ${runConfig.seed}` : null,
+			runConfig.parameters?.max_tokens ? `answers up to ${runConfig.parameters.max_tokens} tokens` : null,
+			runConfig.budget?.maxCostUsd !== undefined ? `$${runConfig.budget.maxCostUsd} per answer` : null,
+		].filter(Boolean).join(", "),
+	);
+	const modelsFailed = $derived(modelLoadAttempted && !modelsLoaded && !modelsLoading);
 
 	function setRunSize(quick: boolean) {
 		markDraftEdited();
@@ -335,7 +410,6 @@
 		metricsKey = draft.metricsDatasetKey;
 		judgeModelId = draft.judgeModelId;
 		runConfig = draft.runConfig;
-		runParametersText = draft.parametersText;
 	}
 
 	function clearLocalDraft() {
@@ -408,7 +482,10 @@
 			runConfig = {
 				runsPerSample: ev.defaultConfig.runsPerSample,
 				inferenceSettings: ev.defaultConfig.inferenceSettings,
-				temperature: ev.defaultConfig.temperature,
+				// Older benchmarks could set it among the provider parameters, where it can't be seen any more.
+				temperature: ev.defaultConfig.temperature
+					?? (typeof ev.defaultConfig.parameters?.temperature === "number" ? ev.defaultConfig.parameters.temperature : undefined),
+				caseLimit: ev.defaultConfig.caseLimit,
 				seed: ev.defaultConfig.seed,
 				concurrency: ev.defaultConfig.concurrency,
 				budget: ev.defaultConfig.budget,
@@ -669,7 +746,7 @@
 		factsState = "loading";
 		suggestedMetrics = [];
 		taskKinds = [];
-		datasetSamples = [];
+		runFacts = null;
 		datasetWarnings = [];
 		datasetReviewed = true;
 		datasetNeedsImages = false;
@@ -683,6 +760,7 @@
 					if (!res.ok) throw new Error();
 					return (await res.json()) as {
 						suggestedMetrics?: string[];
+						run?: DatasetRunFacts;
 						samples?: GoldenDatasetSample[];
 						metadata?: { warnings?: string[]; reviewStatus?: string };
 					};
@@ -690,19 +768,21 @@
 			);
 			if (factsKey !== key) return;
 			const samples = cases.samples ?? [];
-			datasetSamples = samples;
+			runFacts = suggestions.run ?? null;
 			taskKinds = [...new Set(samples.map((sample) => sample.kind).filter((kind): kind is GoldenDatasetCaseKind => !!kind))];
 			datasetReviewed = cases.metadata?.reviewStatus !== "unreviewed";
 			datasetWarnings = (cases.metadata?.warnings ?? []).filter((warning) => !warning.includes("has not been reviewed"));
 			includeRetrieverMetrics = retrieverMetricsAvailable(samples);
-			datasetNeedsImages = casesNeedImages(samples);
+			datasetNeedsImages = runFacts ? runFacts.all.withImages > 0 : casesNeedImages(samples);
 			suggestedMetrics = suggestions.suggestedMetrics ?? [];
+			// Start only with scores the dataset can give.
+			const scorable = (metric: string) => !runFacts?.all.blockedMetrics[metric];
 			const scores = scoresForDataset({
 				selected: selectedMetrics,
 				previousStart: metricsStart,
-				suggested: suggestedMetrics,
+				suggested: suggestedMetrics.filter(scorable),
 				scenarioMetrics: scenario?.evalMetrics,
-				choices: metricChoices(suggestedMetrics, taskKinds, includeRetrieverMetrics),
+				choices: metricChoices(suggestedMetrics, taskKinds, includeRetrieverMetrics).filter(scorable),
 			});
 			metricsStart = scores.start;
 			if (metricsKey !== key) {
@@ -735,24 +815,13 @@
 
 	async function startRun() {
 		if (!draftBenchmarkId || wizardBusy || !metricsReady || !modelsLoaded || selectedModelIds.size === 0) return;
-		if (selectedMetrics.length === 0) {
-			error = "Select at least one benchmark metric.";
-			return;
-		}
-		if (needsJudge && (!judgeModelId || (copiedFrom && !judgeChoices.some((model) => model._id === judgeModelId)))) {
-			error = "Select a judge model for the metrics that use an LLM judge.";
-			return;
-		}
-		if (!parsedLimits.valid) {
-			error = "Limits must be positive numbers, or left empty.";
-			return;
-		}
-		if (promptProblem) {
-			error = promptProblem;
+		error = null;
+		if (runBlocker) {
+			showBlocker = true;
+			void goToBlocker(runBlocker.target);
 			return;
 		}
 		submitting = true;
-		error = null;
 		try {
 			const judge = needsJudge
 				? {
@@ -787,7 +856,7 @@
 				draftBenchmarkId,
 			);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to submit benchmark";
+			error = err instanceof Error ? err.message : "Couldn't start the benchmark. Try again.";
 		} finally {
 			submitting = false;
 		}
@@ -818,6 +887,7 @@
 	}
 
 	function markDraftEdited() {
+		error = null;
 		draftStarted = true;
 	}
 
@@ -869,7 +939,6 @@
 			metrics: selectedMetrics,
 			metricsDatasetKey: metricsKey,
 			judgeModelId,
-			parametersText: runParametersText,
 			runConfig,
 		});
 	});
@@ -907,21 +976,33 @@
 
 	$effect(() => {
 		if (!needsJudge || judgeChoices.length === 0) return;
-		if (judgeModelId && judgeChoices.some((model) => model._id === judgeModelId)) return;
+		// A judge picked for them is picked again once it is also being compared.
+		const ownJudgeCompared = judgeReason !== null && selectedModelIds.has(judgeModelId);
+		if (judgeModelId && !ownJudgeCompared && judgeChoices.some((model) => model._id === judgeModelId)) return;
 		if (copiedJudge && !judgeChoices.some((model) => model._id === copiedJudge?.modelId)) {
 			judgeModelId = "";
 			return;
 		}
-		const preferred = judgeChoices.find((model) => !selectedModelIds.has(model._id)) ?? judgeChoices[0];
-		judgeModelId = preferred?._id ?? "";
+		const start = startingJudge(judgeChoices, selectedModelIds, lastJudgeModelId);
+		judgeModelId = start?.model._id ?? "";
+		judgeReason = start?.reason ?? null;
 	});
 
 	$effect(() => {
 		if (currentStep !== "run" || !hasReadyDataset) return;
-		if (needsJudge && !modelsLoaded && !modelsLoading && !modelLoadAttempted) {
+		if (!modelsLoaded && !modelsLoading && !modelLoadAttempted) {
 			modelLoadAttempted = true;
 			void loadModels();
 		}
+	});
+
+	$effect(() => {
+		if (currentStep !== "run") return;
+		void refreshBalance();
+		// They may add credits in another tab.
+		const refresh = () => void refreshBalance();
+		window.addEventListener("focus", refresh);
+		return () => window.removeEventListener("focus", refresh);
 	});
 
 	$effect(() => {
@@ -937,6 +1018,34 @@
 		untrack(() => void fetchDatasets());
 	});
 </script>
+
+{#snippet rail(plain: boolean)}
+	<BenchmarkSummaryRail
+		{scenario}
+		models={railModels}
+		onRemoveModel={currentStep === "run" ? undefined : removeModel}
+		{datasetLabel}
+		scoredMetrics={metricsReady ? selectedMetrics : undefined}
+		{estimate}
+		estimateNote={!hasReadyDataset ? undefined : factsState === "failed" ? "Not known yet" : "Working it out…"}
+		balance={currentStep === "run" ? creditBalance : null}
+		{plain}
+		disabled={wizardBusy}
+	/>
+{/snippet}
+
+{#snippet limit(id: string, label: string, value: string, problem: string | null, set: (text: string) => void)}
+	<div>
+		<label class="form-label" for={id}>{label}</label>
+		<input {id} type="text" inputmode="decimal" class="form-input mt-1" placeholder="No limit" {value} disabled={wizardBusy}
+			aria-invalid={problem ? "true" : undefined} aria-describedby={problem ? `${id}-error` : undefined}
+			oninput={(event) => {
+				set(event.currentTarget.value);
+				markDraftEdited();
+			}} />
+		{#if problem}<p id="{id}-error" class="text-error mt-1">{problem}</p>{/if}
+	</div>
+{/snippet}
 
 {#if !finishedResume}
 	{#if error}
@@ -987,18 +1096,6 @@
 		<button type="button" class="btn btn--secondary mb-4 text-sm" onclick={loadModels}>Retry loading models</button>
 	{/if}
 
-	{#if error}
-		<div class="notice notice--danger mb-5 px-4 py-3" role="alert">
-			<p class="text-sm">
-				{error}
-				{#if error.toLowerCase().includes("credit")}
-					<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
-						Add credits
-					</a>
-				{/if}
-			</p>
-		</div>
-	{/if}
 
 	{#if currentStep === "scenario"}
 		<ScenarioCardGrid
@@ -1084,48 +1181,101 @@
 			{/snippet}
 		</BenchmarkDatasetPicker>
 	{:else if currentStep === "run"}
-		<div class="panel p-6">
-			<div class="form-group">
-				<label class="form-label" for="eval-title">Benchmark name</label>
-				<input id="eval-title" type="text" class="form-input" bind:value={benchmarkName} oninput={markDraftEdited} maxlength={120} disabled={wizardBusy} />
-			</div>
-			<div class="form-group mt-3">
-				<label class="form-label" for="eval-description">Description <span class="font-normal text-ink-subtle">(optional)</span></label>
-				<textarea
-					id="eval-description"
-					class="form-input"
-					rows="2"
-					bind:value={benchmarkDescription}
-					oninput={markDraftEdited}
-					disabled={wizardBusy}
-					placeholder="What decision should this run support?"
-				></textarea>
-			</div>
-			<div class="mt-6 border-t border-line pt-6">
-				{#if !metricsReady && factsState !== "failed"}
-					<p class="text-sm text-ink-subtle" role="status">Choosing scores for this dataset…</p>
-				{:else if factsState === "failed"}
+		<details class="card mb-4 p-4 lg:hidden">
+			<summary class="card-title cursor-pointer">What will run</summary>
+			<div class="mt-4">{@render rail(true)}</div>
+		</details>
+		<div class="card divide-y divide-line [&>*]:p-5">
+			{#if factsState === "failed"}
+				<div>
 					<div class="notice notice--danger flex flex-wrap items-center justify-between gap-3">
 						<p role="alert">{factsError}</p>
 						<button type="button" class="btn btn--secondary btn--sm" onclick={() => (factsKey = null)}>Retry</button>
 					</div>
-				{:else}
+				</div>
+			{:else if !metricsReady || factsState === "loading"}
+				<p class="text-sm text-ink-subtle" role="status">Checking what this dataset can be scored on…</p>
+			{:else}
+				<section class="space-y-5">
 					{#if modelsWithoutImages.length > 0}
-						<div class="mb-4">
+						<div id="run-images" tabindex="-1" class="outline-none">
 							<BenchmarkDatasetChecks {modelsWithoutImages} disabled={wizardBusy} onremovemodels={removeModelsWithoutImages} />
 						</div>
 					{/if}
+					{#if facts?.problem}<p role="alert" class="notice notice--danger">{facts.problem}</p>{/if}
 					{#if droppedMetrics.length > 0}
-						<p role="status" class="notice notice--info mb-4">
+						<p role="status" class="notice notice--info">
 							Scores changed to suit {selectedDataset?.name}. Left out: {droppedMetrics.map(benchmarkMetricLabel).join(", ")}.
 						</p>
 					{/if}
+					<BenchmarkMetricsChecklist
+						{suggestedMetrics}
+						{taskKinds}
+						{includeRetrieverMetrics}
+						blocked={facts?.blockedMetrics}
+						bind:selectedMetrics
+						onchange={markDraftEdited}
+						disabled={wizardBusy}
+					/>
+					{#if needsJudge}
+						<BenchmarkJudgePicker
+							models={judgeChoices}
+							loading={!modelsLoaded && !modelsFailed}
+							value={judgeModelId}
+							candidateIds={selectedModelIds}
+							reason={judgeReason}
+							scores={selectedMetrics.filter(metricUsesJudge).map(benchmarkMetricLabel)}
+							copiedUnavailable={Boolean(copiedJudge && modelsLoaded && !judgeChoices.some((model) => model._id === copiedJudge?.modelId))}
+							disabled={wizardBusy}
+							onchange={(id) => {
+								judgeModelId = id;
+								judgeReason = null;
+								markDraftEdited();
+							}}
+						/>
+					{/if}
+				</section>
+
+				<section class="space-y-5">
+					{#if sampleCount <= QUICK_CHECK_CASES}
+						<div>
+							<h3 class="card-title">How many cases</h3>
+							<p class="mt-1 text-sm text-ink-muted">All {caseCount(sampleCount)}.</p>
+						</div>
+					{:else}
+						<fieldset>
+							<legend class="card-title mb-2">How many cases</legend>
+							<div class="grid gap-2 sm:grid-cols-2">
+								<ChoiceCard name="run-size" title="Quick check" fact={creditsFor({ cases: QUICK_CHECK_CASES })}
+									detail="The first {QUICK_CHECK_CASES} cases, for a first look." checked={isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(true)} />
+								<ChoiceCard name="run-size" title="Full run" fact={creditsFor({ cases: sampleCount })}
+									detail="All {caseCount(sampleCount)}. Use this for a decision." checked={!isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(false)} />
+							</div>
+						</fieldset>
+					{/if}
+					<fieldset>
+						<legend class="card-title mb-2">Answers per case</legend>
+						<div class="grid gap-2 sm:grid-cols-2">
+							{#each RUN_PROFILES as profile (profile.id)}
+								<ChoiceCard name="run-profile" title={profile.label} fact={creditsFor({ runs: profile.runs })} detail={profile.detail}
+									checked={runProfile === profile.id} disabled={wizardBusy} onchange={() => setRunProfile(profile.id)} />
+							{/each}
+						</div>
+						{#if runProfile === "custom"}
+							<p class="mt-2 text-xs text-ink-subtle">
+								Your own: {runConfig.runsPerSample || 1} per case{runConfig.temperature !== undefined ? ` at temperature ${runConfig.temperature}` : ""}, set under Advanced.
+							</p>
+						{/if}
+					</fieldset>
+				</section>
+
+				<section>
 					<BenchmarkPromptPicker
 						{orgId}
 						{projectId}
 						value={promptChoice}
 						projectDefault={projectDefaultPrompt}
-						samples={datasetSamples}
+						slots={facts}
 						disabled={wizardBusy}
 						onchange={(choice) => {
 							promptChoice = choice;
@@ -1133,155 +1283,79 @@
 						}}
 						onproblem={(problem) => (promptProblem = problem)}
 					/>
-					<BenchmarkMetricsChecklist
-						{suggestedMetrics}
-						{taskKinds}
-						{includeRetrieverMetrics}
-						bind:selectedMetrics
-						onchange={markDraftEdited}
-						disabled={wizardBusy}
-					/>
-					{#if needsJudge}
-						<label class="mt-4 block text-sm font-medium text-ink" for="judge-model">
-							Judge model
-						</label>
-						{#if copiedJudge && modelsLoaded && !judgeChoices.some((model) => model._id === copiedJudge?.modelId)}
-							<p class="mt-1 text-sm text-amber-700 dark:text-amber-300">The copied judge model is unavailable. Select a replacement.</p>
-						{/if}
-						<p class="text-xs text-ink-subtle mt-0.5 mb-2">
-							Scores faithfulness and factual correctness. A candidate used as the judge is left out of the automatic rank.
-						</p>
-						<select
-							id="judge-model"
-							class="form-input"
-							bind:value={judgeModelId}
-							onchange={markDraftEdited}
-							disabled={wizardBusy}
-						>
-							<option value="">Select a judge</option>
-							{#each judgeChoices as model (model._id)}
-								<option value={model._id}>
-									{model.displayName}{selectedModelIds.has(model._id) ? " (also a candidate)" : ""}
-								</option>
-							{/each}
-						</select>
-					{/if}
-					{#if sampleCount <= QUICK_CHECK_CASES}
-						<div class="mt-6 mb-5">
-							<p class="text-sm font-semibold text-ink">Run size</p>
-							<p class="mt-0.5 text-xs text-ink-subtle">All {caseCount(sampleCount)}. With this few, a full run is already quick.</p>
-						</div>
-					{:else}
-					<fieldset class="mt-6 mb-5">
-						<legend class="mb-2 text-sm font-semibold text-ink">Run size</legend>
-						<div class="grid gap-2 sm:grid-cols-2">
-							<label class="card p-3 flex gap-2 cursor-pointer {isQuickCheck ? 'ring-2 ring-primary bg-primary/5' : ''}">
-								<input type="radio" name="run-size" checked={isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(true)} />
-								<span>
-									<span class="block text-sm font-medium text-ink">Quick check</span>
-									<span class="block text-xs text-ink-subtle">The first {QUICK_CHECK_CASES} cases. Cheaper, for a first look.</span>
-								</span>
-							</label>
-							<label class="card p-3 flex gap-2 cursor-pointer {!isQuickCheck ? 'ring-2 ring-primary bg-primary/5' : ''}">
-								<input type="radio" name="run-size" checked={!isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(false)} />
-								<span>
-									<span class="block text-sm font-medium text-ink">Full run</span>
-									<span class="block text-xs text-ink-subtle">All {sampleCount} cases. Use this for a decision.</span>
-								</span>
-							</label>
-						</div>
-					</fieldset>
-					{/if}
+				</section>
+
+				<section>
 					<fieldset>
-						<legend class="text-sm font-semibold text-ink mb-2">Profile</legend>
-						<div class="grid gap-2 sm:grid-cols-2">
-							{#each RUN_PROFILES as profile (profile.id)}
-								<label class="card p-3 flex gap-2 cursor-pointer {runProfile === profile.id ? 'ring-2 ring-primary bg-primary/5' : ''}">
-									<input type="radio" name="run-profile" checked={runProfile === profile.id} disabled={wizardBusy} onchange={() => setRunProfile(profile.id)} />
-									<span>
-										<span class="block text-sm font-medium text-ink">{profile.label}</span>
-										<span class="block text-xs text-ink-subtle">{profile.detail}</span>
-									</span>
-								</label>
-							{/each}
-						</div>
-						{#if runProfile === "custom"}
-							<p class="mt-2 text-xs text-ink-subtle">Custom: you changed repetitions or temperature under Advanced.</p>
-						{/if}
-					</fieldset>
-					<fieldset class="mt-6 border-t border-line pt-4">
-						<legend class="text-sm font-semibold text-ink">
-							Limits <span class="font-normal text-ink-subtle">(optional)</span>
-						</legend>
-						<p class="text-xs text-ink-subtle mt-0.5 mb-3">
-							Models over a limit still run, but are not recommended. Both are measured in this run.
-						</p>
+						<legend class="card-title">Only recommend models under <span class="font-normal text-ink-subtle">(optional)</span></legend>
+						<p class="mt-1 mb-3 text-xs text-ink-subtle">Models over these still run and get scores. They just aren't recommended.</p>
 						<div class="grid gap-3 sm:grid-cols-2">
-							<div>
-								<label class="form-label" for="limit-latency">Max average latency (ms)</label>
-								<input id="limit-latency" type="text" inputmode="numeric" class="form-input" placeholder="No limit" bind:value={maxLatencyText} oninput={markDraftEdited} disabled={wizardBusy} />
-							</div>
-							<div>
-								<label class="form-label" for="limit-per-request">Max cost per request (USD)</label>
-								<input id="limit-per-request" type="text" inputmode="decimal" class="form-input" placeholder="No limit" bind:value={maxPerRequestText} oninput={markDraftEdited} disabled={wizardBusy} />
-							</div>
+							{@render limit("limit-latency", "Average latency (ms)", maxLatencyText, limitProblems.latency, (text) => (maxLatencyText = text))}
+							{@render limit("limit-per-request", "Cost per request (USD)", maxPerRequestText, limitProblems.perRequest, (text) => (maxPerRequestText = text))}
 						</div>
 					</fieldset>
-					<details class="mt-6 border-t border-line pt-4" bind:open={advancedOpen}>
-						<summary class="cursor-pointer text-sm font-semibold text-ink">
-							Advanced
-							<span class="ml-1 font-normal text-ink-subtle">
-								· {runConfig.runsPerSample || 1}× per case{runConfig.temperature !== undefined ? `, temperature ${runConfig.temperature}` : ""}{runConfig.seed !== undefined ? `, seed ${runConfig.seed}` : ""}{runConfig.budget?.maxCostUsd !== undefined ? `, cap $${runConfig.budget.maxCostUsd}` : ""}
-							</span>
-						</summary>
-						<div class="mt-4">
+				</section>
+
+				<details bind:open={advancedOpen}>
+					<summary class="card-title cursor-pointer">
+						Advanced
+						<span class="text-sm font-normal text-ink-subtle">{advancedSummary}</span>
+					</summary>
+					<div class="mt-4">
 						<BenchmarkRunConfig
 							config={runConfig}
-							bind:parametersText={() => runParametersText, (value) => {
-								runParametersText = value;
-								markDraftEdited();
-							}}
 							disabled={wizardBusy}
-								onchange={(config) => {
-									markDraftEdited();
-									const next = {
-										...config,
-										inferenceSettings: runConfig.inferenceSettings,
-										caseLimit: runConfig.caseLimit,
-									};
-									runConfig = { ...next, runProfile: detectRunProfile(next) };
-								}}
-							/>
-						</div>
-					</details>
-				{/if}
-			</div>
-
-				{#if submitting}
-					<div class="mt-8 text-center">
-						<div class="mx-auto w-10 h-10 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3"></div>
-						<p class="text-sm font-medium text-ink">
-							Submitting benchmark job…
-						</p>
+							onproblems={(problems) => (controlProblems = problems)}
+							onchange={(config) => {
+								markDraftEdited();
+								runConfig = { ...config, runProfile: detectRunProfile(config) };
+							}}
+						/>
 					</div>
-				{/if}
-			</div>
+				</details>
+			{/if}
+
+			<section class="space-y-3">
+				<div>
+					<label class="form-label" for="eval-title">Benchmark name</label>
+					<input id="eval-title" type="text" class="form-input mt-1" bind:value={benchmarkName} oninput={markDraftEdited} maxlength={120} disabled={wizardBusy}
+						placeholder={defaultBenchmarkName(projectName)} />
+				</div>
+				<div>
+					<label class="form-label" for="eval-description">What will this decide? <span class="font-normal text-ink-subtle">(optional)</span></label>
+					<textarea id="eval-description" class="form-input mt-1" rows="2" bind:value={benchmarkDescription} oninput={markDraftEdited} disabled={wizardBusy}></textarea>
+				</div>
+			</section>
+		</div>
 		{/if}
 	</div>
-		<BenchmarkSummaryRail
-			{scenario}
-			models={railModels}
-			onRemoveModel={currentStep === "run" ? undefined : removeModel}
-			{datasetLabel}
-			scoredMetrics={metricsReady ? selectedMetrics : undefined}
-			{estimate}
-			estimateNote={!hasReadyDataset ? undefined : factsState === "failed" ? "Not known yet" : "Working it out…"}
-			disabled={wizardBusy}
-		/>
+		<div class={currentStep === "run" ? "max-lg:hidden" : ""}>{@render rail(false)}</div>
 	</div>
 	{/if}
 
-	<div class="sticky bottom-0 z-10 mt-8 -mx-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-canvas/95 px-1 py-3 backdrop-blur">
+	<div class="sticky bottom-0 z-10 mt-8 -mx-1 border-t border-line bg-canvas/95 px-1 backdrop-blur">
+	{#if error}
+		<div class="notice notice--danger mt-3" role="alert">
+			{error}
+			{#if error.toLowerCase().includes("credit") && canAddCredits}<a href="/app/settings/billing" class="link ml-1">Add credits</a>{/if}
+		</div>
+	{:else if currentStep === "run" && modelsFailed}
+		<div class="notice notice--danger mt-3 flex flex-wrap items-center justify-between gap-3" role="alert">
+			<p>Couldn't load the models.</p>
+			<button type="button" class="btn btn--secondary btn--sm" onclick={loadModels}>Retry</button>
+		</div>
+	{:else if currentStep === "run" && showBlocker && runBlocker}
+		<div class="notice notice--warning mt-3" role="alert">
+			{runBlocker.message}
+			{#if runBlocker.target}<button type="button" class="link ml-1" onclick={() => goToBlocker(runBlocker?.target)}>Show me</button>{/if}
+		</div>
+	{:else if currentStep === "run" && shortOfCredits}
+		<div class="notice notice--warning mt-3" role="status">
+			This run needs {estimate?.toLocaleString()} credits and you have {creditBalance?.toLocaleString()}.
+			{#if canAddCredits}<a href="/app/settings/billing" target="_blank" class="link ml-1">Add credits</a>{:else}Ask an organization admin to add some.{/if}
+		</div>
+	{/if}
+	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
 		<p class="order-first w-full truncate text-xs text-ink-muted sm:order-none sm:w-auto sm:text-sm" aria-live="polite">
 			{[
 				`${selectedModelIds.size} model${selectedModelIds.size === 1 ? "" : "s"}`,
@@ -1364,13 +1438,14 @@
 				<button aria-busy={submitting}
 					type="button"
 					class="btn btn--primary"
-					disabled={wizardBusy || !modelsLoaded || !metricsReady || selectedMetrics.length === 0 || modelsWithoutImages.length > 0}
+					disabled={wizardBusy || !modelsLoaded || !metricsReady || factsState !== "ready" || shortOfCredits}
 					onclick={startRun}
 				>
-					{submitting ? "Submitting…" : "Submit benchmark"}
+					{#if submitting}Starting…{:else}<span>Run benchmark{#if estimate !== null}<span class="max-sm:sr-only">{` · ${estimate.toLocaleString()} credits`}</span>{/if}</span>{/if}
 				</button>
 			{/if}
 		</div>
+	</div>
 	</div>
 </div>
 {/if}

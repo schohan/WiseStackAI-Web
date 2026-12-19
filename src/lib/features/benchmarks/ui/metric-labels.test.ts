@@ -5,7 +5,7 @@ describe("benchmark metric labels", () => {
 	it("uses the catalogue's names", () => {
 		expect(benchmarkMetricLabel("accuracy")).toBe("Reference overlap");
 		expect(benchmarkMetricLabel("answer_relevancy")).toBe("Answer relevancy");
-		expect(benchmarkMetricDescription("accuracy")).toMatch(/token coverage/i);
+		expect(benchmarkMetricDescription("accuracy")).toMatch(/expected text/i);
 	});
 
 	it("names fields, routing and unknown metrics readably", () => {

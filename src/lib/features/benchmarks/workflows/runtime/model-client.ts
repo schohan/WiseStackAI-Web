@@ -89,15 +89,23 @@ export interface ModelClient {
 export interface InferenceControls {
   temperature?: number;
   maxTokens?: number;
+  /** Sent to providers that take one (Anthropic doesn't). */
+  seed?: number;
+  /** Longest wait for one reply; the route's own limit when unset. */
+  timeoutMs?: number;
 }
 
 export function inferenceControls(settings: Record<string, unknown> | undefined): InferenceControls {
   const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
   const temperature = number(settings?.temperature);
   const maxTokens = number(settings?.max_tokens ?? settings?.maxTokens);
+  const seed = number(settings?.seed);
+  const timeoutSeconds = number(settings?.timeout_seconds);
   return {
     ...(temperature !== undefined ? { temperature } : {}),
     ...(maxTokens !== undefined ? { maxTokens: Math.max(0, Math.trunc(maxTokens)) } : {}),
+    ...(seed !== undefined ? { seed: Math.trunc(seed) } : {}),
+    ...(timeoutSeconds !== undefined && timeoutSeconds > 0 ? { timeoutMs: Math.round(timeoutSeconds * 1000) } : {}),
   };
 }
 
@@ -142,9 +150,15 @@ export function createLiveModelClient(db: Db, controls: InferenceControls = {}, 
     return route;
   };
 
+  /** The wait the person chose covers the models being compared, not the judge. */
+  const candidateRoute = async (model: BenchmarkModel, kind: RouteKind = "chat") => {
+    const route = await routeFor(model, kind);
+    return controls.timeoutMs !== undefined ? { ...route, timeoutMs: controls.timeoutMs } : route;
+  };
+
   return {
     async turn({ model, messages, tools, signal }) {
-      const route = await routeFor(model);
+      const route = await candidateRoute(model);
       const result = await chatCompletion(
         {
           route,
@@ -152,6 +166,7 @@ export function createLiveModelClient(db: Db, controls: InferenceControls = {}, 
           ...(tools.length > 0 ? { tools } : {}),
           ...(controls.temperature !== undefined ? { temperature: controls.temperature } : {}),
           ...(controls.maxTokens !== undefined ? { maxTokens: controls.maxTokens } : {}),
+          ...(controls.seed !== undefined ? { seed: controls.seed } : {}),
           signal,
         },
         fetchFn,
@@ -182,7 +197,7 @@ export function createLiveModelClient(db: Db, controls: InferenceControls = {}, 
     },
 
     async embed({ model, texts, signal }) {
-      const route = await routeFor(model, "embeddings");
+      const route = await candidateRoute(model, "embeddings");
       const result = await embedTexts({ route, texts, displayName: model.displayName, signal }, fetchFn);
       const reported = result.usage?.costUsd;
       return {
@@ -201,7 +216,6 @@ export function createLiveModelClient(db: Db, controls: InferenceControls = {}, 
           context: system,
           prompt: user,
           temperature,
-          ...(controls.maxTokens !== undefined ? { maxTokens: controls.maxTokens } : {}),
           signal,
         },
         fetchFn,

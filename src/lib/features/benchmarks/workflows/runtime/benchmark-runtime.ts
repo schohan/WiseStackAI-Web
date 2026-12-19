@@ -30,6 +30,7 @@ import { parseFieldSchema, type FieldSpec } from "./field-scoring";
 import { asInferenceError, InferenceError } from "./inference-error";
 import { passagesFor, PROMPT_TEMPLATE_ID, scoreJudgeMetrics } from "./judge-metrics";
 import { JUDGE_METRIC_IDS } from "./metric-ids";
+import { MAX_CONCURRENCY } from "../runs/run-controls";
 import type { BenchmarkModel, ModelClient, TurnResult } from "./model-client";
 import { renderForRecord, type PromptTemplate } from "./prompt-render";
 import { resultRow, type BenchmarkResultRow, type UnitResult } from "./result-rows";
@@ -38,7 +39,7 @@ import { validateStructuredOutput } from "./structured-output";
 import { TraceRecorder } from "./trace-recorder";
 import { unitKey, type UnitCheckpointStore } from "./unit-checkpoints";
 
-export const DEFAULT_CONCURRENCY = 8;
+export const DEFAULT_CONCURRENCY = MAX_CONCURRENCY;
 export const DEFAULT_MAX_ATTEMPTS = 3;
 export const DEFAULT_MAX_AGENT_STEPS = 8;
 

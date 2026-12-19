@@ -13,6 +13,10 @@
 		estimate: number | null;
 		/** Shown instead of the estimate while there is none. */
 		estimateNote?: string;
+		/** Credits left, when known. */
+		balance?: number | null;
+		/** Inside another box: no card of its own. */
+		plain?: boolean;
 		disabled?: boolean;
 	}
 
@@ -24,11 +28,13 @@
 		scoredMetrics,
 		estimate,
 		estimateNote = "After you choose a dataset",
+		balance = null,
+		plain = false,
 		disabled = false,
 	}: Props = $props();
 </script>
 
-<aside class="card p-5 space-y-5 h-fit lg:sticky lg:top-4" aria-label="Benchmark summary">
+<aside class="space-y-5 {plain ? '' : 'card h-fit p-5 lg:sticky lg:top-4'}" aria-label="Benchmark summary">
 	<section>
 		<h2 class="eyebrow mb-1">Scenario</h2>
 		{#if scenario}
@@ -93,5 +99,8 @@
 		<p class="text-sm font-semibold text-ink">
 			{estimate === null ? estimateNote : `~${estimate.toLocaleString()} credits`}
 		</p>
+		{#if balance !== null}
+			<p class="text-sm {estimate !== null && estimate > balance ? 'text-danger' : 'text-ink-muted'}">You have {balance.toLocaleString()}.</p>
+		{/if}
 	</section>
 </aside>

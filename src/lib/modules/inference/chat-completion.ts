@@ -56,6 +56,8 @@ export interface ChatRequest {
   temperature?: number;
   /** Longest reply, in tokens. The provider's default when unset (Anthropic: 1024). */
   maxTokens?: number;
+  /** Sampling seed. Anthropic has none, so it is left out there. */
+  seed?: number;
   signal?: AbortSignal;
 }
 
@@ -281,6 +283,7 @@ function openAiRequest(request: ChatRequest, conversation: ChatMessage[]) {
   }
   if (request.temperature !== undefined) body.temperature = request.temperature;
   if (request.maxTokens !== undefined) body.max_tokens = request.maxTokens;
+  if (request.seed !== undefined) body.seed = request.seed;
   if (request.modalities?.length && !route.overridden) body.modalities = request.modalities;
   if (route.adapter === "openrouter" && route.hostingOnly?.length) {
     // Only the org's allowed hosts, never a fallback to another.

@@ -51,6 +51,9 @@ export interface BenchmarksAccess {
 	enabled: boolean;
 	canRead: boolean;
 	canRun: boolean;
+	/** Credits left; sent to people who can run benchmarks. */
+	creditBalance?: number;
+	canAddCredits?: boolean;
 }
 
 export async function fetchBenchmarksAccess(orgId: string): Promise<BenchmarksAccess> {

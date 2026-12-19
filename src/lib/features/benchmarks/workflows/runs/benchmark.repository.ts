@@ -292,6 +292,15 @@ export class BenchmarkRepository {
     return { _id: result.insertedId, ...doc };
   }
 
+  /** The judge of the project's latest run that used one. */
+  async lastJudgeModelId(projectId: ObjectId): Promise<string | null> {
+    const run = await this.db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).findOne(
+      { organizationId: this.orgId, projectId, kind: "run", "config.judge.modelId": { $exists: true } },
+      { sort: { createdAt: -1 }, projection: { "config.judge.modelId": 1 } },
+    );
+    return run?.config?.judge?.modelId ?? null;
+  }
+
   async createRunFromDefinition(
     definition: BenchmarkDocument,
     input: CreateBenchmarkRunInput,

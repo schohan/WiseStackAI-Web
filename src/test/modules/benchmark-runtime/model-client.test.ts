@@ -247,6 +247,21 @@ describe("live model client", () => {
     expect(sent[0]!.body).toMatchObject({ temperature: 0.2, max_tokens: 64 });
   });
 
+  it("sends the seed, gives up after the chosen wait, and keeps both from the judge", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { fetchFn, sent } = answer({ choices: [{ message: { content: "ok" } }], usage: {} });
+    const client = createLiveModelClient(db, inferenceControls({ seed: 7, timeout_seconds: 12, max_tokens: 64 }), fetchFn);
+    await client.turn({ record: makeRecord({ index: 0, input: "x", expectedOutput: "" }), model: MODEL, runIndex: 0, messages: [{ role: "user", content: "x" }], tools: [] });
+    expect(sent[0]!.body).toMatchObject({ seed: 7, max_tokens: 64 });
+    expect(timeout).toHaveBeenLastCalledWith(12_000);
+
+    await client.complete({ model: MODEL, system: "judge", user: "x", temperature: 0 });
+    expect(sent[1]!.body).not.toHaveProperty("seed");
+    expect(sent[1]!.body).not.toHaveProperty("max_tokens");
+    expect(timeout).not.toHaveBeenLastCalledWith(12_000);
+    timeout.mockRestore();
+  });
+
   it("names the model when no key is configured, without calling it", async () => {
     const { fetchFn, sent } = answer({});
     const client = createLiveModelClient(db, {}, fetchFn);

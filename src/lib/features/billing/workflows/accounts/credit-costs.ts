@@ -3,6 +3,8 @@
  * 1 credit ≈ $0.01 internal cost budget (see plan-config.ts).
  */
 
+import { JUDGE_METRIC_IDS } from "../../../benchmarks/workflows/runtime/metric-ids";
+
 export interface EvalCheckFlags {
   judgeScoring?: boolean;
   toxicityCheck?: boolean;
@@ -113,15 +115,6 @@ export function estimateQuickCompareCredits(modelCount: number): number {
 export function estimateQuickPromptCredits(): number {
   return CREDIT_COSTS.quickPrompt;
 }
-
-const JUDGE_METRIC_IDS = new Set([
-  "faithfulness",
-  "factual_correctness",
-  "answer_relevancy",
-  "contextual_precision",
-  "contextual_recall",
-  "contextual_relevancy",
-]);
 
 /** Infer optional eval check costs from configured metrics. */
 export function evalChecksFromMetrics(metrics: string[]): EvalCheckFlags {

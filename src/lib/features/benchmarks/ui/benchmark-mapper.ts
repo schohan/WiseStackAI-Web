@@ -208,6 +208,7 @@ export function benchmarkRecordToProjectBenchmark(
 								: undefined,
 						timeoutSeconds: typeof defaultConfig.timeoutSeconds === "number" ? defaultConfig.timeoutSeconds : undefined,
 						maxRetries: typeof defaultConfig.maxRetries === "number" ? defaultConfig.maxRetries : undefined,
+						caseLimit: typeof defaultConfig.caseLimit === "number" ? defaultConfig.caseLimit : undefined,
 						parameters:
 							defaultConfig.parameters && typeof defaultConfig.parameters === "object"
 								? defaultConfig.parameters as Record<string, unknown>

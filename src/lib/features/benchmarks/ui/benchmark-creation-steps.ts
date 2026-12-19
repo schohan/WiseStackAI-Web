@@ -29,7 +29,7 @@ export const BENCHMARK_CREATION_STEPS: BenchmarkCreationStep[] = [
 	{
 		id: "run",
 		label: "Run",
-		description: "Check what will be scored and how, then submit.",
+		description: "Choose how answers are scored and how many to run.",
 	},
 ];
 

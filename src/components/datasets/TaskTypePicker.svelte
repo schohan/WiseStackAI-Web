@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChoiceCard from "../ui/ChoiceCard.svelte";
 	import { DATASET_TASK_TYPES, type DatasetTaskType } from "../../lib/dataset-task-types";
 
 	interface Props {
@@ -23,24 +24,8 @@
 	{#if hint}<p class="text-xs text-ink-muted">{hint}</p>{/if}
 	<div class="grid gap-2 sm:grid-cols-2">
 		{#each DATASET_TASK_TYPES as task (task.id)}
-			<label
-				class="flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors {value === task.id
-					? 'border-brand-600 bg-surface-accent dark:border-brand-400'
-					: 'border-line hover:border-line-accent'}"
-			>
-				<input
-					type="radio"
-					name="task-type-{groupId}"
-					class="mt-0.5"
-					value={task.id}
-					checked={value === task.id}
-					onchange={() => onchange(task.id)}
-				/>
-				<span>
-					<span class="block font-medium text-ink">{task.label}</span>
-					<span class="block text-xs text-ink-muted">{task.description}</span>
-				</span>
-			</label>
+			<ChoiceCard name="task-type-{groupId}" value={task.id} title={task.label} detail={task.description}
+				checked={value === task.id} {disabled} onchange={() => onchange(task.id)} />
 		{/each}
 	</div>
 	{#if onimageschange}

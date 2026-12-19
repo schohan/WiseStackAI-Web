@@ -13,7 +13,6 @@ export const benchmarkCreationDraftSchema = z.object({
 	metrics: z.array(z.string()),
 	metricsDatasetKey: z.string().nullable(),
 	judgeModelId: z.string(),
-	parametersText: z.string().optional(),
 	runConfig: z.object({
 		runsPerSample: z.number(),
 		inferenceSettings: z.record(z.string(), z.unknown()).optional(),
@@ -23,6 +22,7 @@ export const benchmarkCreationDraftSchema = z.object({
 		budget: z.object({ maxCostUsd: z.number().optional(), maxTokens: z.number().optional() }).optional(),
 		timeoutSeconds: z.number().optional(),
 		maxRetries: z.number().optional(),
+		caseLimit: z.number().optional(),
 		parameters: z.record(z.string(), z.unknown()).optional(),
 	}),
 });

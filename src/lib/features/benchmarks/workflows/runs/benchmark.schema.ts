@@ -493,7 +493,7 @@ export const BENCHMARK_METRIC_DEFINITIONS = [
   {
     id: "accuracy",
     label: "Reference overlap",
-    description: "Deterministic token coverage against the expected text.",
+    description: "How many of the expected text's words the answer contains.",
     applicableKinds: ["text_generation", "chat", "rag", "structured_output"],
     family: "generation",
     scope: "end_to_end",

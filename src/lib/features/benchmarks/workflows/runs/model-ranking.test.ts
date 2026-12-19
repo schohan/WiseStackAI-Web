@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignModelRanks } from "./model-ranking";
+import { assignModelRanks, rankingMetrics } from "./model-ranking";
 
 describe("assignModelRanks", () => {
   it("ranks routing models by whole tickets passed", () => {
@@ -32,5 +32,16 @@ describe("assignModelRanks", () => {
       { modelId: "cheaper", scores: { accuracy: 0.8 }, cost: 0.2, latencyMs: 900 },
     ]);
     expect(ranked.map((row) => row.modelId)).toEqual(["cheaper", "fast", "slow"]);
+  });
+});
+
+describe("rankingMetrics", () => {
+  it("names the one score that decides, or those averaged", () => {
+    expect(rankingMetrics(["accuracy", "factual_correctness", "rubric_score"])).toEqual(["rubric_score"]);
+    expect(rankingMetrics(["accuracy", "faithfulness"])).toEqual(["accuracy"]);
+  });
+
+  it("is empty when nothing chosen can rank", () => {
+    expect(rankingMetrics(["answer_relevancy", "label_match"])).toEqual([]);
   });
 });

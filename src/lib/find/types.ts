@@ -193,6 +193,7 @@ export interface ProjectBenchmark {
 		budget?: { maxCostUsd?: number; maxTokens?: number };
 		timeoutSeconds?: number;
 		maxRetries?: number;
+		caseLimit?: number;
 		parameters?: Record<string, unknown>;
 		judge?: { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string };
 	};

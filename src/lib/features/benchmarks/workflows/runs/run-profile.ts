@@ -9,9 +9,11 @@ export const RUN_PROFILES: ReadonlyArray<{
   id: Exclude<BenchmarkRunProfile, "custom">;
   label: string;
   detail: string;
+  /** Answers per case. */
+  runs: number;
 }> = [
-  { id: "balanced", label: "Balanced", detail: "One answer per case at each provider's default temperature." },
-  { id: "consistency", label: "Consistency", detail: "Three answers per case at temperature 0, to see how stable each model is. Costs about 3×." },
+  { id: "balanced", label: "One answer", detail: "At each provider's default temperature.", runs: 1 },
+  { id: "consistency", label: "Three answers", detail: "At temperature 0, to see how steady each model is.", runs: 3 },
 ];
 
 type RunControls = Omit<BenchmarkConfig, "metrics" | "judge">;
