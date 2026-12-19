@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** A baseline answer and a re-run answer side by side, with removed and added words marked. */
+	/** Two texts side by side (two answers, two versions of a prompt), with removed and added words marked. */
 	import { wordDiff } from "../../lib/word-diff";
 
 	interface Props {
@@ -44,6 +44,6 @@
 	<p class="mt-2 text-xs text-ink-subtle">
 		<span class="rounded bg-red-100 px-1 text-red-900 dark:bg-red-950/60 dark:text-red-200">Removed</span>
 		<span class="ml-1 rounded bg-emerald-100 px-1 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200">Added</span>
-		words, compared with the baseline.
+		words, compared with {baselineLabel === "Baseline answer" ? "the baseline" : baselineLabel}.
 	</p>
 {/if}

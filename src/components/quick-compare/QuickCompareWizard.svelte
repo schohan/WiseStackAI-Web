@@ -165,6 +165,8 @@
 
 	const slots = $derived(templateSlots(prompt));
 	const pinned = $derived(project?.pinnedPrompt ?? null);
+	/** The project has a default prompt, but it couldn't be loaded, so the form starts blank. */
+	let defaultUnavailable = $state(false);
 	const usesPin = $derived(Boolean(pinned && templateId === pinned.templateId && templateVersion === pinned.version));
 
 	/** Attaching files keeps only selected models that read images, and says what was dropped. */
@@ -194,7 +196,7 @@
 			templateName = version.name;
 			templateVersion = version.version;
 		} catch {
-			/* The pin can't be read (deleted or no access): start blank; the Prompt stage shows why. */
+			defaultUnavailable = true;
 		}
 	}
 
@@ -596,6 +598,11 @@
 											hasEditedPrompt = true;
 										}}
 									>Clear</button>
+								</p>
+							{:else if defaultUnavailable}
+								<p class="mt-2 text-xs text-ink-subtle">
+									The project's default prompt couldn't be loaded, so this starts empty.
+									<a class="link" href={FIND_ROUTES.projectPrompts(projectId)}>Check the default</a>
 								</p>
 							{:else if project && !pinned}
 								<p class="mt-2 text-xs text-ink-subtle">

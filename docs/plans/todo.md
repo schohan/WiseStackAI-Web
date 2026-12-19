@@ -1,3 +1,50 @@
+# Project prompts: versions you can see, a default you can trust (2026-12-19, built)
+
+Reviewed `src/components/find/ProjectPromptsPage.svelte`, `src/components/prompts/PromptEditorPage.svelte` and `PromptPinPanel.svelte` at `/app/projects/6b24116c9ecfedd083e096c1/prompts` (two test prompts, no default). States this project lacks (old default, default that won't load, 73 prompts, read-only viewer) were checked with stand-in data and writes blocked.
+
+**Findings**
+1. Two people saving at once can both create "v4" with different text (from the code). `update` works out the next number from what it read and `appendVersion` doesn't check it, so a run or approval that names v4 may later show the other text.
+2. A project can be given another project's prompt as its default (from the code). `prompt-pin.ts` checks the prompt can be read, not that it belongs to the project; new benchmarks then silently start with no prompt. The editor doesn't check it either: it opens any readable prompt under any project's address and offers to make it the default there.
+3. Earlier versions can't be read anywhere in Prompts. The page promises "what you approve is what ships" and approvals name a version, but only the current text (and the default's) is shown. There is no list, no dates, no way back to an older text.
+4. "v3 exists" doesn't show what changed, so making it the default is a guess.
+5. If the default can't be loaded, its prompt vanishes: the page shows only "Version 1 of this prompt does not exist.", leaves that prompt out of the list, and has no Retry or Clear default. A new comparison starts blank without saying why.
+6. Search covers only the 50 loaded prompts. With 73, searching for one of the other 23 says "No prompts match", and there is no way to load more.
+7. The editor drops the project: no title, tabs or breadcrumb, just a "Project prompts" link.
+8. Save is on when nothing changed, and never says a text change makes a new version (only the panel below does, and only when the prompt is a default). Saving returns to the list with no confirmation; the list ignores the `?focus=` the editor sends.
+9. A new version isn't the default, and nothing after saving says so.
+10. Slots are not explained where they are typed. Nothing tells you `{{incident}}` was recognised, and a typo such as `{{incident}` is saved silently. "Fills {{incident}} from each benchmark case" also leaves out comparisons, where you type the value.
+11. Delete can't succeed for a default or a prompt a benchmark uses, but you learn that after confirming, and the benchmarks aren't named. Its button is blue, not red.
+12. "Projects using this as their default" lists projects, but a prompt belongs to one project, so the list is always this project or nothing.
+13. Rows don't show who wrote a prompt, or that only its author or an admin can edit it. A description hides the text, so you can't read a prompt without opening it. The default row has no date or description.
+14. `window.confirm` for the default, a hand-written dialog in the editor, hand-written colours in both prompt files. On a phone the summary is cut to about 20 characters.
+
+**Plan**
+- [x] **Versions are never mixed up.** Saving a text change succeeds only if the prompt is still at the version you opened. Otherwise: "Someone saved v4 while you were editing", your text is kept, and you can view theirs or save yours as the next version. Tests.
+- [x] **A default must be the project's own prompt**, checked on the server; the editor treats a prompt from another project as not found. Tests.
+- [x] **Version history in the editor:** each version with date and author, its text, and **Compare with current**. **Use this text** puts an older text in the form, saved as a new version. The default version is marked. `?version=` opens one directly.
+- [x] "v3 is newer than the default" gets **See what changed** before **Make v3 the default**, using the same comparison.
+- [x] A default that can't be loaded keeps its row, with the reason, Retry and Clear default. A new comparison says the default couldn't be loaded.
+- [x] Search asks the server (it already supports it), and **Show more** loads the rest.
+- [x] The editor uses the project layout, with breadcrumb and Settings / Prompts tabs.
+- [x] Save is on only after a change. Its label says what happens: "Save as v4" for a text change, "Save" for name or note. The list then marks the saved prompt, and says "v4 saved. The default is still v1" with **Make v4 the default**.
+- [x] Slots: a line under the text lists the ones found and how they are filled ("you type it in a comparison; each case fills it in a benchmark"), and points out unfinished braces. Saving stays allowed.
+- [x] Delete shows first what still uses the prompt, with links, and asks only when nothing does; red button in `ConfirmDialog`.
+- [x] The default panel becomes one line about this project ("Default for this project: v1") with its button.
+- [x] One row layout for every prompt: name, version, Default badge, two lines of text, author and date, **Show text**. Read-only prompts say "Only <author> or an admin can edit".
+- [x] `ConfirmDialog`, role colours and shared classes in the three files.
+- [x] Runbook 06, coding standards if a shared piece is added, todo review; vitest, svelte-check, astro check; browser at 1440 and 375px, light and dark, writes blocked or stand-in data.
+
+**Not planned (needs its own decision):** moving or copying prompts between projects; letting every project member edit every prompt; who may change the default (today anyone with `project.update`, while Settings needs the owner or an admin).
+
+**Review (built):**
+- Saving new text is one guarded database update: it matches only if the prompt is still at the version the edit started from, so version numbers can't repeat even for saves in the same instant (tested with four at once). A change of name or note alone never conflicts.
+- The editor is rebuilt on the project layout with `PromptVersions.svelte` (history, comparison, reuse) and `PromptSlotHelp.svelte`. `PromptPinPanel.svelte` is gone; its one useful line sits under the title.
+- Comparisons of versions reuse `OutputDiff.svelte` from Watches, now listed in the coding standards.
+- `GET prompt-templates/<id>/usage` replaces `pinned-by` and is the same check delete makes.
+- Versions, prompts and defaults already stored were not checked for past mix-ups.
+- Checked with writes blocked and stand-in data: saved notice, newer version, changing and clearing the default, a default that won't load, 73 prompts, search, save conflict, reuse, leaving with changes, blocked and allowed delete, read-only, another project's prompt; 1200/1440 and 375px, dark on a phone. The two test prompts are unchanged.
+- Not run: a real save, default change or delete in the browser. The note in a new comparison about a default that can't be loaded was not opened.
+
 # Project settings: changes that do what they say (2026-12-19, built)
 
 Second look at the page rebuilt on 2026-12-17. The layout (one column, index, rows) holds up. These are about what the settings do.

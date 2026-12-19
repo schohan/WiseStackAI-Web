@@ -51,8 +51,11 @@ export interface CreatePromptTemplateInput {
 
 export interface UpdatePromptTemplateInput {
   name: string;
-  body: string;
+  /** Omitted when only the name or note changed. */
+  body?: string;
   description?: string | null;
+  /** Version the editor opened. New text is refused when someone saved another version since. */
+  baseVersion?: number;
 }
 
 export interface ListPromptTemplatesQuery {
@@ -88,6 +91,14 @@ export class PromptVersionNotFoundError extends Error {
   constructor(version: number) {
     super(`Version ${version} of this prompt does not exist.`);
     this.name = "PromptVersionNotFoundError";
+  }
+}
+
+/** Someone saved a newer version after this edit started. */
+export class PromptVersionConflictError extends Error {
+  constructor(public readonly currentVersion: number) {
+    super(`Someone saved v${currentVersion} while you were editing.`);
+    this.name = "PromptVersionConflictError";
   }
 }
 

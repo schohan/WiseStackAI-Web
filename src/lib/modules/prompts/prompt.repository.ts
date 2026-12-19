@@ -53,19 +53,25 @@ export class PromptTemplateRepository {
     return this.findById(id);
   }
 
-  /** Replace the body with a new immutable version and make it current. */
+  /**
+   * Replace the body with a new immutable version and make it current. Null when the prompt is no
+   * longer at `fromVersion`, so two saves can't both create the same version number.
+   */
   async appendVersion(
     id: ObjectId,
+    fromVersion: number,
     patch: Partial<PromptTemplateDocument>,
     version: PromptTemplateDocument["versions"][number],
   ): Promise<PromptTemplateDocument | null> {
-    await this.col().updateOne(
-      { _id: id, organizationId: this.orgId },
+    const at = fromVersion === 1 ? { $or: [{ version: 1 }, { version: { $exists: false } }] } : { version: fromVersion };
+    const result = await this.col().updateOne(
+      { _id: id, organizationId: this.orgId, ...at },
       {
         $set: { ...patch, body: version.body, version: version.version, updatedAt: new Date() },
         $push: { versions: version },
       },
     );
+    if (result.matchedCount === 0) return null;
     return this.findById(id);
   }
 

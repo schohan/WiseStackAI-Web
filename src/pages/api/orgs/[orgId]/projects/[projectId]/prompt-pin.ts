@@ -50,8 +50,8 @@ export async function PUT(context: APIContext): Promise<Response> {
   }
 
   try {
-    // Throws when the caller cannot read the prompt or the version does not exist.
-    const prompt = await promptService(auth.db, auth.orgId).getVersion(templateId, version, auth.actor);
+    // Throws when the caller cannot read the prompt, it is another project's, or the version does not exist.
+    const prompt = await promptService(auth.db, auth.orgId).getProjectVersion(templateId, version, projectOid, auth.actor);
     const project = await service.setPinnedPrompt(
       projectOid,
       { templateId, version },

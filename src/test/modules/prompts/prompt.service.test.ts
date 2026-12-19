@@ -9,6 +9,7 @@ import {
   PromptNotFoundError,
   PromptPinnedError,
   PromptValidationError,
+  PromptVersionConflictError,
   PromptVersionNotFoundError,
   type PromptActor,
 } from "../../../lib/modules/prompts/prompt.schema.js";
@@ -235,7 +236,40 @@ describe("PromptTemplateService", () => {
     await expect(svc.getVersion(id, 9, actor(creatorId))).rejects.toBeInstanceOf(PromptVersionNotFoundError);
   });
 
-  it("blocks deleting a default prompt and lists the projects that use it", async () => {
+  it("refuses new text when someone saved another version first, but not a rename", async () => {
+    const svc = service();
+    const created = await svc.create(inProject(projectId, "Support", "One"), actor(creatorId));
+    const id = new ObjectId(created.id);
+    await svc.update(id, { name: "Support", body: "Two", baseVersion: 1 }, actor(creatorId));
+
+    const late = svc.update(id, { name: "Support", body: "Mine", baseVersion: 1 }, actor(creatorId));
+    await expect(late).rejects.toBeInstanceOf(PromptVersionConflictError);
+    await expect(late).rejects.toMatchObject({ currentVersion: 2 });
+
+    const renamed = await svc.update(id, { name: "Help desk", baseVersion: 1 }, actor(creatorId));
+    expect(renamed).toMatchObject({ name: "Help desk", body: "Two", version: 2 });
+  });
+
+  it("never gives two simultaneous saves the same version number", async () => {
+    const svc = service();
+    const created = await svc.create(inProject(projectId, "Race", "One"), actor(creatorId));
+    const id = new ObjectId(created.id);
+    await Promise.allSettled(["A", "B", "C", "D"].map((body) => svc.update(id, { name: "Race", body }, actor(creatorId))));
+    const saved = await svc.get(id, actor(creatorId));
+    const numbers = saved.versions.map((entry) => entry.version);
+    expect(new Set(numbers).size).toBe(numbers.length);
+    expect((await svc.getVersion(id, saved.version, actor(creatorId))).body).toBe(saved.body);
+  });
+
+  it("offers only a project's own prompts as its default", async () => {
+    const svc = service();
+    const created = await svc.create(inProject(projectId, "Support", "One"), actor(creatorId));
+    const id = new ObjectId(created.id);
+    await expect(svc.getProjectVersion(id, 1, projectId, actor(creatorId))).resolves.toMatchObject({ body: "One" });
+    await expect(svc.getProjectVersion(id, 1, otherProjectId, actor(creatorId))).rejects.toBeInstanceOf(PromptNotFoundError);
+  });
+
+  it("blocks deleting a default prompt and says which projects use it", async () => {
     const svc = service();
     const created = await svc.create(inProject(projectId, "Pinned", "Hello"), actor(creatorId));
     const id = new ObjectId(created.id);
@@ -244,7 +278,7 @@ describe("PromptTemplateService", () => {
       { $set: { pinnedPrompt: { templateId: id, version: 1, pinnedAt: new Date(), pinnedBy: creatorId } } },
     );
 
-    expect(await svc.pinnedBy(id, actor(creatorId))).toEqual([{ id: projectId.toString(), name: "Receipts", version: 1 }]);
+    expect((await svc.usage(id, actor(creatorId))).defaults).toEqual([{ id: projectId.toString(), name: "Receipts", version: 1 }]);
     await expect(svc.delete(id, actor(creatorId))).rejects.toThrow("This prompt can't be deleted: it is the project's default prompt.");
 
     await db.collection("projects").updateOne({ _id: projectId }, { $unset: { pinnedPrompt: "" } });
@@ -258,10 +292,11 @@ describe("PromptTemplateService", () => {
     const promptChoice = { templateId: created.id, version: 1 };
     const benchmark = new ObjectId();
     await db.collection("benchmarks").insertMany([
-      { _id: benchmark, organizationId: orgId, projectId, kind: "definition", status: "active", promptChoice },
+      { _id: benchmark, organizationId: orgId, projectId, kind: "definition", name: "Tone", status: "active", promptChoice },
       { organizationId: orgId, projectId, kind: "run", status: "completed", promptChoice },
     ]);
 
+    expect((await svc.usage(id, actor(creatorId))).benchmarks).toEqual([{ id: benchmark.toString(), name: "Tone", version: 1 }]);
     const blocked = svc.delete(id, actor(creatorId));
     await expect(blocked).rejects.toBeInstanceOf(PromptPinnedError);
     await expect(blocked).rejects.toThrow("This prompt can't be deleted: a benchmark uses it.");

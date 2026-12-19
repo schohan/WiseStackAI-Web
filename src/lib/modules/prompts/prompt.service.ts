@@ -1,6 +1,7 @@
 import { type Db, type Filter, ObjectId } from "mongodb";
 import { createAuditEntry } from "../audit/audit.helper";
 import { AuditLogRepository } from "../audit/audit.repository";
+import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { MEMBERSHIP_STATUS } from "../membership/membership.schema";
 import { PromptTemplateRepository } from "./prompt.repository";
 import { PROJECTS_COLLECTION } from "../projects/project.schema";
@@ -17,6 +18,7 @@ import {
   PROMPT_NAME_MAX,
   PromptForbiddenError,
   PromptPinnedError,
+  PromptVersionConflictError,
   PromptVersionNotFoundError,
   PromptNameConflictError,
   PromptNotFoundError,
@@ -50,13 +52,15 @@ export interface PromptTemplateView {
   description: string | null;
   projectId: string;
   createdBy: string;
+  /** Author's name, or email; absent when the account is gone. */
+  createdByName?: string;
   createdAt: string;
   updatedAt: string;
   canEdit: boolean;
   /** Current version number. */
   version: number;
   /** Version history, newest first. Bodies are fetched per version. */
-  versions: Array<{ version: number; createdAt: string }>;
+  versions: Array<{ version: number; createdAt: string; createdByName?: string }>;
 }
 
 /** One version's text, used to pin a prompt and to snapshot it onto runs. */
@@ -70,10 +74,12 @@ export interface PromptVersionView {
   currentVersion: number;
 }
 
-export interface PromptPinnedProject {
-  id: string;
-  name: string;
-  version: number;
+/** What still uses a prompt, and so keeps it from being deleted. */
+export interface PromptUsage {
+  /** Projects that start from it. */
+  defaults: Array<{ id: string; name: string; version: number }>;
+  /** Benchmarks that send it. Past runs keep their own copy of the text and don't count. */
+  benchmarks: Array<{ id: string; name: string; version: number }>;
 }
 
 export interface PromptTemplateListResult {
@@ -147,14 +153,14 @@ export class PromptTemplateService {
     const offset = Math.max(0, query.offset ?? 0);
     const page = await this.repo.findPage(this.listFilter(projectId, query, actor), offset, limit);
     return {
-      items: page.items.map((doc) => this.toView(doc, actor, writeBanned)),
+      items: await this.toViews(page.items, actor, writeBanned),
       total: page.total,
     };
   }
 
   async get(id: ObjectId, actor: PromptActor): Promise<PromptTemplateView> {
     const doc = await this.requireReadable(id, actor);
-    return this.toView(doc, actor, await this.writeBanned(actor));
+    return (await this.toViews([doc], actor, await this.writeBanned(actor)))[0];
   }
 
   async create(input: CreatePromptTemplateInput, actor: PromptActor): Promise<PromptTemplateView> {
@@ -192,15 +198,20 @@ export class PromptTemplateService {
     await this.assertCanWrite(actor);
     const existing = await this.requireReadable(id, actor);
     if (!this.canEditDoc(existing, actor, false)) throw new PromptForbiddenError();
-    const fields = this.normalizeFields(input);
+    const current = existing.version ?? 1;
+    const fields = this.normalizeFields({ ...input, body: input.body ?? existing.body });
+    const newText = fields.body !== existing.body;
+    if (newText && input.baseVersion !== undefined && input.baseVersion !== current) {
+      throw new PromptVersionConflictError(current);
+    }
     let doc: PromptTemplateDocument | null;
     try {
       const meta = { name: fields.name, description: fields.description };
       doc =
-        fields.body === existing.body
+        !newText
           ? await this.repo.update(id, meta)
-          : await this.repo.appendVersion(id, meta, {
-              version: (existing.version ?? 1) + 1,
+          : await this.repo.appendVersion(id, current, meta, {
+              version: current + 1,
               body: fields.body,
               createdBy: actor.userId,
               createdAt: new Date(),
@@ -209,7 +220,11 @@ export class PromptTemplateService {
       if (isDuplicateKeyError(err)) throw new PromptNameConflictError(fields.name);
       throw err;
     }
-    if (!doc) throw new PromptNotFoundError();
+    if (!doc) {
+      const latest = await this.repo.findById(id);
+      if (!latest) throw new PromptNotFoundError();
+      throw new PromptVersionConflictError(latest.version ?? 1);
+    }
     await this.auditChange(actor, "prompt.update", doc._id, this.auditShape(existing), this.auditShape(doc));
     return this.toView(doc, actor, false);
   }
@@ -218,17 +233,10 @@ export class PromptTemplateService {
     await this.assertCanWrite(actor);
     const existing = await this.requireReadable(id, actor);
     if (!this.canEditDoc(existing, actor, false)) throw new PromptForbiddenError();
-    const [defaults, benchmarks] = await Promise.all([
-      this.db.collection(PROJECTS_COLLECTION).countDocuments({ organizationId: this.orgId, "pinnedPrompt.templateId": id }),
-      // Benchmarks that still run it. Each past run keeps its own copy of the text.
-      this.db.collection(BENCHMARKS_COLLECTION).countDocuments({
-        organizationId: this.orgId,
-        "promptChoice.templateId": id.toString(),
-        kind: { $ne: "run" },
-        status: { $ne: "archived" },
-      }),
-    ]);
-    if (defaults > 0 || benchmarks > 0) throw new PromptPinnedError({ defaults, benchmarks });
+    const { defaults, benchmarks } = await this.findUsage(id);
+    if (defaults.length > 0 || benchmarks.length > 0) {
+      throw new PromptPinnedError({ defaults: defaults.length, benchmarks: benchmarks.length });
+    }
     const removed = await this.repo.delete(id);
     if (!removed) throw new PromptNotFoundError();
     await this.auditChange(actor, "prompt.delete", id, this.auditShape(existing), null);
@@ -308,15 +316,45 @@ export class PromptTemplateService {
     }
   }
 
-  /** Projects in this org that pin the prompt. */
-  async pinnedBy(id: ObjectId, actor: PromptActor): Promise<PromptPinnedProject[]> {
+  /** One version's text, only when the prompt belongs to the project: a project's default is its own prompt. */
+  async getProjectVersion(id: ObjectId, version: number, projectId: ObjectId, actor: PromptActor): Promise<PromptVersionView> {
+    const view = await this.getVersion(id, version, actor);
+    if (view.projectId !== projectId.toString()) throw new PromptNotFoundError();
+    return view;
+  }
+
+  /** What still uses the prompt. */
+  async usage(id: ObjectId, actor: PromptActor): Promise<PromptUsage> {
     await this.requireReadable(id, actor);
-    const rows = await this.db
-      .collection(PROJECTS_COLLECTION)
-      .find({ organizationId: this.orgId, "pinnedPrompt.templateId": id })
-      .project<{ _id: ObjectId; name: string; pinnedPrompt: { version: number } }>({ name: 1, pinnedPrompt: 1 })
-      .toArray();
-    return rows.map((row) => ({ id: row._id.toString(), name: row.name, version: row.pinnedPrompt.version }));
+    return this.findUsage(id);
+  }
+
+  private async findUsage(id: ObjectId): Promise<PromptUsage> {
+    const [defaults, benchmarks] = await Promise.all([
+      this.db
+        .collection(PROJECTS_COLLECTION)
+        .find({ organizationId: this.orgId, "pinnedPrompt.templateId": id })
+        .project<{ _id: ObjectId; name: string; pinnedPrompt: { version: number } }>({ name: 1, pinnedPrompt: 1 })
+        .toArray(),
+      this.db
+        .collection(BENCHMARKS_COLLECTION)
+        .find({
+          organizationId: this.orgId,
+          "promptChoice.templateId": id.toString(),
+          kind: { $ne: "run" },
+          status: { $ne: "archived" },
+        })
+        .project<{ _id: ObjectId; name?: string; promptChoice: { version: number } }>({ name: 1, promptChoice: 1 })
+        .toArray(),
+    ]);
+    return {
+      defaults: defaults.map((row) => ({ id: row._id.toString(), name: row.name, version: row.pinnedPrompt.version })),
+      benchmarks: benchmarks.map((row) => ({
+        id: row._id.toString(),
+        name: row.name?.trim() || "Untitled benchmark",
+        version: row.promptChoice.version,
+      })),
+    };
   }
 
   private versionBody(doc: PromptTemplateDocument, version: number): string {
@@ -449,7 +487,26 @@ export class PromptTemplateService {
     return orgScoped.some((membership) => viewerIds.has(membership.roleId.toString()));
   }
 
-  private toView(doc: PromptTemplateDocument, actor: PromptActor, writeBanned: boolean): PromptTemplateView {
+  /** Views with the authors' names, looked up once for all of them. */
+  private async toViews(docs: PromptTemplateDocument[], actor: PromptActor, writeBanned: boolean): Promise<PromptTemplateView[]> {
+    const ids = new Map<string, ObjectId>();
+    for (const doc of docs) {
+      for (const id of [doc.createdBy, ...(doc.versions ?? []).map((entry) => entry.createdBy)]) ids.set(id.toString(), id);
+    }
+    const users = await this.db
+      .collection<{ _id: ObjectId; name?: string; email?: string }>(AUTH_COLLECTIONS.users)
+      .find({ _id: { $in: [...ids.values()] } }, { projection: { name: 1, email: 1 } })
+      .toArray();
+    const names = new Map(users.map((user) => [user._id.toString(), user.name?.trim() || user.email?.trim() || undefined]));
+    return docs.map((doc) => this.toView(doc, actor, writeBanned, names));
+  }
+
+  private toView(
+    doc: PromptTemplateDocument,
+    actor: PromptActor,
+    writeBanned: boolean,
+    names: Map<string, string | undefined> = new Map(),
+  ): PromptTemplateView {
     return {
       id: doc._id.toString(),
       name: doc.name,
@@ -457,12 +514,17 @@ export class PromptTemplateService {
       description: doc.description,
       projectId: doc.projectId.toString(),
       createdBy: doc.createdBy.toString(),
+      createdByName: names.get(doc.createdBy.toString()),
       createdAt: doc.createdAt.toISOString(),
       updatedAt: doc.updatedAt.toISOString(),
       canEdit: this.canEditDoc(doc, actor, writeBanned),
       version: doc.version ?? 1,
       versions: (doc.versions ?? [])
-        .map((entry) => ({ version: entry.version, createdAt: entry.createdAt.toISOString() }))
+        .map((entry) => ({
+          version: entry.version,
+          createdAt: entry.createdAt.toISOString(),
+          createdByName: names.get(entry.createdBy.toString()),
+        }))
         .sort((a, b) => b.version - a.version),
     };
   }

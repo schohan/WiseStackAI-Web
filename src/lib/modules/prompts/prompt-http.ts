@@ -16,6 +16,7 @@ import {
   PromptNotFoundError,
   PromptPinnedError,
   PromptValidationError,
+  PromptVersionConflictError,
   PromptVersionNotFoundError,
   type PromptActor,
 } from "./prompt.schema";
@@ -42,6 +43,9 @@ export function promptErrorResponse(err: unknown): Response {
   }
   if (err instanceof PromptVersionNotFoundError) {
     return jsonResponse({ error: err.message, code: "VERSION_NOT_FOUND" }, 404);
+  }
+  if (err instanceof PromptVersionConflictError) {
+    return jsonResponse({ error: err.message, code: "VERSION_CONFLICT", currentVersion: err.currentVersion }, 409);
   }
   if (err instanceof PromptPinnedError) {
     return jsonResponse({ error: err.message, code: "PROMPT_PINNED" }, 409);

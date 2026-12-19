@@ -83,6 +83,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | A `<details>` menu that closes on an outside click or Escape | `use:dismissable` (`lib/dismissable.ts`) |
 | Asking before a delete or discard (never the browser's `confirm()`) | `components/ui/ConfirmDialog.svelte` |
 | Inline message | `.notice` + `.notice--danger`, `--warning`, `--success`, `--info`; `.text-error` for a line under a field |
+| What changed between two texts (answers, prompt versions) | `components/drift/OutputDiff.svelte` (`lib/word-diff.ts`) |
 | Words picked out in a passage (e.g. expected words an answer missed) | `<mark class="text-mark">` |
 | Status label | `.badge` + `.badge--success`, `--warning`, `--danger`, `--info`, `--neutral` |
 | Tabs | `components/ui/Tabs.svelte` (`.tab-list`, `.tab`, `.tab-count`) |

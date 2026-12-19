@@ -11,14 +11,15 @@ prompt runs stay in `quickPrompts` and match jobs in `quickCompares`.
 - Create, list, edit, duplicate and delete a project's prompts.
 - Versions the body: an edit that changes the body appends a new immutable version; a name or
   description edit does not. Runs, project pins and benchmarks point at a version, so the text they
-  used never changes under them.
+  used never changes under them. New text is saved only if the prompt is still at the version the edit
+  started from (`baseVersion`), otherwise `VERSION_CONFLICT`; two saves never share a number.
 - Fills `{{slot}}` variables (`renderPromptTemplate` in `lib/prompt-template-render.ts`).
 - Records provenance on runs: `promptTemplateId`, `promptTemplateVersion`, `promptTemplateEdited`
   (the sent text differs from that version) and `promptVariables` (`resolveForRun`).
 - Refuses to delete a prompt that is a project's default (`pinnedPrompt`) or the `promptChoice` of a
   live benchmark (`PromptPinnedError`). Past runs keep their own copy of the text.
 
-UI: the project's Prompt stage (`pages/app/projects/[projectId]/prompt.astro`), with
+UI: Settings → Prompts (`pages/app/projects/[projectId]/prompts/index.astro`), with
 `pages/app/projects/[projectId]/prompts/new.astro` and `pages/app/projects/[projectId]/prompts/[promptId].astro`. The default prompt pre-fills new benchmarks and
 Quick Compares; each benchmark keeps its own choice.
 
@@ -63,11 +64,11 @@ Folder: `pages/api/orgs/[orgId]/prompt-templates/`.
 | GET, PUT, DELETE | `/prompt-templates/[promptId]` | `prompt.read`, `prompt.update`, `prompt.delete` |
 | POST | `/prompt-templates/[promptId]/duplicate` | `prompt.create` |
 | GET | `/prompt-templates/[promptId]/versions/[version]` | `prompt.read` |
-| GET | `/prompt-templates/[promptId]/pinned-by` | `prompt.read` (projects that pin it, with version) |
+| GET | `/prompt-templates/[promptId]/usage` | `prompt.read` (projects that start from it and benchmarks that send it, with version) |
 | GET | `/prompt-templates/access` | Any member |
 
 The project default is set with `PUT/DELETE /api/orgs/[orgId]/projects/[projectId]/prompt-pin`
-(see [project](project.md)).
+(see [project](project.md)); only the project's own prompts are accepted.
 
 ## Code map
 

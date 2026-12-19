@@ -5,13 +5,14 @@ export interface PromptTemplateRecord {
   description: string | null;
   projectId: string;
   createdBy: string;
+  createdByName?: string;
   createdAt: string;
   updatedAt: string;
   canEdit: boolean;
   /** Current version number. */
   version: number;
   /** Version history, newest first. */
-  versions: Array<{ version: number; createdAt: string }>;
+  versions: Array<{ version: number; createdAt: string; createdByName?: string }>;
 }
 
 /** One version's text. */
@@ -23,10 +24,10 @@ export interface PromptVersionRecord {
   currentVersion: number;
 }
 
-export interface PromptPinnedProject {
-  id: string;
-  name: string;
-  version: number;
+/** What still uses a prompt, and so keeps it from being deleted. */
+export interface PromptUsageRecord {
+  defaults: Array<{ id: string; name: string; version: number }>;
+  benchmarks: Array<{ id: string; name: string; version: number }>;
 }
 
 export interface PromptTemplateList {
@@ -111,11 +112,11 @@ export async function getPromptVersion(
   return data.prompt;
 }
 
-export async function listPromptPinnedBy(orgId: string, promptId: string): Promise<PromptPinnedProject[]> {
-  const res = await fetch(`/api/orgs/${orgId}/prompt-templates/${promptId}/pinned-by`);
+export async function fetchPromptUsage(orgId: string, promptId: string): Promise<PromptUsageRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/prompt-templates/${promptId}/usage`);
   if (!res.ok) throw await readError(res);
-  const data = (await res.json()) as { projects: PromptPinnedProject[] };
-  return data.projects;
+  const data = (await res.json()) as { usage: PromptUsageRecord };
+  return data.usage;
 }
 
 export async function createPromptTemplate(
@@ -136,7 +137,8 @@ export async function createPromptTemplate(
 export async function updatePromptTemplate(
   orgId: string,
   promptId: string,
-  input: PromptTemplateInput,
+  /** Leave `body` out when the text is unchanged; `baseVersion` is the version the edit started from. */
+  input: Omit<PromptTemplateInput, "body"> & { body?: string; baseVersion?: number },
 ): Promise<PromptTemplateRecord> {
   const res = await fetch(`/api/orgs/${orgId}/prompt-templates/${promptId}`, {
     method: "PUT",

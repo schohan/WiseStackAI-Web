@@ -1,4 +1,8 @@
 <script lang="ts">
+	/** A project's prompts: the default new comparisons and benchmarks start from, then the rest. */
+	import { onMount } from "svelte";
+	import OutputDiff from "../drift/OutputDiff.svelte";
+	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
 	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
 	import ProjectTabs from "./ProjectTabs.svelte";
 	import ProjectTabPanel from "./ProjectTabPanel.svelte";
@@ -6,6 +10,7 @@
 	import { fetchProject, pinProjectPrompt, unpinProjectPrompt } from "../../lib/find/project-api";
 	import { formatProjectHomeDate } from "../../lib/find/project-home";
 	import {
+		getPromptTemplate,
 		getPromptVersion,
 		listPromptTemplates,
 		type PromptTemplateRecord,
@@ -38,33 +43,51 @@
 		canPinPrompt,
 	}: Props = $props();
 
+	const PAGE = 50;
+
 	let project = $state<Project | null>(null);
 	let prompts = $state<PromptTemplateRecord[]>([]);
+	/** Prompts matching the search, and in the whole project. */
 	let total = $state(0);
+	let projectTotal = $state(0);
+	/** The default: its prompt, and the text of the version chosen. Either can fail to load. */
+	let defaultPrompt = $state<PromptTemplateRecord | null>(null);
 	let pinned = $state<PromptVersionRecord | null>(null);
 	let pinnedError = $state<string | null>(null);
 	let loading = $state(true);
+	let loadingMore = $state(false);
+	let searching = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 	let actionError = $state<string | null>(null);
-
-	const pinnedSlots = $derived(pinned ? templateSlots(pinned.body) : []);
 	let query = $state("");
-	// The default prompt leads the list; the rest follow, most recently updated first.
-	const others = $derived(
-		prompts.filter((prompt) => !isPinned(prompt) && matchesSearch(query, [prompt.name, prompt.description, prompt.body])),
-	);
-	const pinnedMatches = $derived(!pinned || matchesSearch(query, [pinned.name, pinned.body]));
+	let comparing = $state(false);
+	/** Prompt just saved in the editor: marked in the list, with what was saved. */
+	let focusId = $state<string | null>(null);
+	let savedAs = $state<string | null>(null);
 
-	async function loadPinned(ws: Project | null) {
+	let asking = $state<{ title: string; text: string; label: string; run: () => Promise<void> } | null>(null);
+	let askOpen = $state(false);
+
+	const pin = $derived(project?.pinnedPrompt ?? null);
+	// The default prompt leads the list; the rest follow, most recently updated first.
+	const others = $derived(prompts.filter((prompt) => prompt.id !== pin?.templateId));
+	const pinnedMatches = $derived(
+		pin !== null && (!defaultPrompt || matchesSearch(query, [defaultPrompt.name, defaultPrompt.body, pinned?.body])),
+	);
+	const savedPrompt = $derived(focusId ? [defaultPrompt, ...prompts].find((prompt) => prompt?.id === focusId) : undefined);
+
+	async function loadDefault(ws: Project | null) {
+		defaultPrompt = null;
 		pinned = null;
 		pinnedError = null;
+		comparing = false;
 		if (!ws?.pinnedPrompt || !canReadPrompts) return;
-		try {
-			pinned = await getPromptVersion(orgId, ws.pinnedPrompt.templateId, ws.pinnedPrompt.version);
-		} catch (err) {
-			pinnedError = err instanceof Error ? err.message : "The default prompt can't be loaded.";
-		}
+		const { templateId, version } = ws.pinnedPrompt;
+		const [record, text] = await Promise.allSettled([getPromptTemplate(orgId, templateId), getPromptVersion(orgId, templateId, version)]);
+		if (record.status === "fulfilled") defaultPrompt = record.value;
+		if (text.status === "fulfilled") pinned = text.value;
+		else pinnedError = text.reason instanceof Error ? text.reason.message : "The default prompt can't be loaded.";
 	}
 
 	async function load() {
@@ -73,14 +96,12 @@
 		try {
 			const [{ project: ws }, page] = await Promise.all([
 				fetchProject(orgId, projectId),
-				canReadPrompts
-					? listPromptTemplates(orgId, { projectId: projectId, limit: 50 })
-					: Promise.resolve({ items: [], total: 0 }),
+				canReadPrompts ? listPromptTemplates(orgId, { projectId, limit: PAGE }) : Promise.resolve({ items: [], total: 0 }),
 			]);
 			project = ws;
 			prompts = page.items;
-			total = page.total;
-			await loadPinned(ws);
+			total = projectTotal = page.total;
+			await loadDefault(ws);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load prompts";
 		} finally {
@@ -94,54 +115,147 @@
 		void load();
 	});
 
-	async function pin(templateId: string, version: number, confirmMessage?: string) {
-		if (busy || (confirmMessage && !confirm(confirmMessage))) return;
+	onMount(() => {
+		const params = new URLSearchParams(window.location.search);
+		focusId = params.get("focus");
+		savedAs = params.get("saved");
+		// A reload shouldn't say it was saved again.
+		if (focusId) window.history.replaceState(window.history.state, "", window.location.pathname);
+	});
+
+	// The server searches every prompt of the project, not only the ones shown.
+	let request = 0;
+	async function fetchPage(offset: number) {
+		const mine = ++request;
+		if (offset > 0) loadingMore = true;
+		else searching = true;
+		actionError = null;
+		try {
+			const page = await listPromptTemplates(orgId, { projectId, q: query.trim() || undefined, limit: PAGE, offset });
+			if (mine !== request) return;
+			const known = new Set(offset > 0 ? prompts.map((prompt) => prompt.id) : []);
+			prompts = offset > 0 ? [...prompts, ...page.items.filter((item) => !known.has(item.id))] : page.items;
+			total = page.total;
+		} catch (err) {
+			if (mine === request) actionError = err instanceof Error ? err.message : "Couldn't load prompts.";
+		} finally {
+			if (mine === request) loadingMore = searching = false;
+		}
+	}
+
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	function search(now = false) {
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => void fetchPage(0), now ? 0 : 250);
+	}
+
+	async function setDefault(templateId: string, version: number) {
+		if (busy) return;
 		busy = true;
 		actionError = null;
 		try {
 			const pinnedPrompt = await pinProjectPrompt(orgId, projectId, { templateId, version });
 			if (project) project = { ...project, pinnedPrompt };
-			await loadPinned(project);
+			await loadDefault(project);
 		} catch (err) {
 			actionError = err instanceof Error ? err.message : "Could not set the default prompt";
 		} finally {
 			busy = false;
+			askOpen = false;
 		}
 	}
 
-	async function unpin() {
-		if (busy || !confirm("Clear the default prompt? New benchmarks and comparisons will start without a prompt. Existing benchmarks keep theirs.")) {
-			return;
-		}
+	async function clearDefault() {
+		if (busy) return;
 		busy = true;
 		actionError = null;
 		try {
 			await unpinProjectPrompt(orgId, projectId);
+			const was = defaultPrompt;
 			if (project) project = { ...project, pinnedPrompt: undefined };
+			defaultPrompt = null;
 			pinned = null;
+			pinnedError = null;
+			if (was && !prompts.some((prompt) => prompt.id === was.id)) prompts = [was, ...prompts];
 		} catch (err) {
 			actionError = err instanceof Error ? err.message : "Could not clear the default prompt";
 		} finally {
 			busy = false;
+			askOpen = false;
 		}
 	}
 
-	function promptHref(id: string): string {
-		return FIND_ROUTES.prompt(projectId, id);
+	function ask(next: NonNullable<typeof asking>) {
+		asking = next;
+		askOpen = true;
 	}
 
-	function isPinned(prompt: PromptTemplateRecord): boolean {
-		return project?.pinnedPrompt?.templateId === prompt.id;
+	function makeDefault(prompt: PromptTemplateRecord) {
+		if (!pin) return void setDefault(prompt.id, prompt.version);
+		const same = prompt.id === pin.templateId;
+		ask({
+			title: same ? `Make v${prompt.version} the default?` : `Make "${prompt.name}" the default?`,
+			text: `New comparisons and benchmarks will start with it. Existing ones keep ${same ? "their version" : "their prompt"}.`,
+			label: "Make default",
+			run: () => setDefault(prompt.id, prompt.version),
+		});
+	}
+
+	function askClear() {
+		ask({
+			title: "Clear the default prompt?",
+			text: "New comparisons and benchmarks will start without a prompt. Existing ones keep theirs, and the prompt itself stays here.",
+			label: "Clear default",
+			run: clearDefault,
+		});
+	}
+
+	function meta(prompt: PromptTemplateRecord): string {
+		return [prompt.createdByName, `Updated ${formatProjectHomeDate(prompt.updatedAt)}`, prompt.canEdit ? "" : "View only"].filter(Boolean).join(" · ");
 	}
 </script>
 
+{#snippet clearButton()}
+	{#if canPinPrompt}<button type="button" class="btn btn--ghost btn--sm shrink-0" disabled={busy} onclick={askClear}>Clear default</button>{/if}
+{/snippet}
+
+{#snippet row(prompt: PromptTemplateRecord, version: number, text: string)}
+	{@const slots = templateSlots(text)}
+	<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+		<div class="min-w-0 flex-1 basis-64 space-y-1">
+			<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+				<a href={FIND_ROUTES.prompt(projectId, prompt.id)} class="min-w-0 font-medium text-ink wrap-anywhere hover:underline">{prompt.name}</a>
+				<span class="text-xs text-ink-subtle">v{version}</span>
+				{#if prompt.id === pin?.templateId}<span class="badge badge--success">Default</span>{/if}
+				{#if prompt.id === focusId}<span class="badge badge--info">Just saved</span>{/if}
+			</p>
+			{#if prompt.description?.trim()}<p class="text-sm text-ink-subtle wrap-anywhere">{prompt.description}</p>{/if}
+			{#if text.length > 160 || text.includes("\n")}
+				<details class="group">
+					<summary class="cursor-pointer list-none text-sm text-ink-muted hover:text-ink">
+						<span class="line-clamp-2 wrap-anywhere group-open:hidden">{text}</span>
+						<span class="text-xs font-medium underline"><span class="group-open:hidden">Show text</span><span class="hidden group-open:inline">Hide text</span></span>
+					</summary>
+					<pre class="panel panel--muted mt-2 max-h-72 overflow-auto whitespace-pre-wrap wrap-anywhere font-sans text-sm text-ink">{text}</pre>
+				</details>
+			{:else}
+				<p class="text-sm text-ink-muted wrap-anywhere">{text}</p>
+			{/if}
+			<p class="text-xs text-ink-subtle">
+				{meta(prompt)}{#if slots.length > 0}{" · "}{slots.length === 1 ? "Slot" : "Slots"}: {slots.map((slot) => `{{${slot}}}`).join(", ")}{/if}
+			</p>
+		</div>
+		{#if prompt.id === pin?.templateId}
+			{@render clearButton()}
+		{:else if canPinPrompt}
+			<button type="button" class="btn btn--secondary btn--sm shrink-0" disabled={busy} onclick={() => makeDefault(prompt)}>Make default</button>
+		{/if}
+	</div>
+{/snippet}
+
 {#snippet actions()}
 	{#if canReadPrompts}
-		<div class="flex items-center gap-2">
-			{#if canCreatePrompts}
-				<a href={FIND_ROUTES.promptNew(projectId)} class="btn btn--primary text-sm">New prompt</a>
-			{/if}
-		</div>
+		{#if canCreatePrompts}<a href={FIND_ROUTES.promptNew(projectId)} class="btn btn--primary text-sm">New prompt</a>{/if}
 	{/if}
 {/snippet}
 
@@ -182,7 +296,7 @@
 					{error}
 					<button type="button" class="ml-2 font-medium underline" onclick={load}>Retry</button>
 				</div>
-			{:else if prompts.length === 0 && !pinned}
+			{:else if projectTotal === 0 && !pin}
 				<div class="rounded-card border border-dashed border-line px-6 py-8 text-center">
 					<p class="text-sm font-medium text-ink">No prompts in this project yet</p>
 					<p class="mt-1 text-sm text-ink-muted">
@@ -190,100 +304,83 @@
 					</p>
 				</div>
 			{:else}
-				{#if prompts.length > SEARCH_THRESHOLD || query}
-					<input type="search" class="form-input w-full max-w-xs text-sm" placeholder="Search prompts" aria-label="Search prompts" bind:value={query} />
+				{#if savedPrompt}
+					<p class="notice notice--success text-sm" role="status">
+						{#if savedAs === "new"}"{savedPrompt.name}" was added.{:else if savedAs?.startsWith("v")}"{savedPrompt.name}" was saved as {savedAs}.{:else}"{savedPrompt.name}" was saved.{/if}
+						{#if pin?.templateId === savedPrompt.id && pin.version < savedPrompt.version}The default is still v{pin.version}.{/if}
+					</p>
 				{/if}
-				{#if pinnedError}
-					<p role="alert" class="notice notice--danger">{pinnedError}</p>
-				{:else if !pinned}
-					<p class="notice notice--info">No default prompt yet. New comparisons and benchmarks start empty until you choose one with <strong>Make default</strong>.</p>
+				{#if projectTotal > SEARCH_THRESHOLD || query}
+					<input
+						type="search"
+						class="form-input w-full max-w-xs text-sm"
+						placeholder="Search names and text"
+						aria-label="Search prompts"
+						bind:value={query}
+						oninput={() => search()}
+					/>
+				{/if}
+				{#if !pin}
+					<p class="notice notice--info">No default prompt yet. New comparisons and benchmarks start empty until you choose one{canPinPrompt ? " with " : "."}{#if canPinPrompt}<strong>Make default</strong>.{/if}</p>
 				{/if}
 
-				<ul aria-label="Prompts in this project" class="card divide-y divide-line overflow-hidden">
-					{#if pinned && pinnedMatches}
+				<ul aria-label="Prompts in this project" aria-busy={searching} class="card divide-y divide-line overflow-hidden">
+					{#if pin && pinnedMatches}
 						<li class="border-l-4 border-l-brand-500 bg-surface-accent px-4 py-3 dark:border-l-brand-400">
-							<div class="flex flex-wrap items-start justify-between gap-3">
-								<a href={promptHref(pinned.templateId)} class="min-w-0 hover:underline">
-									<span class="block text-sm font-medium text-ink">{pinned.name}</span>
-									<span class="block text-xs text-ink-subtle">
-										{#if pinnedSlots.length > 0}
-											Fills {pinnedSlots.map((slot) => `{{${slot}}}`).join(", ")} from each benchmark case
-										{:else}
-											No slots: sent as the system message, each case's input as the user message
+							{#if defaultPrompt && pinned}
+								{@render row(defaultPrompt, pin.version, pinned.body)}
+								{#if defaultPrompt.version > pin.version}
+									<div class="notice notice--warning mt-3 space-y-3 text-sm">
+										<p>v{defaultPrompt.version} is newer. New comparisons and benchmarks still start with v{pin.version}.</p>
+										{#if comparing}
+											<OutputDiff baseline={pinned.body} latest={defaultPrompt.body} baselineLabel="v{pin.version} (default)" latestLabel="v{defaultPrompt.version}" />
 										{/if}
-									</span>
-								</a>
-								<span class="flex shrink-0 flex-wrap items-center gap-2">
-									<span class="badge badge--success">Default v{pinned.version}</span>
-									{#if canPinPrompt}
-										<button type="button" class="btn btn--ghost btn--sm" disabled={busy} onclick={unpin}>Clear default</button>
-									{/if}
-								</span>
-							</div>
-							{#if pinned.currentVersion > pinned.version}
-								<div class="notice notice--warning mt-2 flex flex-wrap items-center justify-between gap-2">
-									<span>v{pinned.currentVersion} exists. New benchmarks and comparisons still start with v{pinned.version}.</span>
-									{#if canPinPrompt}
-										<button
-											type="button"
-											class="btn btn--secondary btn--sm"
-											disabled={busy}
-											onclick={() =>
-												pin(
-													pinned!.templateId,
-													pinned!.currentVersion,
-													`Make v${pinned!.currentVersion} the default? New benchmarks and comparisons will start with it. Existing benchmarks keep their version.`,
-												)}
-										>
-											Make v{pinned.currentVersion} the default
-										</button>
-									{/if}
+										<div class="flex flex-wrap gap-2">
+											<button type="button" class="btn btn--secondary btn--sm" aria-expanded={comparing} onclick={() => (comparing = !comparing)}>{comparing ? "Hide what changed" : "See what changed"}</button>
+											{#if canPinPrompt}
+												<button type="button" class="btn btn--secondary btn--sm" disabled={busy} onclick={() => defaultPrompt && makeDefault(defaultPrompt)}>Make v{defaultPrompt.version} the default</button>
+											{/if}
+										</div>
+									</div>
+								{/if}
+							{:else}
+								<div class="flex flex-wrap items-start justify-between gap-3">
+									<p class="flex flex-wrap items-center gap-2 text-sm">
+										{#if defaultPrompt}<a href={FIND_ROUTES.prompt(projectId, defaultPrompt.id)} class="font-medium text-ink hover:underline">{defaultPrompt.name}</a>{:else}<span class="font-medium text-ink">Default prompt</span>{/if}
+										<span class="text-xs text-ink-subtle">v{pin.version}</span>
+										<span class="badge badge--danger">Can't be loaded</span>
+									</p>
+									{@render clearButton()}
 								</div>
+								<p class="mt-1 text-sm text-ink-muted" role="alert">
+									{pinnedError ?? "Its details can't be loaded."} New comparisons and benchmarks may start without a prompt.
+									<button type="button" class="link" onclick={() => loadDefault(project)}>Retry</button>
+								</p>
 							{/if}
-							<details class="mt-2">
-								<summary class="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">Show the prompt text</summary>
-								<pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface p-3 text-sm text-ink">{pinned.body}</pre>
-								<p class="mt-1 text-xs text-ink-subtle">A run stops before it starts if the dataset's cases don't provide the slots.</p>
-							</details>
 						</li>
 					{/if}
 					{#each others as prompt (prompt.id)}
-						<li class="flex items-start justify-between gap-4 px-4 py-3">
-							<a href={promptHref(prompt.id)} class="min-w-0 hover:underline">
-								<span class="block truncate text-sm font-medium text-ink">
-									{prompt.name}
-									<span class="ml-1 text-xs font-normal text-ink-subtle">v{prompt.version}</span>
-								</span>
-								<span class="block truncate text-sm text-ink-muted">{prompt.description?.trim() || prompt.body.slice(0, 140)}</span>
-								<span class="block text-xs text-ink-subtle">Updated {formatProjectHomeDate(prompt.updatedAt)}</span>
-							</a>
-							{#if canPinPrompt}
-								<button
-									type="button"
-									class="btn btn--secondary btn--sm shrink-0"
-									disabled={busy}
-									onclick={() =>
-										pin(
-											prompt.id,
-											prompt.version,
-											project?.pinnedPrompt ? `Make "${prompt.name}" the default instead? New benchmarks and comparisons will start with it.` : undefined,
-										)}
-								>
-									Make default
-								</button>
-							{/if}
+						<li class="px-4 py-3">
+							{@render row(prompt, prompt.version, prompt.body)}
 						</li>
 					{/each}
-					{#if others.length === 0 && !(pinned && pinnedMatches)}
-						<li class="px-4 py-3 text-sm text-ink-muted">
-							No prompts match. <button type="button" class="link" onclick={() => (query = "")}>Show all</button>
+					{#if others.length === 0 && !pinnedMatches}
+						<li class="px-4 py-3 text-sm text-ink-muted" role="status">
+							{#if searching}Searching…{:else}No prompts match. <button type="button" class="link" onclick={() => { query = ""; search(true); }}>Show all</button>{/if}
 						</li>
 					{/if}
 				</ul>
 				{#if total > prompts.length}
-					<p class="text-sm text-ink-subtle">Showing the {prompts.length} most recently updated of {total}.</p>
+					<div class="flex flex-wrap items-center gap-3 text-sm text-ink-subtle">
+						<span>Showing {prompts.length} of {total}{query.trim() ? " that match" : ""}, most recently updated first.</span>
+						<button type="button" class="btn btn--secondary btn--sm" aria-busy={loadingMore} disabled={loadingMore} onclick={() => fetchPage(prompts.length)}>Show more</button>
+					</div>
 				{/if}
 			{/if}
 		</section>
 	</ProjectTabPanel>
 </FindModelsProjectLayout>
+
+{#if asking}
+	<ConfirmDialog bind:open={askOpen} title={asking.title} confirmLabel={asking.label} {busy} onconfirm={asking.run}>{asking.text}</ConfirmDialog>
+{/if}

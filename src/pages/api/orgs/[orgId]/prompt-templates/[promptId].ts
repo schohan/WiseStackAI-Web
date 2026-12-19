@@ -37,8 +37,9 @@ export async function PUT(context: APIContext): Promise<Response> {
       id,
       {
         name: typeof body.name === "string" ? body.name : "",
-        body: typeof body.body === "string" ? body.body : "",
+        body: typeof body.body === "string" ? body.body : undefined,
         description: typeof body.description === "string" ? body.description : null,
+        baseVersion: typeof body.baseVersion === "number" ? body.baseVersion : undefined,
       },
       auth.actor,
     );

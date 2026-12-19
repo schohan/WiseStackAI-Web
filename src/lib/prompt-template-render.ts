@@ -18,6 +18,13 @@ export function templateSlots(body: string): string[] {
 	return [...seen];
 }
 
+/** Double braces that look like a slot but won't be filled: an unclosed one, or a name with spaces or dashes. */
+export function brokenSlots(body: string): string[] {
+	const rest = body.replace(SLOT_PATTERN, " ");
+	const found = rest.match(/\{\{[^{}\n"]{0,40}\}{0,2}|\{[A-Za-z_][A-Za-z0-9_]*\}\}/g) ?? [];
+	return [...new Set(found.map((text) => text.trim()))];
+}
+
 /** Fill known slots. Unknown slots stay as written so a caller can spot them. */
 export function renderPromptTemplate(body: string, values: Record<string, string>): string {
 	return body.replace(SLOT_PATTERN, (token, name: string) =>

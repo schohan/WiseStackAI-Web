@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	brokenSlots,
 	caseSlotValues,
 	missingTemplateSlots,
 	renderPromptTemplate,
@@ -10,6 +11,13 @@ describe("templateSlots", () => {
 	it("lists each slot once, in order, ignoring spacing", () => {
 		expect(templateSlots("A {{question}} B {{ context }} C {{question}}")).toEqual(["question", "context"]);
 		expect(templateSlots("No slots here.")).toEqual([]);
+	});
+});
+
+describe("brokenSlots", () => {
+	it("points out braces that won't be filled, and leaves good slots and JSON alone", () => {
+		expect(brokenSlots("{{ok}} {{first name}} {{incident} {city}} {{}}")).toEqual(["{{first name}}", "{{incident}", "{city}}", "{{}}"]);
+		expect(brokenSlots('{{ok}} Answer as {"a": {"b": 1}} for {name}.')).toEqual([]);
 	});
 });
 
