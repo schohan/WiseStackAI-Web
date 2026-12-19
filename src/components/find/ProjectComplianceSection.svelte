@@ -1,6 +1,8 @@
 <script lang="ts">
 	import SettingsSection from "../ui/SettingsSection.svelte";
-	import { updateProject } from "../../lib/find/project-api";
+	import { onMount, untrack } from "svelte";
+	import { complianceEffect, hasComplianceRequirements, type ComplianceOptions } from "../../lib/find/model-filter";
+	import { fetchComplianceOptions, updateProject } from "../../lib/find/project-api";
 	import type { Project, ProjectCompliance } from "../../lib/find/types";
 
 	interface Props {
@@ -9,9 +11,11 @@
 		compliance: ProjectCompliance | undefined;
 		canManage: boolean;
 		onsaved: (project: Project) => void;
+		/** Edits not saved yet, for the page's leave warning. */
+		dirty?: boolean;
 	}
 
-	let { orgId, projectId, compliance, canManage, onsaved }: Props = $props();
+	let { orgId, projectId, compliance, canManage, onsaved, dirty = $bindable(false) }: Props = $props();
 
 	const FRAMEWORKS = [
 		{ key: "hipaa", label: "HIPAA", hint: "Health data in the US." },
@@ -34,17 +38,47 @@
 		regionsText = (next?.dataResidency ?? []).join(", ");
 	}
 
+	// Only a change to the saved requirements resets the form: saving another section reloads the
+	// project too, and must not drop what is being edited here.
+	const savedKey = $derived(JSON.stringify([compliance?.hipaa === true, compliance?.gdpr === true, compliance?.soc2 === true, compliance?.dataResidency ?? []]));
 	$effect(() => {
-		reset(compliance);
+		savedKey;
+		untrack(() => reset(compliance));
 	});
 
+	let options = $state<ComplianceOptions | null>(null);
+	let optionsError = $state<string | null>(null);
+
+	async function loadOptions() {
+		optionsError = null;
+		try {
+			options = await fetchComplianceOptions(orgId, projectId);
+		} catch (err) {
+			optionsError = err instanceof Error ? err.message : "Could not check how many models meet this";
+		}
+	}
+	onMount(() => void loadOptions());
+
 	const regions = $derived([...new Set(regionsText.split(",").map((region) => region.trim()).filter(Boolean))]);
-	const dirty = $derived(
+	const changed = $derived(
 		hipaa !== (compliance?.hipaa === true) ||
 			gdpr !== (compliance?.gdpr === true) ||
 			soc2 !== (compliance?.soc2 === true) ||
 			regions.join(",") !== (compliance?.dataResidency ?? []).join(","),
 	);
+	$effect(() => {
+		dirty = changed;
+	});
+
+	const required = $derived({ hipaa, gdpr, soc2, dataResidency: regions });
+	const asksForAnything = $derived(hasComplianceRequirements(required));
+	const outcome = $derived(options ? complianceEffect(options, required) : null);
+
+	function toggleRegion(region: string) {
+		saved = false;
+		const has = regions.some((entry) => entry.toLowerCase() === region.toLowerCase());
+		regionsText = (has ? regions.filter((entry) => entry.toLowerCase() !== region.toLowerCase()) : [...regions, region]).join(", ");
+	}
 
 	function frameworkValue(key: (typeof FRAMEWORKS)[number]["key"]): boolean {
 		return key === "hipaa" ? hipaa : key === "gdpr" ? gdpr : soc2;
@@ -59,7 +93,7 @@
 
 	async function save(event: Event) {
 		event.preventDefault();
-		if (!canManage || !dirty || saving) return;
+		if (!canManage || !changed || saving) return;
 		saving = true;
 		error = null;
 		try {
@@ -79,7 +113,7 @@
 <SettingsSection
 	id="compliance"
 	title="Compliance"
-	description="Models in this project must meet these. Comparisons and benchmarks only offer models that do, and a run with any other model is refused. A model with no listed certification counts as not meeting it."
+	description="What every model in this project must meet. Other models aren't offered, and a run with one is refused. A model that lists nothing doesn't count as meeting it."
 >
 	<form class="space-y-4" onsubmit={save}>
 		<fieldset class="space-y-2">
@@ -101,7 +135,7 @@
 			{/each}
 		</fieldset>
 		<div>
-			<label for="project-residency" class="block text-sm font-medium text-ink mb-1">
+			<label for="project-residency" class="form-label mb-1 block">
 				Data residency <span class="font-normal text-ink-subtle">(optional)</span>
 			</label>
 			<input
@@ -113,7 +147,42 @@
 				oninput={() => (saved = false)}
 				disabled={saving || !canManage}
 			/>
-			<p class="mt-1 text-xs text-ink-subtle">Regions, separated by commas. A model must serve every one.</p>
+			<p class="mt-1 text-xs text-ink-subtle">
+				Regions, separated by commas. A model must serve every one.
+				{#if options && options.regions.length === 0}No active model lists a region yet, so asking for one leaves no models.{/if}
+			</p>
+			{#if canManage && options && options.regions.length > 0}
+				<div class="chip-row mt-2" role="group" aria-label="Regions models list">
+					{#each options.regions as region (region)}
+						<button type="button" class="chip" disabled={saving} aria-pressed={regions.some((entry) => entry.toLowerCase() === region.toLowerCase())} onclick={() => toggleRegion(region)}>{region}</button>
+					{/each}
+				</div>
+			{/if}
+		</div>
+		<div aria-live="polite">
+			{#if outcome && asksForAnything}
+				<div class="notice {outcome.meeting === 0 || outcome.failing.length > 0 ? 'notice--warning' : 'notice--info'} space-y-2 text-sm">
+					<p>
+						<span class="font-semibold">{outcome.meeting.toLocaleString()} of {outcome.total.toLocaleString()} active models meet {changed ? "this" : "these requirements"}.</span>
+						{#if outcome.meeting === 0}With none, there is nothing to pick and every new run in this project is refused.{/if}
+					</p>
+					{#if outcome.failing.length > 0}
+						<p>{outcome.failing.length === 1 ? "This model in use doesn't" : "These models in use don't"} meet {changed ? "it" : "them"}, so new runs with {outcome.failing.length === 1 ? "it" : "them"} {changed ? "would be" : "are"} refused:</p>
+						<ul class="list-disc space-y-1 pl-5">
+							{#each outcome.failing.slice(0, 5) as row, index (index)}
+								<li class="wrap-anywhere">{row.model} ({row.kind} in {row.name}): no {row.gaps.join(", ")}</li>
+							{/each}
+							{#if outcome.failing.length > 5}<li>and {outcome.failing.length - 5} more</li>{/if}
+						</ul>
+					{/if}
+				</div>
+			{:else if outcome}
+				<p class="text-sm text-ink-muted">Nothing is required, so all {outcome.total.toLocaleString()} active models can be used.</p>
+			{:else if optionsError}
+				<p class="text-sm text-ink-muted">{optionsError}. <button type="button" class="link" onclick={loadOptions}>Retry</button></p>
+			{:else}
+				<p class="text-sm text-ink-subtle">Checking how many models meet this…</p>
+			{/if}
 		</div>
 		{#if canManage}
 			<div class="flex flex-wrap items-center justify-end gap-2">
@@ -122,10 +191,10 @@
 				{:else if saved}
 					<p class="mr-auto text-sm text-emerald-700 dark:text-emerald-400" role="status">Requirements saved.</p>
 				{/if}
-				{#if dirty}
-					<button type="button" class="btn btn--ghost text-sm" disabled={saving} onclick={() => reset(compliance)}>Cancel</button>
+				{#if changed}
+					<button type="button" class="btn btn--ghost text-sm" disabled={saving} onclick={() => { reset(compliance); error = null; }}>Cancel</button>
 				{/if}
-				<button aria-busy={saving} type="submit" class="btn btn--primary text-sm" disabled={saving || !dirty}>
+				<button aria-busy={saving} type="submit" class="btn btn--primary text-sm" disabled={saving || !changed}>
 					{saving ? "Saving…" : "Save requirements"}
 				</button>
 			</div>

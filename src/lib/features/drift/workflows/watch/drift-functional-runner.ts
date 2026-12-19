@@ -1,3 +1,4 @@
+import { pausedProjectIds } from "../../../../modules/projects/project-activity";
 import { filterByOrgAccess } from "../../../../modules/model-access/model-access";
 import { type Db, ObjectId } from "mongodb";
 import { BenchmarkService } from "../../../benchmarks/workflows/runs/benchmark.service";
@@ -149,10 +150,12 @@ export async function runFunctionalDriftChecks(
 		})
 		.toArray();
 
+	const paused = await pausedProjectIds(db, organizationId, watches.map((watch) => watch.projectId));
 	let runs = 0;
 	let alertsCreated = 0;
 	for (const watch of watches) {
 		if (!isFunctionalRecheckEnabled(watch.driftWatch)) continue;
+		if (watch.projectId && paused.has(watch.projectId.toString())) continue;
 		try {
 			const created = await runOneWatch(db, organizationId, watch, config, execute);
 			runs += created.runs;

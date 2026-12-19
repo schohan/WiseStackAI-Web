@@ -1,3 +1,4 @@
+import { pausedProjectIds } from "../../../../modules/projects/project-activity";
 import { type Db, ObjectId } from "mongodb";
 import { inference } from "../../../../config";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
@@ -360,6 +361,9 @@ export class PromptWatchService {
     const watch = await this.findById(watchId);
     if (!watch) throw new PromptWatchError("Watch not found", "NOT_FOUND");
     if (!watch.enabled) throw new PromptWatchError("Turn the watch on before checking it.");
+    if ((await pausedProjectIds(this.db, this.orgId, [watch.projectId])).size > 0) {
+      throw new PromptWatchError("This project is archived. Restore it before running a check.", "CONFLICT");
+    }
     const checkId = new ObjectId().toString();
     const now = new Date();
     const cost = PROMPT_CHECK_CREDITS;

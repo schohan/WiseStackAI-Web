@@ -45,6 +45,59 @@ export function complianceGaps(
 	return gaps;
 }
 
+/** How many active models share the same listed compliance, so the page can count matches as boxes change. */
+export interface ComplianceProfile {
+	facts: ModelComplianceFacts;
+	count: number;
+}
+
+/** A model the project has chosen or approved, with what the registry lists for it. */
+export interface ComplianceModelInUse {
+	/** The model choice's or benchmark's name. */
+	name: string;
+	model: string;
+	kind: "chosen" | "approved";
+	facts: ModelComplianceFacts;
+}
+
+export interface ComplianceOptions {
+	profiles: ComplianceProfile[];
+	/** Regions the registry lists for any active model. */
+	regions: string[];
+	inUse: ComplianceModelInUse[];
+}
+
+/** What requiring `required` would do: how many active models pass, and which models in use would not. */
+export function complianceEffect(options: ComplianceOptions, required: ComplianceRequirementsInput) {
+	const total = options.profiles.reduce((sum, profile) => sum + profile.count, 0);
+	const meeting = options.profiles
+		.filter((profile) => complianceGaps(profile.facts, required).length === 0)
+		.reduce((sum, profile) => sum + profile.count, 0);
+	const failing = options.inUse.flatMap((row) => {
+		const gaps = complianceGaps(row.facts, required);
+		return gaps.length > 0 ? [{ ...row, gaps }] : [];
+	});
+	return { total, meeting, failing };
+}
+
+/** Groups models by their listed compliance. */
+export function complianceProfiles(models: readonly (ModelComplianceFacts | undefined)[]): ComplianceProfile[] {
+	const groups = new Map<string, ComplianceProfile>();
+	for (const model of models) {
+		const facts = {
+			hipaa: model?.hipaa === true,
+			gdpr: model?.gdpr === true,
+			soc2: model?.soc2 === true,
+			dataResidency: [...(model?.dataResidency ?? [])].sort(),
+		};
+		const key = JSON.stringify(facts);
+		const group = groups.get(key);
+		if (group) group.count += 1;
+		else groups.set(key, { facts, count: 1 });
+	}
+	return [...groups.values()];
+}
+
 /** True when the project asks for anything, so the picker can say the list is filtered. */
 export function hasComplianceRequirements(required: ComplianceRequirementsInput | null | undefined): boolean {
 	return Boolean(required && (required.hipaa || required.gdpr || required.soc2 || required.dataResidency?.length));

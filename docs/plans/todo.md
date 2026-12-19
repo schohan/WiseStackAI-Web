@@ -1,3 +1,45 @@
+# Project settings: changes that do what they say (2026-12-19, built)
+
+Second look at the page rebuilt on 2026-12-17. The layout (one column, index, rows) holds up. These are about what the settings do.
+
+**Review findings (/app/projects/6b24116c9ecfedd083e096c1/settings):**
+1. **Archiving doesn't stop spending.** "Hides it from the active lists" is all it does. The scheduled answer checks (`queueDuePromptChecks`, paid), the new model scan and the approved model scan never look at the project's status, so an archived project keeps using credits and sending alerts.
+2. **Delete misses the watches on model choices.** The page says projects with active monitoring can't be deleted, but `deleteProject` only checks benchmark watches. A project with answer checks on can be deleted, and those paid checks then run with no page left to turn them off.
+3. **Delete doesn't say what stays.** Only the project record is removed. Its comparisons, benchmarks, datasets and prompts stay stored but can no longer be opened. The text says "the project and its model selection". Blockers appear only after typing the name.
+4. **Any compliance tick blocks every model here.** None of the 611 active models in the registry is listed as HIPAA, GDPR or SOC 2, and none of the 100 sampled lists a region. Ticking one box and saving leaves nothing to pick and refuses every run. The page gives no count and no warning, and doesn't say whether the models already chosen or approved still pass.
+5. **Saving one section discards unsaved edits in another.** Tick HIPAA, edit the description, press Save changes: the tick is gone (reproduced with writes blocked). `ProjectComplianceSection` resets whenever the project object changes.
+6. **Workload planning shows numbers nobody saved.** This project has no plan, yet the form shows 10,000 requests, 1,000 and 250 tokens as if set, with Save off, so they can't be accepted as they are. The organization's or team's plan would also show here as the project's own. If loading fails, the same defaults appear and saving would overwrite the real plan.
+7. **The team named may be the wrong one.** "Owning team" shows the team picked in the top bar, not the project's `teamId`, and the button opens the general teams page.
+8. **Who can see the project isn't shown.** Projects have a visibility (this one is "team"), but Settings never mentions it. The API lets anyone with `project.update` change visibility or team, while name, compliance and status need the owner or an admin.
+9. **After transferring ownership the page still acts as if you own it** (edit forms, Danger zone) until a reload. The confirmation is the browser's own box, not the shared `ConfirmDialog`.
+10. **Leaving with unsaved changes gives no warning**, with up to three separate forms on the page.
+11. **Region matching differs:** pickers ignore upper and lower case, the drift scanner doesn't, so "eu" passes in one and fails in the other. Regions are free text, so a typo quietly matches nothing.
+12. **Phone:** the section chips scroll away with the page (2,820px tall), and two of the five are off screen with no hint.
+
+**Plan:**
+- [x] **Archived projects stop.** Scheduled answer checks, new model scans and approved model scans skip archived and missing projects; restoring resumes them. "Check now" is refused while archived. The archive row says what pauses ("3 answer checks, 1 approved model watch"), and an archived project shows a notice with Restore at the top of Settings. Tests.
+- [x] **Delete checks first.** Model choice watches block deletion too. Opening **Delete project…** lists what blocks it, with links to Watches or the running benchmark, and what becomes unreachable with counts; the typed name appears only when nothing blocks. Tests.
+- [x] **Compliance shows its effect before saving:** "0 of 611 models meet this", updating as boxes change, using the pickers' own rule. Amber when none do. Also names this project's chosen and approved models that would no longer pass. Saving stays allowed.
+- [x] Regions chosen from those the registry lists, still allowing others, with a note when no model lists one. The drift scanner uses the same shared rule as the pickers. Tests.
+- [x] **Sections keep their edits:** a section resets only when its own saved values change. Test.
+- [x] **Workload planning tells the truth:** no plan shows "Not set: cost estimates have no monthly volume yet" with the numbers as suggestions and Save available; an organization or team plan says whose it is ("Using the organization's plan") and saving makes one for this project; a failed load offers Retry and no form.
+- [x] **Owner and team:** the project's own team by name, linking to that team; who can see the project in words ("Everyone in the General team"), read-only. Changing visibility or team through the API needs the owner or an admin. Tests.
+- [x] Transfer uses `ConfirmDialog`; afterwards the page updates to what the viewer may still do.
+- [x] Warn before leaving with unsaved changes; mark the section in the index.
+- [x] **Phone:** chips stay under the top bar and the current one scrolls into view (in `SectionNav`, so other settings pages gain it too).
+- [x] Runbooks 06 and 13, coding standards if a shared piece is added, todo review; vitest, svelte-check, astro check; browser at 1440 and 375px, light and dark, with writes blocked or stand-in data. No real archive, delete or transfer.
+
+**Not planned (needs its own decision):** deleting a project's comparisons, benchmarks and datasets with it; filling in certifications for registry models; editing visibility or moving a project to another team here.
+
+**Review (built):**
+- Pausing is one rule, `pausedProjectIds` (`project-activity.ts`), used by the answer checks, the new model scan and paid quality re-checks; the approved model scan reads the project it already loads. A deleted project counts as paused, so checks left behind by earlier deletes stop too.
+- Delete asks the server what is running each time it is opened (`GET projects/<id>/activity`); the server still refuses on its own.
+- Compliance counts come from one request (`GET projects/<id>/compliance-options`) and the pickers' own rule, so they change as boxes are ticked. Here any certification gives 0 of 611.
+- Also fixed: renaming the project from the header left the old name in the form, where saving would have put it back.
+- "Manage team & members" is now "Open Teams", shown only to people who may open that page. It can't open one team directly; the Teams page has no link for that.
+- Checked with writes blocked: edits kept across saves, transfer, restore, a refused delete, a running benchmark as blocker, the organization's plan, a failed load, 1200/1440 and 375px, dark on a phone. The test project is unchanged.
+- Not run: a real archive, delete or transfer.
+
 # Watches page: alerts in the right place, one kind of row (2026-12-19, built)
 
 Reviewed `src/components/find/ProjectWatchesPage.svelte`, `src/components/drift/ChoiceWatchPanel.svelte` and `src/components/find/DriftWatchPanel.svelte` at `/app/projects/6b24116c9ecfedd083e096c1/watches` (four model choices, one approved model, one open alert), at 1440px and 375px, light. The order (needs a look, other choices, approved models) and the row with two switches stay. Not seen on screen: a changed answer, a failed or skipped check, an approved model with its watch on, and a member who can't configure; findings on those are from the code.

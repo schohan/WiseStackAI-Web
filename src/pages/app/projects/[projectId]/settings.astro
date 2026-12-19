@@ -37,6 +37,6 @@ const access = await getProjectStageAccess(db, ctx.membership.organizationId, {
 <AppLayout title="Project Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	{projectFound ? (
-		<ProjectSettingsPage client:load orgId={ctx.orgId} {projectId} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} canUpdate={ctx.isSuperadmin || (ctx.permissionKeys?.includes("project.update") ?? false)} canAdminister={ctx.isSuperadmin || isOrgAdmin} currentUserId={session.user.id} planningEnabled={flags.enableTcoDashboard} showQuickCompare={access.showQuickCompare} showBenchmarks={access.showBenchmarks} />
+		<ProjectSettingsPage client:load orgId={ctx.orgId} {projectId} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} canUpdate={ctx.isSuperadmin || (ctx.permissionKeys?.includes("project.update") ?? false)} canViewTeams={ctx.isSuperadmin || (ctx.permissionKeys?.some((key) => key === "team.view" || key === "team.manage") ?? false)} canAdminister={ctx.isSuperadmin || isOrgAdmin} currentUserId={session.user.id} planningEnabled={flags.enableTcoDashboard} showQuickCompare={access.showQuickCompare} showBenchmarks={access.showBenchmarks} />
 	) : <ProjectNotFound />}
 </AppLayout>

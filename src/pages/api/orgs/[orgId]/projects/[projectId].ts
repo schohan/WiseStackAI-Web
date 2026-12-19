@@ -12,6 +12,7 @@ import {
 import { userIsOrgAdmin } from "../../../../../lib/team-context";
 import { ProjectService } from "../../../../../lib/modules/projects/project.service";
 import type { ComplianceRequirements } from "../../../../../lib/modules/projects/project.schema";
+import { TEAMS_COLLECTION, type TeamDocument } from "../../../../../lib/modules/teams/team.schema";
 import { findAccessibleProject } from "../../../../../lib/modules/projects/project-access";
 import {
   ProjectNameConflictError,
@@ -36,7 +37,7 @@ async function loadCreator(
   return { name: name || null, email: email || null };
 }
 
-/** Owner, organization admin, or superadmin may rename, archive, or delete a project. */
+/** Owner, organization admin, or superadmin may change, archive, or delete a project. */
 async function canGovernProject(
   db: Db,
   orgId: ObjectId,
@@ -113,6 +114,9 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const creator = await loadCreator(db, createdByOid);
     const ownerId = projectOwnerId(project as { ownerId?: ObjectId; createdBy: ObjectId });
     const owner = ownerId.equals(createdByOid) ? creator : await loadCreator(db, ownerId);
+    const team = project.teamId
+      ? await db.collection<TeamDocument>(TEAMS_COLLECTION).findOne({ _id: project.teamId, organizationId: orgId }, { projection: { name: 1 } })
+      : null;
 
     return jsonResponse({
       project: {
@@ -120,6 +124,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         ...(creator ? { creator } : {}),
         ownerId: ownerId.toString(),
         ...(owner ? { owner } : {}),
+        ...(team ? { teamName: team.name } : {}),
       },
       matches,
     });
@@ -252,13 +257,8 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
           404,
         );
       }
-      const changesLifecycle =
-        body.name !== undefined ||
-        body.description !== undefined ||
-        body.requirements !== undefined ||
-        body.status !== undefined;
+      // Every field here, visibility and team included, is the owner's or an admin's to change.
       if (
-        changesLifecycle &&
         !(await canGovernProject(db, orgId, currentUserOid, projectOwnerId(existing)))
       ) {
         return governanceDenied();

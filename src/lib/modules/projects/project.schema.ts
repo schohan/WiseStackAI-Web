@@ -271,7 +271,7 @@ export class ProjectDeleteBlockedError extends Error {
     super(
       reason === "active_benchmarks"
         ? "This project has running or queued benchmarks. Wait for them to finish or cancel them before deleting."
-        : "This project has drift monitoring enabled. Disable monitoring before deleting.",
+        : "Watches are still on in this project. Turn them off on its Watches page before deleting it.",
     );
     this.name = "ProjectDeleteBlockedError";
   }

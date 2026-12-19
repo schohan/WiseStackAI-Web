@@ -9,6 +9,7 @@
 	}
 
 	interface Profile {
+		scope: "organization" | "team" | "project";
 		name: string;
 		scenarios: { base: Scenario };
 		assumptions?: string[];
@@ -18,9 +19,11 @@
 		orgId: string;
 		projectId: string;
 		readOnly?: boolean;
+		/** Edits not saved yet, for the page's leave warning. */
+		dirty?: boolean;
 	}
 
-	let { orgId, projectId, readOnly = false }: Props = $props();
+	let { orgId, projectId, readOnly = false, dirty = $bindable(false) }: Props = $props();
 	let name = $state("Base workload");
 	let requestsPerPeriod = $state(10000);
 	let requestPeriod = $state<"day" | "month">("month");
@@ -42,12 +45,21 @@
 	let saving = $state(false);
 	let message = $state<string | null>(null);
 	let error = $state<string | null>(null);
+	let loadFailed = $state(false);
+	/** Whose plan is shown; null when nobody has saved one and the numbers are only a starting point. */
+	let source = $state<Profile["scope"] | null>(null);
 
 	// What was last loaded or saved: Save and Cancel only act on a difference from it.
 	type Fields = Scenario & { name: string; assumptions: string };
 	let lastSaved = $state<Fields | null>(null);
 	const fields = (): Fields => ({ name, requestsPerPeriod, requestPeriod, inputTokensPerRequest, outputTokensPerRequest, daysPerMonth, assumptions });
-	const dirty = $derived(!loading && lastSaved !== null && JSON.stringify(fields()) !== JSON.stringify(lastSaved));
+	const changed = $derived(!loading && lastSaved !== null && JSON.stringify(fields()) !== JSON.stringify(lastSaved));
+
+	$effect(() => {
+		dirty = changed && !readOnly;
+	});
+	/** Saving makes this project its own plan, so it is offered even when the numbers stay as they are. */
+	const canSave = $derived(changed || source !== "project");
 
 	function snapshot() {
 		lastSaved = fields();
@@ -66,6 +78,7 @@
 
 	async function load() {
 		loading = true;
+		loadFailed = false;
 		error = null;
 		try {
 			const params = new URLSearchParams({ projectId });
@@ -73,6 +86,7 @@
 			const data = (await response.json()) as { profile?: Profile; error?: string };
 			if (!response.ok) throw new Error(data.error ?? "Failed to load workload profile");
 			if (data.profile) {
+				source = data.profile.scope;
 				const base = data.profile.scenarios.base;
 				name = data.profile.name;
 				requestsPerPeriod = base.requestsPerPeriod;
@@ -84,6 +98,7 @@
 			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workload profile";
+			loadFailed = true;
 		} finally {
 			loading = false;
 			snapshot();
@@ -120,7 +135,8 @@
 			});
 			const data = (await response.json().catch(() => ({}))) as { error?: string };
 			if (!response.ok) throw new Error(data.error ?? "Failed to save workload profile");
-			message = "Planning scenario saved.";
+			source = "project";
+			message = "Plan saved.";
 			snapshot();
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to save workload profile";
@@ -133,11 +149,18 @@
 <SettingsSection
 	id="workload-planning"
 	title="Workload planning"
-	description="Your expected request volume and average token use. Cost estimates for this project's models use it."
+	description="Your expected request volume and token use. Monthly cost estimates and monthly budget limits are worked out from it."
 >
 	{#if loading}
 		<p class="text-sm text-ink-subtle">Loading planning scenario…</p>
+	{:else if loadFailed}
+		<p class="text-sm text-danger" role="alert">{error} <button type="button" class="link" onclick={load}>Retry</button></p>
 	{:else}
+		{#if source === null}
+			<p class="notice notice--info mb-4 text-sm">Not set yet, so nothing has a monthly cost estimate. {readOnly ? "" : "These numbers are only a starting point: change them if needed, then save."}</p>
+		{:else if source !== "project"}
+			<p class="notice notice--info mb-4 text-sm">Using the {source}'s plan.{readOnly ? "" : " Saving here makes a separate plan for this project."}</p>
+		{/if}
 		<form class="grid gap-4 sm:grid-cols-3" onsubmit={save} oninput={() => (message = null)} oninvalidcapture={(event) => {
 			const field = event.target as HTMLElement;
 			const advanced = field.closest("details");
@@ -198,11 +221,11 @@
 					{:else if message}
 						<p class="mr-auto text-sm text-emerald-700 dark:text-emerald-400" role="status">{message}</p>
 					{/if}
-					{#if dirty}
+					{#if changed}
 						<button type="button" class="btn btn--ghost text-sm" disabled={saving} onclick={cancel}>Cancel</button>
 					{/if}
-					<button aria-busy={saving} class="btn btn--primary text-sm" type="submit" disabled={saving || !dirty}>
-						{saving ? "Saving…" : "Save planning scenario"}
+					<button aria-busy={saving} class="btn btn--primary text-sm" type="submit" disabled={saving || !canSave}>
+						{saving ? "Saving…" : "Save plan"}
 					</button>
 				</div>
 			{/if}

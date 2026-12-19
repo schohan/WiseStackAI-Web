@@ -1,3 +1,4 @@
+import { complianceGaps } from "../../../../find/model-filter";
 import { filterByOrgAccess } from "../../../../modules/model-access/model-access";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
@@ -70,6 +71,8 @@ export async function scanWatchedApprovedModels(
 					organizationId: watch.organizationId,
 				})
 			: null;
+		// An archived project pauses its watches; a deleted one has nowhere to show them.
+		if (watch.projectId && (!project || project.status === "archived")) continue;
 		const profile = await new WorkloadProfileRepository(db, watch.organizationId)
 			.findEffective({ teamId: watch.teamId, projectId: watch.projectId });
 		const previous = await db
@@ -287,7 +290,7 @@ function complianceEvidence(requirements: ProjectRequirements | undefined, model
 	}
 	if (c.dataResidency?.length) evidence.push({
 		requirement: "data_residency",
-		eligible: c.dataResidency.every((region) => model.compliance.dataResidency.includes(region)),
+		eligible: complianceGaps(model.compliance, { dataResidency: c.dataResidency }).length === 0,
 		actual: model.compliance.dataResidency,
 		expected: c.dataResidency,
 	});

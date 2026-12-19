@@ -1,3 +1,4 @@
+import { pausedProjectIds } from "../../../../modules/projects/project-activity";
 import type { Db, ObjectId } from "mongodb";
 import {
   INFERENCE_MODELS_COLLECTION,
@@ -59,11 +60,13 @@ function candidateFrom(raw: InferenceModelDocument): NewModelCandidate {
 export async function scanNewModelsForPromptWatches(db: Db, organizationId: ObjectId): Promise<NewModelScanResult> {
   const result: NewModelScanResult = { watchesScanned: 0, alertsCreated: 0 };
   if (!(await getDriftAccess(db, organizationId)).featureEnabled) return result;
-  const watches = await db
+  const all = await db
     .collection<PromptWatchDocument>(DRIFT_PROMPT_WATCHES_COLLECTION)
     .find({ organizationId, "newModels.enabled": true })
     .limit(500)
     .toArray();
+  const paused = await pausedProjectIds(db, organizationId, all.map((watch) => watch.projectId));
+  const watches = all.filter((watch) => !paused.has(watch.projectId.toString()));
   if (watches.length === 0) return result;
 
   const earliest = new Date(Math.min(...watches.map((watch) => watch.newModels!.since.getTime())));

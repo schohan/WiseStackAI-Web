@@ -460,7 +460,8 @@ html[data-busy]::after {
 /* A row of chips on narrow screens; a sticky list beside the content from lg. */
 
 .section-nav {
-  @apply flex gap-1 overflow-x-auto [scrollbar-width:none] lg:sticky lg:top-20 lg:flex-col lg:overflow-visible;
+  @apply sticky top-(--header-height,3.5rem) z-10 -mx-4 flex gap-1 overflow-x-auto bg-slate-50 px-4 py-2 [scrollbar-width:none]
+         dark:bg-gray-950 lg:top-20 lg:mx-0 lg:flex-col lg:overflow-visible lg:bg-transparent lg:p-0 dark:lg:bg-transparent;
 }
 
 .section-nav-link {

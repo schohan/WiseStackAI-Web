@@ -1,3 +1,5 @@
+import type { ProjectActivity, ProjectContents } from "../modules/projects/project-activity";
+import type { ComplianceOptions } from "./model-filter";
 import type {
 	BenchmarkScenarioSummary,
 	ProjectMatchResult,
@@ -57,6 +59,7 @@ function parseProject(raw: Record<string, unknown>): Project {
 		name: String(raw.name),
 		description: raw.description ? String(raw.description) : undefined,
 		teamId: raw.teamId != null ? String(raw.teamId) : null,
+		teamName: typeof raw.teamName === "string" ? raw.teamName : undefined,
 		visibility:
 			raw.visibility === "private" || raw.visibility === "team" || raw.visibility === "org"
 				? raw.visibility
@@ -238,6 +241,26 @@ export async function setProjectStatus(
 	const project = (await res.json()) as Record<string, unknown>;
 	return parseProject(project);
 }
+
+async function getProjectPart<T>(orgId: string, projectId: string, part: string, failure: string): Promise<T> {
+	const res = await fetch(`/api/orgs/${orgId}/projects/${projectId}/${part}`);
+	const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+	if (!res.ok) throw new Error(data.error ?? failure);
+	return data;
+}
+
+export interface ProjectActivityView {
+	activity: ProjectActivity;
+	contents: ProjectContents;
+}
+
+/** What archiving pauses, what blocks deleting, and what deleting would put out of reach. */
+export const fetchProjectActivity = (orgId: string, projectId: string) =>
+	getProjectPart<ProjectActivityView>(orgId, projectId, "activity", "Could not check what is running in this project");
+
+/** Registry facts for showing a compliance requirement's effect before it is saved. */
+export const fetchComplianceOptions = (orgId: string, projectId: string) =>
+	getProjectPart<ComplianceOptions>(orgId, projectId, "compliance-options", "Could not check how many models meet this");
 
 export async function deleteProject(orgId: string, projectId: string): Promise<void> {
 	const res = await fetch(`/api/orgs/${orgId}/projects/${projectId}`, {

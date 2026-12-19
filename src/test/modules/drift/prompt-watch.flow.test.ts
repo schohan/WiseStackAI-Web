@@ -6,6 +6,8 @@ import { migration042JobQueue } from "../../../lib/db/migrations/042-job-queue.j
 import { migration046DriftPromptWatches } from "../../../lib/db/migrations/046-drift-prompt-watches.js";
 import { BILLING_ACCOUNTS_COLLECTION, CREDIT_USAGE_RECORDS_COLLECTION, TIER_LIMITS } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { SYSTEM_CONFIG_COLLECTION } from "../../../lib/modules/system-config/system-config.schema.js";
+import { PROJECTS_COLLECTION } from "../../../lib/modules/projects/project.schema.js";
+import { pausedProjectIds, projectActivity, projectContents } from "../../../lib/modules/projects/project-activity.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
 import { JOB_QUEUE_COLLECTION } from "../../../lib/modules/job-queue/job-queue.schema.js";
 import { QUICK_COMPARES_COLLECTION } from "../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.schema.js";
@@ -40,6 +42,7 @@ beforeEach(async () => {
   await migration046DriftPromptWatches.up(db);
   orgId = new ObjectId();
   projectId = new ObjectId();
+  await db.collection(PROJECTS_COLLECTION).insertOne({ _id: projectId, organizationId: orgId, name: "Watched", status: "active" });
   await db.collection(ORGANIZATIONS_COLLECTION).insertOne({
     _id: orgId,
     name: "Watch Org",
@@ -286,6 +289,31 @@ describe("schedule", () => {
     // Still queued: the next run leaves it alone.
     expect(await queueDuePromptChecks(db, orgId)).toEqual({ queued: 0, skipped: 0, failed: 0 });
     expect((await service.findById(off._id))?.lastCheck).toBeUndefined();
+  });
+
+  it("pauses everything in an archived or deleted project, and resumes on restore", async () => {
+    const service = new PromptWatchService(db, orgId);
+    const id = await comparison();
+    const watch = await service.enable(id, {}, ctx);
+    await service.watchNewModels(id, true, ctx);
+    const projects = db.collection(PROJECTS_COLLECTION);
+    const none = { queued: 0, skipped: 0, failed: 0 };
+
+    await projects.updateOne({ _id: projectId }, { $set: { status: "archived" } });
+    expect([...(await pausedProjectIds(db, orgId, [projectId, null]))]).toEqual([projectId.toString()]);
+    expect(await queueDuePromptChecks(db, orgId)).toEqual(none);
+    expect((await scanNewModelsForPromptWatches(db, orgId)).watchesScanned).toBe(0);
+    await expect(service.queueCheck(watch._id, { trigger: "manual" })).rejects.toThrow(/archived/);
+    expect(await balance()).toBe(10);
+
+    await projects.updateOne({ _id: projectId }, { $set: { status: "active" } });
+    expect(await projectActivity(db, orgId, projectId)).toEqual({ answerChecks: 1, newModelWatches: 1, approvedWatches: 0, activeRuns: [] });
+    expect(await projectContents(db, orgId, projectId)).toEqual({ comparisons: 1, benchmarks: 0, datasets: 0, prompts: 0 });
+    expect((await queueDuePromptChecks(db, orgId)).queued).toBe(1);
+
+    await db.collection(DRIFT_PROMPT_WATCHES_COLLECTION).updateOne({ _id: watch._id }, { $unset: { lastCheck: "" } });
+    await projects.deleteOne({ _id: projectId });
+    expect(await queueDuePromptChecks(db, orgId)).toEqual(none);
   });
 
   it("does nothing while drift monitoring is off for the org", async () => {

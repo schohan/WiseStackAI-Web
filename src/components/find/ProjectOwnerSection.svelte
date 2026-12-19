@@ -1,12 +1,23 @@
 <script lang="ts">
 	/** Who owns the project, and handing it to another member. */
+	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
+
 	interface Profile {
 		userId: string;
 		name: string | null;
 		email: string | null;
 	}
 
-	let { orgId, projectId, currentUserId = "" }: { orgId: string; projectId: string; currentUserId?: string } = $props();
+	interface Props {
+		orgId: string;
+		projectId: string;
+		currentUserId?: string;
+		/** The viewer manages the project as an admin, so handing it over changes nothing for them. */
+		keepsControl?: boolean;
+		ontransferred?: (ownerId: string) => void;
+	}
+
+	let { orgId, projectId, currentUserId = "", keepsControl = false, ontransferred }: Props = $props();
 	const sectionId = $props.id();
 
 	let owner = $state<Profile | null>(null);
@@ -14,6 +25,7 @@
 	let canTransfer = $state(false);
 	let loaded = $state(false);
 	let choice = $state("");
+	let confirming = $state(false);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let status = $state<string | null>(null);
@@ -41,13 +53,12 @@
 		}
 	}
 
+	const chosen = $derived(candidates.find((person) => person.userId === choice));
+
 	async function transfer() {
 		if (!choice || busy) return;
-		const next = candidates.find((person) => person.userId === choice);
-		const leaving = owner?.userId === currentUserId;
-		const prompt = `Transfer this project to ${next ? label(next) : "this member"}?` +
-			(leaving ? " You will no longer be the owner and may lose the right to rename, archive or delete it." : "");
-		if (!window.confirm(prompt)) return;
+		const next = chosen;
+		const ownerId = choice;
 		busy = true;
 		error = null;
 		status = null;
@@ -59,12 +70,14 @@
 			});
 			const data = (await res.json().catch(() => ({}))) as { error?: string };
 			if (!res.ok) throw new Error(data.error ?? "Could not transfer the project");
-			status = `Transferred to ${next ? label(next) : "the new owner"}.`;
+			ontransferred?.(ownerId);
 			await load();
+			status = `Transferred to ${next ? label(next) : "the new owner"}.`;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not transfer the project";
 		} finally {
 			busy = false;
+			confirming = false;
 		}
 	}
 
@@ -81,7 +94,7 @@
 	{/if}
 	{#if owner}
 		<p class="text-sm text-ink"><span class="text-ink-muted">Owner:</span>
-			{label(owner)}{#if owner.userId === currentUserId}<span class="text-ink-subtle"> · you</span>{/if}
+			{label(owner)}{#if owner.userId === currentUserId}<span class="text-ink-subtle">&nbsp;· you</span>{/if}
 		</p>
 		{#if !canTransfer}
 			<p class="mt-3 text-xs text-ink-subtle">
@@ -103,8 +116,8 @@
 						{/each}
 					</select>
 				</div>
-				<button aria-busy={busy} type="button" class="btn btn--secondary text-sm" disabled={busy || !choice} onclick={transfer}>
-					{busy ? "Transferring…" : "Transfer ownership"}
+				<button aria-busy={busy} type="button" class="btn btn--secondary text-sm" disabled={busy || !choice} onclick={() => (confirming = true)}>
+					Transfer ownership…
 				</button>
 			</div>
 			<p class="mt-2 text-xs text-ink-subtle">
@@ -112,7 +125,14 @@
 			</p>
 		{/if}
 	{/if}
-	<p class="mt-2 min-h-5 text-sm" aria-live="polite">
+	<p class="text-sm {error || status ? 'mt-2' : ''}" aria-live="polite">
 		{#if error}<span class="text-danger" role="alert">{error}</span>{:else if status}<span class="text-emerald-700 dark:text-emerald-400">{status}</span>{/if}
 	</p>
 </div>
+
+<ConfirmDialog bind:open={confirming} title="Transfer this project?" confirmLabel={busy ? "Transferring…" : "Transfer"} {busy} onconfirm={transfer}>
+	{chosen ? label(chosen) : "The new owner"} will get its decisions, alerts and approval requests.
+	{#if owner?.userId === currentUserId && !keepsControl}
+		You will no longer be able to rename, archive or delete it.
+	{/if}
+</ConfirmDialog>

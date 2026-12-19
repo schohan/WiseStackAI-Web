@@ -75,7 +75,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | The decision or main next step (one per page) | `.panel .panel--accent` |
 | Actions that lose data or access (archive, delete), last on the page | `.panel .panel--danger` (or `SettingsSection tone="danger"`) |
 | A settings page: titled sections with what each does beside its form | `components/ui/SettingsSection.svelte`, one per section, ids for links |
-| "On this page" links to a long page's sections | `components/ui/SectionNav.svelte` (`.section-nav`, `.section-nav-link`) |
+| "On this page" links to a long page's sections | `components/ui/SectionNav.svelte` (`.section-nav`, `.section-nav-link`; `unsaved` marks a section with edits) |
 | A dropdown menu (⋯ actions, the project switcher) | `.menu-panel` (place it with `absolute right-0 mt-1 w-48`), `.menu-item` (`aria-current` marks the current one), `.menu-item--danger`, `.menu-divider` |
 | What waits on the reader across projects (dashboard, Projects page) | `components/find/NeedsYouPanel.svelte` |
 | A watched thing on the Watches page: name, status, switches, details | `components/drift/WatchRow.svelte` with `WatchSwitch.svelte` |

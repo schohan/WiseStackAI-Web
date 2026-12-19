@@ -57,6 +57,7 @@ A running scheduler, which runs maintenance (without it, no scans run; see 10). 
 | --- | --- | --- |
 | No scans ever run | The scheduler isn't running | See 10 |
 | "The daily check is late" on the Watches page | No scan has run for the org: maintenance isn't being called, or drift is off for it | See 10; check `driftConfigs.lastScheduledScanAt` |
+| Watches are on but one project is never checked | The project is archived: its scheduled checks pause and "Check now" is refused | Restore it in the project's Settings |
 | Scan skipped for one org | Not due yet, org suspended, `enableDriftMonitoring` off, or drift config disabled | Wait, or check the flag and `driftConfigs.enabled` |
 | Re-check never runs | Its estimate is above `maxCreditsPerRun`, or no challenger models qualify | Raise the cap in drift config |
 | Re-check stays pending | No worker is running, or the benchmark job failed | Start a worker; check `jobQueue` (see 08) |

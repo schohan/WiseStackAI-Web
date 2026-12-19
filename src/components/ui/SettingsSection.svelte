@@ -22,7 +22,7 @@
 
 <section
 	{id}
-	class="panel scroll-mt-24 p-5 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 {tone === 'danger' ? 'panel--danger' : ''}"
+	class="panel scroll-mt-44 lg:scroll-mt-24 p-5 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 {tone === 'danger' ? 'panel--danger' : ''}"
 	aria-labelledby="{id}-title"
 >
 	<div class="mb-4 lg:mb-0">

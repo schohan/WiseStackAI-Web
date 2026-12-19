@@ -655,19 +655,6 @@ export class BenchmarkRepository {
     });
   }
 
-  async findWithDriftWatchEnabled(
-    projectId: ObjectId,
-  ): Promise<BenchmarkDocument[]> {
-    return this.db
-      .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
-      .find({
-        organizationId: this.orgId,
-        projectId,
-        "driftWatch.enabled": true,
-      })
-      .toArray();
-  }
-
   async setModelSnapshots(
     id: ObjectId,
     modelSnapshots: NonNullable<BenchmarkDocument["modelSnapshots"]>,

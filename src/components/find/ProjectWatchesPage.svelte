@@ -60,7 +60,8 @@
 	const watchedChoices = $derived(choices.filter((row) => row.watch?.enabled || row.watch?.newModels?.enabled).length);
 	const watchedApproved = $derived(approved.filter((benchmark) => benchmark.driftWatch?.enabled).length);
 	const answerChecks = $derived(choices.filter((row) => row.watch?.enabled).length);
-	const overdue = $derived(schedule !== null && watchedChoices + watchedApproved > 0 && scheduleOverdue(schedule));
+	const archived = $derived(project?.status === "archived");
+	const overdue = $derived(schedule !== null && !archived && !schedule.paused && watchedChoices + watchedApproved > 0 && scheduleOverdue(schedule));
 	const tabCounts = $derived(
 		projectTabCounts({ watches: choices.flatMap((row) => row.watch ?? []), benchmarks, approvedAlerts }),
 	);
@@ -172,7 +173,9 @@
 				{#if schedule && !loading}
 					<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
 						<p>
-							{#if schedule.paused}
+							{#if archived}
+								Scheduled checks are paused because this project is archived.
+							{:else if schedule.paused}
 								Scheduled checks are paused for your organization.
 							{:else}
 								Checks run {schedule.schedule} · {schedule.lastRunAt ? `last run ${formatRun(schedule.lastRunAt)}` : "not run yet"}{#if showQuickCompare && access}{` · ${runCostLabel(answerChecks, access.creditsPerCheck)}`}{/if}

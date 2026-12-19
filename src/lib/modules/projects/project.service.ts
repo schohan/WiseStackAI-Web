@@ -1,3 +1,4 @@
+import { projectActivity } from "./project-activity";
 import { effectiveOrgLimits } from "../../features/billing/workflows/accounts/org-limits";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
@@ -9,7 +10,6 @@ import type {
   ModelDocument,
   ProviderDocument,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
-import { BenchmarkRepository } from "../../features/benchmarks/workflows/runs/benchmark.repository";
 import { complianceGaps } from "../../find/model-filter";
 import type { WorkloadScenario } from "../../features/finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
@@ -184,16 +184,11 @@ export class ProjectService {
       throw new ProjectNotFoundError(projectId.toString());
     }
 
-    const evalRepo = new BenchmarkRepository(this.db, this.orgId);
-    const [running, queued, monitoring] = await Promise.all([
-      evalRepo.findByProject(projectId, "running"),
-      evalRepo.findByProject(projectId, "queued"),
-      evalRepo.findWithDriftWatchEnabled(projectId),
-    ]);
-    if (monitoring.length > 0) {
+    const activity = await projectActivity(this.db, this.orgId, projectId);
+    if (activity.answerChecks + activity.newModelWatches + activity.approvedWatches > 0) {
       throw new ProjectDeleteBlockedError("monitoring_enabled");
     }
-    if (running.length > 0 || queued.length > 0) {
+    if (activity.activeRuns.length > 0) {
       throw new ProjectDeleteBlockedError("active_benchmarks");
     }
 

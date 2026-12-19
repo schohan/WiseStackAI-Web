@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type Db, ObjectId } from "mongodb";
 import { ProjectService } from "./project.service";
 import { ProjectDeleteBlockedError, PROJECTS_COLLECTION } from "./project.schema";
+import { DRIFT_PROMPT_WATCHES_COLLECTION } from "../../features/drift/workflows/prompt-check/prompt-watch.schema";
 import { BENCHMARKS_COLLECTION } from "../../features/benchmarks/workflows/runs/benchmark.schema";
 
 interface FakeState {
@@ -9,6 +10,7 @@ interface FakeState {
 	running: Record<string, unknown>[];
 	queued: Record<string, unknown>[];
 	monitoring: Record<string, unknown>[];
+	choiceWatches?: Record<string, unknown>[];
 	deleted: boolean;
 }
 
@@ -45,6 +47,7 @@ function makeFakeDb(state: FakeState): Db {
 					},
 				};
 			}
+			if (name === DRIFT_PROMPT_WATCHES_COLLECTION) return { find: () => cursor(state.choiceWatches ?? []) };
 			// auditLogs and any other collection
 			return {
 				insertOne: async () => ({ insertedId: new ObjectId() }),
@@ -91,6 +94,14 @@ describe("ProjectService.deleteProject deletion rules", () => {
 			expect((err as ProjectDeleteBlockedError).reason).toBe("monitoring_enabled");
 		});
 		expect(state.deleted).toBe(false);
+	});
+
+	it("blocks deletion while a model choice is watched", async () => {
+		for (const watch of [{ enabled: true }, { enabled: false, newModels: { enabled: true } }]) {
+			const state: FakeState = { project: activeProject(), running: [], queued: [], monitoring: [], choiceWatches: [watch], deleted: false };
+			await expect(new ProjectService(makeFakeDb(state), orgId).deleteProject(projectId, ctx)).rejects.toMatchObject({ reason: "monitoring_enabled" });
+			expect(state.deleted).toBe(false);
+		}
 	});
 
 	it("blocks deletion when a running benchmark exists", async () => {

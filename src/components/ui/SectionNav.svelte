@@ -1,14 +1,32 @@
 <script lang="ts">
 	import { untrack } from "svelte";
 	/**
-	 * "On this page": links to the page's sections, marking the one in view. Chips on narrow
-	 * screens, a sticky list beside the content from lg. Sections need ids and `scroll-mt-24`.
+	 * "On this page": links to the page's sections, marking the one in view. Chips under the
+	 * app header on narrow screens, a sticky list beside the content from lg. Sections need ids and `scroll-mt-24`.
 	 */
-	type Item = { id: string; label: string };
+	type Item = { id: string; label: string; /** Has edits not saved yet. */ unsaved?: boolean };
 
 	let { items, label = "On this page", class: className = "" }: { items: readonly Item[]; label?: string; class?: string } = $props();
 
 	let current = $state<string | null>(null);
+	let nav = $state<HTMLElement>();
+	/** Height of the sticky app header, which the chips stick under on narrow screens. */
+	let headerHeight = $state(56);
+
+	$effect(() => {
+		const header = document.querySelector<HTMLElement>("body header");
+		if (!header) return;
+		const sizes = new ResizeObserver(() => (headerHeight = header.offsetHeight));
+		sizes.observe(header);
+		return () => sizes.disconnect();
+	});
+
+	// Keep the marked chip in sight when the row is wider than the screen.
+	$effect(() => {
+		const link = current && nav?.querySelector<HTMLElement>(`[href="#${current}"]`);
+		if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return;
+		nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, behavior: "smooth" });
+	});
 	// After a jump to a section, keep it marked until the jump's own (smooth) scroll has stopped,
 	// so the sections it passes on the way don't flash in the list.
 	let holding = false;
@@ -108,10 +126,10 @@
 	});
 </script>
 
-<nav class="section-nav {className}" aria-label={label}>
+<nav bind:this={nav} class="section-nav {className}" style:--header-height="{headerHeight}px" aria-label={label}>
 	{#each items as item (item.id)}
 		<a class="section-nav-link" href="#{item.id}" aria-current={current === item.id ? "true" : undefined} onclick={() => choose(item.id)}>
-			{item.label}
+			{item.label}{#if item.unsaved}<span class="ml-1.5 inline-block size-1.5 rounded-full bg-amber-500 align-middle" aria-hidden="true"></span><span class="sr-only"> (unsaved changes)</span>{/if}
 		</a>
 	{/each}
 </nav>

@@ -105,6 +105,8 @@ export interface Project {
 	name: string;
 	description?: string;
 	teamId: string | null;
+	/** Name of the project's own team. Set when one project is loaded. */
+	teamName?: string;
 	visibility: "private" | "team" | "org";
 	createdBy: string;
 	/** Person who created the project. Present when their profile can be resolved. */
