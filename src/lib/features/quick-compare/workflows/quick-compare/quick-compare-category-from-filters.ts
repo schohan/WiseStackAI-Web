@@ -21,14 +21,17 @@ export interface DerivedQuickCompareCategory {
 
 /**
  * Map selected capability chips to the scoring category stored on a match.
- * No chips, or only Text-to-text / Chat, stay on text generation.
+ * No chips: the category the scenario needs, else text generation. Only Text-to-text / Chat stay
+ * on text generation.
  * Non-live chips alone block a live run.
  */
 export function deriveQuickCompareCategory(
   filters: readonly string[],
+  scenarioCategoryId?: string,
 ): DerivedQuickCompareCategory {
   if (filters.length === 0) {
-    return { categoryId: "text-generation", liveAllowed: true };
+    const categoryId = scenarioCategoryId ?? "text-generation";
+    return { categoryId, liveAllowed: isLiveRunCategory(categoryId) };
   }
 
   const matchedIds = new Set<string>();

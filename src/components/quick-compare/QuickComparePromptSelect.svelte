@@ -1,4 +1,5 @@
 <script lang="ts">
+	/** The Prompt label with a "Use a saved prompt" button, and the list that button opens. */
 	import { FIND_ROUTES } from "../../lib/find";
 	import { quickComparePromptDraftKey, quickComparePromptReturnPath } from "../../lib/find/quick-compare-prompt-return";
 	import {
@@ -8,59 +9,41 @@
 		promptTimeAgo,
 		type PromptTemplateRecord,
 	} from "../../lib/prompt-template-api";
+	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
 
 	interface Props {
 		orgId: string;
 		projectId: string;
+		/** Id of the prompt text field, which gets focus after a choice. */
+		fieldId: string;
 		disabled?: boolean;
 		text: string;
 		templateId?: string | null;
-		templateName?: string | null;
-		baseline?: string | null;
-		onapply: (prompt: { id: string; name: string; body: string; version?: number }) => void;
-		onclear: () => void;
+		onapply: (prompt: { id: string; name: string; body: string; version: number }) => void;
 		ondraft: (body: string) => void;
 	}
 
-	let {
-		orgId,
-		projectId,
-		disabled = false,
-		text,
-		templateId = null,
-		templateName = null,
-		baseline = null,
-		onapply,
-		onclear,
-		ondraft,
-	}: Props = $props();
+	let { orgId, projectId, fieldId, disabled = false, text, templateId = null, onapply, ondraft }: Props = $props();
+
+	const PAGE_SIZE = 20;
+	const panelId = $props.id();
 
 	let canRead = $state(false);
 	let canCreate = $state(false);
-	type PromptTab = "search" | "in";
-
+	let open = $state(false);
 	let query = $state("");
-	let appliedQuery = $state("");
-	let tab = $state<PromptTab>("in");
-	let phase = $state<"loading" | "ready">("loading");
-	let error = $state<string | null>(null);
+	let items = $state<PromptTemplateRecord[]>([]);
+	let total = $state(0);
+	let phase = $state<"idle" | "loading" | "ready" | "error">("idle");
+	let moreState = $state<"idle" | "loading" | "error">("idle");
 	let selectError = $state<string | null>(null);
-	let inItems = $state<PromptTemplateRecord[]>([]);
-	let inTotal = $state(0);
-	let searchItems = $state<PromptTemplateRecord[]>([]);
-	let searchTotal = $state(0);
-	let searchPhase = $state<"idle" | "loading" | "ready">("idle");
-	let searchError = $state<string | null>(null);
-	let inMoreState = $state<"idle" | "loading" | "error">("idle");
-	let searchMoreState = $state<"idle" | "loading" | "error">("idle");
-	let searchInput = $state<HTMLInputElement | null>(null);
 	let pending = $state<PromptTemplateRecord | null>(null);
-	let groupSeq = 0;
-	let searchSeq = 0;
+	let confirmOpen = $state(false);
+	/** The search the shown rows answer. */
+	let loadedQuery = "";
+	let seq = 0;
 	let hydrated = false;
 
-	const edited = $derived(Boolean(templateId) && text.trim() !== (baseline ?? "").trim());
-	const searchQuery = $derived(appliedQuery.trim());
 	const createHref = $derived(
 		FIND_ROUTES.promptNew(projectId, { returnTo: FIND_ROUTES.projectQuickCompareNew(projectId) }),
 	);
@@ -81,46 +64,25 @@
 		};
 	});
 
+	// Load when the list opens, and again a moment after the search changes.
 	$effect(() => {
-		const next = query;
-		const handle = setTimeout(() => {
-			appliedQuery = next;
-		}, 200);
+		if (!open) return;
+		const q = query.trim();
+		const handle = setTimeout(() => void load(q), q ? 200 : 0);
 		return () => clearTimeout(handle);
-	});
-
-	$effect(() => {
-		if (!canRead) return;
-		void loadGroups();
-	});
-
-	$effect(() => {
-		if (!canRead) return;
-		const q = searchQuery;
-		if (!q) {
-			searchItems = [];
-			searchTotal = 0;
-			searchPhase = "idle";
-			searchError = null;
-			return;
-		}
-		void loadSearch(q);
 	});
 
 	$effect(() => {
 		if (hydrated || typeof window === "undefined") return;
 		hydrated = true;
-		const params = new URLSearchParams(window.location.search);
-		const promptId = params.get("promptId");
+		const promptId = new URLSearchParams(window.location.search).get("promptId");
 		if (promptId) {
 			void getPromptTemplate(orgId, promptId)
 				.then((item) => {
-					onapply({ id: item.id, name: item.name, body: item.body, version: item.version });
-					clearDraft();
+					apply(item);
 					const url = new URL(window.location.href);
 					url.searchParams.delete("promptId");
-					const next = `${url.pathname}${url.search}${url.hash}`;
-					window.history.replaceState({}, "", next);
+					window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
 				})
 				.catch(() => {
 					selectError = "That prompt is no longer available.";
@@ -136,102 +98,61 @@
 		}
 	});
 
-	async function loadGroups() {
-		const seq = ++groupSeq;
+	async function load(q: string) {
+		const current = ++seq;
 		phase = "loading";
-		error = null;
-		inMoreState = "idle";
+		moreState = "idle";
 		try {
-			const local = await listPromptTemplates(orgId, { projectId, limit: 20, offset: 0 });
-			if (seq !== groupSeq) return;
-			inItems = local.items;
-			inTotal = local.total;
+			const page = await listPromptTemplates(orgId, { projectId, limit: PAGE_SIZE, offset: 0, ...(q ? { q } : {}) });
+			if (current !== seq) return;
+			items = page.items;
+			total = page.total;
+			loadedQuery = q;
 			phase = "ready";
 		} catch {
-			if (seq !== groupSeq) return;
-			error = "Couldn't load prompts.";
-			phase = "ready";
+			if (current === seq) phase = "error";
 		}
 	}
 
-	async function loadSearch(q: string) {
-		const seq = ++searchSeq;
-		searchPhase = "loading";
-		searchError = null;
-		searchMoreState = "idle";
-		try {
-			const page = await listPromptTemplates(orgId, { projectId, q, limit: 20, offset: 0 });
-			if (seq !== searchSeq) return;
-			searchItems = page.items;
-			searchTotal = page.total;
-			searchPhase = "ready";
-		} catch {
-			if (seq !== searchSeq) return;
-			searchError = "Couldn't load prompts.";
-			searchPhase = "ready";
-		}
-	}
-
-	async function showMore(group: "in" | "search") {
-		const seq = group === "search" ? searchSeq : groupSeq;
-		if (group === "in") inMoreState = "loading";
-		else searchMoreState = "loading";
+	async function showMore() {
+		const current = seq;
+		moreState = "loading";
 		try {
 			const page = await listPromptTemplates(orgId, {
 				projectId,
-				limit: 20,
-				offset: group === "in" ? inItems.length : searchItems.length,
-				...(group === "search" ? { q: searchQuery } : {}),
+				limit: PAGE_SIZE,
+				offset: items.length,
+				...(loadedQuery ? { q: loadedQuery } : {}),
 			});
-			if ((group === "search" ? searchSeq : groupSeq) !== seq) return;
-			if (group === "in") {
-				inItems = [...inItems, ...page.items];
-				inTotal = page.total;
-				inMoreState = "idle";
-			} else {
-				searchItems = [...searchItems, ...page.items];
-				searchTotal = page.total;
-				searchMoreState = "idle";
-			}
+			if (current !== seq) return;
+			items = [...items, ...page.items];
+			total = page.total;
+			moreState = "idle";
 		} catch {
-			if ((group === "search" ? searchSeq : groupSeq) !== seq) return;
-			if (group === "in") inMoreState = "error";
-			else searchMoreState = "error";
+			if (current === seq) moreState = "error";
 		}
-	}
-
-	function selectTab(next: PromptTab) {
-		tab = next;
-		if (next === "search") queueMicrotask(() => searchInput?.focus());
-	}
-
-	function onTabKeydown(event: KeyboardEvent) {
-		const order: PromptTab[] = ["search", "in"];
-		const index = order.indexOf(tab);
-		if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-		event.preventDefault();
-		const delta = event.key === "ArrowRight" ? 1 : -1;
-		const next = order[(index + delta + order.length) % order.length];
-		tab = next;
-		queueMicrotask(() => document.getElementById(`matcher-prompt-tab-${next}`)?.focus());
 	}
 
 	function choose(item: PromptTemplateRecord) {
-		if (templateId === item.id && text.trim() === item.body.trim()) return;
 		if (text.trim() && text.trim() !== item.body.trim()) {
 			pending = item;
+			confirmOpen = true;
 			return;
 		}
+		choosePrompt(item);
+	}
+
+	function choosePrompt(item: PromptTemplateRecord) {
+		confirmOpen = false;
+		pending = null;
+		open = false;
 		apply(item);
+		queueMicrotask(() => document.getElementById(fieldId)?.focus());
 	}
 
 	function apply(item: PromptTemplateRecord) {
-		onapply({ id: item.id, name: item.name, body: item.body });
-		pending = null;
-		clearDraft();
-	}
-
-	function clearDraft() {
+		selectError = null;
+		onapply({ id: item.id, name: item.name, body: item.body, version: item.version });
 		try {
 			sessionStorage.removeItem(quickComparePromptDraftKey(projectId));
 		} catch {
@@ -241,201 +162,102 @@
 
 	function stashDraft() {
 		try {
-			const draft = text.trim();
-			if (draft) sessionStorage.setItem(quickComparePromptDraftKey(projectId), text);
+			if (text.trim()) sessionStorage.setItem(quickComparePromptDraftKey(projectId), text);
 			else sessionStorage.removeItem(quickComparePromptDraftKey(projectId));
 		} catch {
 			/* storage unavailable */
 		}
 	}
-
-	function moreLabel(shown: number, total: number, state: "idle" | "loading" | "error"): string {
-		if (state === "loading") return "Loading…";
-		if (state === "error") return "Couldn't load more. Try again.";
-		return `Show more (${shown} of ${total})`;
-	}
 </script>
 
-{#snippet promptRow(item: PromptTemplateRecord)}
-	<button
-		type="button"
-		class="data-row data-row--3"
-		disabled={disabled}
-		aria-pressed={templateId === item.id}
-		onclick={() => choose(item)}
-	>
-		<span class="data-row-link" title={item.name}>{item.name}</span>
-		<span class="data-row-preview">{promptPreview(item)}</span>
-		<span class="data-row-note">{promptTimeAgo(item.updatedAt)}</span>
-	</button>
-{/snippet}
-
-{#snippet moreButton(group: "in" | "search", shown: number, total: number, state: "idle" | "loading" | "error")}
-	{#if shown < total || state === "error"}
-		<div class="card-footer">
-			<button
-				type="button"
-				class="btn btn--secondary min-h-11"
-				disabled={state === "loading" || disabled}
-				onclick={() => showMore(group)}
-			>
-				{moreLabel(shown, total, state)}
-			</button>
-		</div>
+<!-- The height is kept for the button, which shows once access is known. -->
+<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
+	<label class="form-label" for={fieldId}>Prompt</label>
+	{#if canRead}
+		<button
+			type="button"
+			class="btn btn--secondary btn--sm"
+			aria-expanded={open}
+			aria-controls={panelId}
+			{disabled}
+			onclick={() => (open = !open)}
+		>
+			{open ? "Hide saved prompts" : "Use a saved prompt"}
+		</button>
 	{/if}
-{/snippet}
+</div>
 
-{#snippet promptList(
-	items: PromptTemplateRecord[],
-	group: "in" | "search",
-	total: number,
-	state: "idle" | "loading" | "error",
-	emptyText: string,
-)}
-	{#if items.length === 0}
-		<div class="card-body">
-			<p class="text-sm text-slate-500">{emptyText}</p>
-		</div>
-	{:else}
-		<div class="max-h-64 overflow-y-auto">
-			{#each items as item (item.id)}
-				{@render promptRow(item)}
-			{/each}
-		</div>
-		{@render moreButton(group, items.length, total, state)}
-	{/if}
-{/snippet}
+{#if selectError}
+	<p class="mt-2 text-sm text-danger" role="alert">{selectError}</p>
+{/if}
 
-{#if canRead}
-	<div class="page-stack">
-		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-			<p class="text-sm text-slate-600 dark:text-slate-300">Choose a saved prompt, or write one below.</p>
-			{#if canCreate}
-				<a class="text-sm font-medium text-primary hover:underline" href={createHref} onclick={stashDraft}>
-					Create a new prompt
-				</a>
-			{/if}
-		</div>
-
-		{#if selectError}
-			<div class="card card-body" role="alert">
-				<p class="text-sm text-slate-700 dark:text-slate-200">{selectError}</p>
-			</div>
-		{/if}
-		{#if pending}
-			<div class="card card-body">
-				<p class="text-sm text-slate-900 dark:text-white">
-					Replace the prompt you typed with "{pending.name}"?
-				</p>
-				<div class="mt-3 flex flex-wrap gap-2">
-					<button type="button" class="btn btn--secondary min-h-11" onclick={() => (pending = null)}>Cancel</button>
-					<button type="button" class="btn btn--primary min-h-11" onclick={() => pending && apply(pending)}>
-						Replace
-					</button>
+<div id={panelId} hidden={!open}>
+	{#if open}
+		<section class="mt-2 overflow-hidden rounded-card border border-line" aria-label="Saved prompts">
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface-muted p-3">
+				<div class="min-w-48 flex-1">
+					<input
+						type="search"
+						class="form-input"
+						aria-label="Search saved prompts"
+						placeholder="Search by name or text"
+						bind:value={query}
+						{disabled}
+						onkeydown={(event) => {
+							if (event.key === "Enter") event.preventDefault();
+						}}
+					/>
 				</div>
+				{#if canCreate}
+					<a class="link text-sm" href={createHref} onclick={stashDraft}>Create a new prompt</a>
+				{/if}
 			</div>
-		{/if}
-
-		<section class="card overflow-hidden">
-			<div class="tab-list" role="tablist" aria-label="Prompts" onkeydown={onTabKeydown}>
-				<button
-					type="button"
-					class="tab"
-					role="tab"
-					id="matcher-prompt-tab-search"
-					aria-selected={tab === "search"}
-					aria-controls="matcher-prompt-panel-search"
-					tabindex={tab === "search" ? 0 : -1}
-					onclick={() => selectTab("search")}
-				>
-					Search
-				</button>
-				<button
-					type="button"
-					class="tab"
-					role="tab"
-					id="matcher-prompt-tab-in"
-					aria-selected={tab === "in"}
-					aria-controls="matcher-prompt-panel-in"
-					tabindex={tab === "in" ? 0 : -1}
-					onclick={() => selectTab("in")}
-				>
-					In this project
-					{#if phase === "ready"}
-						<span class="badge badge--neutral">{inTotal}</span>
-					{/if}
-				</button>
-			</div>
-
-			{#if tab === "search"}
-				<div id="matcher-prompt-panel-search" role="tabpanel" aria-labelledby="matcher-prompt-tab-search">
-					<div class="card-body">
-						<label class="form-label" for="matcher-prompt-search">Search prompts</label>
-						<input
-							id="matcher-prompt-search"
-							class="form-input mt-1.5"
-							placeholder="Search by name or text"
-							bind:value={query}
-							bind:this={searchInput}
-							disabled={disabled}
-							onkeydown={(event) => {
-								if (event.key === "Enter") event.preventDefault();
-							}}
-						/>
-						{#if !searchQuery}
-							<p class="mt-3 text-sm text-slate-500">Search by name or text.</p>
-						{:else if searchPhase === "loading"}
-							<p class="mt-3 text-sm text-slate-500">Searching…</p>
-						{:else if searchError}
-							<p class="mt-3 text-sm text-slate-700 dark:text-slate-200" role="alert">{searchError}</p>
-						{:else if searchItems.length === 0}
-							<p class="mt-3 text-sm text-slate-700 dark:text-slate-200">No prompts match.</p>
-						{/if}
-					</div>
-					{#if searchQuery && searchPhase === "ready" && !searchError && searchItems.length > 0}
-						<div class="max-h-64 overflow-y-auto border-t border-slate-200 dark:border-gray-700">
-							{#each searchItems as item (item.id)}
-								{@render promptRow(item)}
-							{/each}
-						</div>
-						{@render moreButton("search", searchItems.length, searchTotal, searchMoreState)}
-					{/if}
+			{#if phase === "error"}
+				<div class="flex flex-wrap items-center gap-3 p-4" role="alert">
+					<p class="text-sm text-ink-muted">Couldn't load prompts.</p>
+					<button type="button" class="btn btn--secondary btn--sm" onclick={() => load(query.trim())}>Retry</button>
 				</div>
+			{:else if phase !== "ready" && items.length === 0}
+				<p class="p-4 text-sm text-ink-subtle">Loading prompts…</p>
+			{:else if items.length === 0}
+				<p class="p-4 text-sm text-ink-subtle">{loadedQuery ? "No prompts match." : "Nothing saved in this project yet."}</p>
 			{:else}
-				<div id="matcher-prompt-panel-in" role="tabpanel" aria-labelledby="matcher-prompt-tab-in">
-					{#if phase === "loading"}
-						<div class="card-body">
-							<p class="text-sm text-slate-500">Loading prompts…</p>
-						</div>
-					{:else if error}
-						<div class="card-body flex flex-wrap items-center gap-3" role="alert">
-							<p class="text-sm text-slate-700 dark:text-slate-200">{error}</p>
-							<button type="button" class="btn btn--secondary min-h-11" onclick={() => loadGroups()}>Retry</button>
-						</div>
-					{:else}
-						{@render promptList(
-							inItems,
-							"in",
-							inTotal,
-							inMoreState,
-							"Nothing saved in this project yet.",
-						)}
-					{/if}
+				<div class="max-h-64 overflow-y-auto">
+					{#each items as item (item.id)}
+						<button
+							type="button"
+							class="data-row data-row--3"
+							{disabled}
+							aria-pressed={templateId === item.id}
+							onclick={() => choose(item)}
+						>
+							<span class="data-row-link" title={item.name}>{item.name}</span>
+							<span class="data-row-preview">{promptPreview(item)}</span>
+							<span class="data-row-note">{promptTimeAgo(item.updatedAt)}</span>
+						</button>
+					{/each}
 				</div>
+				{#if items.length < total}
+					<div class="border-t border-line p-3">
+						<button type="button" class="btn btn--secondary btn--sm" disabled={moreState === "loading" || disabled} onclick={showMore}>
+							{moreState === "loading"
+								? "Loading…"
+								: moreState === "error"
+									? "Couldn't load more. Try again."
+									: `Show more (${items.length} of ${total})`}
+						</button>
+					</div>
+				{/if}
 			{/if}
 		</section>
+	{/if}
+</div>
 
-		{#if templateId && templateName}
-			<p class="text-sm text-slate-600 dark:text-slate-300">
-				{edited ? `Edited from ${templateName}` : `Using ${templateName}`}
-				<button
-					type="button"
-					class="ml-2 font-medium text-slate-700 underline dark:text-slate-200"
-					onclick={onclear}
-				>
-					Clear
-				</button>
-			</p>
-		{/if}
-	</div>
-{/if}
+<ConfirmDialog
+	bind:open={confirmOpen}
+	title="Replace the prompt?"
+	confirmLabel="Replace"
+	onconfirm={() => pending && choosePrompt(pending)}
+>
+	The text you have now will be replaced with “{pending?.name}”.
+</ConfirmDialog>

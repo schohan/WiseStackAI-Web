@@ -1,3 +1,48 @@
+# New Quick Compare page: prompt first, then models (2026-12-18, built)
+
+Reviewed `src/components/quick-compare/QuickCompareWizard.svelte` and its parts (`QuickCompareScenarioChips`, `QuickComparePromptSelect`, `AttachmentsInput`) at `/compare/new`, at 1440px and 375px. The same form shows on the project home while a project has no comparisons. The model list was redone earlier today and stays as it is.
+
+**Findings**
+1. The prompt is the one thing you must write, and it is the third card. At 1440x900 it starts 531px down; on a phone 680px down, under the run bar. Models start at 914px and 1,096px.
+2. Scenarios that can't be run are offered with no warning. With "Speech Transcription" chosen, a prompt and one model, the run bar shows no problem and the button is ready. Speech (3 scenarios), video (2), reranking and embeddings are in this group. The benchmark wizard's `runsSupported` flag is close but not the same: it also covers Image Generation, which Quick Compare can run, and leaves embeddings out.
+3. The run's category comes only from the capability filters (`deriveQuickCompareCategory`), not the scenario. "Image Generation" on its own is therefore sent as text generation, and the service asks for image output only for `text-to-image` (from the code; not run).
+4. "Pick two or more to compare", but one model is accepted and the bar doesn't mention it.
+5. Choosing a saved prompt drops its version (`apply()` in `QuickComparePromptSelect` passes no `version`). The server then uses the latest version, so a prompt edited meanwhile is recorded against the wrong one, and picking the project's default prompt by hand loses the "default prompt" note.
+6. Saved prompts sit in their own collapsed card with a Search tab and an "In this project" tab, for what is usually a short list. After choosing, "Using …" shows below the list, away from the prompt text.
+7. A prompt's slots show below Attachments, away from the prompt that needs them.
+8. The run bar says "Write a prompt to compare." before anything has been typed, on a line of its own under the buttons. On a phone the bar is 130px tall.
+9. "Other scenario…" is a full-width select (its `w-auto` loses to `.form-input`) holding 31 entries in no visible order.
+10. Discard draft, applying an example and copying an earlier comparison use the browser's `confirm()`; the benchmark wizard's Discard draft uses `ConfirmDialog`.
+11. Enter in "Comparison name" submits the form, which can start a run that costs credits (from the code; not tried).
+12. "1 credits". Hand-written colours and a local chip style in the form and its three parts; `.chip` exists.
+
+**Plan**
+- [x] One "Prompt" card first: the text, then its slots, then attachments. "Use a saved prompt" is a button in the card's header that opens the list inside the card; "Using Apology email v2 · Clear" shows under the text.
+- [x] Saved prompt list: one list with a search box above it, no tabs. Pass the version, with a test.
+- [x] Scenario moves to the top of "Choose models", since it narrows that list: recent ones as `.chip`, then "Other scenario…" at its own width, grouped by category.
+- [x] Take the run's category from the scenario's task when no capability filter is set, so Image Generation asks for images, with tests. Scenarios whose task Quick Compare can't run are disabled in that list and marked "can't be run yet"; Image Generation stays available. If one arrives from an older draft or a copied comparison, the run bar says why it can't run.
+- [x] Run bar: ask for a second model when one is selected ("Choose at least two models to compare."). Edit and rerun and the server keep accepting one.
+- [x] Run bar: the reason sits beside the count and appears only after something is filled in or Run is pressed; "1 credit". Aim for one row of buttons and one line of text on phones.
+- [x] `ConfirmDialog` for discard, example and copy.
+- [x] Enter in "Comparison name" doesn't start a run.
+- [x] "Optional settings" keeps context, name and the workload link, with the same summary style as "More filters".
+- [x] Role colours and shared classes in the form and its parts; check other users of `AttachmentsInput` and `.chip`.
+- [x] Runbook 06, todo review and checks: vitest, svelte-check, astro check; browser at 1440px and 375px, light and dark, the page and the empty project home, with a saved prompt, slots, an attachment, an example and a copied comparison. No run submitted.
+
+Not planned: splitting the page into steps. One prompt and a few models fit one screen once the prompt leads.
+
+**Review (built):**
+- Order: one Prompt card (text, saved prompts, slots, attachments), Optional settings, then Choose models with the scenario at its top. On a phone the prompt starts 427px down instead of 680px, above the run bar.
+- Saved prompts: one searchable list behind "Use a saved prompt"; replacing typed text asks first. The chosen version is sent ("Using Apology email (test) v1"; the request carried `promptTemplateVersion: 1`).
+- Scenarios: `src/lib/find/quick-compare-scenarios.ts` (tests) lists the seven Quick Compare can't run. They are disabled in the picker, skipped as the project's starting scenario, and block the run if an older draft has one. The picker is grouped by category.
+- Image Generation is sent as `text-to-image`. Checked by blocking the create request in the page and reading its body; no run was made.
+- Added while building: text models picked before switching to Image Generation stayed selected and would have been asked for images. The run bar now names them (`modelMakesImages`).
+- Run bar: reason beside the count, only once something is filled in or Run is pressed; two models needed. On a phone it is 114px tall instead of 130px, and taller when the reason is long.
+- `ConfirmDialog` for discard, example and copy. Enter in "Comparison name" no longer submits.
+- `QuickCompareResults.svelte` still has one browser `confirm()`; that page wasn't part of this.
+- Checked: vitest, svelte-check against main, astro check; browser: the page at 1440px light and 375px dark and light, the empty project home at 1440px light, with a saved prompt, a slot, an attachment, an example and a copied comparison.
+
+
 # Model shortlist editor: pick models without losing your place (2026-12-18, built)
 
 Reviewed `src/components/find/BenchmarkModelShortlistEditor.svelte` (about 1,100 lines) in its three layouts: the benchmark wizard's Models step (Named Entity Recognition), a new Quick Compare, and Edit and rerun on a finished comparison. 1440px for all three; 375px in dark for the wizard only. Shared parts: `ModelCollectionAccordion`, `MoreFilters`, `DiscoveryFilters`, `CapabilityFilterTiers`, `FilterSlider` (the last four are also used by the registry).

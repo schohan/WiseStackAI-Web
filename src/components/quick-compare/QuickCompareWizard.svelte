@@ -11,6 +11,8 @@
 	import ExampleDrawer from "../examples/ExampleDrawer.svelte";
 	import QuickComparePromptSelect from "./QuickComparePromptSelect.svelte";
 	import QuickCompareScenarioChips from "./QuickCompareScenarioChips.svelte";
+	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
+	import { canQuickCompareScenario, modelMakesImages, quickCompareScenarioCategory } from "../../lib/find/quick-compare-scenarios";
 	import { listBenchmarkScenarios } from "../../lib/find/scenario-api";
 	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
 	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
@@ -88,6 +90,17 @@
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
 	let examplesOpen = $state(false);
+	/** Run was pressed while something was missing, so the run bar says what. */
+	let runTried = $state(false);
+	let confirmOpen = $state(false);
+	/** What the open dialog asks, and what to do on yes. */
+	let confirmRequest = $state<{
+		title: string;
+		body: string;
+		confirmLabel: string;
+		tone?: "default" | "danger";
+		run: () => void;
+	} | null>(null);
 	let capabilitySeed = $state<{ token: number; filters: string[] } | null>(null);
 	let capabilitySeedToken = 0;
 	let draftReady = $state(false);
@@ -127,7 +140,7 @@
 
 	let modelsPromise: Promise<void> | null = null;
 
-	const quickCompareCategory = $derived(deriveQuickCompareCategory(capabilityFilters));
+	const quickCompareCategory = $derived(deriveQuickCompareCategory(capabilityFilters, quickCompareScenarioCategory(scenarioId)));
 	const liveAllowed = $derived(quickCompareCategory.liveAllowed);
 	const matchDrafted = $derived(
 		hasEditedPrompt || matchName.length > 0 || context.length > 0 || attachments.length > 0 ||
@@ -146,7 +159,8 @@
 		const matches = await listProjectQuickCompares(orgId, projectId);
 		recentScenarioIds = [...new Set(matches.flatMap((match) => (match.scenarioId ? [match.scenarioId] : [])))];
 		// Start from the scenario this project used last, unless a draft already chose one.
-		if (!scenarioChosen && matches.length > 0) scenarioId = matches[0].scenarioId ?? null;
+		const last = matches[0]?.scenarioId ?? null;
+		if (!scenarioChosen && canQuickCompareScenario(last)) scenarioId = last;
 	}
 
 	const slots = $derived(templateSlots(prompt));
@@ -301,14 +315,12 @@
 		return { ids, unresolved };
 	}
 
+	function askFirst(request: NonNullable<typeof confirmRequest>) {
+		confirmRequest = request;
+		confirmOpen = true;
+	}
+
 	function discardMatchDraft() {
-		if (submitting) return;
-		if (
-			matchDrafted &&
-			!confirm("Discard this comparison? The prompt and selected models will be removed.")
-		) {
-			return;
-		}
 		clearDraft();
 		if (embedded) window.location.reload();
 		else window.location.href = FIND_ROUTES.projectQuickCompare(projectId);
@@ -329,8 +341,7 @@
 		context?: string;
 		categoryId: string;
 		inferenceIds: string[];
-	}, ask = matchDrafted, question = "Replace this comparison with the example? The prompt and selected models will change."): Promise<boolean> {
-		if (ask && !confirm(question)) return false;
+	}): Promise<boolean> {
 		prompt = example.prompt;
 		hasEditedPrompt = true;
 		context = example.context ?? "";
@@ -372,19 +383,34 @@
 			error = err instanceof Error ? err.message : "Could not load the comparison to copy";
 			return;
 		}
-		const applied = await applyExample(
-			{ prompt: from.prompt, context: from.context, categoryId: from.categoryId, inferenceIds: source.inferenceIds },
-			// Only a draft saved before this page opened is worth asking about; a pinned prompt or a
-			// recommended selection isn't.
-			hadDraft,
-			"Replace your draft with the comparison to copy? The prompt and selected models will change.",
-		);
-		if (!applied) return;
-		attachments = (from.attachments ?? []).map((file) => ({ ...file }));
-		if (from.scenarioId) selectScenario(from.scenarioId);
-		const label = from.choice?.name ?? from.name ?? "an earlier comparison";
-		prefillNote = `Copied from "${label}" with ${source.inferenceIds.length} models selected. Check the selection, then run it.`;
+		const copy = async () => {
+			const applied = await applyExample({
+				prompt: from.prompt, context: from.context, categoryId: from.categoryId, inferenceIds: source.inferenceIds,
+			});
+			if (!applied) return;
+			attachments = (from.attachments ?? []).map((file) => ({ ...file }));
+			if (from.scenarioId) selectScenario(from.scenarioId);
+			const label = from.choice?.name ?? from.name ?? "an earlier comparison";
+			prefillNote = `Copied from "${label}" with ${source.inferenceIds.length} models selected. Check the selection, then run it.`;
+		};
+		// Only a draft saved before this page opened is worth asking about; a pinned prompt isn't.
+		if (!hadDraft) return copy();
+		askFirst({
+			title: "Replace your draft?",
+			body: "The comparison to copy replaces the prompt and selected models in your draft.",
+			confirmLabel: "Replace",
+			run: () => void copy(),
+		});
 	}
+
+	const promptEdited = $derived(Boolean(templateId) && prompt.trim() !== (baseline ?? "").trim());
+
+	/** Selected models an image comparison can't use, such as ones picked before the scenario changed. */
+	const notImageModels = $derived(
+		quickCompareCategory.categoryId === "text-to-image"
+			? allModels.filter((model) => selectedModelIds.has(model._id) && !modelMakesImages(model))
+			: [],
+	);
 
 	/** The first empty slot, when the prompt has any. */
 	const emptySlot = $derived(slots.find((slot) => !slotValues[slot]?.trim()) ?? null);
@@ -398,7 +424,11 @@
 		if (!prompt.trim()) return "Write a prompt to compare.";
 		const emptySlots = slots.filter((slot) => !slotValues[slot]?.trim());
 		if (emptySlots.length > 0) return `Fill ${emptySlots.map((slot) => `{{${slot}}}`).join(", ")}.`;
-		if (selectedModelIds.size === 0) return "Choose at least one model.";
+		if (!canQuickCompareScenario(scenarioId)) return `${scenario?.title ?? "This scenario"} can't be run yet. Choose another scenario.`;
+		if (selectedModelIds.size < 2) return "Choose at least two models to compare.";
+		if (notImageModels.length > 0) {
+			return `${notImageModels.map((model) => model.displayName).join(", ")} can't make images. Remove ${notImageModels.length === 1 ? "it" : "them"} or choose another scenario.`;
+		}
 		if (!liveAllowed) return "Choose a capability supported by live runs, such as Chat or Text-to-text.";
 		if (estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) return "This comparison needs more credits than are available.";
 		return null;
@@ -408,10 +438,11 @@
 		event.preventDefault();
 		if (!draftReady || submitting || modelsLoading) return;
 		if (runBlocker) {
+			runTried = true;
 			// The sentence next to the button names the problem; move focus to the field that fixes it.
 			if (!prompt.trim()) document.getElementById("trial-prompt")?.focus();
 			else if (emptySlot) document.getElementById(`slot-${emptySlot}`)?.focus();
-			else if (selectedModelIds.size === 0) document.getElementById("quick-compare-models-heading")?.focus();
+			else if (selectedModelIds.size < 2 || notImageModels.length > 0 || !canQuickCompareScenario(scenarioId)) document.getElementById("quick-compare-models-heading")?.focus();
 			return;
 		}
 		const variables = Object.fromEntries(slots.map((slot) => [slot, slotValues[slot]]));
@@ -471,9 +502,27 @@
 		open={examplesOpen}
 		onclose={() => (examplesOpen = false)}
 		onapply={(example) => {
-			void applyExample(example);
+			if (!matchDrafted) return void applyExample(example);
+			askFirst({
+				title: "Replace this comparison?",
+				body: "The example replaces the prompt and the selected models.",
+				confirmLabel: "Use example",
+				run: () => void applyExample(example),
+			});
 		}}
 	/>
+	<ConfirmDialog
+		bind:open={confirmOpen}
+		title={confirmRequest?.title ?? ""}
+		confirmLabel={confirmRequest?.confirmLabel ?? ""}
+		tone={confirmRequest?.tone}
+		onconfirm={() => {
+			confirmOpen = false;
+			confirmRequest?.run();
+		}}
+	>
+		{confirmRequest?.body}
+	</ConfirmDialog>
 
 	<form {onsubmit} inert={!draftReady}>
 		<BenchmarkModelShortlistEditor
@@ -500,71 +549,81 @@
 		>
 			{#snippet leading()}
 				<div class="page-stack">
-					<section class="card" aria-label="Scenario">
+					<section class="card" aria-label="Prompt">
 						<div class="card-body">
-							<QuickCompareScenarioChips
-								{scenarios}
-								recentIds={recentScenarioIds}
-								selectedId={scenarioId}
-								onselect={selectScenario}
-								disabled={submitting}
-							/>
-						</div>
-					</section>
-					<details class="card p-4" open={Boolean(templateId)}>
-						<summary class="font-medium">Use saved prompt</summary>
-						<div class="mt-3">
 							<QuickComparePromptSelect
 								{orgId}
 								{projectId}
+								fieldId="trial-prompt"
 								disabled={submitting}
 								text={prompt}
 								{templateId}
-								{templateName}
-								{baseline}
 								onapply={(item) => {
 									prompt = item.body;
 									hasEditedPrompt = true;
 									templateId = item.id;
 									templateName = item.name;
-									templateVersion = item.version ?? null;
+									templateVersion = item.version;
 									baseline = item.body;
-								}}
-								onclear={() => {
-									templateId = null;
-									templateName = null;
-									templateVersion = null;
-									baseline = null;
-									hasEditedPrompt = true;
 								}}
 								ondraft={(body) => {
 									prompt = body;
 									hasEditedPrompt = true;
 								}}
 							/>
-						</div>
-					</details>
-					<section class="card" aria-label="Prompt text">
-						<div class="card-body">
-							<label class="form-label" for="trial-prompt">Prompt</label>
 							<textarea
 								id="trial-prompt"
 								bind:value={prompt}
 								oninput={() => { hasEditedPrompt = true; error = null; }}
 								rows="5"
-								class="form-input mt-1.5 resize-y"
+								class="form-input mt-2 resize-y"
 								placeholder="Ask the models something representative of your scenario."
 							></textarea>
-							{#if usesPin}
-								<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-									From the project's default prompt, {templateName} v{templateVersion}. Editing the text here records this
-									comparison as edited.
+							{#if templateId && templateName}
+								<p class="mt-2 text-xs text-ink-subtle">
+									{promptEdited ? "Edited from" : "Using"}
+									{usesPin ? "the project's default prompt, " : ""}{templateName}{templateVersion ? ` v${templateVersion}` : ""}
+									<span aria-hidden="true">·</span>
+									<button
+										type="button"
+										class="link"
+										aria-label="Stop using the saved prompt {templateName}"
+										onclick={() => {
+											templateId = null;
+											templateName = null;
+											templateVersion = null;
+											baseline = null;
+											hasEditedPrompt = true;
+										}}
+									>Clear</button>
 								</p>
 							{:else if project && !pinned}
-								<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+								<p class="mt-2 text-xs text-ink-subtle">
 									This project has no default prompt, so this run won't be tied to a prompt version.
-									<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectPrompts(projectId)}>Set a default prompt</a>
+									<a class="link" href={FIND_ROUTES.projectPrompts(projectId)}>Set a default prompt</a>
 								</p>
+							{/if}
+							{#if slots.length > 0}
+								<section class="mt-4 space-y-3 rounded-card border border-line bg-surface-muted p-4" aria-labelledby="prompt-slots-title">
+									<div>
+										<h3 id="prompt-slots-title" class="text-sm font-semibold text-ink">Fill the prompt's slots</h3>
+										<p class="text-xs text-ink-subtle">
+											Benchmarks fill these from each dataset case. For this comparison, enter one example.
+										</p>
+									</div>
+									{#each slots as slot (slot)}
+										<div>
+											<label class="form-label" for="slot-{slot}">{`{{${slot}}}`}</label>
+											<textarea
+												id="slot-{slot}"
+												rows="2"
+												class="form-input mt-1 resize-y"
+												value={slotValues[slot] ?? ""}
+												oninput={(event) => (slotValues = { ...slotValues, [slot]: event.currentTarget.value })}
+											></textarea>
+										</div>
+									{/each}
+								</section>
 							{/if}
 							<div class="mt-4">
 								<AttachmentsInput
@@ -576,36 +635,12 @@
 									disabled={submitting}
 									hint="Images or PDF pages. Attaching files shows only models that read images."
 								/>
-								{#if attachmentNote}<p role="status" class="mt-2 text-xs text-slate-600 dark:text-slate-300">{attachmentNote}</p>{/if}
+								{#if attachmentNote}<p role="status" class="mt-2 text-xs text-ink-muted">{attachmentNote}</p>{/if}
 							</div>
 						</div>
 					</section>
-					{#if slots.length > 0}
-						<section class="card" aria-labelledby="prompt-slots-title">
-							<div class="card-body space-y-3">
-								<div>
-									<h3 id="prompt-slots-title" class="text-sm font-semibold text-slate-900 dark:text-white">Fill the prompt's slots</h3>
-									<p class="text-xs text-slate-500 dark:text-slate-400">
-										Benchmarks fill these from each dataset case. For this comparison, enter one example.
-									</p>
-								</div>
-								{#each slots as slot (slot)}
-									<div>
-										<label class="form-label" for="slot-{slot}">{`{{${slot}}}`}</label>
-										<textarea
-											id="slot-{slot}"
-											rows="2"
-											class="form-input mt-1 resize-y"
-											value={slotValues[slot] ?? ""}
-											oninput={(event) => (slotValues = { ...slotValues, [slot]: event.currentTarget.value })}
-										></textarea>
-									</div>
-								{/each}
-							</div>
-						</section>
-					{/if}
 					<details class="card p-4" open={Boolean(context || matchName)}>
-						<summary class="font-medium">Optional settings</summary>
+						<summary class="cursor-pointer text-sm font-medium text-ink-muted hover:text-ink">Optional settings</summary>
 						<div class="mt-3 space-y-4">
 							<div>
 								<label class="form-label" for="trial-context">Context (optional)</label>
@@ -619,40 +654,61 @@
 							</div>
 							<div>
 								<label class="form-label" for="match-name">Comparison name (optional)</label>
-								<input id="match-name" class="form-input mt-1 w-full" maxlength="100" bind:value={matchName} placeholder="e.g. Support ticket routing" />
+								<input id="match-name" class="form-input mt-1 w-full" maxlength="100" bind:value={matchName} placeholder="e.g. Support ticket routing"
+									onkeydown={(event) => {
+										// Enter in a one-line field would submit the form and start a paid run.
+										if (event.key === "Enter") event.preventDefault();
+									}} />
 							</div>
-							<p class="text-sm text-slate-600 dark:text-slate-400">
+							<p class="text-sm text-ink-muted">
 								Cost projections use the project’s base workload.
-								<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.projectSettings(projectId)}>Edit workload</a>
+								<a class="link" href={FIND_ROUTES.projectSettings(projectId)}>Edit workload</a>
 							</p>
 						</div>
 					</details>
 				</div>
 			{/snippet}
 
+			{#snippet modelsLeading()}
+				<QuickCompareScenarioChips
+					{scenarios}
+					recentIds={recentScenarioIds}
+					selectedId={scenarioId}
+					onselect={selectScenario}
+					disabled={submitting}
+				/>
+			{/snippet}
+
 			{#snippet asideFooter()}
-				<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-					<div class="min-w-0 space-y-1">
-						<p class="text-sm font-medium" role="status">
-							{selectedModelIds.size} {selectedModelIds.size === 1 ? "model" : "models"} selected
+				<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+					<div class="min-w-0">
+						<p class="text-sm font-medium text-ink" role="status">
+							{selectedModelIds.size} {selectedModelIds.size === 1 ? "model" : "models"} <span class="max-sm:sr-only">selected</span>
 							{#if selectedModelIds.size > 0 && estimate?.modelCount === selectedModelIds.size}
-								<span class="font-normal text-slate-600 dark:text-slate-400">
-									· {estimate.creditsEstimated} credits · balance {estimate.balance}
+								<span class="font-normal text-ink-muted">
+									· {estimate.creditsEstimated} {estimate.creditsEstimated === 1 ? "credit" : "credits"} · balance {estimate.balance}
 								</span>
-								{#if !estimate.sufficient}
-									<span class="text-danger"> · insufficient credits</span>
-								{/if}
 							{/if}
 						</p>
-						{#if draftSaved !== null}
-							<p class="text-xs text-slate-600 dark:text-slate-400" role="status">
+						{#if error}
+							<p class="text-sm text-danger" role="alert">{error}</p>
+						{:else if runBlocker && (matchDrafted || runTried || !canRunQuickCompare)}
+							<p class="text-sm text-ink-muted" role="status">{runBlocker}</p>
+						{:else if draftSaved !== null}
+							<p class="text-xs text-ink-subtle" role="status">
 								{draftSaved ? "Draft saved in this browser" : "Draft could not be saved in this browser"}
 							</p>
 						{/if}
 					</div>
-					<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+					<div class="ml-auto flex items-center justify-end gap-2">
 						{#if matchDrafted}
-							<button type="button" class="btn btn--ghost text-sm" disabled={submitting} onclick={discardMatchDraft}>
+							<button type="button" class="btn btn--ghost text-sm" disabled={submitting} onclick={() => askFirst({
+								title: "Discard this comparison?",
+								body: "The prompt and selected models will be removed.",
+								confirmLabel: "Discard draft",
+								tone: "danger",
+								run: discardMatchDraft,
+							})}>
 								Discard draft
 							</button>
 						{:else if !embedded}
@@ -664,11 +720,6 @@
 						</button>
 					</div>
 				</div>
-				{#if error}
-					<p class="mt-2 text-sm text-danger" role="alert">{error}</p>
-				{:else if runBlocker}
-					<p class="mt-2 text-sm text-slate-600 dark:text-slate-400" role="status">{runBlocker}</p>
-				{/if}
 			{/snippet}
 		</BenchmarkModelShortlistEditor>
 	</form>

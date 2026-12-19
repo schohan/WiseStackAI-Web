@@ -9,6 +9,11 @@ describe("deriveQuickCompareCategory", () => {
     });
   });
 
+  it("uses the scenario's category until a chip is selected", () => {
+    expect(deriveQuickCompareCategory([], "text-to-image")).toEqual({ categoryId: "text-to-image", liveAllowed: true });
+    expect(deriveQuickCompareCategory(["Code"], "text-to-image").categoryId).toBe("code");
+  });
+
   it("keeps text-to-text and chat on text generation", () => {
     expect(deriveQuickCompareCategory(["Chat"])).toEqual({
       categoryId: "text-generation",

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
+	import { canQuickCompareScenario, groupScenariosByCategory } from "../../lib/find/quick-compare-scenarios";
 
 	interface Props {
 		scenarios: BenchmarkScenarioSummary[];
@@ -16,35 +17,27 @@
 	const byId = $derived(new Map(scenarios.map((scenario) => [scenario.id, scenario])));
 	/** General, the recent scenarios, and the selected one when it came from the full list. */
 	const chips = $derived(
-		[...new Set([...recentIds.slice(0, 4), ...(selectedId ? [selectedId] : [])])].flatMap((id) => {
+		[...new Set([...recentIds.filter(canQuickCompareScenario).slice(0, 4), ...(selectedId ? [selectedId] : [])])].flatMap((id) => {
 			const scenario = byId.get(id);
 			return scenario ? [scenario] : [];
 		}),
 	);
-	const others = $derived(scenarios.filter((scenario) => !chips.some((chip) => chip.id === scenario.id)));
-
-	function chipClass(active: boolean): string {
-		return `rounded-full border px-3 py-1 text-sm transition-colors disabled:opacity-60 ${
-			active
-				? "border-primary bg-primary/10 text-primary font-medium"
-				: "border-slate-200 text-slate-700 hover:border-slate-300 dark:border-gray-700 dark:text-slate-300"
-		}`;
-	}
+	const others = $derived(
+		groupScenariosByCategory(scenarios.filter((scenario) => !chips.some((chip) => chip.id === scenario.id))),
+	);
 </script>
 
 <fieldset>
 	<legend class="form-label">Scenario</legend>
-	<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">
-		What this comparison tests. It narrows the model list. General shows every task.
-	</p>
+	<p class="mb-2 text-xs text-ink-subtle">What this comparison tests. It narrows the list below; General shows every task.</p>
 	<div class="flex flex-wrap items-center gap-2">
-		<button type="button" class={chipClass(selectedId === null)} aria-pressed={selectedId === null} {disabled} onclick={() => onselect(null)}>
+		<button type="button" class="chip" aria-pressed={selectedId === null} {disabled} onclick={() => onselect(null)}>
 			General
 		</button>
 		{#each chips as scenario (scenario.id)}
 			<button
 				type="button"
-				class={chipClass(selectedId === scenario.id)}
+				class="chip"
 				aria-pressed={selectedId === scenario.id}
 				{disabled}
 				onclick={() => onselect(scenario.id)}
@@ -53,22 +46,31 @@
 			</button>
 		{/each}
 		{#if others.length > 0}
-			<select
-				class="form-input w-auto py-1 text-sm"
-				aria-label="Other scenario"
-				{disabled}
-				value=""
-				onchange={(event) => {
-					const id = event.currentTarget.value;
-					event.currentTarget.value = "";
-					if (id) onselect(id);
-				}}
-			>
-				<option value="">Other scenario…</option>
-				{#each others as scenario (scenario.id)}
-					<option value={scenario.id}>{scenario.title} · {scenario.category}</option>
-				{/each}
-			</select>
+			<div class="w-full sm:w-64">
+				<select
+					class="form-select min-h-11"
+					aria-label="Other scenario"
+					{disabled}
+					value=""
+					onchange={(event) => {
+						const id = event.currentTarget.value;
+						event.currentTarget.value = "";
+						if (id) onselect(id);
+					}}
+				>
+					<option value="">Other scenario…</option>
+					{#each others as group (group.category)}
+						<optgroup label={group.category}>
+							{#each group.scenarios as scenario (scenario.id)}
+								{@const supported = canQuickCompareScenario(scenario.id)}
+								<option value={scenario.id} disabled={!supported}>
+									{scenario.title}{supported ? "" : " (can't be run yet)"}
+								</option>
+							{/each}
+						</optgroup>
+					{/each}
+				</select>
+			</div>
 		{/if}
 	</div>
 </fieldset>

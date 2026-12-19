@@ -61,31 +61,31 @@
 </script>
 
 <div class="space-y-2">
-	<p class="form-label" id="{inputId}-label">Attachments <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span></p>
-	<p class="text-xs text-slate-500 dark:text-slate-400" id="{inputId}-hint">
+	<p class="form-label" id="{inputId}-label">Attachments <span class="font-normal text-ink-subtle">(optional)</span></p>
+	<p class="text-xs text-ink-subtle" id="{inputId}-hint">
 		{hint ?? "Images or PDF pages. Every model gets the files themselves; there is no OCR step."}
 		Up to {limits.maxFiles} files, {formatMegabytes(limits.maxTotalBytes)} in all.
 	</p>
 	{#if value.length > 0}
 		<ul class="grid gap-2 sm:grid-cols-2" aria-label="Attached files">
 			{#each value as file (file.fileId)}
-				<li class="flex items-center gap-3 rounded-lg border border-slate-200 p-2 dark:border-gray-700">
+				<li class="flex items-center gap-3 rounded-lg border border-line p-2">
 					{#if file.mimeType.startsWith("image/")}
 						<img src={fileUrl(file)} alt="" class="h-12 w-12 shrink-0 rounded object-cover" />
 					{:else}
-						<a href={fileUrl(file)} target="_blank" rel="noopener" class="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-slate-100 text-xs font-medium text-slate-600 dark:bg-gray-800 dark:text-slate-300">PDF</a>
+						<a href={fileUrl(file)} target="_blank" rel="noopener" class="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-surface-muted text-xs font-medium text-ink-muted">PDF</a>
 					{/if}
 					<div class="min-w-0 flex-1">
-						<p class="truncate text-sm text-slate-900 dark:text-white">{file.name}</p>
-						{#if file.sizeBytes}<p class="text-xs text-slate-500 dark:text-slate-400">{formatMegabytes(file.sizeBytes)}</p>{/if}
+						<p class="truncate text-sm text-ink">{file.name}</p>
+						{#if file.sizeBytes}<p class="text-xs text-ink-subtle">{formatMegabytes(file.sizeBytes)}</p>{/if}
 					</div>
-					<button type="button" class="text-xs font-medium text-primary hover:underline" {disabled} onclick={() => remove(file.fileId)} aria-label="Remove {file.name}">
+					<button type="button" class="link text-xs" {disabled} onclick={() => remove(file.fileId)} aria-label="Remove {file.name}">
 						Remove
 					</button>
 				</li>
 			{/each}
 		</ul>
-		<p class="text-xs text-slate-500 dark:text-slate-400">{value.length} of {limits.maxFiles} files · {formatMegabytes(totalBytes)} of {formatMegabytes(limits.maxTotalBytes)}</p>
+		<p class="text-xs text-ink-subtle">{value.length} of {limits.maxFiles} files · {formatMegabytes(totalBytes)} of {formatMegabytes(limits.maxTotalBytes)}</p>
 	{/if}
 	{#if !full}
 		<label class="btn btn--secondary inline-flex cursor-pointer text-sm {disabled || uploading ? 'pointer-events-none opacity-60' : ''}">

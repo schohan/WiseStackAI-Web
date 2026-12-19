@@ -62,6 +62,8 @@
 		layout?: "split" | "workflow";
 		/** Prompt step, rendered when `layout` is `workflow`. */
 		leading?: Snippet;
+		/** Quick Compare: shown under "Choose models", above the list it narrows. */
+		modelsLeading?: Snippet;
 		/** Run actions, pinned under the selection list. */
 		asideFooter?: Snippet;
 		quickCompareCreation?: boolean;
@@ -94,6 +96,7 @@
 		selectionHint = "Click a model to add or remove it from your benchmark.",
 		layout = "split",
 		leading,
+		modelsLeading,
 		asideFooter,
 		quickCompareCreation = false,
 		step = "prompt",
@@ -830,11 +833,14 @@
 		{/if}
 		<div class="space-y-4">
 			<div class="min-w-0">
-				<h3 id="quick-compare-models-heading" tabindex="-1" class="text-lg font-semibold">Choose models</h3>
+				<h3 id="quick-compare-models-heading" tabindex="-1" class="section-title">Choose models</h3>
 				<p class="mt-1 text-sm text-ink-muted">
 					{requireImageInput ? "Showing models that read images, since files are attached." : "Pick two or more to compare. Filter by what the models can do."}
 				</p>
 			</div>
+			{#if modelsLeading}
+				{@render modelsLeading()}
+			{/if}
 			<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6">
 				<section aria-label="Find models" class="min-w-0 space-y-3">
 					<div class="segmented" role="group" aria-label="Model source">
