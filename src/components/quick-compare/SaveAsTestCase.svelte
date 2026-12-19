@@ -140,7 +140,7 @@
 {#if !open}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 		<button type="button" class="btn btn--secondary btn--sm" onclick={start}>Save as test case</button>
-		<p class="text-sm text-slate-600 dark:text-slate-400">
+		<p class="text-sm text-ink-muted">
 			{#if linkedDataset}
 				Already saved to <a class="link" href={FIND_ROUTES.projectDatasets(projectId, { dataset: linkedDataset._id })}>{linkedDataset.name}</a>.
 			{:else}
@@ -154,7 +154,7 @@
 	</p>
 {:else}
 	<section class="card space-y-4 p-4" aria-labelledby="save-case-title">
-		<h3 id="save-case-title" class="font-semibold text-slate-900 dark:text-white">Save as test case</h3>
+		<h3 id="save-case-title" class="font-semibold text-ink">Save as test case</h3>
 		<fieldset>
 			<legend class="form-label">What does this case test?</legend>
 			<div class="mt-1 flex flex-wrap gap-4 text-sm">
@@ -170,7 +170,7 @@
 		</fieldset>
 		<div>
 			<label class="form-label" for="save-case-answer">Expected answer</label>
-			<p class="text-xs text-slate-500 dark:text-slate-400">
+			<p class="text-xs text-ink-subtle">
 				{taskType === "field_extraction" ? "A JSON object of fields, e.g. {\"total\": \"$12.50\"}. Correct it before saving." : "Starts from the chosen model's output. Correct it before saving."}
 			</p>
 			<textarea id="save-case-answer" class="form-input mt-1 w-full font-mono text-sm" rows="4" bind:value={answer}></textarea>

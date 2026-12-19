@@ -1,4 +1,6 @@
+import { hasAnswer } from "./quick-compare-rules";
 import type {
+	QuickCompareJudgment,
 	QuickCompareOutput,
 	QuickCompareRecord,
 	QuickCompareRun,
@@ -12,6 +14,7 @@ export interface QuickCompareRunView {
 	prompt: string;
 	models: QuickCompareSnapshotModel[];
 	outputs: QuickCompareOutput[];
+	judgments: QuickCompareJudgment[];
 	status: string;
 	completedAt?: string;
 	createdAt?: string;
@@ -24,6 +27,7 @@ type RunSource = Pick<
 	| "runs"
 	| "models"
 	| "outputs"
+	| "judgments"
 	| "prompt"
 	| "status"
 	| "completedAt"
@@ -42,6 +46,7 @@ export function listQuickCompareRuns(trial: RunSource): QuickCompareRunView[] {
 		prompt: trial.prompt,
 		models: trial.models,
 		outputs: trial.outputs,
+		judgments: trial.judgments ?? [],
 		status: trial.status,
 		completedAt: trial.completedAt,
 		createdAt: trial.createdAt,
@@ -58,6 +63,7 @@ function viewFromRun(run: QuickCompareRun, number: number): QuickCompareRunView 
 		prompt: run.prompt,
 		models: run.models,
 		outputs: run.outputs,
+		judgments: run.judgments ?? [],
 		status: run.status,
 		completedAt: run.completedAt,
 		createdAt: run.createdAt,
@@ -65,10 +71,25 @@ function viewFromRun(run: QuickCompareRun, number: number): QuickCompareRunView 
 	};
 }
 
-export function successfulRunModels(run: QuickCompareRunView): QuickCompareSnapshotModel[] {
-	return run.models.filter((model) => {
+type ModelsAndOutputs = Pick<QuickCompareRunView, "models" | "outputs">;
+
+/** Models that answered, with text or generated files. */
+export function successfulRunModels(run: ModelsAndOutputs): QuickCompareSnapshotModel[] {
+	return run.models.filter((model) => hasAnswer(run.outputs.find((row) => row.inferenceId === model.inferenceId)));
+}
+
+export interface UnansweredModel {
+	inferenceId: string;
+	displayName: string;
+	reason: string;
+}
+
+/** Models that gave nothing to compare, with the reason to show. */
+export function unansweredRunModels(run: ModelsAndOutputs): UnansweredModel[] {
+	return run.models.flatMap((model) => {
 		const output = run.outputs.find((row) => row.inferenceId === model.inferenceId);
-		return Boolean(output?.text) && !output?.error;
+		if (hasAnswer(output)) return [];
+		return [{ inferenceId: model.inferenceId, displayName: model.displayName, reason: output?.error || "No answer was recorded." }];
 	});
 }
 

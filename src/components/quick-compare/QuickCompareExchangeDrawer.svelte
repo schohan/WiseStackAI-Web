@@ -1,4 +1,6 @@
 <script lang="ts">
+	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
+	import type { QuickCompareOutput } from "../../lib/quick-compare-api";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import type { ProviderUsage } from "../../lib/provider-usage";
 
@@ -9,6 +11,7 @@
 		prompt: string;
 		context?: string;
 		response: string;
+		assets?: QuickCompareOutput["assets"];
 		latencyMs?: number;
 		tokenCount?: number;
 		usage?: ProviderUsage;
@@ -23,6 +26,7 @@
 		prompt,
 		context = "",
 		response,
+		assets,
 		latencyMs,
 		tokenCount,
 		usage,
@@ -58,24 +62,24 @@
 		></div>
 
 		<aside
-			class="relative z-10 flex h-full w-full max-w-xl flex-col bg-white shadow-elevated dark:bg-gray-900 animate-matcher-slide-in"
+			class="relative z-10 flex h-full w-full max-w-xl flex-col bg-surface shadow-elevated animate-matcher-slide-in"
 		>
 			<div
-				class="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-gray-800"
+				class="flex items-start justify-between gap-3 border-b border-line px-5 py-4"
 			>
 				<div class="min-w-0">
-					<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Best Match</p>
-					<h2 id="matcher-exchange-title" class="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
+					<p class="text-xs font-medium text-ink-muted">Best Match</p>
+					<h2 id="matcher-exchange-title" class="mt-1 text-lg font-semibold text-ink">
 						{modelName}
 					</h2>
 					{#if provider}
-						<p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{provider}</p>
+						<p class="mt-0.5 text-sm text-ink-muted">{provider}</p>
 					{/if}
 				</div>
 				<button
 					type="button"
 					bind:this={closeButton}
-					class="shrink-0 rounded-md p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+					class="shrink-0 rounded-md p-2 text-ink-subtle hover:text-ink"
 					onclick={onclose}
 					aria-label="Close"
 				>
@@ -87,20 +91,21 @@
 
 			<div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
 				<section>
-					<h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">Prompt</h3>
-					<p class="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{prompt}</p>
+					<h3 class="text-xs font-medium text-ink-muted">Prompt</h3>
+					<p class="mt-2 whitespace-pre-wrap text-sm text-ink-muted">{prompt}</p>
 				</section>
 
 				{#if context.trim()}
 					<section>
-						<h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">Context</h3>
-						<p class="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{context}</p>
+						<h3 class="text-xs font-medium text-ink-muted">Context</h3>
+						<p class="mt-2 whitespace-pre-wrap text-sm text-ink-muted">{context}</p>
 					</section>
 				{/if}
 
 				<section>
-					<h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">Response</h3>
-					<p class="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{response}</p>
+					<h3 class="text-xs font-medium text-ink-muted">Response</h3>
+					{#if assets?.length}<div class="mt-2"><GeneratedOutput {assets} /></div>{/if}
+					{#if response}<p class="mt-2 whitespace-pre-wrap text-sm text-ink-muted">{response}</p>{/if}
 					<div class="mt-3">
 						<ResponseUsage
 							{latencyMs}
@@ -110,8 +115,8 @@
 				</section>
 			</div>
 
-			<div class="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 dark:border-gray-800">
-				<a href={matchHref} class="ml-auto text-sm font-medium text-primary hover:underline">View comparison</a>
+			<div class="flex items-center justify-between gap-3 border-t border-line px-5 py-4">
+				<a href={matchHref} class="ml-auto text-sm font-medium link">View comparison</a>
 			</div>
 		</aside>
 	</div>

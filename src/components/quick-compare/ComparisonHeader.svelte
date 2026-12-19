@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatProjectRelativeTime } from "../../lib/find/project-home";
+	import { dismissable } from "../../lib/dismissable";
 	import { scenarioLabel } from "../../lib/find/scenario-label";
 	import { runStatusBadge, type BadgeTone } from "../../lib/quick-compare-page";
 	import type { QuickCompareRecord } from "../../lib/quick-compare-api";
@@ -79,7 +80,7 @@
 					{status.label}
 				</span>
 				{#if trial.runner === "mock"}
-					<span class="badge border border-dashed border-slate-300 text-slate-600 dark:border-gray-600 dark:text-slate-300" title="Sample output: no provider was called, so no credits were used.">Mock run</span>
+					<span class="badge border border-dashed border-line text-ink-muted" title="Sample output: no provider was called, so no credits were used.">Mock run</span>
 				{/if}
 				{#if trial.archivedAt}
 					<span class="badge badge--neutral">Archived</span>
@@ -96,13 +97,13 @@
 				{#if canEdit}
 					<button type="button" class="btn btn--secondary btn--sm hidden sm:inline-flex" disabled={busy} onclick={onEdit}>Edit and rerun</button>
 				{/if}
-				<details class="relative">
+				<details class="relative" use:dismissable>
 					<summary class="btn btn--ghost btn--icon cursor-pointer list-none" aria-label="More actions">
 						<svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 							<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
 						</svg>
 					</summary>
-					<div class="absolute end-0 z-30 mt-1 grid w-44 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900">
+					<div class="absolute end-0 z-30 mt-1 grid w-44 gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg">
 						{#if canEdit}
 							<button type="button" class="btn btn--ghost btn--sm justify-start sm:hidden" disabled={busy} onclick={(event) => { closeMenu(event); onEdit(); }}>Edit and rerun</button>
 						{/if}
@@ -125,7 +126,7 @@
 				</button>
 			{/if}
 			{#if leaderName}
-				<button type="button" class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-200 dark:hover:bg-gray-800" onclick={onShowResults}>
+				<button type="button" class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-muted hover:bg-surface-muted" onclick={onShowResults}>
 					<svg class="size-3.5 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7.1L12 17.3 5.7 21l1.7-7.1L2 9.2l7.1-.6z" /></svg>
 					<span class="truncate">Leading: {leaderName}</span>
 				</button>

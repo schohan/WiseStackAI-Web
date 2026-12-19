@@ -112,6 +112,8 @@ export interface QuickCompareRun {
   attachments?: QuickCompareAttachment[];
   models: QuickCompareSnapshotModel[];
   outputs: QuickCompareOutput[];
+  /** Votes cast on this run. Absent on runs finished before votes were kept. */
+  judgments?: QuickCompareJudgment[];
   status: "completed" | "failed" | "cancelled";
   runner?: RunModelRunner;
   errorMessage?: string;

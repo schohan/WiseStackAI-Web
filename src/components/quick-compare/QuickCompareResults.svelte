@@ -5,6 +5,7 @@
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
 	import type { AttachedFile } from "../datasets/CaseFileInput.svelte";
 	import AttachmentsInput from "./AttachmentsInput.svelte";
+	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
 	import Tabs from "../ui/Tabs.svelte";
 	import ComparisonHeader from "./ComparisonHeader.svelte";
 	import ComparisonPromptPanel from "./ComparisonPromptPanel.svelte";
@@ -19,6 +20,7 @@
 		leaderboardRows,
 		parseTabHash,
 		type ComparisonTab,
+		type VotePreference,
 	} from "../../lib/quick-compare-page";
 	import { choiceNameProblem, choiceNoteProblem, CHOICE_NAME_MAX, CHOICE_NOTE_MAX, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from "../../lib/quick-compare-rules";
 	import { modelReadsImages } from "../../lib/model-image-input";
@@ -45,6 +47,7 @@
 		recordedWinner,
 		parseWinnerChoice,
 		successfulRunModels,
+		unansweredRunModels,
 		winnerChoiceKey,
 		winnerKeyFrom,
 	} from "../../lib/quick-compare-runs";
@@ -58,12 +61,16 @@
 	import type { Project } from "../../lib/find";
 	import {
 		countDecisiveVotes,
+		isSamePair,
+		latestVotes,
 		nextUnratedChallenger,
 		rankModelsFromJudgments,
 		type LeaderboardSource,
 	} from "../../lib/features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
 
 	interface Props {
+		/** The viewer, to tell their votes from their colleagues'. */
+		userId: string;
 		orgId: string;
 		projectId: string;
 		trialId: string;
@@ -76,6 +83,7 @@
 	}
 
 	let {
+		userId,
 		orgId,
 		projectId,
 		trialId,
@@ -100,7 +108,7 @@
 	let choiceTouched = $state(false);
 	let bestMatchDialog = $state<HTMLDialogElement | null>(null);
 	let collectionDialog = $state<HTMLDialogElement | null>(null);
-	let voteSaved = $state(false);
+	let deleteOpen = $state(false);
 	let mobilePane = $state<"left" | "right">("left");
 	let reviewRef = $state<ComparisonReview | null>(null);
 	let tablistEl = $state<HTMLElement | null>(null);
@@ -223,10 +231,7 @@
 	const judgments = $derived((trial?.judgments ?? []) as QuickCompareJudgment[]);
 
 	function successfulFrom(record: QuickCompareRecord) {
-		return record.models.filter((model) => {
-			const out = record.outputs.find((o) => o.inferenceId === model.inferenceId);
-			return Boolean(out?.text) && !out?.error;
-		});
+		return successfulRunModels(record);
 	}
 
 	function syncPanes(record: QuickCompareRecord) {
@@ -239,6 +244,8 @@
 	}
 
 	const successfulModels = $derived(trial ? successfulFrom(trial) : []);
+	/** Models with nothing to compare, once the run is over. */
+	const unansweredModels = $derived(trial?.status === "completed" ? unansweredRunModels(trial) : []);
 	/** The preferred output when one is recorded, else the first answer, to start a saved case from. */
 	const suggestedCaseAnswer = $derived.by(() => {
 		if (!trial) return "";
@@ -266,10 +273,15 @@
 
 	const rankedCandidates = $derived(rankRows.filter((row) => row.games > 0));
 	const topRanked = $derived(decisiveVotes > 0 ? rankedCandidates[0] : undefined);
-	const reviewerRows = $derived(
-		rankModelsFromJudgments(successfulModels, judgments, "human"),
+	/** The viewer's own votes steer what they review next; someone who can't vote follows everyone's. */
+	const reviewVotes = $derived(
+		latestVotes(judgments).filter((vote) => vote.rater === "user" && (!canRunQuickCompare || vote.createdBy === userId)),
 	);
-	const champId = $derived(reviewerRows[0]?.inferenceId ?? "");
+	const reviewerRows = $derived(
+		rankModelsFromJudgments(successfulModels, reviewVotes, "human"),
+	);
+	/** The model the others are paired with: the leader among those voted on, since ties can rank an unseen one first. */
+	const champId = $derived((reviewerRows.find((row) => row.games > 0) ?? reviewerRows[0])?.inferenceId ?? "");
 
 	const pairProgress = $derived.by(() => {
 		if (!champId || successfulModels.length < 2) {
@@ -279,15 +291,20 @@
 		let rated = 0;
 		for (const model of successfulModels) {
 			if (model.inferenceId === champId) continue;
-			const paired = judgments.some(
-				(j) =>
-					j.rater === "user" &&
-					((j.leftInferenceId === champId && j.rightInferenceId === model.inferenceId) ||
-						(j.rightInferenceId === champId && j.leftInferenceId === model.inferenceId)),
-			);
+			const paired = reviewVotes.some((vote) =>
+				isSamePair(vote, { leftInferenceId: champId, rightInferenceId: model.inferenceId }));
 			if (paired) rated += 1;
 		}
 		return { rated, total };
+	});
+
+	/** The viewer's vote on the pair on screen, as the sides are shown now. */
+	const myVote = $derived.by((): VotePreference | null => {
+		if (!canRunQuickCompare) return null;
+		const vote = reviewVotes.find((item) => isSamePair(item, { leftInferenceId: leftId, rightInferenceId: rightId }));
+		if (!vote) return null;
+		if (vote.leftInferenceId === leftId || vote.preference === "tie" || vote.preference === "both_poor") return vote.preference;
+		return vote.preference === "left" ? "right" : "left";
 	});
 
 	const showModelNames = $derived(!blindMode || namesRevealed);
@@ -326,24 +343,38 @@
 
 	function advanceToNextPair() {
 		if (!trial || successfulModels.length < 2) return;
-		const sourceJudgments = judgments.filter((j) => j.rater === "user");
 		const currentChamp = champId;
-		voteSaved = false;
 		const challenger = nextUnratedChallenger(
 			successfulModels.map((m) => ({
 				inferenceId: m.inferenceId,
 				displayName: m.displayName,
 			})),
 			currentChamp,
-			sourceJudgments,
+			reviewVotes,
 			"human",
 		);
-		leftId = currentChamp;
-		rightId = challenger ?? successfulModels.find((m) => m.inferenceId !== currentChamp)?.inferenceId ?? currentChamp;
+		showPair(currentChamp, challenger ?? successfulModels.find((m) => m.inferenceId !== currentChamp)?.inferenceId ?? currentChamp);
+	}
+
+	/** Puts two answers on screen. Blind review shuffles the sides, so A isn't always the leading model. */
+	function showPair(first: string, second: string) {
+		const swap = blindMode && Math.random() < 0.5;
+		leftId = swap ? second : first;
+		rightId = swap ? first : second;
 		if (blindMode) namesRevealed = false;
+		mobilePane = "left";
 		leftStars = 0;
 		rightStars = 0;
 		focusPane = "none";
+	}
+
+	function setBlindMode(on: boolean) {
+		blindMode = on;
+		namesRevealed = !on;
+		focusPane = "none";
+		if (!on) return;
+		if (pairProgress.rated < pairProgress.total) advanceToNextPair();
+		else showPair(leftId, rightId);
 	}
 
 	async function load() {
@@ -514,11 +545,6 @@
 
 	async function onDelete() {
 		if (!canRunQuickCompare || !trial || busy || winnerBusy) return;
-		const running = trial.status === "queued" || trial.status === "running";
-		const message = running
-			? "Delete this comparison? The run will be cancelled and the comparison will be permanently removed."
-			: "Delete this comparison? This permanently removes the prompt, outputs, and model choice.";
-		if (!confirm(message)) return;
 		busy = true;
 		error = null;
 		try {
@@ -527,6 +553,7 @@
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not delete this comparison";
 			busy = false;
+			deleteOpen = false;
 		}
 	}
 
@@ -548,7 +575,6 @@
 			attachmentNote = null;
 			panesInitialized = false;
 			selectedScoreSource = null;
-			voteSaved = false;
 			viewMode = "compare";
 			leftId = "";
 			rightId = "";
@@ -578,8 +604,9 @@
 		}
 	}
 
-	async function onVote(preference: "left" | "right" | "tie" | "both_poor") {
-		if (!canRunQuickCompare || !trial || !leftId || !rightId || leftId === rightId || busy || winnerBusy) return;
+	/** Saves a vote on the pair on screen, replacing the viewer's earlier one. True when it saved. */
+	async function onVote(preference: VotePreference): Promise<boolean> {
+		if (!canRunQuickCompare || !trial || !leftId || !rightId || leftId === rightId || busy || winnerBusy) return false;
 		busy = true;
 		error = null;
 		try {
@@ -598,9 +625,10 @@
 				rater: "user",
 			});
 			namesRevealed = true;
-			voteSaved = true;
+			return true;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not save your comparison vote";
+			return false;
 		} finally {
 			busy = false;
 		}
@@ -712,12 +740,6 @@
 		}
 	}
 
-	function resetPairReview() {
-		voteSaved = false;
-		leftStars = 0;
-		rightStars = 0;
-	}
-
 	async function copyText(text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
@@ -787,9 +809,9 @@
 >
 	<ProjectTabPanel>
 		{#if loading}
-			<p class="text-sm text-slate-500">Loading…</p>
+			<p class="text-sm text-ink-subtle">Loading…</p>
 		{:else if error && !trial}
-			<div class="card p-4 text-sm text-red-600">{error}</div>
+			<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
 		{:else if trial}
 			<div class="scroll-mt-20" bind:this={resultsHeader}>
 				<ComparisonHeader
@@ -804,14 +826,26 @@
 					{onCancel}
 					onEdit={() => goToStep("prompt")}
 					{onArchive}
-					{onDelete}
+					onDelete={() => (deleteOpen = true)}
 					onShowResults={() => selectTab("results", true)}
 					onShowDecision={showDecision}
 				/>
 			</div>
+			<ConfirmDialog
+				bind:open={deleteOpen}
+				title="Delete this comparison?"
+				confirmLabel="Delete"
+				tone="danger"
+				{busy}
+				onconfirm={() => void onDelete()}
+			>
+				{active
+					? "The run will be cancelled and the comparison permanently removed."
+					: "This permanently removes the prompt, answers, votes and model choice."}
+			</ConfirmDialog>
 
 			{#if trial.archivedAt}
-				<div class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-card dark:border-gray-700 dark:bg-gray-900 dark:text-slate-200">
+				<div class="notice notice--info mb-4 px-4 py-3 text-sm">
 					This comparison is archived and hidden from the active list.
 				</div>
 			{/if}
@@ -879,33 +913,36 @@
 											disabled={busy}
 											hint="Attaching files limits the catalog to models that read images."
 										/>
-										{#if attachmentNote}<p role="status" class="mt-2 text-xs text-slate-600 dark:text-slate-300">{attachmentNote}</p>{/if}
+										{#if attachmentNote}<p role="status" class="mt-2 text-xs text-ink-muted">{attachmentNote}</p>{/if}
 									</div>
 									{#if trial.context}
 										<p class="form-label mt-4">Context</p>
-										<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
+										<p class="mt-1.5 whitespace-pre-wrap text-sm text-ink-muted">
 											{trial.context}
 										</p>
 									{/if}
 									{#if trial.promptProvenance}
-										<p class="mt-2 text-xs text-slate-500">{trial.promptProvenance}</p>
+										<p class="mt-2 text-xs text-ink-subtle">{trial.promptProvenance}</p>
 									{/if}
 								</div>
 							</section>
 						{/snippet}
 						{#snippet asideFooter()}
 							{#if !promptDraft.trim()}
-								<p class="text-xs text-slate-500">Enter a prompt to run again.</p>
+								<p class="text-xs text-ink-subtle">Enter a prompt to run again.</p>
 							{:else if runModelIds.length === 0}
-								<p class="text-xs text-slate-500">Select at least one model.</p>
+								<p class="text-xs text-ink-subtle">Select at least one model.</p>
 							{:else if rerunEstimate}
-								<p class="text-xs text-slate-500">
+								<p class="text-xs text-ink-subtle">
 									{rerunEstimate.creditsEstimated}
 									{rerunEstimate.creditsEstimated === 1 ? "credit" : "credits"} · balance {rerunEstimate.balance}
 									{#if !rerunEstimate.sufficient}
-										<span class="text-red-600"> · not enough credits</span>
+										<span class="text-red-600 dark:text-red-400"> · not enough credits</span>
 									{/if}
 								</p>
+							{/if}
+							{#if judgments.length > 0}
+								<p class="text-xs text-ink-subtle">Voting starts fresh on the new run. This run's votes stay in History.</p>
 							{/if}
 							<button aria-busy={busy}
 								type="button"
@@ -921,19 +958,19 @@
 			{/if}
 
 			{#if error}
-				<p class="mb-3 text-sm text-red-600" role="alert">
+				<p class="mb-3 text-sm text-red-600 dark:text-red-400" role="alert">
 					{error}
 					{#if error.includes("Insufficient credits")}
-						<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
+						<a href="/app/settings/billing" class="ml-1 font-medium link">
 							Add credits
 						</a>
 					{/if}
 				</p>
-			{:else if trial.errorMessage}
+			{:else if trial.errorMessage && !(hasResponses && unansweredModels.length > 0)}
 				<p class="mb-3 text-sm text-amber-700 dark:text-amber-300">
 					{trial.errorMessage}
 					{#if trial.errorMessage.includes("Insufficient credits")}
-						<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
+						<a href="/app/settings/billing" class="ml-1 font-medium link">
 							Add credits
 						</a>
 					{/if}
@@ -942,9 +979,9 @@
 
 			<div class={flowStep === "results" ? "" : "hidden"}>
 			{#if canRunQuickCompare}
-				<dialog bind:this={bestMatchDialog} aria-labelledby="choose-best-match-title" class="m-auto w-[min(28rem,calc(100%_-_2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/50 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-					<h3 id="choose-best-match-title" class="font-semibold">{savedWinner ? "Change model choice" : "Choose a model"}</h3>
-					<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Name the choice after what you will use the model for. Drift checks and watches show this name.</p>
+				<dialog bind:this={bestMatchDialog} aria-labelledby="choose-best-match-title" class="dialog">
+					<h2 id="choose-best-match-title" class="section-title">{savedWinner ? "Change model choice" : "Choose a model"}</h2>
+					<p class="mt-1 text-sm text-ink-muted">Name the choice after what you will use the model for. Drift checks and watches show this name.</p>
 					<form class="mt-3 grid gap-3" novalidate onsubmit={(event) => { event.preventDefault(); void saveBestMatchChoice(); }}>
 						<div>
 							<label class="form-label" for="choice-name">Name <span aria-hidden="true" class="text-danger">*</span></label>
@@ -970,19 +1007,19 @@
 							{/each}
 						</select>
 						<div>
-							<label class="form-label" for="choice-note">Note <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span></label>
+							<label class="form-label" for="choice-note">Note <span class="font-normal text-ink-subtle">(optional)</span></label>
 							<textarea id="choice-note" class="form-input mt-1.5 resize-y" rows="2" maxlength={CHOICE_NOTE_MAX} bind:value={choiceNote} placeholder="Why this model, e.g. warmest tone at the lowest cost"></textarea>
 						</div>
-						{#if error}<p role="alert" class="text-sm text-red-600">{error}</p>{/if}
-						{#if choiceBlocker && (choiceTouched || bestMatchChoice)}<p class="text-sm text-slate-600 dark:text-slate-400" role="status">{choiceBlocker}</p>{/if}
+						{#if error}<p role="alert" class="text-sm text-red-600 dark:text-red-400">{error}</p>{/if}
+						{#if choiceBlocker && (choiceTouched || bestMatchChoice)}<p class="text-sm text-ink-muted" role="status">{choiceBlocker}</p>{/if}
 						<div class="flex justify-end gap-2">
 							<button type="button" class="btn" onclick={() => bestMatchDialog?.close()}>Cancel</button>
 							<button aria-busy={winnerBusy} type="submit" class="btn btn--primary" disabled={winnerBusy}>{winnerBusy ? "Saving…" : "Save model choice"}</button>
 						</div>
 					</form>
 				</dialog>
-				<dialog bind:this={collectionDialog} aria-labelledby="add-best-match-title" class="m-auto w-[min(28rem,calc(100%_-_2rem))] rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/50 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
-					<h3 id="add-best-match-title" class="font-semibold">Add {savedWinner?.model.displayName} to a collection</h3>
+				<dialog bind:this={collectionDialog} aria-labelledby="add-best-match-title" class="dialog">
+					<h2 id="add-best-match-title" class="section-title">Add {savedWinner?.model.displayName} to a collection</h2>
 					<form class="mt-3 grid gap-3" onsubmit={(event) => { event.preventDefault(); void addWinnerToCollection(); }}>
 						<label class="form-label" for="best-match-collection">Existing collection</label>
 						<select id="best-match-collection" class="form-input" bind:value={collectionId}>
@@ -993,8 +1030,8 @@
 						</select>
 						<label class="form-label" for="new-collection-name">Or create a collection</label>
 						<input id="new-collection-name" class="form-input" bind:value={newCollectionName} placeholder="Collection name" />
-						{#if collectionNote}<p role="status" class="text-sm text-slate-600 dark:text-slate-300">{collectionNote}</p>{/if}
-						{#if error}<p role="alert" class="text-sm text-red-600">{error}</p>{/if}
+						{#if collectionNote}<p role="status" class="text-sm text-ink-muted">{collectionNote}</p>{/if}
+						{#if error}<p role="alert" class="text-sm text-red-600 dark:text-red-400">{error}</p>{/if}
 						<div class="flex justify-end gap-2">
 							<button type="button" class="btn" onclick={() => collectionDialog?.close()}>Close</button>
 							<button aria-busy={collectionBusy} type="submit" class="btn btn--primary" disabled={collectionBusy || (!collectionId && !newCollectionName.trim())}>
@@ -1004,7 +1041,7 @@
 					</form>
 				</dialog>
 			{/if}
-				<ComparisonPromptPanel {orgId} {trial} onCopy={copyText} />
+				<ComparisonPromptPanel {orgId} {trial} title={matchTitle} onCopy={copyText} />
 
 				<div class="grid gap-6 {showDecisionPanel ? 'xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start' : ''}">
 					<div class="min-w-0">
@@ -1013,20 +1050,17 @@
 								{#each trial.models as model}
 									{@const out = outputFor(model.inferenceId)}
 									<article
-										class="rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900"
+										class="panel"
 									>
-										<header class="flex items-baseline justify-between gap-2 mb-2">
-											<h3 class="font-medium text-sm">{model.rank}. {model.displayName}</h3>
-											<span class="text-xs text-slate-600 dark:text-slate-300">{model.finalScore.toFixed(1)}</span>
-										</header>
+										<h3 class="mb-2 text-sm font-medium">{model.displayName}</h3>
 										{#if out?.error}
-											<p class="text-sm text-red-600">{out.error}</p>
+											<p class="text-sm text-red-600 dark:text-red-400">{out.error}</p>
 										{:else if trial.status === "failed" || trial.status === "cancelled"}
-											<p class="text-sm text-slate-600 dark:text-slate-300">Did not run</p>
+											<p class="text-sm text-ink-muted">Did not run</p>
 										{:else if trial.status === "completed"}
-											<p class="text-sm text-slate-600 dark:text-slate-300">No response recorded.</p>
+											<p class="text-sm text-ink-muted">No response recorded.</p>
 										{:else}
-											<p class="text-sm text-slate-600 dark:text-slate-300">Waiting for output…</p>
+											<p class="text-sm text-ink-muted">Waiting for output…</p>
 										{/if}
 									</article>
 								{/each}
@@ -1057,6 +1091,8 @@
 									models={successfulModels}
 									outputs={trial.outputs}
 									{rankRows}
+									unanswered={unansweredModels}
+									{myVote}
 									{pairProgress}
 									canVote={canRunQuickCompare && trial.status === "completed"}
 									busy={busy || winnerBusy}
@@ -1066,11 +1102,11 @@
 									bind:viewMode
 									bind:focusPane
 									bind:syncScroll
-									bind:blindMode
+									{blindMode}
+									onBlindChange={setBlindMode}
 									bind:namesRevealed
-									bind:voteSaved
 									bind:mobilePane
-									onVote={(preference) => void onVote(preference)}
+									{onVote}
 									onNextPair={advanceToNextPair}
 									onShowResults={() => selectTab("results", true)}
 								/>
@@ -1080,6 +1116,7 @@
 								<div id="comparison-panel-results" role="tabpanel" aria-labelledby="comparison-tab-results">
 									<ComparisonLeaderboard
 										rows={leaderboard}
+										unanswered={unansweredModels}
 										source={leaderboardSource}
 										{hasJudgeVotes}
 										{hasHumanVotes}

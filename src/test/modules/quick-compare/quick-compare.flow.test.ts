@@ -815,6 +815,20 @@ describe("model trial async flow", () => {
     expect(withHuman.judgments?.[0]?.preference).toBe("left");
     expect(withHuman.judgments?.[0]?.stars?.left).toBe(5);
 
+    const changed = await svc.addJudgment(
+      created._id,
+      { leftInferenceId: "acme/beta", rightInferenceId: "acme/alpha", preference: "left" },
+      ctx,
+    );
+    expect(changed.judgments).toHaveLength(1);
+    expect(changed.judgments?.[0]).toMatchObject({ leftInferenceId: "acme/beta", preference: "left" });
+    const colleague = await svc.addJudgment(
+      created._id,
+      { leftInferenceId: "acme/alpha", rightInferenceId: "acme/beta", preference: "left" },
+      { ...ctx, actorId: new ObjectId() },
+    );
+    expect(colleague.judgments).toHaveLength(2);
+
     const withJudge = await svc.addJudgment(
       created._id,
       {
@@ -825,8 +839,8 @@ describe("model trial async flow", () => {
       },
       ctx,
     );
-    expect(withJudge.judgments).toHaveLength(2);
-    expect(withJudge.judgments?.[1]?.rater).toBe("llm_judge");
+    expect(withJudge.judgments).toHaveLength(3);
+    expect(withJudge.judgments?.[2]?.rater).toBe("llm_judge");
 
     await expect(
       svc.addJudgment(
@@ -839,6 +853,32 @@ describe("model trial async flow", () => {
         ctx,
       ),
     ).rejects.toBeInstanceOf(QuickCompareInvalidStateError);
+  });
+
+  it("lets an answer with only images be voted on and chosen", async () => {
+    await seedOrgAndBilling(80);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      { projectId: projectId.toString(), categoryId: "text-generation", prompt: "a fox", inferenceIds: ["acme/alpha", "acme/beta"] },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+    await db.collection<QuickCompareDocument>(QUICK_COMPARES_COLLECTION).updateOne({ _id: created._id }, {
+      $set: {
+        outputs: [
+          { inferenceId: "acme/alpha", text: "", assets: [{ kind: "image", url: "/fox.png" }] },
+          { inferenceId: "acme/beta", text: "" },
+        ],
+      },
+    });
+
+    const chosen = await svc.setWinner(created._id, { name: "Fox pictures", inferenceId: "acme/alpha" }, ctx);
+    expect(chosen.trial.winnerInferenceId).toBe("acme/alpha");
+    await expect(svc.setWinner(created._id, { name: "Nothing", inferenceId: "acme/beta" }, ctx))
+      .rejects.toBeInstanceOf(QuickCompareInvalidStateError);
+    await expect(svc.addJudgment(created._id, { leftInferenceId: "acme/alpha", rightInferenceId: "acme/beta", preference: "left" }, ctx))
+      .rejects.toThrow(/acme\/beta/);
   });
 
   it("refunds when every model fails", async () => {
@@ -975,6 +1015,7 @@ describe("model trial async flow", () => {
     const completed = await waitForStatus(svc, created._id, "completed");
     expect(completed?.outputs).toHaveLength(2);
     await svc.setWinner(created._id, { name: "Support email", inferenceId: "acme/alpha" }, ctx);
+    await svc.addJudgment(created._id, { leftInferenceId: "acme/alpha", rightInferenceId: "acme/beta", preference: "left" }, ctx);
 
     const refreshed = await svc.rerun(
       created._id,
@@ -985,6 +1026,7 @@ describe("model trial async flow", () => {
     expect(refreshed.prompt).toBe("Explain gravity in one sentence.");
     expect(refreshed.outputs).toEqual([]);
     expect(refreshed.judgments ?? []).toEqual([]);
+    expect(refreshed.runs?.[0]?.judgments).toHaveLength(1);
     expect(refreshed.runs).toHaveLength(1);
     expect(refreshed.runs?.[0]?.models.map((model) => model.displayName)).toEqual([
       "Alpha",

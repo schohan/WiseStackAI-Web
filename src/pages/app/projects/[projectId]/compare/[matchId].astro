@@ -44,6 +44,7 @@ const attachmentLimits = await resolveAttachmentLimits(db, ctx.membership.organi
 		<QuickCompareResults
 			{attachmentLimits}
 			client:load
+			userId={session.user.id}
 			orgId={ctx.orgId}
 			{projectId}
 			{trialId}

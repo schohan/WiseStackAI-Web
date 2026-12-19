@@ -78,6 +78,8 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | "On this page" links to a long page's sections | `components/ui/SectionNav.svelte` (`.section-nav`, `.section-nav-link`) |
 | A dropdown menu (⋯ actions, the project switcher) | `.menu-panel` (place it with `absolute right-0 mt-1 w-48`), `.menu-item` (`aria-current` marks the current one), `.menu-item--danger`, `.menu-divider` |
 | What waits on the reader across projects (dashboard, Projects page) | `components/find/NeedsYouPanel.svelte` |
+| A short form in a native `<dialog>` | `.dialog` |
+| A `<details>` menu that closes on an outside click or Escape | `use:dismissable` (`lib/dismissable.ts`) |
 | Asking before a delete or discard (never the browser's `confirm()`) | `components/ui/ConfirmDialog.svelte` |
 | Inline message | `.notice` + `.notice--danger`, `--warning`, `--success`, `--info`; `.text-error` for a line under a field |
 | Words picked out in a passage (e.g. expected words an answer missed) | `<mark class="text-mark">` |

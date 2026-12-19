@@ -1,5 +1,7 @@
 <script lang="ts">
-	import type { QuickCompareRunView } from "../../lib/quick-compare-runs";
+	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
+	import { rankModelsFromJudgments } from "../../lib/features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
+	import { successfulRunModels, type QuickCompareRunView } from "../../lib/quick-compare-runs";
 
 	/** Earlier runs of this comparison, newest first, each answer opening on demand. */
 	interface Props {
@@ -9,6 +11,11 @@
 	}
 
 	let { runs, currentPrompt }: Props = $props();
+
+	/** The run's ranking from reviewer votes; empty when it had none. */
+	function ranking(run: QuickCompareRunView) {
+		return rankModelsFromJudgments(successfulRunModels(run), run.judgments, "human").filter((row) => row.games > 0);
+	}
 
 	function formatRunWhen(iso?: string): string {
 		if (!iso) return "";
@@ -20,21 +27,27 @@
 	<h2 id="comparison-history-title" class="mb-3 text-base font-semibold">Earlier runs</h2>
 	<ol class="space-y-3">
 		{#each runs as run (run.id)}
-			<li class="rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900">
+			{@const ranked = ranking(run)}
+			<li class="rounded-card border border-line bg-surface p-4 shadow-card">
 				<header class="flex flex-wrap items-baseline justify-between gap-2">
-					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">
+					<h3 class="text-sm font-semibold text-ink">
 						Run {run.number}
-						<span class="font-normal text-slate-600 dark:text-slate-300">· {run.status}</span>
+						<span class="font-normal text-ink-muted">· {run.status}</span>
 					</h3>
 					{#if formatRunWhen(run.completedAt ?? run.createdAt)}
-						<p class="text-xs text-slate-600 dark:text-slate-300">{formatRunWhen(run.completedAt ?? run.createdAt)}</p>
+						<p class="text-xs text-ink-muted">{formatRunWhen(run.completedAt ?? run.createdAt)}</p>
 					{/if}
 				</header>
-				<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
+				<p class="mt-1 text-xs text-ink-muted">
 					Models: {run.models.map((model) => model.displayName).join(", ") || "None recorded"}
 				</p>
 				{#if run.prompt.trim() !== currentPrompt.trim()}
-					<p class="mt-2 line-clamp-3 whitespace-pre-wrap rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:bg-gray-800/60 dark:text-slate-200">{run.prompt}</p>
+					<p class="mt-2 line-clamp-3 whitespace-pre-wrap rounded-lg bg-surface-muted px-3 py-2 text-sm text-ink-muted">{run.prompt}</p>
+				{/if}
+				{#if ranked.length > 0}
+					<p class="mt-1 text-xs text-ink-muted">
+						Ranking from votes: {ranked.map((row, index) => `${index + 1}. ${row.displayName} (${row.wins} of ${row.wins + row.losses + row.ties})`).join(" · ")}
+					</p>
 				{/if}
 				{#if run.errorMessage}
 					<p class="mt-2 text-sm text-amber-700 dark:text-amber-300">{run.errorMessage}</p>
@@ -42,18 +55,19 @@
 				<div class="mt-3 space-y-2">
 					{#each run.models as model (model.inferenceId)}
 						{@const out = run.outputs.find((row) => row.inferenceId === model.inferenceId)}
-						<details class="rounded-lg border border-slate-200 dark:border-gray-700">
-							<summary class="cursor-pointer px-3 py-2 text-sm font-medium text-slate-900 dark:text-white">
+						<details class="rounded-lg border border-line">
+							<summary class="cursor-pointer px-3 py-2 text-sm font-medium text-ink">
 								{model.displayName}
-								<span class="font-normal text-slate-500 dark:text-slate-400">{model.inferenceId}</span>
+								<span class="font-normal text-ink-subtle">{model.inferenceId}</span>
 							</summary>
 							<div class="space-y-2 px-3 pb-3">
 								{#if out?.error}
-									<p class="text-sm text-red-600">{out.error}</p>
-								{:else if out?.text}
-									<p class="whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{out.text}</p>
+									<p class="text-sm text-red-600 dark:text-red-400">{out.error}</p>
+								{:else if out?.text?.trim() || out?.assets?.length}
+									{#if out.assets?.length}<GeneratedOutput assets={out.assets} />{/if}
+									{#if out.text?.trim()}<p class="whitespace-pre-wrap text-sm text-ink">{out.text.trim()}</p>{/if}
 								{:else}
-									<p class="text-sm text-slate-600 dark:text-slate-300">No response recorded.</p>
+									<p class="text-sm text-ink-muted">No response recorded.</p>
 								{/if}
 							</div>
 						</details>

@@ -1,6 +1,6 @@
 /**
- * Rules shared by the Compare models screens and the Quick Compare service: attachment limits and
- * model choice names. Each check returns the message to show, or null when the input is fine.
+ * Rules shared by the Compare models screens and the Quick Compare service: attachment limits,
+ * what counts as an answer, and model choice names. Each check returns the message to show, or null when the input is fine.
  */
 
 export interface AttachmentLimits {
@@ -34,6 +34,13 @@ export function attachmentLimitProblem(
 		return `Attachments can add up to ${formatMegabytes(limits.maxTotalBytes)}; these come to ${formatMegabytes(total)}.`;
 	}
 	return null;
+}
+
+/** Whether a model answered: text or generated files, and no error. Voting and choosing need this. */
+export function hasAnswer(
+	output: { text?: string; assets?: readonly unknown[]; error?: string } | null | undefined,
+): boolean {
+	return Boolean(output && !output.error && (output.text?.trim() || output.assets?.length));
 }
 
 export const CHOICE_NAME_MAX = 80;

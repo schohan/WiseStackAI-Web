@@ -4,6 +4,9 @@ import type {
   QuickCompareJudgmentRater,
 } from "./quick-compare.schema";
 
+/** A vote as stored, or as the browser gets it (ids and dates as strings). */
+export type Vote = Omit<QuickCompareJudgment, "createdAt" | "createdBy"> & { createdBy?: { toString(): string } };
+
 export const QUICK_COMPARE_ELO_INITIAL = 1500;
 export const QUICK_COMPARE_ELO_K = 32;
 /** Prefer win-rate display emphasis when fewer than this many decisive votes. */
@@ -29,6 +32,28 @@ export interface ModelRankRow {
 }
 
 export type LeaderboardSource = "human" | "llm_judge" | "both";
+
+/** The same two models, whichever side each was on. */
+export function isSamePair(
+  a: Pick<QuickCompareJudgment, "leftInferenceId" | "rightInferenceId">,
+  b: Pick<QuickCompareJudgment, "leftInferenceId" | "rightInferenceId">,
+): boolean {
+  return (a.leftInferenceId === b.leftInferenceId && a.rightInferenceId === b.rightInferenceId)
+    || (a.leftInferenceId === b.rightInferenceId && a.rightInferenceId === b.leftInferenceId);
+}
+
+/**
+ * One vote per person per pair: a later vote replaces the same person's earlier one. Judge votes,
+ * and old votes with no recorded person, are all kept.
+ */
+export function latestVotes<T extends Vote>(judgments: readonly T[]): T[] {
+  return judgments.filter((vote, index) => {
+    if (vote.rater !== "user" || !vote.createdBy) return true;
+    const voter = String(vote.createdBy);
+    return !judgments.slice(index + 1).some((later) =>
+      later.rater === "user" && later.createdBy && String(later.createdBy) === voter && isSamePair(later, vote));
+  });
+}
 
 function expectedScore(ratingA: number, ratingB: number): number {
   return 1 / (1 + 10 ** ((ratingB - ratingA) / 400));
@@ -75,7 +100,7 @@ function raterMatches(
 }
 
 function starForSide(
-  judgment: QuickCompareJudgment,
+  judgment: Vote,
   side: "left" | "right",
 ): number | undefined {
   const value = judgment.stars?.[side];
@@ -86,11 +111,11 @@ function starForSide(
 
 /**
  * Aggregate pairwise judgments into Elo + W–L + optional mean stars.
- * Judgment order is preserved (online Elo). Models with no games stay at initial Elo.
+ * Repeat votes count once (see latestVotes). Judgment order is preserved (online Elo). Models with no games stay at initial Elo.
  */
 export function rankModelsFromJudgments(
   models: ModelRankInput[],
-  judgments: QuickCompareJudgment[],
+  judgments: readonly Vote[],
   source: LeaderboardSource = "human",
 ): ModelRankRow[] {
   const byId = new Map<string, ModelRankRow>();
@@ -110,7 +135,7 @@ export function rankModelsFromJudgments(
     });
   }
 
-  const filtered = judgments.filter((j) => raterMatches(j.rater, source));
+  const filtered = latestVotes(judgments).filter((j) => raterMatches(j.rater, source));
 
   for (const judgment of filtered) {
     const left = byId.get(judgment.leftInferenceId);
@@ -173,10 +198,10 @@ export function rankModelsFromJudgments(
 }
 
 export function countDecisiveVotes(
-  judgments: QuickCompareJudgment[],
+  judgments: readonly Vote[],
   source: LeaderboardSource = "human",
 ): number {
-  return judgments.filter(
+  return latestVotes(judgments).filter(
     (j) =>
       raterMatches(j.rater, source) &&
       (j.preference === "left" ||
@@ -189,7 +214,7 @@ export function countDecisiveVotes(
 export function nextUnratedChallenger(
   models: ModelRankInput[],
   champId: string,
-  judgments: QuickCompareJudgment[],
+  judgments: readonly Vote[],
   source: LeaderboardSource = "human",
 ): string | null {
   const ratedAgainstChamp = new Set<string>();

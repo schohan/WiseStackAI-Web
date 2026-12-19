@@ -1,3 +1,49 @@
+# Comparison results page: votes that count once, answers that all show (2026-12-18, built)
+
+Reviewed `src/components/quick-compare/QuickCompareResults.svelte` and the `Comparison*` parts at `/compare/6b246e869ecfedd083e097b0` (two models, one vote, a saved choice), at 1440px and 375px: Review, Results, All responses, blind review and Edit and rerun. The layout (header, prompt, tabs, decision panel) is the reference for other pages and stays. Not seen on screen: a run with failures, image answers, earlier runs, or more than two models; findings on those are from the code.
+
+**Findings**
+1. Image answers without text don't count. The runner treats an answer with only images as a success (`model-run.ts:110`), but the page (`successfulFrom`), the choice list (`successfulRunModels`) and the server's vote and choice checks (`quick-compare.service.ts:1256`, `:1274`) require text. An image comparison can finish as "Completed" and show "No response recorded", with no voting and no choice.
+2. A pair can be voted on again and again, and each vote counts (`addJudgment` always appends). Reopening a reviewed pair asks "Which response fits better?" as if it were new and doesn't show the earlier vote.
+3. Run again clears every vote (`judgments: []`) without saying so. Earlier runs in History don't show the votes they had.
+4. Models that failed disappear. With some answers in, Review, Results and All responses list only the models that answered; a line says "1 of 2 models failed" but not which or why.
+5. Blind review isn't blind to position: answer A is always the current leader. Switching it on also keeps the pair whose names you just saw.
+6. Phone: the ranking is 702px wide in a 341px box, so Latency, Cost, Compare and Choose are off screen with nothing to show they exist.
+7. "No votes from your votes yet." is the text before any vote. "Your votes" also covers votes by other people in the team.
+8. All responses shows a bare "79.8" beside each model: the catalog score, not a score for this answer.
+9. Answers start with a stray space (template whitespace inside `whitespace-pre-wrap`).
+10. Latency is always in ms and cost always has six decimals, with several local formatters for the same values.
+11. The ⋯ menu stays open on an outside click. Delete uses the browser's `confirm()`.
+12. With no name, the title and the prompt line show the same words.
+13. Hand-written colours and card styles in the results page and its `Comparison*` parts.
+
+**Plan**
+- [x] One rule for "this model answered" (text or files, no error), used by the page, the choice list, the server's vote and choice checks, and the comparisons list, with tests. Saving as a test case still needs text.
+- [x] One vote per person per pair: voting again replaces your earlier vote, whichever side each answer is on. The server enforces it, with tests. Existing repeat votes stay as stored, and the newest counts.
+- [x] A reviewed pair shows "You preferred A" with "Change vote" and, when there is one, "Next pair".
+- [x] Votes are kept with their run and History shows each run's ranking. "Run again" says that voting starts fresh. Runs archived before this have no votes to show.
+- [x] Failed models are listed under the answers in Review and at the end of the ranking, each with its reason.
+- [x] Blind review: sides are shuffled for each pair, and turning it on moves to an unreviewed pair when there is one.
+- [x] Phone ranking: one block per model with rank, preferred, latency, cost, Compare and Choose, all visible. The table stays from `sm` up.
+- [x] Text: "No votes yet."; "Reviewer votes" in place of "Your votes". The catalog score goes from All responses; star ratings stay.
+- [x] Shared formatters for latency ("45 ms", "12.3 s") and small costs, used here and in `ResponseUsage`; the stray space goes.
+- [x] Menu closes on outside click and Escape; `ConfirmDialog` for Delete. The choice and collection dialogs keep their forms and take the shared dialog look.
+- [x] The prompt line is hidden when it only repeats the title; "Show full prompt" stays when there are files, context or more text.
+- [x] Role colours and shared classes (`.panel`, `.notice`, `.chip`) in the page and its parts.
+- [x] Runbook 06, todo review and checks: vitest, svelte-check, astro check; browser at 1440px and 375px, light and dark. Failures, images and several runs are checked with mock data in tests or in the page, not with a paid run.
+
+Not planned: changing the tabs or the decision panel, or how the ranking is calculated beyond counting one vote per person per pair.
+
+**Review (built):**
+- Answers: `hasAnswer` in `src/lib/quick-compare-rules.ts` is the one rule, used by the page, choice list, comparisons list (an image answer now opens from **View chosen answer**) and the server's vote and choice checks.
+- Votes: `addJudgment` replaces the same person's earlier vote on a pair; `latestVotes` does the same when reading older comparisons, so their rankings can shift. Judge votes and old votes with no recorded person are all kept. Which pair comes next follows the viewer's own votes; the ranking uses everyone's.
+- Found while checking: changing a vote to a tie could make a model nobody had voted on the "leader" (alphabetical), which dropped progress to 0. The leader now comes from models with votes.
+- The ranking switches from blocks to a table at `lg`, not `sm` as planned: the table needs about 700px and would still be cut off on tablets.
+- New shared pieces, listed in the coding standards: `.dialog` (also used by `ConfirmDialog`) and `use:dismissable`.
+- Checks: 1,766 tests pass, astro check 0 errors, svelte-check better than before (`QuickCompareResults.svelte` from 9 errors to 5, all older). Browser at 1440px light and 375px dark: the real comparison, plus the page with stand-in data in a frame (a failed model, a silent one, an image answer, an earlier run).
+- Not done: no vote was saved to the real comparison and no run was made; saving and replacing votes is covered by the database tests. No real image comparison has been run.
+
+
 # New Quick Compare page: prompt first, then models (2026-12-18, built)
 
 Reviewed `src/components/quick-compare/QuickCompareWizard.svelte` and its parts (`QuickCompareScenarioChips`, `QuickComparePromptSelect`, `AttachmentsInput`) at `/compare/new`, at 1440px and 375px. The same form shows on the project home while a project has no comparisons. The model list was redone earlier today and stays as it is.

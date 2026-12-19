@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasAnswer } from "../../lib/quick-compare-rules";
 	import ProjectWorkList from "./ProjectWorkList.svelte";
 	import ProjectWorkRow from "./ProjectWorkRow.svelte";
 	import ProjectWorkRows from "./ProjectWorkRows.svelte";
@@ -56,6 +57,9 @@
 		provider: string;
 		prompt: string;
 		text?: string;
+		assets?: QuickCompareRecord["outputs"][number]["assets"];
+		/** It answered, so there is something to open. */
+		answered: boolean;
 		latencyMs?: number;
 		tokenCount?: number;
 		usage?: QuickCompareRecord["outputs"][number]["usage"];
@@ -116,7 +120,7 @@
 		const trial = trials.find((item) => item._id === exchangeTrialId);
 		if (!trial) return null;
 		const winner = matchWinner(trial);
-		if (!winner?.text) return null;
+		if (!winner?.answered) return null;
 		return { trial, winner };
 	});
 
@@ -267,6 +271,8 @@
 			provider: providerLabel(model.providerSlug ?? ""),
 			prompt: run.prompt,
 			text: text || undefined,
+			assets: output?.assets,
+			answered: hasAnswer(output),
 			latencyMs: output?.latencyMs,
 			tokenCount: output?.tokenCount,
 			usage: output?.usage,
@@ -456,7 +462,7 @@
 									<a role="menuitem" href={matchHref(trial._id)} class="menu-item">
 										{trial.status === "completed" ? "View results" : "View comparison"}
 									</a>
-									{#if winner?.text}
+									{#if winner?.answered}
 										<button
 											type="button"
 											role="menuitem"
@@ -514,6 +520,7 @@
 	prompt={exchange?.winner.prompt ?? exchange?.trial.prompt ?? ""}
 	context={exchange?.trial.context ?? ""}
 	response={exchange?.winner.text ?? ""}
+	assets={exchange?.winner.assets}
 	latencyMs={exchange?.winner.latencyMs}
 	tokenCount={exchange?.winner.tokenCount}
 	usage={exchange?.winner.usage}

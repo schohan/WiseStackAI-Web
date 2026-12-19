@@ -1,3 +1,5 @@
+import { hasAnswer } from "../../../../quick-compare-rules";
+import { isSamePair } from "./quick-compare-preference-ranking";
 import { assertModelsMeetOrgAccess, hostRoutingFor, modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
 import { CaseFileService } from "../../../golden-datasets/workflows/case-files/case-files";
 import { modelsThatCannotReadImages, resolveAttachmentLimits } from "./quick-compare-attachment";
@@ -796,6 +798,7 @@ export class QuickCompareService {
       ...(trial.attachments?.length ? { attachments: trial.attachments.map((file) => ({ ...file })) } : {}),
       models: trial.models.map((model) => ({ ...model })),
       outputs: trial.outputs.map((output) => ({ ...output })),
+      ...(trial.judgments?.length ? { judgments: trial.judgments.map((vote) => ({ ...vote })) } : {}),
       status: trial.status,
       ...(trial.runner ? { runner: trial.runner } : {}),
       ...(trial.errorMessage ? { errorMessage: trial.errorMessage } : {}),
@@ -1116,7 +1119,10 @@ export class QuickCompareService {
       createdBy: ctx.actorId,
     };
 
-    const judgments = [...(trial.judgments ?? []), judgment];
+    // Voting on the same pair again replaces this person's earlier vote.
+    const kept = (trial.judgments ?? []).filter((earlier) =>
+      !(rater === "user" && earlier.rater === "user" && earlier.createdBy?.equals(ctx.actorId) && isSamePair(earlier, judgment)));
+    const judgments = [...kept, judgment];
     const updated = await this.repo.update(trialId, { judgments });
 
     await this.auditRepo.log(
@@ -1253,7 +1259,7 @@ export class QuickCompareService {
       );
     }
     const output = outputs.find((row) => row.inferenceId === inferenceId);
-    if (!output?.text || output.error) {
+    if (!hasAnswer(output)) {
       throw new QuickCompareInvalidStateError(
         `Model "${inferenceId}" did not produce a successful output`,
       );
@@ -1271,7 +1277,7 @@ export class QuickCompareService {
       );
     }
     const output = trial.outputs.find((row) => row.inferenceId === inferenceId);
-    if (!output?.text || output.error) {
+    if (!hasAnswer(output)) {
       throw new QuickCompareInvalidStateError(
         `Model "${inferenceId}" did not produce a successful output`,
       );

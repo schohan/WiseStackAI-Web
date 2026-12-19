@@ -36,7 +36,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby={titleId}
-	class="m-auto w-[min(28rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-5 text-ink shadow-xl backdrop:bg-black/50"
+	class="dialog"
 	onclose={() => (open = false)}
 >
 	<h2 id={titleId} class="section-title">{title}</h2>

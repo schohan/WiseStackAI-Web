@@ -1,7 +1,9 @@
+import { ObjectId } from "mongodb";
 import { describe, expect, it } from "vitest";
 import {
   QUICK_COMPARE_ELO_INITIAL,
   countDecisiveVotes,
+  latestVotes,
   nextUnratedChallenger,
   rankModelsFromJudgments,
 } from "./quick-compare-preference-ranking";
@@ -130,5 +132,26 @@ describe("nextUnratedChallenger", () => {
         preference: "right",
       }),
     ])).toBeNull();
+  });
+});
+
+describe("one vote per person per pair", () => {
+  const ann = new ObjectId();
+  const ben = new ObjectId();
+  const vote = (id: string, left: string, right: string, preference: QuickCompareJudgment["preference"], createdBy?: ObjectId): QuickCompareJudgment => ({
+    ...j({ id, leftInferenceId: left, rightInferenceId: right, preference }),
+    ...(createdBy ? { createdBy } : {}),
+  });
+
+  it("keeps a person's newest vote on a pair, whichever side each model was on", () => {
+    const votes = [vote("1", "a", "b", "left", ann), vote("2", "a", "c", "left", ann), vote("3", "b", "a", "left", ann), vote("4", "a", "b", "left", ben)];
+    expect(latestVotes(votes).map((item) => item.id)).toEqual(["2", "3", "4"]);
+    expect(countDecisiveVotes(votes)).toBe(3);
+    expect(rankModelsFromJudgments(models, votes).find((row) => row.inferenceId === "b")).toMatchObject({ wins: 1, losses: 1 });
+  });
+
+  it("keeps judge votes and votes with no recorded person", () => {
+    const judge = { ...vote("1", "a", "b", "left", ann), rater: "llm_judge" as const };
+    expect(latestVotes([judge, { ...judge, id: "2" }, vote("3", "a", "b", "left"), vote("4", "a", "b", "left")])).toHaveLength(4);
   });
 });

@@ -5,6 +5,7 @@ import {
 	parseWinnerChoice,
 	recordedWinner,
 	successfulRunModels,
+	unansweredRunModels,
 	winnerChoiceKey,
 	winnerIsOnCurrentRun,
 	winnerKeyFrom,
@@ -78,5 +79,30 @@ describe("Quick Compare runs", () => {
 		expect(winnerIsOnCurrentRun(record)).toBe(false);
 		expect(recordedWinner(record)?.model.displayName).toBe("Alpha");
 		expect(recordedWinner(record)?.run.prompt).toBe("first prompt");
+	});
+});
+
+describe("which models answered", () => {
+	const model = (id: string) => ({ inferenceId: id, displayName: id.toUpperCase(), providerSlug: "acme", rank: 1, finalScore: 1 });
+	const run = {
+		models: ["text", "image", "blank", "failed", "missing"].map(model),
+		outputs: [
+			{ inferenceId: "text", text: "hello" },
+			{ inferenceId: "image", assets: [{ kind: "image" as const, url: "/a.png" }] },
+			{ inferenceId: "blank", text: "  " },
+			{ inferenceId: "failed", text: "partial", error: "Timed out" },
+		],
+	};
+
+	it("counts text or files without an error", () => {
+		expect(successfulRunModels(run).map((item) => item.inferenceId)).toEqual(["text", "image"]);
+	});
+
+	it("says why the others gave nothing to compare", () => {
+		expect(unansweredRunModels(run).map((item) => [item.displayName, item.reason])).toEqual([
+			["BLANK", "No answer was recorded."],
+			["FAILED", "Timed out"],
+			["MISSING", "No answer was recorded."],
+		]);
 	});
 });

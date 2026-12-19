@@ -126,12 +126,12 @@
 	<div class="space-y-1.5">
 		{#if existingDraftId}
 			<a class="btn btn--secondary btn--sm" href={FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: existingDraftId })}>Continue benchmark setup</a>
-			<p class="text-xs text-slate-600 dark:text-slate-400">You started a benchmark from this comparison.</p>
+			<p class="text-xs text-ink-muted">You started a benchmark from this comparison.</p>
 		{:else}
 			<button aria-busy={creatingBenchmark} type="button" class="btn btn--secondary btn--sm" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
 				{creatingBenchmark ? "Creating draft…" : label}
 			</button>
-			<p class="text-xs text-slate-600 dark:text-slate-400">{hint}</p>
+			<p class="text-xs text-ink-muted">{hint}</p>
 		{/if}
 		{#if benchmarkError}<p class="text-sm text-red-600 dark:text-red-400" role="alert">{benchmarkError}</p>{/if}
 	</div>
@@ -146,27 +146,27 @@
 		<h2 id="best-match-title" class="mt-1 text-base font-semibold" tabindex="-1">Model choice</h2>
 
 		{#if savedWinner}
-			<div class="mt-3 rounded-lg border border-emerald-200 bg-white p-3 dark:border-emerald-900 dark:bg-gray-900">
+			<div class="mt-3 rounded-lg border border-emerald-200 bg-surface p-3 dark:border-emerald-900">
 				<div class="flex items-start gap-2">
 					<svg class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
 					<div class="min-w-0">
-						<p class="wrap-anywhere font-semibold text-slate-900 dark:text-white">{trial.choice?.name ?? savedWinner.model.displayName}</p>
-						<p class="text-xs text-slate-600 dark:text-slate-400">
+						<p class="wrap-anywhere font-semibold text-ink">{trial.choice?.name ?? savedWinner.model.displayName}</p>
+						<p class="text-xs text-ink-muted">
 							{trial.choice ? `${savedWinner.model.displayName} · ` : ""}Run {savedWinner.run.number}
 						</p>
-						{#if trial.choice?.note}<p class="mt-1.5 wrap-anywhere text-sm text-slate-700 dark:text-slate-300">{trial.choice.note}</p>{/if}
+						{#if trial.choice?.note}<p class="mt-1.5 wrap-anywhere text-sm text-ink-muted">{trial.choice.note}</p>{/if}
 					</div>
 				</div>
 				{#if approvalBadge}
-					<div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 text-xs dark:border-gray-800">
+					<div class="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-2.5 text-xs">
 						<span class="badge {approvalBadge.tone}" role="status">{approvalBadge.label}</span>
 						<a class="link" href={FIND_ROUTES.projectBenchmarks(projectId)}>See approvals</a>
 					</div>
 				{/if}
 			</div>
 		{:else}
-			<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
-				No model chosen yet.{#if leaderName}{" "}<span class="text-slate-800 dark:text-slate-200">{leaderName}</span> leads the ranking.{/if}
+			<p class="mt-2 text-sm text-ink-muted">
+				No model chosen yet.{#if leaderName}{" "}<span class="text-ink">{leaderName}</span> leads the ranking.{/if}
 			</p>
 		{/if}
 
@@ -196,7 +196,7 @@
 	{/if}
 
 	{#if showReuse}
-		<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900" aria-labelledby="next-steps-title">
+		<section class="space-y-3 rounded-card border border-line bg-surface p-4" aria-labelledby="next-steps-title">
 			<h2 id="next-steps-title" class="text-sm font-semibold">Reuse this comparison</h2>
 			{#if canCreateBenchmarkDraft && !hasNamedChoice}
 				{@render benchmarkAction("Create benchmark", "Test this prompt and these models with a labeled dataset.")}
@@ -207,7 +207,7 @@
 			{#if canManage && savedWinner}
 				<div class="space-y-1.5">
 					<button type="button" class="btn btn--secondary btn--sm" disabled={busy} onclick={onAddToCollection}>Add model to collection</button>
-					<p class="text-xs text-slate-600 dark:text-slate-400">Keep {savedWinner.model.displayName} in a collection for later comparisons.</p>
+					<p class="text-xs text-ink-muted">Keep {savedWinner.model.displayName} in a collection for later comparisons.</p>
 				</div>
 			{/if}
 		</section>

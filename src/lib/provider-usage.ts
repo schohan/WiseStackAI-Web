@@ -98,7 +98,7 @@ export function responseMetricRows(input: {
   const usage = input.usage;
   const totalTokens = usage?.totalTokens ?? input.tokenCount;
   const rows: ResponseMetricRow[] = [];
-  if (input.latencyMs != null) rows.push({ label: "Latency", value: `${input.latencyMs} ms` });
+  if (input.latencyMs != null) rows.push({ label: "Latency", value: formatLatency(input.latencyMs) });
   if (usage?.promptTokens != null) rows.push({ label: "Input tokens", value: usage.promptTokens.toLocaleString() });
   if (usage?.completionTokens != null) {
     rows.push({ label: "Output tokens", value: usage.completionTokens.toLocaleString() });
@@ -125,8 +125,15 @@ export function responseMetricRows(input: {
   return rows;
 }
 
-function formatUsd(value: number): string {
+/** "45 ms" under a second, then "12.3 s". */
+export function formatLatency(ms: number): string {
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+}
+
+/** Cost of one answer. Under a cent it keeps two significant digits: "$0.00098", "$0.000002". */
+export function formatUsd(value: number): string {
   if (value === 0) return "$0";
-  if (value < 0.01) return `$${value.toFixed(6)}`;
-  return `$${value.toFixed(4)}`;
+  if (value >= 0.01) return `$${value.toFixed(4)}`;
+  const digits = Math.min(10, 1 - Math.floor(Math.log10(value)));
+  return `$${value.toFixed(digits).replace(/0+$/, "")}`;
 }
