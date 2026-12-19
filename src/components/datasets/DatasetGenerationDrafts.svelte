@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { untrack } from "svelte";
+
+	const POLL_MS = 4000;
+	const RUNNING = ["queued", "parsing", "generating"];
+
 	let { orgId, projectId, refresh, onresume }: {
 		orgId: string;
 		/** Drafts started in this project. */
@@ -14,13 +19,15 @@
 	}>>([]);
 	const STATUS: Record<string, string> = {
 		queued: "Waiting to start",
-		ready_for_review: "Ready to review. Not saved as a dataset yet.",
+		ready_for_review: "Ready to check. Not saved as a dataset yet.",
 		failed: "Failed",
 	};
 	let jobsError = $state(false);
 	let jobsRequest: AbortController | undefined;
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	async function loadJobs() {
 		jobsRequest?.abort();
+		clearTimeout(timer);
 
 		const request = new AbortController();
 		jobsRequest = request;
@@ -34,15 +41,19 @@
 			const data = await res.json() as { jobs: typeof jobs };
 			if (!request.signal.aborted) jobs = data.jobs;
 		} catch {
-			if (!request.signal.aborted) jobsError = true;
+			// A check that fails while a generation runs is tried again, with the last known state on screen.
+			if (!request.signal.aborted) jobsError = !jobs.some((job) => RUNNING.includes(job.status));
 		}
+		if (!request.signal.aborted && jobs.some((job) => RUNNING.includes(job.status))) timer = setTimeout(() => void loadJobs(), POLL_MS);
 	}
 
 	$effect(() => {
 		refresh;
-		jobs = [];
-		void loadJobs();
-		return () => jobsRequest?.abort();
+		untrack(() => void loadJobs());
+		return () => {
+			clearTimeout(timer);
+			jobsRequest?.abort();
+		};
 	});
 </script>
 
@@ -58,10 +69,10 @@
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div>
 					<p class="text-sm text-ink">{job.datasetName || "Generated dataset"}</p>
-					<p class="text-xs text-ink-subtle">{STATUS[job.status] ?? "In progress"}</p>
+					<p class="text-sm text-ink-subtle" role="status">{STATUS[job.status] ?? "In progress"}</p>
 				</div>
-				<button type="button" class="btn btn--secondary text-sm" onclick={() => onresume(job.jobId)}>
-					{job.status === "ready_for_review" ? "Review dataset" : job.status === "failed" ? "View failure" : "Check progress"}
+				<button type="button" class="btn btn--secondary btn--sm" onclick={() => onresume(job.jobId)}>
+					{job.status === "ready_for_review" ? "Check the questions" : job.status === "failed" ? "View failure" : "Check progress"}
 				</button>
 			</div>
 		{/each}

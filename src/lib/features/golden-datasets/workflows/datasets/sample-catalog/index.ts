@@ -75,10 +75,11 @@ const sampleLoaders = import.meta.glob<{ default: GoldenDatasetSample[] }>(
 
 /**
  * Scenarios with their own curated sample. Scenarios that runs can't call yet have none, and
- * scenarios that name dataset task types use the bundled document samples instead.
+ * scenarios about images use the bundled document samples instead.
  */
+const DOCUMENT_SAMPLE_SCENARIOS = new Set(["DOCUMENT_EXTRACTION", "IMAGE_UNDERSTANDING"]);
 const SAMPLED_SCENARIOS = BENCHMARK_SCENARIO_SEEDS.filter(
-  (scenario) => scenario.runsSupported !== false && !scenario.datasetTaskTypes?.length,
+  (scenario) => scenario.runsSupported !== false && !DOCUMENT_SAMPLE_SCENARIOS.has(scenario.id),
 );
 const SCENARIO_IDS = SAMPLED_SCENARIOS.map((s) => s.id);
 

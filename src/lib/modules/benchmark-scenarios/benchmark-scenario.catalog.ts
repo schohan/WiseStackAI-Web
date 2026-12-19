@@ -1,6 +1,10 @@
+import { DATASET_TASK_TYPE_IDS } from "../../dataset-task-types";
 import type { BenchmarkScenarioDocument } from "./benchmark-scenario.schema";
 
 type ScenarioSeed = Omit<BenchmarkScenarioDocument, "_id" | "createdAt" | "updatedAt">;
+
+/** Cost and drift are measured on whatever the product sends, so any dataset of model answers fits. */
+const ANY_WORKLOAD = ["question_answering", ...DATASET_TASK_TYPE_IDS.filter((id) => id !== "question_answering" && id !== "retrieval")];
 
 export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
   {
@@ -78,6 +82,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "medium",
     evalMetrics: ["accuracy", "completeness", "formatCompliance"],
     goldenDatasetRequirements: "Meeting transcripts with expected action-item JSON.",
+    datasetTaskTypes: ["field_extraction"],
     ragRequired: false,
     recommended: true,
     typicalUseCases: ["Meeting summaries", "CRM follow-ups", "Program tracking"],
@@ -98,6 +103,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "critical",
     evalMetrics: ["factual_accuracy", "risk_coverage", "completeness"],
     goldenDatasetRequirements: "Document-summary pairs with required legal risk points.",
+    datasetTaskTypes: ["summarization"],
     ragRequired: false,
     typicalUseCases: ["Contract review", "Clause summarization", "Legal intake"],
     discovery: { categoryId: "chat-text", taskId: "summarization" },
@@ -117,6 +123,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "high",
     evalMetrics: ["numerical_accuracy", "coverage", "factual_accuracy"],
     goldenDatasetRequirements: "Financial documents with verified summary bullets and figures.",
+    datasetTaskTypes: ["summarization"],
     ragRequired: false,
     typicalUseCases: ["Earnings review", "Investor research", "Finance ops"],
     discovery: { categoryId: "chat-text", taskId: "summarization" },
@@ -136,6 +143,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "medium",
     evalMetrics: ["precision", "recall", "f1", "formatCompliance"],
     goldenDatasetRequirements: "Text samples with expected entity annotations.",
+    datasetTaskTypes: ["field_extraction"],
     ragRequired: false,
     typicalUseCases: ["Data extraction", "CRM enrichment", "Document processing"],
     discovery: { categoryId: "classification-extraction", taskId: "entities" },
@@ -155,6 +163,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "low",
     evalMetrics: ["accuracy", "f1"],
     goldenDatasetRequirements: "Text samples labeled with the expected topic.",
+    datasetTaskTypes: ["classification"],
     ragRequired: false,
     typicalUseCases: ["Ticket routing", "Feedback analysis", "Content taxonomy"],
     discovery: { categoryId: "classification-extraction", taskId: "classification" },
@@ -250,6 +259,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "medium",
     evalMetrics: ["pass@k", "correctness", "formatCompliance"],
     goldenDatasetRequirements: "Programming tasks with expected tests or reference solutions.",
+    datasetTaskTypes: ["question_answering", "custom"],
     ragRequired: false,
     typicalUseCases: ["Developer copilots", "Migration helpers", "Test scaffolding"],
     discovery: { categoryId: "coding-agents", taskId: "code" },
@@ -269,6 +279,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "high",
     evalMetrics: ["execution_accuracy", "formatCompliance", "latency"],
     goldenDatasetRequirements: "Database schemas with questions and expected executable SQL.",
+    datasetTaskTypes: ["question_answering", "custom"],
     ragRequired: false,
     typicalUseCases: ["Analytics copilots", "BI assistants", "Data exploration"],
     discovery: { categoryId: "coding-agents", taskId: "sql" },
@@ -307,6 +318,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "medium",
     evalMetrics: ["cost_per_request", "cost_vs_quality", "latency"],
     goldenDatasetRequirements: "Representative workload prompts with quality thresholds.",
+    datasetTaskTypes: ANY_WORKLOAD,
     ragRequired: false,
     typicalUseCases: ["LLM spend reduction", "Vendor comparison", "Routing strategy"],
   },
@@ -325,6 +337,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "high",
     evalMetrics: ["drift_score", "stability", "variance"],
     goldenDatasetRequirements: "Versioned datasets with baseline and current run results.",
+    datasetTaskTypes: ANY_WORKLOAD,
     ragRequired: false,
     typicalUseCases: ["Continuous benchmark", "Model release monitoring", "Regression checks"],
   },
@@ -384,6 +397,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "medium",
     evalMetrics: ["accuracy", "relevance", "latency"],
     goldenDatasetRequirements: "User questions with a reference answer for each.",
+    datasetTaskTypes: ["question_answering", "chat_agent"],
     ragRequired: false,
     recommended: true,
     typicalUseCases: ["Internal helpdesk", "Customer chat", "Employee assistant"],
@@ -404,6 +418,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "medium",
     evalMetrics: ["completeness", "relevance", "formatCompliance"],
     goldenDatasetRequirements: "Briefs with a reference draft that covers every required point.",
+    datasetTaskTypes: ["custom", "question_answering", "research"],
     ragRequired: false,
     typicalUseCases: ["Marketing copy", "Sales emails", "Release notes"],
     discovery: { categoryId: "chat-text", taskId: "writing" },
@@ -423,6 +438,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "medium",
     evalMetrics: ["accuracy", "completeness"],
     goldenDatasetRequirements: "Source sentences with the target language and a reference translation.",
+    datasetTaskTypes: ["question_answering", "custom"],
     ragRequired: false,
     typicalUseCases: ["Support localization", "Product strings", "Contract drafts"],
     discovery: { categoryId: "chat-text", taskId: "translation" },
@@ -442,6 +458,7 @@ export const BENCHMARK_SCENARIO_SEEDS: ScenarioSeed[] = [
     complianceRisk: "medium",
     evalMetrics: ["accuracy", "formatCompliance"],
     goldenDatasetRequirements: "Text samples with the exact JSON each should produce.",
+    datasetTaskTypes: ["field_extraction"],
     ragRequired: false,
     typicalUseCases: ["Order intake", "Lead capture", "Ticket triage fields"],
     discovery: { categoryId: "classification-extraction", taskId: "structured-extraction" },

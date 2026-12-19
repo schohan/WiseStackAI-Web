@@ -29,10 +29,12 @@
 		reviewed?: boolean;
 	}
 
-	let { orgId, dataset, selectedVersion, pageSize = 50, query = $bindable(""), controls, onmetadata, onreview }: {
+	let { orgId, dataset, selectedVersion, noun = "record", pageSize = 50, query = $bindable(""), controls, onmetadata, onreview }: {
 		orgId: string;
 		dataset: { _id: string; name: string; taskType?: DatasetTaskType; fieldSchema?: DatasetField[] };
 		selectedVersion: number;
+		/** What the page calls them. */
+		noun?: "record" | "case";
 		pageSize?: number;
 		/** What the records are searched for. Bind it to search from outside, e.g. for one case id. */
 		query?: string;
@@ -44,6 +46,7 @@
 	} = $props();
 
 	const searchId = $props.id();
+	const title = $derived(noun === "case" ? "Case" : "Record");
 	let request: AbortController | undefined;
 	let samples = $state<Sample[]>([]);
 	let numbers = $state<number[]>([]);
@@ -142,7 +145,7 @@
 <section class="card min-w-0 p-4 sm:p-5" aria-labelledby="{searchId}-title">
 	<div class="mb-4 flex flex-wrap items-center gap-3">
 		<h2 id="{searchId}-title" class="section-title mr-auto">
-			Records
+			{title}s
 			{#if total > 0 && !error}
 				<span class="text-sm font-normal text-ink-subtle">
 					{page * pageSize + 1}–{Math.min((page + 1) * pageSize, total)} of {total}{searching ? " that match" : ""}
@@ -151,7 +154,7 @@
 		</h2>
 		{#if showSearch}
 			<div class="w-full sm:w-56">
-				<input type="search" class="form-input text-sm" placeholder="Search records" aria-label="Search records" bind:value={query} />
+				<input type="search" class="form-input text-sm" placeholder="Search {noun}s" aria-label="Search {noun}s" bind:value={query} />
 			</div>
 		{/if}
 		{@render controls?.()}
@@ -168,9 +171,9 @@
 	{:else if samples.length === 0}
 		<p class="py-6 text-center text-sm text-ink-muted" role="status">
 			{#if searching}
-				No records match “{query.trim()}”. <button type="button" class="link" onclick={() => (query = "")}>Show all</button>
+				No {noun}s match “{query.trim()}”. <button type="button" class="link" onclick={() => (query = "")}>Show all</button>
 			{:else}
-				This version has no records.
+				This version has no {noun}s.
 			{/if}
 		</p>
 	{:else}
@@ -206,7 +209,7 @@
 					<tr class="cursor-pointer align-top hover:bg-surface-muted" onclick={() => openRecord(page * pageSize + i)}>
 						<td class="py-2.5 pr-2 text-xs text-ink-subtle">{number}</td>
 						<td class="py-2.5 pr-4">
-							<button type="button" class="block w-full text-left text-ink" aria-label="Open record {number}">
+							<button type="button" class="block w-full text-left text-ink" aria-label="Open {noun} {number}">
 								<span class="line-clamp-2 whitespace-pre-line wrap-anywhere">{inputText(sample.input).slice(0, 400) || "—"}</span>
 							</button>
 							{#if sample.reviewed === false}<span class="badge badge--warning mt-1">{couldNotBeRead(sample) ? "Couldn't be read" : "To review"}</span>{/if}
@@ -234,7 +237,7 @@
 
 <DatasetRecordSlideOver
 	open={recordOpen && openSample !== null}
-	title="Record {openSample?.number ?? ''}"
+	title="{title} {openSample?.number ?? ''}"
 	subtitle="{dataset.name} · v{selectedVersion}"
 	record={(openSample?.sample as unknown as Record<string, unknown>) ?? null}
 	taskType={dataset.taskType}

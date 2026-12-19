@@ -10,6 +10,8 @@ import {
 } from "./golden-dataset.schema";
 
 export const SMOKE_ROW_LIMIT = 20;
+/** Below this, a difference between models is chance. */
+const FEW_CASES = 10;
 const DOMINANT_TAG_SHARE = 0.8;
 
 const FAMILY_BY_KIND: Record<GoldenDatasetSample["kind"], DatasetFamily> = {
@@ -135,9 +137,10 @@ export function datasetQualityWarnings(
 ): string[] {
   const warnings: string[] = [];
   if (samples.length > 0 && samples.length < SMOKE_ROW_LIMIT) {
-    const rowCount = samples.length === 1 ? "1 row" : `${samples.length} rows`;
+    const caseCount = samples.length === 1 ? "1 case" : `${samples.length} cases`;
+    const limit = samples.length < FEW_CASES ? ` Results from ${caseCount} can't tell models apart.` : "";
     warnings.push(
-      `This dataset has ${rowCount}. You can run the benchmark for a quick check. For a more reliable model comparison, aim for about 100 examples across the kinds of cases you expect, or a few hundred for a release decision.`,
+      `This dataset has ${caseCount}.${limit} You can run the benchmark for a quick check. For a more reliable model comparison, aim for about 100 examples across the kinds of cases you expect, or a few hundred for a release decision.`,
     );
   }
   const tagged = samples.filter((sample) => sample.questionType);
@@ -149,7 +152,7 @@ export function datasetQualityWarnings(
     }
     for (const [type, count] of counts) {
       if (count / tagged.length >= DOMINANT_TAG_SHARE) {
-        warnings.push(`Question type "${type}" is ${Math.round((count / tagged.length) * 100)}% of tagged rows.`);
+        warnings.push(`Question type "${type}" is ${Math.round((count / tagged.length) * 100)}% of tagged cases.`);
       }
     }
   }

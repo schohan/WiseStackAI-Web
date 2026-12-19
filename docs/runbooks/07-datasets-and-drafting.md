@@ -7,6 +7,7 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
 ## Code path
 
 1. Entry points: the benchmark wizard's dataset step (`src/lib/features/benchmarks/ui/BenchmarkDatasetPicker.svelte`) or the project's Datasets page (`src/pages/app/projects/[projectId]/datasets.astro`).
+   - **What fits a scenario** (the wizard's "Fits …" group): `src/lib/find/scenario-fit.ts`, from `datasetTaskTypes` in `src/lib/modules/benchmark-scenarios/benchmark-scenario.catalog.ts`. The scenario API always takes `datasetTaskTypes` from the code, so a change needs no seed run.
    - Both open `src/components/datasets/DatasetImportSlideOver.svelte`: upload and generate in `src/components/datasets/intake/DatasetIntakeShell.svelte`, templates in `src/components/datasets/SampleDatasetGallery.svelte`.
    - **Reading a file:** `src/lib/features/golden-datasets/workflows/datasets/dataset-rows.ts` is the only file parser. The form uses it for the preview and the API uses it to save, so keep it free of database and Node imports. It reads `input` + `expectedOutput`, DeepEval, Ragas, the typed shape and logged requests. A row with no expected answer expects nothing; scores that compare with one skip it.
 2. Draft from a prompt: `src/components/datasets/intake/PromptCaseBuilder.svelte`.
@@ -81,6 +82,7 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 | "…your organization has N" | Balance | Top up (see 09) |
 | "Organization has reached the dataset limit (N)" | A billing override sets `maxGoldenDatasets` | Raise or remove the override (see 09) |
 | Drafted cases are off-topic or wrong | Weak model for drafting | Choose a stronger Text model; cases are marked "Drafted, check it" |
+| A dataset is listed under "Other datasets" in benchmark setup | Its type isn't one the scenario takes | It can still be used. Change its type on the dataset page if it is wrong |
 | "Drafting is taking longer than usual" | The model is slow, or no worker is running | **Check again**; it's the same draft, so it isn't charged twice |
 | Stays "queued" | No worker is running | Start one; the job runs when it does |
 | "No text could be read from X" | A scanned PDF (images only) or an empty file | Upload a text PDF, DOCX or text file |

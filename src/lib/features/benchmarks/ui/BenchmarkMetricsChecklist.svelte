@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
-	import { TICKET_ROUTING_METRICS } from "../workflows/runs/ticket-routing";
+	import { metricChoices } from "./dataset-scores";
 	import type { GoldenDatasetCaseKind } from "../../golden-datasets/workflows/datasets/golden-dataset.schema";
 
 	interface Props {
@@ -21,22 +21,7 @@
 		onchange,
 	}: Props = $props();
 
-	const knownMetrics = $derived(
-		BENCHMARK_METRIC_DEFINITIONS.filter(
-			(metric) =>
-				(includeRetrieverMetrics || metric.scope !== "retriever") &&
-				(!Object.hasOwn(TICKET_ROUTING_METRICS, metric.id) || suggestedMetrics.includes(metric.id)) &&
-				(taskKinds.length === 0 ||
-					taskKinds.some((kind) => (metric.applicableKinds as readonly GoldenDatasetCaseKind[]).includes(kind))),
-		).map((metric) => metric.id),
-	);
-	const extraSuggested = $derived(
-		suggestedMetrics.filter(
-			(m) => !knownMetrics.some((k) => k.toLowerCase() === m.toLowerCase()),
-		),
-	);
-
-	const allOptions = $derived([...knownMetrics, ...extraSuggested]);
+	const allOptions = $derived(metricChoices(suggestedMetrics, taskKinds, includeRetrieverMetrics));
 
 	function toggle(metric: string) {
 		if (disabled) return;

@@ -24,7 +24,7 @@ export const BENCHMARK_CREATION_STEPS: BenchmarkCreationStep[] = [
 	{
 		id: "dataset",
 		label: "Dataset",
-		description: "Choose a saved dataset or a sample template. Upload and Generate add a new one.",
+		description: "Choose the cases every model answers, or add your own.",
 	},
 	{
 		id: "run",

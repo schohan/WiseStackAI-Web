@@ -1,3 +1,58 @@
+# Benchmark setup, Dataset step: the right dataset, scored the right way (2026-12-19, built)
+
+Reviewed the Dataset step of `/app/projects/<id>/benchmark/new` (`BenchmarkDatasetPicker.svelte`, its selection and loading code in `BenchmarkCreationWizard.svelte`, and the fit rules in `scenario-fit.ts`). Used at 1280px light and 375px dark on a new "Legal Document Summarization" benchmark. The dataset list and every save were stood in for. The panel for a prompt from a comparison was read in the code only.
+
+**Findings**
+1. Changing the dataset keeps the old one's scores (seen). With a summaries dataset, the Run step chose Factual correctness. After going back and choosing a receipts dataset (extract fields), Factual correctness stayed, and the field scores it suggests weren't chosen. The run can be submitted like that.
+2. 12 of the 25 scenarios that can run have no dataset type that fits (checked by running the rules). "Legal Document Summarization" lists a "Summarize" dataset under "Other datasets", says "No datasets fit this scenario yet" (seen), and the Run step then warns that it isn't the right kind (seen). Only the scenario's own template fits. Also affected: Financial Report Summarization, Topic Classification, Named Entity Recognition, Structured Data Extraction, Meeting Action Extraction, Code, SQL, Content Writing, Translation, Cost Optimization and Drift Detection.
+3. When the list can't be loaded, the step says "No datasets yet. Use Add dataset to get started" under an error with no way to retry (seen).
+4. "generate cases" is offered for every scenario without a fit (seen), but generating always makes a Document Q&A dataset (from the code). It fits only the three scenarios about documents, so the new dataset lands under "Other datasets".
+5. What is wrong with a dataset shows only after leaving the step (seen). "Not the right kind", "not reviewed" and "Mark dataset reviewed" are on Run; so is "sends images these models can't read" (from the code). Choosing the receipts dataset says nothing here.
+6. A dataset with 1 case is chosen without a word (seen: "1 cases · ~3 credits"), though one case can't rank models.
+7. The estimate grows on the next step (seen): 80 credits here, 120 on Run, because the scores aren't known yet. The sidebar also lists the scenario's suggested scores, which Run then replaces.
+8. Version and "Preview records" sit under the whole list (seen): 1,151px down on a 900px window, the preview at 1,228px. Nothing near the chosen row points there.
+9. A search hides the chosen dataset, while its version and preview stay (seen). "No datasets match your search" has no "Show all".
+10. The same help is shown twice (seen): "What a good dataset looks like" repeats the sidebar's text. The step's description names "Upload and Generate", which are now inside Add dataset.
+11. On a phone the first dataset is 1,037px down, after the title, buttons, generation box, help and search (seen). The search shows even with one dataset, unlike the records and project lists, which wait until there are enough.
+12. "In progress" never changes by itself (from the code). Generation started here shows its state from when the page loaded, until the panel is opened and closed.
+13. "A few more cases are drafted for you" is out of date (from the code): drafting now starts only when asked. A leftover from the last change.
+14. Warnings can belong to the previous dataset (from the code). If the new one's records don't load, the old warnings, "reviewed" state and prompt check stay. A slow reply for the first dataset can also land after the second one's.
+15. People who can't add datasets see an empty list and no word on who can (from the code).
+16. Rows are separate toggle buttons, not one group of choices, so a screen reader isn't told it is one choice of many (from the code). The list uses fixed greys, and the version select the wrong field style.
+17. "Records", "cases" and "examples" are used for the same thing across the list, the footer and the results page (seen).
+
+**Plan**
+- [x] 1. Choosing another dataset or version picks its suggested scores again. Scores the person changed by hand are kept only where they work for the new dataset, and the Run step says which were dropped.
+- [x] 2. Name the dataset types each of the 12 scenarios takes (`datasetTaskTypes` in the catalog), e.g. summarization for the summaries, classification for Topic Classification, extraction for entities and structured data. Cost Optimization and Drift Detection take any. A test fails when a runnable scenario names none.
+- [x] 3. Load failure shows the reason and Retry in place of the list, never "No datasets yet".
+- [x] 4. Offer "generate cases" only where Document Q&A fits. Elsewhere offer the template and Upload.
+- [x] 5. Show what matters about the chosen dataset on this step: wrong kind, images its models can't read (with Remove), not reviewed (with Mark reviewed), personal data. Run keeps only what still blocks it.
+- [x] 6. Say so when there are fewer than 10 cases: "Results from 1 case can't tell models apart." It doesn't block.
+- [x] 7. Load the suggested scores as soon as a dataset is chosen, so the estimate and the sidebar are the same on both steps.
+- [x] 8. Open version and Preview in the chosen row itself. Preview opens in the same record panel as the dataset page.
+- [x] 9. Keep the chosen dataset listed while searching, and add "Show all".
+- [x] 10. One help text (the sidebar's; above the list on a phone), a shorter step description, and search only for long lists, so datasets start in the first phone screen.
+- [x] 11. Update generation while it runs, and say when it is ready to check.
+- [x] 12. Correct the "drafted for you" text.
+- [x] 13. Clear warnings when the dataset changes, ignore late replies, and say when its records can't be checked.
+- [x] 14. Say who can add datasets when the person can't.
+- [x] 15. Make the list a radio group with arrow keys, with shared styles, and use "cases" throughout benchmark setup.
+- [x] 16. Check keyboard, phone and dark mode. Tests for score changes, fit and loading; runbooks 07 and 08 updated; then the full checks and the browser check.
+
+**Decided:** step 1 replaces scores when the dataset changes, because scores that don't suit the dataset still cost credits.
+
+**Not planned:** blocking a run whose dataset doesn't fit the scenario. People may have a good reason, and the warning covers it.
+
+**Review**
+- Scores: `dataset-scores.ts` decides them, with tests. Only scores the person added are named as left out; naming the automatic ones was noise.
+- Fit: the scenario API takes `datasetTaskTypes` from the catalog in code, so stored scenarios need no seed run or migration. The template list no longer depends on that field (naming types would have removed 13 templates).
+- Chat Assistant takes question sets too, since its own template is one.
+- Few cases: the existing warning for under 20 cases moved here and says "cases". Under 10 it adds that results can't tell models apart.
+- Checked in the browser with stand-in data and saves blocked, at 1280px and 375px, light and dark: load failure and Retry, switching datasets, a late reply, a failed check, images with Remove, Mark reviewed, search, preview, arrow keys, generation becoming ready. The first dataset on a phone is 554px down (was 1,037px).
+- Not tried: a real save or run, the view for people who can't add datasets, and the panel for a prompt from a comparison.
+
+---
+
 # Cases from your prompt: ask before spending, and score the right way (2026-12-19, built)
 
 Reviewed "Create cases from your prompt" (`PromptCaseBuilder.svelte`, opened from the Dataset step of a benchmark that started from a comparison), the case drafting job, and the scores a saved dataset gets. The panel was opened on its own at 1024 and 375px, light and dark. Drafted cases and every save were stood in for.

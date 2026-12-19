@@ -49,4 +49,16 @@ describe("BenchmarkScenarioService", () => {
     expect(scenarios).toHaveLength(1);
     expect(scenarios[0].id).toBe("PII_DETECTION");
   });
+
+  it("takes the datasets that fit from the catalog, also for scenarios stored earlier", async () => {
+    await db.collection("benchmarkScenarios").updateOne(
+      { id: "LEGAL_SUMMARIZATION" },
+      { $set: { title: "Legal", category: "Text" }, $unset: { datasetTaskTypes: "" } },
+      { upsert: true },
+    );
+    const service = new BenchmarkScenarioService(db);
+    expect((await service.getScenario("LEGAL_SUMMARIZATION")).datasetTaskTypes).toEqual(["summarization"]);
+    const listed = (await service.listScenarios()).find((scenario) => scenario.id === "LEGAL_SUMMARIZATION");
+    expect(listed?.datasetTaskTypes).toEqual(["summarization"]);
+  });
 });

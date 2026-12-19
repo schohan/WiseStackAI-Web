@@ -11,6 +11,8 @@
 		scoredMetrics?: string[];
 		/** Credits for the run as configured; null until a dataset is chosen. */
 		estimate: number | null;
+		/** Shown instead of the estimate while there is none. */
+		estimateNote?: string;
 		disabled?: boolean;
 	}
 
@@ -21,6 +23,7 @@
 		datasetLabel = null,
 		scoredMetrics,
 		estimate,
+		estimateNote = "After you choose a dataset",
 		disabled = false,
 	}: Props = $props();
 </script>
@@ -88,7 +91,7 @@
 	<section class="border-t border-line pt-4">
 		<h2 class="eyebrow mb-1">Estimate</h2>
 		<p class="text-sm font-semibold text-ink">
-			{estimate === null ? "After you choose a dataset" : `~${estimate.toLocaleString()} credits`}
+			{estimate === null ? estimateNote : `~${estimate.toLocaleString()} credits`}
 		</p>
 	</section>
 </aside>

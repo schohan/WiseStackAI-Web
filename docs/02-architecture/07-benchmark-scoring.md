@@ -210,6 +210,8 @@ The wizard pre-selects metrics from the dataset (`inferSuggestedMetrics` in `src
 - Every case a topic/queue routing JSON → the `routing_*` metrics.
 - Otherwise, a metric pack for the dataset family: RAG → `faithfulness` + `factual_correctness` (or `answer_relevancy` without references); agent → `task_success_rate`, `tool_accuracy`; retrieval → `recall_at_5`, `mrr`, `ndcg_at_5`; safety → `label_match`; `question_answering` and `summarization` with reference answers → `factual_correctness`, because a right answer can be worded many ways; else `accuracy`, `completeness`, which both compare the wording. Sample datasets add their catalog metrics.
 
+The wizard loads the suggestions as soon as a dataset is chosen. Choosing another dataset or version picks them again (`scoresForDataset` in `src/lib/features/benchmarks/ui/dataset-scores.ts`): metrics the person added stay when the new dataset offers them, and the Run step names any of them it left out.
+
 `metricsForDispatch` then drops retriever metrics when cases have no passages, and tool metrics on output-only datasets.
 
 A dataset marked **includes images** (`hasImages`), or any case with files, limits candidate models to those that accept image input.

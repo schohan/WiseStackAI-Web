@@ -3,7 +3,7 @@
 	import { filterModels } from "../../../find/model-filter";
 	import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
 	import { fetchModelAccess } from "../../../find/model-access-api";
-	import { onMount } from "svelte";
+	import { onMount, untrack } from "svelte";
 	import BenchmarkCreationStepper from "./BenchmarkCreationStepper.svelte";
 	import BenchmarkModelShortlistEditor from "../../../../components/find/BenchmarkModelShortlistEditor.svelte";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
@@ -46,7 +46,10 @@
 	import BenchmarkSummaryRail from "./BenchmarkSummaryRail.svelte";
 	import ScenarioCardGrid from "../../../../components/scenarios/ScenarioCardGrid.svelte";
 	import { listBenchmarkScenarios } from "../../../find/scenario-api";
-	import { datasetFitsScenario, preselectMetrics } from "../../../find/scenario-fit";
+	import { datasetFitsScenario } from "../../../find/scenario-fit";
+	import BenchmarkDatasetChecks from "./BenchmarkDatasetChecks.svelte";
+	import { metricChoices, scoresForDataset } from "./dataset-scores";
+	import { benchmarkMetricLabel } from "./metric-labels";
 	import type { BenchmarkScenarioSummary, ProjectCompliance } from "../../../find/types";
 	import { fetchCollectionEvalModels } from "../../../registry/model-collection-api";
 	import {
@@ -158,6 +161,7 @@
 
 	let datasets = $state<DatasetDisplay[]>([]);
 	let datasetsLoading = $state(false);
+	let datasetsError = $state<string | null>(null);
 	let datasetsFetchedForEvalId = $state<string | null>(null);
 	let selectedDatasetId = $state("");
 	let selectedDatasetVersion = $state(0);
@@ -168,8 +172,16 @@
 
 	let suggestedMetrics = $state<string[]>([]);
 	let selectedMetrics = $state<string[]>([]);
-	let metricsLoading = $state(false);
-	let metricsFetchedKey = $state<string | null>(null);
+	/** The dataset version whose suggestions and cases are loaded, and how that went. */
+	let factsKey = $state<string | null>(null);
+	let factsState = $state<"loading" | "ready" | "failed">("loading");
+	let factsError = $state("");
+	/** The dataset version the selected metrics were chosen for. */
+	let metricsKey = $state<string | null>(null);
+	/** The metrics that version started with, to tell them from ones the person added or removed. */
+	let metricsStart: string[] | null = null;
+	/** Metrics left out when the dataset changed, until the next change. */
+	let droppedMetrics = $state<string[]>([]);
 	let taskKinds = $state<GoldenDatasetCaseKind[]>([]);
 	let datasetWarnings = $state<string[]>([]);
 	let datasetReviewed = $state(true);
@@ -184,7 +196,6 @@
 	let judgeModelId = $state("");
 	let runConfig = $state<Omit<BenchmarkConfig, "metrics" | "judge">>({ runsPerSample: 1 });
 	let runParametersText = $state<string>();
-	let restoredMetricsKey: string | null = null;
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -216,6 +227,9 @@
 		: undefined);
 	const sampleCount = $derived(selectedVersion?.sampleCount ?? 0);
 	const hasReadyDataset = $derived(!!selectedVersion);
+	const datasetKey = $derived(hasReadyDataset ? `${selectedDatasetId}:${selectedDatasetVersion}` : null);
+	/** False while the metrics still belong to another dataset. */
+	const metricsReady = $derived(datasetKey !== null && metricsKey === datasetKey);
 
 	const currentStepMeta = $derived(
 		BENCHMARK_CREATION_STEPS.find((s) => s.id === currentStep) ?? BENCHMARK_CREATION_STEPS[0],
@@ -259,10 +273,11 @@
 		if (selectedModelIds.size === 0) currentStep = "models";
 	}
 
+	const caseCount = (count: number) => `${count.toLocaleString()} ${count === 1 ? "case" : "cases"}`;
 	const runCases = $derived(casesToRun(sampleCount, runConfig.caseLimit));
 	const isQuickCheck = $derived(runConfig.caseLimit !== undefined && runCases < sampleCount);
 	const estimate = $derived(
-		hasReadyDataset
+		metricsReady
 			? estimateBenchmarkCredits(selectedModelIds.size, runCases, evalChecksFromMetrics(selectedMetrics), {
 					runsPerSample: Math.max(1, runConfig.runsPerSample || 1),
 				})
@@ -276,7 +291,7 @@
 		})),
 	);
 	const datasetLabel = $derived(
-		selectedDataset && hasReadyDataset ? `${selectedDataset.name} · v${selectedDatasetVersion} · ${sampleCount} cases` : null,
+		selectedDataset && hasReadyDataset ? `${selectedDataset.name} · v${selectedDatasetVersion} · ${caseCount(sampleCount)}` : null,
 	);
 	let advancedOpen = $state(false);
 
@@ -296,7 +311,7 @@
 
 	const datasetContinueHint = $derived(
 		currentStep === "dataset" && !hasReadyDataset
-			? "Choose a ready dataset version to continue."
+			? "Choose a dataset to continue."
 			: null,
 	);
 
@@ -317,7 +332,7 @@
 		selectedDatasetId = draft.datasetId;
 		selectedDatasetVersion = draft.datasetVersion;
 		selectedMetrics = draft.metrics;
-		restoredMetricsKey = draft.metricsDatasetKey;
+		metricsKey = draft.metricsDatasetKey;
 		judgeModelId = draft.judgeModelId;
 		runConfig = draft.runConfig;
 		runParametersText = draft.parametersText;
@@ -383,6 +398,7 @@
 		}
 		if (ev.defaultConfig?.metrics.length) {
 			selectedMetrics = [...ev.defaultConfig.metrics];
+			metricsKey = ev.datasetId ? `${selectedDatasetId}:${selectedDatasetVersion}` : null;
 		}
 		if (ev.defaultConfig?.judge?.modelId) {
 			judgeModelId = ev.defaultConfig.judge.modelId;
@@ -445,10 +461,11 @@
 
 		const evalId = draftBenchmarkId;
 		datasetsLoading = true;
+		datasetsError = null;
 		try {
 			const params = new URLSearchParams({ projectId });
 			const res = await fetch(`/api/orgs/${orgId}/datasets?${params.toString()}`);
-			if (!res.ok) throw new Error("Failed to load datasets");
+			if (!res.ok) throw new Error();
 			const data = (await res.json()) as { datasets: DatasetDisplay[] };
 			datasets = data.datasets;
 			datasetsFetchedForEvalId = evalId;
@@ -457,8 +474,8 @@
 				currentStep = "dataset";
 				error = "The saved dataset version is unavailable. Choose another version.";
 			}
-		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load datasets";
+		} catch {
+			datasetsError = "Couldn't load this project's datasets.";
 		} finally {
 			datasetsLoading = false;
 		}
@@ -576,8 +593,10 @@
 		scenarioId = id;
 		// Metrics follow the scenario, so pick them again for the new one.
 		selectedMetrics = [];
-		metricsFetchedKey = null;
-		restoredMetricsKey = null;
+		metricsKey = null;
+		metricsStart = null;
+		droppedMetrics = [];
+		factsKey = null;
 	}
 
 	function continueFromScenario() {
@@ -607,6 +626,7 @@
 		const selection = selectReadyDatasetVersion(dataset, version);
 		selectedDatasetId = selection ? dataset._id : "";
 		selectedDatasetVersion = selection?.version ?? 0;
+		droppedMetrics = [];
 	}
 
 	function applyLibrarySelection() {
@@ -631,6 +651,7 @@
 		await fetchDatasets(true);
 		if (!datasets.some((d) => d._id === imported._id)) {
 			datasets = [...datasets, imported];
+			datasetsError = null;
 		}
 		selectDataset(datasets.find((dataset) => dataset._id === imported._id) ?? imported);
 	}
@@ -639,41 +660,68 @@
 		void goToStep("run");
 	}
 
-	async function loadSuggestedMetrics(force = false) {
-		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
-			suggestedMetrics = [];
-			selectedMetrics = [];
-			return;
-		}
-		const key = `${selectedDatasetId}:${selectedDatasetVersion}`;
-		if (!force && metricsFetchedKey === key) return;
-
-		metricsLoading = true;
+	/**
+	 * Loads what the chosen dataset suggests and holds, then settles its metrics. A reply that lands
+	 * after another dataset was chosen is ignored.
+	 */
+	async function loadDatasetFacts(key: string) {
+		factsKey = key;
+		factsState = "loading";
+		suggestedMetrics = [];
+		taskKinds = [];
+		datasetSamples = [];
+		datasetWarnings = [];
+		datasetReviewed = true;
+		datasetNeedsImages = false;
+		includeRetrieverMetrics = false;
+		const base = `/api/orgs/${orgId}/datasets/${selectedDatasetId}`;
+		const version = selectedDatasetVersion;
 		try {
-			const res = await fetch(
-				`/api/orgs/${orgId}/datasets/${selectedDatasetId}/suggested-metrics?version=${selectedDatasetVersion}`,
+			const [suggestions, cases] = await Promise.all(
+				[`${base}/suggested-metrics?version=${version}`, `${base}/versions?version=${version}&limit=100`].map(async (url) => {
+					const res = await fetch(url);
+					if (!res.ok) throw new Error();
+					return (await res.json()) as {
+						suggestedMetrics?: string[];
+						samples?: GoldenDatasetSample[];
+						metadata?: { warnings?: string[]; reviewStatus?: string };
+					};
+				}),
 			);
-			if (!res.ok) throw new Error("Failed to load suggested metrics");
-			const data = (await res.json()) as { suggestedMetrics: string[] };
-			suggestedMetrics = data.suggestedMetrics ?? [];
-			selectedMetrics = selectedMetrics.filter((metric) => !metric.startsWith("routing_") || suggestedMetrics.includes(metric));
-				if (selectedMetrics.length === 0 && restoredMetricsKey !== key) {
-					selectedMetrics = preselectMetrics(suggestedMetrics, scenario?.evalMetrics);
-				}
-			metricsFetchedKey = key;
-		} catch {
-			suggestedMetrics = [];
-			if (selectedMetrics.length === 0) {
-				selectedMetrics = [];
+			if (factsKey !== key) return;
+			const samples = cases.samples ?? [];
+			datasetSamples = samples;
+			taskKinds = [...new Set(samples.map((sample) => sample.kind).filter((kind): kind is GoldenDatasetCaseKind => !!kind))];
+			datasetReviewed = cases.metadata?.reviewStatus !== "unreviewed";
+			datasetWarnings = (cases.metadata?.warnings ?? []).filter((warning) => !warning.includes("has not been reviewed"));
+			includeRetrieverMetrics = retrieverMetricsAvailable(samples);
+			datasetNeedsImages = casesNeedImages(samples);
+			suggestedMetrics = suggestions.suggestedMetrics ?? [];
+			const scores = scoresForDataset({
+				selected: selectedMetrics,
+				previousStart: metricsStart,
+				suggested: suggestedMetrics,
+				scenarioMetrics: scenario?.evalMetrics,
+				choices: metricChoices(suggestedMetrics, taskKinds, includeRetrieverMetrics),
+			});
+			metricsStart = scores.start;
+			if (metricsKey !== key) {
+				selectedMetrics = scores.metrics;
+				droppedMetrics = scores.dropped;
+				metricsKey = key;
 			}
-		} finally {
-			metricsLoading = false;
+			factsState = "ready";
+		} catch {
+			if (factsKey !== key) return;
+			factsError = "Couldn't check this dataset, so its scores aren't chosen yet.";
+			factsState = "failed";
 		}
 	}
 
 	async function markDatasetReviewed() {
 		if (!selectedDatasetId) return;
-		const res = await fetch(`/api/orgs/${orgId}/datasets/${selectedDatasetId}`, {
+		const reviewedId = selectedDatasetId;
+		const res = await fetch(`/api/orgs/${orgId}/datasets/${reviewedId}`, {
 			method: "PUT",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ reviewStatus: "reviewed" }),
@@ -682,40 +730,11 @@
 			error = "Could not mark the dataset reviewed.";
 			return;
 		}
-		datasetReviewed = true;
-		datasetWarnings = datasetWarnings.filter((warning) => !warning.toLowerCase().includes("not been reviewed"));
-	}
-
-	async function loadTaskKinds() {
-		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
-			taskKinds = [];
-			datasetSamples = [];
-			datasetNeedsImages = false;
-			return;
-		}
-		try {
-			const res = await fetch(
-				`/api/orgs/${orgId}/datasets/${selectedDatasetId}/versions?version=${selectedDatasetVersion}&limit=100`,
-			);
-			if (!res.ok) return;
-			const data = (await res.json()) as {
-				samples?: GoldenDatasetSample[];
-				metadata?: { warnings?: string[]; reviewStatus?: string };
-			};
-			const samples = data.samples ?? [];
-			datasetSamples = samples;
-			taskKinds = [...new Set(samples.map((sample) => sample.kind).filter((kind): kind is GoldenDatasetCaseKind => !!kind))];
-			datasetWarnings = data.metadata?.warnings ?? [];
-			datasetReviewed = data.metadata?.reviewStatus !== "unreviewed";
-			includeRetrieverMetrics = retrieverMetricsAvailable(samples);
-			datasetNeedsImages = casesNeedImages(samples);
-		} catch {
-			taskKinds = [];
-		}
+		if (selectedDatasetId === reviewedId) datasetReviewed = true;
 	}
 
 	async function startRun() {
-		if (!draftBenchmarkId || wizardBusy || !hasReadyDataset || !modelsLoaded || selectedModelIds.size === 0) return;
+		if (!draftBenchmarkId || wizardBusy || !metricsReady || !modelsLoaded || selectedModelIds.size === 0) return;
 		if (selectedMetrics.length === 0) {
 			error = "Select at least one benchmark metric.";
 			return;
@@ -848,7 +867,7 @@
 			datasetId: selectedDatasetId,
 			datasetVersion: selectedDatasetVersion,
 			metrics: selectedMetrics,
-			metricsDatasetKey: metricsFetchedKey ?? restoredMetricsKey,
+			metricsDatasetKey: metricsKey,
 			judgeModelId,
 			parametersText: runParametersText,
 			runConfig,
@@ -903,16 +922,19 @@
 			modelLoadAttempted = true;
 			void loadModels();
 		}
-		const key = `${selectedDatasetId}:${selectedDatasetVersion}`;
-		if (metricsFetchedKey === key) return;
-		void loadSuggestedMetrics();
-		void loadTaskKinds();
+	});
+
+	$effect(() => {
+		const key = datasetKey;
+		if ((currentStep !== "dataset" && currentStep !== "run") || !key || factsKey === key) return;
+		// Only these decide when to load; the metrics it reads must not start it again.
+		untrack(() => void loadDatasetFacts(key));
 	});
 
 	$effect(() => {
 		if ((currentStep !== "dataset" && currentStep !== "run") || !draftBenchmarkId) return;
 		if (datasetsFetchedForEvalId === draftBenchmarkId) return;
-		void fetchDatasets();
+		untrack(() => void fetchDatasets());
 	});
 </script>
 
@@ -1020,7 +1042,7 @@
 				For exact routing checks, use structured output cases with expected <code>topic</code> and <code>queue</code> strings. Include your routing rules in the input or context.
 			</p>
 		{/if}
-		{#if currentStep === "dataset" && datasetsFetchedForEvalId && selectedDatasetId && !hasReadyDataset}
+		{#if datasetsFetchedForEvalId && selectedDatasetId && !hasReadyDataset}
 			<p role="status" class="notice notice--warning mb-4 px-4 py-3 text-sm">
 				The saved dataset{selectedDataset ? ` “${selectedDataset.name}”` : ""} version {selectedDatasetVersion} is unavailable or still processing. Choose a ready version or another dataset.
 			</p>
@@ -1035,6 +1057,8 @@
 			{scenario}
 			{datasets}
 			loading={datasetsLoading}
+			loadError={datasetsError}
+			onretry={() => void fetchDatasets(true)}
 			{selectedDatasetId}
 			{selectedDatasetVersion}
 			onselect={selectDataset}
@@ -1042,13 +1066,24 @@
 			libraryHref={draftBenchmarkId && typeof window !== "undefined"
 				? buildDatasetsHref({ projectId, returnTo: currentReturnPath() })
 				: undefined}
-		/>
+		>
+			{#snippet checks()}
+				<BenchmarkDatasetChecks
+					state={factsState}
+					error={factsError}
+					mismatch={datasetMismatch ? (scenario?.title ?? null) : null}
+					personalData={selectedVersion?.piiStatus === "findings"}
+					warnings={datasetWarnings}
+					reviewed={datasetReviewed}
+					{modelsWithoutImages}
+					disabled={wizardBusy}
+					onretry={() => (factsKey = null)}
+					onreviewed={() => void markDatasetReviewed()}
+					onremovemodels={removeModelsWithoutImages}
+				/>
+			{/snippet}
+		</BenchmarkDatasetPicker>
 	{:else if currentStep === "run"}
-		{#if datasetMismatch}
-			<p role="status" class="notice notice--warning mb-4 px-4 py-3 text-sm">
-				{selectedDataset?.name} isn't a {scenario?.title} dataset, so the metrics below come from its cases rather than from the scenario. Choose another dataset if you meant to test {scenario?.title}.
-			</p>
-		{/if}
 		<div class="panel p-6">
 			<div class="form-group">
 				<label class="form-label" for="eval-title">Benchmark name</label>
@@ -1067,36 +1102,23 @@
 				></textarea>
 			</div>
 			<div class="mt-6 border-t border-line pt-6">
-				{#if metricsLoading}
-					<p class="text-sm text-ink-subtle">Loading suggested metrics…</p>
+				{#if !metricsReady && factsState !== "failed"}
+					<p class="text-sm text-ink-subtle" role="status">Choosing scores for this dataset…</p>
+				{:else if factsState === "failed"}
+					<div class="notice notice--danger flex flex-wrap items-center justify-between gap-3">
+						<p role="alert">{factsError}</p>
+						<button type="button" class="btn btn--secondary btn--sm" onclick={() => (factsKey = null)}>Retry</button>
+					</div>
 				{:else}
-					{#if datasetWarnings.length}
-						<ul class="notice notice--warning mb-4 space-y-1 px-4 py-3 text-xs">
-							{#each datasetWarnings as warning (warning)}
-								<li>{warning}</li>
-							{/each}
-						</ul>
-					{/if}
 					{#if modelsWithoutImages.length > 0}
-						<div role="alert" class="notice notice--warning mb-4 px-4 py-3 text-sm">
-							<p>
-								This dataset sends images, but {modelsWithoutImages.length === 1 ? "this model can't" : "these models can't"} read them:
-								{modelsWithoutImages.map((model) => model.displayName).join(", ")}.
-							</p>
-							<button type="button" class="btn btn--secondary btn--sm mt-2" disabled={wizardBusy} onclick={removeModelsWithoutImages}>
-								Remove {modelsWithoutImages.length === 1 ? "it" : "them"} from the shortlist
-							</button>
+						<div class="mb-4">
+							<BenchmarkDatasetChecks {modelsWithoutImages} disabled={wizardBusy} onremovemodels={removeModelsWithoutImages} />
 						</div>
 					{/if}
-					{#if !datasetReviewed}
-						<button
-							type="button"
-							class="btn btn--secondary mb-4"
-							disabled={wizardBusy}
-							onclick={() => void markDatasetReviewed()}
-						>
-							Mark dataset reviewed
-						</button>
+					{#if droppedMetrics.length > 0}
+						<p role="status" class="notice notice--info mb-4">
+							Scores changed to suit {selectedDataset?.name}. Left out: {droppedMetrics.map(benchmarkMetricLabel).join(", ")}.
+						</p>
 					{/if}
 					<BenchmarkPromptPicker
 						{orgId}
@@ -1147,7 +1169,7 @@
 					{#if sampleCount <= QUICK_CHECK_CASES}
 						<div class="mt-6 mb-5">
 							<p class="text-sm font-semibold text-ink">Run size</p>
-							<p class="mt-0.5 text-xs text-ink-subtle">All {sampleCount} cases. With this few, a full run is already quick.</p>
+							<p class="mt-0.5 text-xs text-ink-subtle">All {caseCount(sampleCount)}. With this few, a full run is already quick.</p>
 						</div>
 					{:else}
 					<fieldset class="mt-6 mb-5">
@@ -1251,8 +1273,9 @@
 			models={railModels}
 			onRemoveModel={currentStep === "run" ? undefined : removeModel}
 			{datasetLabel}
-			scoredMetrics={currentStep === "run" ? selectedMetrics : undefined}
+			scoredMetrics={metricsReady ? selectedMetrics : undefined}
 			{estimate}
+			estimateNote={!hasReadyDataset ? undefined : factsState === "failed" ? "Not known yet" : "Working it out…"}
 			disabled={wizardBusy}
 		/>
 	</div>
@@ -1263,7 +1286,7 @@
 			{[
 				`${selectedModelIds.size} model${selectedModelIds.size === 1 ? "" : "s"}`,
 				...(currentStep === "dataset" && selectedDataset && hasReadyDataset ? [`${selectedDataset.name} v${selectedDatasetVersion}`] : []),
-				...(estimate !== null ? [`${runCases} cases`, `~${estimate.toLocaleString()} credits`] : []),
+				...(estimate !== null ? [caseCount(runCases), `~${estimate.toLocaleString()} credits`] : []),
 			].join(" · ")}
 		</p>
 		<div class="flex items-center gap-3 sm:order-first">
@@ -1341,7 +1364,7 @@
 				<button aria-busy={submitting}
 					type="button"
 					class="btn btn--primary"
-					disabled={wizardBusy || !modelsLoaded || !hasReadyDataset || selectedMetrics.length === 0 || modelsWithoutImages.length > 0}
+					disabled={wizardBusy || !modelsLoaded || !metricsReady || selectedMetrics.length === 0 || modelsWithoutImages.length > 0}
 					onclick={startRun}
 				>
 					{submitting ? "Submitting…" : "Submit benchmark"}

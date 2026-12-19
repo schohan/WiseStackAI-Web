@@ -62,6 +62,16 @@ describe("one scenario catalog for projects and the model step", () => {
 		expect(requiredCapabilitiesForScenario(embeddings)).toContain("embedding");
 	});
 
+	it("has at least one dataset type that fits every scenario that can run", () => {
+		const none = BENCHMARK_SCENARIO_SEEDS.filter(
+			(scenario) => scenario.runsSupported !== false && !DATASET_TASK_TYPE_IDS.some((taskType) => datasetFitsScenario({ taskType }, scenario)),
+		);
+		expect(none.map((scenario) => scenario.id)).toEqual([]);
+		const legal = BENCHMARK_SCENARIO_SEEDS.find((scenario) => scenario.id === "LEGAL_SUMMARIZATION")!;
+		expect(datasetFitsScenario({ taskType: "summarization" }, legal)).toBe(true);
+		expect(datasetFitsScenario({ taskType: "field_extraction" }, legal)).toBe(false);
+	});
+
 	it("fits datasets by the task types a scenario names", () => {
 		const receipts = { id: "DOCUMENT_EXTRACTION", category: "Documents", datasetTaskTypes: ["field_extraction"] };
 		expect(datasetFitsScenario({ sampleId: "RECEIPT_EXTRACTION", taskType: "field_extraction" }, receipts)).toBe(true);

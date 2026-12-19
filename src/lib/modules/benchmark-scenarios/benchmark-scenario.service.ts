@@ -7,6 +7,12 @@ import {
   type BenchmarkScenarioFilters,
 } from "./benchmark-scenario.schema";
 
+/** Which datasets fit is decided in code, so scenarios stored before a change to it follow the catalog too. */
+function withDatasetTypes(scenario: BenchmarkScenarioDocument): BenchmarkScenarioDocument {
+  const seed = BENCHMARK_SCENARIO_SEEDS.find((item) => item.id === scenario.id);
+  return seed ? { ...scenario, datasetTaskTypes: seed.datasetTaskTypes } : scenario;
+}
+
 export class BenchmarkScenarioService {
   private repo: BenchmarkScenarioRepository;
 
@@ -19,7 +25,7 @@ export class BenchmarkScenarioService {
   ): Promise<BenchmarkScenarioDocument[]> {
     const scenarios = await this.repo.findAll(filters);
     if (scenarios.length > 0 || filters.search || filters.category || filters.recommendedOnly) {
-      return scenarios;
+      return scenarios.map(withDatasetTypes);
     }
 
     // Dev fallback so the UI works before seeds are applied locally.
@@ -34,7 +40,7 @@ export class BenchmarkScenarioService {
 
   async getScenario(id: string): Promise<BenchmarkScenarioDocument> {
     const scenario = await this.repo.findById(id);
-    if (scenario) return scenario;
+    if (scenario) return withDatasetTypes(scenario);
 
     const seed = BENCHMARK_SCENARIO_SEEDS.find((s) => s.id === id);
     if (seed) {
