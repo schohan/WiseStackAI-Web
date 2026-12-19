@@ -28,6 +28,8 @@
 	interface Props {
 		orgId: string;
 		datasetId?: string;
+		/** With `datasetId`: the version this upload takes over from. */
+		replaces?: { name: string; version: number; records: number };
 		/** The project the new dataset (or generation job) belongs to. */
 		projectId: string;
 		resumeSynthesisJobId?: string;
@@ -42,6 +44,7 @@
 	let {
 		orgId,
 		datasetId,
+		replaces,
 		projectId,
 		resumeSynthesisJobId,
 		embedded = false,
@@ -237,6 +240,7 @@
 			const payload: Record<string, unknown> = productionLogs
 				? { format: productionLogs.format, samples: productionLogs.data, source: "production_logs" }
 				: { format: "json", samples: importSamples };
+			if (replaces) payload.baseVersion = replaces.version;
 			if (!isNewVersion) {
 				payload.name = name.trim();
 				payload.projectId = projectId;
@@ -370,17 +374,27 @@
 </script>
 
 <div class={projectTabNarrowPageClass(embedded)}>
-	<div class="flex items-center gap-3 mb-6">
-		{#if showPageHeader}
+	<div class="mb-4 flex items-start gap-3">
+		{#if replaces}
+			<div class="min-w-0">
+				<button type="button" class="link mb-3 text-sm" onclick={oncancel}>← Back to {replaces.name}</button>
+				<h1 class="page-title">New version</h1>
+				<p class="page-meta">
+					{#if replaces.version > 0 && replaces.records > 0}
+						Replaces {replaces.records === 1 ? "the record" : `all ${replaces.records} records`} in v{replaces.version}. Benchmarks keep the version they were set up with.
+					{:else}
+						Adds the first records to this dataset.
+					{/if}
+				</p>
+			</div>
+		{:else if showPageHeader}
 			<button
-				class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700"
+				class="link text-sm"
 				onclick={oncancel}
 			>
 				← Back
 			</button>
-			<h1 class="page-title">
-				{isNewVersion ? "Upload New Version" : "Create Golden Dataset"}
-			</h1>
+			<h1 class="page-title">Create dataset</h1>
 		{/if}
 		<div class="ml-auto">
 			<DatasetGuideButton guideId={guideId} />
@@ -406,12 +420,14 @@
 
 	<div class="space-y-6">
 		{#if synthesisJobId}
-			{#if name}<h2 class="text-base font-semibold text-slate-900 dark:text-white">{name}</h2>{/if}
+			{#if name}<h2 class="section-title">{name}</h2>{/if}
 			{#if showingResumedJob && jobStatus === "idle" && !pollError}
-				<p role="status" class="text-sm text-slate-500">Loading generation progress…</p>
+				<p role="status" class="text-sm text-ink-subtle">Loading generation progress…</p>
 			{/if}
 		{:else}
-			<GoldenDatasetHelp variant={mode === "import" && showPageHeader ? "full" : "compact"} />
+			{#if !replaces}
+				<GoldenDatasetHelp variant={mode === "import" && showPageHeader ? "full" : "compact"} />
+			{/if}
 
 			{#if !isNewVersion && mode === "import"}
 				<div class="card p-5">
@@ -444,6 +460,12 @@
 					allowProductionLogs={isNewVersion || taskType === "document_qa"}
 					onproductionlogschange={(file) => (productionLogs = file)}
 				/>
+				{#if replaces}
+					<details>
+						<summary class="cursor-pointer text-sm text-ink-muted">File format, templates and samples</summary>
+						<div class="mt-3"><GoldenDatasetHelp variant="full" /></div>
+					</details>
+				{/if}
 				{#if !isNewVersion && taskTypeUsesCriteria(taskType)}
 					<div class="card p-5">
 						<CriteriaEditor
@@ -492,15 +514,15 @@
 		{/if}
 
 		{#if pollError}
-			<p role="alert" class="text-sm text-red-600">Could not load generation progress.
-				<button type="button" class="text-primary underline" onclick={() => {
+			<p role="alert" class="text-sm text-danger">Could not load generation progress.
+				<button type="button" class="link" onclick={() => {
 					if (synthesisJobId) startPolling(synthesisJobId);
 				}}>Retry</button>
 			</p>
 		{/if}
 
 		{#if synthesisModelLabel}
-			<p class="text-sm text-slate-600 dark:text-slate-300">{synthesisModelLabel}</p>
+			<p class="text-sm text-ink-muted">{synthesisModelLabel}</p>
 		{/if}
 
 		{#if synthesisJobId && jobStatus !== "idle"}
@@ -513,7 +535,7 @@
 		{/if}
 
 		{#if jobStatus === "queued" || jobStatus === "parsing" || jobStatus === "generating"}
-			<p class="text-sm text-slate-600 dark:text-slate-300">You can close this panel and resume from Dataset generation.</p>
+			<p class="text-sm text-ink-muted">You can close this panel and resume from Dataset generation.</p>
 		{/if}
 
 		{#if jobStatus === "ready_for_review"}
@@ -522,7 +544,7 @@
 
 		{#if contextPiiWarning}
 			<div class="notice notice--warning p-3" role="status">
-				<p class="text-sm text-amber-900 dark:text-amber-100">
+				<p>
 					The pasted text holds personal data: {contextPiiWarning}. It was sent to the generation model. The generated cases are scanned again when you save them.
 				</p>
 			</div>
@@ -530,20 +552,20 @@
 
 		{#if uploadError}
 			<div class="notice notice--danger p-3">
-				<p class="text-sm text-red-800">{uploadError}</p>
+				<p role="alert">{uploadError}</p>
 			</div>
 		{/if}
 
 		<div class="flex flex-wrap items-center justify-end gap-3">
 			{#if mode === "import" && !synthesisJobId && importBlocker}
-				<p class="mr-auto text-sm text-slate-600 dark:text-slate-300" role="status">{importBlocker}</p>
+				<p class="mr-auto text-sm text-ink-muted" role="status">{importBlocker}</p>
 			{/if}
 			<button class="btn btn--secondary" onclick={oncancel} disabled={uploading}>
 				{synthesisJobId ? "Close" : "Cancel"}
 			</button>
 			{#if mode === "import" && !synthesisJobId}
 				<button aria-busy={uploading} class="btn btn--primary" disabled={!canSubmitImport || uploading} onclick={handleImportSubmit}>
-					{uploading ? "Saving…" : isNewVersion ? "Upload Version" : "Save Dataset"}
+					{uploading ? "Saving…" : isNewVersion ? `Save as v${(replaces?.version ?? 0) + 1}` : "Save Dataset"}
 				</button>
 			{:else if jobStatus === "ready_for_review"}
 				<button aria-busy={uploading} class="btn btn--primary" disabled={!canCommitSynthesis || uploading} onclick={handleCommitSynthesis}>

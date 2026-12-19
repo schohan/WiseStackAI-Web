@@ -4,6 +4,9 @@
 	 * affected cases, or accept it with a written reason. Matched text is never stored, so only
 	 * types, cases and fields are shown.
 	 */
+	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
+	import { formatProjectHomeDate } from "../../lib/find/project-home";
+
 	interface Finding {
 		type: string;
 		caseId: string;
@@ -27,6 +30,7 @@
 		version,
 		currentVersion,
 		onchanged,
+		onopencase,
 	}: {
 		orgId: string;
 		datasetId: string;
@@ -34,6 +38,8 @@
 		currentVersion: number;
 		/** Called after an action; with the new version's number when one was made. */
 		onchanged: (newVersion?: number) => void;
+		/** Shows one case in the records. */
+		onopencase?: (caseId: string) => void;
 	} = $props();
 
 	let scan = $state<Scan | null>(null);
@@ -44,29 +50,34 @@
 	let busy = $state<"mask" | "exclude" | "acknowledge" | null>(null);
 	let acknowledging = $state(false);
 	let justification = $state("");
+	let asking = $state<"mask" | "exclude">("mask");
+	let askOpen = $state(false);
 
 	const url = $derived(`/api/orgs/${orgId}/datasets/${datasetId}/pii`);
 	const isCurrent = $derived(version === currentVersion);
 	const types = $derived(scan ? Object.keys(scan.totals).filter((type) => scan!.totals[type] > 0) : []);
+
+	function ask(action: "mask" | "exclude") {
+		asking = action;
+		askOpen = true;
+	}
 
 	async function load() {
 		error = null;
 		try {
 			const res = await fetch(`${url}?version=${version}`);
 			const data = await res.json().catch(() => ({}));
-			if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Could not load the PII scan");
+			if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Couldn't load the personal data scan.");
 			scan = data.scan;
 			labels = data.labels;
 			requireClean = Boolean(data.policy?.requireCleanScan);
 			canAct = Boolean(data.canAct);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not load the PII scan";
+			error = err instanceof Error ? err.message : "Couldn't load the personal data scan.";
 		}
 	}
 
 	async function act(action: "mask" | "exclude" | "acknowledge") {
-		if (action === "mask" && !confirm("Create a new version with personal data replaced by tokens such as [EMAIL]? Earlier versions stay as they are.")) return;
-		if (action === "exclude" && !confirm(`Create a new version without the ${scan?.casesAffected ?? ""} affected cases? Earlier versions stay as they are.`)) return;
 		busy = action;
 		error = null;
 		try {
@@ -85,11 +96,17 @@
 			error = err instanceof Error ? err.message : "That didn't work. Try again.";
 		} finally {
 			busy = null;
+			askOpen = false;
 		}
 	}
 
 	function label(type: string) {
 		return labels[type] ?? type;
+	}
+
+	/** "Email addresses" → "email addresses", but "IP addresses" keeps its capitals. */
+	function inSentence(text: string) {
+		return /^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
 	}
 
 	$effect(() => {
@@ -99,97 +116,96 @@
 	});
 </script>
 
-<section class="card mb-4 p-4" aria-labelledby="pii-heading-{datasetId}">
-	<div class="flex flex-wrap items-center gap-2">
-		<h3 id="pii-heading-{datasetId}" class="text-sm font-semibold text-slate-900 dark:text-white">Personal data scan</h3>
-		{#if scan}
-			{#if scan.status === "clean"}
-				<span class="badge badge--success text-xs">Clean</span>
+{#snippet findings(scan: Scan)}
+	<details class="mt-1 text-sm">
+		<summary class="cursor-pointer text-ink-muted">{scan.acknowledged ? "Why it was kept, and where it is" : "Where it was found"}</summary>
+		{#if scan.acknowledged}
+			<p class="mt-1 whitespace-pre-wrap wrap-anywhere">Kept by {scan.acknowledged.by ?? "a former member"} on {formatProjectHomeDate(scan.acknowledged.at)}: “{scan.acknowledged.justification}”</p>
+		{/if}
+		<ul class="mt-2 divide-y divide-line text-xs">
+			{#each scan.findings as finding, i (i)}
+				<li class="flex flex-wrap gap-x-3 py-1.5">
+					{#if onopencase}
+						<button type="button" class="link wrap-anywhere" onclick={() => onopencase(finding.caseId)}>{finding.caseId}</button>
+					{:else}
+						<span class="wrap-anywhere">{finding.caseId}</span>
+					{/if}
+					<span class="text-ink-muted">{label(finding.type)}{finding.count > 1 ? ` ×${finding.count}` : ""} in {finding.field}</span>
+				</li>
+			{/each}
+		</ul>
+		{#if scan.truncated}<p class="mt-1 text-xs text-ink-subtle">Showing the first {scan.findings.length} findings.</p>{/if}
+	</details>
+{/snippet}
+
+{#snippet found(scan: Scan)}
+	{scan.casesAffected} {scan.casesAffected === 1 ? "record holds" : "records hold"}
+	{types.map((type) => `${inSentence(label(type))} (${scan.totals[type]})`).join(", ")}.
+{/snippet}
+
+{#if scan?.status === "findings"}
+	<section class="notice notice--warning p-4" aria-labelledby="pii-heading-{datasetId}">
+		<h2 id="pii-heading-{datasetId}" class="font-semibold">Personal data found in v{version}</h2>
+		<p class="mt-1">{@render found(scan)}</p>
+		{#if requireClean}
+			<p class="mt-1">Your organization requires a clean scan, so benchmarks can't run this version until you mask, remove or keep it with a reason.</p>
+		{/if}
+		{@render findings(scan)}
+		{#if canAct && isCurrent}
+			<div class="mt-3 flex flex-wrap gap-2">
+				<button type="button" class="btn btn--primary btn--sm" disabled={busy !== null} onclick={() => ask("mask")}>Mask personal data</button>
+				<button type="button" class="btn btn--secondary btn--sm" disabled={busy !== null} onclick={() => ask("exclude")}>Remove {scan.casesAffected === 1 ? "this record" : "these records"}</button>
+				<button type="button" class="btn btn--ghost btn--sm" disabled={busy !== null} aria-expanded={acknowledging} onclick={() => (acknowledging = !acknowledging)}>Keep it</button>
+			</div>
+			{#if acknowledging}
+				<label class="mt-3 block font-medium">
+					Why can this personal data stay? <span class="font-normal">(at least 20 characters, recorded in the audit log)</span>
+					<textarea class="form-input mt-1 w-full" rows="2" bind:value={justification} disabled={busy !== null}></textarea>
+				</label>
+				<button aria-busy={busy === "acknowledge"} type="button" class="btn btn--secondary btn--sm mt-2" disabled={busy !== null || justification.trim().length < 20} onclick={() => act("acknowledge")}>
+					{busy === "acknowledge" ? "Saving…" : "Keep with this reason"}
+				</button>
+			{/if}
+		{:else if !isCurrent}
+			<p class="mt-2">Switch to v{currentVersion} to fix this.</p>
+		{/if}
+		{#if error}<p role="alert" class="mt-2 text-danger">{error}</p>{/if}
+	</section>
+{:else if error}
+	<p class="notice notice--danger flex flex-wrap items-center justify-between gap-3">
+		<span role="alert">{error}</span>
+		<button type="button" class="btn btn--secondary btn--sm" onclick={load}>Retry</button>
+	</p>
+{:else if scan}
+	<div class="text-sm text-ink-muted">
+		<p>
+			{#if scan.status === "acknowledged"}
+				<span class="badge badge--neutral mr-1">Kept</span>
+				Personal data: {@render found(scan)}
 			{:else if scan.status === "masked"}
-				<span class="badge badge--success text-xs">Masked</span>
-			{:else if scan.status === "acknowledged"}
-				<span class="badge badge--neutral text-xs">Acknowledged</span>
-			{:else}
-				<span class="badge badge--warning text-xs">Personal data found</span>
-			{/if}
-			<span class="text-xs text-slate-500 dark:text-slate-400">v{version}</span>
-		{:else if !error}
-			<span class="text-xs text-slate-500" role="status">Scanning…</span>
-		{/if}
-	</div>
-
-	{#if scan}
-		{#if scan.status === "clean"}
-			<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-				No email addresses, phone numbers, card or bank numbers, ID numbers, IP addresses, secrets or labelled names were found.
-				{#if scan.derivedFrom?.action === "exclude"}This version leaves out the affected cases from v{scan.derivedFrom.version}.{/if}
-			</p>
-		{:else if scan.status === "masked"}
-			<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+				<span class="badge badge--success mr-1">Masked</span>
 				Personal data from v{scan.derivedFrom?.version} was replaced with tokens such as [EMAIL].
-			</p>
-		{:else}
-			<p class="mt-1 text-sm text-slate-700 dark:text-slate-200">
-				{scan.casesAffected} {scan.casesAffected === 1 ? "case holds" : "cases hold"}:
-				{types.map((type) => `${label(type)} (${scan!.totals[type]})`).join(", ")}.
-			</p>
-			{#if scan.status === "acknowledged" && scan.acknowledged}
-				<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-					Kept by {scan.acknowledged.by ?? "a former member"} on {new Date(scan.acknowledged.at).toLocaleDateString()}:
-					<span class="whitespace-pre-wrap wrap-anywhere">“{scan.acknowledged.justification}”</span>
-				</p>
-			{:else if requireClean}
-				<p class="mt-1 text-sm text-amber-800 dark:text-amber-200">
-					Your organization requires a clean scan, so benchmarks can't run on this version until it is masked, cleaned or acknowledged.
-				</p>
+			{:else}
+				<span class="badge badge--success mr-1">Clean</span>
+				No personal data was found.
+				{#if scan.derivedFrom?.action === "exclude"}This version leaves out the affected records from v{scan.derivedFrom.version}.{/if}
 			{/if}
-			<details class="mt-2 text-sm">
-				<summary class="cursor-pointer text-slate-600 dark:text-slate-300">Where it was found</summary>
-				<table class="mt-2 w-full text-left text-xs">
-					<thead class="text-slate-500 dark:text-slate-400">
-						<tr><th class="py-1 pr-2 font-medium">Case</th><th class="py-1 pr-2 font-medium">Field</th><th class="py-1 pr-2 font-medium">Type</th><th class="py-1 font-medium">Count</th></tr>
-					</thead>
-					<tbody>
-						{#each scan.findings as finding, i (i)}
-							<tr class="border-t border-slate-100 dark:border-gray-800">
-								<td class="py-1 pr-2 font-mono wrap-anywhere">{finding.caseId}</td>
-								<td class="py-1 pr-2">{finding.field}</td>
-								<td class="py-1 pr-2">{label(finding.type)}</td>
-								<td class="py-1">{finding.count}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-				{#if scan.truncated}<p class="mt-1 text-xs text-slate-500">Showing the first {scan.findings.length} findings.</p>{/if}
-			</details>
+		</p>
+		{#if scan.status === "acknowledged"}{@render findings(scan)}{/if}
+	</div>
+{/if}
 
-			{#if canAct && isCurrent && scan.status === "findings"}
-				<div class="mt-3 flex flex-wrap gap-2">
-					<button aria-busy={busy === "mask"} type="button" class="btn btn--primary text-sm" disabled={busy !== null} onclick={() => act("mask")}>
-						{busy === "mask" ? "Masking…" : "Mask personal data"}
-					</button>
-					<button aria-busy={busy === "exclude"} type="button" class="btn btn--secondary text-sm" disabled={busy !== null} onclick={() => act("exclude")}>
-						{busy === "exclude" ? "Removing…" : "Remove affected cases"}
-					</button>
-					<button type="button" class="btn btn--ghost text-sm" disabled={busy !== null} onclick={() => (acknowledging = !acknowledging)}>
-						Keep it
-					</button>
-				</div>
-				{#if acknowledging}
-					<label class="mt-3 block text-sm font-medium">
-						Why can this personal data stay? <span class="font-normal text-slate-500">(at least 20 characters, recorded in the audit log)</span>
-						<textarea class="form-input mt-1 w-full" rows="2" bind:value={justification} disabled={busy !== null}></textarea>
-					</label>
-					<button aria-busy={busy === "acknowledge"} type="button" class="btn btn--secondary mt-2 text-sm" disabled={busy !== null || justification.trim().length < 20} onclick={() => act("acknowledge")}>
-						{busy === "acknowledge" ? "Saving…" : "Keep and acknowledge"}
-					</button>
-				{/if}
-			{:else if !isCurrent && scan.status === "findings"}
-				<p class="mt-2 text-xs text-slate-500">Switch to the latest version to fix this.</p>
-			{/if}
-		{/if}
+<ConfirmDialog
+	bind:open={askOpen}
+	title={asking === "mask" ? "Mask the personal data?" : "Remove the affected records?"}
+	confirmLabel={asking === "mask" ? "Mask in a new version" : "Remove in a new version"}
+	busy={busy !== null}
+	onconfirm={() => act(asking)}
+>
+	{#if asking === "mask"}
+		This makes v{currentVersion + 1} with personal data replaced by tokens such as [EMAIL].
+	{:else}
+		This makes v{currentVersion + 1} without the {scan?.casesAffected} affected {scan?.casesAffected === 1 ? "record" : "records"}.
 	{/if}
-	{#if error}
-		<p role="alert" class="mt-2 text-sm text-danger">{error}</p>
-	{/if}
-</section>
+	v{currentVersion} stays as it is.
+</ConfirmDialog>

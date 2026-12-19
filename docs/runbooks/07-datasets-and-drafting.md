@@ -24,12 +24,18 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
    - Both charges use ledger reason `golden_synthesis` and can trigger the 80% budget warning (`warnIfNearBudget`).
 5. Save: `src/pages/api/orgs/[orgId]/datasets/index.ts` → `GoldenDatasetService` in `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.service.ts`. The dataset count is checked against `maxGoldenDatasets` (unlimited unless a billing override sets it). Personal data is scanned on save.
 
+6. The dataset page: `src/components/datasets/DatasetManager.svelte` (list, `?dataset=<id>` links) → `src/components/datasets/DatasetViewer.svelte` (records, personal-data scan, who uses it, versions, delete).
+   - **Versions:** a new version is added only while the dataset is still at the version it was made from; otherwise the save gets 409 `VERSION_CONFLICT`. Adding cases (drafts, "save as test case") tries again on the newer version, up to 3 times.
+   - **Labelling:** edits the current version in place, unless a benchmark run has used it (queued, running or completed). Then the first label starts a new version.
+   - **Search:** `?q=` on `src/pages/api/orgs/[orgId]/datasets/[datasetId]/versions.ts` searches every record of the version: id, input, context, expected answer and tags (`src/lib/features/golden-datasets/workflows/datasets/case-search.ts`).
+   - **Delete:** refused while any benchmark uses the dataset, or has runs that did. `src/lib/features/golden-datasets/workflows/datasets/dataset-usage.ts` lists them.
+
 ## Data
 
 | Collection or key | Notes |
 | --- | --- |
 | `goldenSynthesisJobs` | `mode`, `status`, `model`, `creditsEstimated`, `creditsCharged`, `draftSamples` |
-| `goldenDatasets`, `goldenDatasetVersions` | Saved datasets; cases live on the version |
+| `goldenDatasets`, `goldenDatasetVersions` | Saved datasets; cases live on the version. `{datasetId, version}` is unique (migration 048) |
 | `datasetSourceDocuments` | Uploaded documents for generation |
 | `jobQueue` | `type: "golden_synthesis"`, `status`, `attempts`, `lastError`. Finished jobs are deleted after 7 days |
 | `creditUsageRecords` | Reason `golden_synthesis` |
@@ -55,6 +61,9 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
+| "This dataset has changed since you opened it" | Someone saved a version first | Reload and upload again |
+| A dataset can't be deleted | The benchmarks it lists use it, or their past runs did | Delete those benchmarks first |
+| `pnpm db:migrate` stops with "Some dataset versions are stored twice" | See "Two versions with one number" below | Fix those, then migrate again |
 | "No model is available for drafting…" | Nothing resolves for that input type | Org admin chooses one; otherwise see 02 |
 | "…more than the N your organization allows for one generation" | Per-generation cap | Use fewer cases, or raise it in AI defaults |
 | "…of this month's N-credit generation budget is used" | Monthly budget | Raise it in AI defaults |
@@ -68,3 +77,13 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 ## Undo
 
 Delete or archive the dataset from the library. Credits for drafts and commits aren't refunded.
+
+## Two versions with one number
+
+Before migration 048, two saves at the same moment could both store, say, v2. The migration never picks one; it stops and names them. For each `<dataset id> v<number>`:
+
+1. Back up the database.
+2. `db.goldenDatasetVersions.find({datasetId: ObjectId("<dataset id>"), version: <number>}, {createdAt: 1, createdBy: 1, "metadata.sampleCount": 1})` shows both.
+3. `db.goldenDatasets.findOne({_id: ObjectId("<dataset id>")}, {versions: 1})` shows which `versionId` the dataset lists.
+4. If only one is listed, the other is left over from a save that failed: delete that document. If both are listed, ask the dataset's owner which cases are right, and remove the other document and its entry in `versions`.
+5. Run `pnpm db:migrate` again.

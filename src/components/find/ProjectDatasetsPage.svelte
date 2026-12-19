@@ -58,6 +58,6 @@
 >
 	<ProjectTabs {orgId} {projectId} current="datasets" {showQuickCompare} {showBenchmarks} />
 	<ProjectTabPanel>
-		<DatasetManager {orgId} {projectId} {canCreate} {canEdit} {canDelete} {returnTo} {initialView} embedded />
+		<DatasetManager {orgId} {projectId} {canCreate} {canEdit} {canDelete} {returnTo} {initialView} />
 	</ProjectTabPanel>
 </FindModelsProjectLayout>

@@ -6,7 +6,11 @@
 	import CaseLabeller from "./CaseLabeller.svelte";
 	import DatasetPiiPanel from "./DatasetPiiPanel.svelte";
 	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
+	import DatasetUsage from "./DatasetUsage.svelte";
+	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
 	import { selectReadyDatasetVersion } from "./dataset-display";
+	import { formatProjectHomeDate } from "../../lib/find/project-home";
+	import type { DatasetUse } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 	interface DatasetVersionRef {
 		version: number;
@@ -47,10 +51,12 @@
 		onback: () => void;
 		useHref?: (version: number) => string;
 		onversionuploaded: () => void;
-		ondelete: (dataset: Dataset) => void;
+		/** Details changed here, such as the name or what the dataset tests. */
+		onchanged: (changes: Partial<Dataset>) => void;
+		ondeleted: () => void;
 	}
 
-	let { orgId, dataset, canEdit, canDelete, onback, useHref, onversionuploaded, ondelete }: Props = $props();
+	let { orgId, dataset, canEdit, canDelete, onback, useHref, onversionuploaded, onchanged, ondeleted }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let selectedVersion = $state(selectReadyDatasetVersion(dataset)?.version ?? dataset.currentVersion);
@@ -103,15 +109,14 @@
 
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? "Failed to update dataset");
+				throw new Error(data.error ?? "Couldn't save the dataset.");
 			}
 
 			const updated = (await res.json()) as Dataset;
-			dataset.name = updated.name;
-			dataset.description = updated.description;
+			onchanged({ name: updated.name, description: updated.description });
 			editing = false;
 		} catch (err) {
-			editError = err instanceof Error ? err.message : "Failed to save";
+			editError = err instanceof Error ? err.message : "Couldn't save the dataset.";
 		} finally {
 			editSaving = false;
 		}
@@ -122,15 +127,77 @@
 		onversionuploaded();
 	}
 
-	function formatDate(dateStr: string): string {
-		return new Date(dateStr).toLocaleDateString("en-US", {
-			month: "short",
-			day: "numeric",
-			year: "numeric",
-			hour: "2-digit",
-			minute: "2-digit",
-		});
+	const currentRecords = $derived(dataset.versions.find((version) => version.version === dataset.currentVersion)?.sampleCount ?? 0);
+	const shown = $derived(dataset.versions.find((version) => version.version === selectedVersion));
+	/** What the records are searched for; a personal-data finding searches for its record. */
+	let query = $state("");
+	let recordsElement = $state<HTMLElement | null>(null);
+
+	function openCase(caseId: string) {
+		query = caseId;
+		recordsElement?.scrollIntoView({ block: "start", behavior: "smooth" });
 	}
+
+	let usage = $state<DatasetUse[] | null>(null);
+	let usageError = $state(false);
+	let askDelete = $state(false);
+	/** Set by a delete that benchmarks stop, so the list reads as the reason. */
+	let deleteBlocked = $state(false);
+	let deleting = $state(false);
+	let deleteError = $state<string | null>(null);
+
+	async function loadUsage(): Promise<DatasetUse[] | null> {
+		usageError = false;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/datasets/${dataset._id}/usage`);
+			if (!res.ok) throw new Error();
+			usage = ((await res.json()) as { usage: DatasetUse[] }).usage;
+			return usage;
+		} catch {
+			usageError = true;
+			return null;
+		}
+	}
+
+	async function startDelete() {
+		deleting = true;
+		deleteError = null;
+		deleteBlocked = false;
+		const uses = await loadUsage();
+		deleting = false;
+		if (uses === null) deleteError = "Couldn't check what uses this dataset. Try again.";
+		else if (uses.length > 0) deleteBlocked = true;
+		else askDelete = true;
+	}
+
+	async function confirmDelete() {
+		deleting = true;
+		deleteError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/datasets/${dataset._id}`, { method: "DELETE" });
+			if (res.ok) {
+				ondeleted();
+				return;
+			}
+			const data = (await res.json().catch(() => ({}))) as { error?: string; usage?: DatasetUse[] };
+			if (data.usage) {
+				// A benchmark started using it after the check.
+				usage = data.usage;
+				deleteBlocked = true;
+				askDelete = false;
+				return;
+			}
+			throw new Error(data.error);
+		} catch (err) {
+			deleteError = (err instanceof Error && err.message) || "Couldn't delete this dataset. Try again.";
+		} finally {
+			deleting = false;
+		}
+	}
+
+	$effect(() => {
+		void loadUsage();
+	});
 
 	function formatSize(mb: number): string {
 		if (mb < 1) return `${Math.round(mb * 1024)} KB`;
@@ -155,132 +222,139 @@
 		{orgId}
 		projectId={dataset.projectId}
 		datasetId={dataset._id}
+		embedded
+		replaces={{ name: dataset.name, version: dataset.currentVersion, records: currentRecords }}
 		onsave={handleVersionUploaded}
 		oncancel={() => (addingVersion = false)}
 	/>
 {:else}
-	<!-- Back button -->
-	<button
-			class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 mb-4"
-			onclick={onback}
-		>
-			<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-			</svg>
-			Back to datasets
-		</button>
+	<button type="button" class="link mb-3 text-sm" onclick={onback}>← Back to datasets</button>
 
-	<!-- Dataset header -->
-	<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
-		<div>
-			{#if editing}
-				<div class="space-y-3 max-w-md">
-					<input
-						type="text"
-						class="form-input w-full text-lg font-bold"
-						bind:value={editName}
-					/>
-					<textarea
-						class="form-input w-full"
-						rows="2"
-						bind:value={editDescription}
-						placeholder="Description (optional)"
-					></textarea>
-					{#if editError}
-						<p class="text-sm text-danger">{editError}</p>
-					{/if}
-					<div class="flex gap-2">
-						<button aria-busy={editSaving} class="btn btn--primary text-sm" onclick={saveEdit} disabled={editSaving || !editName.trim()}>
-							{editSaving ? "Saving..." : "Save"}
-						</button>
-						<button class="btn btn--secondary text-sm" onclick={cancelEdit} disabled={editSaving}>
-							Cancel
-						</button>
-					</div>
+	<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+		{#if editing}
+			<div class="w-full max-w-lg space-y-3">
+				<label class="form-label block">
+					Name
+					<input type="text" class="form-input mt-1 w-full" maxlength="200" bind:value={editName} />
+				</label>
+				<label class="form-label block">
+					Description <span class="font-normal text-ink-subtle">(optional)</span>
+					<textarea class="form-input mt-1 w-full" rows="2" bind:value={editDescription}></textarea>
+				</label>
+				{#if editError}<p class="text-error" role="alert">{editError}</p>{/if}
+				<div class="flex gap-2">
+					<button type="button" aria-busy={editSaving} class="btn btn--primary btn--sm" onclick={saveEdit} disabled={editSaving || !editName.trim()}>
+						{editSaving ? "Saving…" : "Save"}
+					</button>
+					<button type="button" class="btn btn--ghost btn--sm" onclick={cancelEdit} disabled={editSaving}>Cancel</button>
 				</div>
-			{:else}
-				<h1 class="page-title">{dataset.name}</h1>
-				{#if dataset.description}
-					<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">{dataset.description}</p>
-				{/if}
-			{/if}
-		</div>
-		{#if !editing}
+			</div>
+		{:else}
+			<div class="min-w-0">
+				<h1 class="page-title wrap-anywhere">{dataset.name}</h1>
+				<p class="page-meta">
+					{#if shown}v{shown.version}{shown.version === dataset.currentVersion ? "" : ` of ${dataset.currentVersion}`} · {shown.sampleCount} {shown.sampleCount === 1 ? "record" : "records"} · Added {formatProjectHomeDate(shown.createdAt)}{:else}No records yet{/if}
+					{#if usage}· {#if usage.length > 0}<a class="link" href="#dataset-usage">Used by {usage.length} {usage.length === 1 ? "benchmark" : "benchmarks"}</a>{:else}Not used by a benchmark yet{/if}{/if}
+				</p>
+				{#if dataset.description}<p class="mt-1 max-w-3xl text-sm text-ink-muted wrap-anywhere">{dataset.description}</p>{/if}
+			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				{#if useHref && selectReadyDatasetVersion(dataset, selectedVersion)}
-					<a class="btn btn--primary text-sm" href={useHref(selectedVersion)}>
-						Use v{selectedVersion} in benchmark
-					</a>
+					<a class="btn btn--primary btn--sm" href={useHref(selectedVersion)}>Use v{selectedVersion} in benchmark</a>
 				{/if}
 				{#if canEdit}
-					<button class="btn btn--secondary text-sm" onclick={startEdit}>Edit</button>
-					<button class="btn btn--secondary text-sm" onclick={() => (addingVersion = true)}>
-						Add Version
-					</button>
+					<button type="button" class="btn btn--secondary btn--sm" onclick={() => (addingVersion = true)}>New version</button>
+					<button type="button" class="btn btn--secondary btn--sm" onclick={startEdit}>Edit name</button>
 				{/if}
 				{#if canDelete}
-					<button
-						class="btn btn--ghost text-sm text-danger"
-						onclick={() => ondelete(dataset)}
-					>
-						Delete
-					</button>
+					<button type="button" class="btn btn--ghost btn--sm text-danger" aria-busy={deleting} disabled={deleting} onclick={startDelete}>Delete…</button>
 				{/if}
 			</div>
 		{/if}
 	</div>
 
-	<DatasetTaskSettings {orgId} {dataset} {selectedVersion} {canEdit} />
+	<div class="space-y-4">
+		{#if deleteBlocked && usage}
+			<div class="notice notice--warning" role="alert">
+				<p class="font-medium">This dataset can't be deleted yet. Delete these benchmarks first:</p>
+				<DatasetUsage {usage} projectId={dataset.projectId} currentVersion={dataset.currentVersion} />
+			</div>
+		{/if}
+		{#if deleteError && !askDelete}<p class="notice notice--danger" role="alert">{deleteError}</p>{/if}
 
-	{#if dataset.currentVersion > 0}
-		<DatasetPiiPanel
-			{orgId}
-			datasetId={dataset._id}
-			version={selectedVersion}
-			currentVersion={dataset.currentVersion}
-			onchanged={(newVersion) => {
-				if (newVersion) selectedVersion = newVersion;
-				onversionuploaded();
-			}}
-		/>
-	{/if}
+		<DatasetTaskSettings {orgId} {dataset} {selectedVersion} {canEdit} onsaved={onchanged} />
 
-	{#if extraction && canEdit}
-		<div class="mb-4 flex flex-wrap items-center gap-3">
-			<DatasetImageBatch {orgId} datasetId={dataset._id} teamId={dataset.teamId} onadded={() => onversionuploaded()} />
-			{#if dataset.currentVersion > 0}
-				<button type="button" class="btn {unreviewedCases > 0 ? 'btn--primary' : 'btn--secondary'} text-sm" onclick={() => (labelling = true)}>
-					Label cases
-				</button>
-				{#if unreviewedCases > 0 && selectedVersion === dataset.currentVersion}
-					<p class="text-sm text-amber-800 dark:text-amber-200">
-						{unreviewedCases === 1 ? "1 case has" : `${unreviewedCases} cases have`} model pre-filled fields to review.
-					</p>
+		{#if dataset.currentVersion > 0}
+			<DatasetPiiPanel
+				{orgId}
+				datasetId={dataset._id}
+				version={selectedVersion}
+				currentVersion={dataset.currentVersion}
+				onopencase={openCase}
+				onchanged={(newVersion) => {
+					if (newVersion) selectedVersion = newVersion;
+					onversionuploaded();
+				}}
+			/>
+		{/if}
+
+		{#if extraction && canEdit}
+			<div class="flex flex-wrap items-center gap-3">
+				<DatasetImageBatch {orgId} datasetId={dataset._id} teamId={dataset.teamId} onadded={() => onversionuploaded()} />
+				{#if dataset.currentVersion > 0}
+					<button type="button" class="btn {unreviewedCases > 0 ? 'btn--primary' : 'btn--secondary'} btn--sm" onclick={() => (labelling = true)}>Label cases</button>
+					{#if unreviewedCases > 0 && selectedVersion === dataset.currentVersion}
+						<p class="text-sm text-amber-800 dark:text-amber-200">
+							{unreviewedCases === 1 ? "1 case has" : `${unreviewedCases} cases have`} model pre-filled fields to review.
+						</p>
+					{/if}
 				{/if}
+			</div>
+		{/if}
+
+		{#if dataset.currentVersion > 0}
+			<div bind:this={recordsElement} class="scroll-mt-4">
+				<DatasetRecords {orgId} {dataset} {selectedVersion} bind:query onmetadata={(metadata) => (unreviewedCases = metadata.unreviewedCases ?? 0)}>
+					{#snippet controls()}
+						{#if dataset.versions.length > 1}
+							<select class="form-select w-auto text-sm" aria-label="Version" bind:value={selectedVersion}>
+								{#each [...dataset.versions].reverse() as version (version.version)}
+									<option value={version.version}>v{version.version}{version.version === dataset.currentVersion ? " (latest)" : ""}{version.status !== "ready" ? ` · ${version.status}` : ""}</option>
+								{/each}
+							</select>
+						{/if}
+					{/snippet}
+				</DatasetRecords>
+			</div>
+		{/if}
+
+		<section id="dataset-usage" class="panel scroll-mt-4" aria-labelledby="dataset-usage-title">
+			<h2 id="dataset-usage-title" class="section-title">Used by</h2>
+			{#if usage?.length}
+				<DatasetUsage {usage} projectId={dataset.projectId} currentVersion={dataset.currentVersion} />
+				<p class="mt-1 text-xs text-ink-subtle">A benchmark keeps the version it was set up with until you change it there.</p>
+			{:else if usageError}
+				<p class="mt-1 text-sm text-ink-muted">Couldn't load this. <button type="button" class="link" onclick={loadUsage}>Retry</button></p>
+			{:else if usage}
+				<p class="mt-1 text-sm text-ink-muted">No benchmark uses this dataset yet.</p>
+			{:else}
+				<p class="mt-1 text-sm text-ink-muted" role="status">Loading…</p>
 			{/if}
-		</div>
-	{/if}
+		</section>
 
-	<DatasetRecords {orgId} {dataset} {selectedVersion} onmetadata={(metadata) => (unreviewedCases = metadata.unreviewedCases ?? 0)}>
-		{#snippet controls()}
-			<label class="flex items-center gap-2 text-sm">
-				Version
-				<select class="form-input text-sm" bind:value={selectedVersion}>
-					{#each [...dataset.versions].reverse() as version (version.version)}
-						<option value={version.version}>v{version.version}{version.status !== "ready" ? ` · ${version.status}` : ""}</option>
-					{/each}
-				</select>
-			</label>
-		{/snippet}
-	</DatasetRecords>
+		<details class="text-sm text-ink-muted">
+			<summary class="cursor-pointer">Version history</summary>
+			<ul class="mt-2 space-y-1">
+				{#each [...dataset.versions].reverse() as version (version.version)}
+					<li>v{version.version} · {version.sampleCount} {version.sampleCount === 1 ? "record" : "records"} · {formatProjectHomeDate(version.createdAt)}{version.status !== "ready" ? ` · ${version.status}` : ""}</li>
+				{/each}
+			</ul>
+			<p class="mt-2">Created {formatProjectHomeDate(dataset.createdAt)} · {formatSize(dataset.versions.reduce((total, version) => total + version.storageSizeMb, 0))} stored</p>
+		</details>
+	</div>
 
-	<details class="mt-4 text-sm text-slate-600 dark:text-slate-300">
-		<summary class="cursor-pointer">Dataset details and version history</summary>
-		<p class="my-3">{dataset.format.toUpperCase()} · Created {formatDate(dataset.createdAt)} · {formatSize(dataset.versions.reduce((total, version) => total + version.storageSizeMb, 0))} total storage</p>
-		<ul class="space-y-1">
-			{#each [...dataset.versions].reverse() as version (version.version)}
-				<li>v{version.version} · {version.sampleCount} records · {version.status} · {formatDate(version.createdAt)}</li>
-			{/each}
-		</ul>
-	</details>
+	<ConfirmDialog bind:open={askDelete} title={`Delete "${dataset.name}"?`} confirmLabel="Delete" tone="danger" busy={deleting} onconfirm={confirmDelete}>
+		{dataset.versions.length > 1 ? `All ${dataset.versions.length} versions are` : "It is"} deleted for good. No benchmark uses it.
+		{#if deleteError}<p class="mt-2 text-danger" role="alert">{deleteError}</p>{/if}
+	</ConfirmDialog>
 {/if}

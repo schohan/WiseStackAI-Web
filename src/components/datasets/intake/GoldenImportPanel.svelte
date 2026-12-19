@@ -229,12 +229,12 @@
 </script>
 
 <div class="card p-5">
-	<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-1">
-		{file ? "File Selected" : "Upload golden file"}
+	<h2 class="text-sm font-semibold text-ink mb-1">
+		{file ? "File" : "Choose a file"}
 	</h2>
 	{#if allowProductionLogs && !file}
 		<fieldset class="mb-3">
-			<legend class="text-sm text-slate-700 dark:text-slate-300 mb-1">What's in the file?</legend>
+			<legend class="text-sm text-ink mb-1">What's in the file?</legend>
 			<div class="flex flex-wrap gap-4 text-sm">
 				<label class="flex items-center gap-2">
 					<input type="radio" name="import-contents" value="cases" checked={contents === "cases"} onchange={() => (contents = "cases")} />
@@ -254,13 +254,13 @@
 		</fieldset>
 	{/if}
 	{#if contents === "production_logs"}
-		<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+		<p class="text-xs text-ink-subtle mb-3">
 			One row per request: <code>query</code>, <code>retrieved_chunks</code> (a list, or <code>|</code>-separated in
 			CSV) and optional <code>answer</code>. Every model is asked again with the same chunks. Imported cases start
 			unreviewed.
 		</p>
 	{:else}
-		<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+		<p class="text-xs text-ink-subtle mb-3">
 			JSON and JSONL must contain typed samples. CSV maps <code>input</code>, <code>expectedOutput</code>, and optional <code>id</code>/<code>kind</code> to typed samples.
 		</p>
 	{/if}
@@ -270,7 +270,7 @@
 		<div
 			class="border-2 border-dashed rounded-lg p-8 text-center transition-colors {dragOver
 				? 'border-sky-400 bg-sky-50 dark:bg-sky-900/20'
-				: 'border-slate-300 dark:border-gray-600'}"
+				: 'border-line'}"
 			ondrop={(e) => {
 				e.preventDefault();
 				dragOver = false;
@@ -286,7 +286,7 @@
 			aria-label="File upload drop zone"
 		>
 			<label class="btn btn--secondary text-sm cursor-pointer">
-				Browse Files
+				Choose file
 				<input
 					type="file"
 					accept=".json,.csv,.jsonl"
@@ -297,34 +297,34 @@
 					}}
 				/>
 			</label>
-			<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Accepts .json, .csv, and .jsonl</p>
+			<p class="text-xs text-ink-subtle mt-2">Accepts .json, .csv, and .jsonl</p>
 		</div>
 		{#if contents === "cases" && samples.length === 0}
 		<div class="mt-3 flex items-center gap-3">
-			<span class="text-xs text-slate-500 dark:text-slate-400">Or write cases here:</span>
+			<span class="text-xs text-ink-subtle">Or write the records here:</span>
 			<button type="button" class="btn btn--secondary text-xs" onclick={addManualSample}>
 				Add a case
 			</button>
 		</div>
 		{/if}
 	{:else}
-		<div class="flex items-center justify-between bg-slate-50 dark:bg-gray-800 rounded-lg p-3">
+		<div class="flex items-center justify-between bg-surface-muted rounded-lg p-3">
 			<div>
-				<p class="text-sm font-medium text-slate-900 dark:text-white">{file.name}</p>
-				<p class="text-xs text-slate-500">
+				<p class="text-sm font-medium text-ink">{file.name}</p>
+				<p class="text-xs text-ink-subtle">
 					{format?.toUpperCase()} · {contents === "production_logs" ? `${logRows} logged requests` : `${samples.length} samples`}
 				</p>
 			</div>
-			<button class="text-slate-400 hover:text-slate-600 p-1" onclick={clearFile} aria-label="Remove file">×</button>
+			<button class="text-ink-subtle hover:text-ink p-1" onclick={clearFile} aria-label="Remove file">×</button>
 		</div>
 	{/if}
 
 	{#if !file && samples.length > 0}
 		<ol class="mt-4 space-y-3">
 			{#each samples as sample, index (sample.id)}
-				<li class="rounded-lg border border-slate-200 p-3 dark:border-gray-700">
+				<li class="rounded-lg border border-line p-3">
 					<div class="mb-2 flex items-center justify-between gap-2">
-						<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Case {index + 1}</p>
+						<p class="text-xs font-medium text-ink-muted">Case {index + 1}</p>
 						<button type="button" class="btn btn--ghost px-2 text-xs" aria-label={`Remove case ${index + 1}`}
 							onclick={() => removeManualSample(index)}>Remove</button>
 					</div>
@@ -345,7 +345,7 @@
 						</div>
 						<div>
 							<label class="form-label text-xs" for={`manual-${sample.id}-expected`}>
-								Expected answer {#if expectedRequired}<span class="text-danger">*</span>{:else}<span class="font-normal text-slate-500">(optional)</span>{/if}
+								Expected answer {#if expectedRequired}<span class="text-danger">*</span>{:else}<span class="font-normal text-ink-subtle">(optional)</span>{/if}
 							</label>
 							<textarea
 								id={`manual-${sample.id}-expected`}
@@ -361,7 +361,7 @@
 						</div>
 					</div>
 					<details class="mt-2">
-						<summary class="cursor-pointer text-xs text-slate-500 dark:text-slate-400">More</summary>
+						<summary class="cursor-pointer text-xs text-ink-subtle">More</summary>
 						<div class="mt-2 grid gap-3 sm:grid-cols-2">
 							<div>
 								<label class="form-label text-xs" for={`manual-${sample.id}-kind`}>Answer type</label>
@@ -402,7 +402,7 @@
 
 	{#if parseError}
 		<div class="notice notice--danger mt-3 p-3">
-			<p class="text-sm text-red-800 dark:text-red-200">{parseError}</p>
+			<p role="alert">{parseError}</p>
 		</div>
 	{/if}
 
@@ -410,16 +410,16 @@
 		<div class="mt-4 overflow-x-auto">
 			<table class="w-full text-sm">
 				<thead>
-					<tr class="border-b border-slate-200 dark:border-gray-700">
-						<th class="text-left py-2 px-2 text-xs uppercase text-slate-500">Kind</th>
-						<th class="text-left py-2 px-2 text-xs uppercase text-slate-500">Input</th>
-						<th class="text-left py-2 px-2 text-xs uppercase text-slate-500">Expected</th>
+					<tr class="border-b border-line">
+						<th class="text-left py-2 px-2 text-xs uppercase text-ink-subtle">Kind</th>
+						<th class="text-left py-2 px-2 text-xs uppercase text-ink-subtle">Input</th>
+						<th class="text-left py-2 px-2 text-xs uppercase text-ink-subtle">Expected</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each previewSamples as sample}
-						<tr class="border-b border-slate-100 dark:border-gray-800">
-							<td class="py-2 px-2 text-xs text-slate-500">{sample.kind}</td>
+						<tr class="border-b border-line">
+							<td class="py-2 px-2 text-xs text-ink-subtle">{sample.kind}</td>
 							<td class="py-2 px-2 max-w-xs truncate">{truncate(sample.input, 60)}</td>
 							<td class="py-2 px-2 max-w-xs truncate">{truncate(expectedText(sample), 60)}</td>
 						</tr>

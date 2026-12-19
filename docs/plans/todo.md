@@ -1,3 +1,50 @@
+# Project datasets: records first, safe versions, an honest delete (2026-12-19, built)
+
+Reviewed `src/components/datasets/DatasetManager.svelte`, `DatasetViewer.svelte`, `DatasetRecords.svelte`, `DatasetPiiPanel.svelte`, `DatasetTaskSettings.svelte` and the version form at `/app/projects/6b24116c9ecfedd083e096c1/datasets` (one sample dataset of 12 records; another project's dataset was opened by link). Writes were blocked.
+
+**Findings**
+1. A refused delete gives no reason (reproduced). The dialog stays open and says nothing; the message is drawn only on the list page, and there it reads `Dataset "6b24…" is referenced by active benchmarks`, with an id and no benchmark names.
+2. Two saves at once can both create "v2" (from the code). `createVersion` works out the next number from what it read and `pushVersion` doesn't check it. Runs look a version up by its number, so a run could use the other file's cases. `appendSamples` can also drop cases added in between. Same fault as prompts had.
+3. Another project's dataset opens inside this one through `?dataset=` (reproduced), under this project's name, with Edit and Delete.
+4. A broken link says "Dataset saved. Could not open its details." (reproduced). Nothing was saved.
+5. Opening a dataset doesn't change the address. Reload or Back loses your place, and a dataset can't be shared. Two parameters (`dataset`, `datasetId`) do the same job.
+6. The records are the last thing on the page. The nine-option "What are you testing?" form is always open above them: the first record is at about 1,160px on desktop and 1,800px on a phone, where the page is 3,340px tall.
+7. Records show raw JSON, `{"prompt":"How many days…"}`, instead of the question. The "Criteria" column shows tags. The record panel repeats raw JSON and ends with internal fields (Environment, Metadata).
+8. Records can't be searched, and the open record has no next or previous.
+9. "Add Version" replaces every case, but nothing says so, or that benchmarks keep the version they chose. The form opens with a long file-format guide and sample downloads; the file picker is below the fold, and it uses its own narrow layout.
+10. Nothing shows which benchmarks use a dataset or which version, in the list or on the page.
+11. Labelling changes the current version in place even when runs already used it (from the code), so an old run's cases may no longer match what it was scored against.
+12. The list rows lack what the dataset tests, when it changed and who uses it. Search shows for a single dataset. The empty page says only "Use Add dataset".
+13. `window.confirm` for masking and removing cases, a hand-written delete dialog, hand-written menu and colours; "Dataset generation" drafts still look for a scope that no longer exists.
+14. The scan panel takes as much room for "Clean" as for a problem.
+
+**Plan**
+- [x] **Versions are never mixed up:** a new version is added only if the dataset is still at the version it was built from; adding cases tries again on the newer one. A unique index on dataset and version, with a check for existing duplicates first. Tests.
+- [x] **Delete says what's in the way:** it first lists the benchmarks that use the dataset, by name with links, and asks only when there are none. Any error shows in the dialog. `ConfirmDialog`. Tests.
+- [x] Opening a dataset puts `?dataset=<id>` in the address, so Back, reload and sharing work; the old `datasetId` still opens it. A dataset from another project, or a broken link, says "This dataset isn't in this project".
+- [x] **Records first.** Under the title: one line (version, records, what it tests, who uses it), any personal-data problem, then the records. What it tests becomes a summary with **Change**, opening the form; it stays open when nothing is set.
+- [x] Records read as text: the question or prompt itself, the expected answer, tags named "Tags"; JSON only where the case really is structured. Internal fields go under "Details".
+- [x] Search in the records (on the server, the version's whole list), and Previous / Next in the record panel, with arrow keys.
+- [x] **New version** says "Replaces all 12 records in v1. Benchmarks keep the version they chose." The file picker comes first; the format guide and samples are folded below it. Project layout.
+- [x] "Used by" on the dataset page: benchmarks with the version each runs, and whether a newer one exists. A count in the list.
+- [x] Labelling a version that a finished run has used starts a new version first, and says so; otherwise it edits in place as now. Tests.
+- [x] List rows: name, what it tests, version and records, updated date, used by, personal-data mark. Search past 8 datasets. The empty page offers the three ways to add one.
+- [x] The scan is one line when clean, masked or kept; the full panel only for open findings. `ConfirmDialog` for mask and remove.
+- [x] Shared menu, badges, notices and role colours in the files touched; remove the dead scope code.
+- [x] Runbook 07, coding standards if a shared piece is added, todo review; vitest, svelte-check, astro check; browser at 1440 and 375px, light and dark, writes blocked or stand-in data.
+
+**Not planned (needs its own decision):** editing, adding or removing single cases here; downloading a dataset; the generate and template drawers beyond shared styles; moving a dataset to another project.
+
+**Review**
+- Versions: `pushVersion` only moves a dataset on from the version it was read at; the loser gets 409 `VERSION_CONFLICT`. Adding cases tries again on the newer version (storage overage is charged once). Migration 048 makes `{datasetId, version}` unique, and stops and names any existing duplicates. A number left by a save that stopped half way is freed after a minute. **`pnpm db:migrate` has not been run on this database.**
+- An upload also says which version it replaces, so it can't replace one the person hasn't seen.
+- Delete: `usage` lists benchmarks, including archived ones and ones whose past runs used the dataset, because those already blocked it. The list shows as a notice on the page rather than in the dialog, which opens only when nothing blocks. A failed delete, or a benchmark added in between, shows its reason.
+- Labelling a version that a run has used (queued and running count too) starts a new version with the same review state and accepted findings.
+- **Changed from the plan:** when nothing says what a dataset tests, the page shows a one-line prompt with "Choose" instead of the open form, which still pushed the records to 1,970px on a phone.
+- Added: a personal-data finding is a link that shows its record.
+- First record: 1,160px to 670px on desktop; on a phone 1,800px to about 1,010px with open personal-data findings.
+- Checked in the browser at 1440 and 375px, light and dark, with every write blocked or stood in for: links, Back and Forward, another project's dataset, delete (blocked, failed, blocked in between), search, paging past 50 records, new version, labelling into v2, an empty project. No real upload, delete, mask or label was run.
+
 # Project prompts: versions you can see, a default you can trust (2026-12-19, built)
 
 Reviewed `src/components/find/ProjectPromptsPage.svelte`, `src/components/prompts/PromptEditorPage.svelte` and `PromptPinPanel.svelte` at `/app/projects/6b24116c9ecfedd083e096c1/prompts` (two test prompts, no default). States this project lacks (old default, default that won't load, 73 prompts, read-only viewer) were checked with stand-in data and writes blocked.

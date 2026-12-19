@@ -204,14 +204,16 @@ export class GoldenDatasetRepository {
     return result[0]?.total ?? 0;
   }
 
+  /** Makes `versionRef` the current version, unless another one was added since `baseVersion` was read (null). */
   async pushVersion(
     datasetId: ObjectId,
     versionRef: DatasetVersionRef,
+    baseVersion: number,
   ): Promise<GoldenDatasetDocument | null> {
     return this.db
       .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
       .findOneAndUpdate(
-        { _id: datasetId, organizationId: this.orgId },
+        { _id: datasetId, organizationId: this.orgId, currentVersion: baseVersion },
         {
           $push: { versions: versionRef },
           $set: {
@@ -236,6 +238,20 @@ export class GoldenDatasetRepository {
       _id: result.insertedId,
       ...doc,
     } as GoldenDatasetVersionDocument;
+  }
+
+  async deleteVersion(versionId: ObjectId): Promise<void> {
+    await this.db
+      .collection(GOLDEN_DATASET_VERSIONS_COLLECTION)
+      .deleteOne({ _id: versionId, organizationId: this.orgId });
+  }
+
+  /** A version stored before `before` that its dataset never listed: a save that stopped half way. */
+  async deleteUnlistedVersion(datasetId: ObjectId, version: number, before: Date): Promise<boolean> {
+    const result = await this.db
+      .collection(GOLDEN_DATASET_VERSIONS_COLLECTION)
+      .deleteOne({ datasetId, organizationId: this.orgId, version, createdAt: { $lt: before } });
+    return result.deletedCount === 1;
   }
 
   async getVersion(
@@ -293,30 +309,6 @@ export class GoldenDatasetRepository {
         organizationId: this.orgId,
         version,
       });
-  }
-
-  async getVersionSamples(
-    versionId: ObjectId,
-    skip: number,
-    limit: number,
-  ): Promise<{ samples: GoldenDatasetSample[]; total: number }> {
-    const doc = await this.db
-      .collection<GoldenDatasetVersionDocument>(
-        GOLDEN_DATASET_VERSIONS_COLLECTION,
-      )
-      .findOne(
-        { _id: versionId, organizationId: this.orgId },
-        { projection: { "metadata.sampleCount": 1, samples: { $slice: [skip, limit] } } },
-      );
-
-    if (!doc) {
-      return { samples: [], total: 0 };
-    }
-
-    return {
-      samples: doc.samples,
-      total: doc.metadata.sampleCount,
-    };
   }
 
   async deleteVersionsByDataset(datasetId: ObjectId): Promise<number> {

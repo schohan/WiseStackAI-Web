@@ -7,13 +7,23 @@
 		subtitle?: string;
 		/** Wider panel for records that do not fit the guide width. */
 		wide?: boolean;
+		/** Buttons beside Close that stay in view, e.g. Previous and Next. */
+		actions?: Snippet;
+		/** The content goes back to its top when this changes. */
+		contentKey?: unknown;
 		onclose: () => void;
 		children: Snippet;
 	}
 
-	let { open, title, subtitle, wide = false, onclose, children }: Props = $props();
+	let { open, title, subtitle, wide = false, actions, contentKey, onclose, children }: Props = $props();
 
 	let closeButton = $state<HTMLButtonElement | null>(null);
+	let content = $state<HTMLDivElement | null>(null);
+
+	$effect(() => {
+		void contentKey;
+		content?.scrollTo(0, 0);
+	});
 
 	function onWindowKey(e: KeyboardEvent) {
 		if (open && e.key === "Escape") onclose();
@@ -46,24 +56,25 @@
 		<aside
 			class="relative flex h-full w-full {wide
 				? 'max-w-2xl'
-				: 'max-w-md'} flex-col bg-white dark:bg-gray-900 shadow-elevated animate-guide-slide-in"
+				: 'max-w-md'} flex-col bg-surface shadow-elevated animate-guide-slide-in"
 			aria-labelledby="guide-slide-over-title"
 		>
 			<div
-				class="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 px-5 py-4 flex items-start justify-between gap-3"
+				class="sticky top-0 z-10 bg-surface border-b border-line px-5 py-4 flex items-start justify-between gap-3"
 			>
-				<div class="min-w-0">
-					<h2 id="guide-slide-over-title" class="text-lg font-semibold text-slate-900 dark:text-white">
+				<div class="mr-auto min-w-0">
+					<h2 id="guide-slide-over-title" class="text-lg font-semibold text-ink">
 						{title}
 					</h2>
 					{#if subtitle}
-						<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
+						<p class="text-sm text-ink-subtle mt-0.5">{subtitle}</p>
 					{/if}
 				</div>
+				{@render actions?.()}
 				<button
 					type="button"
 					bind:this={closeButton}
-					class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-md shrink-0"
+					class="p-2 text-ink-subtle hover:text-ink rounded-md shrink-0"
 					onclick={onclose}
 					aria-label="Close"
 				>
@@ -73,7 +84,7 @@
 				</button>
 			</div>
 
-			<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-slate-600 dark:text-slate-400 space-y-5">
+			<div bind:this={content} class="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-ink-muted space-y-5">
 				{@render children()}
 			</div>
 		</aside>

@@ -48,7 +48,9 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 
   try {
     const service = new GoldenDatasetService(db, orgId);
-    const datasets = await service.listDatasets(project._id);
+    const rows = await service.listDatasets(project._id);
+    const counts = await service.useCounts(rows.map((dataset) => dataset._id));
+    const datasets = rows.map((dataset) => ({ ...dataset, usedBy: counts.get(dataset._id.toString()) ?? 0 }));
     const quickCompareId = url.searchParams.get("quickCompareId");
     if (!quickCompareId) return jsonResponse({ datasets });
     const found = await service.findDatasetForQuickCompare(quickCompareId);

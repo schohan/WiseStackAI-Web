@@ -20,6 +20,7 @@ import {
   type UpdateDatasetInput,
   type DatasetFormat,
   type DatasetVersionRef,
+  type DatasetUse,
   type ExpectedAssertion,
   type GoldenDatasetCaseKind,
   type JsonObject,
@@ -30,6 +31,7 @@ import {
   DatasetLimitError,
   DatasetStorageLimitError,
   DatasetInUseError,
+  DatasetVersionConflictError,
   DatasetFormatError,
   type DatasetImportSource,
   SampleAlreadyImportedError,
@@ -39,6 +41,8 @@ import {
   type DatasetTurn,
   type FrozenObservation,
 } from "./golden-dataset.schema";
+import { caseMatches } from "./case-search";
+import { datasetUsage, datasetUseCounts, versionHasRuns } from "./dataset-usage";
 import { detectDialect, dialectCell, importDialectRows } from "./dialect-import";
 import { CaseFileService, parseCaseFiles } from "../case-files/case-files";
 import {
@@ -57,6 +61,11 @@ import {
 } from "./sample-catalog";
 
 // ── Types ────────────────────────────────────────────────────────────
+
+/** Tries to add cases again when another version lands at the same moment. */
+const APPEND_ATTEMPTS = 3;
+/** A stored version its dataset doesn't list after this long belongs to a save that stopped. */
+const UNFINISHED_VERSION_MS = 60_000;
 
 interface DatasetContext {
   headers: Headers;
@@ -133,7 +142,7 @@ export class GoldenDatasetService {
       createdAt: versionDoc.createdAt,
     };
 
-    const updated = await this.repo.pushVersion(dataset._id, versionRef);
+    const updated = await this.repo.pushVersion(dataset._id, versionRef, 0);
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -259,8 +268,11 @@ export class GoldenDatasetService {
     version: number,
     skip: number,
     limit: number,
+    query = "",
   ): Promise<{
     samples: GoldenDatasetSample[];
+    /** Each sample's place in the version, from 1, which a search keeps. */
+    numbers: number[];
     total: number;
     version: number;
     metadata: GoldenDatasetVersionDocument["metadata"];
@@ -284,13 +296,10 @@ export class GoldenDatasetService {
       );
     }
 
-    const { samples, total } = await this.repo.getVersionSamples(
-      versionRef.versionId,
-      skip,
-      limit,
+    const matches = versionDoc.samples.flatMap((sample, index) =>
+      caseMatches(sample, query) ? [{ sample, number: index + 1 }] : [],
     );
-
-    const presented = samples.map(presentSample);
+    const page = matches.slice(skip, skip + limit);
     let profile: DatasetProfile | null = null;
     try {
       profile = profileSamples(versionDoc.samples.map(presentSample));
@@ -299,8 +308,9 @@ export class GoldenDatasetService {
     }
     const reviewStatus = versionDoc.metadata.reviewStatus ?? profile?.reviewStatus ?? "reviewed";
     return {
-      samples: presented,
-      total,
+      samples: page.map((match) => presentSample(match.sample)),
+      numbers: page.map((match) => match.number),
+      total: matches.length,
       version: versionDoc.version,
       metadata: {
         ...versionDoc.metadata,
@@ -322,15 +332,22 @@ export class GoldenDatasetService {
    * Saves a person's labels on one case of the current version: the corrected expected value,
    * and the case counts as reviewed. Labelling edits the version in place, like marking an import
    * reviewed: it finishes the version's cases rather than starting a new version for each one.
+   * A version a benchmark has run keeps the cases it was scored against, so the first label after
+   * that starts a new version and later ones edit it.
    */
   async labelCase(
     datasetId: ObjectId,
     caseId: string,
     expectedValue: JsonValue,
     ctx: DatasetContext,
-  ): Promise<GoldenDatasetSample> {
+    /** The version the person is looking at; refused when it is no longer the current one. */
+    shownVersion?: number,
+  ): Promise<{ sample: GoldenDatasetSample; version: number }> {
     const dataset = await this.repo.findById(datasetId);
     if (!dataset) throw new DatasetNotFoundError(datasetId.toString());
+    if (shownVersion !== undefined && shownVersion !== dataset.currentVersion) {
+      throw new DatasetVersionConflictError(dataset.currentVersion);
+    }
     const versionRef = dataset.versions.find((version) => version.version === dataset.currentVersion);
     const versionDoc = versionRef ? await this.repo.getVersion(versionRef.versionId) : null;
     const before = versionDoc?.samples.find((sample) => sample.id === caseId);
@@ -338,15 +355,22 @@ export class GoldenDatasetService {
     if (!GoldenDatasetService.isJsonValue(expectedValue)) throw new DatasetFormatError("The expected value must be JSON-safe");
     const { reviewed: _reviewed, ...rest } = before;
     const after: GoldenDatasetSample = { ...rest, expected: { type: "equals", value: expectedValue } };
-    if (!(await this.repo.replaceVersionSample(versionRef.versionId, after))) {
-      throw new DatasetNotFoundError(`Case "${caseId}" in dataset "${datasetId}"`);
+    const samples = versionDoc!.samples.map((sample) => (sample.id === caseId ? after : sample));
+    let version = dataset.currentVersion;
+    if (await versionHasRuns(this.db, this.orgId, datasetId, version)) {
+      const updated = await this.createVersion(datasetId, samples, dataset.format, ctx, {
+        baseVersion: version,
+        continues: versionDoc!.metadata,
+      });
+      version = updated.currentVersion;
+    } else {
+      if (!(await this.repo.replaceVersionSample(versionRef.versionId, after))) {
+        throw new DatasetNotFoundError(`Case "${caseId}" in dataset "${datasetId}"`);
+      }
+      // The new expected value is text a person typed, so the version is scanned again.
+      const rescanned = keepAcknowledgement(versionDoc!.metadata.piiScan, scanSamples(samples));
+      await this.repo.setVersionPiiScan(datasetId, versionRef.versionId, rescanned);
     }
-    // The new expected value is text a person typed, so the version is scanned again.
-    const rescanned = keepAcknowledgement(
-      versionDoc!.metadata.piiScan,
-      scanSamples(versionDoc!.samples.map((sample) => (sample.id === caseId ? after : sample))),
-    );
-    await this.repo.setVersionPiiScan(datasetId, versionRef.versionId, rescanned);
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
@@ -355,11 +379,11 @@ export class GoldenDatasetService {
         resourceType: "dataset",
         resourceId: datasetId,
         before: { caseId, version: dataset.currentVersion, expected: before.expected, reviewed: before.reviewed ?? true },
-        after: { caseId, version: dataset.currentVersion, expected: after.expected, reviewed: true },
+        after: { caseId, version, expected: after.expected, reviewed: true },
         headers: ctx.headers,
       }),
     );
-    return after;
+    return { sample: after, version };
   }
 
   // ── PII ───────────────────────────────────────────────────────────
@@ -387,6 +411,7 @@ export class GoldenDatasetService {
     if (scan.status === "clean" || scan.status === "masked") throw new DatasetFormatError("This version has no personal data to mask.");
     const masked = version.samples.map((sample) => maskSample(sample).sample);
     const updated = await this.createVersion(datasetId, masked, dataset.format, ctx, {
+      baseVersion: version.version,
       piiDerived: { version: version.version, action: "mask" },
     });
     await this.logPii(ctx, datasetId, "dataset.pii_mask", { fromVersion: version.version, toVersion: updated.currentVersion, totals: scan.totals });
@@ -402,6 +427,7 @@ export class GoldenDatasetService {
     const kept = version.samples.filter((sample) => !affected.has(sample.id));
     if (kept.length === 0) throw new DatasetFormatError("Every case holds personal data, so excluding them would leave the dataset empty. Mask it instead.");
     const updated = await this.createVersion(datasetId, kept, dataset.format, ctx, {
+      baseVersion: version.version,
       piiDerived: { version: version.version, action: "exclude" },
     });
     await this.logPii(ctx, datasetId, "dataset.pii_exclude", {
@@ -447,11 +473,30 @@ export class GoldenDatasetService {
     );
   }
 
-  /** A new version holding the current cases plus `samples`. Ids already in the dataset are refused. */
+  /**
+   * A new version holding the current cases plus `samples`. Ids already in the dataset are refused.
+   * When someone else adds a version meanwhile, the cases are added to theirs.
+   */
   async appendSamples(
     datasetId: ObjectId,
     samples: GoldenDatasetSample[],
     ctx: DatasetContext,
+  ): Promise<GoldenDatasetDocument> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        // Storage was checked (and any overage charged) on the first attempt.
+        return await this.appendOnce(datasetId, samples, ctx, attempt > 1);
+      } catch (err) {
+        if (!(err instanceof DatasetVersionConflictError) || attempt === APPEND_ATTEMPTS) throw err;
+      }
+    }
+  }
+
+  private async appendOnce(
+    datasetId: ObjectId,
+    samples: GoldenDatasetSample[],
+    ctx: DatasetContext,
+    storageChecked: boolean,
   ): Promise<GoldenDatasetDocument> {
     const dataset = await this.repo.findById(datasetId);
     if (!dataset) throw new DatasetNotFoundError(datasetId.toString());
@@ -461,25 +506,41 @@ export class GoldenDatasetService {
     const ids = new Set(current.map((sample) => sample.id));
     const clash = samples.find((sample) => ids.has(sample.id));
     if (clash) throw new DatasetFormatError(`The dataset already has a case with id "${clash.id}"`);
-    return this.createVersion(datasetId, [...current, ...samples], dataset.format, ctx);
+    return this.createVersion(datasetId, [...current, ...samples], dataset.format, ctx, {
+      baseVersion: dataset.currentVersion,
+      storageChecked,
+    });
   }
 
+  /** Throws DatasetVersionConflictError when another version was added since `baseVersion`. */
   async createVersion(
     datasetId: ObjectId,
     samples: GoldenDatasetSample[],
     format: DatasetFormat,
     ctx: DatasetContext,
-    options: { piiDerived?: NonNullable<DatasetPiiScan["derivedFrom"]> } = {},
+    options: {
+      /** The version `samples` was made from. Defaults to the current one. */
+      baseVersion?: number;
+      piiDerived?: NonNullable<DatasetPiiScan["derivedFrom"]>;
+      /** The same cases with small edits: keeps that version's review state and accepted findings. */
+      continues?: GoldenDatasetVersionDocument["metadata"];
+      storageChecked?: boolean;
+    } = {},
   ): Promise<GoldenDatasetDocument> {
     const dataset = await this.repo.findById(datasetId);
     if (!dataset) {
       throw new DatasetNotFoundError(datasetId.toString());
     }
+    if (options.baseVersion !== undefined && options.baseVersion !== dataset.currentVersion) {
+      throw new DatasetVersionConflictError(dataset.currentVersion);
+    }
 
     const storageSizeMb = this.estimateStorageMb(samples);
-    await this.checkStorageLimit(storageSizeMb, {
-      isSampleDataset: Boolean(dataset.isSample),
-    });
+    if (!options.storageChecked) {
+      await this.checkStorageLimit(storageSizeMb, {
+        isSampleDataset: Boolean(dataset.isSample),
+      });
+    }
 
     const nextVersion = dataset.currentVersion + 1;
     const prepared = GoldenDatasetService.prepareStoredSamples(samples);
@@ -489,7 +550,12 @@ export class GoldenDatasetService {
       metadata.piiScan = { ...metadata.piiScan, status: masked ? "masked" : metadata.piiScan.status, derivedFrom: options.piiDerived };
     }
 
-    const versionDoc = await this.repo.createVersion({
+    if (options.continues) {
+      if (options.continues.reviewStatus) metadata.reviewStatus = options.continues.reviewStatus;
+      if (metadata.piiScan) metadata.piiScan = keepAcknowledgement(options.continues.piiScan, metadata.piiScan);
+    }
+
+    const versionDoc = await this.storeVersion({
       datasetId: dataset._id,
       organizationId: this.orgId,
       version: nextVersion,
@@ -512,7 +578,11 @@ export class GoldenDatasetService {
       createdAt: versionDoc.createdAt,
     };
 
-    const updated = await this.repo.pushVersion(dataset._id, versionRef);
+    const updated = await this.repo.pushVersion(dataset._id, versionRef, dataset.currentVersion);
+    if (!updated) {
+      await this.repo.deleteVersion(versionDoc._id);
+      throw await this.versionConflict(datasetId);
+    }
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -527,10 +597,48 @@ export class GoldenDatasetService {
       }),
     );
 
-    if (!updated) {
-      throw new DatasetNotFoundError(datasetId.toString());
-    }
     return updated;
+  }
+
+  /** Version numbers are unique per dataset, so of two saves at once only one gets the number. */
+  private async storeVersion(
+    doc: Omit<GoldenDatasetVersionDocument, "_id">,
+  ): Promise<GoldenDatasetVersionDocument> {
+    try {
+      return await this.repo.createVersion(doc);
+    } catch (err) {
+      if ((err as { code?: number }).code !== 11000) throw err;
+      const conflict = await this.versionConflict(doc.datasetId);
+      // The number is stored but the dataset never reached it: a save that stopped half way.
+      const stopped = new Date(Date.now() - UNFINISHED_VERSION_MS);
+      if (
+        !(conflict instanceof DatasetVersionConflictError) ||
+        conflict.currentVersion >= doc.version ||
+        !(await this.repo.deleteUnlistedVersion(doc.datasetId, doc.version, stopped))
+      ) {
+        throw conflict;
+      }
+      return this.repo.createVersion(doc);
+    }
+  }
+
+  private async versionConflict(datasetId: ObjectId): Promise<Error> {
+    const latest = await this.repo.findById(datasetId);
+    return latest
+      ? new DatasetVersionConflictError(latest.currentVersion)
+      : new DatasetNotFoundError(datasetId.toString());
+  }
+
+  // ── Use by benchmarks ─────────────────────────────────────────────
+
+  /** Benchmarks that use this dataset, or whose earlier runs did. Any of them blocks a delete. */
+  async usage(datasetId: ObjectId): Promise<DatasetUse[]> {
+    return datasetUsage(this.db, this.orgId, datasetId);
+  }
+
+  /** How many live benchmarks use each dataset, by dataset id. */
+  async useCounts(datasetIds: ObjectId[]): Promise<Map<string, number>> {
+    return datasetUseCounts(this.db, this.orgId, datasetIds);
   }
 
   async updateDataset(
@@ -584,15 +692,8 @@ export class GoldenDatasetService {
       throw new DatasetNotFoundError(datasetId.toString());
     }
 
-    // Check if any benchmarks reference this dataset (placeholder for future benchmark module)
-    const evalCount = await this.db
-      .collection("benchmarks")
-      .countDocuments({ datasetId: dataset._id, status: { $ne: "deleted" } })
-      .catch(() => 0);
-
-    if (evalCount > 0) {
-      throw new DatasetInUseError(datasetId.toString());
-    }
+    const usage = await this.usage(datasetId);
+    if (usage.length > 0) throw new DatasetInUseError(usage);
 
     await this.repo.deleteVersionsByDataset(datasetId);
     const deleted = await this.repo.delete(datasetId);

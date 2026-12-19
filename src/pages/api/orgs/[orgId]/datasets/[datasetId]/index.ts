@@ -220,7 +220,7 @@ export async function DELETE({
     }
     if (err instanceof DatasetInUseError) {
       return jsonResponse(
-        { error: err.message, code: "DATASET_IN_USE" },
+        { error: err.message, code: "DATASET_IN_USE", usage: err.usage },
         409,
       );
     }

@@ -24,14 +24,14 @@
 		</h3>
 		<ul class="space-y-2 list-disc pl-4">
 			<li>
-				<strong class="font-medium text-slate-800 dark:text-slate-200">Create Dataset</strong> — import your
-				own file, generate from documents/contexts, or upload a new version later.
+				<strong class="font-medium text-slate-800 dark:text-slate-200">Add dataset</strong>: upload your own file,
+				or generate records from documents.
 			</li>
 			<li>
-				<strong class="font-medium text-slate-800 dark:text-slate-200">Browse samples</strong> — import
-				ready-made datasets (content moderation, support, extraction, and more).
+				<strong class="font-medium text-slate-800 dark:text-slate-200">Start from a template</strong>: import
+				a ready-made dataset (content moderation, support, extraction, and more).
 			</li>
-			<li>Click a dataset card to inspect versions, preview samples, edit metadata, or add versions.</li>
+			<li>Open a dataset to read and search its records, see which benchmarks use it, or add a version.</li>
 		</ul>
 	</section>
 
@@ -266,8 +266,8 @@ Authentication uses Bearer tokens.</pre>
 {:else if guideId === "new-version"}
 	<section class="space-y-2">
 		<p>
-			Upload a new file to create the next version of this dataset. Previous versions remain available for
-			history and comparison.
+			The new file replaces every record in this dataset. Earlier versions stay, and benchmarks keep the
+			version they were set up with until you change it there.
 		</p>
 	</section>
 

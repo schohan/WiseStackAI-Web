@@ -1,16 +1,14 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
 	import DatasetRecordSlideOver from "./DatasetRecordSlideOver.svelte";
+	import { expectedText, inputText } from "./record-text";
+	import { SEARCH_THRESHOLD } from "../../lib/find/project-tab-views";
 	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 	import { formatRunModel } from "../../lib/modules/platform-models/run-model";
 	import type {
 		ExpectedAssertion,
 		JsonValue,
 	} from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
-	import {
-		expectedPreviewText,
-		jsonPreviewText,
-	} from "../../lib/features/golden-datasets/workflows/datasets/sample-catalog/preview-text";
 
 	type SynthesisMetadata = {
 		inferenceId?: string;
@@ -19,6 +17,7 @@
 	};
 
 	interface Sample {
+		id: string;
 		input: JsonValue | string;
 		expected?: ExpectedAssertion;
 		expectedOutput?: string;
@@ -29,156 +28,154 @@
 		reviewed?: boolean;
 	}
 
-	let { orgId, dataset, selectedVersion, pageSize = 50, controls, onmetadata }: {
+	let { orgId, dataset, selectedVersion, pageSize = 50, query = $bindable(""), controls, onmetadata }: {
 		orgId: string;
 		dataset: { _id: string; name: string; taskType?: DatasetTaskType; fieldSchema?: DatasetField[] };
 		selectedVersion: number;
 		pageSize?: number;
+		/** What the records are searched for. Bind it to search from outside, e.g. for one case id. */
+		query?: string;
 		controls?: Snippet;
 		/** The version's metadata, each time a page loads. */
 		onmetadata?: (metadata: { unreviewedCases?: number }) => void;
 	} = $props();
 
+	const searchId = $props.id();
 	let request: AbortController | undefined;
-	let previousVersion: number | undefined;
 	let samples = $state<Sample[]>([]);
-	let totalSamples = $state(0);
-	let samplesLoading = $state(false);
-	let samplesError = $state<string | null>(null);
+	let numbers = $state<number[]>([]);
+	/** Records that match the search; all of the version's when there is none. */
+	let total = $state(0);
+	let versionTotal = $state(0);
+	let loading = $state(true);
+	let error = $state<string | null>(null);
+	let reload = $state(0);
 
 	let page = $state(0);
-	const limit = $derived(pageSize);
-	let totalPages = $derived(Math.max(1, Math.ceil(totalSamples / limit)));
+	const pages = $derived(Math.max(1, Math.ceil(total / pageSize)));
+	const searching = $derived(query.trim() !== "");
+	const showSearch = $derived(versionTotal > SEARCH_THRESHOLD || searching);
 
+	let openSample = $state<{ sample: Sample; number: number } | null>(null);
+	/** Place of the open record among the matches, from 0. */
+	let openIndex = $state(0);
 	let recordOpen = $state(false);
-	let recordTitle = $state("Record");
-	let record = $state<Record<string, unknown> | null>(null);
 
-	function openRecord(sample: Sample, index: number) {
-		record = sample as unknown as Record<string, unknown>;
-		recordTitle = `Record ${page * limit + index + 1}`;
+	function openRecord(index: number) {
+		const onPage = index - page * pageSize;
+		openIndex = index;
 		recordOpen = true;
+		if (loading || onPage < 0 || onPage >= samples.length) {
+			// The next or previous page opens its record once it has loaded.
+			page = Math.floor(index / pageSize);
+			loading = true;
+			return;
+		}
+		openSample = { sample: samples[onPage], number: numbers[onPage] ?? index + 1 };
 	}
 
-	function closeRecord() {
-		recordOpen = false;
+	async function load(version: number, search: string, at: number, signal: AbortSignal) {
+		loading = true;
+		error = null;
+		try {
+			const params = new URLSearchParams({ version: String(version), skip: String(at * pageSize), limit: String(pageSize) });
+			if (search) params.set("q", search);
+			const res = await fetch(`/api/orgs/${orgId}/datasets/${dataset._id}/versions?${params}`, { signal });
+			const data = (await res.json().catch(() => ({}))) as {
+				samples?: Sample[];
+				numbers?: number[];
+				total?: number;
+				metadata?: { unreviewedCases?: number };
+				error?: string;
+			};
+			if (!res.ok || !data.samples) throw new Error(data.error ?? "Couldn't load the records.");
+			if (signal.aborted) return;
+			samples = data.samples;
+			numbers = data.numbers ?? [];
+			total = data.total ?? 0;
+			if (!search) versionTotal = total;
+			onmetadata?.(data.metadata ?? {});
+			const onPage = openIndex - at * pageSize;
+			if (recordOpen && samples[onPage]) openSample = { sample: samples[onPage], number: numbers[onPage] ?? openIndex + 1 };
+		} catch (err) {
+			if (!signal.aborted) error = err instanceof Error ? err.message : "Couldn't load the records.";
+		} finally {
+			if (!signal.aborted) loading = false;
+		}
 	}
 
-	function onRecordKey(event: KeyboardEvent, sample: Sample, index: number) {
-		if (event.key !== "Enter" && event.key !== " ") return;
-		event.preventDefault();
-		openRecord(sample, index);
-	}
-
-	async function fetchSamples() {
-		if (previousVersion !== selectedVersion) {
-			previousVersion = selectedVersion;
+	let shown = "";
+	$effect(() => {
+		void reload;
+		const version = selectedVersion;
+		const search = query.trim();
+		const key = `${version}:${search}`;
+		if (shown !== "" && shown !== key) {
 			page = 0;
 			recordOpen = false;
 		}
-		request?.abort();
+		const typed = shown !== "" && shown !== key && search !== "";
+		shown = key;
+		const at = page;
 		const controller = new AbortController();
 		request = controller;
-		samplesLoading = true;
-		samplesError = null;
-		try {
-			const skip = page * limit;
-			const res = await fetch(
-				`/api/orgs/${orgId}/datasets/${dataset._id}/versions?version=${selectedVersion}&skip=${skip}&limit=${limit}`,
-				{ signal: controller.signal },
-			);
-			if (!res.ok) {
-				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? `HTTP ${res.status}`);
-			}
-			const data = (await res.json()) as { samples: Sample[]; total: number; metadata?: { unreviewedCases?: number } };
-			if (controller.signal.aborted) return;
-			samples = data.samples;
-			totalSamples = data.total;
-			onmetadata?.(data.metadata ?? {});
-		} catch (err) {
-			if (controller.signal.aborted) return;
-			samplesError = err instanceof Error ? err.message : "Failed to load records";
-		} finally {
-			if (!controller.signal.aborted) samplesLoading = false;
-		}
-	}
-
-	function prevPage() {
-		if (page > 0) page--;
-	}
-
-	function nextPage() {
-		if (page < totalPages - 1) page++;
-	}
-
-	function sampleInputText(sample: Sample): string {
-		return jsonPreviewText(sample.input);
-	}
-
-	function sampleExpectedText(sample: Sample): string {
-		if (typeof sample.expectedOutput === "string" && sample.expectedOutput.length > 0) {
-			return sample.expectedOutput;
-		}
-		return expectedPreviewText(sample.expected);
-	}
-
-	function sampleCriteriaText(sample: Sample): string {
-		if (sample.evaluationCriteria && sample.evaluationCriteria.length > 0) {
-			return sample.evaluationCriteria.join(", ");
-		}
-		if (sample.tags && sample.tags.length > 0) {
-			return sample.tags.join(", ");
-		}
-		return "—";
-	}
-
-	function truncate(value: unknown, maxLen: number): string {
-		const str = typeof value === "string" ? value : jsonPreviewText(value);
-		if (str.length <= maxLen) return str;
-		return str.slice(0, maxLen) + "...";
-	}
-
-	$effect(() => {
-		void fetchSamples();
-		return () => request?.abort();
+		// Typing waits a moment, so each letter doesn't send a request.
+		const timer = setTimeout(() => void load(version, search, at, controller.signal), typed ? 250 : 0);
+		return () => {
+			clearTimeout(timer);
+			request?.abort();
+		};
 	});
+
+	function tags(sample: Sample): string {
+		return (sample.evaluationCriteria?.length ? sample.evaluationCriteria : (sample.tags ?? [])).join(", ");
+	}
+
+	function answer(sample: Sample): string {
+		return sample.expectedOutput || expectedText(sample.expected);
+	}
 </script>
 
-<div class="card min-w-0 p-5">
-	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-		<h2 class="text-sm font-semibold text-slate-900 dark:text-white">
+<section class="card min-w-0 p-4 sm:p-5" aria-labelledby="{searchId}-title">
+	<div class="mb-4 flex flex-wrap items-center gap-3">
+		<h2 id="{searchId}-title" class="section-title mr-auto">
 			Records
-			{#if !samplesLoading && !samplesError && totalSamples > 0}
-				<span class="font-normal text-slate-500 dark:text-slate-400">
-					({page * limit + 1}–{Math.min((page + 1) * limit, totalSamples)} of {totalSamples})
+			{#if total > 0 && !error}
+				<span class="text-sm font-normal text-ink-subtle">
+					{page * pageSize + 1}–{Math.min((page + 1) * pageSize, total)} of {total}{searching ? " that match" : ""}
 				</span>
 			{/if}
 		</h2>
+		{#if showSearch}
+			<div class="w-full sm:w-56">
+				<input type="search" class="form-input text-sm" placeholder="Search records" aria-label="Search records" bind:value={query} />
+			</div>
+		{/if}
 		{@render controls?.()}
 	</div>
-	{#if samplesError}
-		<div class="text-center py-6">
-			<p class="text-sm text-danger mb-3">{samplesError}</p>
-			<button class="btn btn--secondary text-sm" onclick={fetchSamples}>Retry</button>
+	{#if error}
+		<div class="notice notice--danger flex flex-wrap items-center justify-between gap-3">
+			<p role="alert">{error}</p>
+			<button type="button" class="btn btn--secondary btn--sm" onclick={() => reload++}>Retry</button>
 		</div>
-	{:else if samplesLoading}
-		<div class="space-y-3">
-			{#each Array(5) as _}
-				<div class="animate-pulse flex gap-4">
-					<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-8"></div>
-					<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded flex-1"></div>
-					<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded flex-1"></div>
-				</div>
-			{/each}
+	{:else if loading && samples.length === 0}
+		<div class="space-y-3" role="status" aria-label="Loading records">
+			{#each Array(5) as _}<div class="h-5 animate-pulse rounded bg-surface-muted"></div>{/each}
 		</div>
 	{:else if samples.length === 0}
-		<p class="text-sm text-slate-500 dark:text-slate-400 text-center py-6">No records in this version.</p>
+		<p class="py-6 text-center text-sm text-ink-muted" role="status">
+			{#if searching}
+				No records match “{query.trim()}”. <button type="button" class="link" onclick={() => (query = "")}>Show all</button>
+			{:else}
+				This version has no records.
+			{/if}
+		</p>
 	{:else}
 		{@const synthesized = samples.find((sample) => sample.metadata?.synthesis || sample.synthesisMetadata)}
 		{@const synthesis = synthesized?.metadata?.synthesis ?? synthesized?.synthesisMetadata}
 		{#if synthesis}
-			<p class="mb-3 text-sm text-slate-600 dark:text-slate-300">
+			<p class="mb-3 text-sm text-ink-muted">
+				Written by
 				{synthesis.inferenceId || synthesis.displayName || synthesis.runner
 					? formatRunModel({
 							requestedInferenceId: synthesis.inferenceId ?? null,
@@ -186,84 +183,61 @@
 							providerSlug: null,
 							runner: synthesis.runner ?? "live",
 						})
-					: "Model was not recorded"}
+					: "a model that was not recorded"}
 			</p>
 		{/if}
-		<div class="overflow-x-auto">
-			<table class="w-full text-sm">
-				<thead>
-					<tr class="border-b border-slate-200 dark:border-gray-700">
-						<th class="text-left py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase w-12">#</th>
-						<th class="text-left py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Input</th>
-						<th class="text-left py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Expected Output</th>
-						<th class="text-left py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Criteria</th>
+		<table class="w-full table-fixed text-left text-sm" aria-busy={loading}>
+			<thead>
+				<tr class="border-b border-line text-xs text-ink-subtle">
+					<th class="w-9 py-2 pr-2 font-medium sm:w-12">#</th>
+					<th class="py-2 pr-4 font-medium">Input</th>
+					<th class="hidden py-2 pr-4 font-medium sm:table-cell">Expected answer</th>
+					<th class="hidden w-44 py-2 font-medium lg:table-cell">Tags</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-line">
+				{#each samples as sample, i (sample.id ?? i)}
+					{@const number = numbers[i] ?? page * pageSize + i + 1}
+					<!-- The button inside opens the record from the keyboard; the row only widens the click area. -->
+					<!-- svelte-ignore a11y_click_events_have_key_events -->
+					<tr class="cursor-pointer align-top hover:bg-surface-muted" onclick={() => openRecord(page * pageSize + i)}>
+						<td class="py-2.5 pr-2 text-xs text-ink-subtle">{number}</td>
+						<td class="py-2.5 pr-4">
+							<button type="button" class="block w-full text-left text-ink" aria-label="Open record {number}">
+								<span class="line-clamp-2 whitespace-pre-line wrap-anywhere">{inputText(sample.input).slice(0, 400) || "—"}</span>
+							</button>
+							{#if sample.reviewed === false}<span class="badge badge--warning mt-1">To review</span>{/if}
+							<span class="mt-1 line-clamp-2 text-ink-muted wrap-anywhere sm:hidden">{answer(sample).slice(0, 400)}</span>
+						</td>
+						<td class="hidden py-2.5 pr-4 text-ink-muted sm:table-cell">
+							<span class="line-clamp-2 whitespace-pre-line wrap-anywhere">{answer(sample).slice(0, 400) || "—"}</span>
+						</td>
+						<td class="hidden py-2.5 text-xs text-ink-subtle lg:table-cell"><span class="line-clamp-2 wrap-anywhere">{tags(sample) || "—"}</span></td>
 					</tr>
-				</thead>
-				<tbody>
-					{#each samples as sample, i}
-						{@const inputText = sampleInputText(sample)}
-						{@const expectedText = sampleExpectedText(sample)}
-						<tr
-							class="cursor-pointer border-b border-slate-100 hover:bg-slate-50 dark:border-gray-800 dark:hover:bg-gray-800/60"
-							tabindex="0"
-							role="button"
-							aria-label="View full record {page * limit + i + 1}"
-							onclick={() => openRecord(sample, i)}
-							onkeydown={(event) => onRecordKey(event, sample, i)}
-						>
-							<td class="py-2 px-3 text-slate-400 text-xs">
-								{page * limit + i + 1}
-								{#if sample.reviewed === false}
-									<span class="mt-1 block whitespace-nowrap rounded-full bg-amber-100 px-1.5 text-[11px] text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">To review</span>
-								{/if}
-							</td>
-							<td class="py-2 px-3 text-slate-700 dark:text-slate-300 max-w-xs">
-								<span class="block">{truncate(inputText, 120)}</span>
-							</td>
-							<td class="py-2 px-3 text-slate-700 dark:text-slate-300 max-w-xs">
-								<span class="block">{truncate(expectedText, 120)}</span>
-							</td>
-							<td class="py-2 px-3 text-slate-500 dark:text-slate-400 text-xs">
-								{sampleCriteriaText(sample)}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+				{/each}
+			</tbody>
+		</table>
 
-		<!-- Pagination -->
-		{#if totalPages > 1}
-			<div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-200 dark:border-gray-700">
-				<button
-					class="btn btn--secondary text-sm"
-					onclick={prevPage}
-					disabled={page === 0}
-				>
-					Previous
-				</button>
-				<span class="text-xs text-slate-500 dark:text-slate-400">
-					Page {page + 1} of {totalPages}
-				</span>
-				<button
-					class="btn btn--secondary text-sm"
-					onclick={nextPage}
-					disabled={page >= totalPages - 1}
-				>
-					Next
-				</button>
+		{#if pages > 1}
+			<div class="mt-4 flex items-center justify-between border-t border-line pt-3">
+				<button type="button" class="btn btn--secondary btn--sm" onclick={() => page--} disabled={page === 0 || loading}>Previous</button>
+				<span class="text-xs text-ink-subtle">Page {page + 1} of {pages}</span>
+				<button type="button" class="btn btn--secondary btn--sm" onclick={() => page++} disabled={page >= pages - 1 || loading}>Next</button>
 			</div>
 		{/if}
 	{/if}
-</div>
+</section>
 
 <DatasetRecordSlideOver
-		open={recordOpen}
-		title={recordTitle}
-		subtitle="{dataset.name} · v{selectedVersion}"
-		{record}
-		taskType={dataset.taskType}
-		fieldSchema={dataset.fieldSchema}
-		{orgId}
-		onclose={closeRecord}
+	open={recordOpen && openSample !== null}
+	title="Record {openSample?.number ?? ''}"
+	subtitle="{dataset.name} · v{selectedVersion}"
+	record={(openSample?.sample as unknown as Record<string, unknown>) ?? null}
+	taskType={dataset.taskType}
+	fieldSchema={dataset.fieldSchema}
+	{orgId}
+	onprevious={openIndex > 0 ? () => openRecord(openIndex - 1) : undefined}
+	onnext={openIndex < total - 1 ? () => openRecord(openIndex + 1) : undefined}
+	paged
+	onclose={() => (recordOpen = false)}
 />

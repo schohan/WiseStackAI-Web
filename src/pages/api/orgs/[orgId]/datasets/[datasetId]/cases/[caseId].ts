@@ -7,6 +7,7 @@ import { GoldenDatasetService } from "../../../../../../../lib/features/golden-d
 import {
   DatasetFormatError,
   DatasetNotFoundError,
+  DatasetVersionConflictError,
   type JsonValue,
 } from "../../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
@@ -48,17 +49,26 @@ export async function PATCH({ params, request }: APIContext): Promise<Response> 
     return jsonResponse({ error: "expectedValue is required", code: "VALIDATION_ERROR" }, 400);
   }
 
+  const shownVersion = body.version;
+  if (shownVersion !== undefined && !Number.isInteger(shownVersion)) {
+    return jsonResponse({ error: "version must be a whole number", code: "VALIDATION_ERROR" }, 400);
+  }
+
   try {
-    const sample = await new GoldenDatasetService(db, orgId).labelCase(
+    const labelled = await new GoldenDatasetService(db, orgId).labelCase(
       new ObjectId(params.datasetId),
       caseId,
       body.expectedValue as JsonValue,
       { headers: request.headers, actorId: new ObjectId(session.user.id) },
+      shownVersion as number | undefined,
     );
-    return jsonResponse({ sample });
+    return jsonResponse(labelled);
   } catch (err) {
     if (err instanceof DatasetNotFoundError) {
       return jsonResponse({ error: "That case is not in the dataset's current version.", code: "NOT_FOUND" }, 404);
+    }
+    if (err instanceof DatasetVersionConflictError) {
+      return jsonResponse({ error: err.message, code: "VERSION_CONFLICT" }, 409);
     }
     if (err instanceof DatasetFormatError) return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);

@@ -11,6 +11,7 @@ import { GoldenDatasetService } from "../../../../../../lib/features/golden-data
 import { readImportRequest } from "../../../../../../lib/features/golden-datasets/workflows/datasets/import-request";
 import {
   DatasetNotFoundError,
+  DatasetVersionConflictError,
   DatasetStorageLimitError,
   DatasetFormatError,
 } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
@@ -78,6 +79,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       version,
       skip,
       limit,
+      (url.searchParams.get("q") ?? "").slice(0, 200),
     );
 
     return jsonResponse(result);
@@ -132,6 +134,12 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     return jsonResponse({ error: upload.error, code: "VALIDATION_ERROR" }, 400);
   }
 
+  // The version the person was replacing, so a file never silently replaces a version they haven't seen.
+  const baseVersion = body.baseVersion;
+  if (baseVersion !== undefined && !(Number.isInteger(baseVersion) && (baseVersion as number) >= 0)) {
+    return jsonResponse({ error: "baseVersion must be a whole number", code: "VALIDATION_ERROR" }, 400);
+  }
+
   try {
     const samples = GoldenDatasetService.parseSamples(upload.data, upload.format, upload.source);
 
@@ -144,6 +152,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         headers: request.headers,
         actorId: new ObjectId(session.user.id),
       },
+      baseVersion === undefined ? {} : { baseVersion: baseVersion as number },
     );
 
     return jsonResponse(dataset, 201);
@@ -153,6 +162,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         { error: err.message, code: "DATASET_NOT_FOUND" },
         404,
       );
+    }
+    if (err instanceof DatasetVersionConflictError) {
+      return jsonResponse({ error: err.message, code: "VERSION_CONFLICT", currentVersion: err.currentVersion }, 409);
     }
     if (err instanceof DatasetFormatError) {
       return jsonResponse(

@@ -164,6 +164,18 @@ export interface DatasetVersionRef {
   createdAt: Date;
 }
 
+/** One benchmark that keeps a dataset from being deleted. */
+export interface DatasetUse {
+  /** Null when only runs are left and their benchmark is gone. */
+  id: string | null;
+  name: string;
+  /** The version its next run sends, or for `pastOnly` the latest version its runs used. */
+  version: number;
+  archived: boolean;
+  /** The benchmark now uses another dataset; only its earlier runs used this one. */
+  pastOnly: boolean;
+}
+
 // ── Version document (separate collection with samples) ─────────────
 
 export interface GoldenDatasetVersionDocument {
@@ -315,11 +327,18 @@ export class DatasetStorageLimitError extends Error {
 }
 
 export class DatasetInUseError extends Error {
-  constructor(id: string) {
-    super(
-      `Dataset "${id}" is referenced by active benchmarks and cannot be deleted.`,
-    );
+  constructor(readonly usage: DatasetUse[]) {
+    const names = [...new Set(usage.map((use) => `"${use.name}"`))].join(", ");
+    super(`This dataset can't be deleted because benchmarks use it: ${names}.`);
     this.name = "DatasetInUseError";
+  }
+}
+
+/** The dataset moved to another version between reading it and saving the next one. */
+export class DatasetVersionConflictError extends Error {
+  constructor(readonly currentVersion: number) {
+    super(`This dataset has changed since you opened it. It is now at v${currentVersion}. Reload it, then try again.`);
+    this.name = "DatasetVersionConflictError";
   }
 }
 

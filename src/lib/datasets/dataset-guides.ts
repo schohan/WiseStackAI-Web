@@ -44,6 +44,6 @@ export const DATASET_GUIDE_META: Record<DatasetGuideId, DatasetGuideMeta> = {
 	},
 	"new-version": {
 		title: "Upload a new version",
-		subtitle: "Replace or extend samples for an existing golden dataset.",
+		subtitle: "A new file replaces every record; earlier versions stay.",
 	},
 };

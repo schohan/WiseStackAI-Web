@@ -24,7 +24,7 @@
 		dataset: { _id: string; projectId?: string } & TaskSettings;
 		selectedVersion: number;
 		canEdit: boolean;
-		onsaved?: (value: TaskSettings) => void;
+		onsaved: (value: TaskSettings) => void;
 	}
 
 	let { orgId, dataset, selectedVersion, canEdit, onsaved }: Props = $props();
@@ -41,6 +41,7 @@
 	let saving = $state(false);
 	let error = $state<string | null>(null);
 	let saved = $state(false);
+	let editing = $state(false);
 
 	const usesCriteria = $derived(taskTypeUsesCriteria(taskType));
 	const dirty = $derived(
@@ -64,6 +65,15 @@
 			cancelled = true;
 		};
 	});
+
+	function cancel() {
+		taskType = dataset.taskType ?? null;
+		fields = dataset.fieldSchema ?? [];
+		criteria = dataset.criteria ?? [];
+		hasImages = dataset.hasImages ?? false;
+		error = null;
+		editing = false;
+	}
 
 	function changed() {
 		saved = false;
@@ -98,26 +108,23 @@
 				body: JSON.stringify(body),
 			});
 			const data = (await res.json().catch(() => ({}))) as TaskSettings & { error?: string };
-			if (!res.ok) throw new Error(data.error ?? "Could not save");
-			dataset.taskType = data.taskType;
-			dataset.fieldSchema = data.fieldSchema;
-			dataset.criteria = data.criteria;
-			dataset.hasImages = data.hasImages;
+			if (!res.ok) throw new Error(data.error ?? "Couldn't save this.");
 			fields = data.fieldSchema ?? [];
 			criteria = data.criteria ?? [];
 			hasImages = data.hasImages ?? false;
 			saved = true;
-			onsaved?.({ taskType: data.taskType, fieldSchema: data.fieldSchema, criteria: data.criteria, hasImages: data.hasImages });
+			editing = false;
+			onsaved({ taskType: data.taskType, fieldSchema: data.fieldSchema, criteria: data.criteria, hasImages: data.hasImages });
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not save";
+			error = err instanceof Error ? err.message : "Couldn't save this.";
 		} finally {
 			saving = false;
 		}
 	}
 </script>
 
-<section class="card p-5 space-y-4" aria-label="What this dataset tests">
-	{#if canEdit}
+{#if editing}
+<section class="card space-y-4 p-5" aria-label="What this dataset tests">
 		<TaskTypePicker
 			value={taskType}
 			onchange={(value) => {
@@ -157,25 +164,34 @@
 			<button aria-busy={saving} type="button" class="btn btn--primary text-sm" disabled={!taskType || !dirty || saving} onclick={save}>
 				{saving ? "Saving…" : "Save"}
 			</button>
-			{#if saved}<span role="status" class="text-sm text-emerald-700 dark:text-emerald-300">Saved</span>{/if}
+			<button type="button" class="btn btn--ghost text-sm" disabled={saving} onclick={cancel}>Cancel</button>
 			{#if error}<span role="alert" class="text-sm text-danger">{error}</span>{/if}
 		</div>
-	{:else}
-		<p class="text-sm text-slate-700 dark:text-slate-300">
-			<span class="font-medium">Tests:</span> {datasetTaskTypeLabel(dataset.taskType) ?? "Not set"}{dataset.hasImages ? " · cases include images" : ""}
-		</p>
-		{#if dataset.fieldSchema?.length}
-			<p class="text-sm text-slate-600 dark:text-slate-300">
-				Fields: {dataset.fieldSchema.map((field) => `${field.name} (${field.type})`).join(", ")}
+</section>
+{:else}
+<section class="{dataset.taskType ? 'panel panel--muted' : 'notice notice--info p-4'} text-sm" aria-label="What this dataset tests">
+	<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+		{#if dataset.taskType}
+			<p class="text-ink">
+				<span class="text-ink-muted">Tests:</span>
+				<span class="font-medium">{datasetTaskTypeLabel(dataset.taskType)}</span>{dataset.hasImages ? " · records include images" : ""}
 			</p>
+		{:else}
+			<p>Nobody has said what this dataset tests yet. Benchmarks use that to pick the right scores.</p>
 		{/if}
-		{#if dataset.criteria?.length}
-			<div class="text-sm text-slate-600 dark:text-slate-300">
-				<p class="font-medium text-slate-700 dark:text-slate-300">A good answer:</p>
-				<ol class="list-decimal pl-5">
-					{#each dataset.criteria as criterion, index (index)}<li>{criterion}</li>{/each}
-				</ol>
-			</div>
-		{/if}
+		{#if canEdit}<button type="button" class="link" onclick={() => ((editing = true), (saved = false))}>{dataset.taskType ? "Change" : "Choose"}</button>{/if}
+		{#if saved}<span role="status" class="text-emerald-700 dark:text-emerald-300">Saved</span>{/if}
+	</div>
+	{#if dataset.fieldSchema?.length}
+		<p class="mt-1 text-ink-muted">Fields: {dataset.fieldSchema.map((field) => `${field.name} (${field.type})`).join(", ")}</p>
+	{/if}
+	{#if dataset.criteria?.length}
+		<details class="mt-1 text-ink-muted">
+			<summary class="cursor-pointer">What a good answer does ({dataset.criteria.length})</summary>
+			<ol class="mt-1 list-decimal space-y-1 pl-5">
+				{#each dataset.criteria as criterion, index (index)}<li>{criterion}</li>{/each}
+			</ol>
+		</details>
 	{/if}
 </section>
+{/if}

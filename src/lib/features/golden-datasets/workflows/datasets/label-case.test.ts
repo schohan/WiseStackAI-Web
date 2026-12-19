@@ -4,6 +4,7 @@ import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/
 import { GoldenDatasetService } from "./golden-dataset.service";
 import {
   DatasetNameConflictError,
+  DatasetVersionConflictError,
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
   type GoldenDatasetSample,
@@ -81,7 +82,8 @@ describe("labelling a case", () => {
     expect(before.metadata.unreviewedCases).toBe(2);
     expect(before.metadata.warnings?.some((warning) => warning.includes("2 cases still have"))).toBe(true);
 
-    const saved = await service.labelCase(datasetId, "a", { total: "$10.99" }, ctx);
+    const { sample: saved, version } = await service.labelCase(datasetId, "a", { total: "$10.99" }, ctx, 1);
+    expect(version).toBe(1);
     expect(saved).toMatchObject({ id: "a", expected: { type: "equals", value: { total: "$10.99" } }, files: [file] });
     expect("reviewed" in saved).toBe(false);
 
@@ -113,6 +115,25 @@ describe("labelling a case", () => {
     await expect(service.updateDataset(datasetId, { name: "Taken" }, ctx)).rejects.toBeInstanceOf(DatasetNameConflictError);
     const renamed = await service.updateDataset(datasetId, { name: "Receipts (checked)" }, ctx);
     expect(renamed.name).toBe("Receipts (checked)");
+  });
+
+  it("starts a new version when a run has used the current one, then edits that", async () => {
+    const service = new GoldenDatasetService(db, orgId);
+    await db.collection("benchmarks").insertOne({
+      organizationId: orgId, kind: "run", name: "Nightly", datasetId, datasetVersion: 1, status: "completed",
+    });
+    const first = await service.labelCase(datasetId, "b", { total: "$1.00" }, ctx, 1);
+    expect(first.version).toBe(2);
+    const scored = await service.getVersionSamples(datasetId, 1, 0, 10);
+    expect(scored.samples[1]).toMatchObject({ id: "b", expected: { value: { total: "$9.99" } }, reviewed: false });
+
+    const second = await service.labelCase(datasetId, "b", { total: "$2.00" }, ctx, 2);
+    expect(second.version).toBe(2);
+    const current = await service.getVersionSamples(datasetId, 2, 0, 10);
+    expect(current.samples[1]).toMatchObject({ expected: { value: { total: "$2.00" } } });
+    expect(current.samples).toHaveLength(2);
+
+    await expect(service.labelCase(datasetId, "b", {}, ctx, 1)).rejects.toBeInstanceOf(DatasetVersionConflictError);
   });
 
   it("refuses unknown cases and other organisations' datasets", async () => {

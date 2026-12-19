@@ -1,6 +1,7 @@
 <script lang="ts">
 	import GuideSlideOver from "../shared/GuideSlideOver.svelte";
 	import { caseReview } from "./case-review";
+	import { expectedLabel, expectedText, inputText } from "./record-text";
 	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 
 	interface Props {
@@ -13,10 +14,20 @@
 		/** Needed to show case images. */
 		orgId?: string;
 		fieldSchema?: DatasetField[];
+		/** Shows Previous and Next, which the arrow keys also use. Absent handlers disable them. */
+		paged?: boolean;
+		onprevious?: () => void;
+		onnext?: () => void;
 		onclose: () => void;
 	}
 
-	let { open, title, subtitle, record, taskType, orgId, fieldSchema = [], onclose }: Props = $props();
+	let { open, title, subtitle, record, taskType, orgId, fieldSchema = [], paged = false, onprevious, onnext, onclose }: Props = $props();
+
+	function onkeydown(event: KeyboardEvent) {
+		if (!open || !paged || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (event.key === "ArrowLeft") onprevious?.();
+		if (event.key === "ArrowRight") onnext?.();
+	}
 
 	function fileUrl(fileId: string): string {
 		return `/api/orgs/${orgId}/datasets/files/${fileId}`;
@@ -31,7 +42,9 @@
 		unanswerable: "Unanswerable",
 	};
 
-	const META_KEYS = ["id", "kind", "questionType", "answerable", "sourceDialect"] as const;
+	const META_KEYS = ["questionType", "answerable"] as const;
+	/** Where the case came from and how it is stored: folded away under Details. */
+	const DETAIL_KEYS = ["id", "kind", "sourceDialect", "sourceFile", "environment", "metadata", "synthesisMetadata"] as const;
 
 	const SECTION_ORDER = [
 		"input",
@@ -48,10 +61,6 @@
 		"tags",
 		"expectedTools",
 		"expectedLabels",
-		"environment",
-		"metadata",
-		"synthesisMetadata",
-		"sourceFile",
 	] as const;
 
 	const LABELS: Record<string, string> = {
@@ -101,28 +110,14 @@
 		}
 	}
 
-	function expectedLabel(value: unknown): string {
-		if (!value || typeof value !== "object" || Array.isArray(value)) return "Expected";
-		const type = (value as { type?: unknown }).type;
-		return typeof type === "string" && type.length > 0 ? `Expected (${type})` : "Expected";
-	}
-
-	function expectedText(value: unknown): string {
-		if (!value || typeof value !== "object" || Array.isArray(value)) return formatValue(value);
-		const assertion = value as { type?: string; value?: unknown; pattern?: string; schema?: unknown };
-		if (assertion.type === "matches" && typeof assertion.pattern === "string") return assertion.pattern;
-		if (assertion.type === "json_schema") return formatValue(assertion.schema);
-		if ("value" in assertion) return formatValue(assertion.value);
-		return formatValue(value);
-	}
-
 	function labelFor(key: string, value: unknown): string {
 		if (key === "expected") return expectedLabel(value);
 		return LABELS[key] ?? key;
 	}
 
 	function textFor(key: string, value: unknown): string {
-		if (key === "expected") return expectedText(value);
+		if (key === "input") return inputText(value, true);
+		if (key === "expected") return expectedText(value, true);
 		return formatValue(value);
 	}
 
@@ -139,16 +134,17 @@
 
 	let sections = $derived.by(() => {
 		if (!record) return [];
-		const used = new Set<string>([...META_KEYS, ...(view?.covered ?? [])]);
+		const used = new Set<string>([...META_KEYS, ...DETAIL_KEYS, ...(view?.covered ?? [])]);
 		const ordered = SECTION_ORDER.flatMap((key) => {
 			if (used.has(key)) return [];
 			used.add(key);
 			const value = record[key];
 			if (isEmpty(value)) return [];
 			const text = textFor(key, value);
+			if (key === "reference" && expectedText(record?.expected, true) === text) return [];
 			if (key === "expectedOutput") {
 				const expected = record.expected;
-				if (!isEmpty(expected) && expectedText(expected) === text) return [];
+				if (!isEmpty(expected) && expectedText(expected, true) === text) return [];
 			}
 			return [{ key, label: labelFor(key, value), text }];
 		});
@@ -162,13 +158,20 @@
 			});
 		return [...ordered, ...rest];
 	});
+
+	const details = $derived(
+		DETAIL_KEYS.flatMap((key) => {
+			const value = record?.[key];
+			return isEmpty(value) ? [] : [{ key, label: labelFor(key, value), text: formatValue(value) }];
+		}),
+	);
 </script>
 
 {#snippet caseFiles(files: Array<{ fileId: string; name: string; mimeType: string }>)}
 	{#each files as file (file.fileId)}
 		{#if file.mimeType.startsWith("image/") && orgId}
 			<a href={fileUrl(file.fileId)} target="_blank" rel="noopener" class="mt-1.5 block">
-				<img src={fileUrl(file.fileId)} alt="Case file: {file.name}" class="max-h-[60vh] w-full rounded-lg border border-slate-200 object-contain dark:border-gray-700" />
+				<img src={fileUrl(file.fileId)} alt="Case file: {file.name}" class="max-h-[60vh] w-full rounded-lg border border-line object-contain" />
 			</a>
 		{:else if orgId}
 			<a href={fileUrl(file.fileId)} target="_blank" rel="noopener" class="link mt-1.5 block text-sm">{file.name}</a>
@@ -178,13 +181,24 @@
 	{/each}
 {/snippet}
 
-<GuideSlideOver {open} {title} {subtitle} wide {onclose}>
+<svelte:window {onkeydown} />
+
+<GuideSlideOver {open} {title} {subtitle} wide {onclose} contentKey={record}>
+	{#snippet actions()}
+		{#if paged}
+			<div class="flex shrink-0 gap-1">
+				<button type="button" class="btn btn--secondary btn--sm" disabled={!onprevious} onclick={onprevious}>Previous</button>
+				<button type="button" class="btn btn--secondary btn--sm" disabled={!onnext} onclick={onnext}>Next</button>
+			</div>
+		{/if}
+	{/snippet}
+
 	{#if meta.length > 0}
-		<dl class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+		<dl class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-subtle">
 			{#each meta as item (item.key)}
 				<div class="min-w-0">
 					<dt class="inline">{item.label}:</dt>
-					<dd class="inline break-all text-slate-700 dark:text-slate-200">{item.text}</dd>
+					<dd class="inline break-all text-ink">{item.text}</dd>
 				</div>
 			{/each}
 		</dl>
@@ -194,19 +208,19 @@
 		{@const qa = view.review}
 		<section aria-labelledby="qa-question">
 			<h3 id="qa-question" class="eyebrow">Question</h3>
-			<p class="mt-1.5 text-sm text-slate-900 dark:text-white">{qa.question}</p>
+			<p class="mt-1.5 text-sm text-ink">{qa.question}</p>
 			<p class="mt-2 flex flex-wrap gap-2 text-xs">
 				{#if qa.questionType && qa.questionType !== "unanswerable"}
-					<span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 dark:bg-gray-800 dark:text-slate-200">
+					<span class="badge badge--neutral">
 						{QUESTION_TYPE_LABELS[qa.questionType] ?? qa.questionType}
 					</span>
 				{/if}
 				{#if qa.answerable === false}
-					<span class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+					<span class="badge badge--warning">
 						Not answerable from these chunks
 					</span>
 				{:else if qa.answerable === true}
-					<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200">
+					<span class="badge badge--success">
 						Answerable
 					</span>
 				{/if}
@@ -215,13 +229,13 @@
 		{#if qa.reference}
 			<section>
 				<h3 class="eyebrow">Reference answer</h3>
-				<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{qa.reference}</p>
+				<p class="mt-1.5 whitespace-pre-wrap text-sm text-ink">{qa.reference}</p>
 			</section>
 		{/if}
 		{#if qa.loggedAnswer}
 			<section>
 				<h3 class="eyebrow">Answer in production</h3>
-				<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{qa.loggedAnswer}</p>
+				<p class="mt-1.5 whitespace-pre-wrap text-sm text-ink">{qa.loggedAnswer}</p>
 			</section>
 		{/if}
 		<section>
@@ -229,18 +243,18 @@
 				Chunks the model sees ({qa.chunks.length})
 			</h3>
 			{#if qa.chunks.some((chunk) => chunk.answer)}
-				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Highlighted chunks hold the answer.</p>
+				<p class="mt-1 text-xs text-ink-subtle">Highlighted chunks hold the answer.</p>
 			{/if}
 			<ol class="mt-2 space-y-2">
 				{#each qa.chunks as chunk (chunk.number)}
 					<li
 						class="rounded-lg border p-3 text-sm {chunk.answer
 							? 'border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-900/20'
-							: 'border-slate-200 dark:border-gray-700'}"
+							: 'border-line'}"
 					>
-						<span class="mr-1 font-mono text-xs text-slate-500 dark:text-slate-400">[{chunk.number}]</span>
+						<span class="mr-1 font-mono text-xs text-ink-subtle">[{chunk.number}]</span>
 						{#if chunk.answer}<span class="sr-only">Answer chunk.</span>{/if}
-						<span class="whitespace-pre-wrap text-slate-800 dark:text-slate-100">{chunk.text}</span>
+						<span class="whitespace-pre-wrap text-ink">{chunk.text}</span>
 					</li>
 				{/each}
 			</ol>
@@ -255,12 +269,12 @@
 			<div class="space-y-4">
 				<section>
 					<h3 class="eyebrow">Question</h3>
-					<p class="mt-1.5 text-sm text-slate-900 dark:text-white">{imageQa.question}</p>
+					<p class="mt-1.5 text-sm text-ink">{imageQa.question}</p>
 				</section>
 				{#if imageQa.reference}
 					<section>
 						<h3 class="eyebrow">Reference answer</h3>
-						<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{imageQa.reference}</p>
+						<p class="mt-1.5 whitespace-pre-wrap text-sm text-ink">{imageQa.reference}</p>
 					</section>
 				{/if}
 			</div>
@@ -272,24 +286,24 @@
 				<h3 class="eyebrow">Document</h3>
 				{@render caseFiles(extraction.files)}
 				{#if extraction.files.length > 0 && extraction.document}
-					<p class="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">Prompt or OCR text</p>
+					<p class="mt-3 text-xs font-medium text-ink-subtle">Prompt or OCR text</p>
 				{/if}
 				<pre
-					class="mt-1.5 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 p-3 font-mono text-xs leading-relaxed text-slate-800 dark:border-gray-700 dark:text-slate-100">{extraction.document}</pre>
+					class="mt-1.5 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line p-3 font-mono text-xs leading-relaxed text-ink">{extraction.document}</pre>
 			</section>
 			<section>
 				<h3 class="eyebrow">Expected fields</h3>
 				{#if record?.reviewed === false}
 					<p class="mt-1 text-xs text-amber-800 dark:text-amber-200">Pre-filled by a model and not reviewed yet. Check them with Label cases.</p>
 				{/if}
-				<dl class="mt-1.5 divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-gray-700 dark:border-gray-700">
+				<dl class="mt-1.5 divide-y divide-line rounded-lg border border-line">
 					{#each extraction.fields as field (field.name)}
 						<div class="grid grid-cols-[minmax(6rem,auto)_1fr] gap-3 px-3 py-2 text-sm">
-							<dt class="font-medium text-slate-900 dark:text-white">
+							<dt class="font-medium text-ink">
 								{field.name}
-								<span class="block text-xs font-normal text-slate-500 dark:text-slate-400">{field.type}</span>
+								<span class="block text-xs font-normal text-ink-subtle">{field.type}</span>
 							</dt>
-							<dd class="whitespace-pre-wrap break-words text-slate-800 dark:text-slate-100">{field.expected || "—"}</dd>
+							<dd class="whitespace-pre-wrap break-words text-ink">{field.expected || "—"}</dd>
 						</div>
 					{/each}
 				</dl>
@@ -303,7 +317,20 @@
 				{section.label}
 			</h3>
 			<pre
-				class="mt-1.5 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-slate-800 dark:text-slate-100">{section.text}</pre>
+				class="mt-1.5 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-ink">{section.text}</pre>
 		</section>
 	{/each}
+	{#if details.length > 0}
+		<details class="border-t border-line pt-3">
+			<summary class="cursor-pointer text-sm text-ink-muted">Details</summary>
+			<dl class="mt-2 space-y-3">
+				{#each details as item (item.key)}
+					<div>
+						<dt class="text-xs text-ink-subtle">{item.label}</dt>
+						<dd class="whitespace-pre-wrap text-xs text-ink-muted wrap-anywhere">{item.text}</dd>
+					</div>
+				{/each}
+			</dl>
+		</details>
+	{/if}
 </GuideSlideOver>
