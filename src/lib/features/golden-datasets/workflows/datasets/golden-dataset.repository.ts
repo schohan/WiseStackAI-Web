@@ -288,9 +288,14 @@ export class GoldenDatasetRepository {
   }
 
   /** Replaces one case in a stored version, matched by its id. */
-  async replaceVersionSample(versionId: ObjectId, sample: GoldenDatasetSample): Promise<boolean> {
+  /** Replaces one case, only while its expected value is still `expected`. False when it isn't. */
+  async replaceVersionSample(
+    versionId: ObjectId,
+    sample: GoldenDatasetSample,
+    expected: GoldenDatasetSample["expected"],
+  ): Promise<boolean> {
     const result = await this.db.collection<GoldenDatasetVersionDocument>(GOLDEN_DATASET_VERSIONS_COLLECTION).updateOne(
-      { _id: versionId, organizationId: this.orgId, "samples.id": sample.id },
+      { _id: versionId, organizationId: this.orgId, samples: { $elemMatch: { id: sample.id, expected } } },
       { $set: { "samples.$": sample } },
     );
     return result.matchedCount === 1;

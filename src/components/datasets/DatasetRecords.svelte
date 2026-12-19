@@ -28,7 +28,7 @@
 		reviewed?: boolean;
 	}
 
-	let { orgId, dataset, selectedVersion, pageSize = 50, query = $bindable(""), controls, onmetadata }: {
+	let { orgId, dataset, selectedVersion, pageSize = 50, query = $bindable(""), controls, onmetadata, onreview }: {
 		orgId: string;
 		dataset: { _id: string; name: string; taskType?: DatasetTaskType; fieldSchema?: DatasetField[] };
 		selectedVersion: number;
@@ -38,6 +38,8 @@
 		controls?: Snippet;
 		/** The version's metadata, each time a page loads. */
 		onmetadata?: (metadata: { unreviewedCases?: number }) => void;
+		/** Opens a record on the review screen, where its answer can be changed. */
+		onreview?: (caseId: string) => void;
 	} = $props();
 
 	const searchId = $props.id();
@@ -239,5 +241,6 @@
 	onprevious={openIndex > 0 ? () => openRecord(openIndex - 1) : undefined}
 	onnext={openIndex < total - 1 ? () => openRecord(openIndex + 1) : undefined}
 	paged
+	onreview={onreview && openSample ? () => onreview(openSample!.sample.id) : undefined}
 	onclose={() => (recordOpen = false)}
 />

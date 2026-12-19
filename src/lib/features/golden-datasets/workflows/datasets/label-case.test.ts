@@ -3,6 +3,7 @@ import { type Db, MongoClient, ObjectId } from "mongodb";
 import { startTestMongo, testDbName, type TestMongo } from "../../../../../test/helpers/mongodb";
 import { GoldenDatasetService } from "./golden-dataset.service";
 import {
+  DatasetCaseConflictError,
   DatasetNameConflictError,
   DatasetVersionConflictError,
   GOLDEN_DATASETS_COLLECTION,
@@ -94,6 +95,27 @@ describe("labelling a case", () => {
     expect(dataset?.currentVersion).toBe(1);
     const audit = await db.collection("auditLogs").findOne({ resourceId: datasetId });
     expect(audit?.after).toMatchObject({ caseId: "a", reviewed: true });
+  });
+
+  it("marks a case reviewed without touching its answer, and refuses an answer that changed meanwhile", async () => {
+    const service = new GoldenDatasetService(db, orgId);
+    const stored = { type: "equals", value: { total: "$10.99" } };
+    const kept = await service.labelCase(datasetId, "a", undefined, ctx, 1, stored);
+    expect(kept.sample.expected).toEqual(stored);
+
+    const stale = service.labelCase(datasetId, "a", { total: "$3.00" }, ctx, 1, { type: "equals", value: { total: "$9.99" } });
+    await expect(stale).rejects.toBeInstanceOf(DatasetCaseConflictError);
+    await expect(stale).rejects.toMatchObject({ sample: { id: "a", expected: stored } });
+    const after = await service.getVersionSamples(datasetId, 1, 0, 10);
+    expect(after.samples[0].expected).toEqual(stored);
+
+    // Two saves that both read the case before either wrote it: one wins, the other is told.
+    const both = await Promise.allSettled([
+      service.labelCase(datasetId, "a", { total: "$1.00" }, ctx, 1, stored),
+      service.labelCase(datasetId, "a", { total: "$2.00" }, ctx, 1, stored),
+    ]);
+    expect(both.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    await service.labelCase(datasetId, "a", { total: "$10.99" }, ctx, 1);
   });
 
   it("renames a dataset, refusing a name already used in its sharing scope", async () => {

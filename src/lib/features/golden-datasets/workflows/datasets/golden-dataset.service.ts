@@ -27,10 +27,12 @@ import {
   DatasetLimitError,
   DatasetStorageLimitError,
   DatasetInUseError,
+  DatasetCaseConflictError,
   DatasetVersionConflictError,
   DatasetFormatError,
   SampleAlreadyImportedError,
 } from "./golden-dataset.schema";
+import { canonicalJson } from "../../../benchmarks/workflows/runtime/dataset-normalizer";
 import { caseMatches } from "./case-search";
 import { datasetUsage, datasetUseCounts, versionHasRuns } from "./dataset-usage";
 import { isJsonValue, parseSamples } from "./dataset-rows";
@@ -321,16 +323,19 @@ export class GoldenDatasetService {
    * Saves a person's labels on one case of the current version: the corrected expected value,
    * and the case counts as reviewed. Labelling edits the version in place, like marking an import
    * reviewed: it finishes the version's cases rather than starting a new version for each one.
+   * Without an `expectedValue` the stored answer stays exactly as it is.
    * A version a benchmark has run keeps the cases it was scored against, so the first label after
    * that starts a new version and later ones edit it.
    */
   async labelCase(
     datasetId: ObjectId,
     caseId: string,
-    expectedValue: JsonValue,
+    expectedValue: JsonValue | undefined,
     ctx: DatasetContext,
     /** The version the person is looking at; refused when it is no longer the current one. */
     shownVersion?: number,
+    /** The expected assertion the person started from; refused when the case holds another by now. */
+    startedFrom?: unknown,
   ): Promise<{ sample: GoldenDatasetSample; version: number }> {
     const dataset = await this.repo.findById(datasetId);
     if (!dataset) throw new DatasetNotFoundError(datasetId.toString());
@@ -341,9 +346,12 @@ export class GoldenDatasetService {
     const versionDoc = versionRef ? await this.repo.getVersion(versionRef.versionId) : null;
     const before = versionDoc?.samples.find((sample) => sample.id === caseId);
     if (!versionRef || !before) throw new DatasetNotFoundError(`Case "${caseId}" in dataset "${datasetId}"`);
-    if (!isJsonValue(expectedValue)) throw new DatasetFormatError("The expected value must be JSON-safe");
+    if (startedFrom !== undefined && canonicalJson(startedFrom) !== canonicalJson(before.expected)) {
+      throw new DatasetCaseConflictError(before);
+    }
+    if (expectedValue !== undefined && !isJsonValue(expectedValue)) throw new DatasetFormatError("The expected value must be JSON-safe");
     const { reviewed: _reviewed, ...rest } = before;
-    const after: GoldenDatasetSample = { ...rest, expected: { type: "equals", value: expectedValue } };
+    const after: GoldenDatasetSample = expectedValue === undefined ? rest : { ...rest, expected: { type: "equals", value: expectedValue } };
     const samples = versionDoc!.samples.map((sample) => (sample.id === caseId ? after : sample));
     let version = dataset.currentVersion;
     if (await versionHasRuns(this.db, this.orgId, datasetId, version)) {
@@ -353,8 +361,11 @@ export class GoldenDatasetService {
       });
       version = updated.currentVersion;
     } else {
-      if (!(await this.repo.replaceVersionSample(versionRef.versionId, after))) {
-        throw new DatasetNotFoundError(`Case "${caseId}" in dataset "${datasetId}"`);
+      if (!(await this.repo.replaceVersionSample(versionRef.versionId, after, before.expected))) {
+        // Saved by someone else between the read above and this write.
+        const now = (await this.repo.getVersion(versionRef.versionId))?.samples.find((sample) => sample.id === caseId);
+        if (!now) throw new DatasetNotFoundError(`Case "${caseId}" in dataset "${datasetId}"`);
+        throw new DatasetCaseConflictError(now);
       }
       // The new expected value is text a person typed, so the version is scanned again.
       const rescanned = keepAcknowledgement(versionDoc!.metadata.piiScan, scanSamples(samples));

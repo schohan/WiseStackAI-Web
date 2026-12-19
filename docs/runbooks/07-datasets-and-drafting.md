@@ -28,7 +28,8 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
 
 6. The dataset page: `src/components/datasets/DatasetManager.svelte` (list, `?dataset=<id>` links) → `src/components/datasets/DatasetViewer.svelte` (records, personal-data scan, who uses it, versions, delete).
    - **Versions:** a new version is added only while the dataset is still at the version it was made from; otherwise the save gets 409 `VERSION_CONFLICT`. Adding cases (drafts, "save as test case") tries again on the newer version, up to 3 times.
-   - **Labelling:** edits the current version in place, unless a benchmark run has used it (queued, running or completed). Then the first label starts a new version.
+   - **Reviewing records** (`src/components/datasets/CaseLabeller.svelte`, opened by **Review records** or a record's **Review** / **Edit answer**, `?review=<record id>` in the address): for datasets that extract fields. A save changes only the fields the person edited (`src/components/datasets/labelling.ts`) and marks the record reviewed; with no edits it sends no answer, so the stored one stays as it is. A field set to `null` or an empty list "should be blank": a model that gives a value there scores 0 for it. A field missing from the answer is not scored.
+   - **Where a review is saved:** the current version, in place, unless a benchmark run has used it (queued, running or completed). Then the first save starts a new version. `PATCH …/cases/<id>` gets 409 `CASE_CONFLICT` when the record's answer changed since it was opened, and 409 `VERSION_CONFLICT` when the dataset moved to another version. The page then shows the newer values and keeps the person's edits.
    - **Search:** `?q=` on `src/pages/api/orgs/[orgId]/datasets/[datasetId]/versions.ts` searches every record of the version: id, input, context, expected answer and tags (`src/lib/features/golden-datasets/workflows/datasets/case-search.ts`).
    - **Delete:** refused while any benchmark uses the dataset, or has runs that did. `src/lib/features/golden-datasets/workflows/datasets/dataset-usage.ts` lists them.
 
@@ -67,6 +68,8 @@ Org AI defaults (Settings → AI defaults; see 03). The default models (see 02).
 | "Each record needs "input" and "expectedOutput"…" | The file has other column names | Rename the columns it lists |
 | "CSV row N: expected 2 columns, found 3…" | Text with a comma isn't in double quotes | Quote it, or save as CSV from a spreadsheet |
 | Records start with a lone `"` and lack their endings | Uploaded from a CSV before 2026-12-19 | See "Records cut by an old CSV upload" |
+| A field scores 0 although the model's value looks right | The record says the field should be blank | Open the record with **Edit answer**, then fill the field or choose **Don't score it** |
+| A reviewed record's values moved to another column, or a value is missing | Reviewed on the old Label cases screen, before 2026-12-19 | See "Answers changed by the old Label cases screen" |
 | A dataset can't be deleted | The benchmarks it lists use it, or their past runs did | Delete those benchmarks first |
 | `pnpm db:migrate` stops with "Some dataset versions are stored twice" | See "Two versions with one number" below | Fix those, then migrate again |
 | "No model is available for drafting…" | Nothing resolves for that input type | Org admin chooses one; otherwise see 02 |
@@ -106,3 +109,16 @@ db.goldenDatasetVersions.aggregate([
 ```
 
 Records can't be repaired in place, because the rest of the text was never stored. Upload the original file again with **New version**, then point the benchmarks that used it at the new version and run them again. A text that really does hold one double quote is also listed, so look at the example first.
+
+## Answers changed by the old Label cases screen
+
+Before 2026-12-19, marking a record reviewed rebuilt its answer from the form's text. A `|` inside a line item moved its values to the wrong columns, and values outside the dataset's fields were dropped. The audit log keeps the answer before and after each save. This only reads:
+
+```js
+db.auditLogs.find(
+  { action: "dataset.update", "after.caseId": { $exists: true }, timestamp: { $lt: ISODate("2026-12-19") } },
+  { resourceId: 1, timestamp: 1, "before.expected": 1, "after.caseId": 1, "after.version": 1, "after.expected": 1 },
+)
+```
+
+Where the two answers differ in a way the person didn't intend, open the record with **Edit answer** and correct it. Values outside the dataset's fields can't be typed there: upload a corrected file as a new version.

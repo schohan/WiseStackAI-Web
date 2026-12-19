@@ -95,7 +95,8 @@ export function normalizeText(value: unknown): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim().replace(/[.,;:]+$/, "");
 }
 
-function toNumber(value: unknown, money: boolean): number | null {
+/** The number a value reads as, or null when it has none. */
+export function toNumber(value: unknown, money: boolean): number | null {
   if (typeof value === "boolean") return null;
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (typeof value !== "string") return null;

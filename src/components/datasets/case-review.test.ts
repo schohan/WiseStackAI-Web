@@ -59,7 +59,7 @@ describe("caseReview", () => {
 		expect(view.review.fields).toEqual([
 			{ name: "total", type: "money", expected: "12.50" },
 			{ name: "items", type: "list", expected: "tea\ncake · 3" },
-			{ name: "date", type: "date", expected: "" },
+			{ name: "date", type: "date", expected: "Not scored" },
 		]);
 	});
 

@@ -18,10 +18,12 @@
 		paged?: boolean;
 		onprevious?: () => void;
 		onnext?: () => void;
+		/** Opens this record on the review screen. */
+		onreview?: () => void;
 		onclose: () => void;
 	}
 
-	let { open, title, subtitle, record, taskType, orgId, fieldSchema = [], paged = false, onprevious, onnext, onclose }: Props = $props();
+	let { open, title, subtitle, record, taskType, orgId, fieldSchema = [], paged = false, onprevious, onnext, onreview, onclose }: Props = $props();
 
 	function onkeydown(event: KeyboardEvent) {
 		if (!open || !paged || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -193,6 +195,12 @@
 		{/if}
 	{/snippet}
 
+	{#if onreview}
+		<button type="button" class="btn btn--sm {record?.reviewed === false ? 'btn--primary' : 'btn--secondary'}" onclick={onreview}>
+			{record?.reviewed === false ? "Review" : "Edit answer"}
+		</button>
+	{/if}
+
 	{#if meta.length > 0}
 		<dl class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-subtle">
 			{#each meta as item (item.key)}
@@ -294,7 +302,7 @@
 			<section>
 				<h3 class="eyebrow">Expected fields</h3>
 				{#if record?.reviewed === false}
-					<p class="mt-1 text-xs text-amber-800 dark:text-amber-200">Pre-filled by a model and not reviewed yet. Check them with Label cases.</p>
+					<p class="mt-1 text-xs text-amber-800 dark:text-amber-200">A model filled these in, and nobody has checked them yet.</p>
 				{/if}
 				<dl class="mt-1.5 divide-y divide-line rounded-lg border border-line">
 					{#each extraction.fields as field (field.name)}

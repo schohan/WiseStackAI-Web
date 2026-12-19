@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Adds document images to a field extraction dataset. A vision model pre-fills each case's
-	 * fields; the cases arrive unreviewed, to be checked on the labelling screen.
+	 * fields; the records arrive unreviewed, to be checked on the review screen.
 	 */
 	interface Props {
 		orgId: string;
@@ -111,7 +111,7 @@
 		<h2 id="{inputId}-title" class="font-semibold text-slate-900 dark:text-white">Add document images</h2>
 		<p class="text-sm text-slate-600 dark:text-slate-300">
 			Up to {MAX_IMAGES} receipts, invoices or forms. A model reads each image and fills in the fields as a first draft; you then check
-			each case before benchmarking.
+			each record before benchmarking.
 		</p>
 		<div>
 			<label class="form-label" for={inputId}>Images (PNG, JPEG, WebP or GIF)</label>

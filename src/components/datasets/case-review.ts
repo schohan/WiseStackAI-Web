@@ -126,27 +126,28 @@ export function qaReview(record: CaseRecord): { review: QaReview; covered: strin
 	};
 }
 
+/** The text a case gives the model. A single text field (e.g. the OCR text) is the document itself. */
+export function documentText(input: unknown): string {
+	if (typeof input === "string") return input;
+	const entries = input && typeof input === "object" && !Array.isArray(input) ? Object.entries(input as CaseRecord) : [];
+	if (entries.length === 1 && typeof entries[0][1] === "string") return entries[0][1];
+	return entries.map(([key, value]) => `${key}: ${display(value)}`).join("\n");
+}
+
 export function extractionReview(
 	record: CaseRecord,
 	fieldSchema: DatasetField[],
 ): { review: ExtractionReview; covered: string[] } | null {
 	const expected = expectedObject(record);
 	if (!expected || fieldSchema.length === 0) return null;
-	const input = record.input;
-	const entries = input && typeof input === "object" && !Array.isArray(input) ? Object.entries(input as CaseRecord) : [];
-	// A single text field (e.g. the OCR text) is the document itself.
-	const document =
-		typeof input === "string"
-			? input
-			: entries.length === 1 && typeof entries[0][1] === "string"
-				? entries[0][1]
-				: entries.map(([key, value]) => `${key}: ${display(value)}`).join("\n");
 	return {
 		review: {
 			files: filesOf(record),
-			document,
+			document: documentText(record.input),
 			fields: fieldSchema.map((field) => {
 				const value = expected[field.name];
+				if (value === undefined) return { name: field.name, type: field.type, expected: "Not scored" };
+				if (value === null || value === "" || (Array.isArray(value) && value.length === 0)) return { name: field.name, type: field.type, expected: "Should be blank" };
 				// One line item per line, so a receipt's items read like the receipt.
 				const shown = Array.isArray(value) ? value.map(lineItem).join("\n") : display(value);
 				return { name: field.name, type: field.type, expected: shown };

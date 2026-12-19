@@ -342,6 +342,14 @@ export class DatasetVersionConflictError extends Error {
   }
 }
 
+/** Someone else saved the case after the person opened it. */
+export class DatasetCaseConflictError extends Error {
+  constructor(readonly sample: GoldenDatasetSample) {
+    super("Someone else changed this record while you were working on it.");
+    this.name = "DatasetCaseConflictError";
+  }
+}
+
 export class DatasetFormatError extends Error {
   constructor(detail: string) {
     super(detail);

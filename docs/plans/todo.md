@@ -1,3 +1,57 @@
+# Label cases screen: save only what changed, keep edits, finish clearly (2026-12-19, built)
+
+Reviewed the Label cases screen of a field extraction dataset (`CaseLabeller.svelte`, `labelling.ts`, the `cases/[caseId]` route) at 1440 and 375px, light and dark, with stand-in cases and writes blocked. No real case was labelled.
+
+**Findings**
+1. Marking a case reviewed without touching it changes its expected values (seen). Every save rebuilds the answer from the form's text:
+   - A line item named "Tea | large" at 4 is saved as name "Tea", price "large".
+   - Values in the answer that aren't dataset fields, such as `tax`, are dropped.
+   - Numbers and true/false become text. The scorer reads these the same, so scores don't change.
+2. Empty values are dropped too (from the code). The scorer skips a field that is missing, so a model that invents a value there is not marked down. An empty list saved as reviewed stops being scored. The hint says "Leave a field blank if the document doesn't show it", but not that this stops scoring. Image pre-fill has the same gap: it throws away the model's "not shown" (`null`) answers in `synthesis-prompts.ts`.
+3. Previous, Next and Done discard edits without asking (seen). Leaving the page does too (from the code).
+4. "not a price" in a money field and "31/31/2026" in a date field are accepted and marked reviewed (seen).
+5. Line items are typed as text split by "|". One missing or extra "|" shifts the columns, with no warning.
+6. A PDF shows only as a link beside an empty half page (seen), so checking means switching tabs.
+7. Saving a case jumps to the next one to review, and focus falls to the top of the page (seen). Keyboard users start over for each case.
+8. Saving the last case shows nothing new except "all reviewed" in the small text (seen).
+9. Opening the screen leaves focus on the page body; there is no page title or back link like the other dataset screens, and Done looks like the weakest button.
+10. If the cases fail to load, only the error shows: no Retry (seen). When someone else changed the dataset, the message says to reload, which loses the edits.
+11. The route compares only version numbers (from the code). Two people labelling the same case in the same version overwrite each other silently.
+12. All cases are loaded before the first is shown, 100 at a time, one page after another.
+13. With an image attached, the case's text (prompt or OCR) is hidden here, though the record panel shows it.
+14. On a phone the first field is at 945px, below the whole image, so you scroll between the document and each field. Previous and Next are only at the top.
+15. The only way in is "Label cases". The record panel says "Check them with Label cases" but has no link, and you can't jump to one case or see only the ones to review.
+16. Names differ: "cases" here, "records" on the rest of the page.
+
+**Plan**
+- [x] 1. Save only the fields the person changed, on top of the stored answer. Untouched values, their types and values outside the fields stay exactly as they are. Tests for each case in finding 1.
+- [x] 2. A field the person clears is saved as "should be blank" (`null`, or an empty list), so inventing a value there scores as wrong. Image pre-fill keeps its "not shown" answers the same way. A field that was never in the answer stays unscored, and is marked "Not scored". Reword the hint to say so.
+- [x] 3. Edit line items in a small table, one input per column, with Add row and Remove. Plain lists stay one per line.
+- [x] 4. Check money, number and date fields with the scorer's own rules. Show the problem under the field, and let the person save anyway when the document really says that.
+- [x] 5. Ask before losing edits on Previous, Next, Back, browser back and closing the tab, with the shared `ConfirmDialog`.
+- [x] 6. Send the answer the person started from. If it changed meanwhile, the server refuses (409), and the screen shows the newer values and keeps the person's edits.
+- [x] 7. Show PDFs in the page, with "Open in a new tab". Show the case's text under the image, folded.
+- [x] 8. Page layout like New version: back link, "Review records" title, progress bar ("5 of 12 reviewed"), Previous and Next, and a "To review / All" toggle.
+- [x] 9. After a save, move focus to the next record's first field and announce it. After the last one, show "All 12 records reviewed" with "Back to dataset".
+- [x] 10. Load the first page of records at once and the rest behind it. Retry on failure.
+- [x] 11. Phone: a shorter document preview that opens full size, and a bar at the bottom with Previous, Next and Mark reviewed.
+- [x] 12. Add a "Review" button to the record panel that opens that record here.
+- [x] 13. Say "records" throughout, use the shared classes, update runbook 07 (including how to find and restore values changed by old saves from the audit log), then run the full checks and the browser check.
+
+**Not planned (needs its own decision):** repairing answers already changed by earlier saves. `wisestackai_dev` has none: no labels in its audit log and no extraction datasets (read-only check, 2026-12-19). Other databases are not checked.
+
+**Review**
+- A save sends only the person's changes on top of the stored answer, and no answer at all when nothing changed. Tests cover each case in finding 1.
+- Saves are refused when the record or the dataset version changed meanwhile. Two saves at the same moment: one wins, the other is told. The page shows the newer values and keeps the person's edits.
+- Changes from the plan: plain lists also use one row per item, so an item with a line break in it survives. An empty field says what it means and has a link to switch between "should be blank" and "not scored".
+- The open record is in the address (`?review=<id>`), so Back leaves the screen and a reload keeps the place.
+- The record panel has **Review** for a record to review and **Edit answer** for the others.
+- Image pre-fill keeps the model's "not shown" answers, so benchmark scores on records pre-filled or cleared from now on can be lower than before. Stored records don't change.
+- The answers changed by earlier saves can be found with the read-only query in runbook 07.
+- Checked in the browser at 1440 and 375px, light and dark, with stand-in records and writes blocked. No real record was reviewed, and no real PDF was shown.
+
+---
+
 # Add dataset drawers: read files correctly, ask less, keep unsaved work (2026-12-19, built)
 
 Reviewed the three drawers opened by "Add dataset" on a project's Datasets page (`DatasetImportSlideOver.svelte`, `intake/`, `SampleDatasetGallery.svelte`) at 1440 and 375px, light and dark, with writes blocked. Nothing was uploaded, generated or imported.

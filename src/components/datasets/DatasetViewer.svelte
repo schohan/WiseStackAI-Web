@@ -61,9 +61,24 @@
 	// svelte-ignore state_referenced_locally
 	let selectedVersion = $state(selectReadyDatasetVersion(dataset)?.version ?? dataset.currentVersion);
 	let addingVersion = $state(false);
-	let labelling = $state(false);
+	/** The review screen is open while the address has `review`, so Back, Forward and reload work. */
+	let labelling = $state(hasReviewParam());
 	/** Cases of the shown version still holding model pre-filled answers. */
 	let unreviewedCases = $state(0);
+
+	function hasReviewParam(): boolean {
+		return typeof window !== "undefined" && new URLSearchParams(window.location.search).has("review");
+	}
+
+	/** Opens the review screen at one record, or at the next one to review. */
+	function startReview(caseId = "next") {
+		const url = new URL(window.location.href);
+		url.searchParams.set("review", caseId);
+		history.pushState({ review: true }, "", url);
+		labelling = true;
+		window.scrollTo(0, 0);
+	}
+
 	const extraction = $derived(dataset.taskType === "field_extraction" && (dataset.fieldSchema?.length ?? 0) > 0);
 	// Editing metadata
 	let editing = $state(false);
@@ -206,10 +221,13 @@
 
 </script>
 
-{#if labelling && dataset.fieldSchema}
+<svelte:window onpopstate={() => { if (hasReviewParam()) labelling = true; }} />
+
+{#if labelling && extraction && canEdit && dataset.fieldSchema}
 	<CaseLabeller
 		{orgId}
 		datasetId={dataset._id}
+		datasetName={dataset.name}
 		version={dataset.currentVersion}
 		fieldSchema={dataset.fieldSchema}
 		onclose={() => {
@@ -302,10 +320,10 @@
 			<div class="flex flex-wrap items-center gap-3">
 				<DatasetImageBatch {orgId} datasetId={dataset._id} teamId={dataset.teamId} onadded={() => onversionuploaded()} />
 				{#if dataset.currentVersion > 0}
-					<button type="button" class="btn {unreviewedCases > 0 ? 'btn--primary' : 'btn--secondary'} btn--sm" onclick={() => (labelling = true)}>Label cases</button>
+					<button type="button" class="btn {unreviewedCases > 0 ? 'btn--primary' : 'btn--secondary'} btn--sm" onclick={() => startReview()}>Review records</button>
 					{#if unreviewedCases > 0 && selectedVersion === dataset.currentVersion}
 						<p class="text-sm text-amber-800 dark:text-amber-200">
-							{unreviewedCases === 1 ? "1 case has" : `${unreviewedCases} cases have`} model pre-filled fields to review.
+							{unreviewedCases === 1 ? "1 record has" : `${unreviewedCases} records have`} answers a model filled in. Check them before a benchmark uses them.
 						</p>
 					{/if}
 				{/if}
@@ -314,7 +332,7 @@
 
 		{#if dataset.currentVersion > 0}
 			<div bind:this={recordsElement} class="scroll-mt-4">
-				<DatasetRecords {orgId} {dataset} {selectedVersion} bind:query onmetadata={(metadata) => (unreviewedCases = metadata.unreviewedCases ?? 0)}>
+				<DatasetRecords {orgId} {dataset} {selectedVersion} bind:query onreview={extraction && canEdit && selectedVersion === dataset.currentVersion ? startReview : undefined} onmetadata={(metadata) => (unreviewedCases = metadata.unreviewedCases ?? 0)}>
 					{#snippet controls()}
 						{#if dataset.versions.length > 1}
 							<select class="form-select w-auto text-sm" aria-label="Version" bind:value={selectedVersion}>

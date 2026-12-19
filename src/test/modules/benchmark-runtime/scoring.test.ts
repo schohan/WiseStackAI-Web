@@ -102,6 +102,12 @@ describe("field scoring", () => {
     expect(scoreFields([], EXPECTED, "{}")).toEqual({});
   });
 
+  it("marks an invented value wrong when the field should be blank", () => {
+    const blank = { total: null, line_items: [] };
+    expect(scoreFields(RECEIPT, blank, '{"total": null}')).toMatchObject({ "field:total": 1, "field:line_items": 1, field_accuracy: 1 });
+    expect(scoreFields(RECEIPT, blank, '{"total": "$5.00", "line_items": []}')).toMatchObject({ "field:total": 0, "field:line_items": 1, field_accuracy: 0.5 });
+  });
+
   it("adds field scores to a case and carries per-field keys into the summary", () => {
     const receipt = record("Receipt text", '{"merchant": "Blue Bottle Coffee", "total": "12.50"}', {
       kind: "structured_output",

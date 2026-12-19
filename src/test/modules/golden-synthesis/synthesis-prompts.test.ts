@@ -98,9 +98,9 @@ describe("goldens and image fields", () => {
     expect(prompt).toContain("JSON object");
   });
 
-  it("keeps the schema's keys and drops nulls", () => {
+  it("keeps the schema's keys, with null for a field the document doesn't show", () => {
     const reply = 'Sure!\n```json\n{"total": "$4.00", "line_items": null, "store": "x"}\n```';
-    expect(parseFields(reply, FIELDS)).toEqual({ total: "$4.00" });
+    expect(parseFields(reply, FIELDS)).toEqual({ total: "$4.00", line_items: null });
     expect(() => parseFields("no json here", FIELDS)).toThrow(ModelReplyError);
   });
 

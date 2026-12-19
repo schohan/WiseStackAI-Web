@@ -167,13 +167,16 @@ export function prefillPrompt(extractionPrompt: string | undefined, fields: Data
   );
 }
 
-/** The schema's fields from the model's JSON reply; other keys are dropped. */
+/**
+ * The schema's fields from the model's JSON reply; other keys are dropped. `null` is kept: the model
+ * says the document doesn't show the field, so a benchmark answer that invents one is wrong.
+ */
 export function parseFields(reply: string, fields: DatasetField[]): Record<string, unknown> {
   const parsed = jsonObject(reply);
   if (!isRecord(parsed)) throw new ModelReplyError("model reply was not a JSON object");
   const values: Record<string, unknown> = {};
   for (const field of fields) {
-    if (parsed[field.name] !== undefined && parsed[field.name] !== null) values[field.name] = parsed[field.name];
+    if (parsed[field.name] !== undefined) values[field.name] = parsed[field.name];
   }
   return values;
 }
