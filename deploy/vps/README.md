@@ -2,7 +2,7 @@
 
 Bring up one WiseStackAI environment on a rented Linux VPS with Docker Compose, MongoDB and an S3-compatible bucket. The environment is `staging` or `production` (aliases `stage`, `prod`), or `dev` or `test` for a shared development or QA server. Every step goes through `deploy/ops` (see [deploy/README.md](../README.md) for the stack's shape and the container contract). The same steps work on a dedicated VM, and on an existing server on your local network with a local MongoDB (see [Existing LAN server](#existing-lan-server)). Do staging first, pass the [staging acceptance checklist](../../docs/release/staging-acceptance.md), then repeat for production on a **separate** host.
 
-**For a server from start to finish, in order,** including Tigris storage, off-site backups, logs and alerts, follow [set up a server](../../docs/runbooks/21-set-up-a-server.md). This page is the reference behind it.
+**To set up a server, use the script:** `deploy/server/setup.sh` and one settings file do every step below, including Tigris storage, off-site backups, logs and alerts ([set up a server](../../docs/runbooks/21-set-up-a-server.md)). This page explains the steps it takes, for doing one by hand.
 
 **Rehearse on a laptop first.** `deploy/ops up staging` (or `production`) runs the same image, compose file and settings templates on your machine, with no VPS, no root and no DNS. See [laptop setup](../../SETUP.md#3-run-an-environment-as-a-server-does-deployops). What a laptop can't rehearse is this page's host steps: provisioning, DNS, Let's Encrypt and the firewall.
 

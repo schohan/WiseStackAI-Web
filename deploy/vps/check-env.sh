@@ -279,7 +279,8 @@ probe_bucket() {
   work="$(umask 077; mktemp -d "$CONFIG_DIR/check.XXXXXX")"
   write_storage_env "$work/storage.env" "$2"
   # shellcheck disable=SC2016  # expanded inside the container
-  if out="$(docker run --rm --env-file "$work/storage.env" -e "TARGET=s3://$3/${5}_check/$(hostname)-$$" -e "ENDPOINT=$4" \
+  # Not on the stack's network: it doesn't exist before the first release, and the bucket is outside.
+  if out="$(docker run --rm --add-host host.docker.internal:host-gateway --env-file "$work/storage.env" -e "TARGET=s3://$3/${5}_check/$(hostname)-$$" -e "ENDPOINT=$4" \
     --entrypoint sh "${AWS_CLI_IMAGE:-amazon/aws-cli:2.43.7}" -c '
       s3() { aws ${ENDPOINT:+--endpoint-url "$ENDPOINT"} s3 "$@"; }
       echo ok | s3 cp --only-show-errors - "$TARGET" && [ "$(s3 cp --only-show-errors "$TARGET" -)" = ok ] &&

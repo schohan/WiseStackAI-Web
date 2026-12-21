@@ -1,0 +1,91 @@
+# Settings for deploy/server/setup.sh: one WiseStackAI environment on this server.
+# Copy to ~/wisestack-setup/setup.conf, fill it in, then run: bash ~/wisestack-setup/setup.sh
+# Format: KEY=value, one per line, no quotes. Comments on their own lines. Empty means "use the default".
+# setup.sh writes the stack's settings files from this file on every run, so change settings here.
+# Guide: docs/runbooks/21-set-up-a-server.md
+
+# ---- The environment ---------------------------------------------------------
+# dev, test, staging or production
+ENVIRONMENT=staging
+# What to run: a branch, tag or commit. Each run of setup.sh releases its latest commit.
+GIT_REF=main
+# The repository. A GitHub SSH address gets a read-only deploy key of its own; setup.sh shows where to add it.
+REPO_URL=git@github.com:OWNER/REPO.git
+
+# ---- The server --------------------------------------------------------------
+# Who runs the stack. Default: the user running setup.sh (when run as root: wisestack, created for you).
+DEPLOY_USER=
+# 0: leave the firewall alone (a shared or home server).
+# 1: allow only SSH, HTTP and HTTPS through the firewall (a server of its own).
+FIREWALL=0
+
+# ---- Address -----------------------------------------------------------------
+# The name users open, exactly: sign-in works for this name only. Example: ubuntu-server, staging.example.com
+SITE_DOMAIN=
+# internal: HTTPS with the server's own certificate (home or office network; each device trusts it once)
+# acme: HTTPS from Let's Encrypt (a public name whose DNS points here, ports 80 and 443 open to the internet)
+# off: plain HTTP, trusted networks only
+TLS_MODE=internal
+
+# ---- Database ----------------------------------------------------------------
+# container: MongoDB 7 in Docker on this server, nothing to install. atlas: MongoDB Atlas.
+DB_MODE=container
+# Needed for atlas only: mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/wisestack_<env>?retryWrites=true&w=majority
+DATABASE_URL=
+
+# ---- Uploaded files: an S3-compatible bucket -------------------------------------
+# Tigris: endpoint https://t3.storage.dev, region auto, path style false.
+UPLOADS_BUCKET=
+UPLOADS_ENDPOINT=https://t3.storage.dev
+UPLOADS_REGION=auto
+UPLOADS_FORCE_PATH_STYLE=false
+UPLOADS_ACCESS_KEY_ID=
+UPLOADS_SECRET_ACCESS_KEY=
+
+# ---- Off-site backups: a second bucket with its own key ------------------------------
+# Leave BACKUP_BUCKET empty to keep backups on this server only.
+BACKUP_BUCKET=
+BACKUP_ENDPOINT=https://t3.storage.dev
+BACKUP_REGION=auto
+BACKUP_ACCESS_KEY_ID=
+BACKUP_SECRET_ACCESS_KEY=
+# When the nightly backup runs: five cron fields, in the server's time zone. Empty: no nightly backup.
+BACKUP_SCHEDULE=15 3 * * *
+# Backups kept on this server.
+BACKUP_KEEP=14
+
+# ---- First login -------------------------------------------------------------
+SUPERADMIN_EMAIL=
+SUPERADMIN_NAME=Superadmin
+# Empty: setup.sh makes one and shows it once. Change it after the first sign-in.
+SUPERADMIN_PASSWORD=
+
+# ---- Models ------------------------------------------------------------------
+# mock: sample answers, no provider calls (rehearsals). live: real models.
+INFERENCE_MODE=mock
+# Optional with live: an OpenRouter key with a spending limit. Keys can also be added in the app.
+OPENROUTER_API_KEY=
+
+# ---- Monitoring: logs, figures and alerts in Grafana -------------------------------
+# docs/runbooks/22-monitoring-and-alerts.md says where to find each value.
+# 1: on. Needs the five values below.
+MONITORING=0
+GRAFANA_LOGS_URL=
+GRAFANA_LOGS_USER=
+GRAFANA_METRICS_URL=
+GRAFANA_METRICS_USER=
+# An access policy token with logs:write and metrics:write only.
+GRAFANA_PUSH_TOKEN=
+# Your Grafana's address, such as https://yourname.grafana.net. With it, setup.sh offers to load the
+# alerts; it asks for an Admin service account token, which is never stored.
+GRAFANA_URL=
+
+# ---- Capacity ----------------------------------------------------------------
+WEB_REPLICAS=1
+WORKER_REPLICAS=1
+# Old releases kept for rollback.
+KEEP_RELEASES=3
+
+# Any other app setting (deploy/vps/env/control.env.example) goes in a second file named like this one
+# plus ".app.env": ~/wisestack-setup/setup.conf.app.env. Its lines are added to the app's settings as
+# they are.

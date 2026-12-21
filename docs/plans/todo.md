@@ -14,7 +14,9 @@ Reviewed `deploy/`, the Dockerfile, CI, the runbooks and the open deployment ite
 - [x] 3a. Host chosen (2026-12-19): the home server `ubuntu-server` for staging, MongoDB in Docker, files on Tigris, logs and alerts in Grafana Cloud. An older staging from December 7 runs there and must be retired first (runbook 21, step 2).
 - [x] 3b. Playbook written: `docs/runbooks/21-set-up-a-server.md` and `docs/runbooks/22-monitoring-and-alerts.md`, with the scripts they need (monitor container, alerts, off-site backups, nightly schedule, bucket and Grafana checks). Rehearsed on a laptop against a local Grafana, Loki, Prometheus and S3 store; five of the nine alerts were made to fire, and the same nine went quiet after recovery.
 - [ ] 3c. Create the Tigris buckets and keys and the Grafana Cloud account (you).
-- [ ] 4. Retire the old staging, provision the server and write its settings (runbook 21, steps 1 to 5). Secrets are typed on the server, never in chat or git.
+- [x] 4a. Old staging retired on the server (2026-12-21, by you). The first playbook's step 4 (pushing the code from the laptop) didn't work.
+- [x] 4b. The steps are now one script, `deploy/server/setup.sh`, with one settings file; the server fetches the code with a read-only deploy key. Tested on a throwaway Ubuntu 24.04 machine.
+- [ ] 4c. Run it on the server (runbook 21, steps 3 to 5). Secrets are typed on the server, never in chat or git.
 - [ ] 5. `deploy/ops check staging`, then the first `deploy/ops release staging <commit>`, in mock mode. Run the release twice.
 - [ ] 6. Rehearse on the server: backup, restore, rollback, stopping a worker, and MongoDB being unreachable.
 - [ ] 7. Switch to live models with a small spending limit on the key, then work through `docs/release/staging-acceptance.md`.

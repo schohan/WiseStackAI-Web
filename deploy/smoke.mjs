@@ -1,5 +1,5 @@
 // Stack smoke test through the gateway, a web replica and a worker, on the stack's real database.
-// Runs inside a web container (deploy/ops smoke local), which has the app's settings and packages:
+// Runs in a container of the app's image, with its settings and packages (deploy/ops smoke <env>):
 //   1. sign in as the superadmin (bootstrap.env) through the gateway
 //   2. give the superadmin's org one test model, credits and a project (written to MongoDB)
 //   3. start a Quick Compare over HTTP, then wait for the worker to complete it

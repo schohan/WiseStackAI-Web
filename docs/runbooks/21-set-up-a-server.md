@@ -12,13 +12,13 @@ What you end up with:
 | Logs, metrics and alerts | Grafana Cloud |
 | Access | Your own network, or Tailscale from elsewhere |
 
-**What has been tried.** The stack, monitoring, alerts, off-site copies and restores were rehearsed on a laptop on 2026-12-19, with local stand-ins for Tigris and Grafana Cloud. This page hasn't been followed on a server yet. Correct it as you go.
+One script does the work: `deploy/server/setup.sh`, driven by one settings file, `setup.conf` (template: `deploy/server/setup.conf.example`). It prepares the server, gets the code from GitHub with a read-only deploy key, writes the stack's settings, checks everything, releases, schedules backups and loads the alerts. Run it again to release the latest commit or to apply a changed setting.
+
+**What has been tried.** The script ran end to end on a throwaway Ubuntu 24.04 machine on 2026-12-21, with local stand-ins for Tigris and Grafana Cloud. It hasn't run on a real server yet. Correct this page as you go.
 
 ## Before you start
 
-1. **On your laptop:** the commit you want to run is pushed to `main`, and CI is green.
-2. **On the server:** Ubuntu or Debian, 2 vCPU, 4 GB of memory and 25 GB of free disk or more, SSH access and `sudo`. Ubuntu 22.04, 24.04 and Debian 12 are the documented versions.
-3. **Tigris** ([console](https://console.tigris.dev)), two **private** buckets and two access keys:
+1. **Tigris** ([console](https://console.tigris.dev)), two **private** buckets and two access keys:
 
    | Bucket (example name) | Access key |
    | --- | --- |
@@ -26,13 +26,15 @@ What you end up with:
    | `wisestack-staging-backups` | ReadWrite on this bucket only |
 
    In each key's details, turn **Default allowed operations** off, so that the key can do only what its bucket role says ([Tigris: access keys](https://www.tigrisdata.com/docs/iam/manage-access-key/)). On the backups bucket, add a lifecycle rule that expires objects after 30 days ([Tigris: expiration](https://www.tigrisdata.com/docs/buckets/objects-expiration/)). Nothing in our scripts deletes off-site copies.
-4. **Grafana Cloud:** a free account, and the addresses and token listed in [runbook 22](22-monitoring-and-alerts.md#connect-a-server).
+2. **Grafana Cloud:** a free account, and the five values listed in [runbook 22](22-monitoring-and-alerts.md#connect-a-server).
+3. **GitHub:** you can add deploy keys to the repository (Settings → Deploy keys).
+4. **The server:** Ubuntu or Debian, 2 vCPU, 4 GB of memory and 25 GB of free disk or more, SSH access and `sudo`.
 
-Type every key on the server itself. Never paste one into chat, a ticket or git.
-
-Commands below run on the server as your own account, unless marked **laptop**. Replace `USER` and `SERVER` with yours.
+Type every key into `setup.conf` on the server. Never paste one into chat, a ticket or git.
 
 ## Steps
+
+Commands run on the server, unless marked **laptop**. Replace `USER` and `SERVER` with yours.
 
 ### 1. Update the server
 
@@ -46,7 +48,7 @@ If it says a restart is required, restart at a quiet moment: everything on the s
 sudo reboot
 ```
 
-### 2. Retire an older WiseStackAI install
+### 2. Retire an older install
 
 Skip this if `ls ~/wisestack` finds nothing. An install from before December 11 (containers named `control` and `execution`) can't be upgraded in place, and the new one would pick up its database because the volume names match.
 
@@ -81,107 +83,68 @@ Skip this if `ls ~/wisestack` finds nothing. An install from before December 11 
 
    Keep `wisestack-staging_tls`: it holds the certificate authority your devices may already trust.
 
-### 3. Prepare the server
+### 3. Copy the setup files to the server
 
-**Laptop**, from the repository:
+**Laptop**, from the repository. This is the only step that needs the laptop:
 
 ```bash
 ssh USER@SERVER 'mkdir -p ~/wisestack-setup'
-scp deploy/vps/provision.sh deploy/vps/environment.sh USER@SERVER:wisestack-setup/
 ```
-
-**Server.** `FIREWALL=0` leaves the firewall alone, so your other services stay reachable. An installed Docker isn't reconfigured or restarted.
 
 ```bash
-sudo FIREWALL=0 bash ~/wisestack-setup/provision.sh staging "$USER"
+scp deploy/server/setup.sh deploy/server/setup.conf.example deploy/vps/provision.sh deploy/vps/environment.sh USER@SERVER:wisestack-setup/
 ```
 
-### 4. Get the code onto the server
-
-**Server:**
+### 4. Fill in the settings
 
 ```bash
-git init --bare ~/wisestack/staging/source.git
+cd ~/wisestack-setup && cp setup.conf.example setup.conf && chmod 600 setup.conf && nano setup.conf
 ```
 
-**Laptop.** Repeat this push before each later release.
+Each setting is explained in the file. For staging on a home server:
 
-```bash
-git push ssh://USER@SERVER/home/USER/wisestack/staging/source.git main:main
-```
-
-**Server.** This checkout is for the first release only; later ones use `~/wisestack/staging/current`.
-
-```bash
-git clone -b main ~/wisestack/staging/source.git ~/wisestackai-web
-```
-
-If `~/wisestackai-web` already exists, run `git -C ~/wisestackai-web pull` instead.
-
-### 5. Write the settings
-
-```bash
-cd ~/wisestack/staging/config
-for f in deploy control bootstrap backup monitoring; do cp -n ~/wisestackai-web/deploy/vps/env/$f.env.example $f.env; done
-chmod 600 ./*.env
-sed -i "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$(openssl rand -hex 32)|; s|^PROVIDER_CREDENTIALS_KEY=.*|PROVIDER_CREDENTIALS_KEY=$(openssl rand -base64 32)|" control.env
-```
-
-Then edit each file (`nano deploy.env`). Change these lines, and leave the rest:
-
-| File | Lines |
+| Setting | Value |
 | --- | --- |
-| `deploy.env` | `SITE_DOMAIN=` the name your devices use for the server, such as `ubuntu-server`<br>`DB_MODE=container`<br>`STORAGE_MODE=external`<br>`TLS_MODE=internal`<br>`REPO_URL=/home/USER/wisestack/staging/source.git`<br>`MONITORING=1` |
-| `control.env` | `DATABASE_URL=mongodb://mongo:27017/wisestack_staging?directConnection=true`<br>`FILE_STORAGE_S3_BUCKET=` the uploads bucket<br>`FILE_STORAGE_S3_ENDPOINT=https://t3.storage.dev`<br>`FILE_STORAGE_S3_FORCE_PATH_STYLE=false`<br>`AWS_REGION=auto`<br>`AWS_ACCESS_KEY_ID=` and `AWS_SECRET_ACCESS_KEY=` the uploads key<br>`INFERENCE_MODE=mock` for now |
-| `bootstrap.env` | `SUPERADMIN_EMAIL=`, `SUPERADMIN_PASSWORD=` your first login |
-| `backup.env` | `BACKUP_S3_BUCKET=` the backups bucket, and **its own** key |
-| `monitoring.env` | The five values from [runbook 22](22-monitoring-and-alerts.md#connect-a-server) |
+| `REPO_URL` | `git@github.com:schohan/WiseStackAI-Web.git` |
+| `SITE_DOMAIN` | The name your devices use for the server, such as `ubuntu-server` |
+| `UPLOADS_BUCKET`, `UPLOADS_ACCESS_KEY_ID`, `UPLOADS_SECRET_ACCESS_KEY` | The uploads bucket and its key |
+| `BACKUP_BUCKET`, `BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY` | The backups bucket and **its own** key |
+| `SUPERADMIN_EMAIL` | Your first login. Leave `SUPERADMIN_PASSWORD` empty to have one made |
+| `MONITORING` | `1`, with the five `GRAFANA_*` values and `GRAFANA_URL` |
 
-Several of these lines start with `# ` in the template: remove it. Write values without quotes, and keep comments on their own lines.
+Leave the rest as they are: `FIREWALL=0` leaves your other services alone, MongoDB runs in Docker (`DB_MODE=container`), and models start in mock mode. A MongoDB installed on the server itself isn't used; leave it switched off.
 
-Save `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` in your password manager. A restored backup is of little use without them.
-
-MongoDB runs inside Docker, so a MongoDB installed on the server itself isn't used. Leave it switched off.
-
-### 6. Check, then release
+### 5. Run the setup
 
 ```bash
-~/wisestackai-web/deploy/ops check staging
+bash ~/wisestack-setup/setup.sh
 ```
 
-Fix every `FAIL`. Expect one warning about `INFERENCE_MODE=mock`. The "Object storage" lines prove that both Tigris keys can write, read and delete; the "Grafana" lines prove that the token is accepted.
+The **first run stops** at "This server can't read the repository yet". It shows a key and a GitHub link. Open the link, paste the key, leave **Allow write access** off and press **Add key**. Then run the same command again.
 
-```bash
-~/wisestackai-web/deploy/ops release staging main
-```
+On the way it asks for your password once, for `sudo`, to prepare the server. That installs Docker if it's missing, turns on automatic security updates and creates the `~/wisestack` folder. Then it runs seven steps, each with a heading:
 
-The first release takes several minutes. It ends with `Release … is live.`
+1. **Server:** Docker works for you.
+2. **Access to the code:** clones `GIT_REF` and carries on with that commit's own copy of the script.
+3. **Settings:** writes `~/wisestack/staging/config/` from `setup.conf`. Secrets are made on the first run and kept.
+4. **Checks:** the preflight, including a test write to both buckets and Grafana's answer to its login. It stops on any `FAIL`, and the full report is in `~/wisestack/staging/check.log`.
+5. **Release:** builds and starts the app. The first build takes several minutes.
+6. **Backups:** adds the nightly backup to your crontab and takes the first one.
+7. **Alerts:** asks for a Grafana token and loads the alerts ([runbook 22](22-monitoring-and-alerts.md#load-the-alerts)). Press Enter to skip; the next run asks again.
 
-### 7. Open it from your devices
+At the end it shows the address and, once only, the superadmin password it made. Save `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` from `~/wisestack/staging/config/control.env` in your password manager. A restored backup is of little use without them.
 
-With `TLS_MODE=internal` the server makes its own certificate, and each device must trust it once:
+### 6. Open it from your devices
 
-```bash
-docker exec wisestack-staging-gateway-1 cat /data/caddy/pki/authorities/local/root.crt > ~/wisestack-root.crt
-```
-
-Copy that file to the device and add it to its trusted certificates. Then open `https://SITE_DOMAIN` with exactly the name in `deploy.env`: sign-in works for that name only, not the IP address. Devices on Tailscale find the server by its machine name when MagicDNS is on.
+With `TLS_MODE=internal`, the server makes its own certificate. Each device must trust it once: copy `~/wisestack/staging/root.crt` to the device and add it to the trusted certificates. Then open `https://SITE_DOMAIN`, with exactly the name in `setup.conf`. Sign-in works for that name only, not the IP address. Devices on Tailscale find the server by its machine name when MagicDNS is on.
 
 Don't forward ports from your router to this server. Nothing here needs to be reachable from the internet.
 
-### 8. Turn on nightly backups and alerts
+### 7. Choose who gets alerts
 
-```bash
-~/wisestack/staging/current/deploy/ops backup staging
-~/wisestack/staging/current/deploy/ops offsite staging list
-~/wisestack/staging/current/deploy/ops backup staging --schedule
-```
+In Grafana: Alerting → Contact points → the default email contact point. Put in your address and press **Test**.
 
-The second command lists the copy the first one made. The third runs it every night at 03:15, server time.
-
-Then load the alerts and choose who gets them: [runbook 22](22-monitoring-and-alerts.md#load-the-alerts).
-
-### 9. Prove it
+### 8. Prove it
 
 Do all of these once, in mock mode:
 
@@ -190,26 +153,29 @@ Do all of these once, in mock mode:
 - [ ] Logs arrive: in Grafana → Explore → Loki, `{env="staging"}` shows lines.
 - [ ] An alert reaches you: `docker stop wisestack-staging-scheduler-1`, wait about 40 minutes for "scheduler has stopped", then `docker start wisestack-staging-scheduler-1`.
 - [ ] Restore works from the off-site copy: move the newest folder out of `~/wisestack/backups/staging/`, then `deploy/ops offsite staging fetch <name>` and `deploy/ops restore staging ~/wisestack/backups/staging/<name>`.
-- [ ] A second `deploy/ops release staging main` succeeds. After releasing a different commit, `deploy/ops rollback staging` works.
+- [ ] Rerunning `setup.sh` with nothing changed says the commit "is already live". After a new commit on `main`, it releases that one, and `deploy/ops rollback staging` goes back.
 - [ ] The app returns by itself after `sudo reboot`.
 
 (`deploy/ops` here is `~/wisestack/staging/current/deploy/ops`.)
 
-### 10. Go live with models
+### 9. Go live with models
 
-Set a spending limit on an OpenRouter key first. Then set `INFERENCE_MODE=live` in `control.env`, apply it as [runbook 18](18-mock-or-live.md) describes, connect the key in the app, and work through the [staging acceptance checklist](../release/staging-acceptance.md).
+Set a spending limit on an OpenRouter key first. Then set `INFERENCE_MODE=live` and `OPENROUTER_API_KEY` in `setup.conf`, run `setup.sh` again, and work through the [staging acceptance checklist](../release/staging-acceptance.md).
+
+## Change it later
+
+| To | Do |
+| --- | --- |
+| Release the latest `main` | `bash ~/wisestack-setup/setup.sh` |
+| Release a tag or commit | Set `GIT_REF` in `setup.conf`, then run it |
+| Change a setting | Edit `setup.conf`, then run it. Settings it doesn't list go in `setup.conf.app.env`, one `KEY=value` per line |
+| Undo a release | `~/wisestack/staging/current/deploy/ops rollback staging`. Set `GIT_REF` to the same commit, or the next run releases the latest again |
+
+Don't edit the files in `~/wisestack/staging/config/`: the next run writes them again from `setup.conf`.
 
 ## On a rented server
 
-| Step | Change |
-| --- | --- |
-| 2 | Skip |
-| 3 | Run as root, without `FIREWALL=0` and without a user name: `bash provision.sh staging`. It creates the `wisestack` user and allows only SSH, HTTP and HTTPS |
-| 4 | Give the server a read-only GitHub deploy key and set `REPO_URL` to the GitHub address. No push from the laptop |
-| 5 | `TLS_MODE=acme`, a public `SITE_DOMAIN` whose DNS points at the server, and for production `DB_MODE=atlas` with an Atlas `DATABASE_URL` |
-| 7 | No certificate to install |
-
-Use a separate server for production, with its own buckets, keys and secrets.
+Run the script as root on a fresh server, with `FIREWALL=1`. It creates the `wisestack` user (or `DEPLOY_USER`), copies the setup folder to that user and continues as them. Use `TLS_MODE=acme` with a public `SITE_DOMAIN` whose DNS points at the server, and for production `DB_MODE=atlas` with an Atlas `DATABASE_URL`. Use a separate server for production, with its own buckets, keys and settings.
 
 ## Check it
 
@@ -219,7 +185,6 @@ Use a separate server for production, with its own buckets, keys and secrets.
 
 | When | What |
 | --- | --- |
-| Each release | Push to the server (step 4), then `~/wisestack/staging/current/deploy/ops release staging main` |
 | Monthly | `sudo apt update && sudo apt upgrade`, and a restart if asked |
 | Every three months | Fetch an off-site backup and restore it |
 
@@ -229,16 +194,18 @@ A snap Docker updates itself and restarts all containers when it does. They come
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `port 80 is already in use` | The old install, or another web server | `docker ps` and `sudo ss -ltnp`; stop it, or move that service to another port |
+| Stops at "can't read the repository yet" again after you added the key | The key went to another repository, or into your account's SSH keys | Add it under the repository's Settings → Deploy keys |
+| `STOPPED: Set … in …/setup.conf` | A required setting is empty | Fill it in and run again |
+| `STOPPED: An older WiseStackAI … is still here` | Step 2 wasn't done | Step 2 |
+| `port 80 is already in use` | Another web server | `sudo ss -ltnp`; stop it, or move it to another port |
 | `uploads bucket: … AccessDenied` or `SignatureDoesNotMatch` | Wrong key, or a key for the other bucket | Check the key's bucket and role in Tigris |
-| Uploads fail in the app but the preflight passed | The app signs addresses in another style | Check `FILE_STORAGE_S3_FORCE_PATH_STYLE=false`, then look at `deploy/ops logs staging web` |
-| `migrate` finds existing data on a "new" server | The old database volume is still there | Step 2.4 |
+| Uploads fail in the app but the checks passed | The app signs addresses in another style | Check `UPLOADS_FORCE_PATH_STYLE=false`, then `deploy/ops logs staging web` |
 | Sign-in returns you to the login page | You opened the IP address or another name | Use exactly `SITE_DOMAIN` |
-| Backups never run at night, but work by hand | No crontab entry for this user | `crontab -l`, then `deploy/ops backup staging --schedule` and `~/wisestack/backups/backup.log` |
+| Backups never run at night, but work by hand | No crontab entry for this user | `crontab -l`; `BACKUP_SCHEDULE` must be set; then `~/wisestack/backups/backup.log` |
 
 ## Undo
 
-`cd ~/wisestack/staging/current/deploy && ./vps/release.sh staging --compose down` stops the stack and keeps its data. `crontab -e` removes the nightly job. Deleting the `wisestack-staging_*` volumes deletes the database for good.
+`~/wisestack/staging/current/deploy/vps/release.sh staging --compose down` stops the stack and keeps its data. `crontab -e` removes the nightly job. Remove the deploy key in GitHub, under the repository's Deploy keys. Deleting the `wisestack-staging_*` volumes deletes the database for good.
 
 ## What's missing
 

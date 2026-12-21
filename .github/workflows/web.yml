@@ -107,7 +107,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: shellcheck deploy/
         run: |
-          docker run --rm -v "$PWD/deploy:/mnt" -w /mnt koalaman/shellcheck:stable -x -S warning ops $(cd deploy && ls vps/*.sh)
+          docker run --rm -v "$PWD/deploy:/mnt" -w /mnt koalaman/shellcheck:stable -x -S warning ops $(cd deploy && ls vps/*.sh) server/setup.sh
       - name: Compose file resolves
         run: |
           mkdir -p /tmp/cfg && touch /tmp/cfg/control.env /tmp/cfg/bootstrap.env

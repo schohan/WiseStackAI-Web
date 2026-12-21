@@ -12,7 +12,7 @@ Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than 
 | # | Task | Use it to |
 | --- | --- | --- |
 | [14](14-set-up-an-environment.md) | Set up an environment | Stand up a laptop, a shared dev server, a production-like test or staging server, or production on a VPS or Cloud Run / Fargate |
-| [21](21-set-up-a-server.md) | Set up a server from start to finish | Take a home or rented server to a running, backed-up and monitored environment, in order |
+| [21](21-set-up-a-server.md) | Set up a server from start to finish | Take a home or rented server to a running, backed-up and monitored environment with one script and one settings file (`deploy/server/setup.sh`) |
 | [22](22-monitoring-and-alerts.md) | Monitoring and alerts | Send logs and figures to Grafana, load the alerts, and know what to do when one fires |
 | [00](00-new-database.md) | Create an environment's database | Set up MongoDB for any environment, with or without Docker (`deploy/ops db init <env>`) |
 | [15](15-read-settings.md) | Read a running environment's settings | See which settings a running web or worker actually has, without exposing secrets |

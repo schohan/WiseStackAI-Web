@@ -55,7 +55,7 @@ One script for the developer and the sysadmin. Every command takes an environmen
 | `ops reset-password <env>` | Set the superadmin's password to `SUPERADMIN_PASSWORD` from `bootstrap.env` |
 | `ops smoke <env>` | One mock Quick Compare through gateway, web and worker (mock stacks only; adds test data) |
 | `ops backup <env>` / `ops restore <env> <folder>` | Database dump and bucket copy; restore asks first, and stops web, worker and scheduler while it runs ([vps/backup.sh](vps/backup.sh), [vps/restore.sh](vps/restore.sh)) |
-| `ops backup <env> --schedule` / `ops offsite <env> list\|fetch <name>` | Nightly backups in the user's crontab; off-site copies in the bucket named by `backup.env` ([vps/offsite.sh](vps/offsite.sh)) |
+| `ops backup <env> --schedule ['m h * * *']` / `ops offsite <env> list\|fetch <name>` | Nightly backups in the user's crontab; off-site copies in the bucket named by `backup.env` ([vps/offsite.sh](vps/offsite.sh)) |
 | `ops alerts <env> <grafana-url>` | Create or update the environment's alerts in Grafana ([monitoring/alerts.mjs](monitoring/alerts.mjs), [runbook 22](../docs/runbooks/22-monitoring-and-alerts.md)) |
 | `ops tenant <env> <org-id> [--delete]` | Count one organization's database records, or delete them for good once it is suspended (asks first; [scripts/tenant-data.js](../scripts/tenant-data.js), [runbook 12](../docs/runbooks/12-org-suspension-and-deletion.md#delete-a-tenants-data-for-good)) |
 | `ops shell <env> [mongo]` | A shell in a web container, or `mongosh` on the env's database |
@@ -176,6 +176,7 @@ Run both under a service manager that restarts them and collects stdout. A job w
 | [compose.yaml](compose.yaml) | One environment on one Docker host: gateway, web, worker, scheduler, one-off migrate and maintenance (profile `tools`), mongo (`localdb`), SeaweedFS storage (`localstorage`) |
 | [Caddyfile](Caddyfile) | HTTPS per `TLS_MODE` and load balancing across web replicas |
 | [smoke.mjs](smoke.mjs) | `ops smoke`: one mock Quick Compare through the stack |
+| [server/setup.sh](server/setup.sh) | Sets up or updates one environment on a server from one settings file ([server/setup.conf.example](server/setup.conf.example), [runbook 21](../docs/runbooks/21-set-up-a-server.md)) |
 | [monitoring/config.alloy](monitoring/config.alloy) | What the `monitor` container sends to Grafana (`MONITORING=1`, compose profile `monitoring`) |
 | [monitoring/alerts.mjs](monitoring/alerts.mjs) | The alerts, loaded by `ops alerts` |
 | [vps/README.md](vps/README.md) | VPS playbook: provision, configure, first release, later releases, backups, restore, rollback |

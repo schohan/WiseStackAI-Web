@@ -58,9 +58,10 @@ Change
   migrate <env>                   Run migrations and seeds in the stack now (up and release do this).
   maintenance <env>               Run one maintenance pass now (the scheduler runs it every 5 min).
   reset-password <env>            Set the superadmin's password to SUPERADMIN_PASSWORD in bootstrap.env.
-  backup <env> [--schedule]       Database dump and bucket copy into the env's backup folder, and to
+  backup <env> [--schedule ["m h * * *"]]
+                                  Database dump and bucket copy into the env's backup folder, and to
                                   another bucket when backup.env names one. --schedule adds it to
-                                  this user's crontab, nightly at 03:15 (safe to rerun).
+                                  this user's crontab, by default nightly at 03:15 (safe to rerun).
   offsite <env> list              Backups in the off-site bucket.
   offsite <env> fetch <name>      Download one into the env's backup folder, ready to restore.
   restore <env> <backup-folder>   Stop the app, replace the database and bucket with a backup,
@@ -403,10 +404,35 @@ cmd_shell() {
 cmd_smoke() {
   load_env "$1"
   say "Smoke test on $ENVIRONMENT: sign in, a mock Quick Compare through the worker, an invite sign-up"
-  # Runs in a web container: it has the app's settings and packages and reaches the gateway.
-  SUPERADMIN_EMAIL="$(env_value bootstrap.env SUPERADMIN_EMAIL)" SUPERADMIN_PASSWORD="$(env_value bootstrap.env SUPERADMIN_PASSWORD)" \
+  export SUPERADMIN_EMAIL SUPERADMIN_PASSWORD
+  SUPERADMIN_EMAIL="$(env_value bootstrap.env SUPERADMIN_EMAIL)"
+  SUPERADMIN_PASSWORD="$(env_value bootstrap.env SUPERADMIN_PASSWORD)"
+  if [ "$TLS_MODE" = local ] || [ "$TLS_MODE" = off ]; then
+    # Plain HTTP: run in a web container, which has the app's settings and packages and reaches the gateway.
     compose exec -T -w /app -e SUPERADMIN_EMAIL -e SUPERADMIN_PASSWORD web \
-    node --input-type=module - < "$OPS_DIR/smoke.mjs"
+      node --input-type=module - < "$OPS_DIR/smoke.mjs"
+    return
+  fi
+  # HTTPS: the gateway's certificate is for SITE_DOMAIN, so go in by that name, resolved to the gateway,
+  # from a container of the same image on the stack's network.
+  local gateway ip work status=0
+  gateway="$(compose ps -q gateway)"
+  [ -n "$gateway" ] || die "The gateway isn't running: deploy/ops status $ENVIRONMENT."
+  ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${COMPOSE_PROJECT}_default\").IPAddress}}" "$gateway")"
+  work="$(umask 077; mktemp -d "$CONFIG_DIR/smoke.XXXXXX")"
+  local ca=()
+  if [ "$TLS_MODE" = internal ]; then
+    # Trust the gateway's own certificate authority, as a device would once its root is installed.
+    docker exec "$gateway" cat /data/caddy/pki/authorities/local/root.crt > "$work/root.crt"
+    chmod 644 "$work/root.crt"
+    ca=(-v "$work/root.crt:/smoke-root.crt:ro" -e NODE_EXTRA_CA_CERTS=/smoke-root.crt)
+  fi
+  docker run --rm -i --network "${COMPOSE_PROJECT}_default" --add-host "$SITE_DOMAIN:$ip" \
+    --env-file "$CONFIG_DIR/control.env" -e SUPERADMIN_EMAIL -e SUPERADMIN_PASSWORD \
+    -e "BETTER_AUTH_URL=$PUBLIC_URL" -e "SMOKE_BASE_URL=$PUBLIC_URL" ${ca[@]+"${ca[@]}"} \
+    -w /app --entrypoint node "$IMAGE" --input-type=module - < "$OPS_DIR/smoke.mjs" || status=$?
+  rm -rf "${work:?}"
+  return "$status"
 }
 
 cmd_backup() {
@@ -416,8 +442,9 @@ cmd_backup() {
     --schedule)
       server_only "$1" "backup --schedule"
       # current/ follows releases, so the job always runs the live release's script.
-      local job="$BASE_DIR/current/deploy/ops backup $ENVIRONMENT" line
-      line="15 3 * * * $job >> $BACKUP_DIR/backup.log 2>&1"
+      local job="$BASE_DIR/current/deploy/ops backup $ENVIRONMENT" line when="${3:-15 3 * * *}"
+      [ "$(wc -w <<<"$when")" -eq 5 ] || die "The schedule is five cron fields, such as \"15 3 * * *\"."
+      line="$when $job >> $BACKUP_DIR/backup.log 2>&1"
       { crontab -l 2>/dev/null | grep -vF "$job" || true; printf '%s\n' "$line"; } | crontab -
       say "Scheduled in $(id -un)'s crontab, server time: $line" ;;
     *) die "Unknown option '$2' (--schedule)." ;;
