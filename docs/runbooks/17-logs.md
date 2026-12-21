@@ -41,7 +41,7 @@ Then restart Docker, which restarts the containers.
 
 Pick one of three ways:
 
-1. **A collector beside the stack (recommended for a VPS).** Keep `LOG_SINK=stdout` and run a log shipper on the host that reads Docker's container logs: Vector, Fluent Bit, Grafana Alloy (to Loki), or a vendor agent (Datadog, New Relic, Elastic Agent). Ship the containers named `wisestack-<env>-*`, and parse each line as JSON. `deploy/ops logs` keeps working.
+1. **A collector beside the stack (recommended on a server).** For Grafana it is built in: set `MONITORING=1` ([runbook 22](22-monitoring-and-alerts.md)). For another service, keep `LOG_SINK=stdout` and run a log shipper on the host that reads Docker's container logs: Vector, Fluent Bit, Grafana Alloy (to Loki), or a vendor agent (Datadog, New Relic, Elastic Agent). Ship the containers named `wisestack-<env>-*`, and parse each line as JSON. `deploy/ops logs` keeps working.
 2. **A Docker logging driver.** Set `log-driver` in `/etc/docker/daemon.json` to `splunk`, `gelf`, `fluentd`, `awslogs` or `gcplogs` with its options, then restart Docker. Docker 20.10 and later keep a local copy too, so `deploy/ops logs` still works.
 3. **Splunk directly from the app:** `LOG_SINK=splunk` with the HEC URL and token. The app sends only app logs: the gateway's and MongoDB's stay in Docker. If Splunk can't be reached, delivery errors go to stderr, and those log lines are lost.
 

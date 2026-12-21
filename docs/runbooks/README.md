@@ -2,7 +2,7 @@
 
 How to run WiseStackAI and how each of its workflows works, one page each. There are two kinds:
 
-- **Run the platform** (14–19, plus 00): tasks for superadmins and the engineers who operate an environment, step by step.
+- **Run the platform** (14–19, 21 and 22, plus 00): tasks for superadmins and the engineers who operate an environment, step by step.
 - **Workflows** (01–13, 20): one product workflow each, for engineers who debug it: what and when, code path, data, settings, test it, debug it, failure modes and undo. Some also hold the superadmin steps for that workflow, such as deleting a tenant (12) or invoicing a customer (09).
 
 Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than repeat them.
@@ -12,6 +12,8 @@ Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than 
 | # | Task | Use it to |
 | --- | --- | --- |
 | [14](14-set-up-an-environment.md) | Set up an environment | Stand up a laptop, a shared dev server, a production-like test or staging server, or production on a VPS or Cloud Run / Fargate |
+| [21](21-set-up-a-server.md) | Set up a server from start to finish | Take a home or rented server to a running, backed-up and monitored environment, in order |
+| [22](22-monitoring-and-alerts.md) | Monitoring and alerts | Send logs and figures to Grafana, load the alerts, and know what to do when one fires |
 | [00](00-new-database.md) | Create an environment's database | Set up MongoDB for any environment, with or without Docker (`deploy/ops db init <env>`) |
 | [15](15-read-settings.md) | Read a running environment's settings | See which settings a running web or worker actually has, without exposing secrets |
 | [16](16-trace-a-request.md) | Trace a user request | Follow one user's failing request through web, the job queue and the worker |

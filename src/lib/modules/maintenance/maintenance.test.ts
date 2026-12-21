@@ -23,7 +23,7 @@ vi.mock("../../features/golden-datasets/workflows/case-files/case-files", () => 
 vi.mock("../audit/audit-retention", () => ({ purgeExpiredAuditLogs: task }));
 vi.mock("../../features/examples/example-showcase.service", () => ({ autoFillExamples: task }));
 
-const { MAINTENANCE_LEASE_COLLECTION, MAINTENANCE_LEASE_MS, runMaintenance } = await import("./maintenance");
+const { MAINTENANCE_LEASE_COLLECTION, MAINTENANCE_LEASE_MS, runMaintenance, waitingJobs } = await import("./maintenance");
 
 let db: Db;
 
@@ -77,5 +77,21 @@ describe("runMaintenance", () => {
       { $set: { owner: "alive", expiresAt: new Date(Date.now() + MAINTENANCE_LEASE_MS) } },
     );
     expect((await runMaintenance(db, "fresh")).ran).toBe(false);
+  });
+});
+
+describe("waitingJobs", () => {
+  it("reports jobs that are due and how long the longest has waited", async () => {
+    const now = new Date("2026-12-19T12:00:00Z");
+    const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
+    expect(await waitingJobs(db, now)).toEqual({ waiting: 0, oldestWaitSeconds: 0 });
+    await db.collection("jobQueue").insertMany([
+      { status: "queued", activeKey: "a", runAfter: ago(1200) },
+      { status: "queued", activeKey: "b", runAfter: ago(60) },
+      // Waiting for its retry time, so no worker should have taken it yet.
+      { status: "queued", activeKey: "c", runAfter: ago(-300) },
+      { status: "running", activeKey: "d", runAfter: ago(9000) },
+    ]);
+    expect(await waitingJobs(db, now)).toEqual({ waiting: 2, oldestWaitSeconds: 1200 });
   });
 });

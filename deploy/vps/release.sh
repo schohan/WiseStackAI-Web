@@ -160,7 +160,8 @@ docker build -q -f "$SRC/Dockerfile" \
 PREVIOUS="$(current_release)"
 if [ -n "$PREVIOUS" ] && [ "${BACKUP_BEFORE_RELEASE:-1}" = "1" ]; then
   log "Backing up before migrations"
-  "$SCRIPT_DIR/backup.sh" "$ENVIRONMENT"
+  # The nightly backup makes the off-site copy; a slow or unreachable bucket must not stop a release.
+  BACKUP_OFFSITE=0 "$SCRIPT_DIR/backup.sh" "$ENVIRONMENT"
 fi
 
 # Storage and the bucket come up first when they run in the stack; migrate needs only the database.

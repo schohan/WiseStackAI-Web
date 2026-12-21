@@ -23,6 +23,7 @@ normalize_environment() {
 
 is_environment() { case "$1" in dev|test|staging|production) return 0 ;; *) return 1 ;; esac; }
 
+# shellcheck disable=SC2034  # used by the scripts that source this file
 ENVIRONMENT_NAMES="dev|local, test|e2e, staging|stage or production|prod"
 
 # environment_config_dir <env> <checkout-dir>: the folder holding that environment's settings.

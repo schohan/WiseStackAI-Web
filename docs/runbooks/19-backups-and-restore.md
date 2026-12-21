@@ -25,21 +25,26 @@ It keeps the newest `BACKUP_KEEP` backups (default 14, in `deploy.env`) and dele
 
 ### Schedule it
 
-As the deploy user, `crontab -e`:
+As the deploy user, once per environment:
 
-```cron
-15 3 * * * $HOME/wisestack/production/current/deploy/ops backup production >> $HOME/wisestack/backups/backup.log 2>&1
+```bash
+~/wisestack/production/current/deploy/ops backup production --schedule
 ```
+
+It adds one line to that user's crontab (nightly at 03:15, server time) and can be rerun safely. Output goes to `~/wisestack/backups/backup.log`.
 
 ### Copy it off the host
 
-A backup on the same disk doesn't survive losing the server. After the nightly backup, copy the folder elsewhere, for example to a bucket in another account or region with `rclone`:
+A backup on the same disk doesn't survive losing the server. Put a second bucket, with its own key, in `~/wisestack/<env>/config/backup.env` (template: `deploy/vps/env/backup.env.example`). Every `deploy/ops backup` then also copies the backup to `<bucket>/<env>/<UTC timestamp>/`. The backup before a release stays local, so that an unreachable bucket can't stop a release.
 
-```cron
-45 3 * * * rclone sync $HOME/wisestack/backups/production remote:wisestack-backups/production >> $HOME/wisestack/backups/offsite.log 2>&1
+```bash
+deploy/ops offsite production list
+deploy/ops offsite production fetch 20261220T081500Z     # into the backups folder, ready for ops restore
 ```
 
-Restic (encrypted, deduplicated) or the VPS provider's volume snapshots work too. Backups contain customer data: encrypt them at rest, limit who can read them, and keep them no longer than your data retention policy allows.
+The scripts never delete off-site copies: set a lifecycle rule on the bucket, for example 30 days. Backups contain customer data: keep the bucket private, limit who holds its key, and keep copies no longer than your data retention policy allows.
+
+If a copy fails, `ops backup` exits with an error and the local backup is kept. With [monitoring](22-monitoring-and-alerts.md) on, an alert fires when either copy is over 30 hours old.
 
 ## Production: Atlas and the bucket
 
@@ -76,5 +81,5 @@ Check: `deploy/ops status <env>` shows `readyz` ok, sign in, and open a recent p
 
 - `ls -lt ~/wisestack/backups/<env>/ | head` shows a folder from last night, and `tail ~/wisestack/backups/backup.log` shows `[backup] wrote …`.
 - The archive isn't tiny: `du -sh ~/wisestack/backups/<env>/*/control.archive.gz`.
-- The off-host copy has the same folders.
+- `deploy/ops offsite <env> list` shows last night's copy.
 - Once a quarter, restore the latest production backup into staging and sign in.

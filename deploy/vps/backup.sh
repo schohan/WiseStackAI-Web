@@ -2,8 +2,8 @@
 # Back up one environment: the database (mongodump) and the uploads bucket (S3 sync).
 #   backup.sh <dev|test|staging|production>        (usually: deploy/ops backup <env>)
 # Writes $BACKUP_DIR/<env>/<UTC timestamp>/{control.archive.gz,storage/} and keeps the newest
-# $BACKUP_KEEP. Copies stay on this host: sync $BACKUP_DIR off-host (rclone, restic, provider
-# snapshots). Restore: deploy/ops restore <env> <backup folder>.
+# $BACKUP_KEEP on this host. With backup.env, a copy also goes to another bucket (offsite.sh);
+# BACKUP_OFFSITE=0 skips that. Restore: deploy/ops restore <env> <backup folder>.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,3 +49,8 @@ fi
 
 ls -1d "$BACKUP_DIR/$ENVIRONMENT"/*/ | sort -r | tail -n "+$((BACKUP_KEEP + 1))" | while read -r old; do rm -rf "$old"; done
 echo "[backup] wrote $DEST"
+record_backup local
+
+if [ "${BACKUP_OFFSITE:-1}" = 1 ] && [ -n "$(env_value backup.env BACKUP_S3_BUCKET)" ]; then
+  "$SCRIPT_DIR/offsite.sh" "$ENVIRONMENT" upload "$DEST"
+fi

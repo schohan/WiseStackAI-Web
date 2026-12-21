@@ -1,0 +1,210 @@
+// The monitor container (deploy/compose.yaml, MONITORING=1): what leaves this host, and how.
+//   logs     every container of this stack except the monitor, labelled env, service and level
+//   metrics  app and gateway probes, host disk and memory, last backups, and figures read from logs
+// Settings: monitoring.env. Alerts on these metrics: alerts.mjs.
+
+// ---- logs ------------------------------------------------------------------
+
+discovery.docker "stack" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("STACK")]
+  }
+}
+
+discovery.relabel "stack" {
+  targets = discovery.docker.stack.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  // The monitor's own lines would be sent again each time sending fails.
+  rule {
+    source_labels = ["service"]
+    regex         = "monitor"
+    action        = "drop"
+  }
+}
+
+loki.source.docker "stack" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.stack.output
+  forward_to = [loki.process.stack.receiver]
+}
+
+loki.process "stack" {
+  forward_to = [loki.write.grafana.receiver]
+
+  // MongoDB logs every connection; keep its warnings and errors.
+  stage.match {
+    selector = "{service=\"mongo\"} |~ \"\\\"s\\\":\\\"(I|D[1-5])\\\"\""
+    action   = "drop"
+  }
+
+  stage.match {
+    selector = "{service=~\"web|worker|scheduler\"}"
+
+    stage.json {
+      expressions = {
+        number     = "level",
+        logged_ms  = "time",
+        msg        = "msg",
+        queue_wait = "results.queue.oldestWaitSeconds",
+      }
+    }
+
+    // pino's numbers: 30 info, 40 warn, 50 error, 60 fatal.
+    stage.template {
+      source   = "level"
+      template = "{{ if eq .number \"60\" }}fatal{{ else if eq .number \"50\" }}error{{ else if eq .number \"40\" }}warn{{ else if eq .number \"30\" }}info{{ else if .number }}debug{{ end }}"
+    }
+
+    stage.labels {
+      values = {level = ""}
+    }
+
+    stage.match {
+      selector = "{level=~\"error|fatal\"}"
+
+      stage.metrics {
+        metric.counter {
+          name              = "log_errors_total"
+          description       = "Error and fatal log lines from the app."
+          prefix            = "wisestack_"
+          match_all         = true
+          action            = "inc"
+          max_idle_duration = "24h"
+        }
+      }
+    }
+
+    stage.match {
+      selector = "{service=\"scheduler\"} |= \"maintenance done\""
+
+      stage.metrics {
+        metric.gauge {
+          name              = "maintenance_last_done_ms"
+          description       = "When the last maintenance pass finished."
+          prefix            = "wisestack_"
+          source            = "logged_ms"
+          action            = "set"
+          max_idle_duration = "24h"
+        }
+
+        metric.gauge {
+          name              = "queue_oldest_wait_seconds"
+          description       = "How long the longest-waiting job had waited at the last maintenance pass."
+          prefix            = "wisestack_"
+          source            = "queue_wait"
+          action            = "set"
+          max_idle_duration = "24h"
+        }
+      }
+    }
+  }
+}
+
+loki.write "grafana" {
+  endpoint {
+    url = sys.env("GRAFANA_LOGS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_LOGS_USER")
+      password = sys.env("GRAFANA_PUSH_TOKEN")
+    }
+  }
+  external_labels = {env = sys.env("ENVIRONMENT")}
+}
+
+// ---- metrics ---------------------------------------------------------------
+
+// ready: the app answers and reaches its database. gateway: the front door accepts connections.
+prometheus.exporter.blackbox "site" {
+  config = "{ modules: { ready: { prober: http, timeout: 5s }, gateway: { prober: tcp, timeout: 5s } } }"
+
+  target {
+    name    = "ready"
+    address = "http://web:4321/api/readyz"
+    module  = "ready"
+  }
+
+  target {
+    name    = "gateway"
+    address = "gateway:80"
+    module  = "gateway"
+  }
+}
+
+// Without host mounts: memory is the host's in any container, and the data volume is on Docker's disk.
+prometheus.exporter.unix "host" {
+  set_collectors = ["filesystem", "meminfo", "loadavg", "textfile"]
+
+  textfile {
+    directory = "/metrics"
+  }
+}
+
+// Carries the figures made from logs above.
+prometheus.exporter.self "monitor" { }
+
+prometheus.scrape "all" {
+  targets = array.concat(
+    prometheus.exporter.blackbox.site.targets,
+    prometheus.exporter.unix.host.targets,
+    prometheus.exporter.self.monitor.targets,
+  )
+  scrape_interval = "60s"
+  forward_to      = [prometheus.relabel.keep.receiver]
+}
+
+prometheus.relabel "keep" {
+  forward_to = [prometheus.remote_write.grafana.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "probe_success|probe_duration_seconds|node_load1|node_memory_(MemTotal|MemAvailable)_bytes|node_filesystem_(size|avail)_bytes|wisestack_.+"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__name__", "mountpoint"]
+    regex         = "node_filesystem_.+;(/etc/.+|/metrics|/run/.+|/)"
+    action        = "drop"
+  }
+
+  // The container's ID by default, which would start new series at every release.
+  rule {
+    target_label = "instance"
+    replacement  = sys.env("STACK")
+  }
+
+  // "ready" and "gateway", from the target names above.
+  rule {
+    source_labels = ["job"]
+    regex         = "integrations/blackbox/(.+)"
+    target_label  = "probe"
+  }
+}
+
+prometheus.remote_write "grafana" {
+  external_labels = {env = sys.env("ENVIRONMENT")}
+
+  endpoint {
+    url = sys.env("GRAFANA_METRICS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_METRICS_USER")
+      password = sys.env("GRAFANA_PUSH_TOKEN")
+    }
+  }
+}

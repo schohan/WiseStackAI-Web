@@ -281,7 +281,8 @@ export const fileStorage = {
     return getEnv("FILE_STORAGE_S3_REGION");
   },
   /**
-   * S3-compatible endpoint for a store other than AWS: the stack's SeaweedFS (http://storage:8333), Cloudflare R2
+   * S3-compatible endpoint for a store other than AWS: the stack's SeaweedFS (http://storage:8333),
+   * Tigris (https://t3.storage.dev), Cloudflare R2
    * (https://<account>.r2.cloudflarestorage.com) or GCS (https://storage.googleapis.com).
    * Unset means AWS S3.
    */

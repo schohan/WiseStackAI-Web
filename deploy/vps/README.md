@@ -2,6 +2,8 @@
 
 Bring up one WiseStackAI environment on a rented Linux VPS with Docker Compose, MongoDB and an S3-compatible bucket. The environment is `staging` or `production` (aliases `stage`, `prod`), or `dev` or `test` for a shared development or QA server. Every step goes through `deploy/ops` (see [deploy/README.md](../README.md) for the stack's shape and the container contract). The same steps work on a dedicated VM, and on an existing server on your local network with a local MongoDB (see [Existing LAN server](#existing-lan-server)). Do staging first, pass the [staging acceptance checklist](../../docs/release/staging-acceptance.md), then repeat for production on a **separate** host.
 
+**For a server from start to finish, in order,** including Tigris storage, off-site backups, logs and alerts, follow [set up a server](../../docs/runbooks/21-set-up-a-server.md). This page is the reference behind it.
+
 **Rehearse on a laptop first.** `deploy/ops up staging` (or `production`) runs the same image, compose file and settings templates on your machine, with no VPS, no root and no DNS. See [laptop setup](../../SETUP.md#3-run-an-environment-as-a-server-does-deployops). What a laptop can't rehearse is this page's host steps: provisioning, DNS, Let's Encrypt and the firewall.
 
 Three settings in `deploy.env` decide the shape:
@@ -103,6 +105,8 @@ chmod 600 *.env
 | `deploy.env` | `deploy/ops` and the scripts it runs | `SITE_DOMAIN`, `REPO_URL`, `DB_MODE`, `STORAGE_MODE` |
 | `control.env` | every app container (web, worker, scheduler, migrate) | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PROVIDER_CREDENTIALS_KEY`, `FILE_STORAGE_S3_BUCKET` and its access keys |
 | `bootstrap.env` | the migrate container only | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` |
+| `backup.env` (optional) | `ops backup`, `ops offsite` | The bucket and key for off-site backups |
+| `monitoring.env` (with `MONITORING=1`) | the monitor container | Where logs and metrics go ([runbook 22](../../docs/runbooks/22-monitoring-and-alerts.md)) |
 
 Generate each secret with `openssl rand -hex 32` (`openssl rand -base64 32` for `PROVIDER_CREDENTIALS_KEY`). Never reuse a value across environments.
 
@@ -166,13 +170,13 @@ This starts the previous release's images. It **does not** revert the database.
 
 ## Backups
 
-`ops release` backs up before every migration. Schedule a daily backup too (as the deploy user, `crontab -e`):
+`ops release` backs up before every migration. Schedule a nightly one too, as the deploy user:
 
-```cron
-15 3 * * * $HOME/wisestack/staging/current/deploy/ops backup staging >> $HOME/wisestack/backups/backup.log 2>&1
+```bash
+~/wisestack/staging/current/deploy/ops backup staging --schedule
 ```
 
-Each run writes `~/wisestack/backups/<env>/<timestamp>/` with `control.archive.gz` (mongodump) and `storage/` (a copy of the bucket), and keeps the newest `BACKUP_KEEP` (default 14). These copies stay on the same host. Copy them off it as well, with `rclone`, `restic` or the VPS provider's snapshots. On production, rely on Atlas cloud backup as the primary database backup, and turn on versioning for the bucket.
+Each run writes `~/wisestack/backups/<env>/<timestamp>/` with `control.archive.gz` (mongodump) and `storage/` (a copy of the bucket), and keeps the newest `BACKUP_KEEP` (default 14). With a `backup.env`, each also goes to a second bucket ([runbook 19](../../docs/runbooks/19-backups-and-restore.md#copy-it-off-the-host)). On production, rely on Atlas cloud backup as the primary database backup, and turn on versioning for the bucket.
 
 ## Restore
 
@@ -260,15 +264,16 @@ Better Auth accepts only the one origin it was built with. Users must open exact
 deploy/ops check staging     # exit 0: no failures (warnings allowed); exit 1: something must be fixed
 ```
 
-It is read-only and prints `ok`, `info`, `WARN` or `FAIL` per item:
+It changes nothing lasting (the bucket check writes one small object and deletes it) and prints `ok`, `info`, `WARN` or `FAIL` per item:
 
 | Section | What it checks |
 | --- | --- |
-| Config files | All three env files exist with mode 600. The required keys are set, and no mock, `ROLE` or URL overrides are left in. Storage is S3, and the endpoint matches `STORAGE_MODE`. The database URL names the right database and matches `DB_MODE`. It also flags production with a local database or without public HTTPS. |
+| Config files | All three env files exist with mode 600. The required keys are set, and no `ROLE` or URL overrides are left in. Mock models fail production and warn on staging. Storage is S3, and the endpoint matches `STORAGE_MODE`. The database URL names the right database and matches `DB_MODE`. It also flags production with a local database or without public HTTPS. |
 | Host | OS (Ubuntu or Debian), memory plus swap (the build needs about 3 GB), free disk on `/var/lib/docker` |
 | Software | `git`, `curl`, `tar`, the Docker daemon reachable as this user, Compose 2.30 or newer, buildx |
 | Ports | 80 and 443 are free, or already held by this environment's gateway |
-| Outbound network | The repository is readable (deploy key), and Docker Hub and GHCR are reachable. OpenRouter is checked if a key is set. With Atlas, it prints the public IP for the access list. |
+| Outbound network | The repository is readable (deploy key), and Docker Hub and GHCR are reachable. OpenRouter is checked if a key is set. With Atlas, it prints the public IP for the access list. With `MONITORING=1`, Grafana accepts the login. |
+| Object storage | With external storage: the uploads bucket, and the off-site one if set, can be written, read and deleted from with their keys |
 | Site name and TLS | `SITE_DOMAIN` resolves to this host, and the name fits `TLS_MODE` |
 | Databases | From a container on the app's network, the database connects and has the expected name, and the user can write. With `DB_MODE=container` this is skipped until the first release has started the `mongo` service. |
 

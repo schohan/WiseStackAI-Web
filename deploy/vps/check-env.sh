@@ -6,7 +6,7 @@
 #                                   database probes (deploy/ops up and check run this on a laptop)
 # Checks the config files, host resources, required software, ports 80/443, outbound network,
 # the site name, object storage settings, and the database (connect, database name, write
-# access). Changes nothing. The image checks its own settings again at startup (check-env).
+# access). Changes nothing lasting: the bucket check writes one small object and deletes it. The image checks its own settings again at startup (check-env).
 # Exit status: 0 when there are no failures (warnings allowed), 1 otherwise.
 set -uo pipefail
 
@@ -66,7 +66,7 @@ done
 [ -z "$missing" ] && pass "bootstrap.env has the superadmin login" || fail "bootstrap.env is missing:$missing"
 
 if [ "$(env_value control.env INFERENCE_MODE)" != "mock" ]; then pass "INFERENCE_MODE is not mock"
-else case "$ENVIRONMENT" in dev|test) info "INFERENCE_MODE=mock: jobs call no provider" ;; *) fail "control.env sets INFERENCE_MODE=mock; jobs would call no provider" ;; esac; fi
+else case "$ENVIRONMENT" in dev|test) info "INFERENCE_MODE=mock: jobs call no provider" ;; staging) warn "INFERENCE_MODE=mock: jobs call no provider; switch to live before the acceptance checklist" ;; *) fail "control.env sets INFERENCE_MODE=mock; jobs would call no provider" ;; esac; fi
 [ -z "$(env_value control.env BETTER_AUTH_URL)" ] || warn "control.env sets BETTER_AUTH_URL; compose.yaml sets the right value, remove it"
 [ -z "$(env_value control.env ROLE)" ] || warn "control.env sets ROLE; compose.yaml sets it per service (web, worker), remove it"
 [ -z "$(env_value control.env MAINTENANCE_WORKER_SECRET)" ] || warn "control.env sets MAINTENANCE_WORKER_SECRET; maintenance runs in the stack now, remove it"
@@ -124,6 +124,38 @@ if [ -n "$CP_URL" ]; then
 fi
 if [ "$ENVIRONMENT" = production ] && [ "$DB_MODE" != atlas ]; then warn "production with DB_MODE=$DB_MODE: no managed backups or failover"; fi
 if [ "$ENVIRONMENT" = production ] && [ "$TLS_MODE" != acme ]; then warn "production with TLS_MODE=$TLS_MODE"; fi
+
+# Optional extras: off-site backups (backup.env) and monitoring (monitoring.env).
+# optional_file <file> <KEY>...: the file is private and has these keys.
+optional_file() {
+  local file="$1" key missing=""; shift
+  if [ "$(ls -l "$CONFIG_DIR/$file" | cut -c5-10)" != "------" ]; then fail "$file is readable by group or others: chmod 600 $CONFIG_DIR/$file"; fi
+  for key in "$@"; do [ -n "$(env_value "$file" "$key")" ] || missing="$missing $key"; done
+  [ -z "$missing" ] && pass "$file has the required keys" || fail "$file is missing:$missing"
+}
+OFFSITE=0
+if [ -f "$CONFIG_DIR/backup.env" ]; then
+  OFFSITE=1
+  optional_file backup.env BACKUP_S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+  if [ "$(env_value backup.env BACKUP_S3_BUCKET)" = "$(env_value control.env FILE_STORAGE_S3_BUCKET)" ] &&
+    [ "$(env_value backup.env BACKUP_S3_ENDPOINT)" = "$S3_ENDPOINT" ]; then
+    fail "backup.env uses the uploads bucket; give backups a bucket and key of their own"
+  fi
+  if [ "$(env_value backup.env AWS_ACCESS_KEY_ID)" = "$(env_value control.env AWS_ACCESS_KEY_ID)" ]; then
+    warn "backup.env uses the app's storage key; a separate key keeps backups safe if the app's leaks"
+  fi
+else
+  info "no backup.env: backups stay on this host only"
+fi
+if [ "$MONITORING" = 1 ]; then
+  if [ -f "$CONFIG_DIR/monitoring.env" ]; then
+    optional_file monitoring.env GRAFANA_LOGS_URL GRAFANA_LOGS_USER GRAFANA_METRICS_URL GRAFANA_METRICS_USER GRAFANA_PUSH_TOKEN
+  else
+    fail "MONITORING=1 but monitoring.env is missing (copy deploy/vps/env/monitoring.env.example)"
+  fi
+else
+  info "MONITORING=0: no logs, metrics or alerts leave this host"
+fi
 
 if [ "$SETTINGS_ONLY" = 1 ]; then
   printf '\n%s failure(s), %s warning(s) in the settings.\n' "$FAILS" "$WARNS"
@@ -218,6 +250,52 @@ if [ -n "$(env_value control.env OPENROUTER_API_KEY)" ]; then
 fi
 if [ "$DB_MODE" = atlas ]; then
   info "public IP $(curl -fsS4 --max-time 5 https://api.ipify.org 2>/dev/null || echo unknown) must be on the Atlas IP access list"
+fi
+
+# probe_grafana <label> <url> <user> <content type>: an empty push. Grafana answers 401 or 403 to a
+# wrong user or token; any other answer means the login was accepted.
+probe_grafana() {
+  local code
+  # The login goes in on stdin, so it never appears on a command line.
+  code="$(printf 'user = "%s:%s"\n' "$3" "$(env_value monitoring.env GRAFANA_PUSH_TOKEN)" |
+    curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 10 -X POST -H "Content-Type: $4" "$2" 2>/dev/null)"
+  case "$code" in
+    401|403) fail "$1: Grafana refused the user or token (HTTP $code); check monitoring.env and the token's write scopes" ;;
+    404) fail "$1: no push address at $2 (HTTP 404)" ;;
+    000|'') fail "$1 unreachable ($2)" ;;
+    *) pass "$1 accepts this login" ;;
+  esac
+}
+if [ "$MONITORING" = 1 ] && [ -f "$CONFIG_DIR/monitoring.env" ]; then
+  probe_grafana "Grafana logs" "$(env_value monitoring.env GRAFANA_LOGS_URL)" "$(env_value monitoring.env GRAFANA_LOGS_USER)" application/json
+  probe_grafana "Grafana metrics" "$(env_value monitoring.env GRAFANA_METRICS_URL)" "$(env_value monitoring.env GRAFANA_METRICS_USER)" application/x-protobuf
+fi
+
+# probe_bucket <label> <settings file> <bucket> <endpoint> <prefix>: write, read back and delete one
+# small object, with the same tool backups use.
+probe_bucket() {
+  local work out
+  # Under CONFIG_DIR, not /tmp: snap Docker can't see the host's /tmp.
+  work="$(umask 077; mktemp -d "$CONFIG_DIR/check.XXXXXX")"
+  write_storage_env "$work/storage.env" "$2"
+  # shellcheck disable=SC2016  # expanded inside the container
+  if out="$(docker run --rm --env-file "$work/storage.env" -e "TARGET=s3://$3/${5}_check/$(hostname)-$$" -e "ENDPOINT=$4" \
+    --entrypoint sh "${AWS_CLI_IMAGE:-amazon/aws-cli:2.43.7}" -c '
+      s3() { aws ${ENDPOINT:+--endpoint-url "$ENDPOINT"} s3 "$@"; }
+      echo ok | s3 cp --only-show-errors - "$TARGET" && [ "$(s3 cp --only-show-errors "$TARGET" -)" = ok ] &&
+        s3 rm --only-show-errors "$TARGET"' 2>&1)"; then pass "$1: can write, read and delete in $3"
+  else fail "$1: $(tail -1 <<<"$out")"; fi
+  rm -rf "$work"
+}
+section "Object storage"
+if [ "$DOCKER_OK" != 1 ]; then warn "bucket checks skipped (Docker is not ready)"
+else
+  if [ "$STORAGE_MODE" = container ]; then info "uploads stay in this stack; the first release creates the bucket"
+  elif [ -n "$(env_value control.env AWS_ACCESS_KEY_ID)" ]; then
+    probe_bucket "uploads bucket" control.env "$(env_value control.env FILE_STORAGE_S3_BUCKET)" "$S3_ENDPOINT" "$(env_value control.env FILE_STORAGE_S3_PREFIX)"
+  else info "uploads bucket not checked: it uses the host's IAM role"; fi
+  [ "$OFFSITE" = 0 ] || probe_bucket "off-site backup bucket" backup.env "$(env_value backup.env BACKUP_S3_BUCKET)" \
+    "$(env_value backup.env BACKUP_S3_ENDPOINT)" "$(env_value backup.env BACKUP_S3_PREFIX)"
 fi
 
 # ---------------------------------------------------------------------------

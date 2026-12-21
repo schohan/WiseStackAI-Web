@@ -9,6 +9,7 @@
 #   maintenance  one-off (profile tools): one maintenance pass
 #   mongo        profile localdb: MongoDB in this stack, a one-node replica set (DB_MODE=container)
 #   storage      profile localstorage: S3-compatible storage in this stack (STORAGE_MODE=container)
+#   monitor      profile monitoring: sends logs and metrics to Grafana (MONITORING=1)
 #
 # Every app service runs the same image with settings from ${CONFIG_DIR}/control.env.
 # See deploy/README.md for the container contract and how other platforms map onto it.
@@ -177,7 +178,29 @@ services:
       storage:
         condition: service_healthy
 
+  # MONITORING=1: Grafana Alloy sends this stack's container logs, host disk and memory, and probes of
+  # the app to the Grafana in ${CONFIG_DIR}/monitoring.env. No published ports. Reading container logs
+  # needs the Docker socket, which is as powerful as root: keep this image pinned.
+  monitor:
+    profiles: [monitoring]
+    image: grafana/alloy:v1.11.3
+    restart: unless-stopped
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    env_file:
+      - path: ${CONFIG_DIR}/monitoring.env
+        format: raw
+        required: false
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
+      STACK: ${COMPOSE_PROJECT:-}
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${METRICS_DIR:-./monitoring}:/metrics:ro
+      - monitor-data:/var/lib/alloy/data
+
 volumes:
   tls:
+  monitor-data:
   mongo-data:
   storage-data:

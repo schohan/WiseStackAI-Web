@@ -9,6 +9,10 @@
 #   ~/wisestack/<env>/{repo,releases,current}  git mirror, exported releases, live release
 #   ~/wisestack/backups/<env>/                 backups
 # A laptop keeps it in this checkout: deploy/.local/<env>/ (git-ignored), with backups in backups/.
+
+# Cron runs with a short PATH that leaves out snap packages, and Docker may be one.
+if ! command -v docker >/dev/null 2>&1 && [ -x /snap/bin/docker ]; then PATH="$PATH:/snap/bin"; fi
+
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=environment.sh
 . "$DEPLOY_DIR/vps/environment.sh"
@@ -41,12 +45,14 @@ BACKUP_DIR="${BACKUP_DIR:-$DEFAULT_BACKUP_DIR}"
 DB_MODE="${DB_MODE:-atlas}"                # atlas | container | host
 STORAGE_MODE="${STORAGE_MODE:-external}"   # external | container
 TLS_MODE="${TLS_MODE:-acme}"               # acme | internal | off | local
+MONITORING="${MONITORING:-0}"                # 1: send logs and metrics to Grafana (monitoring.env)
 WEB_REPLICAS="${WEB_REPLICAS:-1}"
 WORKER_REPLICAS="${WORKER_REPLICAS:-1}"
 HTTP_PORT="${HTTP_PORT:-80}"
 HTTPS_PORT="${HTTPS_PORT:-443}"
 case "$DB_MODE" in atlas|container|host) ;; *) echo "DB_MODE must be atlas, container or host." >&2; exit 1 ;; esac
 case "$STORAGE_MODE" in external|container) ;; *) echo "STORAGE_MODE must be external or container." >&2; exit 1 ;; esac
+case "$MONITORING" in 0|1) ;; *) echo "MONITORING must be 0 or 1." >&2; exit 1 ;; esac
 case "$TLS_MODE" in acme|internal|off|local) ;; *) echo "TLS_MODE must be acme, internal, off or local." >&2; exit 1 ;; esac
 
 case "$TLS_MODE" in
@@ -69,9 +75,14 @@ PROFILE_ARGS=()
 if [ "$DB_MODE" = container ]; then PROFILE_ARGS+=(--profile localdb); fi
 if [ "$STORAGE_MODE" = container ]; then PROFILE_ARGS+=(--profile localstorage); fi
 
+if [ "$MONITORING" = 1 ]; then PROFILE_ARGS+=(--profile monitoring); fi
+
 COMPOSE_PROJECT="wisestack-$ENVIRONMENT"
+# Figures the scripts leave for the monitor container, such as when the last backup finished.
+METRICS_DIR="$BASE_DIR/metrics"
+if [ "$MONITORING" = 1 ]; then mkdir -p "$METRICS_DIR" && chmod 755 "$METRICS_DIR"; fi
 export ENVIRONMENT ON_LAPTOP CONFIG_DIR BASE_DIR BACKUP_DIR SITE_DOMAIN DB_MODE STORAGE_MODE TLS_MODE PUBLIC_URL \
-  SITE_ADDRESS CADDY_TLS WEB_REPLICAS WORKER_REPLICAS HTTP_PORT HTTPS_PORT
+  SITE_ADDRESS CADDY_TLS WEB_REPLICAS WORKER_REPLICAS HTTP_PORT HTTPS_PORT COMPOSE_PROJECT METRICS_DIR
 
 # env_value <file> <KEY>: value of KEY in a raw env file under CONFIG_DIR.
 env_value() { grep -E "^$2=" "$CONFIG_DIR/$1" 2>/dev/null | tail -1 | cut -d= -f2- || true; }
@@ -85,18 +96,29 @@ stack_net_args() {
   fi
 }
 
-# write_storage_env <file>: the app's S3 settings as a 0600 env file for the AWS CLI container.
+# write_storage_env <file> [settings-file]: the S3 login in control.env (the app's bucket) or
+# backup.env (the off-site copy) as a 0600 env file for the AWS CLI container.
 write_storage_env() {
+  local from="${2:-control.env}"
   (
     umask 077
     {
-      echo "AWS_ACCESS_KEY_ID=$(env_value control.env AWS_ACCESS_KEY_ID)"
-      echo "AWS_SECRET_ACCESS_KEY=$(env_value control.env AWS_SECRET_ACCESS_KEY)"
-      echo "AWS_DEFAULT_REGION=$(env_value control.env AWS_REGION | grep . || echo us-east-1)"
+      echo "AWS_ACCESS_KEY_ID=$(env_value "$from" AWS_ACCESS_KEY_ID)"
+      echo "AWS_SECRET_ACCESS_KEY=$(env_value "$from" AWS_SECRET_ACCESS_KEY)"
+      echo "AWS_DEFAULT_REGION=$(env_value "$from" AWS_REGION | grep . || echo us-east-1)"
       # Self-hosted S3 stores reject the CLI's newer default checksums.
       echo "AWS_REQUEST_CHECKSUM_CALCULATION=when_required"
       echo "AWS_RESPONSE_CHECKSUM_VALIDATION=when_required"
       echo "HOME=/tmp"
     } > "$1"
   )
+}
+
+# record_backup <local|offsite>: note that a backup finished now, for the "backup is late" alerts.
+record_backup() {
+  [ "$MONITORING" = 1 ] || return 0
+  local file="$METRICS_DIR/backup-$1.prom"
+  printf 'wisestack_backup_last_success_timestamp_seconds{copy="%s"} %s\n' "$1" "$(date +%s)" > "$file.tmp"
+  chmod 644 "$file.tmp"
+  mv "$file.tmp" "$file"
 }

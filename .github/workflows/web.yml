@@ -112,7 +112,9 @@ jobs:
         run: |
           mkdir -p /tmp/cfg && touch /tmp/cfg/control.env /tmp/cfg/bootstrap.env
           IMAGE=x CONFIG_DIR=/tmp/cfg ENVIRONMENT=dev SITE_ADDRESS=:80 SITE_DOMAIN=localhost PUBLIC_URL=http://localhost \
-            docker compose -f deploy/compose.yaml --profile localdb --profile localstorage --profile tools config --quiet
+            docker compose -f deploy/compose.yaml --profile localdb --profile localstorage --profile monitoring --profile tools config --quiet
+      - name: Monitoring config is valid
+        run: docker run --rm -v "$PWD/deploy/monitoring:/m:ro" grafana/alloy:v1.11.3 validate /m/config.alloy
 
   stack:
     name: Docker stack smoke (deploy/ops)
@@ -121,7 +123,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Start the dev stack (image build, migrate, web x2, worker x2)
+        # MongoDB inside the stack: the default is the machine's own, and a runner has none.
         run: |
+          deploy/ops init dev --db container
           deploy/ops up dev
           deploy/ops scale dev web=2 worker=2
       - name: Mock Quick Compare through gateway, web and worker; invite sign-up

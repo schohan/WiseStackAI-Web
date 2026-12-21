@@ -58,13 +58,20 @@ Change
   migrate <env>                   Run migrations and seeds in the stack now (up and release do this).
   maintenance <env>               Run one maintenance pass now (the scheduler runs it every 5 min).
   reset-password <env>            Set the superadmin's password to SUPERADMIN_PASSWORD in bootstrap.env.
-  backup <env>                    Database dump and bucket copy into the env's backup folder.
+  backup <env> [--schedule]       Database dump and bucket copy into the env's backup folder, and to
+                                  another bucket when backup.env names one. --schedule adds it to
+                                  this user's crontab, nightly at 03:15 (safe to rerun).
+  offsite <env> list              Backups in the off-site bucket.
+  offsite <env> fetch <name>      Download one into the env's backup folder, ready to restore.
   restore <env> <backup-folder>   Stop the app, replace the database and bucket with a backup,
                                   start it again (asks first).
   tenant <env> <org-id> [--delete]
                                   Count one organization's records in the database; --delete
                                   removes them for good (org must be suspended; asks first).
                                   Uploads and Stripe are separate: docs/runbooks/12-org-suspension-and-deletion.md
+
+Watch (docs/runbooks/22-monitoring-and-alerts.md)
+  alerts <env> <grafana-url>      Create or update the env's alerts in Grafana (asks for a token).
 
 Managed platforms
   image build <tag> [public-url]  Build the image (public-url: the site's address, for sign-in).
@@ -350,7 +357,7 @@ cmd_status() {
 cmd_logs() {
   load_env "$1"; shift
   local services=()
-  case "${1:-}" in web|worker|scheduler|gateway|mongo|storage) services=("$1"); shift ;; esac
+  case "${1:-}" in web|worker|scheduler|gateway|mongo|storage|monitor) services=("$1"); shift ;; esac
   # Follow on a terminal; print and exit when piped (CI, grep).
   local follow=()
   [ -t 1 ] && follow=(-f)
@@ -402,7 +409,43 @@ cmd_smoke() {
     node --input-type=module - < "$OPS_DIR/smoke.mjs"
 }
 
-cmd_backup() { load_env "$1"; say "Backing up $ENVIRONMENT"; "$VPS_DIR/backup.sh" "$ENVIRONMENT"; }
+cmd_backup() {
+  load_env "$1"
+  case "${2:-}" in
+    '') say "Backing up $ENVIRONMENT"; "$VPS_DIR/backup.sh" "$ENVIRONMENT" ;;
+    --schedule)
+      server_only "$1" "backup --schedule"
+      # current/ follows releases, so the job always runs the live release's script.
+      local job="$BASE_DIR/current/deploy/ops backup $ENVIRONMENT" line
+      line="15 3 * * * $job >> $BACKUP_DIR/backup.log 2>&1"
+      { crontab -l 2>/dev/null | grep -vF "$job" || true; printf '%s\n' "$line"; } | crontab -
+      say "Scheduled in $(id -un)'s crontab, server time: $line" ;;
+    *) die "Unknown option '$2' (--schedule)." ;;
+  esac
+}
+
+cmd_offsite() {
+  load_env "$1"; shift
+  "$VPS_DIR/offsite.sh" "$ENVIRONMENT" "$@"
+}
+
+cmd_alerts() {
+  local env="$1" url="${2:-}"
+  [ -n "$url" ] || die "Usage: deploy/ops alerts <env> <grafana-url>, for example https://yourname.grafana.net"
+  load_env "$env"
+  [ "$MONITORING" = 1 ] || die "Set MONITORING=1 in $CONFIG_DIR/deploy.env first: without it the alerts would have no data."
+  # The token is used once and never written to disk.
+  if [ -z "${GRAFANA_ALERTS_TOKEN:-}" ]; then
+    [ -t 0 ] || die "Rerun on a terminal to type the token."
+    read -r -s -p "[ops] Grafana service account token (hidden): " GRAFANA_ALERTS_TOKEN; echo
+  fi
+  local offsite=0
+  [ -z "$(env_value backup.env BACKUP_S3_BUCKET)" ] || offsite=1
+  say "Loading $ENVIRONMENT's alerts into $url"
+  # shellcheck disable=SC2086  # optional extra docker arguments
+  GRAFANA_ALERTS_TOKEN="$GRAFANA_ALERTS_TOKEN" docker run --rm -i ${OPS_DOCKER_ARGS:-} -e GRAFANA_ALERTS_TOKEN -e "GRAFANA_URL=$url" \
+    -e "ENVIRONMENT=$ENVIRONMENT" -e "OFFSITE=$offsite" --entrypoint node "$IMAGE" --input-type=module - < "$OPS_DIR/monitoring/alerts.mjs"
+}
 
 cmd_restore() {
   local env="$1" folder="${2:-}"
@@ -492,7 +535,7 @@ case "$command" in
   help|-h|--help) usage ;;
   image) cmd_image "$@" ;;
   db) cmd_db "$@" ;;
-  init|up|down|status|logs|scale|migrate|maintenance|reset-password|shell|smoke|backup|restore|tenant|release|rollback|check|provision)
+  init|up|down|status|logs|scale|migrate|maintenance|reset-password|shell|smoke|backup|offsite|alerts|restore|tenant|release|rollback|check|provision)
     [ $# -gt 0 ] || die "deploy/ops $command needs an environment ($ENVIRONMENT_NAMES)."
     "cmd_${command//-/_}" "$@" ;;
   *) usage >&2; die "Unknown command '$command'." ;;

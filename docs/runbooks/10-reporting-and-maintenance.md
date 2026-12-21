@@ -43,7 +43,7 @@ deploy/ops maintenance <env>                                   # a deployed or l
 pnpm build && node dist/runtime/main.mjs maintenance   # a dev checkout
 ```
 
-Expect a `maintenance done` log line with each task's result, or `maintenance skipped` if another pass holds the lease.
+Expect a `maintenance done` log line with each task's result and the job queue (`queue.waiting`, and `queue.oldestWaitSeconds`, which the "jobs are stuck" alert reads), or `maintenance skipped` if another pass holds the lease.
 
 ## Debug it
 

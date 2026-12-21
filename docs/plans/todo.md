@@ -1,3 +1,34 @@
+# Staging, step by step: green CI first, then one real server (2026-12-19, proposed)
+
+Reviewed `deploy/`, the Dockerfile, CI, the runbooks and the open deployment items below. Ran the whole stack in an isolated copy on this laptop (own project, image and volumes; mock models; MongoDB and storage in containers).
+
+**Findings**
+1. CI has failed on every push since December 15. Two of its four jobs were broken, both in deployment: the script check (a false alarm about an unused variable) and the Docker stack test (new stacks use the machine's own MongoDB since then, and a GitHub runner has none). The type check, build, unit tests and browser smoke passed.
+2. The deployment code is mostly done. The open items from December 11 were built but never ticked. What is missing is proof on a real server.
+3. Rehearsed and working: first setup, a second setup run, two web and two workers, a Quick Compare and an invite sign-up through the gateway, the same again with one web and one worker killed, a maintenance pass, and a backup and restore. For the restore, 32 documents and an uploaded file were deleted and a user was changed; all 52 collections compared came back identical (short-lived ones such as sessions, leases and queued jobs were left out), and so did the file.
+4. Not rehearsed here: `provision`, `release` and `rollback` (they need a server), HTTPS, Atlas, a real S3 bucket, real email, and live models.
+
+**Plan**
+- [x] 1. Fix the two CI jobs. Both pass locally.
+- [ ] 2. Push, and confirm all four CI jobs pass on GitHub.
+- [x] 3a. Host chosen (2026-12-19): the home server `ubuntu-server` for staging, MongoDB in Docker, files on Tigris, logs and alerts in Grafana Cloud. An older staging from December 7 runs there and must be retired first (runbook 21, step 2).
+- [x] 3b. Playbook written: `docs/runbooks/21-set-up-a-server.md` and `docs/runbooks/22-monitoring-and-alerts.md`, with the scripts they need (monitor container, alerts, off-site backups, nightly schedule, bucket and Grafana checks). Rehearsed on a laptop against a local Grafana, Loki, Prometheus and S3 store; five of the nine alerts were made to fire, and the same nine went quiet after recovery.
+- [ ] 3c. Create the Tigris buckets and keys and the Grafana Cloud account (you).
+- [ ] 4. Retire the old staging, provision the server and write its settings (runbook 21, steps 1 to 5). Secrets are typed on the server, never in chat or git.
+- [ ] 5. `deploy/ops check staging`, then the first `deploy/ops release staging <commit>`, in mock mode. Run the release twice.
+- [ ] 6. Rehearse on the server: backup, restore, rollback, stopping a worker, and MongoDB being unreachable.
+- [ ] 7. Switch to live models with a small spending limit on the key, then work through `docs/release/staging-acceptance.md`.
+- [ ] 8. Turn on nightly and off-site backups and load the alerts on the server; see one alert arrive by email (runbook 21, steps 8 and 9).
+- [ ] 9. Update `docs/production-readiness.md` and the runbooks with what was learned.
+
+**Needed from you (step 3c)**
+- Two private Tigris buckets (uploads, backups), each with its own key.
+- A Grafana Cloud account and a write-only token.
+- A yes to deleting the old staging's data once it is backed up.
+- Later: an OpenRouter key with credit and a spending limit, and a Resend key for email.
+
+---
+
 # Benchmark setup, Run step: an honest price, a sensible judge, settings that work (2026-12-19, built)
 
 Reviewed the Run step of `/app/projects/<id>/benchmark/new` (`BenchmarkCreationWizard.svelte`, `BenchmarkMetricsChecklist.svelte`, `BenchmarkPromptPicker.svelte`, `BenchmarkRunConfig.svelte`), and what the server does with each setting. Used at 1280px light and 375px dark on a new "Content Writing" benchmark. The dataset and every save were stood in for, and the submit was answered with "Insufficient credits". No run was started.
@@ -2162,22 +2193,22 @@ No hosting provider is chosen. The image must run unchanged on a VPS with Docker
 
 **Container contract** (what any platform needs from the image):
 
-- [ ] One image, built from one Dockerfile, with one entry point:
+- [x] One image, built from one Dockerfile, with one entry point: (Already built; checked 2026-12-19.)
   - `ROLE=web`, `ROLE=worker` or `ROLE=all` starts the long-running process.
   - `migrate` and `maintenance` run once and exit. `migrate` replaces the `bootstrap` target.
-- [ ] Settings come only from environment variables. A `check-env` command validates them at startup and fails fast with the missing names.
-- [ ] `web` listens on `$PORT`. Liveness and readiness endpoints are documented and used by both the compose healthcheck and platform health checks.
-- [ ] Logs are JSON to stdout only, with no log files or `logs/` directory in the image.
-- [ ] On SIGTERM, stop taking work, finish or release leases, and exit within 10 s. That is Cloud Run's limit; Fargate's default is 30 s.
-- [ ] No state on local disk. Uploads use S3-compatible storage: AWS S3, GCS through its S3-compatible API, Cloudflare R2, or a MinIO container for local and LAN setups. Drop the local uploads volume and `FILE_STORAGE_LOCAL_PATH`.
-- [ ] `maintenance` runs once per call and holds a Mongo lease, so overlapping runs are harmless. Each platform schedules it with its own tool: host cron or a compose loop, EventBridge Scheduler on AWS, Cloud Scheduler with a Cloud Run job on Google.
-- [ ] Platform notes in `deploy/README.md`:
+- [x] Settings come only from environment variables. A `check-env` command validates them at startup and fails fast with the missing names. (Already built; checked 2026-12-19.)
+- [x] `web` listens on `$PORT`. Liveness and readiness endpoints are documented and used by both the compose healthcheck and platform health checks. (Already built; checked 2026-12-19.)
+- [x] Logs are JSON to stdout only, with no log files or `logs/` directory in the image. (Already built; checked 2026-12-19.)
+- [x] On SIGTERM, stop taking work, finish or release leases, and exit within 10 s. That is Cloud Run's limit; Fargate's default is 30 s. (Already built; checked 2026-12-19.)
+- [x] No state on local disk. Uploads use S3-compatible storage: AWS S3, GCS through its S3-compatible API, Cloudflare R2, or a MinIO container for local and LAN setups. Drop the local uploads volume and `FILE_STORAGE_LOCAL_PATH`. (Already built; checked 2026-12-19.)
+- [x] `maintenance` runs once per call and holds a Mongo lease, so overlapping runs are harmless. Each platform schedules it with its own tool: host cron or a compose loop, EventBridge Scheduler on AWS, Cloud Scheduler with a Cloud Run job on Google. (Already built; checked 2026-12-19.)
+- [x] Platform notes in `deploy/README.md`: (Already built; checked 2026-12-19.)
   - The worker needs CPU when no request is in flight. A Fargate service gives that by default. On Cloud Run it needs instance-based billing ("CPU always allocated") or a worker pool.
   - Atlas needs static egress IPs on every platform.
 
 **Compose stack** (`deploy/compose.yaml`, used for local dev, the LAN server and a VPS):
 
-- [ ] Services:
+- [x] Services: (Already built; checked 2026-12-19.)
   - `gateway` (Caddy)
   - `web`, with `--scale`, and Caddy load-balancing across its replicas
   - `worker`, with `--scale`
@@ -2201,17 +2232,17 @@ No hosting provider is chosen. The image must run unchanged on a VPS with Docker
 | `ops shell <env> [mongo]` | A shell in a running container, or `mongosh` against the env's database |
 | `ops image build <tag>` / `ops image push <tag>` | Build and push the image to a registry. This is the hand-off point to any managed platform |
 
-- [ ] `ops help` lists the commands. Each command prints what it will do before changing anything, and destructive ones (`restore`, `rollback`) ask for confirmation.
-- [ ] A shellcheck CI step on `deploy/`.
+- [x] `ops help` lists the commands. Each command prints what it will do before changing anything, and destructive ones (`restore`, `rollback`) ask for confirmation. (Already built; checked 2026-12-19.)
+- [x] A shellcheck CI step on `deploy/`. (Already built; checked 2026-12-19.)
 - [ ] A smoke test in CI: `ops up local`, wait for readiness, run one mock Quick Compare through the worker, then `ops down local`.
 
 **Scale and resilience check** (on the compose stack, so it doesn't depend on a provider):
 
-- [ ] Audit the control plane for per-process state (caches, rate limiters, timers) and move anything that must be shared into Mongo.
-- [ ] `ops scale staging web=2 worker=2`:
+- [x] Audit the control plane for per-process state (caches, rate limiters, timers) and move anything that must be shared into Mongo. (Already built; checked 2026-12-19.)
+- [x] `ops scale staging web=2 worker=2`: (Already built; checked 2026-12-19.)
   - Run a benchmark, kill one worker mid-run, and confirm another resumes it.
   - Cancel through one web replica while the job runs on the other side, and confirm it stops.
-- [ ] Autoscaling itself is a managed-platform feature (Fargate service auto scaling, Cloud Run instance limits). Record which signal each role scales on (web: concurrent requests; worker: queued jobs) for when a provider is chosen. Don't build autoscaling for the VPS.
+- [x] Autoscaling itself is a managed-platform feature (Fargate service auto scaling, Cloud Run instance limits). Record which signal each role scales on (web: concurrent requests; worker: queued jobs) for when a provider is chosen. Don't build autoscaling for the VPS. (Already built; checked 2026-12-19.)
 
 ### Phase 6 build plan (2026-12-11)
 
@@ -3076,7 +3107,7 @@ Older plans that were fully done were removed from this file on 2026-12-07; `git
 - [ ] Audit log cleanup: per-org purge or archive where `timestamp < now - resolveAuditLogRetentionWeeks(org)`.
 - [ ] Respect the maintenance window cron when pausing non-critical workers.
 - [ ] Orphan file and soft-delete prune jobs.
-- [ ] Rank parity: the control plane's `rankingQuality` (`model-ranking.ts`) skips `field_accuracy`, which Python's `_quality` uses. See `docs/02-architecture/07-benchmark-scoring.md` §5. (found 2026-12-07)
+- [x] Rank parity: the control plane's `rankingQuality` (`model-ranking.ts`) skips `field_accuracy`, which Python's `_quality` uses. See `docs/02-architecture/07-benchmark-scoring.md` §5. (found 2026-12-07) (Fixed since: `field_accuracy` is one of the deciding scores.)
 
 # Model scoring fixes (2026-12-08)
 

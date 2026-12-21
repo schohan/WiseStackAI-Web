@@ -4,6 +4,7 @@ import { autoFillExamples } from "../../features/examples/example-showcase.servi
 import { purgeExpiredCaseFiles } from "../../features/golden-datasets/workflows/case-files/case-files";
 import { reconcileStaleExecutionJobs } from "../../features/operations/reconcile-stale-jobs";
 import { purgeExpiredAuditLogs } from "../audit/audit-retention";
+import { JOB_QUEUE_COLLECTION, type JobDocument } from "../job-queue/job-queue.schema";
 import { runDuePlatformJobs } from "../platform-jobs/platform-job-scheduler";
 import { runDueWebhookDeliveries } from "../webhook/webhook.service";
 
@@ -21,6 +22,20 @@ interface MaintenanceLease {
 export type MaintenanceResult =
   | { ran: false; reason: "lease_held"; heldBy: string | null }
   | { ran: true; results: Record<string, unknown> };
+
+/**
+ * Jobs a worker could take now, and how long the longest has waited. `maintenance done` logs it,
+ * and deploy/monitoring alerts on it: a long wait means no worker is taking jobs.
+ */
+export async function waitingJobs(db: Db, now: Date): Promise<{ waiting: number; oldestWaitSeconds: number }> {
+  const jobs = db.collection<JobDocument>(JOB_QUEUE_COLLECTION);
+  const due = { status: "queued" as const, runAfter: { $lte: now } };
+  const [waiting, oldest] = await Promise.all([
+    jobs.countDocuments(due),
+    jobs.find(due, { projection: { runAfter: 1 } }).sort({ runAfter: 1 }).limit(1).next(),
+  ]);
+  return { waiting, oldestWaitSeconds: oldest ? Math.round((now.getTime() - oldest.runAfter.getTime()) / 1000) : 0 };
+}
 
 /**
  * One maintenance pass: drift scans, webhook retries, due platform jobs (registry refreshes are
@@ -59,7 +74,8 @@ export async function runMaintenance(db: Db, owner: string, now: () => Date = ()
         error: err instanceof Error ? err.message : String(err),
       })),
     ]);
-    return { ran: true, results: { drift, webhooks, jobs, staleJobs, files, audit, examples } };
+    const queue = await waitingJobs(db, now());
+    return { ran: true, results: { drift, webhooks, jobs, staleJobs, files, audit, examples, queue } };
   } finally {
     await leases.updateOne({ _id: LEASE_ID, owner }, { $set: { expiresAt: now() } });
   }

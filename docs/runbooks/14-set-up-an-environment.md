@@ -2,6 +2,8 @@
 
 Every environment runs the same image as three kinds of process (web, worker, scheduler) against one MongoDB database and one S3-compatible bucket. What changes between a laptop and production is where they run and a handful of settings.
 
+**Setting up a server for the first time?** Follow [set up a server from start to finish](21-set-up-a-server.md); this page compares the options.
+
 ## Pick the shape
 
 | You want | Where | Database | Uploads | HTTPS | Section |
@@ -71,7 +73,7 @@ Same [VPS playbook](../../deploy/vps/README.md), with `production`, and these on
 - **Releases:** only tags or commits that passed staging: `deploy/ops release production <tag>`.
 - **Live keys:** Stripe live keys and the production webhook (`https://<domain>/api/webhooks/stripe`), email through a verified domain, provider keys with alerts on spend.
 - **Backups:** a daily `deploy/ops backup production` plus a copy off the host ([runbook 19](19-backups-and-restore.md)).
-- **Watch it:** an external uptime check on `https://<domain>/api/readyz`, and logs shipped off the host ([runbook 17](17-logs.md)).
+- **Watch it:** an external uptime check on `https://<domain>/api/readyz`, and logs and alerts in Grafana ([runbook 22](22-monitoring-and-alerts.md)).
 - **Store** `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` in your password manager: losing them signs everyone out or loses saved provider keys.
 
 ## E. Production on Cloud Run or Fargate
