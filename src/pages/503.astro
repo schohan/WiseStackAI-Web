@@ -1,0 +1,26 @@
+---
+import ErrorDetails from "../components/shared/ErrorDetails.astro";
+import ErrorPage from "../components/shared/ErrorPage.astro";
+import { getDatabaseProblem } from "../lib/db-config";
+
+/** Shown by the middleware, at the address the visitor asked for, while the database can't be reached. */
+export const prerender = false;
+
+const problem = getDatabaseProblem();
+
+Astro.response.status = 503;
+Astro.response.headers.set("Retry-After", "30");
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+<ErrorPage
+	status={503}
+	title="We'll be right back"
+	message="WiseStackAI is temporarily unavailable. Try again in a moment."
+	readAccount={false}
+	action={{ href: "", label: "Try again" }}
+>
+	<ErrorDetails
+		error={problem?.error}
+		facts={{ Problem: "Can't connect to the database", ...(problem ? { Database: problem.database } : {}) }}
+	/>
+</ErrorPage>

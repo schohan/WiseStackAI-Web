@@ -1,10 +1,11 @@
 import { betterAuth } from "better-auth";
-import { getMongoDb, getMongoClient } from "./db-config";
+import { getMongoDb, getMongoClient, isDatabaseReachable } from "./db-config";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { auth as authConfig, isProduction } from "./config";
 import { mockEmailVerificationService } from "./shared/email/mock-email-verification.service";
 import { sendPasswordResetLinkEmail } from "./shared/email/password-email";
 import { notifyPasswordResetComplete } from "./modules/auth/password.service";
+import { logger } from "./shared/logger";
 import { bindRequestIdentity } from "./request-context";
 import { enforcePendingInviteOnSignup } from "./modules/invites/signup-guard";
 
@@ -104,4 +105,19 @@ export function getAuth(): ReturnType<typeof betterAuth> {
   });
 
   return authInstance;
+}
+
+/**
+ * Who is visiting a page that also works signed out. Null when nobody is signed in, and when the
+ * database can't say, so public pages stay up without it.
+ */
+export async function getVisitorSession(headers: Headers) {
+  if (!headers.get("cookie")?.includes("session_token")) return null;
+  try {
+    if (!(await isDatabaseReachable(1_000))) return null;
+    return await getAuth().api.getSession({ headers });
+  } catch (err) {
+    logger.warn({ err }, "could not read the visitor's session");
+    return null;
+  }
 }

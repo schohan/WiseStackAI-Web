@@ -2,7 +2,7 @@
 import "../styles/global.css";
 import FontLinks from "../components/shared/FontLinks.astro";
 import ThemeBoot from "../components/app/ThemeBoot.astro";
-import { getAuth } from "../lib/auth";
+import { getVisitorSession } from "../lib/auth";
 import { parseTheme, THEME_STORAGE_KEY, themeDocumentState, type ThemeChoice } from "../lib/theme";
 
 interface Props {
@@ -13,13 +13,8 @@ interface Props {
 const { title = "WiseStackAI", readAccount = true } = Astro.props;
 
 const cookieTheme = parseTheme(Astro.cookies.get(THEME_STORAGE_KEY)?.value);
-let accountTheme: ThemeChoice | null = null;
-try {
-	const session = readAccount ? await getAuth().api.getSession({ headers: Astro.request.headers }) : null;
-	accountTheme = parseTheme((session?.user as { theme?: unknown } | undefined)?.theme);
-} catch {
-	accountTheme = null;
-}
+const session = readAccount ? await getVisitorSession(Astro.request.headers) : null;
+const accountTheme = parseTheme((session?.user as { theme?: unknown } | undefined)?.theme);
 const theme: ThemeChoice = accountTheme ?? cookieTheme ?? "system";
 const themeDocument = themeDocumentState(theme);
 ---

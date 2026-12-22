@@ -18,6 +18,8 @@ interface DatabaseConfig {
 const MONGO_RETRY_INTERVAL_MS = 60_000;
 const MONGO_MAX_RETRY_ATTEMPTS = 60;
 const MONGO_SERVER_SELECTION_TIMEOUT_MS = 10_000;
+/** How long a page or API call waits for a database that isn't answering, e.g. while it elects a primary. */
+const REQUEST_WAIT_MS = 3_000;
 
 let cachedDatabaseConfig: DatabaseConfig | null = null;
 
@@ -103,6 +105,9 @@ let mongoAttemptCount = 0;
 let mongoConnectLoopPromise: Promise<void> | null = null;
 let mongoConnectInFlight = false;
 let mongoGiveUpError: Error | null = null;
+let lastMongoError: Error | null = null;
+/** Whether each client's servers can take writes now. Absent until the client has looked. */
+const clientCanWrite = new WeakMap<MongoClient, boolean>();
 
 /** Thrown for a standalone mongod: a settings problem, so it is not retried. */
 export class StandaloneMongoError extends Error {
@@ -134,6 +139,9 @@ const mongoConnectionWaiters: ConnectionWaiter[] = [];
 
 function notifyMongoConnected(): void {
   mongoConnected = true;
+  mongoGivenUp = false;
+  mongoGiveUpError = null;
+  lastMongoError = null;
   for (const waiter of mongoConnectionWaiters.splice(0)) {
     waiter.resolve();
   }
@@ -180,12 +188,29 @@ async function closeMongoClient(): Promise<void> {
   await resetDerivedMongoState();
 }
 
+const WRITABLE_SERVER_TYPES = new Set(["RSPrimary", "Mongos", "LoadBalancer", "Standalone"]);
+
+/** The driver checks its servers in the background; keep what it finds, so requests needn't time out to know. */
+function watchAvailability(client: MongoClient): void {
+  client.on("topologyDescriptionChanged", ({ newDescription }) => {
+    const servers = [...newDescription.servers.values()];
+    const canWrite = servers.some((server) => WRITABLE_SERVER_TYPES.has(server.type));
+    const lost = client === mongoClient && clientCanWrite.get(client) === true && !canWrite;
+    clientCanWrite.set(client, canWrite);
+    // A client still connecting isn't `mongoClient` yet, but its error is already worth showing.
+    if (mongoClient && client !== mongoClient) return;
+    lastMongoError = canWrite ? null : (servers.find((server) => server.error)?.error ?? lastMongoError);
+    if (lost) logger.warn({ err: lastMongoError }, "[mongodb] Connection lost");
+  });
+}
+
 function createMongoClient(url: string): MongoClient {
   const client = new MongoClient(url, {
     serverSelectionTimeoutMS: MONGO_SERVER_SELECTION_TIMEOUT_MS,
     monitorCommands: true,
   });
   watchDatabase(client);
+  watchAvailability(client);
   return client;
 }
 
@@ -216,15 +241,13 @@ async function attemptMongoConnect(): Promise<boolean> {
     if (error instanceof StandaloneMongoError) {
       // Retrying can't fix the server's setup: stop here and say how to fix it.
       logger.error(`[mongodb] ${error.message}`);
+      lastMongoError = error;
       await closeMongoClient();
       giveUp(error);
       return false;
     }
-    mongoAttemptCount += 1;
-    const message = error instanceof Error ? error.message : String(error);
-    logger.warn(
-      `[mongodb] Connection attempt ${mongoAttemptCount}/${MONGO_MAX_RETRY_ATTEMPTS} failed: ${message}`,
-    );
+    lastMongoError = error instanceof Error ? error : new Error(String(error));
+    logger.warn(`[mongodb] Connection attempt failed: ${lastMongoError.message}`);
     await closeMongoClient();
     return false;
   } finally {
@@ -239,6 +262,8 @@ async function runMongoConnectLoop(): Promise<void> {
       return;
     }
 
+    // Counted here only: attempts made for a request must not use up the retries.
+    mongoAttemptCount += 1;
     if (mongoAttemptCount >= MONGO_MAX_RETRY_ATTEMPTS) {
       const error = new Error(
         `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
@@ -311,6 +336,35 @@ export async function ensureMongoConnected(): Promise<void> {
 
     mongoConnectionWaiters.push({ resolve, reject });
   });
+}
+
+function canWriteNow(): boolean {
+  return mongoClient !== null && clientCanWrite.get(mongoClient) === true;
+}
+
+/**
+ * Whether a request can use the database, answered within `waitMs`. Unlike ensureMongoConnected,
+ * which a worker can wait on for an hour, and unlike a query, which takes 10 seconds to give up.
+ */
+export async function isDatabaseReachable(waitMs = REQUEST_WAIT_MS): Promise<boolean> {
+  if (isAutoConnectDisabled() || canWriteNow()) return true;
+  if (mongoGiveUpError instanceof StandaloneMongoError) return false;
+
+  // Try now rather than at the next retry, up to a minute away, so the app is back as soon as the database is.
+  if (!mongoConnected) void attemptMongoConnect();
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    await sleep(50);
+    if (canWriteNow()) return true;
+    if (!mongoConnected && !mongoConnectInFlight) return false;
+  }
+  return false;
+}
+
+/** Why the database can't be used, or null when it can or nothing has tried it yet. */
+export function getDatabaseProblem(): { database: string; error: Error | null } | null {
+  const down = mongoClient ? clientCanWrite.get(mongoClient) === false : lastMongoError !== null;
+  return down ? { database: getDatabaseConfig().database ?? "", error: lastMongoError } : null;
 }
 
 /** Returns true when a broken Mongo client should be recreated and retried. */

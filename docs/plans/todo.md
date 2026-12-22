@@ -1,3 +1,15 @@
+# Database down: a plain page instead of a system error (2026-12-22, built)
+
+The home page's navbar and the app pages asked for the session with no database check. The failure came 10 to 20 seconds later, sometimes halfway through a page, where Astro shows its own error screen (in production, a cut-off page). API calls waited without an answer.
+
+- [x] 1. Pages and APIs that need the database learn within 3 seconds that it is down and answer 503: the page "We'll be right back", or `DB_UNAVAILABLE`. Public pages load as if signed out.
+- [x] 2. Pages render in full before they are sent, so any failure gets an error page.
+- [x] 3. Closed "Error details" panel on the 500 and 503 pages, in dev and test only, with URL passwords removed.
+- [x] 4. A request tries to reconnect at once, and those tries no longer use up the 60 background retries.
+- [x] 5. Tests; checked with MongoDB stopped and started again, and in a production build with `ENVIRONMENT` set to production and to test.
+
+---
+
 # Deployment index: which script and guide to use when (2026-12-22, built)
 
 - [x] 1. "Start here" at the top of `deploy/README.md`: setting up, running an environment, and `server/` against `vps/`.

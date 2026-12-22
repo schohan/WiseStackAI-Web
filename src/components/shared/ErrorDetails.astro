@@ -1,0 +1,26 @@
+---
+import { describeError, errorDetailsVisible } from "../../lib/error-details";
+
+/** What went wrong, for developers, closed until opened. Dev and test only: elsewhere it renders nothing. */
+interface Props {
+	error: unknown;
+	/** Short facts above the error, such as the database's name. */
+	facts?: Record<string, string>;
+}
+const { error, facts = {} } = Astro.props;
+const visible = errorDetailsVisible();
+---
+{visible && (
+	<details class="panel panel--muted mt-8 text-left">
+		<summary class="cursor-pointer text-sm font-medium text-ink">Error details (development and test only)</summary>
+		<dl class="mt-3 text-sm text-ink-muted">
+			{Object.entries(facts).map(([name, value]) => (
+				<div class="flex gap-2">
+					<dt class="font-medium">{name}:</dt>
+					<dd class="break-all">{value}</dd>
+				</div>
+			))}
+		</dl>
+		<pre class="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-ink-muted">{describeError(error)}</pre>
+	</details>
+)}

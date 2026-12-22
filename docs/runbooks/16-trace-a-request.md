@@ -40,8 +40,8 @@ What is logged for each request:
 | Line (`msg`) | Says |
 | --- | --- |
 | `request` | One per request: method, path, route, status, duration, database calls and their time. A refusal also has the `code` and `error` the user saw |
-| `page broke while it was being sent` | A component failed after part of the page had gone out |
-| `request failed` | The error behind a 500, with its stack |
+| `request failed` | The error behind a 500 (or a 503 when the database was lost partway), with its stack |
+| `[mongodb] Connection lost`, `[mongodb] Connection attempt failed`, `[mongodb] Connected successfully` | The web app's database connection |
 | `job queued`, `job started`, `job completed`, `job failed`, `job will retry`, `job cancelled`, `closed abandoned job` | Each step of a job: type, attempt, how long it waited and ran, which worker, and the error |
 | `outgoing call` | Each call to another service made with `fetch` (model providers, email): host, path, status, duration |
 | `slow database command`, `database command failed` | Over 500 ms, or refused: command, collection, duration |
@@ -50,7 +50,9 @@ What is logged for each request:
 
 Never logged: request and response bodies, prompts, headers, query strings, email addresses, and secrets in a path such as invite and password-reset links (`[redacted]`). Health probes aren't logged.
 
-**Limits:** a page is sent while it renders, so one that breaks halfway is cut off after a status of 200: look for `page broke while it was being sent` (it's in `--errors`). File uploads to S3 and webhook deliveries don't leave an `outgoing call` line; their failures are logged by the code that made them.
+**Error pages:** a page is rendered in full before it is sent, so one that breaks halfway gets the error page and a status of 500. Visitors see a plain message and the request ID. The error itself is in the closed **Error details** panel, only under `pnpm dev` or when `ENVIRONMENT` is `dev` or `test` (`src/lib/error-details.ts`).
+
+**Limits:** file uploads to S3 and webhook deliveries don't leave an `outgoing call` line; their failures are logged by the code that made them.
 
 ## 1. Collect what the user saw
 
@@ -101,7 +103,7 @@ In Platform Ops → Tenants, **Assume** (on the organization's row or its tenant
 
 | What you find | Meaning |
 | --- | --- |
-| 503 `DB_UNAVAILABLE` | Web can't reach MongoDB: `deploy/ops status`, then the database ([database runbook](00-new-database.md#failure-modes)) |
+| 503 `DB_UNAVAILABLE`, or the page "We'll be right back" | Web can't reach MongoDB (public pages still load, as if signed out). It recovers by itself once the database answers: `deploy/ops status`, then the database ([database runbook](00-new-database.md#failure-modes)) |
 | 403 `ORG_SUSPENDED` | The organization is suspended ([runbook 12](12-org-suspension-and-deletion.md)) |
 | 403 with a permission name | The user's role lacks it ([runbook 05](05-roles-and-access.md)) |
 | 402, or `INSUFFICIENT_CREDITS` | Out of credits ([billing runbook](09-billing-and-credits.md)) |

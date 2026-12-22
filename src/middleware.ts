@@ -6,8 +6,9 @@ import { getApiRateLimitState, requestIdFromHeader, withRequestContext } from '.
 import { rateLimitHeaders, type ApiRateLimitState } from './lib/modules/api-key/api-rate-limit';
 import { AGENT_CARD_LINK } from './lib/agent-access/capability-document';
 import {
-  ensureMongoConnected,
+  getDatabaseProblem,
   getMongoDb,
+  isDatabaseReachable,
   startMongoConnection,
 } from './lib/db-config';
 import { requireAuth, resolveTenantContext } from './lib/middleware';
@@ -17,7 +18,7 @@ import { PUBLIC_HEALTH_PATHS } from './lib/health/health';
 import { getAuth } from './lib/auth';
 import { watchOutgoingCalls } from './lib/shared/dependency-log';
 import { logger } from './lib/shared/logger';
-import { loggablePath, logRequest } from './lib/shared/request-log';
+import { logRequest } from './lib/shared/request-log';
 import { guardSuspendedOrgs } from './lib/modules/organization/org-suspension';
 
 let initialized = false;
@@ -31,6 +32,9 @@ const handledRequests = new WeakMap<Request, string>();
 /** The organization a request is about, when its address says so: its own API and the platform admin's. */
 const ORG_IN_PATH =
   /^\/(?:api\/orgs|api\/admin\/(?:billing|(?:spend\/)?organizations)|app\/admin\/tenants)\/([a-f0-9]{24})(?:\/|$)/i;
+
+/** Pages that can't be shown without the database. Public pages load without it, as if signed out. */
+const DATABASE_PAGES = /^\/(?:app|login|register|reset-password|invites)(?:\/|$)/;
 
 export const onRequest = defineMiddleware(async (context, next) => {
   if (!initialized) {
@@ -61,6 +65,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return answer;
     } catch (err) {
       logger.error({ err }, 'request failed');
+      if (!errorPageFor && getDatabaseProblem()) {
+        const unavailable = await databaseUnavailable();
+        if (logged) await logRequest(line, unavailable, startedAt);
+        return unavailable;
+      }
       const failed = Response.json({ error: 'Internal server error', code: 'INTERNAL_ERROR' }, { status: 500 });
       if (logged) await logRequest(line, failed, startedAt);
       // Answering here, not in Astro, keeps the x-request-id header the caller quotes to support.
@@ -73,25 +82,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   async function handle(): Promise<Response> {
     // The checks below ran the first time, and may be what failed.
-    if (errorPageFor) return next();
+    if (errorPageFor) return complete(await next());
     // Health probes answer for themselves; readiness reports the database itself.
     if (PUBLIC_HEALTH_PATHS.has(context.url.pathname)) return next();
-    if (context.url.pathname.startsWith('/api/')) {
-      try {
-        await ensureMongoConnected();
-      } catch {
-        return new Response(
-          JSON.stringify({
-            error: 'Database unavailable',
-            code: 'DB_UNAVAILABLE',
-          }),
-          {
-            status: 503,
-            headers: { 'Content-Type': 'application/json' },
-          },
-        );
-      }
-    }
+    const needsDatabase = pathname.startsWith('/api/') || DATABASE_PAGES.test(pathname);
+    if (needsDatabase && !(await isDatabaseReachable())) return databaseUnavailable();
 
     const suspensionGuard = await guardSuspendedOrgs(getMongoDb(), context.url.pathname, context.request, {
       requireAuth,
@@ -102,8 +97,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const benchmarksGuard = await guardTenantBenchmarks(context.url.pathname, context.request);
     if (benchmarksGuard) return benchmarksGuard;
 
-    return next();
+    return complete(await next());
   }
+
+  /** What a visitor gets while the database is down: never the driver's or the sign-in library's error. */
+  async function databaseUnavailable(): Promise<Response> {
+    if (!pathname.startsWith('/api/')) return complete(await next('/503'));
+    return Response.json(
+      { error: 'WiseStackAI is temporarily unavailable. Try again in a moment.', code: 'DB_UNAVAILABLE' },
+      { status: 503, headers: { 'Retry-After': '30', 'Cache-Control': 'no-store' } },
+    );
+  }
+
   const headers = new Headers(response.headers);
   if (rateLimit && !response.headers.has('X-RateLimit-Limit')) {
     for (const [name, value] of Object.entries(rateLimitHeaders(rateLimit))) headers.set(name, value);
@@ -111,8 +116,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const existing = headers.get('Link');
   headers.set('Link', existing ? `${existing}, ${AGENT_CARD_LINK}` : AGENT_CARD_LINK);
   headers.set('x-request-id', requestId);
-  const html = headers.get('content-type')?.includes('text/html');
-  return new Response(html && response.body ? logBrokenPage(response.body, requestId, pathname) : response.body, {
+  return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
@@ -120,24 +124,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
 });
 
 /**
- * Pages are sent while they render, so a component that fails halfway leaves a cut-off page after a
- * 200. By then the request's own line is written; this adds the error.
+ * A page renders while it is sent, so a component that fails halfway would leave a cut-off page after a
+ * 200 (in dev, Astro's own error screen). Render all of it first: the failure then gets the error page.
  */
-function logBrokenPage(body: ReadableStream<Uint8Array>, requestId: string, pathname: string): ReadableStream<Uint8Array> {
-  const reader = body.getReader();
-  return new ReadableStream({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read();
-        if (done) controller.close();
-        else controller.enqueue(value);
-      } catch (err) {
-        logger.error({ err, requestId, path: loggablePath(pathname) }, 'page broke while it was being sent');
-        controller.error(err);
-      }
-    },
-    cancel: (reason) => reader.cancel(reason),
-  });
+async function complete(response: Response): Promise<Response> {
+  if (!response.body || !response.headers.get('content-type')?.includes('text/html')) return response;
+  return new Response(await response.arrayBuffer(), response);
 }
 
 /** Hide benchmark APIs when the tenant release flag is off. The access route stays open so nav can ask. */
