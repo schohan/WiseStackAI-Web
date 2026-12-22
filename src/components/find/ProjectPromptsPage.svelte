@@ -282,13 +282,6 @@
 				<div>
 					<h2 id="prompt-stage-title" class="section-title">Prompts</h2>
 					<p class="mt-1 max-w-2xl text-sm text-ink-muted">The prompts this project sends. The default is where new comparisons and benchmarks start.</p>
-					<details class="mt-1 max-w-2xl text-sm text-ink-muted">
-						<summary class="link cursor-pointer">How prompts are used</summary>
-						<p class="mt-2">
-							Each comparison or benchmark can pick another prompt or version. An approval records the version it was tested on, so
-							what you approve is what ships. Changing the default doesn't change existing benchmarks.
-						</p>
-					</details>
 				</div>
 				{@render actions()}
 			</div>

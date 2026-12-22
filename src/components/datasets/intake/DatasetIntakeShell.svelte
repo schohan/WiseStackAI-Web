@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
-	import GoldenDatasetHelp from "../GoldenDatasetHelp.svelte";
 	import { projectTabNarrowPageClass } from "../../../lib/find/project-tab-layout";
 	import DatasetMetadataForm from "./DatasetMetadataForm.svelte";
 	import TaskTypePicker from "../TaskTypePicker.svelte";
@@ -24,8 +23,8 @@
 	import SynthesisReview from "./SynthesisReview.svelte";
 	import type { ReviewState } from "./synthesis-review";
 	import ConfirmDialog from "../../ui/ConfirmDialog.svelte";
-	import DatasetGuideButton from "../DatasetGuideButton.svelte";
-	import type { DatasetGuideId } from "../../../lib/datasets/dataset-guides";
+	import HelpButton from "../../shared/HelpButton.svelte";
+	import type { HelpTopicId } from "../../../lib/help/topics";
 	import type { IntakeMode, Sample } from "./types";
 	import { authoredDatasetBlocker, expectedAnswerRequired } from "../../../lib/datasets/case-authoring";
 
@@ -204,12 +203,12 @@
 			contexts.length > 0;
 	});
 
-	const guideId = $derived.by((): DatasetGuideId => {
-		if (isNewVersion) return "new-version";
-		if (jobStatus === "ready_for_review") return "synthesis-review";
-		if (mode === "documents") return "documents";
-		if (mode === "contexts") return "contexts";
-		return "import";
+	const helpTopic = $derived.by((): HelpTopicId => {
+		if (isNewVersion) return "dataset-new-version";
+		if (jobStatus === "ready_for_review") return "dataset-check-questions";
+		if (mode === "documents") return "dataset-documents";
+		if (mode === "contexts") return "dataset-contexts";
+		return "dataset-import";
 	});
 
 	function stopPolling() {
@@ -453,7 +452,7 @@
 					{/if}
 				</p>
 			</div>
-			<DatasetGuideButton guideId={guideId} />
+			<HelpButton topic={helpTopic} label="Help with adding records" />
 		</div>
 		<div class="mb-4">{@render formatRule()}</div>
 	{:else if !synthesisJobId}
@@ -469,7 +468,7 @@
 			{:else}
 				{@render formatRule()}
 			{/if}
-			<DatasetGuideButton guideId={guideId} />
+			<HelpButton topic={helpTopic} label="Help with adding records" />
 		</div>
 	{/if}
 
@@ -492,9 +491,7 @@
 					if (file && !isNewVersion) taskType ??= "document_qa";
 				}}
 			/>
-			{#if !hasRecords}
-				<GoldenDatasetHelp />
-			{:else if !isNewVersion}
+			{#if hasRecords && !isNewVersion}
 				<TaskTypePicker
 					value={taskType}
 					onchange={(value) => (taskType = value)}

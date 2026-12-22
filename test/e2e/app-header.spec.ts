@@ -57,3 +57,21 @@ test("the mobile header keeps workspace context visible and groups account actio
     await expect(viewingAs).toBeHidden({ timeout: 1_000 });
   }).toPass();
 });
+
+test("the help icon explains the current screen in a panel on the right", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await loginAs(page, auth.superadmin.email, auth.superadmin.password, { callbackURL: "/app/admin/tenants" });
+  await page.goto("/app/admin/tenants");
+
+  const icon = page.getByRole("banner").getByRole("button", { name: "Help for this screen" });
+  await expectOnScreen(icon);
+  const panel = page.getByRole("dialog", { name: "Tenants" });
+  await expect(async () => {
+    if (!(await panel.isVisible())) await icon.click();
+    await expect(panel).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await expect(panel).toContainText("Org Admin email");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(icon).toBeFocused();
+});

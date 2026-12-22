@@ -64,7 +64,6 @@
 	let error = $state<string | null>(null);
 	let notice = $state<string | null>(null);
 	let boostDraft = $state<Record<string, string>>({});
-	let helpOpen = $state(false);
 	let sort = $state<{ field: ScoringListSortField; order: ScoringListSortOrder } | null>(null);
 	let modelsRequest = 0;
 
@@ -263,22 +262,7 @@
 	<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
 		<div class="flex flex-wrap items-start justify-between gap-3 mb-4">
 			<div>
-				<div class="flex items-center gap-1">
-					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Scoring profile</h2>
-					<button
-						type="button"
-						class="inline-flex items-center justify-center rounded-full p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
-						aria-label="How model scoring works"
-						aria-expanded={helpOpen}
-						aria-controls="registry-scoring-help"
-						title="How model scoring works"
-						onclick={() => (helpOpen = !helpOpen)}
-					>
-						<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-						</svg>
-					</button>
-				</div>
+				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Scoring profile</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 					Weights must sum to 1.
 					{#if profile}
@@ -295,20 +279,6 @@
 				</button>
 			</div>
 		</div>
-
-		<section id="registry-scoring-help" aria-labelledby="registry-scoring-help-title" hidden={!helpOpen} class="mb-4 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-slate-300">
-			<h3 id="registry-scoring-help-title" class="font-semibold text-slate-900 dark:text-white">How model scoring works</h3>
-			<p><strong>Computed score.</strong> WiseStack compares models within each capability category. It scales five inputs from 0 to 1, multiplies each by its profile weight, then multiplies the sum by 100. Lower cost earns more points. The recency half-life controls how quickly the recency input falls as a model ages.</p>
-			<ul class="list-disc space-y-1 pl-5">
-				<li><strong>Leaderboard scores:</strong> each category benchmark is turned into a percentile within the category, then averaged, so benchmarks on different scales mix fairly.</li>
-				<li><strong>General performance:</strong> the Artificial Analysis Intelligence Index, as a percentile. It is never also counted as a category benchmark.</li>
-				<li><strong>Cost and context window:</strong> log scale, clipped at the 5th and 95th percentile so one extreme model does not squash the rest. Free models get the best cost.</li>
-			</ul>
-			<p><strong>Missing data.</strong> A missing benchmark or Intelligence Index counts as the 25th percentile, not average, so an unmeasured model cannot outrank measured ones on price alone. The Data column shows how much quality data a model has. A missing price or context window takes the category median.</p>
-			<p><strong>Quick Compare results.</strong> When customers pick a winner in a live Quick Compare, the winner gains points in that category and the other candidates lose some, up to 10 points either way. Few compares move the score only a little.</p>
-			<p><strong>Final score and rank.</strong> The final score adds the manual boost of 0–100 points to the computed score, so it can exceed 100. The Computed and Final columns show the model’s best category score. Rank shows its position in the selected category. Sorting changes the display order only.</p>
-			<p><strong>Where WiseStack uses it.</strong> Category rankings help shortlist candidates for Quick Compare, example shortlists, and the model-finder API. Quick Compare results and project benchmarks come from running the selected models on your inputs. Top N sets the default size of a ranked shortlist.</p>
-		</section>
 
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
 			<label class="text-xs text-slate-600 dark:text-slate-300">

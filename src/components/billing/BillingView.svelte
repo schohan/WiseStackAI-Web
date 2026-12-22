@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { untrack } from "svelte";
-	import BillingHelpPanel from "./BillingHelpPanel.svelte";
 	import MockCreditPurchaseForm from "./MockCreditPurchaseForm.svelte";
 	import MockPlanChangeForm from "./MockPlanChangeForm.svelte";
 	import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
@@ -229,7 +228,6 @@
 						{planName} plan · {projectLabel} projects
 					</p>
 				</div>
-				<BillingHelpPanel />
 			</div>
 			<div class="card-body">
 				<p class="text-sm text-slate-500 dark:text-slate-400">Credit balance</p>

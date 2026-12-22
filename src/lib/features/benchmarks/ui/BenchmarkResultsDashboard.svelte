@@ -300,7 +300,6 @@ import "../../../../styles/features/benchmarks.css";
 	let highlightIndex = $state(0);
 	let inspectedResultId = $state<string | null>(null);
 	let comparisonBaselineId = $state<string | null>(null);
-	let comparisonHelpOpen = $state(false);
 	let resultsComplete = $state(false);
 	const defaultCaseFilters: CaseFilters = { show: "all", lowMetric: null, modelId: "all", tag: "all", status: "all", minScore: null };
 	let caseFilters = $state<CaseFilters>({ ...defaultCaseFilters, show: initialView.show });
@@ -1373,21 +1372,7 @@ import "../../../../styles/features/benchmarks.css";
 					<div class="card-header">
 						<div class="flex flex-wrap items-center justify-between gap-3">
 							<div>
-								<div class="flex items-center gap-2">
-									<h2 class="section-title">Results by model</h2>
-									<button
-										type="button"
-										class="btn btn--ghost btn--icon size-7 min-h-0 p-0"
-										aria-label="How to read these results"
-										aria-expanded={comparisonHelpOpen}
-										aria-controls="model-comparison-help"
-										onclick={() => (comparisonHelpOpen = !comparisonHelpOpen)}
-									>
-										<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-										</svg>
-									</button>
-								</div>
+								<h2 class="section-title">Results by model</h2>
 								{#if uniqueInputCount > 0}
 									<p class="mt-1 text-sm text-ink-muted">
 										{uniqueInputCount} {uniqueInputCount === 1 ? "dataset example" : "dataset examples"}
@@ -1417,51 +1402,6 @@ import "../../../../styles/features/benchmarks.css";
 									{/each}
 								</select>
 							</label>
-						</div>
-						<div
-							id="model-comparison-help"
-							hidden={!comparisonHelpOpen}
-							class="panel panel--muted mt-3 space-y-2 text-sm text-ink-muted"
-						>
-							<h3 class="font-semibold text-ink">How to read this comparison</h3>
-							<p>Each row summarizes one model’s results on the dataset used for this run.</p>
-							<ul class="list-disc space-y-2 pl-5">
-								{#if routingRun}
-									<li>
-										<strong>Routing results.</strong> Correct queue and Both checks passed are counts out of all ticket attempts.
-										Both checks passed means the model got the topic and queue right. Invalid output counts responses the
-										evaluator couldn’t use. Failed calls count attempts that produced no scored response.
-									</li>
-								{:else}
-									<li>
-										<strong>Order and scores.</strong> Models are listed by the run’s quality scoring rules, the leader first. Select a column heading to sort by it, again to reverse, and once more to return to this order.
-										Each metric column shows that model’s average score.
-										{#if comparisonMetrics.includes("accuracy")}
-											Reference overlap is the share of the expected answer’s words found in the model’s answer, so a correct answer worded differently scores lower.
-										{/if}
-										{#if comparisonMetrics.includes("formatCompliance")}
-											JSON format compliance checks that responses are valid JSON of the expected shape.
-										{/if}
-									</li>
-									<li>
-										<strong>Score uncertainty.</strong> The ± value beside the first metric shows its approximate 95% margin
-										of error. The sample size is shown as <em>n</em>. A wide margin or small sample makes small score differences harder to interpret.
-									</li>
-								{/if}
-								<li>
-									<strong>Compare against.</strong> Choose a model to see how the others compare. A result of +2 pp means the model
-									performed 2 percentage points better on that metric. This choice only affects the differences shown here.
-								</li>
-								<li><strong>Run cost and mean latency.</strong> Run cost is the total for the model in this run. Mean latency is the average response time.</li>
-							</ul>
-							{#if recommendations.length > 0}
-								<p>
-									<strong>Model recommendations.</strong> Highest score in this run uses the run’s quality scores. Lowest cost
-									uses total run cost. Best value favors the most quality per dollar.
-									{#if linkedProjectId}Selecting a model saves it as your monitoring baseline.{/if}
-								</p>
-							{/if}
-							<p>The best score in each column is in bold. Open <strong>Records</strong> to inspect individual inputs, outputs and scores, and <strong>Low scores</strong> for the weakest answers.</p>
 						</div>
 						{#if routingRun}
 							<p class="mt-1 text-xs text-ink-subtle">Routing counts include each ticket attempt. Failed calls are shown separately from invalid output.</p>

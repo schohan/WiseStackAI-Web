@@ -7,7 +7,6 @@
 	import { DATASET_ADD_OPTIONS, selectReadyDatasetVersion, type DatasetAddIntent, type DatasetDisplay } from "./dataset-display";
 	import DatasetViewer from "./DatasetViewer.svelte";
 	import FlowReturnBanner from "../shared/FlowReturnBanner.svelte";
-	import DatasetGuideButton from "./DatasetGuideButton.svelte";
 	import { FIND_ROUTES } from "../../lib/find/routes";
 	import { matchesSearch, SEARCH_THRESHOLD } from "../../lib/find/project-tab-views";
 	import { appendQueryParam } from "../../lib/navigation/return-to";
@@ -239,10 +238,7 @@
 				<h2 class="section-title">Datasets</h2>
 				<p class="text-sm text-ink-muted">Questions with expected answers that this project's benchmarks test models on.</p>
 			</div>
-			<div class="flex items-center gap-2">
-				<DatasetGuideButton guideId="list" />
-				{#if canCreate && (datasets.length > 0 || loading)}<DatasetAddButton onadd={openCreate} />{/if}
-			</div>
+			{#if canCreate && (datasets.length > 0 || loading)}<DatasetAddButton onadd={openCreate} />{/if}
 		</div>
 
 		{#if canCreate && !opening}

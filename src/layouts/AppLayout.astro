@@ -1,11 +1,13 @@
 ---
 import NotificationBell from "../components/app/NotificationBell.svelte";
+import HelpButton from "../components/shared/HelpButton.svelte";
 import Layout from "./Layout.astro";
 import AssumeOrgSwitcher from "../components/superadmin/AssumeOrgSwitcher.svelte";
 import CreditBalance from "../components/app/CreditBalance.svelte";
 import TeamContextSwitcher from "../components/app/TeamContextSwitcher.svelte";
 import TeamRequiredGate from "../components/app/TeamRequiredGate.svelte";
 import UserMenu from "../components/app/UserMenu.astro";
+import { helpTopicFor } from "../lib/help/routes";
 import { formatRoleName } from "../lib/format-role-name";
 import { getMongoDb } from "../lib/db-config";
 import { SystemConfigService } from "../lib/modules/system-config/system-config.service";
@@ -262,6 +264,7 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 					</div>
 				)}
 				<div class="relative col-start-2 row-start-1 flex items-center gap-1 sm:col-start-3">
+					{helpTopicFor(Astro.url) && <HelpButton client:load />}
 					{orgId && !hideAppNav && <NotificationBell client:load orgId={orgId} />}
 					<UserMenu
 						userEmail={userEmail}

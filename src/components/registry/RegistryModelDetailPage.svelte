@@ -405,7 +405,7 @@
 									<th class="pb-2 pr-3 font-medium">Inference provider</th>
 									<th class="pb-2 pr-3 font-medium">Input / 1M</th>
 									<th class="pb-2 pr-3 font-medium">Output / 1M</th>
-									<th class="pb-2 pr-3 font-medium">Uptime 30d</th>
+									<th class="pb-2 pr-3 font-medium">Uptime (30 min)</th>
 									<th class="pb-2 font-medium">Quantization</th>
 								</tr>
 							</thead>

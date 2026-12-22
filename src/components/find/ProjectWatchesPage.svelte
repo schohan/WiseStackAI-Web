@@ -194,14 +194,6 @@
 						{/if}
 					</div>
 				{/if}
-				<details class="mt-1 text-sm text-ink-muted">
-					<summary class="link cursor-pointer">How watches work</summary>
-					<p class="mt-2 max-w-2xl">
-						<strong class="font-medium text-ink">Answer</strong> asks the chosen model your prompt again and alerts you when its answer changes; each check is paid.
-						<strong class="font-medium text-ink">New models</strong> is free and tells you when a matching model at the same price or less arrives.
-						<strong class="font-medium text-ink">Model changes</strong> follows an approved model's price, availability, terms and cheaper alternatives.
-					</p>
-				</details>
 				{#if editingSchedule}
 					<div id="watch-schedule" class="panel panel--muted mt-3 max-w-2xl">
 						<DriftOrgSettings {orgId} onsaved={(config) => { if (schedule) schedule = { ...schedule, schedule: config.schedule }; }} />

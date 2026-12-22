@@ -81,6 +81,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | A watched thing on the Watches page: name, status, switches, details | `components/drift/WatchRow.svelte` with `WatchSwitch.svelte` |
 | A short form in a native `<dialog>` | `.dialog` |
 | A panel that slides in from the right (guide, record, add form) | `components/shared/GuideSlideOver.svelte` (`wide` for forms). It handles Escape, focus and stacked panels; ask before closing unsaved work with `ConfirmDialog` |
+| Help for a screen, or for one part of it | `components/shared/HelpButton.svelte`. The top bar has one for every screen; its words are in `lib/help/topics/` and `lib/help/routes.ts` says which page opens which. A new page needs an entry there (`src/test/help/help-topics.test.ts`). For part of a screen, put the button beside it with a `topic`. Never explain in a popover, a folded paragraph or a second panel |
 | The buttons of a form in that panel, kept in view at its bottom | `.drawer-footer` |
 | A text box as tall as its text | `use:autogrow={value}` (`lib/autogrow.ts`) on the `<textarea>` |
 | Choosing files by button or by dropping them | `components/ui/FileDropZone.svelte` |

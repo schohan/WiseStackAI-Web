@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** The settings few runs need to change. Each is checked as it is typed; only a valid value reaches `config`. */
 	import { onDestroy } from "svelte";
-	import FieldHelp from "../../../../components/find/FieldHelp.svelte";
+	import HelpButton from "../../../../components/shared/HelpButton.svelte";
 	import {
 		MAX_CONCURRENCY,
 		readRunControls,
@@ -94,7 +94,15 @@
 					<div>
 						<div class="mb-1 flex items-center gap-1">
 							<label for="run-{field.id}" class="form-label">{runControlLabel(field.id)}</label>
-							<FieldHelp id="run-help-{field.id}" label={runControlLabel(field.id)} used={field.used} why={field.why} />
+							<HelpButton
+								compact
+								label="Help for {runControlLabel(field.id)}"
+								topic={{
+									title: runControlLabel(field.id),
+									purpose: field.why,
+									sections: [{ title: "What to enter", items: [{ text: field.used }] }],
+								}}
+							/>
 						</div>
 						<input
 							id="run-{field.id}"

@@ -1,3 +1,15 @@
+# Help on every screen (2026-12-22, built)
+
+Few screens explained themselves, each in its own way: a popover, a folded paragraph, a box that expanded, a side panel.
+
+- [x] 1. One help icon in the top bar, on every screen with something to explain. It opens a panel from the right: what the screen is for, what to enter, how to read the values.
+- [x] 2. Help written from each screen's own code, so limits and defaults are the real ones.
+- [x] 3. Help for part of a screen uses the same icon and panel: adding a dataset, a benchmark's run settings.
+- [x] 4. Older help (billing, datasets, model scoring, watches, prompts, benchmark results) moved into the panel and removed from the pages.
+- [x] 5. A test fails when a new page has no help and isn't listed as needing none.
+
+---
+
 # Logs page: values that match their labels (2026-12-22, built)
 
 A rerun's panel said it started when the comparison's first run did.

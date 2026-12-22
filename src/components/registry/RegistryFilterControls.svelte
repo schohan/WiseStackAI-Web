@@ -200,7 +200,7 @@
 		</label>
 		<FilterSlider
 			id="filter-min-uptime"
-			label="Min uptime (30d %)"
+			label="Min uptime (30 min)"
 			min={0}
 			max={100}
 			step={1}
