@@ -17,6 +17,7 @@ import { BillingAccountNotFoundError } from "../../../../../../lib/features/bill
 import { logAudit, parseObjectId } from "../../../../../../lib/middleware";
 import { createAuditEntry } from "../../../../../../lib/modules/audit/audit.helper";
 import { normalizeOrganizationPlan } from "../../../../../../lib/modules/organization/organization.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -173,6 +174,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Failed to update subscription", code: "INTERNAL_ERROR" },
       500,

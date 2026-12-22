@@ -37,6 +37,7 @@ import {
 	selectSimilarChallengers,
 } from "./drift-functional";
 import { createAlert, eligibilityEvidence, savingsFor } from "./drift-scanner";
+import { logger } from "../../../../shared/logger";
 
 export interface FunctionalRunOutcome {
 	benchmarkId: string;
@@ -163,10 +164,7 @@ export async function runFunctionalDriftChecks(
 			runs += created.runs;
 			alertsCreated += created.alertsCreated;
 		} catch (err) {
-			console.error("functional drift check failed", {
-				benchmarkId: watch._id.toString(),
-				err: err instanceof Error ? err.message : String(err),
-			});
+			logger.error({ err, orgId: organizationId.toString(), benchmarkId: watch._id.toString() }, "functional drift check failed");
 		}
 	}
 	return { runs, alertsCreated };

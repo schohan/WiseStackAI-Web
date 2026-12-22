@@ -23,6 +23,7 @@ import { QuickCompareService, serializeQuickCompare } from "./quick-compare.serv
 import type { QuickCompareDocument } from "./quick-compare.schema";
 import { withPromptProvenance } from "../../../../modules/prompts/prompt-http";
 import type { PermissionKey } from "../../../../modules/rbac/rbac.schema";
+import { logger } from "../../../../shared/logger";
 
 export function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -65,7 +66,7 @@ export function trialErrorResponse(err: unknown): Response {
       402,
     );
   }
-  console.error("[quick-compare]", err);
+  logger.error({ err }, "[quick-compare] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 

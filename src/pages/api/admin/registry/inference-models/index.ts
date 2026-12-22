@@ -3,6 +3,7 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadminOrNotFound } from "../../../../../lib/middleware";
 import { AdminRegistryService } from "../../../../../lib/features/model-registry/workflows/catalog/admin-registry.service";
 import type { InferenceRegistryFilters } from "../../../../../lib/features/model-registry/workflows/catalog/inference-model.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -60,7 +61,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
     }
     const result = await service.listInferenceModels(filters);
     return jsonResponse(result);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

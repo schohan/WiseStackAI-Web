@@ -46,7 +46,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 
 - `curl localhost:4321/api/readyz` (web process and database).
 - `mongosh "$DATABASE_URL" --eval 'db._seeds.find().sort({_id:-1}).limit(5)'` to see which seeds ran.
-- Workflow logs: `/app/admin/logs` (needs `LOG_SINK=file`).
+- Logs: `/app/admin/logs`, or `pnpm trace <request-id>` for one request from start to finish. Files are in `./logs`.
 - Jobs: `db.jobQueue.find({status: {$in: ["queued", "running"]}})`.
 
 ## Failure modes

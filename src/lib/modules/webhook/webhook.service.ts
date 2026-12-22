@@ -3,6 +3,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { request as httpsRequest } from "node:https";
 import { type Db, ObjectId } from "mongodb";
+import { logger } from "../../shared/logger";
 import { SystemConfigService } from "../system-config/system-config.service";
 import {
 	WEBHOOKS_COLLECTION,
@@ -181,6 +182,13 @@ export async function runDueWebhookDeliveries(
 			continue;
 		}
 		const started = Date.now();
+		const log = logger.child({
+			orgId: delivery.organizationId.toString(),
+			webhookId: endpoint._id.toString(),
+			eventId: delivery.eventId,
+			eventType: delivery.eventType,
+			attempt: delivery.attempt + 1,
+		});
 		try {
 			const timestamp = Math.floor(Date.now() / 1000).toString();
 			const signature = createHmac("sha256", endpoint.secret)
@@ -199,6 +207,7 @@ export async function runDueWebhookDeliveries(
 				responseTimeMs: Date.now() - started,
 			});
 			delivered += 1;
+			log.info({ status: response.status, durationMs: Date.now() - started }, "webhook delivered");
 		} catch (error) {
 			const attempt = delivery.attempt + 1;
 			const terminal = attempt >= 5;
@@ -209,6 +218,9 @@ export async function runDueWebhookDeliveries(
 				nextRetryAt: terminal ? undefined : new Date(now.getTime() + Math.min(60 * 60_000, 1_000 * 2 ** attempt)),
 			});
 			failed += terminal ? 1 : 0;
+			const fields = { err: error, durationMs: Date.now() - started };
+			if (terminal) log.error(fields, "webhook delivery failed for good");
+			else log.warn(fields, "webhook delivery will retry");
 		}
 	}
 	return { delivered, failed };

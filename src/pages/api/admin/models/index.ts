@@ -7,6 +7,7 @@ import {
   type CreateModelInput,
   ProviderNotFoundError,
 } from "../../../../lib/features/model-registry/workflows/catalog/model-registry.schema";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -95,6 +96,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
     if (err instanceof ProviderNotFoundError) {
       return jsonResponse({ error: err.message, code: "PROVIDER_NOT_FOUND" }, 404);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

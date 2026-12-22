@@ -5,6 +5,7 @@ import { GoldenSynthesisService } from "../golden-synthesis/workflows/synthesis/
 import { GOLDEN_SYNTHESIS_JOBS_COLLECTION } from "../golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { QuickCompareService } from "../quick-compare/workflows/quick-compare/quick-compare.service";
 import { QUICK_COMPARES_COLLECTION } from "../quick-compare/workflows/quick-compare/quick-compare.schema";
+import { logger } from "../../shared/logger";
 
 /** Records with no progress for this long are checked against their queued job. */
 export const STALE_EXECUTION_JOB_MS = 15 * 60 * 1000;
@@ -57,7 +58,8 @@ export async function reconcileStaleExecutionJobs(
 				await new BenchmarkService(db, doc.organizationId).reconcileWithJob(doc._id);
 			}
 			result.benchmarks += 1;
-		} catch {
+		} catch (err) {
+			logger.error({ err }, "stale job not reconciled");
 			result.failed += 1;
 		}
 	}
@@ -81,7 +83,8 @@ export async function reconcileStaleExecutionJobs(
 				}).reconcileWithJob(doc._id);
 			}
 			result.trials += 1;
-		} catch {
+		} catch (err) {
+			logger.error({ err }, "stale job not reconciled");
 			result.failed += 1;
 		}
 	}
@@ -103,7 +106,8 @@ export async function reconcileStaleExecutionJobs(
 				await new GoldenSynthesisService(db, doc.organizationId).reconcileWithJob(doc._id);
 			}
 			result.synthesis += 1;
-		} catch {
+		} catch (err) {
+			logger.error({ err }, "stale job not reconciled");
 			result.failed += 1;
 		}
 	}

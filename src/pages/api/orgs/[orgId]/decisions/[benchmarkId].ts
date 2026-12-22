@@ -7,6 +7,7 @@ import {
   resolveTenantContext,
 } from "../../../../../lib/middleware";
 import { DecisionHistoryService } from "../../../../../lib/features/benchmarks/workflows/runs/decision-history.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -59,7 +60,8 @@ export async function GET({
     }
 
     return jsonResponse(detail);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

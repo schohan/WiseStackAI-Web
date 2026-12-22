@@ -3,12 +3,29 @@ import { randomUUID } from 'node:crypto';
 import type { ApiKeyAuthSession } from './middleware/auth';
 import type { ApiRateLimitState } from './modules/api-key/api-rate-limit';
 
-export const asyncLocalStorage = new AsyncLocalStorage<{
+/** What the current request or job is. Every log line written inside it carries these ids. */
+export interface RequestStore {
   requestId: string;
+  /** The queued job being run, in the worker. */
+  jobId?: string;
+  orgId?: string;
+  userId?: string;
+  /** Database commands so far and their total time, for the request's closing log line. */
+  db: { calls: number; ms: number };
   apiKeySession?: ApiKeyAuthSession;
   /** This request's API rate limit count: undefined until counted, null when the check failed open. */
   apiRateLimit?: ApiRateLimitState | null;
-}>();
+}
+
+export const asyncLocalStorage = new AsyncLocalStorage<RequestStore>();
+
+/** Name who the request is for once sign-in is known, so its log lines can be found by user or organization. */
+export function bindRequestIdentity(identity: { userId?: string; orgId?: string }): void {
+  const store = asyncLocalStorage.getStore();
+  if (!store) return;
+  if (identity.userId) store.userId = identity.userId;
+  if (identity.orgId) store.orgId = identity.orgId;
+}
 
 /** Attach the bearer-key session for this request so permission checks can see it. */
 export function bindApiKeySession(session: ApiKeyAuthSession | undefined): void {
@@ -39,12 +56,13 @@ export function requestIdFromHeader(value: string | null | undefined): string | 
   return trimmed;
 }
 
-export function withRequestContext(fn: () => Promise<any>, requestId?: string) {
+export function withRequestContext<T>(
+  fn: () => Promise<T>,
+  requestId?: string,
+  ids: Pick<RequestStore, "jobId" | "orgId" | "userId"> = {},
+): Promise<T> {
   const id = requestIdFromHeader(requestId) ?? randomUUID();
-  return asyncLocalStorage.run(
-    { requestId: id },
-    fn
-  );
+  return asyncLocalStorage.run({ ...ids, requestId: id, db: { calls: 0, ms: 0 } }, fn);
 }
 
 export function getRequestId() {

@@ -3197,3 +3197,16 @@ Status: done, not committed.
 - [ ] The update bus is per process; a second control-plane instance would rely on the 30 s poll.
 
 **Review (2026-12-09):** Control plane 213/213 test files (one benchmark test flaked once under load, passed on rerun); execution plane 221/221; contracts check OK. Live: rerun of a real match on the local stack showed `queued`/`running` pushed within 1 s, fallback polls every 30 s, the final status pushed by callback, and no polling after it settled.
+
+# Trace requests and jobs from log files when Grafana isn't configured (2026-12-21)
+
+- [x] Web, worker and scheduler share one rotating file; `LOG_FILE_FALLBACK=auto` keeps it while `MONITORING=0` and no Splunk.
+- [x] Rotation is safe with several processes, and a full disk or unwritable folder doesn't stop the app.
+- [x] Jobs store the `requestId` and `userId` that queued them; every worker line carries them.
+- [x] One line per request, the error behind every 500, outgoing calls, slow or failed database commands, emails, webhooks, crashes.
+- [x] `deploy/ops trace <env> <id> | --errors` and `pnpm trace`.
+- [x] An API call that crashes answers JSON with `x-request-id`.
+- [x] The 404 page and a new 500 page show the request ID; one ID covers the failed page and the error page.
+- [x] A page that breaks after part of it was sent is logged.
+
+**Review (2026-12-21):** Followed a mock Quick Compare from web through the worker in a throwaway compose stack, with the web container and MongoDB stopped, too. With `MONITORING=1` no file is written.

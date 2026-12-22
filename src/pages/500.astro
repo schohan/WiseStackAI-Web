@@ -1,0 +1,22 @@
+---
+import ErrorPage from "../components/shared/ErrorPage.astro";
+
+export const prerender = false;
+
+interface Props {
+	error?: unknown;
+}
+const { error } = Astro.props;
+// This page takes the place of the dev server's error overlay, so show developers the error here.
+const detail = import.meta.env.DEV && error instanceof Error ? (error.stack ?? error.message) : null;
+
+Astro.response.status = 500;
+---
+<ErrorPage
+	status={500}
+	title="Something went wrong"
+	message="We couldn't load this page. The error is in our logs. Try again in a moment."
+	readAccount={false}
+>
+	{detail && <pre class="mt-6 overflow-x-auto text-left text-xs text-red-700 dark:text-red-300">{detail}</pre>}
+</ErrorPage>

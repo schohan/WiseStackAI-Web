@@ -6,6 +6,7 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { parseAdminDateBound } from "../../../../../lib/admin/admin-date-range";
 import { listRegistryRefreshJobsForAdmin } from "../../../../../lib/modules/admin/ops.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -47,7 +48,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
       sourceId: url.searchParams.get("sourceId") ?? undefined,
     });
     return jsonResponse({ jobs, total });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }
@@ -79,6 +81,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
     if (err instanceof RegistryRefreshJobConflictError) {
       return jsonResponse({ error: err.message, code: "CONFLICT" }, 409);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

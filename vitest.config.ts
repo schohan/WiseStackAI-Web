@@ -8,6 +8,8 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', 'test/e2e/**'],
     globals: true,
     environment: 'node',
+    // Tests must not write into a developer's log files, whatever .env says.
+    env: { LOG_SINK: 'stdout', LOG_LEVEL: 'error' },
     setupFiles: ['./src/test/setup.ts'],
     // One in-memory replica set for the whole run; each file uses a database of its own on it.
     globalSetup: ['./src/test/global-mongo.ts'],

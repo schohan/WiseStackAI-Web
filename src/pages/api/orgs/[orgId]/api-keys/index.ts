@@ -14,6 +14,7 @@ import {
   type ApiKeyScope,
 } from "../../../../../lib/modules/api-key/api-key.schema";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -50,7 +51,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const service = new ApiKeyService(db, orgId);
     const keys = await service.listApiKeys();
     return jsonResponse({ keys });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -160,6 +162,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof ApiKeyPermissionEscalationError) {
       return jsonResponse({ error: err.message, code: "PERMISSION_ESCALATION" }, 403);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

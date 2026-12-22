@@ -14,6 +14,7 @@ import {
 import { BillingRepository } from "../../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { createAuditEntry } from "../../../../../../lib/modules/audit/audit.helper";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -97,6 +98,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Failed to reactivate subscription", code: "INTERNAL_ERROR" },
       500,

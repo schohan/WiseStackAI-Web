@@ -7,6 +7,7 @@ import {
   ProjectOwnerError,
   projectOwnership,
 } from "../../../../../../lib/modules/projects/project-owner";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -32,6 +33,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     );
   } catch (err) {
     if (err instanceof ProjectOwnerError) return jsonResponse({ error: err.message, code: err.code }, 404);
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }
@@ -67,6 +69,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
       const status = err.code === "NOT_FOUND" ? 404 : err.code === "FORBIDDEN" ? 403 : 400;
       return jsonResponse({ error: err.message, code: err.code }, status);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

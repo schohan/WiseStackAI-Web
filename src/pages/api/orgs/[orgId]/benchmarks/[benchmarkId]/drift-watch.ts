@@ -15,6 +15,7 @@ import {
 } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
 import { BenchmarkRepository } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.repository";
 import { findAccessibleProject } from "../../../../../../lib/modules/projects/project-access";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -108,6 +109,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         code === "UPGRADE_REQUIRED" ? 403 : 400,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

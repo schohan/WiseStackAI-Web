@@ -18,6 +18,7 @@ import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/bench
 import { DatasetNotInProjectError } from "../../../../../lib/modules/projects/project.schema";
 import { normalizeCaseLimit, readRunProfile } from "../../../../../lib/features/benchmarks/workflows/runs/run-profile";
 import { BenchmarkPromptChoiceError, readPromptChoice } from "../../../../../lib/features/benchmarks/workflows/runs/prompt-choice";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -72,7 +73,7 @@ export async function GET({
 
     return jsonResponse(toCustomerBenchmark({ ...benchmark, driftWatch: await service.approvalWatch(benchmark) }));
   } catch (err) {
-    console.error("[benchmarks.GET]", err);
+    logger.error({ err }, "[benchmarks.GET] request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -205,6 +206,7 @@ export async function PUT({
     if (err instanceof BenchmarkInvalidStateError) {
       return jsonResponse({ error: err.message, code: "INVALID_STATE" }, 409);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -264,6 +266,7 @@ export async function DELETE({
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

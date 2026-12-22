@@ -6,6 +6,7 @@ import {
   type ProviderSourcePresetDocument,
 } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-source-preset";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -23,7 +24,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
       .toArray();
     return Response.json({ presets: docs.map(({ preset }) => preset) });
   } catch (error) {
-    console.error("[provider-source-presets]", error);
+    logger.error({ err: error }, "[provider-source-presets] request failed");
     return Response.json({ error: "Could not load provider presets" }, { status: 500 });
   }
 }

@@ -5,6 +5,7 @@ import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import { ProviderConnectionValidationError } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.schema";
 import { ProviderConnectionService } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.service";
 import { ProviderSourceImportService } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-source-import.service";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -50,7 +51,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
     if (err instanceof ProviderConnectionValidationError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
-    console.error("[provider-connections] import", err);
+    logger.error({ err }, "[provider-connections] import");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

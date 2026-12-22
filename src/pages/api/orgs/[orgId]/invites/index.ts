@@ -15,6 +15,7 @@ import {
   SeatLimitError,
   InvalidRoleScopeError,
 } from "../../../../../lib/modules/invites/invite.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -56,7 +57,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const service = new InviteService(db, orgId);
     const result = await service.listInvites({ limit, offset });
     return jsonResponse(result);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -151,6 +153,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof SeatLimitError) {
       return jsonResponse({ error: err.message, code: "SEAT_LIMIT" }, 403);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

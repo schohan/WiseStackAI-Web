@@ -198,6 +198,7 @@ To load a production backup into staging, add `--nsFrom 'wisestack_production.*'
 | --- | --- |
 | Status | `deploy/ops status <env>` |
 | Logs | `deploy/ops logs <env> [web\|worker\|scheduler\|gateway] [--since 10m]` (JSON lines) |
+| Trace one request or job | `deploy/ops trace <env> <id>`, or `--errors --since 1h` ([runbook 16](../../docs/runbooks/16-trace-a-request.md)) |
 | More capacity | `deploy/ops scale <env> web=N worker=N` |
 | Maintenance now | `deploy/ops maintenance <env>` (the scheduler runs it every 5 minutes; a lease stops two passes overlapping) |
 | A shell, or mongosh | `deploy/ops shell <env>` / `deploy/ops shell <env> mongo` |

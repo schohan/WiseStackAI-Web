@@ -16,6 +16,7 @@
     "build:runtime": "vite build --config vite.runtime.config.ts",
     "preview": "astro preview",
     "astro": "astro",
+    "trace": "vite-node --config vite.runtime.config.ts src/runtime/main.ts trace",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",

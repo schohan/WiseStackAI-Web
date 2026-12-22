@@ -6,6 +6,7 @@ import { BenchmarkService } from "../../../../../../lib/features/benchmarks/work
 import { DecisionWithoutBenchmarkError } from "../../../../../../lib/features/benchmarks/workflows/runs/decision-without-benchmark";
 import { toCustomerBenchmark } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
 import { CostGuardrailWarningError } from "../../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -60,6 +61,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof CostGuardrailWarningError) {
       return jsonResponse({ error: err.message, code: "COST_GUARDRAIL_WARNING", policyId: err.policyId, warnings: err.warnings }, 409);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

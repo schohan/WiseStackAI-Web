@@ -4,6 +4,7 @@ import { fileStorage } from "../../../../../../lib/config";
 import { getMongoDb } from "../../../../../../lib/db-config";
 import { CaseFileError, CaseFileService } from "../../../../../../lib/features/golden-datasets/workflows/case-files/case-files";
 import { requireAuth, requirePermission, resolveTeamIdForRequest, resolveTenantContext } from "../../../../../../lib/middleware";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -50,6 +51,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 		return Response.json(stored, { status: 201 });
 	} catch (err) {
 		if (err instanceof CaseFileError) return Response.json({ error: err.message, code: "UNSUPPORTED_FILE" }, { status: 400 });
+		logger.error({ err }, "request failed");
 		return Response.json({ error: "Internal server error", code: "INTERNAL_ERROR" }, { status: 500 });
 	}
 }

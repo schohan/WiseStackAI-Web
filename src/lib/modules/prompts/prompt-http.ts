@@ -20,6 +20,7 @@ import {
   PromptVersionNotFoundError,
   type PromptActor,
 } from "./prompt.schema";
+import { logger } from "../../shared/logger";
 
 export function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -50,7 +51,7 @@ export function promptErrorResponse(err: unknown): Response {
   if (err instanceof PromptPinnedError) {
     return jsonResponse({ error: err.message, code: "PROMPT_PINNED" }, 409);
   }
-  console.error("[prompt-templates]", err);
+  logger.error({ err }, "[prompt-templates] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 

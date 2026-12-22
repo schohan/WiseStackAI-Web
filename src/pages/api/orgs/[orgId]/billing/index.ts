@@ -9,6 +9,7 @@ import {
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../../../../lib/modules/organization/organization.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -64,6 +65,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -109,6 +111,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

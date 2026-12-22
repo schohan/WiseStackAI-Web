@@ -9,6 +9,7 @@ import {
   PlatformJobValidationError,
 } from "../../../../lib/modules/platform-jobs/platform-job.schema";
 import { PlatformJobService } from "../../../../lib/modules/platform-jobs/platform-job.service";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -29,7 +30,7 @@ export function platformJobErrorResponse(err: unknown): Response {
   if (err instanceof PlatformJobConflictError) {
     return jsonResponse({ error: err.message, code: "CONFLICT" }, 409);
   }
-  console.error("[admin-jobs]", err);
+  logger.error({ err }, "[admin-jobs] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 

@@ -8,6 +8,7 @@
  *   migrate        check the database target, apply migrations and seeds, exit
  *   maintenance    one maintenance pass under a database lease, exit
  *   reset-password set the superadmin's password to SUPERADMIN_PASSWORD (from bootstrap.env), exit
+ *   trace          print what happened to one request or job, from the log files (see trace.ts), exit
  *   check-env      check the settings for ROLE (or `check-env migrate|maintenance`), exit
  *
  * Every command checks its settings first and exits 1 with the missing names.
@@ -15,6 +16,7 @@
  * `pnpm dev:worker` next to `pnpm dev`.
  */
 import "../lib/load-env";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { Server } from "node:http";
 import { hostname } from "node:os";
@@ -26,9 +28,12 @@ import { JobQueueRepository } from "../lib/modules/job-queue/job-queue.repositor
 import { JobWorker } from "../lib/modules/job-queue/job-worker";
 import { resetSuperadminPassword } from "../lib/db/reset-superadmin-password.core";
 import { runMaintenance } from "../lib/modules/maintenance/maintenance";
+import { withRequestContext } from "../lib/request-context";
+import { watchOutgoingCalls } from "../lib/shared/dependency-log";
 import { logger } from "../lib/shared/logger";
 import { checkEnv, formatEnvCheck, type RuntimeCommand } from "./env-check";
 import { migrate } from "./migrate";
+import { trace } from "./trace";
 
 /** Long enough to outlive a few missed renewals, short enough to recover a dead worker fast. */
 const LEASE_MS = 60_000;
@@ -40,7 +45,7 @@ const CANCEL_CHECK_MS = 2_000;
  */
 const DRAIN_MS = 8_000;
 
-const COMMANDS = new Set(["migrate", "maintenance", "reset-password", "check-env"]);
+const COMMANDS = new Set(["migrate", "maintenance", "reset-password", "check-env", "trace"]);
 const CHECK_TARGETS = new Set<RuntimeCommand>(["web", "worker", "all", "migrate", "maintenance"]);
 
 async function startWeb(): Promise<Server> {
@@ -69,6 +74,7 @@ function drainWeb(server: Server, ms: number): Promise<void> {
 }
 
 async function startWorker(): Promise<JobWorker> {
+  watchOutgoingCalls();
   await ensureMongoConnected();
   const db = getMongoDb();
   const worker = new JobWorker(
@@ -98,6 +104,8 @@ function requireSettings(command: RuntimeCommand): void {
 }
 
 async function runLongLived(): Promise<void> {
+  // Runs before Node prints the error and exits, so the reason for a crash is in the log files too.
+  process.on("uncaughtExceptionMonitor", (err) => logger.fatal({ err }, "process crashed"));
   const role = processRole.role;
   requireSettings(role);
   logger.info({ role }, "process starting");
@@ -131,17 +139,28 @@ async function resetPassword(): Promise<void> {
 
 async function runMaintenanceOnce(): Promise<void> {
   requireSettings("maintenance");
-  await ensureMongoConnected();
-  const result = await runMaintenance(getMongoDb(), `${hostname()}:${process.pid}`);
-  if (result.ran) logger.info({ results: result.results }, "maintenance done");
-  else logger.info({ heldBy: result.heldBy }, "maintenance skipped: another run holds the lease");
+  watchOutgoingCalls();
+  // Jobs this pass queues carry its id, so a scheduled job traces back to the pass that started it.
+  await withRequestContext(async () => {
+    const startedAt = performance.now();
+    const durationMs = () => Math.round(performance.now() - startedAt);
+    try {
+      await ensureMongoConnected();
+      const result = await runMaintenance(getMongoDb(), `${hostname()}:${process.pid}`);
+      if (result.ran) logger.info({ results: result.results, durationMs: durationMs() }, "maintenance done");
+      else logger.info({ heldBy: result.heldBy }, "maintenance skipped: another run holds the lease");
+    } catch (err) {
+      logger.error({ err, durationMs: durationMs() }, "maintenance failed");
+      throw err;
+    }
+  }, `maintenance-${randomUUID()}`);
 }
 
 async function main(): Promise<void> {
   const command = process.argv[2];
   if (command === undefined) return runLongLived();
   if (!COMMANDS.has(command)) {
-    console.error(`Unknown command "${command}". Use migrate, maintenance, reset-password or check-env, or none to start ROLE.`);
+    console.error(`Unknown command "${command}". Use migrate, maintenance, reset-password, check-env or trace, or none to start ROLE.`);
     process.exit(2);
   }
 
@@ -153,6 +172,8 @@ async function main(): Promise<void> {
     }
     requireSettings(target);
     console.log(`Settings check for "${target}" passed.`);
+  } else if (command === "trace") {
+    process.exitCode = await trace(process.argv.slice(3));
   } else if (command === "migrate") {
     requireSettings("migrate");
     await migrate();
@@ -162,10 +183,12 @@ async function main(): Promise<void> {
     await runMaintenanceOnce();
   }
   // The Mongo driver keeps the event loop alive; one-off commands end here.
-  process.exit(0);
+  process.exit();
 }
 
 main().catch((error: unknown) => {
+  // console.error writes synchronously; the log files get their own copy.
   console.error("[runtime] failed:", error);
+  logger.fatal({ err: error }, "process failed");
   process.exit(1);
 });

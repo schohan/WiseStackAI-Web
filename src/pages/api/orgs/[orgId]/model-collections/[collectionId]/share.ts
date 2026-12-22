@@ -14,6 +14,7 @@ import {
   serializeModelCollection,
 } from "../../../../../../lib/features/model-collections/workflows/collections/model-collection.service";
 import { ModelCollectionNotFoundError } from "../../../../../../lib/features/model-collections/workflows/collections/model-collection.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -98,6 +99,7 @@ export async function POST({ params, request, url }: APIContext): Promise<Respon
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

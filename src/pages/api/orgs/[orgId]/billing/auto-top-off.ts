@@ -15,6 +15,7 @@ import { BillingAccountNotFoundError } from "../../../../../lib/features/billing
 import { getMockCreditPackById } from "../../../../../lib/features/billing/workflows/accounts/mock-credit-packs";
 
 import { mockPaymentsDisabledResponse } from "../../../../../lib/features/billing/workflows/accounts/mock-payments";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -83,6 +84,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

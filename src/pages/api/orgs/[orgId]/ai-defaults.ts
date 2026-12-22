@@ -10,6 +10,7 @@ import {
 } from "../../../../lib/modules/platform-models/platform-models";
 import { modelsOutsideOrgAccess } from "../../../../lib/modules/model-access/model-access";
 import { ConfigValidationError } from "../../../../lib/modules/system-config/system-config.schema";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -47,7 +48,8 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       return json({ models: found.filter((model) => !outside.has(model.inferenceId)) });
     }
     return json(await getAiDefaults(auth.db, auth.orgId));
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return json({ error: "Could not load AI defaults", code: "INTERNAL_ERROR" }, 500);
   }
 }
@@ -86,6 +88,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     if (err instanceof ConfigValidationError) {
       return json({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
+    logger.error({ err }, "request failed");
     return json({ error: "Could not save AI defaults", code: "INTERNAL_ERROR" }, 500);
   }
 }

@@ -16,6 +16,7 @@ import type { DriftAlertView } from "../drift-alerts";
 import type { PromptWatchView } from "../prompt-watch-api";
 import type { ProjectBenchmark } from "./types";
 import { projectTabCounts, type ProjectTabCounts } from "./project-tab-views";
+import { logger } from "../shared/logger";
 
 /** As the browser would receive it: ids and dates as strings. */
 const asJson = <T>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
@@ -57,7 +58,7 @@ export async function loadProjectTabCounts(
 ): Promise<ProjectTabCounts> {
 	const project = new ObjectId(projectId);
 	const orNull = <T>(load: Promise<T>) => load.catch((error: unknown) => {
-		console.error("Project tab count failed to load", error);
+		logger.error({ err: error }, "Project tab count failed to load");
 		return null;
 	});
 	const canViewWatches = (access.showQuickCompare || access.showBenchmarks) && hasPermission(permissions, "drift.view");

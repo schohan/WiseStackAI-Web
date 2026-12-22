@@ -14,6 +14,7 @@ import { GoldenDatasetRepository } from "../../../../../../lib/features/golden-d
 import { inferSuggestedMetrics } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-metrics";
 import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import { TICKET_ROUTING_SCENARIO_ID } from "../../../../../../lib/features/benchmarks/workflows/runs/ticket-routing";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -74,6 +75,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 		if (err instanceof DatasetNotFoundError) {
 			return jsonResponse({ error: err.message, code: "DATASET_NOT_FOUND" }, 404);
 		}
+		logger.error({ err }, "request failed");
 		return jsonResponse(
 			{ error: "Internal server error", code: "INTERNAL_ERROR" },
 			500,

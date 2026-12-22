@@ -13,6 +13,7 @@ import {
   BenchmarkInvalidStateError,
   BenchmarkNotFoundError,
 } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -120,7 +121,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof BenchmarkInvalidStateError) {
       return jsonResponse({ error: err.message, code: "INVALID_STATE" }, 409);
     }
-    console.error("[benchmarks.lifecycle]", err);
+    logger.error({ err }, "[benchmarks.lifecycle] request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

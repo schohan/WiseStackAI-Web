@@ -8,6 +8,7 @@ import { requireDatasetAccess } from "../../../../../../lib/features/golden-data
 import { getPiiPolicy } from "../../../../../../lib/features/golden-datasets/workflows/datasets/pii-policy";
 import { GoldenSynthesisJobRepository } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository";
 import { IMAGES_NEED_SCAN_MESSAGE } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -41,7 +42,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       maxFileSizeBytes: fileStorage.maxFileSizeBytes,
       blocked: policy.requireCleanScan ? IMAGES_NEED_SCAN_MESSAGE : null,
     });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return json({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

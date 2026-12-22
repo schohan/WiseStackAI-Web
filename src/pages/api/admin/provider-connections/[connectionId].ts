@@ -12,6 +12,7 @@ import {
   patchFromRequestBody,
   ProviderConnectionService,
 } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.service";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -35,7 +36,7 @@ function errorResponse(err: unknown): Response {
   if (err instanceof ProviderConnectionConflictError) {
     return jsonResponse({ error: err.message, code: "CONFLICT" }, 409);
   }
-  console.error("[provider-connections]", err);
+  logger.error({ err }, "[provider-connections] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 

@@ -5,6 +5,7 @@ import {
   isValidSampleId,
   loadSamplePreview,
 } from "../../../lib/features/golden-datasets/workflows/datasets/sample-catalog";
+import { logger } from "../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -38,7 +39,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   try {
     const preview = await loadSamplePreview(sampleId, 5);
     return jsonResponse({ entry, preview });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Failed to load sample", code: "SAMPLE_LOAD_ERROR" },
       500,

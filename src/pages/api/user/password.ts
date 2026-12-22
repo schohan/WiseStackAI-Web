@@ -10,6 +10,7 @@ import {
   recordPasswordAudit,
 } from "../../../lib/modules/auth/password.service";
 import { sendPasswordChangedEmail } from "../../../lib/shared/email/password-email";
+import { logger } from "../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -138,7 +139,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
       headers: request.headers,
     });
   } catch (err) {
-    console.error("[password change] notification failed", err);
+    logger.error({ err }, "[password change] notification failed");
   }
 
   return json({ ok: true }, 200, copySetCookies(authResponse));

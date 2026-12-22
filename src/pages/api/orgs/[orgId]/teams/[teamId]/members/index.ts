@@ -18,6 +18,7 @@ import {
   RoleNotFoundError,
   NotOrganizationMemberError,
 } from "../../../../../../../lib/modules/membership/membership.schema";
+import { logger } from "../../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -67,7 +68,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const service = new MembershipService(db, orgId);
     const members = await service.listTeamMembers(teamOid);
     return jsonResponse({ members });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -166,6 +168,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         403,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -217,7 +220,8 @@ async function listAddableMembers(
     const service = new MembershipService(db, orgId);
     const result = await service.listAddableOrgMembers(teamId);
     return jsonResponse(result);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

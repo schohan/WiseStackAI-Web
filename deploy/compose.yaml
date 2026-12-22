@@ -14,12 +14,20 @@
 # Every app service runs the same image with settings from ${CONFIG_DIR}/control.env.
 # See deploy/README.md for the container contract and how other platforms map onto it.
 
+# Tells the app whether to keep log files (docs/runbooks/17-logs.md).
+x-log-env: &log-env
+  LOG_DIR: /var/log/wisestack
+  MONITORING: ${MONITORING:-0}
+
 x-app: &app
   image: ${IMAGE:?set IMAGE}
   restart: unless-stopped
   env_file:
     - path: ${CONFIG_DIR:?set CONFIG_DIR}/control.env
       format: raw
+  # Web, worker and scheduler share one rotating log file here while Grafana isn't collecting the logs.
+  volumes:
+    - logs:/var/log/wisestack
   extra_hosts:
     - host.docker.internal:host-gateway
   depends_on:
@@ -51,6 +59,7 @@ services:
   web:
     <<: *app
     environment:
+      <<: *log-env
       ROLE: web
       BETTER_AUTH_URL: ${PUBLIC_URL:?set PUBLIC_URL}
       ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
@@ -69,6 +78,7 @@ services:
   worker:
     <<: *app
     environment:
+      <<: *log-env
       ROLE: worker
       BETTER_AUTH_URL: ${PUBLIC_URL}
       ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
@@ -84,6 +94,7 @@ services:
     init: true
     entrypoint: ["sh", "-c", "while :; do node dist/runtime/main.mjs maintenance; sleep \"$${MAINTENANCE_INTERVAL_SECONDS:-300}\"; done"]
     environment:
+      <<: *log-env
       ROLE: worker
       BETTER_AUTH_URL: ${PUBLIC_URL}
       ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
@@ -100,6 +111,7 @@ services:
       - path: ${CONFIG_DIR}/bootstrap.env
         format: raw
     environment:
+      <<: *log-env
       ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
       DB_MODE: ${DB_MODE:-atlas}
 
@@ -109,6 +121,7 @@ services:
     restart: "no"
     command: ["maintenance"]
     environment:
+      <<: *log-env
       ROLE: worker
       BETTER_AUTH_URL: ${PUBLIC_URL}
       ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT}
@@ -201,6 +214,7 @@ services:
 
 volumes:
   tls:
+  logs:
   monitor-data:
   mongo-data:
   storage-data:

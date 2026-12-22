@@ -9,6 +9,7 @@ import {
   InviteAlreadyAcceptedError,
   InviteEmailMismatchError,
 } from "../../../lib/modules/invites/invite.schema";
+import { logger } from "../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -41,7 +42,8 @@ export async function GET({ params }: APIContext): Promise<Response> {
     }
 
     return jsonResponse(details);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -99,6 +101,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../../../lib/db-config";
 import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../../lib/middleware";
 import { requireDatasetAccess } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-access";
 import { GoldenDatasetService } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -24,7 +25,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   if (denied) return denied;
   try {
     return json({ usage: await new GoldenDatasetService(db, orgId).usage(new ObjectId(params.datasetId)) });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return json({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

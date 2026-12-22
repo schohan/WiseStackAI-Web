@@ -16,6 +16,7 @@ import {
   DatasetStorageLimitError,
   DatasetFormatError,
 } from "../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -65,7 +66,8 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
           }
         : null,
     });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -169,6 +171,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         403,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

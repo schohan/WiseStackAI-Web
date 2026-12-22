@@ -12,6 +12,7 @@ import { SynthesisJobInvalidStateError, parseSynthesisOptions } from "../../../.
 import { GoldenSynthesisService } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
 import { isDatasetTaskType } from "../../../../../../lib/dataset-task-types";
 import { GoldenSynthesisJobRepository } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -47,7 +48,8 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
         status: job.status,
       })),
     });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Could not load dataset generation jobs" }, 500);
   }
 }
@@ -137,6 +139,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof SynthesisJobInvalidStateError) {
       return jsonResponse({ error: err.message, code: "SYNTHESIS_INVALID" }, 400);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

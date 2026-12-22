@@ -7,6 +7,7 @@ import { RegistryRefreshOutcomeRepository } from "../../../../../lib/features/mo
 import type { RegistryRefreshOutcomeKind } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
 import { RegistryRefreshService } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.service";
 import { RegistryRefreshJobNotFoundError } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -51,7 +52,8 @@ export async function GET({ request, params }: APIContext): Promise<Response> {
         offset,
       });
       return jsonResponse(result);
-    } catch {
+    } catch (err) {
+      logger.error({ err }, "request failed");
       return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
     }
   }
@@ -60,7 +62,8 @@ export async function GET({ request, params }: APIContext): Promise<Response> {
     const detail = await getRegistryRefreshJobDetailForAdmin(db, jobId);
     if (!detail) return jsonResponse({ error: "Not found" }, 404);
     return jsonResponse(detail);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

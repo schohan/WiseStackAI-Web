@@ -78,6 +78,7 @@ export async function GET({
     if (err instanceof BenchmarkNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

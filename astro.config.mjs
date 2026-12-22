@@ -23,6 +23,8 @@ export default defineConfig({
   vite: {
     envDir: appDir,
     plugins: [tailwindcss()],
+    // The dev server writes its own log files here.
+    server: { watch: { ignored: ['**/logs/**'] } },
     // Islands import these, but Vite's startup scan misses them. Found later,
     // Vite re-bundles mid-session and serves the old imports as 504
     // "Outdated Optimize Dep", so islands fail to hydrate (e.g. the login

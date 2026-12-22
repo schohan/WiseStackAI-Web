@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import { listUsers } from "../../../../lib/modules/admin/admin.service";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -29,7 +30,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
   try {
     const result = await listUsers(db, { limit, offset, search });
     return jsonResponse(result);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

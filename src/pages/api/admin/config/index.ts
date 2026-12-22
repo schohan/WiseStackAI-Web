@@ -8,6 +8,7 @@ import {
   type ConfigValueType,
   ConfigValidationError,
 } from "../../../../lib/modules/system-config/system-config.schema";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -44,7 +45,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
     const service = new SystemConfigService(db);
     const entries = await service.listAll(scope ?? undefined);
     return jsonResponse({ entries });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -129,6 +131,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
         400,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

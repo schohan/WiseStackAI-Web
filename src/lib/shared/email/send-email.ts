@@ -1,4 +1,5 @@
 import { email as emailConfig } from "../../config";
+import { logger } from "../logger";
 
 /**
  * The one place emails leave the app. Sends through the Resend API (or a Resend-compatible server set via
@@ -26,13 +27,14 @@ type Fetch = typeof fetch;
 
 export async function sendEmail(message: OutgoingEmail, fetchImpl: Fetch = fetch): Promise<EmailOutcome> {
   if (!emailConfig.useRealEmailService) {
+    // The details hold sign-in links, so they go to the console only and never to a log file.
     console.log(`[email:${message.label} (console only)]`, { subject: message.subject, to: message.to, ...message.consoleDetails });
     return { status: "not_sent", reason: "Email sending is off in this environment (USE_REAL_EMAIL_SERVICE)." };
   }
   const apiKey = emailConfig.resendApiKey;
   // A custom EMAIL_API_URL (local mail server) may not need a key; real Resend always does.
   if (!apiKey && !emailConfig.usesCustomApiUrl) {
-    console.warn(`[email:${message.label}] USE_REAL_EMAIL_SERVICE is on but RESEND_API_KEY is not set.`);
+    logger.error({ email: message.label }, "email not sent: USE_REAL_EMAIL_SERVICE is on but RESEND_API_KEY is not set");
     return { status: "failed", reason: "The email service isn't configured." };
   }
   try {
@@ -43,12 +45,13 @@ export async function sendEmail(message: OutgoingEmail, fetchImpl: Fetch = fetch
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     if (!res.ok) {
-      console.error(`[email:${message.label}] Resend API error`, res.status);
+      logger.error({ email: message.label, status: res.status, reason: body.message }, "email refused by the email service");
       return { status: "failed", reason: `The email service refused the message (${res.status}${body.message ? `: ${body.message}` : ""}).` };
     }
+    logger.info({ email: message.label, providerId: body.id }, "email sent");
     return { status: "sent", ...(body.id ? { providerId: body.id } : {}) };
   } catch (err) {
-    console.error(`[email:${message.label}] Failed to send`, err instanceof Error ? err.message : err);
+    logger.error({ email: message.label, err }, "email not sent: the email service couldn't be reached");
     return { status: "failed", reason: "The email service couldn't be reached." };
   }
 }

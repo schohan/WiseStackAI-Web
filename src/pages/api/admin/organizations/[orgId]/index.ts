@@ -8,6 +8,7 @@ import {
   OrgNotFoundError,
 } from "../../../../../lib/modules/organization/organization.service";
 import type { UpdateOrganizationInput } from "../../../../../lib/modules/organization/organization.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -41,7 +42,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     }
 
     return jsonResponse(detail);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }
@@ -104,6 +106,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     if (err instanceof OrgNotFoundError) {
       return jsonResponse({ error: err.message, code: "ORG_NOT_FOUND" }, 404);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

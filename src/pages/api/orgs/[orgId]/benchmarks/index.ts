@@ -23,6 +23,7 @@ import {
   type BenchmarkStatus,
 } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import { BenchmarkPromptChoiceError, readPromptChoice } from "../../../../../lib/features/benchmarks/workflows/runs/prompt-choice";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -116,7 +117,8 @@ export async function GET({
         }),
       );
       return jsonResponse({ benchmarks: lists.flat() });
-    } catch {
+    } catch (err) {
+      logger.error({ err }, "request failed");
       return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
     }
   }
@@ -147,7 +149,8 @@ export async function GET({
         benchmarks.map((row) => toCustomerBenchmark(row) as unknown as Record<string, unknown>),
       ),
     });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -424,6 +427,7 @@ export async function POST({
     if (err instanceof BenchmarkScenarioNotFoundError || err instanceof BenchmarkPromptChoiceError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

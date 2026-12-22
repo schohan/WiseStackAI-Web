@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import { getOpsOverview } from "../../../../lib/modules/admin/ops.service";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -23,7 +24,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
   try {
     const overview = await getOpsOverview(db);
     return jsonResponse(overview);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

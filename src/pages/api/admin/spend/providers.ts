@@ -10,6 +10,7 @@ import {
   ProviderCostQueryError,
   ProviderCostService,
 } from "../../../../lib/features/spend/workflows/provider-cost/provider-cost.service";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -36,6 +37,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
     if (err instanceof ProviderCostQueryError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

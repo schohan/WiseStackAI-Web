@@ -7,6 +7,7 @@ import {
 } from "../../../../../lib/middleware";
 import { PortfolioPlanningService } from "../../../../../lib/features/finops/workflows/portfolio/portfolio-planning.service";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -33,7 +34,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       orgId,
     ).getDashboard();
     return Response.json(dashboard);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return Response.json(
       { error: "Failed to load planning dashboard", code: "INTERNAL_ERROR" },
       { status: 500 },

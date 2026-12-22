@@ -4,6 +4,7 @@ import {
   constructWebhookEvent,
   handleStripeWebhookEvent,
 } from "../../../lib/features/billing/workflows/accounts/stripe";
+import { logger } from "../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -24,15 +25,17 @@ export async function POST({ request }: APIContext): Promise<Response> {
   try {
     event = constructWebhookEvent(rawBody, signature);
   } catch (err) {
+    logger.warn({ err }, "Stripe webhook refused: signature not verified");
     const message = err instanceof Error ? err.message : "Webhook signature verification failed";
     return new Response(message, { status: 400 });
   }
 
+  logger.info({ stripeEventId: event.id, stripeEventType: event.type }, "Stripe webhook received");
   const db = getMongoDb();
   try {
     await handleStripeWebhookEvent(event, db);
   } catch (err) {
-    console.error("[Stripe webhook] Handler error:", err);
+    logger.error({ err, stripeEventId: event.id, stripeEventType: event.type }, "[Stripe webhook] Handler error");
     return new Response("Webhook handler failed", { status: 500 });
   }
 

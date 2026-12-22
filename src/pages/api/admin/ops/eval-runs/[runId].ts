@@ -8,6 +8,7 @@ import {
   getEvalRunDetailForAdmin,
   rerunEvalRunForAdmin,
 } from "../../../../../lib/modules/admin/ops.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -33,7 +34,8 @@ export async function GET({ request, params }: APIContext): Promise<Response> {
     const detail = await getEvalRunDetailForAdmin(db, runId);
     if (!detail) return jsonResponse({ error: "Not found" }, 404);
     return jsonResponse(detail);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

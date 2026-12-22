@@ -7,13 +7,15 @@ import { parseTheme, THEME_STORAGE_KEY, themeDocumentState, type ThemeChoice } f
 
 interface Props {
 	title?: string;
+	/** Read the signed-in account's theme from the database. The error page skips it. */
+	readAccount?: boolean;
 }
-const { title = "WiseStackAI" } = Astro.props;
+const { title = "WiseStackAI", readAccount = true } = Astro.props;
 
 const cookieTheme = parseTheme(Astro.cookies.get(THEME_STORAGE_KEY)?.value);
 let accountTheme: ThemeChoice | null = null;
 try {
-	const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+	const session = readAccount ? await getAuth().api.getSession({ headers: Astro.request.headers }) : null;
 	accountTheme = parseTheme((session?.user as { theme?: unknown } | undefined)?.theme);
 } catch {
 	accountTheme = null;

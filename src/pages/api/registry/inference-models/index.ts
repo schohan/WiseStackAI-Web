@@ -6,6 +6,7 @@ import { hasModelAccessRules } from "../../../../lib/find/model-access";
 import { getModelAccess } from "../../../../lib/modules/model-access/model-access";
 import { InferenceRegistryService } from "../../../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 import type { InferenceRegistryFilters } from "../../../../lib/features/model-registry/workflows/catalog/inference-model.schema";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -115,7 +116,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
       inferenceSourceCount: result.inferenceSourceCount,
       inferenceRecognizedCount: result.inferenceRecognizedCount,
     });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

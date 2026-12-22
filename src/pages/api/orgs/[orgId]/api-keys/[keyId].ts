@@ -13,6 +13,7 @@ import {
   ApiKeyAlreadyRevokedError,
 } from "../../../../../lib/modules/api-key/api-key.schema";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -63,7 +64,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     }
 
     return jsonResponse(key);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -123,6 +125,7 @@ export async function DELETE({
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

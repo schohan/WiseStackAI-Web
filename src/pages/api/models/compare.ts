@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { getMongoDb } from "../../../lib/db-config";
 import { requireAuth } from "../../../lib/middleware";
 import { ModelRegistryService } from "../../../lib/features/model-registry/workflows/catalog/model-registry.service";
+import { logger } from "../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -48,7 +49,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
     const service = new ModelRegistryService(db);
     const models = await service.compareModels(ids);
     return jsonResponse({ models });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

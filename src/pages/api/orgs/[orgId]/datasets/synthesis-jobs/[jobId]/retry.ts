@@ -9,6 +9,7 @@ import {
   SynthesisJobNotFoundError,
 } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { GoldenSynthesisService } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
+import { logger } from "../../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -39,6 +40,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       return json({ error: "A document is gone. Upload it again in a new generation.", code: "NOT_FOUND" }, 400);
     }
     if (err instanceof SynthesisJobInvalidStateError) return json({ error: err.message, code: "SYNTHESIS_INVALID" }, 400);
+    logger.error({ err }, "request failed");
     return json({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

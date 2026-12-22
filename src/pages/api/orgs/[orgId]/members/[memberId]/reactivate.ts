@@ -8,6 +8,7 @@ import {
 } from "../../../../../../lib/middleware";
 import { MembershipService } from "../../../../../../lib/modules/membership/membership.service";
 import { MembershipNotFoundError } from "../../../../../../lib/modules/membership/membership.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -65,6 +66,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

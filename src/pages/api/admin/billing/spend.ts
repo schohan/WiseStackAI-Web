@@ -11,6 +11,7 @@ import {
   CreditSpendService,
   parseCreditSpendQuery,
 } from "../../../../lib/features/spend/workflows/reporting/credit-spend.service";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -37,6 +38,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
     if (err instanceof CreditSpendQueryError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

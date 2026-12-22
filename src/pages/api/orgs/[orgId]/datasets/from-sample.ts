@@ -16,6 +16,7 @@ import {
 } from "../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import { isValidSampleId } from "../../../../../lib/features/golden-datasets/workflows/datasets/sample-catalog";
 import { requireProjectAccess } from "../../../../../lib/modules/projects/project-access";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -110,6 +111,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         403,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

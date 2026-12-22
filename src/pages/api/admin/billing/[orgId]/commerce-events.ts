@@ -17,6 +17,7 @@ import {
   isCommercePaymentStatus,
   type CommerceEventListFilters,
 } from "../../../../../lib/features/billing/workflows/accounts/commerce-event.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -79,7 +80,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const service = new BillingService(db, new ObjectId(orgId));
     const page = await service.listCommerceEvents(filters);
     return jsonResponse(page);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

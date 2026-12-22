@@ -5,6 +5,7 @@ import { logAudit } from "../../middleware/audit";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { AuditAction } from "../audit/audit.schema";
 import { sendPasswordChangedEmail } from "../../shared/email/password-email";
+import { logger } from "../../shared/logger";
 
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
@@ -167,6 +168,6 @@ export async function notifyPasswordResetComplete(
       headers,
     });
   } catch (err) {
-    console.error("[password reset] audit log failed", err);
+    logger.error({ err }, "[password reset] audit log failed");
   }
 }

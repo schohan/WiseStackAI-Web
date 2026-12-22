@@ -1,9 +1,12 @@
 import { MongoServerError, ObjectId, type Collection, type Db, type Filter } from "mongodb";
+import { asyncLocalStorage } from "../../request-context";
+import { logger } from "../../shared/logger";
 import {
   DEFAULT_JOB_MAX_ATTEMPTS,
   FINISHED_JOB_RETENTION_MS,
   JOB_QUEUE_COLLECTION,
   JobConflictError,
+  jobLogFields,
   type EnqueueJobInput,
   type JobDocument,
   type JobStatus,
@@ -30,12 +33,15 @@ export class JobQueueRepository {
 
   async enqueue<P>(input: EnqueueJobInput<P>): Promise<JobDocument<P>> {
     const now = this.now();
+    const { requestId, userId } = asyncLocalStorage.getStore() ?? {};
     const doc: JobDocument<P> = {
       _id: new ObjectId(),
       type: input.type,
       payload: input.payload,
       status: "queued",
       ...(input.activeKey ? { activeKey: input.activeKey } : {}),
+      ...(requestId ? { requestId } : {}),
+      ...(userId ? { userId } : {}),
       attempts: 0,
       maxAttempts: input.maxAttempts ?? DEFAULT_JOB_MAX_ATTEMPTS,
       runAfter: now,
@@ -49,10 +55,12 @@ export class JobQueueRepository {
       await this.jobs.insertOne(doc as JobDocument);
     } catch (error) {
       if (error instanceof MongoServerError && error.code === 11000 && input.activeKey) {
+        logger.warn({ jobType: input.type, activeKey: input.activeKey }, "job not queued: one is already active");
         throw new JobConflictError(input.activeKey);
       }
       throw error;
     }
+    logger.info(jobLogFields(doc as JobDocument), "job queued");
     return doc;
   }
 
@@ -134,12 +142,18 @@ export class JobQueueRepository {
       { _id: id, status: "queued" },
       this.terminalUpdate("cancelled", now),
     );
-    if (queued) return "cancelled";
+    if (queued) {
+      logger.info(jobLogFields(queued), "job cancelled before it started");
+      return "cancelled";
+    }
     const running = await this.jobs.updateOne(
       { _id: id, status: "running" },
       { $set: { cancelRequested: true, updatedAt: now } },
     );
-    if (running.matchedCount > 0) return "cancel_requested";
+    if (running.matchedCount > 0) {
+      logger.info({ jobId: id.toHexString() }, "job cancel requested");
+      return "cancel_requested";
+    }
     return (await this.jobs.countDocuments({ _id: id }, { limit: 1 })) > 0
       ? "already_finished"
       : "not_found";

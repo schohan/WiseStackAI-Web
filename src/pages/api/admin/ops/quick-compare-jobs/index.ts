@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { listQuickCompareJobsForAdmin } from "../../../../../lib/modules/admin/ops.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -45,7 +46,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
       status,
     });
     return jsonResponse({ jobs, total });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

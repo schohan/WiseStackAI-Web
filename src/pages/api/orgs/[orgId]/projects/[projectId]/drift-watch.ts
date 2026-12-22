@@ -14,6 +14,7 @@ import {
 	BenchmarkDriftWatchError,
 	type DriftWatchType,
 } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -128,6 +129,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 				: "VALIDATION_ERROR";
 			return jsonResponse({ error: err.message, code }, code === "UPGRADE_REQUIRED" ? 403 : 400);
 		}
+		logger.error({ err }, "request failed");
 		return jsonResponse(
 			{ error: "Internal server error", code: "INTERNAL_ERROR" },
 			500,

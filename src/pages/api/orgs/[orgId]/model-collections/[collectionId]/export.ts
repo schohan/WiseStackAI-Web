@@ -11,6 +11,7 @@ import { canAccessModelCollection } from "../../../../../../lib/features/model-c
 import { COLLECTION_READ_PERMISSIONS } from "../../../../../../lib/features/model-collections/workflows/collections/collection-permissions";
 import { ModelCollectionService } from "../../../../../../lib/features/model-collections/workflows/collections/model-collection.service";
 import { ModelCollectionNotFoundError } from "../../../../../../lib/features/model-collections/workflows/collections/model-collection.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -86,6 +87,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         headers: { "Content-Type": "application/json" },
       });
     }
+    logger.error({ err }, "request failed");
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },

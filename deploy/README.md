@@ -50,6 +50,7 @@ One script for the developer and the sysadmin. Every command takes an environmen
 | `ops rollback <env>` | Start the previous release after confirmation. Migrations are not reverted. |
 | `ops status <env>` | Releases, containers, replica counts, readiness |
 | `ops logs <env> [web\|worker\|scheduler\|gateway]` | JSON logs of one role or all; follows on a terminal |
+| `ops trace <env> <request-id>` | One request end to end, through web, queue and worker, from the log files; `--errors` lists what went wrong ([runbook 16](../docs/runbooks/16-trace-a-request.md)) |
 | `ops scale <env> web=N worker=N` | Set replica counts (saved in `deploy.env`) and apply them |
 | `ops migrate <env>` / `ops maintenance <env>` | Run a one-off command now |
 | `ops reset-password <env>` | Set the superadmin's password to `SUPERADMIN_PASSWORD` from `bootstrap.env` |

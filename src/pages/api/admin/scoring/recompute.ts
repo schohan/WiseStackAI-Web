@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import { ModelScoringService } from "../../../../lib/features/model-scoring/workflows/scoring/model-scoring.service";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -28,7 +29,8 @@ export async function POST({ request }: APIContext): Promise<Response> {
       headers: request.headers,
     });
     return jsonResponse(result);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

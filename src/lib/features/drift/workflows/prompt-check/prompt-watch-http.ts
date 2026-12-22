@@ -15,6 +15,7 @@ import type { DriftAlertDocument } from "../watch/drift.schema";
 import type { DriftScheduleView } from "../../../../drift-schedule";
 import { PromptWatchError, type PromptWatchDocument } from "./prompt-watch.schema";
 import { PROMPT_CHECK_CREDITS } from "./prompt-watch.service";
+import { logger } from "../../../../shared/logger";
 
 export function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -152,6 +153,6 @@ export function promptWatchErrorResponse(err: unknown): Response {
   if (err instanceof InsufficientCreditsError) {
     return jsonResponse({ error: "Not enough credits for this check.", code: "INSUFFICIENT_CREDITS" }, 402);
   }
-  console.error("[prompt-watch]", err);
+  logger.error({ err }, "[prompt-watch] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }

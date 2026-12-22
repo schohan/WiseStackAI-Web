@@ -24,6 +24,7 @@ import {
   requireSlug,
   type ProviderConnectionAdminContext,
 } from "./provider-connection.service";
+import { logger } from "../../../../shared/logger";
 
 const urlFields = ["website", "apiBaseUrl", "modelsUrl", "docsUrl", "termsUrl"] as const;
 const fields: ProviderSourceImportField[] = [
@@ -226,7 +227,7 @@ export class ProviderSourceImportService {
         } else if (err instanceof ProviderConnectionValidationError) {
           result.errors.push({ index, slug: row.slug, message: err.message });
         } else {
-          console.error("[provider-source-import] Failed to apply row", { index, error: err });
+          logger.error({ index, err }, "[provider-source-import] Failed to apply row");
           result.errors.push({ index, slug: row.slug, message: "Could not apply this row. Preview the file again before retrying." });
         }
       }

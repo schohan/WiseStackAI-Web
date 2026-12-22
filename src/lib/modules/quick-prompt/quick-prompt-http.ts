@@ -13,6 +13,7 @@ import {
   QuickPromptNotFoundError,
 } from "./quick-prompt.schema";
 import { QuickPromptService } from "./quick-prompt.service";
+import { logger } from "../../shared/logger";
 
 export { jsonResponse, parseObjectId, withQuickCompareAuth };
 
@@ -36,7 +37,7 @@ export function quickPromptErrorResponse(err: unknown): Response {
       402,
     );
   }
-  console.error("[quick-prompt]", err);
+  logger.error({ err }, "[quick-prompt] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 

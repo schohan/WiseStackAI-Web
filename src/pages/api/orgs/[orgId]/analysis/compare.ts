@@ -8,6 +8,7 @@ import {
 } from "../../../../../lib/middleware";
 import { AnalysisService } from "../../../../../lib/modules/analysis/analysis.service";
 import { AnalysisValidationError } from "../../../../../lib/modules/analysis/analysis.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -104,6 +105,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         400,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../lib/middleware";
 import { generationAllowance } from "../../../../../lib/modules/ai-defaults/ai-defaults";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -23,7 +24,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   if (permCheck instanceof Response) return permCheck;
   try {
     return json(await generationAllowance(db, orgId));
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return json({ error: "Could not load credits", code: "INTERNAL_ERROR" }, 500);
   }
 }

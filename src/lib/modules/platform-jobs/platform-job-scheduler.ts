@@ -7,6 +7,7 @@ import {
   PLATFORM_JOBS_COLLECTION,
   type PlatformJobDocument,
 } from "./platform-job.schema";
+import { logger } from "../../shared/logger";
 
 const LEASE_MS = 15 * 60_000;
 const MAX_PER_TICK = 50;
@@ -69,7 +70,7 @@ export async function runDuePlatformJobs(
     } catch (err) {
       result.failed.push(job._id.toString());
       const message = err instanceof Error ? err.message : "Scheduled run failed";
-      console.error("[platform-jobs] scheduled run failed:", message);
+      logger.error({ err, platformJobId: job._id.toString(), type: job.type }, "scheduled platform job failed");
       await release(col, job._id, leaseId, {
         nextRunAt,
         lastError: message,

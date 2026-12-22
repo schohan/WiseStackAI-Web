@@ -12,6 +12,7 @@ import {
   ScoringProfileValidationError,
 } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -86,6 +87,7 @@ export async function GET({
     if (err instanceof ScoringProfileValidationError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

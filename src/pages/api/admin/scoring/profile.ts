@@ -7,6 +7,7 @@ import {
   SCORING_CATEGORIES,
   ScoringProfileValidationError,
 } from "../../../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -62,6 +63,7 @@ export async function PUT({ request }: APIContext): Promise<Response> {
     if (err instanceof ScoringProfileValidationError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

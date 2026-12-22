@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { ModelScoringService } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.service";
 import { isScoringListSortField, ScoringProfileValidationError } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -91,6 +92,7 @@ export async function PATCH({ request }: APIContext): Promise<Response> {
         notFound ? 404 : 400,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

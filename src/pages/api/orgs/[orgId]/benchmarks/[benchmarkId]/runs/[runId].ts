@@ -9,6 +9,7 @@ import {
 import { toCustomerBenchmark } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
 import { BenchmarkService } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark.service";
 import { BenchmarkNotFoundError } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
+import { logger } from "../../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -79,6 +80,7 @@ export async function GET({
     if (err instanceof BenchmarkNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

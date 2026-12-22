@@ -16,6 +16,7 @@ import {
   TeamNameConflictError,
   TeamLimitError,
 } from "../../../../../lib/modules/teams/team.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -57,7 +58,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         canAddMembers: access.get(team._id.toString()) ?? false,
       })),
     });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -139,6 +141,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         403,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

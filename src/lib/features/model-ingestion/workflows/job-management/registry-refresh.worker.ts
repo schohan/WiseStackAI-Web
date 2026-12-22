@@ -44,6 +44,7 @@ import {
   repointPromotedInference,
 } from "./source-identity";
 import { resolveInferenceId } from "../../../model-registry/workflows/catalog/staged-to-inference";
+import { logger } from "../../../../shared/logger";
 
 const ENDPOINTS_CONCURRENCY = 10;
 
@@ -776,13 +777,13 @@ export async function executeRegistryRefreshJob(
     try {
       await scanWatchedApprovedModels(db, { trigger: "registry_refresh" });
     } catch (err) {
-      console.error("[registry-refresh] drift scan failed:", err);
+      logger.error({ err }, "[registry-refresh] drift scan failed");
     }
     // Examples need scored models, which exist from here on. Fill any that are missing.
     try {
       await autoFillExamples(db);
     } catch (err) {
-      console.error("[registry-refresh] example fill failed:", err);
+      logger.error({ err }, "[registry-refresh] example fill failed");
     }
   } catch (err) {
     if (signal.aborted) throw err;

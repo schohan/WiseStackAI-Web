@@ -71,6 +71,7 @@ A setting that isn't set still has a value. These are the ones that most often s
 | `LOG_SINK` / `LOG_LEVEL` | `stdout` / `info` in a built image (`debug` under `pnpm dev`) |
 | `WORKER_CONCURRENCY` | 4 jobs per worker |
 | `MAINTENANCE_INTERVAL_SECONDS` | 300 |
+| `LOG_FILE_FALLBACK` | `auto`: log files are kept unless Grafana or Splunk collects the logs ([runbook 17](17-logs.md)) |
 | `OTEL_ENABLED` | On in a built image, off under `pnpm dev` |
 
 The full list, with what each does, is in [control.env.example](../../deploy/vps/env/control.env.example) and [run without containers](../../deploy/README.md#run-without-containers).

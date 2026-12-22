@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import { lookupUserEmailsById } from "../../../../lib/modules/audit/audit-actor";
 import {
+  logDirectoryNotice,
   logSourcesFromEnv,
   queryLogFiles,
   type LogEntry,
@@ -13,6 +14,7 @@ import {
 import { AUTH_COLLECTIONS } from "../../../../lib/modules/auth/auth.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../../../lib/modules/organization/organization.schema";
 import { readLogConfig } from "../../../../lib/shared/log-config";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -58,6 +60,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
     sources = logSourcesFromEnv(process.env);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Log configuration is invalid";
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: message, code: "LOG_CONFIG" }, 500);
   }
 
@@ -97,13 +100,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
     });
     const entries = await attachNames(db, result.entries);
     const notice =
-      result.files.length === 0
-        ? sink === "file"
-          ? "No log files found yet."
-          : `Logs go to ${sink === "splunk" ? "Splunk" : "stdout as JSON"}, not to files. Read them with \`deploy/ops logs <env>\` or your platform's log viewer. This page reads log files, which are written only with LOG_SINK=file (local development).`
-        : result.truncated
-          ? "Showing the newest part of the log files. Older lines were left out of this read."
-          : null;
+      logDirectoryNotice(result) ??
+      (result.truncated ? "Showing the newest part of the log files. Older lines were left out of this read." : null);
     return jsonResponse({
       entries,
       total: result.total,
@@ -114,7 +112,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
       sink,
       notice,
     });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

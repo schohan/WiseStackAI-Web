@@ -20,6 +20,7 @@ import { BillingRepository } from "../../../../../lib/features/billing/workflows
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../../../../lib/modules/organization/organization.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -181,6 +182,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Failed to create checkout session", code: "INTERNAL_ERROR" },
       500,

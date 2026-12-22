@@ -20,6 +20,8 @@ A Grafana Cloud account. The free plan lists 50 GB of logs a month, kept for 14 
 4. Set `MONITORING=1` in `deploy.env`.
 5. `deploy/ops check <env>` should say that Grafana logs and metrics accept this login. Then apply it: `deploy/vps/release.sh <env> --compose up -d --wait`. A first release does this for you.
 
+From then on the app stops keeping its own log files, so `deploy/ops trace` has nothing new to read: search Loki for the request ID, or set `LOG_FILE_FALLBACK=on` to keep both ([runbook 17](17-logs.md)).
+
 On a laptop it works the same with `deploy/.local/<env>/` and `deploy/ops up <env>`.
 
 ## Load the alerts
@@ -70,7 +72,7 @@ The last one is loaded only when `backup.env` exists. During a planned outage, a
 
 ## Undo
 
-Set `MONITORING=0`, then `docker rm -f wisestack-<env>-monitor-1`. Delete the rule group `<env>` in Grafana, or "server is silent" will fire.
+Set `MONITORING=0` and apply it as in step 5 (the app goes back to keeping log files), then `docker rm -f wisestack-<env>-monitor-1`. Delete the rule group `<env>` in Grafana, or "server is silent" will fire.
 
 ## What's missing
 

@@ -11,6 +11,7 @@ import {
   MembershipNotFoundError,
   LastOrgAdminError,
 } from "../../../../../../lib/modules/membership/membership.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -74,6 +75,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         403,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

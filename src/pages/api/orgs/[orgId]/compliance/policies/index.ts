@@ -5,6 +5,7 @@ import { requireAuth, requirePermission, resolveTenantContext } from "../../../.
 import { getComplianceAccess, complianceFeatureResponse } from "../../../../../../lib/modules/compliance/compliance-access";
 import { ComplianceService } from "../../../../../../lib/modules/compliance/compliance.service";
 import { ComplianceValidationError } from "../../../../../../lib/modules/compliance/compliance.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -29,6 +30,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (error instanceof ComplianceValidationError) {
       return Response.json({ error: error.message, code: "VALIDATION_ERROR" }, { status: 400 });
     }
+    logger.error({ err: error }, "request failed");
     return Response.json({ error: "Failed to create policy", code: "INTERNAL_ERROR" }, { status: 500 });
   }
 }

@@ -2,38 +2,59 @@
 
 A user reports that something failed. This runbook finds out what happened to their request: in web, in the job queue if it started a job, and in the worker that ran it.
 
+## The short way
+
+```bash
+deploy/ops trace <env> <request-id>             # the whole story: API call, job, provider calls, errors
+deploy/ops trace <env> <job-id>                 # the same, starting from a job
+deploy/ops trace <env> <org-id> --since 2h      # which requests an organization (or user) made
+deploy/ops trace <env> --errors --since 1h      # everything that went wrong
+```
+
+It prints a timeline with the time since the request began, the process that wrote each line, and the full error where there is one. It reads the rotating log files, needs no database, and works while the app is down. `--json` prints the raw lines for `jq`; `--limit` sets how many requests a list shows (50).
+
+The files are kept while Grafana isn't connected (`MONITORING=0`, the default). With `MONITORING=1`, search Loki instead: `{env="<env>"} |= "<request-id>"`. To have both, set `LOG_FILE_FALLBACK=on` ([runbook 17](17-logs.md)).
+
+Under `pnpm dev`: `pnpm trace <request-id>`.
+
 ## What there is to follow
 
-- **Request ID.** Every response carries an `x-request-id` header. A gateway or load balancer in front may send its own; the app keeps it if it's a plain token (letters, digits, `. _ : -`, up to 200 characters), and otherwise makes a UUID. Log lines written while the request is handled carry it as `requestId`.
-- **Job ID.** A request that starts work (Quick Compare, Quick Prompt, drafting, a benchmark, a registry refresh) queues a job in `jobQueue`. Worker log lines carry its `jobId`, not the request ID.
-- **Organization and user.** Workflow log lines carry `orgId`; the audit log (`auditLogs`) records who changed what, with `organizationId`, `actor` and `timestamp`.
+- **Request ID.** Every response carries an `x-request-id` header. A gateway or load balancer in front may send its own; the app keeps it if it's a plain token (letters, digits, `. _ : -`, up to 200 characters), and otherwise makes a UUID. Every log line written while the request is handled carries it as `requestId`, **and so does every line of the jobs it queued**, in the worker, on every attempt.
+- **Job ID.** `jobId` is the queue job (`jobQueue`). Quick Compare and benchmark lines may show their own record's ID there; the shared request ID ties them together.
+- **Maintenance passes** have a request ID too (`maintenance-<uuid>`), and the jobs they queue keep it.
+- **Organization and user.** `orgId` and `userId` are on the lines once sign-in is known; the audit log (`auditLogs`) records who changed what.
 
-**Limits today:**
+What is logged for each request:
 
-- Web writes no access log: a request that logs nothing while it's handled leaves no line with its ID.
-- A few API routes report errors with plain `console.error` text, without the request ID.
-- OpenTelemetry trace IDs (`traceId`, `spanId`) appear on log lines only when a span is active, and spans aren't exported anywhere.
+| Line (`msg`) | Says |
+| --- | --- |
+| `request` | One per request: method, path, route, status, duration, database calls and their time. A refusal also has the `code` and `error` the user saw |
+| `page broke while it was being sent` | A component failed after part of the page had gone out |
+| `request failed` | The error behind a 500, with its stack |
+| `job queued`, `job started`, `job completed`, `job failed`, `job will retry`, `job cancelled`, `closed abandoned job` | Each step of a job: type, attempt, how long it waited and ran, which worker, and the error |
+| `outgoing call` | Each call to another service made with `fetch` (model providers, email): host, path, status, duration |
+| `slow database command`, `database command failed` | Over 500 ms, or refused: command, collection, duration |
+| `email sent`, `email refused…`, `webhook delivered`, `webhook delivery will retry`, `Stripe webhook received` | What left and arrived |
+| `maintenance done`, `maintenance failed`, `process starting`, `process stopping`, `process crashed` | The processes themselves |
 
-The steps below work around these limits; see [what's missing](#whats-missing).
+Never logged: request and response bodies, prompts, headers, query strings, email addresses, and secrets in a path such as invite and password-reset links (`[redacted]`). Health probes aren't logged.
+
+**Limits:** a page is sent while it renders, so one that breaks halfway is cut off after a status of 200: look for `page broke while it was being sent` (it's in `--errors`). File uploads to S3 and webhook deliveries don't leave an `outgoing call` line; their failures are logged by the code that made them.
 
 ## 1. Collect what the user saw
 
-- **The request ID.** In the browser: Developer Tools → Network → the failed request → Response Headers → `x-request-id`. From an API client: `curl -i` shows it.
+- **The request ID.** The "Something went wrong" and "Page not found" pages show it. Anywhere else in the browser: Developer Tools → Network → the failed request → Response Headers → `x-request-id`. From an API client: `curl -i` shows it.
 - **When** (with time zone), **who** (email), **which organization**, the **page or API path**, and the **error text** on screen (API errors return a JSON `code`, such as `ORG_SUSPENDED` or `INSUFFICIENT_CREDITS`).
+
+No request ID? `trace <env> <org-id> --since 2h` lists that organization's requests with their status; pick the one that matches.
 
 ## 2. Find the log lines
 
-Docker (laptop or server):
+Run `deploy/ops trace <env> <request-id>` as above. Other places to look:
 
-```bash
-deploy/ops logs staging --since 2h | grep '<request-id>'              # every service
-deploy/ops logs staging web --since 2h | grep -iE 'error|<org-id>'    # around it, when the ID isn't logged
-```
-
-`deploy/ops logs` interleaves every replica of a role, so you don't need to know which web container served the request. Log lines are JSON; add `| jq .` (or `| grep -o '{.*}' | jq .`) to read them.
-
-- **Splunk** ([runbook 17](17-logs.md)): search `requestId="<request-id>"`, then widen to `orgId="<org-id>"` around the same time.
-- **Log files** (`LOG_SINK=file`): Platform Ops → Logs (`/app/admin/logs?requestId=<request-id>`) filters by request ID and also shows the worker lines of jobs that request started, as long as they're in the same file.
+- **Platform Ops → Logs** (`/app/admin/logs?requestId=<request-id>`) reads the same files, newest 8 MB.
+- **`deploy/ops logs <env> --since 2h | grep '<request-id>'`** reads Docker's own copy, including the gateway's lines around it.
+- **Splunk:** search `requestId="<request-id>"`.
 - **Cloud Run / Fargate:** Cloud Logging query `jsonPayload.requestId="<request-id>"`; CloudWatch Logs Insights `filter requestId = "<request-id>"`.
 
 ## 3. If the request started a job
@@ -48,11 +69,7 @@ db.jobQueue.find(
 ).sort({ createdAt: -1 })
 ```
 
-Then follow the job in the worker logs:
-
-```bash
-deploy/ops logs staging worker --since 2h | grep '<job-id>'
-```
+Each job stores the `requestId` that queued it. Follow it with `deploy/ops trace staging <job-id>`.
 
 `status` is `queued`, `running`, `completed`, `failed` or `cancelled`. A job stuck in `running` whose `leaseExpiresAt` has passed is picked up by another worker; for a job that stays stuck, follow the [stuck-job triage](../02-architecture/04-infrastructure.md#triage-a-stuck-job) and the [benchmark runbook](08-benchmark-runs.md).
 
@@ -82,11 +99,5 @@ In Platform Ops → Tenants, **Assume** (on the organization's row or its tenant
 
 ## What's missing
 
-To make every request traceable from its ID alone, the app needs:
-
-- one access log line per request: method, path, status, duration, user, organization and request ID;
-- the request ID stored on each job it queues, so worker lines can name it;
-- `console.error` calls switched to the logger;
-- an OpenTelemetry exporter (OTLP) for traces.
-
-These are recorded in `docs/plans/todo.md`.
+- Error messages inside a page (a failed save, for example) don't show the request ID; the user has to find it in the browser's developer tools.
+- An OpenTelemetry exporter (OTLP). `OTEL_ENABLED` adds `traceId` and `spanId` to lines, and spans as `debug` lines.

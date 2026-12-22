@@ -26,6 +26,9 @@ export interface JobDocument<P = unknown> {
    * stops a second active job for the same thing (for example the same benchmark run).
    */
   activeKey?: string;
+  /** The web request (or maintenance pass) that queued it, and for whom: what ties its log lines together. */
+  requestId?: string;
+  userId?: string;
   /** Claims so far, including the current one. */
   attempts: number;
   maxAttempts: number;
@@ -40,6 +43,16 @@ export interface JobDocument<P = unknown> {
   startedAt?: Date;
   finishedAt?: Date;
   expireAt?: Date;
+}
+
+/** The ids a log line about a job carries. */
+export function jobLogFields(job: JobDocument): { jobId: string; jobType: string; orgId?: string } {
+  const orgId = (job.payload as { organizationId?: unknown } | null)?.organizationId;
+  return {
+    jobId: job._id.toHexString(),
+    jobType: job.type,
+    ...(typeof orgId === "string" ? { orgId } : {}),
+  };
 }
 
 export interface EnqueueJobInput<P> {

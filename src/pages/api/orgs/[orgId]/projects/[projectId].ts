@@ -19,6 +19,7 @@ import {
   ProjectNotFoundError,
   ProjectDeleteBlockedError,
 } from "../../../../../lib/modules/projects/project.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -129,7 +130,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       matches,
     });
   } catch (err) {
-    console.error("[projects/get]", err);
+    logger.error({ err }, "[projects/get] request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -295,6 +296,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -384,6 +386,7 @@ export async function DELETE({
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

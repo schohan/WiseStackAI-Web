@@ -17,6 +17,7 @@ import { createAuditEntry } from "../../../../../../../lib/modules/audit/audit.h
 import { normalizeOrganizationPlan } from "../../../../../../../lib/modules/organization/organization.schema";
 import { estimateDriftMonitorCredits } from "../../../../../../../lib/features/billing/workflows/accounts/credit-costs";
 import { isDriftEnabledForPlan } from "../../../../../../../lib/features/billing/workflows/accounts/plan-config";
+import { logger } from "../../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -120,6 +121,7 @@ export async function POST({
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

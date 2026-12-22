@@ -11,6 +11,19 @@ describe("readLogConfig", () => {
     expect(config.file.fileName).toBe("wisestack.log");
   });
 
+  it("keeps files beside stdout only while no external service collects the logs", () => {
+    expect(readLogConfig({}).alsoFile).toBe(true);
+    expect(readLogConfig({ MONITORING: "0" }).alsoFile).toBe(true);
+    expect(readLogConfig({ MONITORING: "1" }).alsoFile).toBe(false);
+    expect(readLogConfig({ MONITORING: "1", LOG_FILE_FALLBACK: "on" }).alsoFile).toBe(true);
+    expect(readLogConfig({ LOG_FILE_FALLBACK: "off" }).alsoFile).toBe(false);
+    // The files are the main sink then, not a second copy.
+    expect(readLogConfig({ LOG_SINK: "file", LOG_FILE_FALLBACK: "on" }).alsoFile).toBe(false);
+    const splunk = { LOG_SINK: "splunk", SPLUNK_HEC_URL: "https://splunk.example", SPLUNK_HEC_TOKEN: "t" };
+    expect(readLogConfig(splunk).alsoFile).toBe(false);
+    expect(() => readLogConfig({ LOG_FILE_FALLBACK: "yes" })).toThrow(/LOG_FILE_FALLBACK/);
+  });
+
   it("accepts file rotation settings", () => {
     const config = readLogConfig({
       LOG_SINK: "file",

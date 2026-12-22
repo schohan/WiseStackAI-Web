@@ -15,6 +15,7 @@ import {
 import { parseReviewPatch } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/review-edits";
 import { GoldenSynthesisService } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
 import { formatRunModel, type RunModelSnapshot } from "../../../../../../../lib/modules/platform-models/run-model";
+import { logger } from "../../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -93,6 +94,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     if (err instanceof SynthesisJobNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }
@@ -121,6 +123,7 @@ export async function PATCH({ params, request }: APIContext): Promise<Response> 
     if (err instanceof SynthesisReviewConflictError) return jsonResponse({ error: err.message, code: "REVIEW_CONFLICT" }, 409);
     if (err instanceof SynthesisJobNotFoundError) return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     if (err instanceof SynthesisJobInvalidStateError) return jsonResponse({ error: err.message, code: "SYNTHESIS_INVALID" }, 400);
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }
@@ -162,6 +165,7 @@ export async function DELETE({ params, request }: APIContext): Promise<Response>
     if (err instanceof SynthesisJobNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

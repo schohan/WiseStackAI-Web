@@ -13,6 +13,7 @@ import {
   SynthesisJobInvalidStateError,
 } from "../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { GoldenSynthesisService } from "../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -111,6 +112,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof SynthesisJobInvalidStateError) {
       return jsonResponse({ error: err.message, code: "FEATURE_DISABLED" }, 403);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

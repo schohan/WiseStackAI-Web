@@ -1,0 +1,32 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { getRequestId } from "../../lib/request-context";
+
+/** A full-page error with the request ID, which support uses to find the request in the logs. */
+interface Props {
+	status: number;
+	title: string;
+	message: string;
+	/** False when the database may be the problem: the page then can't wait for the account's settings. */
+	readAccount?: boolean;
+}
+const { status, title, message, readAccount = true } = Astro.props;
+const requestId = getRequestId();
+---
+<Layout title={`${title} — WiseStackAI`} readAccount={readAccount}>
+	<main class="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-gray-950 px-4">
+		<div class="text-center max-w-md">
+			<p class="text-sm font-medium text-brand-600 dark:text-brand-400">{status}</p>
+			<h1 class="page-title mt-2">{title}</h1>
+			<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{message}</p>
+			<a href="/app" class="btn btn--primary mt-6">Go to dashboard</a>
+			{requestId && (
+				<p class="mt-8 text-xs text-slate-500 dark:text-slate-400">
+					If you contact support, include this request ID:
+					<code class="mt-1 block select-all break-all font-mono text-slate-700 dark:text-slate-300">{requestId}</code>
+				</p>
+			)}
+			<slot />
+		</div>
+	</main>
+</Layout>

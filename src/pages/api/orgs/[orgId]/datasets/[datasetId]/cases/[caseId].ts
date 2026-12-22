@@ -11,6 +11,7 @@ import {
   DatasetVersionConflictError,
   type JsonValue,
 } from "../../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+import { logger } from "../../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -80,6 +81,7 @@ export async function PATCH({ params, request }: APIContext): Promise<Response> 
       return jsonResponse({ error: err.message, code: "CASE_CONFLICT", sample: err.sample }, 409);
     }
     if (err instanceof DatasetFormatError) return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

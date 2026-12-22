@@ -18,6 +18,7 @@ import {
   setCredentialPassword,
 } from "../../../../../../lib/modules/auth/password.service";
 import { sendPasswordChangedEmail } from "../../../../../../lib/shared/email/password-email";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -127,7 +128,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       if (err instanceof CredentialAccountRequiredError) {
         return jsonResponse({ error: err.message, code: "CREDENTIAL_ACCOUNT_REQUIRED" }, 409);
       }
-      console.error("[admin password set] failed", err);
+      logger.error({ err }, "[admin password set] failed");
       return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
     }
 
@@ -147,7 +148,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         headers: request.headers,
       });
     } catch (err) {
-      console.error("[admin password set] notification failed", err);
+      logger.error({ err }, "[admin password set] notification failed");
     }
 
     return jsonResponse({ ok: true, mode: "set" });
@@ -166,7 +167,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       headers: request.headers,
     });
   } catch (err) {
-    console.error("[admin password link] failed", err);
+    logger.error({ err }, "[admin password link] failed");
     return jsonResponse(
       { error: "Could not send a password reset link.", code: "RESET_LINK_FAILED" },
       500,
@@ -183,7 +184,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       headers: request.headers,
     });
   } catch (err) {
-    console.error("[admin password link] audit log failed", err);
+    logger.error({ err }, "[admin password link] audit log failed");
   }
 
   return jsonResponse({ ok: true, mode: "link" });

@@ -15,6 +15,7 @@ import {
   RECOMMENDATION_TIERS,
   type RecommendationTier,
 } from "../../../../../../lib/modules/recommendation-engine/recommendation.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -129,6 +130,7 @@ export async function POST({
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

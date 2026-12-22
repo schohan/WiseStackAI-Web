@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import { parseBulkPromoteFiltersFromBody } from "../../../../../lib/admin/registry-staged-filters";
 import { requireAuth, requireSuperadminOrNotFound } from "../../../../../lib/middleware";
 import { AdminRegistryService, PromotionReviewConflictError } from "../../../../../lib/features/model-registry/workflows/catalog/admin-registry.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -62,6 +63,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
     if (err instanceof PromotionReviewConflictError) {
       return jsonResponse({ error: err.message, code: "CONFLICT" }, 409);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

@@ -13,6 +13,7 @@ import {
 } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import type { RecommendationTier } from "../../../../../../../lib/modules/recommendation-engine/recommendation.schema";
 import { CostGuardrailWarningError } from "../../../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
+import { logger } from "../../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -108,6 +109,7 @@ export async function POST({
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: err instanceof Error ? err.message : "Internal server error", code: "INTERNAL_ERROR" },
       500,

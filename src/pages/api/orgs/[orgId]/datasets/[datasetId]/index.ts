@@ -15,6 +15,7 @@ import {
   DatasetInUseError,
   type UpdateDatasetInput,
 } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -71,7 +72,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     }
 
     return jsonResponse({ dataset });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -171,6 +173,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -224,6 +227,7 @@ export async function DELETE({
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

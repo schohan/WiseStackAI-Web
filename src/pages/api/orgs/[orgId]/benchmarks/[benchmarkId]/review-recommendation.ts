@@ -19,6 +19,7 @@ import {
   getApprovalSettings,
   settingsAllowApprover,
 } from "../../../../../../lib/features/benchmarks/workflows/runs/approval-settings";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -149,6 +150,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         err.code === "SELF_APPROVAL" || err.code === "NOT_APPROVER" ? 403 : 409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

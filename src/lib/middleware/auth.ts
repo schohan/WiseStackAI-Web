@@ -2,7 +2,7 @@ import { enforceApiRateLimit } from "../modules/api-key/api-rate-limit";
 import { createHash } from "node:crypto";
 import { getAuth } from "../auth";
 import { getMongoDb } from "../db-config";
-import { bindApiKeySession } from "../request-context";
+import { bindApiKeySession, bindRequestIdentity } from "../request-context";
 import { ApiKeyAuthRepository } from "../modules/api-key/api-key.repository";
 import { isOrgSuspended, orgSuspendedResponse } from "../modules/organization/org-suspension";
 import {
@@ -75,6 +75,7 @@ async function authenticateWithApiKey(
   if (limited) return limited;
 
   await repo.updateLastUsed(keyDoc._id);
+  bindRequestIdentity({ userId: keyDoc.createdBy.toString(), orgId: keyDoc.organizationId.toString() });
 
   return {
     session: {
@@ -120,6 +121,7 @@ export async function requireAuth(
         );
       }
       bindApiKeySession(undefined);
+      bindRequestIdentity({ userId: user.id });
       return session as unknown as AuthSession;
     }
   } catch {
@@ -146,7 +148,10 @@ export async function optionalAuth(
     const session = await getAuth().api.getSession({
       headers: request.headers,
     });
-    if (session) return session as unknown as AuthSession;
+    if (session) {
+      bindRequestIdentity({ userId: session.user.id });
+      return session as unknown as AuthSession;
+    }
   } catch {
     // Session auth failed — fall through to API key check
   }

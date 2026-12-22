@@ -1,7 +1,10 @@
 /**
- * Admin choice for backend workflow logs.
+ * Admin choice for backend logs.
  * stdout keeps the process console. file rotates local logs.
  * splunk streams JSON events to an HTTP Event Collector.
+ *
+ * With stdout, lines are also kept in the rotating files (`alsoFile`) unless an external service
+ * collects them, so a request can always be traced on the host itself.
  */
 
 export type LogSink = "stdout" | "file" | "splunk";
@@ -23,6 +26,8 @@ export type SplunkLogConfig = {
 
 export type LogConfig = {
   sink: LogSink;
+  /** Also write the rotating files. LOG_FILE_FALLBACK=auto: when Grafana (MONITORING=1) or Splunk isn't set up. */
+  alsoFile: boolean;
   level: string;
   file: FileLogConfig;
   splunk: SplunkLogConfig;
@@ -71,6 +76,17 @@ function fileName(raw: string | undefined, fallback: string): string {
   return name;
 }
 
+function fileFallback(env: NodeJS.ProcessEnv, sink: LogSink): boolean {
+  const raw = (env.LOG_FILE_FALLBACK ?? "").trim().toLowerCase() || "auto";
+  if (raw !== "auto" && raw !== "on" && raw !== "off") {
+    throw new Error("LOG_FILE_FALLBACK must be auto, on, or off");
+  }
+  if (sink === "file" || raw === "off") return false;
+  if (raw === "on") return true;
+  if (env.VITEST === "true" || env.NODE_ENV === "test") return false;
+  return sink === "stdout" && (env.MONITORING ?? "").trim() !== "1";
+}
+
 export function readLogConfig(
   env: NodeJS.ProcessEnv = process.env,
   isProd = false,
@@ -97,6 +113,7 @@ export function readLogConfig(
   }
   return {
     sink,
+    alsoFile: fileFallback(env, sink),
     level: (env.LOG_LEVEL ?? "").trim() || (isProd ? "info" : "debug"),
     file: {
       directory: (env.LOG_DIR ?? "./logs").trim() || "./logs",

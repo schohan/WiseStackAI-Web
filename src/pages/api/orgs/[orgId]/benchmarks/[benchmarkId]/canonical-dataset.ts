@@ -12,6 +12,7 @@ import { BenchmarkNotFoundError } from "../../../../../../lib/features/benchmark
 import { BenchmarkApproveModelError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
 import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import { DatasetNotInProjectError } from "../../../../../../lib/modules/projects/project.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -99,6 +100,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     ) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

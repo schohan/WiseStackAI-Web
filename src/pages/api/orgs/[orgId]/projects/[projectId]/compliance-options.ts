@@ -3,6 +3,7 @@ import { getMongoDb } from "../../../../../../lib/db-config";
 import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../../lib/middleware";
 import { requireProjectAccess } from "../../../../../../lib/modules/projects/project-access";
 import { complianceOptions } from "../../../../../../lib/modules/projects/project-model-filter";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -24,7 +25,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   try {
     return jsonResponse(await complianceOptions(db, orgId, project._id));
   } catch (err) {
-    console.error("[projects/compliance-options]", err);
+    logger.error({ err }, "[projects/compliance-options] request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

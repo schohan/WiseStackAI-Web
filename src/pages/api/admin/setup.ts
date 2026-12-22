@@ -8,6 +8,7 @@ import {
   runAllMigrations,
   runAllSeeds,
 } from "../../../lib/modules/admin/admin.service";
+import { logger } from "../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -65,7 +66,8 @@ export async function POST({ request }: APIContext): Promise<Response> {
     );
 
     return jsonResponse(result, 200);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Setup failed", code: "SETUP_FAILED" }, 500);
   }
 }

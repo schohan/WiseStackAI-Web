@@ -14,6 +14,7 @@ import {
   type UpsertCostGuardrailPolicyInput,
 } from "../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -65,6 +66,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         { status: 400 },
       );
     }
+    logger.error({ err: error }, "request failed");
     return Response.json(
       { error: "Failed to save cost guardrail", code: "INTERNAL_ERROR" },
       { status: 500 },

@@ -11,6 +11,7 @@ import {
   BenchmarkNotFoundError,
   BenchmarkInvalidStateError,
 } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -60,6 +61,7 @@ export async function GET({
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -153,6 +155,7 @@ export async function POST({
         400,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

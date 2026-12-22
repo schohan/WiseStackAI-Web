@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../../../lib/db-config";
 import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../../lib/middleware";
 import { InviteService } from "../../../../../../lib/modules/invites/invite.service";
 import { InviteAlreadyAcceptedError, InviteNotFoundError } from "../../../../../../lib/modules/invites/invite.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -34,6 +35,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof InviteAlreadyAcceptedError) {
       return jsonResponse({ error: "This invite was already accepted.", code: "ALREADY_ACCEPTED" }, 409);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

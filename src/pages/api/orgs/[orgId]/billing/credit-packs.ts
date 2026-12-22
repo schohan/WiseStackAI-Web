@@ -13,6 +13,7 @@ import {
 import { isStripeConfigured, getCreditPacks } from "../../../../../lib/features/billing/workflows/accounts/stripe";
 import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -61,6 +62,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

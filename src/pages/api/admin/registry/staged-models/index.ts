@@ -3,6 +3,7 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import { parseStagedModelFiltersFromSearchParams } from "../../../../../lib/admin/registry-staged-filters";
 import { requireAuth, requireSuperadminOrNotFound } from "../../../../../lib/middleware";
 import { AdminRegistryService } from "../../../../../lib/features/model-registry/workflows/catalog/admin-registry.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -28,7 +29,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
     const service = new AdminRegistryService(db);
     const result = await service.listStagedModels(filters);
     return jsonResponse(result);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

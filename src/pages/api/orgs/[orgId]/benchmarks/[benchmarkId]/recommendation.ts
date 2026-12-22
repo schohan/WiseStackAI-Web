@@ -7,6 +7,7 @@ import { BenchmarkNotFoundError } from "../../../../../../lib/features/benchmark
 import { BenchmarkRecommendationReviewError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
 import { DecisionWithoutBenchmarkError } from "../../../../../../lib/features/benchmarks/workflows/runs/decision-without-benchmark";
 import { toCustomerBenchmark } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -59,6 +60,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof BenchmarkRecommendationReviewError) {
       return jsonResponse({ error: err.message, code: err.code }, err.code === "NOT_PROPOSER" ? 403 : 409);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

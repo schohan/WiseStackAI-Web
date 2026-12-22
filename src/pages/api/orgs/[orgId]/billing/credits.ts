@@ -7,6 +7,7 @@ import {
 } from "../../../../../lib/middleware";
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import type { CreditUsageHistoryFilters } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -83,7 +84,8 @@ export async function GET({
     }
 
     return jsonResponse(payload);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

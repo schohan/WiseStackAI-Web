@@ -7,6 +7,7 @@ import {
   ModelNotFoundError,
   type ModelCompliance,
 } from "../../../../../../lib/features/model-registry/workflows/catalog/model-registry.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -76,6 +77,7 @@ export async function PATCH({ params, request }: APIContext): Promise<Response> 
     if (err instanceof ModelNotFoundError) {
       return jsonResponse({ error: err.message, code: "MODEL_NOT_FOUND" }, 404);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

@@ -7,6 +7,7 @@ import {
 } from "../../../../../lib/middleware";
 import { BenchmarkScenarioService } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.service";
 import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -56,6 +57,7 @@ export async function GET({
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

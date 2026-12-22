@@ -9,6 +9,7 @@ import {
 } from "../../../../lib/modules/organization/organization.service";
 import type { OrganizationPlan } from "../../../../lib/modules/organization/organization.schema";
 import { CUSTOMER_PLANS } from "../../../../lib/features/billing/workflows/accounts/plan-config";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -39,7 +40,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
   try {
     const result = await listOrganizations(db, { limit, offset, search });
     return jsonResponse(result);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }
@@ -102,6 +104,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
     if (err instanceof SlugConflictError) {
       return jsonResponse({ error: err.message, code: "SLUG_CONFLICT" }, 409);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

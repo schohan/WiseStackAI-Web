@@ -31,6 +31,6 @@ flowchart TD
 ```
 
 - Platform Ops (`/app/admin/ops`) shows queued and running jobs, expired leases and failures in the last day under Workers. The Job queue tab lists every job with its attempts, worker, lease and last error, and links to the run. Each run's detail shows its worker job. Finished jobs are kept for 7 days.
-- Logs go to stdout as JSON lines. On the compose stack, read them with `deploy/ops logs <env> [web|worker|scheduler]`; on a managed platform, use its log viewer. `/app/admin/logs` shows them only in a single-host setup with `LOG_SINK=file`.
+- Logs go to stdout as JSON lines. On the compose stack, read them with `deploy/ops logs <env> [web|worker|scheduler]`; on a managed platform, use its log viewer. While Grafana isn't connected, web, worker and scheduler also share one rotating log file (compose volume `logs`): `deploy/ops trace <env> <request-id>` prints one request from the API call through its jobs, and `/app/admin/logs` shows the lines ([runbook 16](../runbooks/16-trace-a-request.md)).
 - Use `/app/admin/jobs` for registry refresh scheduling (refreshes run in a worker and show in the Job queue) and [model ingestion](../features/model-ingestion.md) for staged catalog failures.
 - The [benchmark runbook](../runbooks/08-benchmark-runs.md) covers cancel, resume, refunds and the stale-run sweep.

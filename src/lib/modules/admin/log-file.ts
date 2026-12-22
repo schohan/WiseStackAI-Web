@@ -132,14 +132,22 @@ export function logSourcesFromEnv(env: NodeJS.ProcessEnv = process.env): LogSour
   return [{ label: "wisestack", directory: control.file.directory, fileName: control.file.fileName }];
 }
 
+/** Every kept log file, oldest lines first, for reading a request from its start. */
+export function logFilesOldestFirst(env: NodeJS.ProcessEnv = process.env): { directory: string; files: string[] } {
+  const [source] = logSourcesFromEnv(env);
+  const files = filesForSource(source!).sort((a, b) => b.index - a.index);
+  return { directory: path.resolve(source!.directory), files: files.map((file) => file.path) };
+}
+
 /** Shown when the logs page has no lines to list. */
 export function logDirectoryNotice(
   read: Pick<LogFileRead, "files" | "directories">,
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
   if (read.files.length > 0) return null;
-  if ((env.LOG_SINK ?? "stdout").trim().toLowerCase() !== "file") {
-    return "File logging is off. Set LOG_SINK=file on the web and worker processes, then restart them. Lines already in the log directory still show up.";
+  const { sink, alsoFile } = readLogConfig(env, false);
+  if (sink !== "file" && !alsoFile) {
+    return "Log files are off, because Grafana or Splunk collects the logs here (or LOG_FILE_FALLBACK=off). Read them there, or set LOG_FILE_FALLBACK=on for web, worker and scheduler to keep files as well.";
   }
   if (read.directories.length === 0) {
     return "The log directory is not there yet. It is created when a process writes its first file line.";

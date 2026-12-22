@@ -6,6 +6,7 @@ import {
   updateFeatureRelease,
 } from "../../../../lib/modules/admin/feature-release.service";
 import { ConfigValidationError } from "../../../../lib/modules/system-config/system-config.schema";
+import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -27,7 +28,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
   try {
     const features = await listFeatureReleases(db);
     return jsonResponse({ features });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }
@@ -78,6 +80,7 @@ export async function PUT({ request }: APIContext): Promise<Response> {
     if (err instanceof ConfigValidationError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
+    logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

@@ -24,6 +24,7 @@ import {
   type CreateModelCollectionInput,
   type ModelCollectionDocument,
 } from "../../../../../lib/features/model-collections/workflows/collections/model-collection.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -134,7 +135,8 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
         collections: await withListContext(db, visible, teams),
         teams: teams.map((team) => ({ id: team.id, name: team.name })),
       });
-    } catch {
+    } catch (err) {
+      logger.error({ err }, "request failed");
       return jsonResponse(
         { error: "Internal server error", code: "INTERNAL_ERROR" },
         500,
@@ -165,7 +167,8 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
     return jsonResponse({
       collections: visible.map(serializeModelCollection),
     });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -269,6 +272,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         409,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

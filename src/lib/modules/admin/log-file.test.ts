@@ -350,9 +350,10 @@ describe("logDirectoryNotice", () => {
     expect(logDirectoryNotice({ files: ["wisestack.log"], directories: ["/logs"] }, {})).toBeNull();
   });
 
-  it("says file logging is off when neither sink writes files", () => {
-    const notice = logDirectoryNotice({ files: [], directories: [] }, { LOG_SINK: "stdout" });
-    expect(notice).toMatch(/File logging is off/);
+  it("says log files are off when Grafana collects the logs", () => {
+    const notice = logDirectoryNotice({ files: [], directories: [] }, { MONITORING: "1" });
+    expect(notice).toMatch(/Log files are off/);
+    expect(logDirectoryNotice({ files: [], directories: [] }, {})).toMatch(/not there yet/);
   });
 
   it("says the directory is empty when file logging is on", () => {

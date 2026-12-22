@@ -17,6 +17,7 @@ import {
 } from "../../../../../../lib/modules/recommendation-engine/recommendation.schema";
 import { ProjectNotFoundError } from "../../../../../../lib/modules/projects/project.schema";
 import { CostGuardrailWarningError } from "../../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -88,6 +89,7 @@ export async function GET({
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -201,6 +203,7 @@ export async function POST({
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

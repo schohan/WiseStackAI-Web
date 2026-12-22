@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import type { ObjectId } from "mongodb";
 import type { Logger } from "pino";
+import { withRequestContext } from "../../request-context";
 import type { JobQueueRepository } from "./job-queue.repository";
-import type { JobDocument } from "./job-queue.schema";
+import { jobLogFields, type JobDocument } from "./job-queue.schema";
 
 export interface JobContext<P> {
   job: JobDocument<P>;
@@ -145,7 +146,7 @@ export class JobWorker {
   private begin(job: JobDocument): void {
     const controller = new AbortController();
     const key = job._id.toHexString();
-    const done = this.execute(job, controller).finally(() => {
+    const done = inJobContext(job, () => this.execute(job, controller)).finally(() => {
       this.active.delete(key);
       if (this.running) this.wake?.();
     });
@@ -154,33 +155,36 @@ export class JobWorker {
 
   private async execute(job: JobDocument, controller: AbortController): Promise<void> {
     const handler = this.handlers.get(job.type);
-    const log = this.log.child({ jobId: job._id.toHexString(), jobType: job.type, attempt: job.attempts });
+    const log = this.log.child({ ...jobLogFields(job), attempt: job.attempts, maxAttempts: job.maxAttempts });
+    const startedAt = performance.now();
+    const durationMs = () => Math.round(performance.now() - startedAt);
     if (!handler) {
       await this.end(job, undefined, "failed", `No handler for job type ${job.type}`, log);
       return;
     }
 
     try {
-      log.info("job started");
+      const waitedMs = Math.max(0, (job.startedAt?.getTime() ?? 0) - job.runAfter.getTime());
+      log.info({ worker: this.owner, waitedMs }, "job started");
       await handler.run({ job, payload: job.payload, signal: controller.signal });
       if (controller.signal.aborted) throw controller.signal.reason;
-      if (await this.queue.finish(job._id, this.owner, "completed")) log.info("job completed");
-      else log.warn("job finished after its lease was lost; result kept by the new owner");
+      if (await this.queue.finish(job._id, this.owner, "completed")) log.info({ durationMs: durationMs() }, "job completed");
+      else log.warn({ durationMs: durationMs() }, "job finished after its lease was lost; result kept by the new owner");
     } catch (error) {
       const reason = controller.signal.aborted ? (controller.signal.reason as AbortReason) : null;
       if (reason === "shutdown") {
         await this.queue.release(job._id, this.owner);
-        log.info("job handed back on shutdown");
+        log.info({ durationMs: durationMs() }, "job handed back on shutdown");
       } else if (reason === "lease_lost") {
-        log.warn("job aborted: lease lost");
+        log.warn({ durationMs: durationMs() }, "job aborted: lease lost");
       } else if (reason === "cancelled") {
         await this.end(job, handler, "cancelled", undefined, log);
       } else if (error instanceof RetryableJobError && job.attempts < job.maxAttempts) {
         const delayMs = Math.min(30_000 * 2 ** (job.attempts - 1), 5 * 60_000);
         await this.queue.retryLater(job._id, this.owner, error.message, delayMs);
-        log.warn({ err: error, delayMs }, "job will retry");
+        log.warn({ err: error, delayMs, durationMs: durationMs() }, "job will retry");
       } else {
-        await this.end(job, handler, "failed", errorMessage(error), log);
+        await this.end(job, handler, "failed", errorMessage(error), log.child({ durationMs: durationMs() }), error);
       }
     }
   }
@@ -191,9 +195,10 @@ export class JobWorker {
     outcome: "failed" | "cancelled",
     error: string | undefined,
     log: Logger,
+    cause: unknown = error,
   ): Promise<void> {
     if (!(await this.queue.finish(job._id, this.owner, outcome, error))) return;
-    if (outcome === "failed") log.error({ error }, "job failed");
+    if (outcome === "failed") log.error({ err: cause }, "job failed");
     else log.info("job cancelled");
     await this.notifyEnd(job, handler, outcome, error);
   }
@@ -201,8 +206,10 @@ export class JobWorker {
   private async closeAbandoned(): Promise<void> {
     for (const job of await this.queue.closeAbandoned()) {
       const outcome = job.status === "cancelled" ? "cancelled" : "failed";
-      this.log.warn({ jobId: job._id.toHexString(), jobType: job.type, outcome }, "closed abandoned job");
-      await this.notifyEnd(job, this.handlers.get(job.type), outcome, job.lastError);
+      await inJobContext(job, async () => {
+        this.log.warn({ ...jobLogFields(job), outcome, error: job.lastError }, "closed abandoned job");
+        await this.notifyEnd(job, this.handlers.get(job.type), outcome, job.lastError);
+      });
     }
   }
 
@@ -246,6 +253,12 @@ export class JobWorker {
       if (entry && !entry.controller.signal.aborted) entry.controller.abort(reason);
     }
   }
+}
+
+/** Runs `fn` as part of the request that queued the job, so every line it logs can be traced back to it. */
+function inJobContext<T>(job: JobDocument, fn: () => Promise<T>): Promise<T> {
+  const { jobId, orgId } = jobLogFields(job);
+  return withRequestContext(fn, job.requestId ?? `job-${jobId}`, { jobId, orgId, userId: job.userId });
 }
 
 function errorMessage(error: unknown): string {

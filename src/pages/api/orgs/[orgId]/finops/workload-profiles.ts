@@ -12,6 +12,7 @@ import {
 } from "../../../../../lib/features/finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../../../../lib/features/finops/workflows/portfolio/workload-profile.service";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -105,7 +106,7 @@ function handleError(error: unknown): Response {
       400,
     );
   }
-  console.error("[finops/workload-profiles]", error);
+  logger.error({ err: error }, "[finops/workload-profiles] request failed");
   return jsonResponse(
     { error: "Internal server error", code: "INTERNAL_ERROR" },
     500,

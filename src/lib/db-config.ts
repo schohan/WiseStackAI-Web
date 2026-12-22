@@ -1,6 +1,8 @@
 import { MongoClient, type Db } from "mongodb";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { databaseEnv } from "./config";
+import { watchDatabase } from "./shared/dependency-log";
+import { logger } from "./shared/logger";
 import { isTestEnv } from "./shared/node-env";
 
 interface DatabaseConfig {
@@ -48,7 +50,7 @@ function buildDatabaseConfig(): DatabaseConfig {
   const username = env.DATABASE_USER || "";
   const password = env.DATABASE_PASSWORD || "";
 
-  console.log("Using Database:  ", database);
+  logger.info({ database }, "using database");
 
   let url: string;
 
@@ -179,9 +181,12 @@ async function closeMongoClient(): Promise<void> {
 }
 
 function createMongoClient(url: string): MongoClient {
-  return new MongoClient(url, {
+  const client = new MongoClient(url, {
     serverSelectionTimeoutMS: MONGO_SERVER_SELECTION_TIMEOUT_MS,
+    monitorCommands: true,
   });
+  watchDatabase(client);
+  return client;
 }
 
 async function attemptMongoConnect(): Promise<boolean> {
@@ -205,19 +210,19 @@ async function attemptMongoConnect(): Promise<boolean> {
     mongoAttemptCount = 0;
     notifyMongoConnected();
 
-    console.log("[mongodb] Connected successfully");
+    logger.info("[mongodb] Connected successfully");
     return true;
   } catch (error) {
     if (error instanceof StandaloneMongoError) {
       // Retrying can't fix the server's setup: stop here and say how to fix it.
-      console.error(`[mongodb] ${error.message}`);
+      logger.error(`[mongodb] ${error.message}`);
       await closeMongoClient();
       giveUp(error);
       return false;
     }
     mongoAttemptCount += 1;
     const message = error instanceof Error ? error.message : String(error);
-    console.warn(
+    logger.warn(
       `[mongodb] Connection attempt ${mongoAttemptCount}/${MONGO_MAX_RETRY_ATTEMPTS} failed: ${message}`,
     );
     await closeMongoClient();
@@ -238,12 +243,12 @@ async function runMongoConnectLoop(): Promise<void> {
       const error = new Error(
         `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
       );
-      console.error(`[mongodb] ${error.message}`);
+      logger.error(`[mongodb] ${error.message}`);
       giveUp(error);
       return;
     }
 
-    console.log(
+    logger.info(
       `[mongodb] Retrying in ${MONGO_RETRY_INTERVAL_MS / 1000}s (attempt ${mongoAttemptCount}/${MONGO_MAX_RETRY_ATTEMPTS})`,
     );
     await sleep(MONGO_RETRY_INTERVAL_MS);

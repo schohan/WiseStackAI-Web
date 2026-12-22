@@ -1,6 +1,6 @@
 # Runbook: Configure logs
 
-Web, worker and scheduler write JSON lines: one object per event, with `level`, `time`, `service` and `msg`, plus fields such as `requestId`, `jobId`, `orgId`, `workflow` and `step`. Values under keys such as `password`, `secret`, `token`, `apiKey` and `authorization` are written as `[redacted]`.
+Web, worker and scheduler write JSON lines: one object per event, with `level`, `time`, `service` and `msg`, `role` (web, worker or scheduler) and `host`, plus fields such as `requestId`, `jobId`, `orgId`, `userId`, `workflow` and `step`. [Runbook 16](16-trace-a-request.md) lists what is logged and how to follow one request. Values under keys such as `password`, `secret`, `token`, `apiKey` and `authorization` are written as `[redacted]`.
 
 ## Choose where they go
 
@@ -9,8 +9,27 @@ Web, worker and scheduler write JSON lines: one object per event, with `level`, 
 | `LOG_SINK` | Goes to | Settings | Use it for |
 | --- | --- | --- | --- |
 | `stdout` (default) | The process's output, which Docker, Cloud Run and Fargate collect | none | Every container: laptop, servers, managed platforms |
-| `file` | Rotating files on the process's disk | `LOG_DIR` (default `./logs`), `LOG_FILE_NAME` (`wisestack.log`), `LOG_FILE_MAX_BYTES` (`10MB`; also takes `1GB`), `LOG_FILE_BACKUP_COUNT` (10) | A Node process without containers, and `pnpm dev`. Platform Ops → Logs reads these files |
+| `file` | Rotating files only | The `LOG_FILE_*` settings below | A Node process without containers |
 | `splunk` | A Splunk HTTP Event Collector | `SPLUNK_HEC_URL`, `SPLUNK_HEC_TOKEN`, optional `SPLUNK_HEC_INDEX` (`main`), `SPLUNK_HEC_SOURCE` (`wisestack`), `SPLUNK_HEC_SOURCETYPE` (`wisestack:workflow`) | Sending straight to Splunk without a collector |
+
+### Log files when nothing else collects the logs
+
+With `LOG_SINK=stdout`, web, worker and scheduler **also** write one shared, rotating file, so a request can be traced on the host itself. `LOG_FILE_FALLBACK` decides:
+
+| `LOG_FILE_FALLBACK` | Files |
+| --- | --- |
+| `auto` (default) | Kept while no external service collects the logs: `MONITORING=0` and no Splunk. Connecting Grafana turns them off |
+| `on` | Always, beside Grafana or Splunk |
+| `off` | Never |
+
+| Setting | Default | |
+| --- | --- | --- |
+| `LOG_DIR` | `./logs`; `/var/log/wisestack` in the compose stack | The compose stack keeps it in the `logs` volume, which outlives releases |
+| `LOG_FILE_NAME` | `wisestack.log` | Older files are `wisestack.log.1` (newest) to `.10` |
+| `LOG_FILE_MAX_BYTES` | `50MB` in a container, `10MB` otherwise | Also takes `1GB` |
+| `LOG_FILE_BACKUP_COUNT` | 10 | So a container setup uses at most about 550 MB of disk |
+
+If the folder can't be written or the disk is full, the app carries on: one line on stderr says why, and stdout still has everything. On Cloud Run and Fargate no folder is mounted, so there are no files and that one line appears at start; set `LOG_FILE_FALLBACK=off` to silence it.
 
 `LOG_LEVEL` is `trace`, `debug`, `info`, `warn`, `error` or `fatal`. The default is `info` in a built image and `debug` under `pnpm dev`. Raise it to `debug` while you investigate, then set it back: debug logs are large.
 
@@ -19,23 +38,21 @@ Apply a change by recreating the containers (on a server: `deploy/vps/release.sh
 ## Read logs
 
 - **Docker:** `deploy/ops logs <env> [web|worker|scheduler|gateway] [--since 10m]`. It follows on a terminal and prints and exits when piped. Add `| grep -o '{.*}' | jq .` for readable JSON.
-- **Platform Ops → Logs** (`/app/admin/logs`): only with `LOG_SINK=file`. It filters by level, text, request ID and time.
+- **One request or job, end to end:** `deploy/ops trace <env> <id>` ([runbook 16](16-trace-a-request.md)).
+- **The files themselves:** `deploy/ops shell <env>`, then `ls /var/log/wisestack`.
+- **Platform Ops → Logs** (`/app/admin/logs`): reads the log files, so not while `LOG_FILE_FALLBACK=auto` has turned them off. It filters by level, text, request ID and time.
 - **Cloud Run:** Cloud Logging picks up stdout and parses the JSON, so fields are searchable as `jsonPayload.<field>`.
 - **Fargate:** use the `awslogs` log driver in the task definition, then CloudWatch Logs Insights.
 
-## Keep logs on the host: files
+## Keep more, or keep them elsewhere
 
-**In Docker, keep `LOG_SINK=stdout`.** Docker already keeps each container's output in rotated files on the host. `provision.sh` sets the `local` log driver with 5 files of 20 MB per container on a fresh install. To keep more, change `/etc/docker/daemon.json`:
+**In Docker** there are two copies: the shared log files above, and each container's own output, which Docker rotates (`provision.sh` sets 5 files of 20 MB per container on a fresh install) and drops when a release replaces the container. To keep more, raise `LOG_FILE_MAX_BYTES` or `LOG_FILE_BACKUP_COUNT` in `control.env`. For Docker's copy, change `/etc/docker/daemon.json` and restart Docker, which restarts the containers:
 
 ```json
 { "log-driver": "local", "log-opts": { "max-size": "50m", "max-file": "10" } }
 ```
 
-Then restart Docker, which restarts the containers.
-
-`LOG_SINK=file` inside a container fails: the image's `/app` isn't writable by the `node` user it runs as. With several replicas it would also give each its own file that the others' Platform Ops viewer can't see.
-
-**On a Node host without containers,** set `LOG_SINK=file` and `LOG_DIR=/var/log/wisestack` (a folder the app's user can write). Each process rotates its own file at `LOG_FILE_MAX_BYTES`, keeping `LOG_FILE_BACKUP_COUNT` old files. Give web and worker different `LOG_FILE_NAME`s, or different folders.
+**On a Node host without containers,** set `LOG_DIR=/var/log/wisestack` (a folder the app's user can write), the same for every process: they share the file safely, and `node dist/runtime/main.mjs trace <request-id>` then sees web and worker lines together.
 
 ## Stream logs to an external tool
 

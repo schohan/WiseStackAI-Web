@@ -9,6 +9,7 @@ import {
 } from "../../../../../../lib/middleware";
 import { ProjectService } from "../../../../../../lib/modules/projects/project.service";
 import { ProjectNotFoundError } from "../../../../../../lib/modules/projects/project.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -85,7 +86,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
-    console.error("[projects/match]", err);
+    logger.error({ err }, "[projects/match] request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

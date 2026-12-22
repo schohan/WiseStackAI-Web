@@ -8,6 +8,7 @@ import {
 } from "../../../../../../lib/middleware";
 import { BenchmarkService } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.service";
 import { BenchmarkNotFoundError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
+import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -76,6 +77,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
     if (error instanceof BenchmarkNotFoundError) {
       return jsonResponse({ error: error.message, code: "NOT_FOUND" }, 404);
     }
+    logger.error({ err: error }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

@@ -6,6 +6,7 @@ import {
   resolveTenantContext,
 } from "../../../../../lib/middleware";
 import { MembershipService } from "../../../../../lib/modules/membership/membership.service";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -61,7 +62,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       includeInactive,
     });
     return jsonResponse(result);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

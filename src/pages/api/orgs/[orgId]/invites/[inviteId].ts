@@ -8,6 +8,7 @@ import {
 } from "../../../../../lib/middleware";
 import { InviteService } from "../../../../../lib/modules/invites/invite.service";
 import { InviteNotFoundError } from "../../../../../lib/modules/invites/invite.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -61,6 +62,7 @@ export async function DELETE({
         404,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

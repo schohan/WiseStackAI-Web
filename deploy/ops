@@ -48,6 +48,11 @@ Look
   status <env>                    Containers, replica counts and health.
   logs <env> [web|worker|scheduler|gateway] [--since 10m]
                                   Logs (JSON on stdout) of one role, or all; follows on a terminal.
+  trace <env> <id> [--since 2h] [--json]
+                                  Everything one request did, through web, queue and worker, from the
+                                  log files. <id>: a request or job id; an organization or user id
+                                  lists their requests. trace <env> --errors lists what went wrong.
+                                  Kept while Grafana isn't connected (MONITORING=0).
   shell <env> [mongo]             A shell in a web container, or mongosh on the env's database.
   smoke <env>                     One mock Quick Compare through gateway, web and worker, and one
                                   invite sign-up (removed after)
@@ -365,6 +370,14 @@ cmd_logs() {
   compose logs ${follow[@]+"${follow[@]}"} --tail 200 "$@" ${services[@]+"${services[@]}"}
 }
 
+cmd_trace() {
+  local env="$1"; shift
+  [ $# -gt 0 ] || die "Usage: deploy/ops trace <env> <request, job, organization or user id> | --errors  [--since 2h] [--limit 50] [--json]"
+  load_env "$env"
+  # A container of its own, so it works while the app is down.
+  compose --profile tools run --rm --no-deps -T maintenance trace "$@"
+}
+
 cmd_scale() {
   local env="$1"; shift
   [ $# -gt 0 ] || die "Usage: deploy/ops scale <env> web=N worker=N"
@@ -562,7 +575,7 @@ case "$command" in
   help|-h|--help) usage ;;
   image) cmd_image "$@" ;;
   db) cmd_db "$@" ;;
-  init|up|down|status|logs|scale|migrate|maintenance|reset-password|shell|smoke|backup|offsite|alerts|restore|tenant|release|rollback|check|provision)
+  init|up|down|status|logs|trace|scale|migrate|maintenance|reset-password|shell|smoke|backup|offsite|alerts|restore|tenant|release|rollback|check|provision)
     [ $# -gt 0 ] || die "deploy/ops $command needs an environment ($ENVIRONMENT_NAMES)."
     "cmd_${command//-/_}" "$@" ;;
   *) usage >&2; die "Unknown command '$command'." ;;

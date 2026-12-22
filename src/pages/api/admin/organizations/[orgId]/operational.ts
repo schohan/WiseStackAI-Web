@@ -12,6 +12,7 @@ import {
   type FeatureFlagKey,
   ConfigValidationError,
 } from "../../../../../lib/modules/system-config/system-config.schema";
+import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -171,6 +172,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         400,
       );
     }
+    logger.error({ err }, "request failed");
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
