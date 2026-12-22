@@ -120,11 +120,22 @@ describe("functional drift checks", () => {
 		expect(alert?.reBenchmarkId).toBeInstanceOf(ObjectId);
 
 		await db.collection(DRIFT_ALERTS_COLLECTION).deleteMany({ organizationId: fixture.organizationId });
+		// The platform allows benchmarks weekly, so a re-check a day later waits.
+		const early = await runFunctionalDriftChecks(db, {
+			organizationId: fixture.organizationId,
+			now: new Date(Date.now() + 86_400_000),
+			execute: async () => {
+				throw new Error("should not submit");
+			},
+		});
+		expect(early.runs).toBe(0);
+
 		const dropped = await runFunctionalDriftChecks(db, {
 			organizationId: fixture.organizationId,
+			now: new Date(Date.now() + 7.01 * 86_400_000),
 			execute: async (_db, _org, input) => outcome(input.modelIds, 0.5),
 		});
-		expect(dropped.alertsCreated).toBe(0);
+		expect(dropped).toEqual({ runs: 1, alertsCreated: 0 });
 	});
 
 	it("skips the run when the credit estimate is above the cap", async () => {

@@ -1,4 +1,6 @@
 import { MongoServerError, type Db } from "mongodb";
+import { runDueBenchmarks } from "../../features/benchmarks/workflows/runs/benchmark-scheduler";
+import { runDuePromptChecks } from "../../features/drift/workflows/prompt-check/prompt-check-scheduler";
 import { runDueDriftScans } from "../../features/drift/workflows/watch/drift-scheduler";
 import { autoFillExamples } from "../../features/examples/example-showcase.service";
 import { purgeExpiredCaseFiles } from "../../features/golden-datasets/workflows/case-files/case-files";
@@ -38,7 +40,7 @@ export async function waitingJobs(db: Db, now: Date): Promise<{ waiting: number;
 }
 
 /**
- * One maintenance pass: drift scans, webhook retries, due platform jobs (registry refreshes are
+ * One maintenance pass: drift scans, due answer checks and scheduled benchmarks, webhook retries, due platform jobs (registry refreshes are
  * queued for the worker), stale-job reconcile, file and audit retention, example auto-fill.
  * Holds a lease in MongoDB, so an overlapping run (two schedulers, a slow previous run) skips
  * instead of doing the work twice.
@@ -62,8 +64,10 @@ export async function runMaintenance(db: Db, owner: string, now: () => Date = ()
   }
 
   try {
-    const [drift, webhooks, jobs, staleJobs, files, audit, examples] = await Promise.all([
+    const [drift, answerChecks, benchmarks, webhooks, jobs, staleJobs, files, audit, examples] = await Promise.all([
       runDueDriftScans(db),
+      runDuePromptChecks(db),
+      runDueBenchmarks(db),
       runDueWebhookDeliveries(db),
       runDuePlatformJobs(db),
       reconcileStaleExecutionJobs(db),
@@ -75,7 +79,7 @@ export async function runMaintenance(db: Db, owner: string, now: () => Date = ()
       })),
     ]);
     const queue = await waitingJobs(db, now());
-    return { ran: true, results: { drift, webhooks, jobs, staleJobs, files, audit, examples, queue } };
+    return { ran: true, results: { drift, answerChecks, benchmarks, webhooks, jobs, staleJobs, files, audit, examples, queue } };
   } finally {
     await leases.updateOne({ _id: LEASE_ID, owner }, { $set: { expiresAt: now() } });
   }

@@ -8,13 +8,14 @@
 	import DriftOrgSettings from "../drift/DriftOrgSettings.svelte";
 	import ScheduleLateNotice from "../drift/ScheduleLateNotice.svelte";
 	import {
+		answerCheckCostLabel,
 		listProjectPromptWatches,
 		PromptWatchUnavailableError,
 		type PromptWatchAccess,
 		type PromptWatchView,
 	} from "../../lib/prompt-watch-api";
 	import { fetchDriftAlert, type DriftAlertView } from "../../lib/drift-alerts";
-	import { runCostLabel, scheduleOverdue, type DriftScheduleView } from "../../lib/drift-schedule";
+	import { scheduleOverdue, type DriftScheduleView } from "../../lib/drift-schedule";
 	import { FIND_ROUTES, type Project, type ProjectBenchmark } from "../../lib/find";
 	import { NO_ACCESS_REASON } from "../../lib/find/project-tabs";
 	import { fetchProject } from "../../lib/find/project-api";
@@ -64,7 +65,9 @@
 	const otherApproved = $derived(approved.filter((benchmark) => !isAttention(approvedRowKey(benchmark._id))));
 	const watchedChoices = $derived(choices.filter((row) => row.watch?.enabled || row.watch?.newModels?.enabled).length);
 	const watchedApproved = $derived(approved.filter((benchmark) => benchmark.driftWatch?.enabled).length);
-	const answerChecks = $derived(choices.filter((row) => row.watch?.enabled).length);
+	const checkCost = $derived(
+		access ? answerCheckCostLabel(choices.map((row) => row.watch), { ...access, orgSchedule: schedule?.schedule ?? access.orgSchedule }) : null,
+	);
 	const archived = $derived(project?.status === "archived");
 	const overdue = $derived(schedule !== null && !archived && !schedule.paused && watchedChoices + watchedApproved > 0 && scheduleOverdue(schedule));
 	const tabCounts = $derived(
@@ -184,7 +187,7 @@
 							{:else if schedule.paused}
 								Scheduled checks are paused for your organization.
 							{:else}
-								Checks run {schedule.schedule} · {schedule.lastRunAt ? `last run ${formatRun(schedule.lastRunAt)}` : "not run yet"}{#if showQuickCompare && access}{` · ${runCostLabel(answerChecks, access.creditsPerCheck)}`}{/if}
+								Model scans run {schedule.schedule} · {schedule.lastRunAt ? `last run ${formatRun(schedule.lastRunAt)}` : "not run yet"}{#if showQuickCompare && checkCost}{` · ${checkCost}`}{/if}
 							{/if}
 						</p>
 						{#if access?.canEditSchedule}
@@ -266,6 +269,7 @@
 				quickCompareId={row.quickCompareId}
 				choice={row}
 				initial={{ watch: row.watch, access }}
+				orgSchedule={schedule?.schedule}
 				comparisonHref={FIND_ROUTES.projectQuickCompareDetail(projectId, row.quickCompareId)}
 				collapsible
 				defaultOpen={isLinked || (row.watch !== null && watchAttention(row.watch).includes("answer-changed"))}

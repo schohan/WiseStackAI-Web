@@ -90,8 +90,18 @@ export const benchmarkTopics = {
 				],
 			},
 			{
+				title: "Schedule",
+				note: "Shown once setup is finished. Anyone who can run benchmarks can change it.",
+				items: [
+					{ term: "Repeat", text: "how often the benchmark runs again on its own. The first run comes one interval after you save. Each run uses credits like any other." },
+					{ term: "The fastest allowed", text: "set by the platform or your organization. A schedule saved before a limit was tightened runs at the limit. Runs you start yourself aren't limited." },
+					{ term: "The last scheduled run didn't start", text: "the reason follows, such as too few credits. Nothing was charged, and it tries again at the next interval." },
+				],
+			},
+			{
 				title: "Run history",
 				items: [
+					{ term: "Scheduled run", text: "a run the schedule started." },
 					{ term: "Prompt version", text: "the version that run sent. It can differ from the one the benchmark uses now." },
 					{ term: "Drift re-benchmark", text: "a run started from an alert, to test a model that costs less or has changed." },
 				],

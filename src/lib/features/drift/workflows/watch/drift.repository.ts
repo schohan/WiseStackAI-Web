@@ -1,6 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { PROJECTS_COLLECTION } from "../../../../modules/projects/project.schema";
 import {
+	DEFAULT_DRIFT_SCHEDULE,
 	DRIFT_ALERTS_COLLECTION,
 	DRIFT_CONFIGS_COLLECTION,
 	type DriftAlertDocument,
@@ -163,7 +164,7 @@ export class DriftRepository {
 		const doc = {
 			organizationId: this.orgId,
 			enabled: true,
-			schedule: "daily" as const,
+			schedule: DEFAULT_DRIFT_SCHEDULE,
 			economicSavingsThresholdPercent: 15,
 			notifyInApp: true,
 			createdAt: now,

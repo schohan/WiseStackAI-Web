@@ -72,7 +72,7 @@
 		<p class="text-sm font-medium text-ink">These settings apply to every project in your organization.</p>
 		<div class="flex flex-wrap items-start gap-4">
 			<div class="w-40">
-				<label class="form-label text-xs" for="{id}-schedule">Run checks</label>
+				<label class="form-label text-xs" for="{id}-schedule">Scan for model changes</label>
 				<select id="{id}-schedule" class="form-select mt-1" bind:value={schedule}>
 					<option value="daily">Every day</option>
 					<option value="weekly">Every week</option>
@@ -84,6 +84,7 @@
 				{#if savingsProblem}<p class="mt-1 text-xs text-danger">{savingsProblem}</p>{/if}
 			</div>
 		</div>
+		<p class="text-xs text-ink-subtle">Answer checks follow this schedule too, unless one has its own.</p>
 		<label class="flex items-center gap-2 text-sm text-ink-muted">
 			<input type="checkbox" bind:checked={notifyInApp} />
 			Send alerts to in-app notifications

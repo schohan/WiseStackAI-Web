@@ -138,6 +138,8 @@ import type {
   BenchmarkGovernanceDecision,
 } from "./benchmark-governance.schema";
 import { casesToRun, limitCases } from "./run-profile";
+import { getRunLimit, requireAllowedFrequency } from "../../../../modules/run-limits/run-limits";
+import { nextRunAt, type RunFrequency, type RunLimit } from "../../../../run-frequency";
 
 /** Balance below this after a run triggers a low-balance warning. */
 const LOW_BALANCE_WARNING_THRESHOLD = 500;
@@ -147,6 +149,20 @@ const LOW_BALANCE_WARNING_THRESHOLD = 500;
 interface BenchmarkContext {
   headers: Headers;
   actorId: ObjectId;
+}
+
+/** A benchmark's repeat runs, with the limit on them and what each costs. */
+export interface BenchmarkScheduleView {
+  schedule: {
+    frequency: RunFrequency;
+    since: string;
+    lastRunAt: string | null;
+    nextRunAt: string;
+    problem: string | null;
+  } | null;
+  limit: RunLimit;
+  /** Null when the benchmark can't be priced yet. */
+  creditsPerRun: number | null;
 }
 
 function isBenchmarkDefinition(doc: BenchmarkDocument): boolean {
@@ -2037,6 +2053,66 @@ export class BenchmarkService {
       headers: ctx.headers,
     }));
     return updated;
+  }
+
+  async getScheduleView(benchmarkId: ObjectId): Promise<BenchmarkScheduleView> {
+    const definition = await this.requireDefinition(benchmarkId);
+    const { schedule, defaultConfig } = definition;
+    const limit = await getRunLimit(this.db, this.orgId, "benchmark");
+    return {
+      schedule: schedule
+        ? {
+            frequency: schedule.frequency,
+            since: schedule.since.toISOString(),
+            lastRunAt: schedule.lastRunAt?.toISOString() ?? null,
+            nextRunAt: nextRunAt(schedule.lastRunAt ?? schedule.since, schedule.frequency, limit.fastest).toISOString(),
+            problem: schedule.problem ?? null,
+          }
+        : null,
+      limit,
+      creditsPerRun: definition.datasetId && definition.datasetVersion != null && defaultConfig
+        ? await this.estimateCreditCostForDefinition(definition, defaultConfig, "scheduled")
+        : null,
+    };
+  }
+
+  /**
+   * Turns repeat runs on, changes how often they come, or (null) turns them off. A frequency faster
+   * than the run limit is refused. Turning them on counts from now, so off and on again never
+   * brings a run forward.
+   */
+  async setSchedule(benchmarkId: ObjectId, frequency: unknown, ctx: BenchmarkContext): Promise<void> {
+    const { schedule: before, status } = await this.requireDefinition(benchmarkId);
+    if (frequency === null && !before) return;
+    if (frequency !== null && status !== "active") {
+      throw new BenchmarkInvalidStateError(
+        status,
+        "schedule",
+        status === "archived"
+          ? "Restore this benchmark before scheduling it."
+          : "Finish setting up this benchmark before scheduling it.",
+      );
+    }
+    const after = frequency === null
+      ? null
+      : {
+          ...(before ?? { since: new Date() }),
+          frequency: requireAllowedFrequency(frequency, await getRunLimit(this.db, this.orgId, "benchmark")),
+          setBy: ctx.actorId,
+        };
+    if (!(await this.repo.setSchedule(benchmarkId, after))) throw new BenchmarkNotFoundError(benchmarkId.toString());
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "benchmark.schedule",
+        resourceType: "benchmark",
+        resourceId: benchmarkId,
+        before: { frequency: before?.frequency ?? null },
+        after: { frequency: after?.frequency ?? null },
+        headers: ctx.headers,
+      }),
+    );
   }
 
   async listRunsForDefinition(

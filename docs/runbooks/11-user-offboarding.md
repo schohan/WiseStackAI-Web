@@ -17,7 +17,8 @@ There are three levels, from lightest to strongest:
 3. Remove: DELETE on `src/pages/api/orgs/[orgId]/members/[memberId].ts` → `removeUserFromOrg` (every membership the user has in the org), then all of the user's sessions are deleted. Restore: `src/pages/api/orgs/[orgId]/members/[memberId]/restore.ts` (needs `member.manage`).
 4. Each of these refuses to remove the last org admin (`LastOrgAdminError`).
 5. Projects: when someone has no active membership left in the org, `reassignProjectsOfDepartedMember` in `src/lib/modules/projects/project-owner.ts` moves their projects to another owner.
-6. Delete account: `src/pages/api/account/delete.ts` sets `users.deletedAt` and deletes all sessions. `requireAuth` in `src/lib/middleware/auth.ts` then refuses that user. Nothing is hard-deleted; data stays for audit.
+6. Schedules: watches and repeat benchmarks the person set up belong to the org and keep running, and keep using credits. Turn off the ones nobody needs on the project's **Watches** tab and in the **Schedule** panel on a benchmark's page. `db.benchmarks.find({organizationId: O, "schedule.setBy": U}, {name: 1, projectId: 1})` lists their benchmarks.
+7. Delete account: `src/pages/api/account/delete.ts` sets `users.deletedAt` and deletes all sessions. `requireAuth` in `src/lib/middleware/auth.ts` then refuses that user. Nothing is hard-deleted; data stays for audit.
 
 ## Data
 

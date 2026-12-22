@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import type { RunFrequency } from "../../../../run-frequency";
 
 /** Drift watches on a comparison's model choice: the chosen model is re-asked the same prompt. */
 export const DRIFT_PROMPT_WATCHES_COLLECTION = "driftPromptWatches";
@@ -89,6 +90,13 @@ export interface PromptWatchDocument {
   similarityThreshold: number;
   /** The answer check (re-asks the chosen model). The new model watch has its own switch. */
   enabled: boolean;
+  /**
+   * How often the answer check runs, as chosen; the run limits can hold it back. Absent or null
+   * follows the organization's drift schedule.
+   */
+  frequency?: RunFrequency | null;
+  /** When a scheduled check was last due and taken, whatever came of it. Kept while the watch is off. */
+  lastScheduledAt?: Date;
   lastCheck?: PromptCheck;
   newModels?: NewModelWatch;
   createdBy: ObjectId;
@@ -112,7 +120,7 @@ export function promptCheckActiveKey(watchId: ObjectId | string): string {
 export class PromptWatchError extends Error {
   constructor(
     message: string,
-    readonly code: "NOT_FOUND" | "VALIDATION_ERROR" | "CONFLICT" | "FEATURE_DISABLED" = "VALIDATION_ERROR",
+    readonly code: "NOT_FOUND" | "VALIDATION_ERROR" | "FASTER_THAN_LIMIT" | "CONFLICT" | "FEATURE_DISABLED" = "VALIDATION_ERROR",
   ) {
     super(message);
     this.name = "PromptWatchError";

@@ -2,6 +2,7 @@
 	import { tick } from "svelte";
 	import FindModelsProjectLayout from "../../../../components/find/FindModelsProjectLayout.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
+	import BenchmarkSchedulePanel from "./BenchmarkSchedulePanel.svelte";
 	import DecisionWithoutBenchmarkView from "./DecisionWithoutBenchmarkView.svelte";
 	import ConfirmDialog from "../../../../components/ui/ConfirmDialog.svelte";
 	import { benchmarkStanding, STANDING_BADGE } from "./benchmark-standing";
@@ -696,6 +697,10 @@
 					onupdated={handleDriftWatchUpdated}
 				/>
 			</section>
+		{/if}
+
+		{#if definition.status === "active"}
+			<BenchmarkSchedulePanel {orgId} benchmarkId={definitionId} {canRun} />
 		{/if}
 
 		{#if runs.length}

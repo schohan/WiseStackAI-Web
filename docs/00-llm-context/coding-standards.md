@@ -98,6 +98,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | A few exclusive choices in a form, each with a line on what it means or costs | `components/ui/ChoiceCard.svelte`, inside a `<fieldset>` with a `<legend>` |
 | 2–4 exclusive views or filters | `components/ui/SegmentedControl.svelte` (`.segmented`, `.segmented-item`, `.segmented--sm`) |
 | On/off setting that applies at once | `components/ui/Switch.svelte` (`.switch`); a checkbox when saved with a form |
+| How often something repeats, within the run limits, with its cost | `components/ui/FrequencyPicker.svelte` |
 | Multi-select filters | `.chip` with `aria-pressed` |
 | Share or progress bar | `.meter` + `.meter-fill` (`--success`, `--warning`, `--danger`) |
 | Number tile | `.stat`, `.stat-label`, `.stat-value`, `.stat-note` |

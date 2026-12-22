@@ -38,13 +38,15 @@ Trigger: `PUT benchmarks/[benchmarkId]/drift-watch` (`benchmark.run`) or `PUT pr
 
 ### Watch a comparison's choice
 
-Trigger: `PUT quick-compare/[matchId]/watch` (`drift.configure` and `quickCompare.run`). Code:
+Trigger: `PUT quick-compare/[matchId]/watch` (`quickCompare.run`). Code:
 `lib/features/drift/workflows/prompt-check/`.
 
-- Each due scan queues one `drift_prompt_check` job per watch. It asks the model again and compares the answer with the
+- Each maintenance pass queues one `drift_prompt_check` job per due watch (`runDuePromptChecks`). A watch has its own
+  frequency or follows the org's schedule, and never runs faster than the run limits allow
+  (`lib/modules/run-limits/run-limits.ts`). It asks the model again and compares the answer with the
   baseline by embedding similarity; below the threshold (default 0.85) it raises an `output_changed` alert. A check
   costs 1 credit, refunded if it fails.
-- New matching models are looked for in the same scan, for free.
+- New matching models are looked for in the org's daily or weekly scan, for free.
 - Steps, routes and failure modes: `docs/runbooks/13-drift-watch.md`.
 
 ### Registry scan
@@ -77,7 +79,8 @@ Trigger: the scheduled scan, when the org config has `publishFunctionalAlerts: t
 
 1. For each watch with a canonical dataset, pick the approved model plus up to `maxChallengers` similar models
    that pass project compliance and are projected cheaper (`drift-functional.ts`).
-2. Estimate credits; skip the watch if above `maxCreditsPerRun`.
+2. Estimate credits; skip the watch if above `maxCreditsPerRun`, or if its last re-check was sooner than the benchmark
+   run limit allows.
 3. Create and submit an ordinary benchmark run (`runTrigger: "drift"`). It is charged as a `benchmark_run` job,
    with the drift re-evaluation discount from `credit-costs.ts`.
 4. When the run completes, write an `economic` alert (dedupe key `economic-functional:`) only if every metric stays
@@ -105,6 +108,7 @@ no Slack channel.
 | `enableDriftMonitoring` flag | all drift routes; scans | `getDriftAccess` in `lib/features/drift/workflows/watch/drift-access.ts`; routes return 403 `FEATURE_DISABLED` |
 | `project.read` | `GET drift/access` | `pages/api/orgs/[orgId]/drift/access.ts` |
 | `drift.view` | `GET drift/alerts`, `GET drift/alerts/[alertId]` | `requirePermission` |
+| `quickCompare.run` | `PUT quick-compare/[matchId]/watch`, check now, accept | `withPromptWatchAuth` |
 | `drift.configure` | `PUT drift/alerts/[alertId]`, re-evaluate, project drift watch | `requirePermission` |
 | `benchmark.run` | re-evaluate, benchmark drift watch | `requirePermission` |
 | `org.manage` | `GET/PUT drift/config` | `pages/api/orgs/[orgId]/drift/config.ts` |

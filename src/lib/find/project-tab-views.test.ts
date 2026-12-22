@@ -22,6 +22,8 @@ function watch(overrides: Partial<PromptWatchView> = {}): PromptWatchView {
 		baseline: { text: "a", capturedAt: "2026-12-17T10:00:00Z", source: "comparison" },
 		similarityThreshold: 0.8,
 		enabled: false,
+		frequency: null,
+		lastScheduledAt: null,
 		lastCheck: null,
 		newModels: null,
 		openAlert: null,

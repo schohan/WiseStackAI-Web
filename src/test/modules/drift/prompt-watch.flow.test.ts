@@ -15,7 +15,7 @@ import { DRIFT_ALERTS_COLLECTION, DRIFT_CONFIGS_COLLECTION } from "../../../lib/
 import { DRIFT_PROMPT_WATCHES_COLLECTION, PromptWatchError } from "../../../lib/features/drift/workflows/prompt-check/prompt-watch.schema.js";
 import { answerChanged, chosenAnswer, PromptWatchService, validThreshold } from "../../../lib/features/drift/workflows/prompt-check/prompt-watch.service.js";
 import { DriftRepository } from "../../../lib/features/drift/workflows/watch/drift.repository.js";
-import { queueDuePromptChecks } from "../../../lib/features/drift/workflows/prompt-check/prompt-check-scheduler.js";
+import { queueDuePromptChecks, runDuePromptChecks } from "../../../lib/features/drift/workflows/prompt-check/prompt-check-scheduler.js";
 import { runDueDriftScans } from "../../../lib/features/drift/workflows/watch/drift-scheduler.js";
 import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
 import { scanNewModelsForPromptWatches } from "../../../lib/features/drift/workflows/prompt-check/prompt-watch-new-models.js";
@@ -275,19 +275,27 @@ describe("model choice watch", () => {
 });
 
 describe("schedule", () => {
+  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
+
   it("queues one check per enabled watch, skips one above the cap, and leaves off watches alone", async () => {
     const service = new PromptWatchService(db, orgId);
     const on = await service.enable(await comparison(), {}, ctx);
     const off = await service.enable(await comparison(), {}, ctx);
     await service.disable(off.quickCompareId, ctx);
 
-    expect(await queueDuePromptChecks(db, orgId, { maxCredits: 0.5 })).toEqual({ queued: 0, skipped: 1, failed: 0 });
+    const configs = db.collection(DRIFT_CONFIGS_COLLECTION);
+    await new DriftRepository(db, orgId).getConfig();
+    await configs.updateOne({ organizationId: orgId }, { $set: { maxCreditsPerRun: 0.5 } });
+    expect(await queueDuePromptChecks(db, orgId)).toEqual({ queued: 0, skipped: 1, failed: 0 });
     expect((await service.findById(on._id))?.lastCheck?.status).toBe("skipped");
     expect(await balance()).toBe(10);
 
-    expect(await queueDuePromptChecks(db, orgId)).toEqual({ queued: 1, skipped: 0, failed: 0 });
-    // Still queued: the next run leaves it alone.
+    // A skipped check used its turn: raising the cap waits for the next one.
+    await configs.updateOne({ organizationId: orgId }, { $unset: { maxCreditsPerRun: "" } });
     expect(await queueDuePromptChecks(db, orgId)).toEqual({ queued: 0, skipped: 0, failed: 0 });
+    expect(await queueDuePromptChecks(db, orgId, inDays(1.01))).toEqual({ queued: 1, skipped: 0, failed: 0 });
+    // Still queued a day later: left alone.
+    expect(await queueDuePromptChecks(db, orgId, inDays(3))).toEqual({ queued: 0, skipped: 0, failed: 0 });
     expect((await service.findById(off._id))?.lastCheck).toBeUndefined();
   });
 
@@ -311,7 +319,7 @@ describe("schedule", () => {
     expect(await projectContents(db, orgId, projectId)).toEqual({ comparisons: 1, benchmarks: 0, datasets: 0, prompts: 0 });
     expect((await queueDuePromptChecks(db, orgId)).queued).toBe(1);
 
-    await db.collection(DRIFT_PROMPT_WATCHES_COLLECTION).updateOne({ _id: watch._id }, { $unset: { lastCheck: "" } });
+    await db.collection(DRIFT_PROMPT_WATCHES_COLLECTION).updateOne({ _id: watch._id }, { $unset: { lastCheck: "", lastScheduledAt: "" } });
     await projects.deleteOne({ _id: projectId });
     expect(await queueDuePromptChecks(db, orgId)).toEqual(none);
   });
@@ -323,10 +331,12 @@ describe("schedule", () => {
     expect(await queueDuePromptChecks(db, orgId)).toEqual({ queued: 0, skipped: 0, failed: 0 });
   });
 
-  it("runs from the org's due drift scan", async () => {
+  it("runs from the maintenance pass, not the drift scan", async () => {
     const service = new PromptWatchService(db, orgId);
     const watch = await service.enable(await comparison(), {}, ctx);
     await runDueDriftScans(db, new Date());
+    expect((await service.findById(watch._id))?.lastCheck).toBeUndefined();
+    expect(await runDuePromptChecks(db)).toEqual({ queued: 1, skipped: 0, failed: 0 });
     expect((await service.findById(watch._id))?.lastCheck).toMatchObject({ status: "queued", trigger: "scheduled" });
   });
 });

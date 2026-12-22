@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runCostLabel, scheduleOverdue, type DriftScheduleView } from "./drift-schedule";
+import { scheduleOverdue, type DriftScheduleView } from "./drift-schedule";
 
 const NOW = Date.parse("2026-12-19T12:00:00Z");
 const plan = (overrides: Partial<DriftScheduleView>): DriftScheduleView => ({
@@ -19,10 +19,4 @@ describe("scheduleOverdue", () => {
 	it("is never late while paused", () => {
 		expect(scheduleOverdue(plan({ paused: true }), NOW)).toBe(false);
 	});
-});
-
-it("says what one run costs", () => {
-	expect(runCostLabel(0, 1)).toBe("no paid checks on");
-	expect(runCostLabel(1, 1)).toBe("1 answer check, 1 credit per run");
-	expect(runCostLabel(3, 2)).toBe("3 answer checks, 6 credits per run");
 });

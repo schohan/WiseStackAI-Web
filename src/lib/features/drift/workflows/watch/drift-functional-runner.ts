@@ -1,3 +1,5 @@
+import { frequencyMs } from "../../../../run-frequency";
+import { getRunLimit } from "../../../../modules/run-limits/run-limits";
 import { sumCosts } from "../../../model-registry/workflows/catalog/model-pricing";
 import { pausedProjectIds } from "../../../../modules/projects/project-activity";
 import { filterByOrgAccess } from "../../../../modules/model-access/model-access";
@@ -131,6 +133,7 @@ export async function runFunctionalDriftChecks(
 	options: {
 		organizationId: ObjectId;
 		execute?: (db: Db, organizationId: ObjectId, input: FunctionalExecuteInput) => Promise<FunctionalRunOutcome>;
+		now?: Date;
 	},
 ): Promise<{ runs: number; alertsCreated: number }> {
 	const execute = options.execute ?? defaultExecute;
@@ -154,13 +157,17 @@ export async function runFunctionalDriftChecks(
 		.toArray();
 
 	const paused = await pausedProjectIds(db, organizationId, watches.map((watch) => watch.projectId));
+	// A re-check is a benchmark run nobody starts by hand, so the benchmark run limit spaces them.
+	const now = options.now ?? new Date();
+	const limit = await getRunLimit(db, organizationId, "benchmark");
+	const dueBefore = new Date(now.getTime() - frequencyMs(limit.fastest));
 	let runs = 0;
 	let alertsCreated = 0;
 	for (const watch of watches) {
 		if (!isFunctionalRecheckEnabled(watch.driftWatch)) continue;
 		if (watch.projectId && paused.has(watch.projectId.toString())) continue;
 		try {
-			const created = await runOneWatch(db, organizationId, watch, config, execute);
+			const created = await runOneWatch(db, organizationId, watch, config, execute, { now, dueBefore });
 			runs += created.runs;
 			alertsCreated += created.alertsCreated;
 		} catch (err) {
@@ -176,6 +183,7 @@ async function runOneWatch(
 	watch: BenchmarkDocument,
 	config: DriftConfigDocument,
 	execute: (db: Db, organizationId: ObjectId, input: FunctionalExecuteInput) => Promise<FunctionalRunOutcome>,
+	schedule: { now: Date; dueBefore: Date },
 ): Promise<{ runs: number; alertsCreated: number }> {
 	const dataset = watch.canonicalDataset;
 	const approvedModelId = watch.approvedModel?.modelId;
@@ -203,6 +211,8 @@ async function runOneWatch(
 			return { runs: 0, alertsCreated };
 		}
 	}
+
+	if (snapshot?.functionalRunAt && snapshot.functionalRunAt > schedule.dueBefore) return { runs: 0, alertsCreated: 0 };
 
 	const approvedModel = await findModel(db, approvedModelId);
 	if (!approvedModel) return { runs: 0, alertsCreated: 0 };
@@ -252,7 +262,7 @@ async function runOneWatch(
 	await db.collection(DRIFT_WATCH_SNAPSHOTS_COLLECTION).updateOne(
 		{ organizationId, benchmarkId: watch._id },
 		{
-			$set: { functionalRunId: new ObjectId(outcome.benchmarkId) },
+			$set: { functionalRunId: new ObjectId(outcome.benchmarkId), functionalRunAt: schedule.now },
 			$setOnInsert: { organizationId, benchmarkId: watch._id, modelId: approvedModelId, capturedAt: new Date() },
 		},
 		{ upsert: true },

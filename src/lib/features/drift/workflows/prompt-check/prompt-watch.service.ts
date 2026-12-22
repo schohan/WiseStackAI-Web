@@ -1,5 +1,6 @@
 import { pausedProjectIds } from "../../../../modules/projects/project-activity";
-import { type Db, ObjectId } from "mongodb";
+import { type Db, type Filter, ObjectId } from "mongodb";
+import { getRunLimit, requireAllowedFrequency, RunLimitError } from "../../../../modules/run-limits/run-limits";
 import { inference } from "../../../../config";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
@@ -38,6 +39,11 @@ export interface PromptWatchContext {
 export const PROMPT_CHECK_CREDITS = estimateQuickCompareCredits(1);
 
 const ACTIVE_CHECK = ["queued", "running"] as const;
+
+/** Watches with no scheduled check later than `date`. One never checked on schedule is due at once. */
+export function dueSince(date: Date): Filter<PromptWatchDocument>[] {
+  return [{ lastScheduledAt: { $exists: false } }, { lastScheduledAt: { $lte: date } }];
+}
 
 /** Whether a check's similarity counts as a changed answer. */
 export function answerChanged(similarity: number, threshold: number): boolean {
@@ -91,8 +97,8 @@ export interface UnwatchedChoice {
 }
 
 /**
- * Drift watches on comparisons: the chosen model answers the comparison's prompt again on the drift
- * schedule, and an answer that differs from the baseline raises an `output_changed` alert.
+ * Drift watches on comparisons: the chosen model answers the comparison's prompt again on the
+ * watch's schedule, and an answer that differs from the baseline raises an `output_changed` alert.
  */
 export class PromptWatchService {
   private audit: AuditLogRepository;
@@ -188,22 +194,36 @@ export class PromptWatchService {
 
   /**
    * Turns the answer check on, with the chosen answer as its baseline. A watch that already exists
-   * keeps its baseline unless the choice moved to another model or answer.
+   * keeps its baseline unless the choice moved to another model or answer. A `frequency` faster
+   * than the run limit is refused; null follows the organization's schedule.
    */
   async enable(
     quickCompareId: ObjectId,
-    input: { similarityThreshold?: unknown },
+    input: { similarityThreshold?: unknown; frequency?: unknown },
     ctx: PromptWatchContext,
   ): Promise<PromptWatchDocument> {
+    const frequency = input.frequency === undefined || input.frequency === null
+      ? input.frequency
+      : await this.allowedFrequency(input.frequency);
     return this.save(quickCompareId, ctx, (existing) => ({
       set: {
         similarityThreshold: input.similarityThreshold === undefined && existing
           ? existing.similarityThreshold
           : validThreshold(input.similarityThreshold),
         enabled: true,
+        ...(frequency === undefined ? {} : { frequency }),
       },
       audit: { action: "drift.prompt_watch.enable", part: "answers" },
     }));
+  }
+
+  private async allowedFrequency(value: unknown) {
+    try {
+      return requireAllowedFrequency(value, await getRunLimit(this.db, this.orgId, "comparisonWatch"));
+    } catch (err) {
+      if (err instanceof RunLimitError) throw new PromptWatchError(err.message, err.code);
+      throw err;
+    }
   }
 
   /**
@@ -309,7 +329,7 @@ export class PromptWatchService {
       { upsert: true, returnDocument: "after" },
     );
     if (!watch) throw new Error("Failed to save the watch");
-    // Checks and scans run on the org's drift schedule; this makes sure the org has one (daily by default).
+    // New model scans, and checks with no frequency of their own, run on the org's drift schedule; this makes sure the org has one (daily by default).
     await new DriftRepository(this.db, this.orgId).getConfig();
     await this.logAudit(ctx, audit.action, quickCompareId, {
       watchId: watch._id.toString(),
@@ -317,6 +337,7 @@ export class PromptWatchService {
       choiceName: watch.choiceName,
       model: watch.model.inferenceId,
       threshold: watch.similarityThreshold,
+      frequency: watch.frequency ?? "organization schedule",
       rebased: rebase,
     });
     return watch;
@@ -352,11 +373,13 @@ export class PromptWatchService {
 
   /**
    * Charges for one check and queues it. `maxCredits` (the drift config's cap) skips a check that
-   * costs more. A watch whose last check is still queued or running is refused.
+   * costs more. A watch whose last check is still queued or running is refused. A scheduled check
+   * passes `dueBefore`: the watch is taken only if its last scheduled check was no later than that,
+   * so two passes, or a limit tightened in between, can't run it early.
    */
   async queueCheck(
     watchId: ObjectId,
-    input: { trigger: PromptCheck["trigger"]; actorId?: ObjectId; mockScenario?: string; maxCredits?: number },
+    input: { trigger: PromptCheck["trigger"]; actorId?: ObjectId; mockScenario?: string; maxCredits?: number; dueBefore?: Date; now?: Date },
   ): Promise<PromptWatchDocument> {
     const watch = await this.findById(watchId);
     if (!watch) throw new PromptWatchError("Watch not found", "NOT_FOUND");
@@ -365,19 +388,28 @@ export class PromptWatchService {
       throw new PromptWatchError("This project is archived. Restore it before running a check.", "CONFLICT");
     }
     const checkId = new ObjectId().toString();
-    const now = new Date();
+    const now = input.now ?? new Date();
     const cost = PROMPT_CHECK_CREDITS;
+    const due: Filter<PromptWatchDocument> = input.dueBefore ? { $or: dueSince(input.dueBefore) } : {};
+    const scheduled = input.trigger === "scheduled" ? { lastScheduledAt: now } : {};
     if (input.maxCredits !== undefined && cost > input.maxCredits) {
-      return this.setLastCheck(watch, {
+      const skipped: PromptCheck = {
         id: checkId, status: "skipped", trigger: input.trigger, queuedAt: now, finishedAt: now, creditsCharged: 0,
         errorMessage: `A check costs ${cost} ${cost === 1 ? "credit" : "credits"}, above the drift cap of ${input.maxCredits}.`,
-      });
+      };
+      const updated = await this.col().findOneAndUpdate(
+        { _id: watch._id, organizationId: this.orgId, "lastCheck.status": { $nin: [...ACTIVE_CHECK] }, ...due },
+        { $set: { lastCheck: skipped, ...scheduled, updatedAt: new Date() } },
+        { returnDocument: "after" },
+      );
+      return updated ?? watch;
     }
     // Claim the watch first, so two triggers can't both charge.
     const claimed = await this.col().findOneAndUpdate(
-      { _id: watch._id, organizationId: this.orgId, enabled: true, "lastCheck.status": { $nin: [...ACTIVE_CHECK] } },
+      { _id: watch._id, organizationId: this.orgId, enabled: true, "lastCheck.status": { $nin: [...ACTIVE_CHECK] }, ...due },
       {
         $set: {
+          ...scheduled,
           lastCheck: { id: checkId, status: "queued", trigger: input.trigger, queuedAt: now, creditsCharged: 0 },
           updatedAt: now,
         },
@@ -589,15 +621,6 @@ export class PromptWatchService {
         { returnDocument: "after" },
       );
     return alert!._id;
-  }
-
-  private async setLastCheck(watch: PromptWatchDocument, check: PromptCheck): Promise<PromptWatchDocument> {
-    const updated = await this.col().findOneAndUpdate(
-      { _id: watch._id, organizationId: this.orgId, "lastCheck.status": { $nin: [...ACTIVE_CHECK] } },
-      { $set: { lastCheck: check, updatedAt: new Date() } },
-      { returnDocument: "after" },
-    );
-    return updated ?? watch;
   }
 
   private async updateCheck(watchId: ObjectId, checkId: string, set: Partial<PromptCheck>): Promise<void> {

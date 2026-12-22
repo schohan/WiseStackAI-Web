@@ -1,19 +1,22 @@
 <script lang="ts">
 	/**
 	 * Drift watch on a comparison's model choice, in two parts:
-	 * - Answer changes: re-ask the chosen model on the drift schedule (paid). A changed answer shows
+	 * - Answer changes: re-ask the chosen model on a schedule (paid). A changed answer shows
 	 *   next to the baseline, and can become the new baseline.
 	 * - New models: free alerts when a matching model joins the registry, each with a link to compare it.
 	 */
 	import { onDestroy, onMount } from "svelte";
 	import OutputDiff from "./OutputDiff.svelte";
+	import FrequencyPicker from "../ui/FrequencyPicker.svelte";
 	import Switch from "../ui/Switch.svelte";
 	import WatchRow from "./WatchRow.svelte";
 	import WatchSwitch from "./WatchSwitch.svelte";
 	import { alertHeading, isSettledAlert, type DriftAlertView } from "../../lib/drift-alerts";
 	import { FIND_ROUTES } from "../../lib/find/routes";
+	import { frequencyWords, type RunFrequency } from "../../lib/run-frequency";
 	import {
 		acceptComparisonWatch,
+		answerCheckSchedule,
 		checkComparisonWatch,
 		checkInFlight,
 		compareNewModelQuery,
@@ -46,11 +49,13 @@
 		collapsible?: boolean;
 		/** Start open; with collapsible only. */
 		defaultOpen?: boolean;
+		/** The organization's schedule, when the page has changed it since this watch loaded. */
+		orgSchedule?: PromptWatchAccess["orgSchedule"];
 		/** The alert a link opened this row for. */
 		linkedAlert?: DriftAlertView | null;
 	}
 
-	let { orgId, quickCompareId, initial, choice, comparisonHref, hasChoice = true, onchange, collapsible = false, defaultOpen = false, linkedAlert = null }: Props = $props();
+	let { orgId, quickCompareId, initial, choice, comparisonHref, hasChoice = true, onchange, collapsible = false, defaultOpen = false, orgSchedule, linkedAlert = null }: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let open = $state(defaultOpen);
 
@@ -63,6 +68,8 @@
 	let error = $state<string | null>(null);
 	/** Percent, as shown; the API keeps a fraction. */
 	let thresholdDraft = $state<number | null>(85);
+	/** Empty follows the organization's schedule. */
+	let frequencyDraft = $state<RunFrequency | "">("");
 	let pollTimer: ReturnType<typeof setTimeout> | null = null;
 	const headingId = `choice-watch-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -73,6 +80,7 @@
 		access = next.access;
 		if (next.watch) {
 			thresholdDraft = percent(next.watch.similarityThreshold);
+			frequencyDraft = next.watch.frequency ?? "";
 			onchange?.(next.watch);
 		}
 		schedulePoll();
@@ -127,6 +135,9 @@
 		Number.isInteger(thresholdDraft) && threshold >= 0.5 && threshold <= 0.99 ? null : "Use a whole number from 50 to 99.",
 	);
 	const thresholdChanged = $derived(watch !== null && !thresholdProblem && threshold !== watch.similarityThreshold);
+	const frequencyChanged = $derived(watch !== null && frequencyDraft !== (watch.frequency ?? ""));
+	const limits = $derived(access && { limit: access.limit, orgSchedule: orgSchedule ?? access.orgSchedule });
+	const checks = $derived(limits && answerCheckSchedule(watch, limits));
 	const credits = $derived(access?.creditsPerCheck ?? 1);
 	const creditsLabel = $derived(`${credits} ${credits === 1 ? "credit" : "credits"}`);
 
@@ -176,7 +187,7 @@
 			<div class="flex items-start justify-between gap-3">
 				<div class="min-w-0">
 					<h3 id="{headingId}-answer" class="text-sm font-semibold">Answer changes</h3>
-					<p class="mt-0.5 text-xs text-ink-muted">{creditsLabel} per check · on your drift schedule</p>
+					<p class="mt-0.5 text-xs text-ink-muted">{creditsLabel} per check{checks ? ` · ${frequencyWords(checks.frequency)}` : ""}</p>
 				</div>
 				{#if collapsible}
 					<!-- The row above has this switch. -->
@@ -201,9 +212,14 @@
 							{formatTime(watch.lastCheck.finishedAt ?? watch.lastCheck.queuedAt)}{#if watch.lastCheck.similarity !== null}{` · ${percent(watch.lastCheck.similarity)}% similar`}{/if}{` · ${watch.lastCheck.trigger === "manual" ? "checked by hand" : "on schedule"}`}
 						</dd>
 					{/if}
+					<dt class="text-ink-subtle">Next check</dt>
+					<dd>{checks?.nextAt && checks.nextAt.getTime() > Date.now() ? formatTime(checks.nextAt.toISOString()) : "Due now"}</dd>
 					<dt class="text-ink-subtle">Alert when</dt>
 					<dd>the answer is less than {percent(watch.similarityThreshold)}% similar</dd>
 				</dl>
+				{#if checks?.heldBack}
+					<p class="notice notice--info px-4 py-3 text-sm">{checks.heldBack}</p>
+				{/if}
 				{#if watch.lastCheck?.status === "failed" || watch.lastCheck?.status === "skipped"}
 					<p class="text-sm text-ink-muted">
 						{watch.lastCheck.errorMessage}{watch.lastCheck.refunded ? " Its credits were refunded." : ""}
@@ -231,18 +247,36 @@
 						</button>
 						<details class="text-sm">
 							<summary class="link cursor-pointer py-1">Answer check settings</summary>
-							<form class="mt-2 flex flex-wrap items-end gap-2" onsubmit={(event) => {
+							<form class="mt-2 space-y-3" onsubmit={(event) => {
 								event.preventDefault();
-								if (!thresholdProblem) void act(() => setComparisonWatch(orgId, quickCompareId, { enabled: true, similarityThreshold: threshold }), "Could not save the threshold");
+								if (thresholdProblem) return;
+								void act(() => setComparisonWatch(orgId, quickCompareId, {
+									enabled: true,
+									similarityThreshold: threshold,
+									// Sent only when changed: a saved choice that is now over the limit stays as it is.
+									...(frequencyChanged ? { frequency: frequencyDraft || null } : {}),
+								}), "Could not save the settings");
 							}}>
+								{#if limits}
+									<FrequencyPicker
+										id="{headingId}-frequency"
+										label="Check the answer"
+										bind:value={frequencyDraft}
+										limit={limits.limit}
+										emptyLabel="On the organization's schedule ({limits.orgSchedule})"
+										emptyFrequency={limits.orgSchedule}
+										creditsPerRun={credits}
+										run="check"
+									/>
+								{/if}
 								<div>
 									<label class="form-label text-xs" for="{headingId}-threshold">Alert when the answer is less than this % similar</label>
 									<input id="{headingId}-threshold" class="form-input mt-1 w-24" type="number" min="50" max="99" step="1" bind:value={thresholdDraft} aria-invalid={Boolean(thresholdProblem)} />
+									{#if thresholdProblem}<p class="mt-1 text-xs text-danger">{thresholdProblem}</p>{/if}
+									<p class="mt-1 text-xs text-ink-subtle">100% means the same answer. Lower values allow more rewording before an alert.</p>
 								</div>
-								<button type="submit" class="btn btn--sm" disabled={busy || !thresholdChanged}>Save</button>
+								<button type="submit" class="btn btn--secondary btn--sm" disabled={busy || Boolean(thresholdProblem) || !(thresholdChanged || frequencyChanged)}>Save</button>
 							</form>
-							{#if thresholdProblem}<p class="mt-1 text-xs text-danger">{thresholdProblem}</p>{/if}
-							<p class="mt-1 text-xs text-ink-subtle">100% means the same answer. Lower values allow more rewording before an alert.</p>
 						</details>
 					</div>
 				{/if}
@@ -312,7 +346,7 @@
 		</div>
 		</div>
 		{#if access && !access.canConfigure && !watch?.enabled && !newModelsOn}
-			<p class="text-xs text-ink-subtle">Ask someone who can configure drift monitoring to turn these on.</p>
+			<p class="text-xs text-ink-subtle">Ask someone who can run comparisons to turn these on.</p>
 		{/if}
 	{/if}
 {/snippet}

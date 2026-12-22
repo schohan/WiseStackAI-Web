@@ -27,7 +27,8 @@ export async function GET(context: APIContext): Promise<Response> {
 }
 
 /**
- * `{ enabled, similarityThreshold? }` turns the answer check on (baseline: the chosen answer) or off.
+ * `{ enabled, similarityThreshold?, frequency? }` turns the answer check on (baseline: the chosen answer)
+ * or off. A frequency faster than the run limit is refused; null follows the organization's schedule.
  * `{ newModels }` turns the new model watch on or off. One of the two per request.
  */
 export async function PUT(context: APIContext): Promise<Response> {
@@ -50,7 +51,7 @@ export async function PUT(context: APIContext): Promise<Response> {
     const watch = typeof body.newModels === "boolean"
       ? await service.watchNewModels(trial._id, body.newModels, ctx)
       : body.enabled
-        ? await service.enable(trial._id, { similarityThreshold: body.similarityThreshold }, ctx)
+        ? await service.enable(trial._id, { similarityThreshold: body.similarityThreshold, frequency: body.frequency }, ctx)
         : await service.disable(trial._id, ctx);
     const alert = (await service.openAlerts([watch._id])).get(watch._id.toString());
     return jsonResponse({ watch: serializePromptWatch(watch, alert), access: auth.access });

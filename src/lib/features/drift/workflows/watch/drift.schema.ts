@@ -4,6 +4,8 @@ import type { ModelCompliance, ModelPricing } from "../../../model-registry/work
 
 export const DRIFT_ALERTS_COLLECTION = "driftAlerts";
 export const DRIFT_CONFIGS_COLLECTION = "driftConfigs";
+/** An organization's schedule until an admin changes it. */
+export const DEFAULT_DRIFT_SCHEDULE = "daily" as const;
 export const DRIFT_WATCH_SNAPSHOTS_COLLECTION = "driftWatchSnapshots";
 
 export type DriftAlertType =
@@ -160,6 +162,8 @@ export interface DriftWatchSnapshotDocument {
 	capturedAt: Date;
 	/** Eval run submitted for this watch that is not terminal yet. */
 	functionalRunId?: ObjectId;
+	/** When the last one was submitted. The benchmark run limit spaces them. */
+	functionalRunAt?: Date;
 }
 
 export interface DriftAlertSummary {

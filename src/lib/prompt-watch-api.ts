@@ -1,6 +1,7 @@
 import type { DriftAlertView } from "./drift-alerts";
 import type { DriftScheduleView } from "./drift-schedule";
 import { formatPer1MPrice } from "./find/model-pricing";
+import { heldBackNote, nextRunAt, runsPerMonth, strictest, type RunFrequency, type RunLimit } from "./run-frequency";
 
 /** Browser calls for drift watches on a comparison's model choice. */
 
@@ -15,6 +16,9 @@ export interface PromptWatchView {
   baseline: { text: string; capturedAt: string; source: "comparison" | "check"; embeddingModel?: string };
   similarityThreshold: number;
   enabled: boolean;
+  /** How often the answer check runs; null follows the organization's schedule. */
+  frequency: RunFrequency | null;
+  lastScheduledAt: string | null;
   lastCheck: {
     id: string;
     status: PromptCheckStatus;
@@ -62,6 +66,10 @@ export interface PromptWatchAccess {
   canConfigureApproved: boolean;
   canSettleAlerts: boolean;
   canEditSchedule: boolean;
+  /** The fastest an answer check may repeat, and who set that. */
+  limit: RunLimit;
+  /** What an answer check with no frequency of its own follows. */
+  orgSchedule: "daily" | "weekly";
 }
 
 /** A model choice nobody has turned a watch on for. */
@@ -112,7 +120,7 @@ export function fetchComparisonWatch(orgId: string, matchId: string) {
   return call<{ watch: PromptWatchView | null; access: PromptWatchAccess; schedule: DriftScheduleView | null }>(base(orgId, matchId));
 }
 
-export function setComparisonWatch(orgId: string, matchId: string, input: { enabled: boolean; similarityThreshold?: number }) {
+export function setComparisonWatch(orgId: string, matchId: string, input: { enabled: boolean; similarityThreshold?: number; frequency?: RunFrequency | null }) {
   return call<{ watch: PromptWatchView; access: PromptWatchAccess }>(base(orgId, matchId), { ...json(input), method: "PUT" });
 }
 
@@ -134,6 +142,34 @@ export function acceptComparisonWatch(orgId: string, matchId: string) {
 
 export function listProjectPromptWatches(orgId: string, projectId: string) {
   return call<ProjectWatchesView>(`/api/orgs/${orgId}/projects/${projectId}/prompt-watches`);
+}
+
+/** How often a watch's answer check really runs, when it is next due, and why it is slower than set. */
+export function answerCheckSchedule(
+  watch: Pick<PromptWatchView, "frequency" | "lastScheduledAt"> | null,
+  access: Pick<PromptWatchAccess, "limit" | "orgSchedule">,
+): { frequency: RunFrequency; nextAt: Date | null; heldBack: string | null } {
+  const chosen = watch?.frequency ?? access.orgSchedule;
+  return {
+    frequency: strictest(chosen, access.limit.fastest),
+    // Never checked on schedule: due on the scheduler's next pass.
+    nextAt: watch?.lastScheduledAt ? nextRunAt(watch.lastScheduledAt, chosen, access.limit.fastest) : null,
+    heldBack: heldBackNote(chosen, access.limit, watch?.frequency ? "Chosen" : "Organization schedule"),
+  };
+}
+
+/** "3 answer checks, about 90 credits a month", or that nothing paid runs. */
+export function answerCheckCostLabel(
+  watches: readonly (Pick<PromptWatchView, "enabled" | "frequency" | "lastScheduledAt"> | null)[],
+  access: Pick<PromptWatchAccess, "limit" | "orgSchedule" | "creditsPerCheck">,
+): string {
+  const on = watches.filter((watch) => watch?.enabled);
+  if (on.length === 0) return "no paid checks on";
+  const credits = on.reduce(
+    (sum, watch) => sum + access.creditsPerCheck * runsPerMonth(answerCheckSchedule(watch, access).frequency),
+    0,
+  );
+  return `${on.length} answer ${on.length === 1 ? "check" : "checks"}, about ${credits.toLocaleString()} credits a month`;
 }
 
 /** One line on what the last check found, for a status chip. */

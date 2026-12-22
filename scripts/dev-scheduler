@@ -2,8 +2,8 @@
 #
 # Run the maintenance pass on a schedule in development, as the `scheduler` service in
 # deploy/compose.yaml does for a deployed stack: watch checks, webhook retries, registry
-# refreshes, stuck jobs and retention. Each organization's watches still run on its own daily
-# or weekly schedule; this only decides how often we look for due work.
+# refreshes, stuck jobs and retention. Each watch and scheduled benchmark still runs at
+# its own frequency; this only decides how often we look for due work.
 #
 # Usage: from repo root:
 #   pnpm dev:scheduler          (pnpm dev:full starts it with the web app and worker)

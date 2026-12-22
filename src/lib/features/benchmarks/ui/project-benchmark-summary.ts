@@ -104,6 +104,7 @@ function formatCount(count: number, singular: string, plural = `${singular}s`): 
 function formatRunTrigger(run: ProjectBenchmarkRun): string {
 	if (run.runTrigger === "example_copy") return "Saved example";
 	if (run.runTrigger === "manual_rerun") return "Manual run";
+	if (run.runTrigger === "scheduled") return "Scheduled run";
 	if (run.runTrigger === "drift" || run.triggeredByDriftAlertId) return "Drift re-benchmark";
 	return "Initial run";
 }

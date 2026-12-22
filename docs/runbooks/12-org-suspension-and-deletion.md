@@ -12,6 +12,7 @@ A superadmin suspends an org (for non-payment or abuse) or reactivates it. Suspe
 | Org APIs (`/api/orgs/<id>/…`) | 403 `ORG_SUSPENDED`, whatever the route |
 | The org's API keys, MCP and A2A | 403 `ORG_SUSPENDED` |
 | Scheduled drift scans | Skipped (no scan, no charge); the turn is still recorded |
+| Scheduled answer checks and benchmarks | Skipped, nothing charged. On reactivation, what is overdue runs once |
 | Superadmins | Full access, including "Assume organization" |
 | Jobs already running | Still report back, so results and refunds settle |
 
@@ -26,7 +27,7 @@ From then on:
 
 - its members are sent to `/app/suspended`;
 - its API calls, API keys and agents get 403 `ORG_SUSPENDED`;
-- its scheduled drift scans stop.
+- its scheduled drift scans, answer checks and benchmarks stop.
 
 Jobs already running finish and settle their credits. Superadmins keep access, to inspect it and to reactivate it. The change is in the audit log (`auditLogs`, actions on the organization).
 

@@ -2,6 +2,7 @@
 import GovernanceDashboard from "../../../components/governance/GovernanceDashboard.svelte";
 import DecisionApprovalSettings from "../../../components/governance/DecisionApprovalSettings.svelte";
 import PiiPolicySettings from "../../../components/governance/PiiPolicySettings.svelte";
+import RunLimitsForm from "../../../components/governance/RunLimitsForm.svelte";
 import SettingsLayout from "../../../layouts/SettingsLayout.astro";
 import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
@@ -51,6 +52,7 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 >
   {canReadDecisions && <DecisionApprovalSettings client:load orgId={ctx.orgId} />}
   {canReadDatasets && <PiiPolicySettings client:load orgId={ctx.orgId} />}
+  <RunLimitsForm client:load orgId={ctx.orgId} />
   <GovernanceDashboard
     client:load
     orgId={ctx.orgId}

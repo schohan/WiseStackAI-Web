@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import type { RunFrequency } from "../../../../run-frequency";
 import { TICKET_ROUTING_METRICS, TICKET_ROUTING_METRIC_IDS } from "./ticket-routing";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
@@ -109,7 +110,7 @@ export interface BenchmarkArtifactDocument {
  */
 export type BenchmarkKind = "definition" | "run" | "decision";
 
-export type BenchmarkRunTrigger = "initial" | "manual_rerun" | "drift" | "example_copy";
+export type BenchmarkRunTrigger = "initial" | "manual_rerun" | "scheduled" | "drift" | "example_copy";
 
 // ── Config ──────────────────────────────────────────────────────────
 
@@ -166,10 +167,20 @@ export interface BenchmarkOptions {
   enableConfidenceScoring: boolean;
   trackLatencyBreakdown: boolean;
   storeRawOutputs: boolean;
-  continuousBenchmark?: {
-    enabled: boolean;
-    trigger: "weekly" | "model_release" | "dataset_version" | "drift_detection";
-  };
+}
+
+/** Repeat runs of a benchmark. Stored on its definition; absent means it runs only by hand. */
+export interface BenchmarkSchedule {
+  /** As chosen. The run limits can hold it back; see `run-limits.ts`. */
+  frequency: RunFrequency;
+  /** Runs are recorded and charged as this person's. */
+  setBy: ObjectId;
+  /** When it was turned on. The first run comes one interval later. */
+  since: Date;
+  /** When a run was last due and taken, whether or not it could start. */
+  lastRunAt?: Date;
+  /** Why the last one couldn't start. Cleared when one does. */
+  problem?: string;
 }
 
 export interface BenchmarkProgress {
@@ -309,6 +320,8 @@ export interface BenchmarkDocument {
   /** Latest model decision submitted for approval (see BenchmarkRecommendation). */
   recommendation?: BenchmarkRecommendation;
   driftWatch?: BenchmarkDriftWatchConfig;
+  /** Repeat runs (kind=definition). */
+  schedule?: BenchmarkSchedule;
   /** Approved governance baseline configured on a definition. */
   baseline?: BenchmarkBaseline;
   /** Gate benchmark captured when this run completed. */

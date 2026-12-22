@@ -61,6 +61,7 @@ export const HELP_BY_PAGE: Record<string, Topic> = {
 	"/app/admin/spend": "admin-spend",
 	"/app/admin/discovery-categories": "admin-discovery-categories",
 	"/app/admin/platform-models": "admin-platform-models",
+	"/app/admin/run-limits": "admin-run-limits",
 	"/app/admin/provenance": "admin-provenance",
 	"/app/admin/api-console": "admin-api-console",
 };

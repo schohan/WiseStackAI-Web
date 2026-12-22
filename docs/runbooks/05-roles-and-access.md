@@ -58,6 +58,7 @@ db.rolePermissions.aggregate([
 | 403 `FORBIDDEN` on one action | The role lacks that permission key | Change the role, or the seed if the role itself is wrong |
 | 403 on everything in an org | Membership is `deactivated` or `deleted` | Reactivate or restore (see 11) |
 | Member sees some teams' projects but not others | Team-level membership | Add an org-level role, or add them to the team |
+| 400 `FASTER_THAN_LIMIT` when saving a schedule | The frequency is faster than the platform's or the org's run limit (see 13) | An org admin loosens theirs in Settings → Governance, a superadmin the platform's in Admin → Run limits |
 | "Cannot remove the last org_admin from the organization" | Safety check | Promote someone else first |
 | Tenant page or list: "Could not assume …" | `POST /api/superadmin/assume-org` answered 400 `VALIDATION_ERROR` (body without `orgId`), 404 (org gone) or 403 (not a superadmin) | Post through `src/lib/assume-org-api.ts`. Check the response in the browser's network tab |
 | Header says "Viewing as: All organizations" after assuming | A page passes "All organizations" for every superadmin. Pass `ctx.orgName` when `ctx.assumedOrg` is set (see `src/pages/app/index.astro`) | Fix that page's `orgName` prop |

@@ -419,6 +419,28 @@ export const adminTopics = {
 			},
 		],
 	},
+	"admin-run-limits": {
+		title: "Run limits",
+		subtitle: "The fastest that scheduled work may repeat.",
+		purpose: "Set the ceiling for every organization. An org admin can choose a slower limit for their own organization, never a faster one.",
+		sections: [
+			{
+				title: "What each one covers",
+				items: [
+					{ term: "Comparison watches", text: "paid answer checks on a chosen model. Every day until you change it." },
+					{ term: "Benchmarks", text: "scheduled runs, and automatic quality re-checks of approved models. Every week until you change it." },
+				],
+			},
+			{
+				title: "When you change one",
+				items: [
+					{ text: "It applies from the next scheduler pass, a few minutes later, to schedules already saved as well as new ones." },
+					{ text: "Nobody's choice is rewritten. A schedule that is now too fast runs at the limit and says so; loosen the limit and it speeds up again." },
+					{ text: "Checks and runs started by hand aren't limited." },
+				],
+			},
+		],
+	},
 	"admin-provenance": {
 		title: "Model provenance",
 		subtitle: "Where each model's data came from.",

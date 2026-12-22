@@ -129,6 +129,15 @@ export const settingsTopics = {
 		purpose: "Set who signs off a model, how personal data in test cases is handled, and which rules approved models are checked against. Organization admins can change these.",
 		sections: [
 			{
+				title: "Run limits",
+				items: [
+					{ term: "Comparison watches", text: "the fastest a member can repeat a paid answer check." },
+					{ term: "Benchmarks", text: "the fastest a member can repeat a benchmark. Also spaces out automatic quality re-checks of approved models." },
+					{ term: "Same as the platform", text: "sets no limit of your own. You can choose slower than the platform's limit, never faster." },
+					{ text: "A tighter limit also slows schedules people already saved. Loosen it and their own choice applies again. Runs started by hand aren't limited." },
+				],
+			},
+			{
 				title: "Decision approvals",
 				items: [
 					{ term: "Approvers", text: "everyone whose role can approve, or only the people you pick. Those you pick still need such a role." },

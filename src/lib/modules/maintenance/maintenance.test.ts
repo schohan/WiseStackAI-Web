@@ -16,6 +16,8 @@ vi.mock("../../features/drift/workflows/watch/drift-scheduler", () => ({
     return task();
   },
 }));
+vi.mock("../../features/drift/workflows/prompt-check/prompt-check-scheduler", () => ({ runDuePromptChecks: task }));
+vi.mock("../../features/benchmarks/workflows/runs/benchmark-scheduler", () => ({ runDueBenchmarks: task }));
 vi.mock("../webhook/webhook.service", () => ({ runDueWebhookDeliveries: task }));
 vi.mock("../platform-jobs/platform-job-scheduler", () => ({ runDuePlatformJobs: task }));
 vi.mock("../../features/operations/reconcile-stale-jobs", () => ({ reconcileStaleExecutionJobs: task }));
@@ -45,9 +47,9 @@ beforeEach(async () => {
 describe("runMaintenance", () => {
   it("runs every task, then frees the lease for the next run", async () => {
     expect((await runMaintenance(db, "a")).ran).toBe(true);
-    expect(ran.count).toBe(7);
+    expect(ran.count).toBe(9);
     expect((await runMaintenance(db, "b")).ran).toBe(true);
-    expect(ran.count).toBe(14);
+    expect(ran.count).toBe(18);
   });
 
   it("skips a run that overlaps another, so nothing is done twice", async () => {
@@ -61,7 +63,7 @@ describe("runMaintenance", () => {
 
     ran.release!();
     expect((await first).ran).toBe(true);
-    expect(ran.count).toBe(7);
+    expect(ran.count).toBe(9);
   });
 
   it("takes over a lease left by a run that died", async () => {

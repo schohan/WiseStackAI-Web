@@ -11,7 +11,8 @@ Org admins generate reports (cost planning, decision audit, compliance conformit
 3. Download: `src/pages/api/orgs/[orgId]/reports/[reportId]/download.ts`.
 4. Spend: org page `src/pages/app/spend.astro`, platform page `src/pages/app/admin/spend.astro`. Both read `creditUsageRecords` through `src/lib/features/spend/workflows/reporting/credit-spend.service.ts`.
 5. Maintenance: the image command `main.mjs maintenance` (`src/runtime/main.ts`) calls `runMaintenance` in `src/lib/modules/maintenance/maintenance.ts`. The `scheduler` service in `deploy/compose.yaml` runs it every `MAINTENANCE_INTERVAL_SECONDS` (300); on a managed platform, a scheduled task runs the same command; in development `pnpm dev:full` starts `scripts/dev-scheduler`, which runs it at the same interval (`pnpm dev:test` and `pnpm dev:e2e` do not, so tests stay predictable). A lease in `maintenanceLease` (15 minutes, freed when the pass ends) lets only one pass run at a time, so overlapping schedules are safe. Each pass runs:
-   - `runDueDriftScans` (see 13)
+   - `runDueDriftScans` and `runDuePromptChecks` (answer checks; see 13)
+   - `runDueBenchmarks` (scheduled benchmarks; see 08)
    - `reconcileStaleExecutionJobs` (stuck runs; see 08)
    - `runDuePlatformJobs` (queues due registry refreshes; a worker runs them, see `docs/features/model-ingestion.md`)
    - `runDueWebhookDeliveries` (webhook retries)

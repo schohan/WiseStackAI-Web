@@ -45,8 +45,8 @@ const run: BenchmarkDocument = {
     enableConfidenceScoring: true,
     trackLatencyBreakdown: true,
     storeRawOutputs: true,
-    continuousBenchmark: { enabled: true, trigger: "weekly" },
   },
+  schedule: { frequency: "weekly" as const, setBy: new ObjectId(), since: new Date() },
 };
 
 function fixture() {
@@ -86,7 +86,7 @@ describe("copying a benchmark", () => {
     expect(draft.progress).toBeUndefined();
     expect(draft.completedAt).toBeUndefined();
     expect(draft.definitionId).toBeUndefined();
-    expect(draft.options?.continuousBenchmark).toBeUndefined();
+    expect(draft.schedule).toBeUndefined();
   });
 
   it("copies the current setup from the overview", async () => {

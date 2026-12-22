@@ -37,6 +37,7 @@ const BY_RESOURCE: Record<string, RequestType> = {
   teams: "members",
   "ai-defaults": "members",
   "model-access": "members",
+  "run-limits": "members",
   invites: "invites",
   billing: "payments",
   projects: "projects",

@@ -245,15 +245,16 @@ export const projectTopics = {
 				items: [
 					{ term: "Baseline", text: "the answer each new one is compared with. It starts as the answer you chose." },
 					{ term: "Alert when the answer is less than this % similar", text: "from 50 to 99, normally 85. Similarity compares meaning, so rewording scores high. Lower it if you get alerts for harmless rewording; raise it if exact wording matters." },
+					{ term: "Check the answer", text: "how often it runs. Leave it on the organization's schedule or give this watch its own. Only choices within the limit are listed; a watch set faster before the limit changed runs at the limit." },
 					{ term: "Accept as new baseline", text: "use when the new answer is fine. Later checks compare with it." },
-					{ term: "Check now", text: "runs one paid check at once, without waiting for the schedule." },
+					{ term: "Check now", text: "runs one paid check at once, without waiting for the schedule. The limit doesn't apply." },
 				],
 			},
 			{
 				title: "Schedule",
 				note: "These settings apply to every project in the organization, and only an organization admin can change them.",
 				items: [
-					{ term: "Run checks", text: "every day or every week." },
+					{ term: "Scan for model changes", text: "every day or every week. Answer checks without a frequency of their own follow it too." },
 					{ term: "Smallest saving to alert on", text: "how much cheaper another model must be, in percent, before you hear about it. Normally 15." },
 				],
 			},

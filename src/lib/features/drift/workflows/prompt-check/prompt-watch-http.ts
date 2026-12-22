@@ -11,7 +11,9 @@ import {
 } from "../../../quick-compare/workflows/quick-compare/quick-compare.schema";
 import { getDriftAccess } from "../watch/drift-access";
 import { DriftRepository } from "../watch/drift.repository";
-import type { DriftAlertDocument } from "../watch/drift.schema";
+import { DEFAULT_DRIFT_SCHEDULE, type DriftAlertDocument, type DriftConfigDocument } from "../watch/drift.schema";
+import { getRunLimit } from "../../../../modules/run-limits/run-limits";
+import type { RunLimit } from "../../../../run-frequency";
 import type { DriftScheduleView } from "../../../../drift-schedule";
 import { PromptWatchError, type PromptWatchDocument } from "./prompt-watch.schema";
 import { PROMPT_CHECK_CREDITS } from "./prompt-watch.service";
@@ -32,6 +34,10 @@ export interface PromptWatchAccess {
   canSettleAlerts: boolean;
   /** Change the organization's drift schedule. */
   canEditSchedule: boolean;
+  /** The fastest an answer check may repeat, and who set that. */
+  limit: RunLimit;
+  /** What an answer check with no frequency of its own follows. */
+  orgSchedule: DriftConfigDocument["schedule"];
 }
 
 /**
@@ -45,20 +51,24 @@ export async function withPromptWatchAuth(context: APIContext, need: "view" | "c
   const orgId = await resolveTenantContext(db, context.params, session);
   if (orgId instanceof Response) return orgId;
   // requirePermission also holds an API-key session to its grants; the key set below only shapes the UI.
-  for (const permission of need === "configure" ? (["drift.configure", "quickCompare.run"] as const) : (["drift.view"] as const)) {
-    const denied = await requirePermission(db, session.user.id, orgId, permission);
-    if (denied instanceof Response) return denied;
-  }
+  const denied = await requirePermission(db, session.user.id, orgId, need === "configure" ? "quickCompare.run" : "drift.view");
+  if (denied instanceof Response) return denied;
   const keys = await permissionKeysForUser(db, session.user.id, orgId);
-  const drift = await getDriftAccess(db, orgId);
+  const [drift, limit, config] = await Promise.all([
+    getDriftAccess(db, orgId),
+    getRunLimit(db, orgId, "comparisonWatch"),
+    new DriftRepository(db, orgId).findConfig(),
+  ]);
   const access: PromptWatchAccess = {
     featureEnabled: drift.featureEnabled,
     canView: keys.has("drift.view"),
-    canConfigure: keys.has("drift.configure") && keys.has("quickCompare.run"),
+    canConfigure: keys.has("quickCompare.run"),
     creditsPerCheck: PROMPT_CHECK_CREDITS,
     canConfigureApproved: keys.has("benchmark.run"),
     canSettleAlerts: keys.has("drift.configure"),
     canEditSchedule: keys.has("org.manage"),
+    limit,
+    orgSchedule: config?.schedule ?? DEFAULT_DRIFT_SCHEDULE,
   };
   if (!access.featureEnabled) {
     return jsonResponse({ error: "Drift monitoring is not enabled for this organization", code: "FEATURE_DISABLED" }, 403);
@@ -107,6 +117,8 @@ export function serializePromptWatch(watch: PromptWatchDocument, alert?: DriftAl
     baseline: { ...baseline, capturedAt: baseline.capturedAt.toISOString() },
     similarityThreshold: watch.similarityThreshold,
     enabled: watch.enabled,
+    frequency: watch.frequency ?? null,
+    lastScheduledAt: watch.lastScheduledAt?.toISOString() ?? null,
     lastCheck: watch.lastCheck
       ? {
           id: watch.lastCheck.id,

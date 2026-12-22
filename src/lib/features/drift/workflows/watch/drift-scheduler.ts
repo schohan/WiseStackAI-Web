@@ -4,7 +4,6 @@ import { scanWatchedApprovedModels, type DriftScanResult } from "./drift-scanner
 import { runFunctionalDriftChecks, type FunctionalExecuteInput, type FunctionalRunOutcome } from "./drift-functional-runner";
 import { DRIFT_CONFIGS_COLLECTION, type DriftConfigDocument } from "./drift.schema";
 import { isOrgSuspended } from "../../../../modules/organization/org-suspension";
-import { queueDuePromptChecks } from "../prompt-check/prompt-check-scheduler";
 import { scanNewModelsForPromptWatches } from "../prompt-check/prompt-watch-new-models";
 
 /**
@@ -51,11 +50,11 @@ export async function runDueDriftScans(
 			const functional = await runFunctionalDriftChecks(db, {
 				organizationId: config.organizationId,
 				execute: deps?.execute,
+				now,
 			});
 			result.alertsCreated += functional.alertsCreated;
-			// Model choice watches: queue a re-check of each; their alerts arrive when the worker finishes.
-			await queueDuePromptChecks(db, config.organizationId, { maxCredits: config.maxCreditsPerRun });
-			// And their new model watches: free, alert only.
+			// Model choices' new model watches: free, alert only. Their paid answer checks each run on
+			// their own frequency (runDuePromptChecks).
 			const newModels = await scanNewModelsForPromptWatches(db, config.organizationId);
 			result.alertsCreated += newModels.alertsCreated;
 			results.push(result);

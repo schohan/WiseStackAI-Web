@@ -73,6 +73,7 @@ export const AUDIT_ACTIONS = [
   "dataset.pii_acknowledge",
   "org.pii_policy_update",
   "org.model_access_update",
+  "org.run_limits_update",
 
   // Benchmark
   "benchmark.create",
@@ -100,6 +101,7 @@ export const AUDIT_ACTIONS = [
   "benchmark.delete",
   "benchmark.discard",
   "benchmark.governance.configure",
+  "benchmark.schedule",
 
   // Model trials
   "quickCompare.create",

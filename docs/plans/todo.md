@@ -1,3 +1,16 @@
+# Choose how often watches and benchmarks run, within limits (2026-12-22, built)
+
+Watches all followed one organization schedule, and benchmarks couldn't repeat at all.
+
+- [x] 1. People who run comparisons turn on a watch and choose how often its answer check runs. Before, only org admins could.
+- [x] 2. A benchmark can repeat on its own, from a Schedule panel on its page.
+- [x] 3. Org admins set the fastest allowed for each (Settings → Governance); superadmins set the platform's (Admin → Run limits), which an org can't loosen.
+- [x] 4. The strictest limit applies on every save and every scheduler pass, so tightening one also slows schedules saved earlier. Nobody's choice is rewritten.
+- [x] 5. Pickers list only allowed choices, say whose limit it is, and show the credits a month.
+- [x] 6. Tests for both limit levels, roles, the due checks and overlapping passes. Help, runbooks 05, 08, 10, 11 and 13.
+
+---
+
 # Help on every screen (2026-12-22, built)
 
 Few screens explained themselves, each in its own way: a popover, a folded paragraph, a box that expanded, a side panel.

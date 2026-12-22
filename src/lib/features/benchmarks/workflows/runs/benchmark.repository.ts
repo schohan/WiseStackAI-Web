@@ -7,6 +7,7 @@ import {
   BENCHMARK_RESULTS_COLLECTION,
   BENCHMARK_TRACES_COLLECTION,
   type BenchmarkDocument,
+  type BenchmarkSchedule,
   type BenchmarkArtifactDocument,
   type BenchmarkResultDocument,
   type BenchmarkResultFilters,
@@ -197,7 +198,6 @@ export class BenchmarkRepository {
         enableConfidenceScoring: input.options?.enableConfidenceScoring ?? true,
         trackLatencyBreakdown: input.options?.trackLatencyBreakdown ?? true,
         storeRawOutputs: input.options?.storeRawOutputs ?? true,
-        continuousBenchmark: input.options?.continuousBenchmark,
       };
       doc.progress = { completed: 0, total: 0 };
       if (input.config?.temperature !== undefined) {
@@ -631,6 +631,16 @@ export class BenchmarkRepository {
         },
         { returnDocument: "after" },
       );
+  }
+
+  async setSchedule(id: ObjectId, schedule: BenchmarkSchedule | null): Promise<BenchmarkDocument | null> {
+    return this.db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).findOneAndUpdate(
+      { _id: id, organizationId: this.orgId, kind: "definition" },
+      schedule
+        ? { $set: { schedule, updatedAt: new Date() } }
+        : { $unset: { schedule: "" }, $set: { updatedAt: new Date() } },
+      { returnDocument: "after" },
+    );
   }
 
   async setGovernance(
