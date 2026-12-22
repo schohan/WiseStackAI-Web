@@ -34,6 +34,7 @@ const MODELS = [
 
 const input = (patch: Partial<BenchmarkRunInput> = {}): BenchmarkRunInput => ({
   runId: "run_runtime",
+  logIds: { benchmarkId: "run_runtime" },
   samples: [caseOf("case-1", "Q1", "answer one"), caseOf("case-2", "Q2", "answer two")],
   metrics: ["accuracy", "completeness"],
   matchingMode: "flexible",

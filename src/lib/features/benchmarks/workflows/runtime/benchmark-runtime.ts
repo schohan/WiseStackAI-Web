@@ -47,6 +47,8 @@ export const DEFAULT_MAX_AGENT_STEPS = 8;
 /** Everything a run needs, rebuilt by the worker from the benchmark. Holds no credentials. */
 export interface BenchmarkRunInput {
   runId: string;
+  /** The benchmark and run, as log lines name them. */
+  logIds: { benchmarkId: string; runId?: string };
   /** Dataset cases, as stored on the dataset version. */
   samples: unknown[];
   fieldSchema?: unknown;

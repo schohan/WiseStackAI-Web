@@ -96,7 +96,7 @@ export async function POST({
       payload.balanceAfterRun = balanceAfterRun;
     }
 
-    trace.info({ status: benchmark.status, runId: payload.runId }, "benchmark run accepted");
+    trace.info({ status: benchmark.status }, "benchmark run accepted");
     return jsonResponse(payload, 202);
   } catch (err) {
     const refusal = modelRefusal(err);

@@ -23,7 +23,7 @@ export function benchmarkRunJobHandler(db: Db, fetchFn?: FetchLike): JobHandler<
       const input = await benchmarks.buildRunInput(benchmarkId);
       // Cancelled, or already finished by an earlier attempt.
       if (!input) return;
-      const log = benchmarkTrace("job.run", { orgId: payload.organizationId, benchmarkId: payload.benchmarkId, jobId: payload.benchmarkId });
+      const log = benchmarkTrace("job.run", { orgId: payload.organizationId, ...input.logIds });
       log.info({ mock: payload.mock, models: input.models.length, cases: input.samples.length }, "benchmark started");
 
       const files = new CaseFileService(db, new ObjectId(payload.organizationId));

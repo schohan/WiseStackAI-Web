@@ -3,6 +3,7 @@
  * It names each model by catalog inference id and provider slug; keys are resolved per call
  * by the model client, so none is ever stored with the queued job.
  */
+import { benchmarkLogIds } from "./benchmark-trace";
 import { resolveModelPricing } from "../../../model-registry/workflows/catalog/model-pricing";
 import type { ModelDocument, ProviderDocument } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { resolveInferenceId } from "../../../model-registry/workflows/catalog/staged-to-inference";
@@ -86,6 +87,7 @@ export function benchmarkRunInput(sources: RunInputSources): BenchmarkRunInput {
 
   return {
     runId: benchmark._id.toString(),
+    logIds: benchmarkLogIds(benchmark),
     samples: sources.samples,
     ...(sources.fieldSchema?.length ? { fieldSchema: sources.fieldSchema.map(({ name, type }) => ({ name, type })) } : {}),
     ...(sources.criteria?.length ? { criteria: sources.criteria } : {}),

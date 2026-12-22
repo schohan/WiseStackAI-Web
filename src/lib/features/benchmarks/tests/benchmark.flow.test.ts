@@ -1,7 +1,7 @@
 /**
  * Integration: a run is queued, a worker runs it with the mock model, and its results persist.
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { type Db, ObjectId } from "mongodb";
 import {
   setupTestDb,
@@ -20,6 +20,7 @@ import {
   GOLDEN_DATASET_VERSIONS_COLLECTION,
 } from "../../golden-datasets/workflows/datasets/golden-dataset.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../model-registry/workflows/catalog/model-registry.schema.js";
+import { logger } from "../../../shared/logger.js";
 import { ComplianceService } from "../../../modules/compliance/compliance.service.js";
 
 let db: Db;
@@ -221,6 +222,26 @@ describe("benchmark async flow", () => {
     const line = charge!.models.find((row: { modelId: string }) => row.modelId === String(routerId));
     expect(line).not.toHaveProperty("input1kTokens");
     expect(line.credits).toBeLessThan(0);
+  });
+
+  it("names the benchmark and the run apart in its log lines, from web to worker", async () => {
+    const { evalId } = await seedEvalFixtures();
+    const definitionId = new ObjectId();
+    await db.collection(BENCHMARKS_COLLECTION).updateOne({ _id: evalId }, { $set: { kind: "run", definitionId } });
+    await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({ organizationId: orgId, plan: "starter", creditBalance: 100, status: "active" });
+    const child = vi.spyOn(logger, "child");
+
+    await new BenchmarkService(db, orgId).runBenchmark(evalId, ctx);
+    await runQueuedJobs(db);
+
+    const bound = child.mock.calls.map(([fields]) => fields as Record<string, unknown>).filter(({ workflow }) => workflow === "benchmark");
+    child.mockRestore();
+    expect(bound.map(({ step }) => step)).toEqual(["service.runBenchmark", "job.run"]);
+    for (const fields of bound) {
+      expect(fields).toMatchObject({ benchmarkId: definitionId.toString(), runId: evalId.toString() });
+      // The logger adds the queue job's own id.
+      expect(fields).not.toHaveProperty("jobId");
+    }
   });
 
   it("fails a run whose job failed without recording it, and refunds its credits", async () => {

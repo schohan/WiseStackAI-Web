@@ -8,6 +8,8 @@ export type WorkflowFields = {
   userId?: string;
   jobId?: string;
   benchmarkId?: string;
+  /** One run of a benchmark. */
+  runId?: string;
 };
 
 /** Child logger for one step of a user workflow. Ids are the support search keys. */

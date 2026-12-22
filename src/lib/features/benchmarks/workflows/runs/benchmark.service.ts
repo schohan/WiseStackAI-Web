@@ -54,7 +54,7 @@ import {
   BENCHMARK_INTERNAL_FAILURE_MESSAGE,
   type BenchmarkFailureSource,
 } from "./benchmark-failure-message";
-import { benchmarkTrace } from "./benchmark-trace";
+import { benchmarkLogIds, benchmarkTrace } from "./benchmark-trace";
 import { findApprovalWatches, findApprovalsToReplace, supersedePreviousApprovals } from "./approval-supersede";
 import { isSupersededApproval } from "../../../../find/approval-scope";
 import { BenchmarkPromptChoiceError } from "./prompt-choice";
@@ -298,15 +298,13 @@ export class BenchmarkService {
     benchmarkId: ObjectId,
     ctx: BenchmarkContext,
   ): Promise<BenchmarkDocument> {
+    const benchmark = await this.repo.findById(benchmarkId);
     const log = benchmarkTrace("service.runBenchmark", {
       orgId: this.orgId.toString(),
       userId: ctx.actorId.toString(),
-      benchmarkId: benchmarkId.toString(),
-      jobId: benchmarkId.toString(),
+      ...benchmarkLogIds(benchmark ?? { _id: benchmarkId }),
     });
     log.info("run benchmark started");
-
-    const benchmark = await this.repo.findById(benchmarkId);
     if (!benchmark) {
       log.warn("benchmark not found");
       throw new BenchmarkNotFoundError(benchmarkId.toString());
@@ -359,7 +357,6 @@ export class BenchmarkService {
     const dispatchedMetrics = metricsForDispatch(benchmark.config.metrics, samples);
     if (dispatchedMetrics.length < benchmark.config.metrics.length) {
       log.info({
-        definitionId: benchmark.definitionId?.toString(),
         skippedMetrics: benchmark.config.metrics.filter((metric) => !dispatchedMetrics.includes(metric)),
       }, "skipped benchmark metrics unavailable for dataset");
     }
@@ -577,8 +574,7 @@ export class BenchmarkService {
       // The units ran but could not be stored: fail the run here, with its own code.
       const log = benchmarkTrace("service.recordRunResults", {
         orgId: this.orgId.toString(),
-        benchmarkId: benchmarkId.toString(),
-        jobId: benchmarkId.toString(),
+        ...benchmarkLogIds(benchmark),
       });
       const raw = err instanceof Error ? err.message : String(err);
       const updated = await this.failBenchmark(benchmarkId, raw, { completedAt: new Date() }, log, "result_persist");
@@ -593,8 +589,7 @@ export class BenchmarkService {
     if (!benchmark || (benchmark.status !== "queued" && benchmark.status !== "running")) return benchmark;
     const log = benchmarkTrace("service.recordRunFailure", {
       orgId: this.orgId.toString(),
-      benchmarkId: benchmarkId.toString(),
-      jobId: benchmarkId.toString(),
+      ...benchmarkLogIds(benchmark),
     });
     const updated = await this.failBenchmark(benchmarkId, error, { completedAt: new Date() }, log, "worker");
     await this.refundCreditsIfNeeded(benchmarkId, benchmark);
@@ -2484,7 +2479,6 @@ export class BenchmarkService {
     }
     const failure = classifyBenchmarkFailure(raw, source);
     const failureFields = {
-      definitionId: existing?.definitionId?.toString(),
       detail: failure.failureDetail,
       code: failure.operatorCode,
       source,
