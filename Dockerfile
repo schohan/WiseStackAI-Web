@@ -26,6 +26,9 @@ ENV NODE_ENV=production ROLE=web HOST=0.0.0.0 PORT=4321 LOG_FILE_MAX_BYTES=50MB
 # A new volume mounted here takes this folder's owner, so the node user can write to it.
 RUN mkdir -p /var/log/wisestack && chown node:node /var/log/wisestack
 COPY --from=build /app/dist ./dist
+# The address built into the browser bundle. deploy/server/setup.sh reads it to know when to rebuild.
+ARG PUBLIC_BETTER_AUTH_URL
+LABEL wisestack.public-url=$PUBLIC_BETTER_AUTH_URL
 USER node
 EXPOSE 4321
 ENTRYPOINT ["node", "dist/runtime/main.mjs"]

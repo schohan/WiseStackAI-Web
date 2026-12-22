@@ -2,7 +2,7 @@
 
 Bring up one WiseStackAI environment on a rented Linux VPS with Docker Compose, MongoDB and an S3-compatible bucket. The environment is `staging` or `production` (aliases `stage`, `prod`), or `dev` or `test` for a shared development or QA server. Every step goes through `deploy/ops` (see [deploy/README.md](../README.md) for the stack's shape and the container contract). The same steps work on a dedicated VM, and on an existing server on your local network with a local MongoDB (see [Existing LAN server](#existing-lan-server)). Do staging first, pass the [staging acceptance checklist](../../docs/release/staging-acceptance.md), then repeat for production on a **separate** host.
 
-**To set up a server, use the script:** `deploy/server/setup.sh` and one settings file do every step below, including Tigris storage, off-site backups, logs and alerts ([set up a server](../../docs/runbooks/21-set-up-a-server.md)). This page explains the steps it takes, for doing one by hand.
+**Most servers should use the script instead:** `deploy/server/setup.sh` and one settings file do these steps for you, plus off-site backups, logs and alerts ([set up a server](../../docs/runbooks/21-set-up-a-server.md)). Follow this page when you want to do each step yourself, or need uploads stored on the server (`STORAGE_MODE=container`), which the script doesn't support. [Which one to use](../README.md#server-or-vps) compares them. On a server the script set up, change settings in `setup.conf`, not in the files described here.
 
 **Rehearse on a laptop first.** `deploy/ops up staging` (or `production`) runs the same image, compose file and settings templates on your machine, with no VPS, no root and no DNS. See [laptop setup](../../SETUP.md#3-run-an-environment-as-a-server-does-deployops). What a laptop can't rehearse is this page's host steps: provisioning, DNS, Let's Encrypt and the firewall.
 
@@ -112,7 +112,7 @@ Generate each secret with `openssl rand -hex 32` (`openssl rand -base64 32` for 
 
 Store `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` in your password manager too. Losing them logs everyone out or loses saved provider keys. `control.env` uses Docker's raw format: `KEY=value`, with no quotes and no `export`.
 
-Each app container checks its own settings when it starts and exits with a list of what is missing. For the optional settings (features, email, social sign-in, Stripe, storage endpoints, logging), see [control.env.example](env/control.env.example), [run without containers](../README.md#run-without-containers), [sign-in setup](../../docs/auth-setup.md) and [production readiness](../../docs/production-readiness.md#environment-variables-to-set-at-deploy).
+Each app container checks its own settings when it starts and exits with a list of what is missing. For the optional settings (features, email, social sign-in, Stripe, storage endpoints, logging), see [control.env.example](env/control.env.example), [run without containers](../README.md#run-without-containers), [sign-in setup](../../docs/auth-setup.md) and [production readiness](../../docs/production-readiness.md#deploy-settings).
 
 ## 6. First release
 
@@ -190,7 +190,7 @@ It asks first (`OPS_YES=1` skips the question), stops web, worker and scheduler,
 
 `--drop` replaces each collection that is in the archive. Collections created after the backup, by a newer migration for example, are left in place. For an exact copy, drop the database first in the Atlas UI.
 
-To load a production backup into staging, add `--nsFrom 'wisestack_production.*' --nsTo 'wisestack_staging.*'`. Never restore staging into production.
+`ops restore` can't load a production backup into staging, because the database names differ. Run `mongorestore` yourself with `--nsFrom 'wisestack_production.*' --nsTo 'wisestack_staging.*'`. Never restore staging into production.
 
 ## Operate
 
@@ -240,7 +240,7 @@ An existing Docker is kept as is: no config change, no restart. The script still
   `ops backup` and `ops restore` work with it. Removing that volume deletes the data.
 - **`DB_MODE=host`.** Use this if you install MongoDB on the server itself, for example to back it up with your own tools. Follow [MongoDB outside Docker](../../docs/runbooks/00-new-database.md#2-mongodb-outside-docker), including [letting the Docker stack reach it](../../docs/runbooks/00-new-database.md#let-the-docker-stack-reach-it). Run it as a one-node replica set (the app refuses a standalone server). URLs look like `mongodb://USER:PW@host.docker.internal:27017/wisestack_staging?authSource=admin&directConnection=true`.
 
-A single MongoDB server (no replica set) is fine. The app uses no transactions.
+One MongoDB server is enough, but it must be a replica set (one node will do): sign-up uses transactions, and the app refuses a standalone server. The `container` mode sets this up itself.
 
 **Storage.** Set `STORAGE_MODE=container` in `deploy.env`, and in `control.env` set `FILE_STORAGE_S3_ENDPOINT=http://storage:8333`, a bucket name, and an access key and secret of your choosing (the in-stack SeaweedFS uses them as its login). The stack creates the bucket on start. Data lives in the `wisestack-staging_storage-data` volume.
 
@@ -255,7 +255,7 @@ A single MongoDB server (no replica set) is fine. The app uses no transactions.
   Import the file into the client's system keychain or certificate store. It stays valid across releases while the `wisestack-staging_tls` volume exists.
 - **`TLS_MODE=off`.** Serves plain `http://SITE_DOMAIN`, and sign-in works over it. Use it only on a network you trust, because session cookies travel unencrypted.
 
-Better Auth accepts only the one origin it was built with. Users must open exactly `SITE_DOMAIN`, not the IP address when the name is configured, or the other way around. Changing `SITE_DOMAIN` or `TLS_MODE` needs a new release, because the URL is baked into the browser bundle. `ops release staging <same sha>` rebuilds it.
+Better Auth accepts only the one origin it was built with. Users must open exactly `SITE_DOMAIN`, not the IP address when the name is configured, or the other way around. Changing `SITE_DOMAIN`, or `TLS_MODE` to or from `off`, needs a new release, because the URL is baked into the browser bundle. `ops release staging <same sha>` rebuilds it.
 
 **4. Release and verify** as in steps 5 to 7. From a client: `curl https://staging.lan/api/readyz` (add `--cacert wisestack-staging-root.crt` until the root certificate is trusted).
 

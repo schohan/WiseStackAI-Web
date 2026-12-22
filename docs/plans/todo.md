@@ -1,3 +1,12 @@
+# Deployment index: which script and guide to use when (2026-12-22, built)
+
+- [x] 1. "Start here" at the top of `deploy/README.md`: setting up, running an environment, and `server/` against `vps/`.
+- [x] 2. Root README, runbooks README and VPS playbook point to it.
+- [x] 3. VPS playbook corrected: MongoDB must be a replica set, `setup.sh` doesn't support in-stack storage, `ops restore` takes no rename options.
+- [x] 4. `setup.sh` rebuilds a live commit when the site's address changed: the image is labelled with the address it was built for. Tested with a stand-in Docker; the label itself needs a real image build.
+
+---
+
 # Docs and public pages: catch up with December's changes (2026-12-21, built)
 
 - [x] 1. Home, features, pricing and changelog: estimates from real usage, cost limits, model watches, comparison outcome. Removed the "shared models across workspaces" claim.

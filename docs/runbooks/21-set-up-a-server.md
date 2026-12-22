@@ -168,7 +168,7 @@ Set a spending limit on an OpenRouter key first. Then set `INFERENCE_MODE=live` 
 | --- | --- |
 | Release the latest `main` | `bash ~/wisestack-setup/setup.sh` |
 | Release a tag or commit | Set `GIT_REF` in `setup.conf`, then run it |
-| Change a setting | Edit `setup.conf`, then run it. Settings it doesn't list go in `setup.conf.app.env`, one `KEY=value` per line |
+| Change a setting | Edit `setup.conf`, then run it. A new address (`SITE_DOMAIN`, or `TLS_MODE` to or from `off`) rebuilds the app, which takes several minutes. Settings it doesn't list go in `setup.conf.app.env`, one `KEY=value` per line |
 | Undo a release | `~/wisestack/staging/current/deploy/ops rollback staging`. Set `GIT_REF` to the same commit, or the next run releases the latest again |
 
 Don't edit the files in `~/wisestack/staging/config/`: the next run writes them again from `setup.conf`.

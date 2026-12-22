@@ -2,7 +2,71 @@
 
 One Docker image, one ops script, four environments: `dev`, `test`, `staging` and `production`. The image runs unchanged on a laptop, a LAN server, a VPS with Docker Compose, or a managed container platform (AWS Fargate, Google Cloud Run), and any environment can run on any of them. No hosting provider is chosen yet; staging and production don't exist yet, so the first run of these playbooks *is* the initial setup.
 
-## Contents
+## Start here
+
+Find what you want to do, and follow that one guide.
+
+### Set up an environment
+
+| Where | Start with | Guide |
+| --- | --- | --- |
+| Your laptop | `deploy/ops up <env>` | [Laptop setup](../SETUP.md#3-run-an-environment-as-a-server-does-deployops) |
+| **A server, home or rented** (the usual choice) | `deploy/server/setup.sh` and one settings file, `setup.conf` | [Runbook 21: set up a server](../docs/runbooks/21-set-up-a-server.md) |
+| A server, one step at a time | `deploy/ops provision`, `check`, then `release` | [VPS playbook](vps/README.md) |
+| Cloud Run or Fargate (not tried yet) | `deploy/ops image build` and `image push` | [Runbook 14, section E](../docs/runbooks/14-set-up-an-environment.md#e-production-on-cloud-run-or-fargate) |
+| A host without Docker | `pnpm build`, then Node | [Run without containers](#run-without-containers) |
+
+Not sure which shape you need (database, storage, HTTPS)? [Runbook 14](../docs/runbooks/14-set-up-an-environment.md) compares them.
+
+### server/ or vps/?
+
+They are two layers of the same thing, not two kinds of server. Both work on a home server, a LAN server or a rented VPS.
+
+```mermaid
+flowchart LR
+    Setup["server/setup.sh<br/>sets up or updates a whole server"] --> Ops["ops<br/>one command per task"]
+    Setup -->|"first run"| Provision["vps/provision.sh"]
+    Ops --> Steps["vps/*.sh<br/>the steps: provision, check,<br/>release, back up, restore"]
+```
+
+| | `server/setup.sh` | `ops`, with the scripts in `vps/` |
+| --- | --- | --- |
+| Use it to | Set up a server, release, or change a setting | Do one task: status, logs, scale, rollback, restore |
+| Settings | You edit `~/wisestack-setup/setup.conf`; it writes the files in `~/wisestack/<env>/config/` | You edit the files in `~/wisestack/<env>/config/` yourself |
+| Uploads | An S3-compatible bucket only | A bucket, or storage inside the stack (`STORAGE_MODE=container`) |
+
+- **Use `setup.sh`** unless you need uploads stored on the server itself or want to control each step.
+- **Run `ops`, not the `vps/` scripts.** `ops` calls them for you. The exceptions are `provision.sh`, which you copy to a new server before it has a checkout, and `release.sh <env> --compose …`, which restarts a service or applies a changed settings file.
+- **Pick one owner for the settings.** Each `setup.sh` run writes the config files again from `setup.conf`, so edits made directly in them are lost, and so are counts set with `ops scale` (set `WEB_REPLICAS` and `WORKER_REPLICAS` in `setup.conf` too). Before running `setup.sh` on a server you set up by hand, copy its settings into `setup.conf`. Don't do this if its uploads are stored inside the stack: `setup.sh` would point the app at the bucket and leave the files behind.
+
+### Run an environment that is already up
+
+On a server, `deploy/ops` means `~/wisestack/<env>/current/deploy/ops`, run as the deploy user.
+
+| Task | Server set up with `setup.sh` | Server set up by hand |
+| --- | --- | --- |
+| Release the latest code | `bash ~/wisestack-setup/setup.sh` | `deploy/ops release <env> main` |
+| Release a tag or commit | Set `GIT_REF` in `setup.conf`, run `setup.sh` | `deploy/ops release <env> <tag>` |
+| Change a setting | Edit `setup.conf`, run `setup.sh` | Edit the file in `config/`, then `~/wisestack/<env>/current/deploy/vps/release.sh <env> --compose up -d --wait` |
+| Undo a release | `deploy/ops rollback <env>`, then set `GIT_REF` to that commit, or the next run releases the latest again | `deploy/ops rollback <env>` |
+
+**Changing the site's address** (`SITE_DOMAIN`, or `TLS_MODE` to or from `off`) needs a rebuild, because the address is built into the image. `setup.sh` notices and rebuilds. On a server set up by hand, run `deploy/ops release <env> <commit>` instead; the live commit works.
+
+These are the same on both:
+
+| Task | Command | Guide |
+| --- | --- | --- |
+| See if it's healthy | `deploy/ops status <env>` | [Commands](#deployops) |
+| Read logs | `deploy/ops logs <env>` | [Runbook 17](../docs/runbooks/17-logs.md) |
+| Follow one failing request | `deploy/ops trace <env> <id>` | [Runbook 16](../docs/runbooks/16-trace-a-request.md) |
+| Back up or restore | `deploy/ops backup <env>`, `deploy/ops restore <env> <folder>` | [Runbook 19](../docs/runbooks/19-backups-and-restore.md) |
+| Connect Grafana, or answer an alert | `deploy/ops alerts <env> <grafana-url>` | [Runbook 22](../docs/runbooks/22-monitoring-and-alerts.md) |
+| Switch between mock and live models | Change the `INFERENCE_MODE` setting, as above | [Runbook 18](../docs/runbooks/18-mock-or-live.md) |
+| Rerun database migrations and seeds (each release does this) | `deploy/ops migrate <env>` | [Runbook 00](../docs/runbooks/00-new-database.md) |
+
+Before the first production release, work through the [staging acceptance checklist](../docs/release/staging-acceptance.md).
+
+## Reference
 
 - [Shape of an environment](#shape-of-an-environment)
 - [deploy/ops](#deployops)
@@ -45,7 +109,7 @@ One script for the developer and the sysadmin. Every command takes an environmen
 | `ops up <env> [--ref <git-ref>]` / `ops down <env> [--volumes]` | Laptop: build the image from the checkout (or a commit), set up the database and run the whole stack (gateway, web, worker, scheduler, MongoDB, SeaweedFS). dev is at http://localhost:8080, test at http://test.localhost:8081, staging at http://staging.localhost:8082, production at http://production.localhost:8083. `up` runs `init` first if needed. See [laptop setup](../SETUP.md#3-run-an-environment-as-a-server-does-deployops). |
 | `ops db init <env>` | Create or update the database: migrations, seeds, first superadmin. In a container when MongoDB is in the stack, otherwise on this machine with Node ([scripts/initdb](../scripts/initdb)). Setting up MongoDB itself, and `DB_MODE` with its matching `DATABASE_URL`: [create an environment's database](../docs/runbooks/00-new-database.md). |
 | `ops check <env>` | Read-only preflight: config files, host, ports, network, storage settings, database ([vps/check-env.sh](vps/check-env.sh)). On a laptop, the settings files only; `ops up` runs that first and stops on a failure. |
-| `ops provision <env> [user]` | One-time VPS setup, with sudo ([vps/provision.sh](vps/provision.sh)) |
+| `ops provision <env> [user]` | One-time server setup, with sudo ([vps/provision.sh](vps/provision.sh)) |
 | `ops release <env> <git-ref>` | Preflight, build, back up, migrate, start, verify; rolls back on failure ([vps/release.sh](vps/release.sh)) |
 | `ops rollback <env>` | Start the previous release after confirmation. Migrations are not reverted. |
 | `ops status <env>` | Releases, containers, replica counts, readiness |
@@ -85,7 +149,7 @@ What any platform needs from the image:
 | Option | Status | Use it when |
 | --- | --- | --- |
 | [Laptop](../SETUP.md): `ops up <env>` | **Ready.** | Any environment as a server runs it, side by side: release builds, scale tests, demos, rehearsing a staging or production change. `pnpm dev:full` stays the fast inner loop. |
-| [Rented VPS with Docker Compose](vps/README.md) | **Ready.** | One environment per VPS (2 vCPU / 4 GB is comfortable; 2 GB works with the swap that `provision.sh` adds). |
+| [Rented VPS with Docker Compose](../docs/runbooks/21-set-up-a-server.md#on-a-rented-server) | **Ready.** | One environment per VPS (2 vCPU / 4 GB is comfortable; 2 GB works with the swap that `provision.sh` adds). |
 | [Existing LAN server](vps/README.md#existing-lan-server) | **Ready.** | Staging on a server on your network that already runs Docker: `DB_MODE=container`, `STORAGE_MODE=container`, `TLS_MODE=internal` (or `off`), `FIREWALL=0`. |
 | [Managed containers](#managed-platforms) (AWS Fargate, Google Cloud Run) | Not set up; no provider chosen | Rolling deploys and no host to patch. `ops image build` and `ops image push` hand the image over. |
 | Cloudflare in front | DNS and proxy only | Put Cloudflare DNS, proxy and WAF in front of any option. |
@@ -177,16 +241,17 @@ Run both under a service manager that restarts them and collects stdout. A job w
 | [compose.yaml](compose.yaml) | One environment on one Docker host: gateway, web, worker, scheduler, one-off migrate and maintenance (profile `tools`), mongo (`localdb`), SeaweedFS storage (`localstorage`) |
 | [Caddyfile](Caddyfile) | HTTPS per `TLS_MODE` and load balancing across web replicas |
 | [smoke.mjs](smoke.mjs) | `ops smoke`: one mock Quick Compare through the stack |
-| [server/setup.sh](server/setup.sh) | Sets up or updates one environment on a server from one settings file ([server/setup.conf.example](server/setup.conf.example), [runbook 21](../docs/runbooks/21-set-up-a-server.md)) |
+| [server/setup.sh](server/setup.sh) | Sets up or updates one environment on a server from one settings file, using `ops` and `vps/` ([server/setup.conf.example](server/setup.conf.example), [runbook 21](../docs/runbooks/21-set-up-a-server.md)) |
 | [monitoring/config.alloy](monitoring/config.alloy) | What the `monitor` container sends to Grafana (`MONITORING=1`, compose profile `monitoring`) |
 | [monitoring/alerts.mjs](monitoring/alerts.mjs) | The alerts, loaded by `ops alerts` |
-| [vps/README.md](vps/README.md) | VPS playbook: provision, configure, first release, later releases, backups, restore, rollback |
+| [vps/README.md](vps/README.md) | VPS playbook, the same steps by hand: provision, configure, first release, later releases, backups, restore, rollback |
 | [vps/provision.sh](vps/provision.sh) | One-time host setup (Docker, firewall unless `FIREWALL=0`, swap, deploy user, config directory) |
 | [vps/check-env.sh](vps/check-env.sh) | Read-only preflight |
 | [vps/environment.sh](vps/environment.sh) | Environment names and aliases, and where each environment's settings live |
 | [vps/env.sh](vps/env.sh) | Shared loader: finds the environment's folders, reads `deploy.env`, derives URLs, profiles and replica counts |
 | [vps/release.sh](vps/release.sh) | Build a git ref, back up, migrate, start, verify, auto-rollback |
 | [vps/backup.sh](vps/backup.sh) / [vps/restore.sh](vps/restore.sh) | Database dump and bucket copy, and their restore |
+| [vps/offsite.sh](vps/offsite.sh) | Off-site copies of backups: upload, list, fetch |
 | [vps/env/](vps/env/) | Templates for `deploy.env`, `control.env` and `bootstrap.env`, and the optional `backup.env` and `monitoring.env` |
 
 ## Related docs

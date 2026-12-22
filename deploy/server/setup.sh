@@ -263,11 +263,19 @@ note "$(tail -1 "$BASE/check.log")"
 say "5/7 Release"
 current=""
 if [ -L "$BASE/current" ]; then current="$(basename "$(readlink "$BASE/current")")"; fi
-if [ "$current" = "${target:0:12}" ]; then
+# The site's address is built into the image, so a new one needs a build even when the commit is live.
+tls="$(conf TLS_MODE internal)"
+if [ "$tls" = off ]; then url="http://$(conf SITE_DOMAIN)"; else url="https://$(conf SITE_DOMAIN)"; fi
+built_url="$(docker image inspect -f '{{index .Config.Labels "wisestack.public-url"}}' "wisestack:$ENVIRONMENT-$current" 2>/dev/null || true)"
+if [ "$current" = "${target:0:12}" ] && [ "$built_url" = "$url" ]; then
   note "${target:0:12} is already live: applying the settings"
   "$BASE/current/deploy/vps/release.sh" "$ENVIRONMENT" --compose up -d --remove-orphans --wait --wait-timeout 300 >/dev/null
 else
-  note "Releasing ${target:0:12}. The first release builds the image and takes several minutes."
+  if [ "$current" = "${target:0:12}" ]; then
+    note "${target:0:12} is already live, but built for ${built_url:-another address}: rebuilding it for $url. This takes several minutes."
+  else
+    note "Releasing ${target:0:12}. The first release builds the image and takes several minutes."
+  fi
   # Step 4 ran the same checks.
   SKIP_CHECK_ENV=1 "$OPS" release "$ENVIRONMENT" "$target"
 fi
@@ -305,8 +313,6 @@ fi
 
 # ---- done --------------------------------------------------------------------------------
 
-tls="$(conf TLS_MODE internal)"
-if [ "$tls" = off ]; then url="http://$(conf SITE_DOMAIN)"; else url="https://$(conf SITE_DOMAIN)"; fi
 if [ "$tls" = internal ]; then
   docker exec "wisestack-$ENVIRONMENT-gateway-1" cat /data/caddy/pki/authorities/local/root.crt > "$BASE/root.crt" 2>/dev/null || true
 fi

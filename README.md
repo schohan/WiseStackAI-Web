@@ -61,8 +61,9 @@ Edit [test-users.json](scripts/seed-data/test-users.json) to customize the optio
 
 Neither staging nor production exists yet. The deployment playbooks bring up a new environment from nothing. Each environment runs one image as web and worker containers, behind HTTPS, plus MongoDB (Atlas for production).
 
-- [Deployment overview](deploy/README.md) covers the shape of an environment, hosting options (a VPS with Docker Compose now; any container host later; Cloudflare in front), and how the database is initialized.
-- [VPS playbook](deploy/vps/README.md) walks through provisioning, configuration, the first release, later releases, backups, restore and rollback. Every step runs through [`deploy/ops`](deploy/ops); `deploy/ops up <env>` runs the same stack on your machine.
+- **[Start here](deploy/README.md#start-here)**: which script and guide to use for each deployment task. The same page covers the shape of an environment, hosting options (a VPS with Docker Compose now; any container host later; Cloudflare in front), and how the database is initialized.
+- [Set up a server](docs/runbooks/21-set-up-a-server.md) takes a home or rented server to a running environment with one script and one settings file.
+- [VPS playbook](deploy/vps/README.md) covers the same steps by hand: provisioning, configuration, the first release, later releases, backups, restore and rollback. Every step runs through [`deploy/ops`](deploy/ops); `deploy/ops up <env>` runs the same stack on your machine.
 - [Existing LAN server](deploy/vps/README.md#existing-lan-server) covers staging on your own network, with a local MongoDB and LAN HTTPS.
 - [Run without containers](deploy/README.md#run-without-containers) lists the settings and the manual Node steps.
 - Before a production cutover, run the [staging acceptance checklist](docs/release/staging-acceptance.md), and keep the [runbooks](docs/runbooks/README.md) at hand.

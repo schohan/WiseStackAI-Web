@@ -73,5 +73,5 @@ Recorded where they bite, collected here:
 ## Other docs
 
 - Architecture and the stuck-job triage chart: `docs/02-architecture/04-infrastructure.md`
-- Laptop setup: `SETUP.md`. Deployment: `deploy/README.md`
+- Laptop setup: `SETUP.md`. Deployment, and which script to use when: [deploy/README.md](../../deploy/README.md#start-here)
 - Per-feature operations notes: `docs/features/*/ops.md`
