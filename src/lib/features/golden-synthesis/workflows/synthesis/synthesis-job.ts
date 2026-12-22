@@ -23,7 +23,7 @@ export function goldenSynthesisJobHandler(db: Db, fetchFn?: FetchLike): JobHandl
         await synthesis.savePrefilled(jobId);
         return;
       }
-      const log = workflowLog("synthesis", { step: "job.run", orgId: payload.organizationId, jobId: payload.synthesisJobId });
+      const log = workflowLog("synthesis", { step: "job.run", orgId: payload.organizationId, synthesisJobId: payload.synthesisJobId });
       log.info({ mode: job.mode, mock: payload.mock }, "synthesis started");
 
       let complete: Complete | undefined;

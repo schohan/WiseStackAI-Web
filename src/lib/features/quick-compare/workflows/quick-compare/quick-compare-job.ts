@@ -27,7 +27,8 @@ export function quickCompareJobHandler(db: Db): JobHandler<QuickCompareJobPayloa
       const log = workflowLog("quick_compare", {
         step: "job.run",
         orgId: payload.organizationId,
-        jobId: payload.trialId,
+        comparisonId: payload.trialId,
+        runId: payload.runId,
       });
       await record(payload, { status: "running", progress: 0 });
       if (payload.mockScenario && isFailRunScenario(payload.mockScenario)) {

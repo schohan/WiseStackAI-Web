@@ -31,7 +31,11 @@ An organization's results include its members' requests that name no organizatio
 ## What there is to follow
 
 - **Request ID.** Every response carries an `x-request-id` header. A gateway or load balancer in front may send its own; the app keeps it if it's a plain token (letters, digits, `. _ : -`, up to 200 characters), and otherwise makes a UUID. Every log line written while the request is handled carries it as `requestId`, **and so does every line of the jobs it queued**, in the worker, on every attempt.
-- **Job ID.** `jobId` is the queue job (`jobQueue`). Quick Compare and dataset lines may show their own record's ID there; the shared request ID ties them together. Benchmark lines name the benchmark in `benchmarkId` and the run in `runId`, the two IDs in a results page's address (`/benchmark/<benchmarkId>/runs/<runId>`).
+- **Job ID.** `jobId` is always the queue job (`jobQueue`), so it is the same on every line of a request that queued one job, retries included. A rerun queues a new job, with a new ID. Lines written before 2026-12-22 may show a comparison's, dataset generation's or drift check's own ID there.
+- **The record's own ID** has its own field:
+  - Benchmarks: `benchmarkId`, with the run in `runId`, the two IDs in a results page's address (`/benchmark/<benchmarkId>/runs/<runId>`).
+  - Quick Compare: `comparisonId`, the ID in the comparison's address, with the run in `runId`.
+  - Dataset generation: `synthesisJobId`. Drift check of a model choice: `checkId`, new for each check.
 - **Maintenance passes** have a request ID too (`maintenance-<uuid>`), and the jobs they queue keep it.
 - **Organization and user.** `orgId` and `userId` are on the lines once sign-in is known (for a Stripe event, once its customer is); the audit log (`auditLogs`) records who changed what.
 

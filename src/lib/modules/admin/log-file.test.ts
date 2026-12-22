@@ -121,6 +121,11 @@ describe("toLogEntry", () => {
     expect(entry).toMatchObject({ level: "warn", time: Date.parse("2026-11-06T13:00:00Z"), role: "worker", orgId: "o", jobId: "j", message: "workflow_finished" });
   });
 
+  it("doesn't take a run's id for a job's", () => {
+    const entry = toLogEntry(JSON.stringify({ level: 30, time: 1, requestId: "r", runId: "run-1", msg: "run benchmark started" }));
+    expect(entry).toMatchObject({ jobId: null, fields: { runId: "run-1" } });
+  });
+
   it("removes secrets", () => {
     const text = JSON.stringify(
       toLogEntry(

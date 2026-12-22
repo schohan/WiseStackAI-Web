@@ -24,7 +24,7 @@ export function promptCheckJobHandler(db: Db): JobHandler<PromptCheckJobPayload>
 
   return {
     async run({ payload, signal }) {
-      const log = workflowLog("drift_prompt_check", { step: "job.run", orgId: payload.organizationId, jobId: payload.checkId });
+      const log = workflowLog("drift_prompt_check", { step: "job.run", orgId: payload.organizationId, checkId: payload.checkId });
       const watchId = new ObjectId(payload.watchId);
       const watch = await service(payload).markRunning(watchId, payload.checkId);
       // Turned off, or a newer check took over: nothing to do.

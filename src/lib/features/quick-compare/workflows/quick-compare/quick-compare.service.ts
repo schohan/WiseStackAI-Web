@@ -1397,7 +1397,8 @@ export class QuickCompareService {
     const log = workflowLog("quick_compare", {
       step: "service.enqueueRun",
       orgId: this.orgId.toString(),
-      jobId: trial._id.toString(),
+      comparisonId: trial._id.toString(),
+      runId,
     });
     try {
       const job = await this.queue.enqueue({
@@ -1407,7 +1408,7 @@ export class QuickCompareService {
         // A crashed worker's run is retried once; models are called again.
         maxAttempts: 2,
       });
-      log.info({ modelCount: trial.models.length, runner: trial.runner, promptChars: prompt.length }, "Quick Compare queued");
+      log.info({ jobId: job._id.toHexString(), modelCount: trial.models.length, runner: trial.runner, promptChars: prompt.length }, "Quick Compare queued");
       return job._id.toHexString();
     } catch (err) {
       log.error(workflowErrorFields(err), "Quick Compare enqueue failed");

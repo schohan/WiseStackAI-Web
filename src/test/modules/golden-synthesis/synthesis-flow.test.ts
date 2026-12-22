@@ -6,6 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { ObjectId, type Db } from "mongodb";
 import { clearTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
 import { runQueuedJobs } from "../../helpers/job-queue.js";
+import { captureLogs } from "../../helpers/logs.js";
+import { withRequestContext } from "../../../lib/request-context.js";
 
 vi.mock("../../../lib/config", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../../lib/config")>();
@@ -79,6 +81,20 @@ describe("golden synthesis through the worker", () => {
     expect((await service.getJob(job._id)).status).toBe("committed");
     const account = await db.collection("billingAccounts").findOne({ organizationId: orgId });
     expect(account?.creditBalance).toBe(92);
+  });
+
+  it("logs the queue job in jobId and its own record in synthesisJobId", async () => {
+    const service = new GoldenSynthesisService(db, orgId);
+    let id = "";
+    const lines = (await captureLogs(async () => {
+      await withRequestContext(async () => { id = (await service.createJob(contextsInput, ctx))._id.toString(); }, "generate");
+      await runQueuedJobs(db);
+    })).filter((line) => line.requestId === "generate");
+    const [job] = await db.collection("jobQueue").find().toArray();
+    const values = (key: string) => [...new Set(lines.map((line) => line[key]).filter(Boolean))];
+    expect(lines.map((line) => line.msg)).toEqual(expect.arrayContaining(["synthesis job queued", "synthesis ready for review"]));
+    expect(values("jobId")).toEqual([job!._id.toString()]);
+    expect(values("synthesisJobId")).toEqual([id]);
   });
 
   it("cancels a queued job so the worker never runs it", async () => {

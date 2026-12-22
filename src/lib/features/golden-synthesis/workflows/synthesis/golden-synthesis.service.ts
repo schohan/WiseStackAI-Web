@@ -279,7 +279,7 @@ export class GoldenSynthesisService {
       step: "service.createJob",
       orgId: this.orgId.toString(),
       userId: ctx.actorId.toString(),
-      jobId: job._id.toString(),
+      synthesisJobId: job._id.toString(),
     });
     let queued;
     try {
@@ -294,7 +294,7 @@ export class GoldenSynthesisService {
       await this.markJobFailed(job._id, "The job could not be started. Try again.");
       throw err;
     }
-    log.info({ mode: job.mode, creditsEstimated, documentCount: documentIds.length, mock }, "synthesis job queued");
+    log.info({ jobId: queued._id.toHexString(), mode: job.mode, creditsEstimated, documentCount: documentIds.length, mock }, "synthesis job queued");
     job.executionJobId = queued._id.toHexString();
     await this.jobRepo.update(job._id, { executionJobId: job.executionJobId });
 
@@ -582,7 +582,7 @@ export class GoldenSynthesisService {
     try {
       await this.commitJob(jobId, null, { actorId: job.createdBy, headers: new Headers() });
     } catch (err) {
-      workflowLog("synthesis", { step: "service.savePrefilled", orgId: this.orgId.toString(), jobId: jobId.toString() })
+      workflowLog("synthesis", { step: "service.savePrefilled", orgId: this.orgId.toString(), synthesisJobId: jobId.toString() })
         .warn(workflowErrorFields(err), "image batch not added");
     }
   }

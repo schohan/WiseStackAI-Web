@@ -1,3 +1,14 @@
+# One job ID per request in the logs (2026-12-22, built)
+
+Quick Compare, dataset generation and drift check lines gave their own record's ID as `jobId`, so one request's timeline showed two.
+
+- [x] 1. `jobId` is only ever the queue job. Records use `comparisonId`, `synthesisJobId` and `checkId`; a comparison's run is in `runId`.
+- [x] 2. Workflow loggers no longer accept a `jobId`.
+- [x] 3. The logs page no longer shows a `runId` as a job ID.
+- [x] 4. Tests on the written lines, runbook 16.
+
+---
+
 # Database down: a plain page instead of a system error (2026-12-22, built)
 
 The home page's navbar and the app pages asked for the session with no database check. The failure came 10 to 20 seconds later, sometimes halfway through a page, where Astro shows its own error screen (in production, a cut-off page). API calls waited without an answer.

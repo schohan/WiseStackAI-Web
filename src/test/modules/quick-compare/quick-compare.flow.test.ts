@@ -10,6 +10,8 @@ import {
   clearTestDb,
 } from "../../helpers/mongodb.js";
 import { runQueuedJobs } from "../../helpers/job-queue.js";
+import { captureLogs } from "../../helpers/logs.js";
+import { withRequestContext } from "../../../lib/request-context.js";
 import { migration042JobQueue } from "../../../lib/db/migrations/042-job-queue.js";
 import { JOB_QUEUE_COLLECTION, type JobDocument } from "../../../lib/modules/job-queue/job-queue.schema.js";
 import type { QuickCompareJobPayload } from "../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-job.schema.js";
@@ -359,6 +361,36 @@ describe("model trial async flow", () => {
     } finally {
       fileReads.mockRestore();
     }
+  });
+
+  it("logs one job id and one run id per request, and only the comparison's id stays the same on a rerun", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    const svc = service();
+    let id!: ObjectId;
+    const start = () => svc.createAndRun(
+      { projectId: projectId.toString(), categoryId: "text-generation", prompt: "Say hi", inferenceIds: ["acme/alpha", "acme/beta"] },
+      ctx,
+    ).then((match) => { id = match._id; });
+    const again = () => svc.rerun(id, { prompt: "Say hi again" }, ctx);
+
+    const idsOf = async (requestId: string, call: () => Promise<unknown>) => {
+      const lines = (await captureLogs(async () => {
+        await withRequestContext(call, requestId);
+        await runQueuedJobs(db);
+      })).filter((line) => line.requestId === requestId);
+      const messages = lines.map((line) => line.msg);
+      expect(messages).toEqual(expect.arrayContaining(["job queued", "Quick Compare queued", "Quick Compare complete"]));
+      const values = (key: string) => [...new Set(lines.map((line) => line[key]).filter(Boolean))];
+      const job = await db.collection<JobDocument>(JOB_QUEUE_COLLECTION).findOne({ requestId });
+      const match = await db.collection<QuickCompareDocument>(QUICK_COMPARES_COLLECTION).findOne({ _id: id });
+      expect(values("jobId")).toEqual([job!._id.toString()]);
+      expect(values("runId")).toEqual([match!.currentRunId]);
+      expect(values("comparisonId")).toEqual([id.toString()]);
+      return match!.currentRunId;
+    };
+
+    expect(await idsOf("first", start)).not.toEqual(await idsOf("second", again));
   });
 
   it("refuses attachments past the system's count and total size limits, before charging", async () => {

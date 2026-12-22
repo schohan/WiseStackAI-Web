@@ -2,14 +2,23 @@ import { logger } from "./logger";
 
 export type WorkflowName = "benchmark" | "synthesis" | "quick_compare" | "drift_prompt_check";
 
+/**
+ * The ids a workflow's lines carry. There is no `jobId`: that is always the queue job, which the logger
+ * adds inside a job. A workflow names its own records with the fields below.
+ */
 export type WorkflowFields = {
   step: string;
   orgId?: string;
   userId?: string;
-  jobId?: string;
   benchmarkId?: string;
-  /** One run of a benchmark. */
+  /** A Quick Compare match; the same on every rerun. */
+  comparisonId?: string;
+  /** One run of a benchmark or a comparison. */
   runId?: string;
+  /** A dataset generation (`goldenSynthesisJobs`). */
+  synthesisJobId?: string;
+  /** One drift check of a model choice. */
+  checkId?: string;
 };
 
 /** Child logger for one step of a user workflow. Ids are the support search keys. */

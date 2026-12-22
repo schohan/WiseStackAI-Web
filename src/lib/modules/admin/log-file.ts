@@ -241,7 +241,7 @@ export function parseLogObject(raw: string): Record<string, unknown> | null {
 export function lineIds(line: Record<string, unknown>) {
   return {
     requestId: requestIdOf(line),
-    jobId: textFieldNested(line, ["jobId", "job_id", "runId", "run_id"]),
+    jobId: textFieldNested(line, ["jobId", "job_id"]),
     orgId: textFieldNested(line, ["orgId", "org_id", "organizationId", "organization_id"]),
     userId: textFieldNested(line, ["userId", "user_id", "actorId", "actor_id"]),
   };

@@ -90,7 +90,7 @@ type Trace = {
   requestMs: number | null;
   outcome: LogOutcome;
   problem: string | null;
-  /** Not every `jobId`: a comparison's lines give its own record id there. */
+  /** From lines with a `jobType` only: lines written before 2026-12-22 may give a comparison's or dataset's own id as `jobId`. */
   queueJobs: Set<string>;
   lines: number;
   orgIds: Set<string>;
