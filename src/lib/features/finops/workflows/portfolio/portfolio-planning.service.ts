@@ -1,7 +1,14 @@
 import { type Db, ObjectId } from "mongodb";
 import { AUTH_COLLECTIONS } from "../../../../modules/auth/auth.schema";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
-import type { BenchmarkDocument } from "../../../benchmarks/workflows/runs/benchmark.schema";
+import { scenarioKey } from "../../../../find/approval-scope";
+import { scenarioLabel } from "../../../../find/scenario-label";
+import { isStartingWorkload } from "../../../../find/workload-defaults";
+import { modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
+import { isMockRun } from "../../../../modules/platform-models/run-model";
+import { BENCHMARKS_COLLECTION, type BenchmarkDocument } from "../../../benchmarks/workflows/runs/benchmark.schema";
+import { sumCosts } from "../../../model-registry/workflows/catalog/model-pricing";
+import { PERF_LEADERBOARD_KEY } from "../../../model-scoring/workflows/scoring/model-scoring.schema";
 import {
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
@@ -11,16 +18,46 @@ import {
   PROJECTS_COLLECTION,
   type ProjectDocument,
 } from "../../../../modules/projects/project.schema";
-import type { Recommendation } from "../../../../modules/recommendation-engine/recommendation.schema";
+import type { ProjectMatchResult } from "../../../../modules/projects/project.schema";
 import { CostGuardrailService } from "./cost-guardrail.service";
 import type { CostGuardrailPolicyDocument } from "./cost-guardrail.schema";
-import { projectCost } from "./cost-projection";
-import type {
-  ProjectedCost,
-  WorkloadProfileDocument,
+import { observedTestRunCost, projectCost } from "./cost-projection";
+import {
+  COST_METHODOLOGY_VERSION,
+  type ObservedTestRunCost,
+  type ProjectedCost,
+  type WorkloadProfileDocument,
+  type WorkloadScenario,
 } from "./cost-projection.schema";
 import { WorkloadProfileService } from "./workload-profile.service";
 import { requireFinOpsPlanning } from "./finops-access";
+
+export interface CheaperAlternative {
+  modelId: string;
+  modelName: string;
+  providerName: string;
+  projectedMonthlyCostUsd: number;
+  savingMonthlyUsd: number;
+  publishedScore: number;
+}
+
+/** The model approved for one scenario of a project. */
+export interface PlannedApproval {
+  benchmarkId: string;
+  scenarioLabel: string;
+  modelId: string;
+  modelName: string;
+  tier: string;
+  /** Null without a workload plan, or when the model has left the registry. */
+  projectedEconomics: ProjectedCost | null;
+  /** Null when no provider was called: a sample run, or a decision without a benchmark. */
+  observedTestRunEconomics: ObservedTestRunCost | null;
+  /**
+   * Cheaper models that meet the project's requirements and score at least as high on the published
+   * index. Null when there is nothing to compare: no cost estimate, or no published score.
+   */
+  alternatives: CheaperAlternative[] | null;
+}
 
 export interface PortfolioProject {
   projectId: string;
@@ -29,35 +66,24 @@ export interface PortfolioProject {
   teamName: string | null;
   /** Who answers for the project; email when no name is set. */
   owner: { userId: string; label: string | null } | null;
-  taskType: string;
-  approvedModel: {
-    benchmarkId: string;
-    modelId: string;
-    modelName: string;
-    providerId: string;
-    tier: string;
-  } | null;
-  workloadProfile: {
-    id: string;
-    name: string;
+  /** One per scenario, newest first. */
+  approvals: PlannedApproval[];
+  workload: {
     scope: string;
+    requestsPerMonth: number;
+    inputTokensPerRequest: number;
+    outputTokensPerRequest: number;
+    /** Still the form's starting figures, so the cost is a placeholder. */
+    startingNumbers: boolean;
   } | null;
   effectiveGuardrail: SerializedGuardrail | null;
-  projectedEconomics: ProjectedCost | null;
-  observedTestRunEconomics: {
-    kind: "observed_test_run";
-    currency: string;
-    observedTestRunCostUsd: number;
-  } | null;
-  optimizationAlternatives: Array<{
-    modelId: string;
-    modelName: string;
-    providerName: string;
+  /** All approvals together. Null unless every one of them has a cost. */
+  projectedEconomics: {
     projectedMonthlyCostUsd: number;
     projectedAnnualCostUsd: number;
-    projectedCostPerRequestUsd: number;
-    deltaMonthlyUsd: number | null;
-  }>;
+    methodologyVersion: string;
+    assumptions: string[];
+  } | null;
 }
 
 interface SerializedGuardrail {
@@ -65,52 +91,41 @@ interface SerializedGuardrail {
   scope: string;
   maxProjectedMonthlyUsd?: number;
   maxCostPerRequestUsd?: number;
-  preferredStrategy: string;
 }
 
-export interface ConsolidationSignal {
-  kind: "shared_approved_model" | "similar_requirements";
-  key: string;
-  projectIds: string[];
-  projectNames: string[];
-  message: string;
-  disclaimer: string;
-}
+const ALTERNATIVES_SHOWN = 3;
+/** Listings that can't stand in for a live model: batch answers arrive later, free ones are rate-limited. */
+const NOT_LIVE_VARIANTS = new Set(["batch", "free"]);
 
-export function buildConsolidationSignals(
-  projects: PortfolioProject[],
-): ConsolidationSignal[] {
-  const signals: ConsolidationSignal[] = [];
-  const byApprovedModel = groupBy(
-    projects.filter((project) => project.approvedModel),
-    (project) => project.approvedModel!.modelId,
-  );
-  for (const [modelId, group] of byApprovedModel) {
-    if (group.length < 2) continue;
-    signals.push({
-      kind: "shared_approved_model",
-      key: modelId,
-      projectIds: group.map((project) => project.projectId),
-      projectNames: group.map((project) => project.projectName),
-      message: `${group.length} projects use ${group[0].approvedModel!.modelName}; review shared benchmark and operational patterns.`,
-      disclaimer:
-        "This is an overlap signal only. Provider volume discounts and negotiated rates are not assumed.",
-    });
-  }
-  const byTask = groupBy(projects, (project) => project.taskType || "other");
-  for (const [taskType, group] of byTask) {
-    if (group.length < 2) continue;
-    signals.push({
-      kind: "similar_requirements",
-      key: taskType,
-      projectIds: group.map((project) => project.projectId),
-      projectNames: group.map((project) => project.projectName),
-      message: `${group.length} ${taskType} projects may be candidates for shared model validation or consolidation.`,
-      disclaimer:
-        "Potential consolidation is based on requirement overlap; savings are not claimed and provider discounts are not assumed.",
-    });
-  }
-  return signals;
+/**
+ * Cheapest first: models that cost less than the approved one and score at least as high. A zero
+ * price is left out: it may be one nobody recorded.
+ */
+export function cheaperAlternatives(
+  matches: readonly ProjectMatchResult[],
+  approved: { modelId: string; publishedScore: number | null; projectedMonthlyCostUsd: number | null },
+  workload: WorkloadScenario,
+): CheaperAlternative[] | null {
+  const { publishedScore, projectedMonthlyCostUsd: current } = approved;
+  if (publishedScore === null || current === null) return null;
+  return matches
+    .flatMap((match) => {
+      if (match.modelId === approved.modelId || !Object.values(match.criteriaMet).every(Boolean)) return [];
+      if (match.variant && NOT_LIVE_VARIANTS.has(match.variant)) return [];
+      if (match.publishedScore === null || match.publishedScore < publishedScore) return [];
+      const cost = projectCost(workload, priceInput(match.pricing)).projectedMonthlyCostUsd;
+      if (!cost || cost >= current) return [];
+      return [{
+        modelId: match.modelId,
+        modelName: match.modelName,
+        providerName: match.providerName,
+        projectedMonthlyCostUsd: cost,
+        savingMonthlyUsd: round2(current - cost),
+        publishedScore: match.publishedScore,
+      }];
+    })
+    .sort((a, b) => a.projectedMonthlyCostUsd - b.projectedMonthlyCostUsd)
+    .slice(0, ALTERNATIVES_SHOWN);
 }
 
 export class PortfolioPlanningService {
@@ -126,13 +141,14 @@ export class PortfolioPlanningService {
       observedTestRunCostUsd: number;
       projectedProjectCount: number;
       projectionUnavailableCount: number;
+      /** Projects in the total whose plan still holds the starting figures. */
+      startingNumbersCount: number;
     };
     wiseStackCredits: {
       kind: "platform_credits";
       platformCredits: number;
     };
     projects: PortfolioProject[];
-    consolidationSignals: ConsolidationSignal[];
   }> {
     await requireFinOpsPlanning(this.db, this.orgId);
     const projectDocs = await this.db
@@ -160,12 +176,11 @@ export class PortfolioPlanningService {
     const projected = projects
       .map((project) => project.projectedEconomics)
       .filter(
-        (cost): cost is ProjectedCost =>
-          cost?.projectedMonthlyCostUsd != null,
+        (cost): cost is NonNullable<typeof cost> => cost !== null,
       );
     const observed = projects
-      .map((project) => project.observedTestRunEconomics)
-      .filter((cost) => cost != null);
+      .flatMap((project) => project.approvals)
+      .flatMap((approval) => approval.observedTestRunEconomics ?? []);
     const platformCredits = await new BillingService(
       this.db,
       this.orgId,
@@ -175,13 +190,13 @@ export class PortfolioPlanningService {
       summary: {
         projectedMonthlyCostUsd: round2(
           projected.reduce(
-            (sum, cost) => sum + (cost.projectedMonthlyCostUsd ?? 0),
+            (sum, cost) => sum + cost.projectedMonthlyCostUsd,
             0,
           ),
         ),
         projectedAnnualCostUsd: round2(
           projected.reduce(
-            (sum, cost) => sum + (cost.projectedAnnualCostUsd ?? 0),
+            (sum, cost) => sum + cost.projectedAnnualCostUsd,
             0,
           ),
         ),
@@ -193,13 +208,13 @@ export class PortfolioPlanningService {
         ),
         projectedProjectCount: projected.length,
         projectionUnavailableCount: projects.length - projected.length,
+        startingNumbersCount: projects.filter((project) => project.projectedEconomics && project.workload?.startingNumbers).length,
       },
       wiseStackCredits: {
         kind: "platform_credits",
         platformCredits,
       },
       projects,
-      consolidationSignals: buildConsolidationSignals(projects),
     };
   }
 
@@ -218,8 +233,8 @@ export class PortfolioPlanningService {
   ): Promise<PortfolioProject> {
     const projectId = project._id.toString();
     const teamId = project.teamId?.toString();
-    const [benchmark, profile, guardrail] = await Promise.all([
-      this.latestApprovedModel(project._id),
+    const [approvalRecords, profile, guardrail] = await Promise.all([
+      this.currentApprovals(project._id),
       new WorkloadProfileService(this.db, this.orgId).getEffective({
         teamId,
         projectId,
@@ -229,32 +244,9 @@ export class PortfolioPlanningService {
         projectId,
       }),
     ]);
-    const modelId = benchmark?.approvedModel?.modelId;
-    const model =
-      modelId && ObjectId.isValid(modelId)
-        ? await this.db
-            .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
-            .findOne({ _id: new ObjectId(modelId) })
-        : null;
-    const selectedRecommendation = this.selectedRecommendation(benchmark);
-    const projection =
-      model && profile
-        ? projectCost(
-            profile.scenarios.base,
-            {
-              inputUsdPer1kTokens: model.pricing?.input1kTokens,
-              outputUsdPer1kTokens: model.pricing?.output1kTokens,
-              currency: model.pricing?.currency,
-            },
-            { assumptions: profile.assumptions },
-          )
-        : null;
-    const alternatives = await this.getAlternatives(
-      project,
-      profile,
-      modelId,
-      projection?.projectedMonthlyCostUsd ?? null,
-    );
+    const approvals = await this.planApprovals(project, approvalRecords, profile);
+    const costs = approvals.map((approval) => approval.projectedEconomics?.projectedMonthlyCostUsd ?? null);
+    const monthly = sumCosts(costs);
 
     return {
       projectId,
@@ -262,128 +254,142 @@ export class PortfolioPlanningService {
       teamId: teamId ?? null,
       teamName: teamId ? (teamNames.get(teamId) ?? null) : null,
       owner: await this.ownerOf(project),
-      taskType: project.requirements.taskType,
-      approvedModel:
-        benchmark?.approvedModel && model
-          ? {
-              benchmarkId: benchmark._id.toString(),
-              modelId: model._id.toString(),
-              modelName: model.displayName,
-              providerId: model.providerId.toString(),
-              tier: benchmark.approvedModel.tier,
-            }
-          : null,
-      workloadProfile: serializeProfile(profile),
+      approvals,
+      workload: profile ? serializeWorkload(profile) : null,
       effectiveGuardrail: serializeGuardrail(guardrail),
-      projectedEconomics: projection,
-      observedTestRunEconomics:
-        selectedRecommendation?.observedTestRunEconomics ??
-        (selectedRecommendation?.observedTestRunCostUsd == null
+      projectedEconomics:
+        approvals.length === 0 || monthly === null
           ? null
           : {
-              kind: "observed_test_run",
-              currency: "USD",
-              observedTestRunCostUsd:
-                selectedRecommendation.observedTestRunCostUsd,
-            }),
-      optimizationAlternatives: alternatives,
+              projectedMonthlyCostUsd: round6(monthly),
+              projectedAnnualCostUsd: round6(monthly * 12),
+              methodologyVersion: COST_METHODOLOGY_VERSION,
+              assumptions: [
+                ...(profile?.assumptions ?? []),
+                ...(approvals.length > 1
+                  ? [`Requests are split evenly between the project's ${approvals.length} approved models.`]
+                  : []),
+              ],
+            },
     };
   }
 
-  private async latestApprovedModel(
-    projectId: ObjectId,
-  ): Promise<BenchmarkDocument | null> {
-    return this.db.collection<BenchmarkDocument>("benchmarks").findOne(
-      {
+  /**
+   * The approvals that stand, one group of records per scenario. An approval is written to a run and
+   * to its benchmark, so both copies are in the group, the newest approval first.
+   */
+  private async currentApprovals(projectId: ObjectId): Promise<BenchmarkDocument[][]> {
+    const records = await this.db
+      .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
+      .find({
         organizationId: this.orgId,
-        projectId: projectId,
+        projectId,
+        status: { $ne: "archived" },
         approvedModel: { $exists: true },
-      },
-      { sort: { updatedAt: -1 } },
-    );
-  }
-
-  private selectedRecommendation(
-    benchmark: BenchmarkDocument | null,
-  ): Recommendation | null {
-    const tier =
-      benchmark?.approvedModel?.tier ??
-      benchmark?.recommendations?.selectedTier;
-    if (!tier) return null;
-    return (
-      benchmark?.recommendations?.recommendations.find(
-        (recommendation) => recommendation.tier === tier,
-      ) ?? null
-    );
-  }
-
-  private async getAlternatives(
-    project: ProjectDocument,
-    profile: WorkloadProfileDocument | null,
-    approvedModelId: string | undefined,
-    approvedModelMonthly: number | null,
-  ): Promise<PortfolioProject["optimizationAlternatives"]> {
-    if (!profile) return [];
-    const matches = await new ProjectService(
-      this.db,
-      this.orgId,
-    ).matchProjectToModels(project._id);
-    return matches
-      .filter(
-        (match) =>
-          match.modelId !== approvedModelId &&
-          Object.values(match.criteriaMet).every(Boolean),
-      )
-      .map((match) => {
-        const projection = projectCost(profile.scenarios.base, {
-          inputUsdPer1kTokens: match.pricing.input1kTokens,
-          outputUsdPer1kTokens: match.pricing.output1kTokens,
-          currency: match.pricing.currency,
-        });
-        if (
-          projection.projectedMonthlyCostUsd == null ||
-          projection.projectedAnnualCostUsd == null ||
-          projection.projectedCostPerRequestUsd == null
-        ) {
-          return null;
-        }
-        return {
-          modelId: match.modelId,
-          modelName: match.modelName,
-          providerName: match.providerName,
-          projectedMonthlyCostUsd: projection.projectedMonthlyCostUsd,
-          projectedAnnualCostUsd: projection.projectedAnnualCostUsd,
-          projectedCostPerRequestUsd: projection.projectedCostPerRequestUsd,
-          deltaMonthlyUsd:
-            approvedModelMonthly == null
-              ? null
-              : round2(projection.projectedMonthlyCostUsd - approvedModelMonthly),
-        };
+        "approvedModel.supersededAt": { $exists: false },
       })
-      .filter(
-        (
-          alternative,
-        ): alternative is PortfolioProject["optimizationAlternatives"][number] =>
-          alternative != null,
-      )
-      .sort(
-        (a, b) =>
-          a.projectedMonthlyCostUsd - b.projectedMonthlyCostUsd,
-      )
-      .slice(0, 3);
+      .sort({ "approvedModel.acceptedAt": -1 })
+      .toArray();
+    const byScenario = new Map<string, BenchmarkDocument[]>();
+    for (const record of records) {
+      const key = scenarioKey(record.scenarioId);
+      const group = byScenario.get(key);
+      if (!group) byScenario.set(key, [record]);
+      else if (group[0]!.approvedModel!.modelId === record.approvedModel!.modelId) group.push(record);
+    }
+    return [...byScenario.values()];
+  }
+
+  private async planApprovals(
+    project: ProjectDocument,
+    groups: BenchmarkDocument[][],
+    profile: WorkloadProfileDocument | null,
+  ): Promise<PlannedApproval[]> {
+    if (groups.length === 0) return [];
+    const ids = groups
+      .map(([record]) => record!.approvedModel!.modelId)
+      .filter((id) => ObjectId.isValid(id))
+      .map((id) => new ObjectId(id));
+    const models = await this.db
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
+      .find({ _id: { $in: ids } })
+      .toArray();
+    const modelById = new Map(models.map((model) => [model._id.toString(), model]));
+    // The plan is the project's whole volume, so each approved model gets a share of it, not all of it.
+    const base = profile?.scenarios.base;
+    const workload = base && { ...base, requestsPerPeriod: base.requestsPerPeriod / groups.length };
+    const matches = workload && models.length > 0 ? await this.allowedMatches(project._id) : [];
+
+    return groups.map((records) => {
+      const record = records[0]!;
+      const approved = record.approvedModel!;
+      const model = modelById.get(approved.modelId);
+      const projection =
+        model && workload
+          ? projectCost(workload, priceInput(model.pricing), { assumptions: profile?.assumptions })
+          : null;
+      return {
+        benchmarkId: record._id.toString(),
+        scenarioLabel: scenarioLabel(record.scenarioId),
+        modelId: approved.modelId,
+        modelName: model?.displayName ?? approved.withoutBenchmark?.modelName ?? "Model no longer in the registry",
+        tier: approved.tier,
+        projectedEconomics: projection,
+        observedTestRunEconomics: measuredRunCost(records),
+        alternatives:
+          model && workload
+            ? cheaperAlternatives(
+                matches,
+                {
+                  modelId: approved.modelId,
+                  publishedScore: model.leaderboardScores?.[PERF_LEADERBOARD_KEY] ?? null,
+                  projectedMonthlyCostUsd: projection?.projectedMonthlyCostUsd ?? null,
+                },
+                workload,
+              )
+            : null,
+      };
+    });
+  }
+
+  /** Every model that fits the project and that the organization lets its members use. */
+  private async allowedMatches(projectId: ObjectId): Promise<ProjectMatchResult[]> {
+    const matches = await new ProjectService(this.db, this.orgId).matchProjectToModels(projectId, { limit: Infinity });
+    const outside = new Set(
+      (await modelsOutsideOrgAccess(this.db, this.orgId, { by: "catalogModelId", ids: matches.map((match) => match.modelId) }))
+        .map((model) => model.id),
+    );
+    return matches.filter((match) => !outside.has(match.modelId));
   }
 }
 
-function serializeProfile(
-  profile: WorkloadProfileDocument | null,
-): PortfolioProject["workloadProfile"] {
-  return profile
-    ? {
-        id: profile._id.toString(),
-        name: profile.name,
-        scope: profile.scope,
-      }
-    : null;
+/** What the approved model's benchmark run cost, or null when no provider was called for it. */
+function measuredRunCost(records: BenchmarkDocument[]): ObservedTestRunCost | null {
+  for (const record of records) {
+    if (isMockRun(record.modelSnapshots)) continue;
+    const cost = record.recommendations?.recommendations
+      .find((pick) => pick.modelId === record.approvedModel!.modelId)?.observedTestRunCostUsd;
+    if (cost != null) return observedTestRunCost(cost);
+  }
+  return null;
+}
+
+function priceInput(pricing: { input1kTokens?: number; output1kTokens?: number; currency?: string } | undefined) {
+  return {
+    inputUsdPer1kTokens: pricing?.input1kTokens,
+    outputUsdPer1kTokens: pricing?.output1kTokens,
+    currency: pricing?.currency,
+  };
+}
+
+function serializeWorkload(profile: WorkloadProfileDocument): NonNullable<PortfolioProject["workload"]> {
+  const base = profile.scenarios.base;
+  const numbers = {
+    requestsPerMonth: base.requestPeriod === "day" ? base.requestsPerPeriod * base.daysPerMonth : base.requestsPerPeriod,
+    inputTokensPerRequest: base.inputTokensPerRequest,
+    outputTokensPerRequest: base.outputTokensPerRequest,
+  };
+  return { scope: profile.scope, ...numbers, startingNumbers: isStartingWorkload(numbers) };
 }
 
 function serializeGuardrail(
@@ -399,23 +405,8 @@ function serializeGuardrail(
         ...(policy.maxCostPerRequestUsd == null
           ? {}
           : { maxCostPerRequestUsd: policy.maxCostPerRequestUsd }),
-        preferredStrategy: policy.preferredStrategy,
       }
     : null;
-}
-
-function groupBy<T>(
-  values: T[],
-  key: (value: T) => string,
-): Map<string, T[]> {
-  const result = new Map<string, T[]>();
-  for (const value of values) {
-    const groupKey = key(value);
-    const group = result.get(groupKey) ?? [];
-    group.push(value);
-    result.set(groupKey, group);
-  }
-  return result;
 }
 
 function round2(value: number): number {

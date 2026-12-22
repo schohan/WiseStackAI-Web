@@ -10,6 +10,7 @@ import type {
   ModelDocument,
   ProviderDocument,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
+import { PERF_LEADERBOARD_KEY } from "../../features/model-scoring/workflows/scoring/model-scoring.schema";
 import { complianceGaps } from "../../find/model-filter";
 import type { WorkloadScenario } from "../../features/finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
@@ -38,9 +39,14 @@ interface ProjectContext {
   actorId: ObjectId;
 }
 
+/** The registry's own cap on one page: every active model fits. */
+const ALL_MODELS = 15_000;
+
 // ── Task type → capability mapping ──────────────────────────────────
 
 const TASK_CAPABILITY_MAP: Record<string, string[]> = {
+  /** What a project gets when nobody chose a task: any model that writes text. */
+  general: ["chat", "text-to-text", "text-generation"],
   chat: ["chat", "conversation", "text-to-text", "text-generation"],
   code: ["code", "code-generation", "code-completion"],
   embedding: ["embedding", "embeddings"],
@@ -275,8 +281,10 @@ export class ProjectService {
     return cloned;
   }
 
+  /** The best fits among every active registry model, at most `limit` of them. */
   async matchProjectToModels(
     projectId: ObjectId,
+    { limit = 100 }: { limit?: number } = {},
   ): Promise<ProjectMatchResult[]> {
     const project = await this.repo.findById(projectId);
     if (!project) {
@@ -287,8 +295,12 @@ export class ProjectService {
     const { models: inferenceRows } =
       await inferenceRegistry.browseInferenceRegistry({
         status: "active",
-        limit: 100,
+        limit: ALL_MODELS,
       });
+    const models = await this.modelRepo.findModelsByIds(
+      inferenceRows.flatMap((row) => (row.catalogModelId ? [new ObjectId(row.catalogModelId)] : [])),
+    );
+    const modelById = new Map(models.map((model) => [model._id.toString(), model]));
 
     const providers = await this.modelRepo.findProviders();
     const providerMap = new Map<string, ProviderDocument>(
@@ -316,7 +328,7 @@ export class ProjectService {
       const selectionId = row.catalogModelId;
       if (!selectionId) continue;
 
-      const model = await this.modelRepo.findModelById(new ObjectId(selectionId));
+      const model = modelById.get(selectionId);
       if (!model) continue;
 
       const criteria = this.evaluateCriteria(
@@ -347,13 +359,15 @@ export class ProjectService {
           criteriaMet: criteria,
           pricing,
           contextWindow: row.contextTokens || model.contextWindow || 0,
+          publishedScore: model.leaderboardScores?.[PERF_LEADERBOARD_KEY] ?? null,
+          variant: row.inferenceId.split(":")[1] ?? null,
         });
       }
     }
 
     results.sort((a, b) => b.fitScore - a.fitScore);
 
-    return results;
+    return results.slice(0, limit);
   }
 
   // ── Private helpers ──────────────────────────────────────────────

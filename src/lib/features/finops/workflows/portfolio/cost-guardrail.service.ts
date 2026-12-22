@@ -164,7 +164,6 @@ export class CostGuardrailService {
           ...(input.maxCostPerRequestUsd == null
             ? {}
             : { maxCostPerRequestUsd: input.maxCostPerRequestUsd }),
-          preferredStrategy: input.preferredStrategy,
           updatedBy: ctx.actorId,
           updatedAt: now,
         },
@@ -262,13 +261,6 @@ export class CostGuardrailService {
   private validate(input: UpsertCostGuardrailPolicyInput): void {
     if (!["organization", "team", "project"].includes(input.scope)) {
       throw new CostGuardrailValidationError("scope is invalid");
-    }
-    if (
-      !["balanced", "lowest_cost", "highest_quality"].includes(
-        input.preferredStrategy,
-      )
-    ) {
-      throw new CostGuardrailValidationError("preferredStrategy is invalid");
     }
     for (const [name, value] of [
       ["maxProjectedMonthlyUsd", input.maxProjectedMonthlyUsd],

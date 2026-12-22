@@ -53,6 +53,7 @@ import "../../../../styles/features/benchmarks.css";
 		startBenchmarkRunPolling,
 	} from "./benchmark-poll";
 	import {
+		isMockRun,
 		distinctServedModel,
 		runModelDetail,
 		runModelTitle,
@@ -497,7 +498,7 @@ import "../../../../styles/features/benchmarks.css";
 	});
 
 	/** A sample run's models were never called; its note shows once above the table. */
-	const mockRun = $derived(Boolean(benchmark?.modelSnapshots?.length) && benchmark!.modelSnapshots!.every((item) => item.runner === "mock"));
+	const mockRun = $derived(isMockRun(benchmark?.modelSnapshots));
 	/** The best model on each metric, shown in bold; none when models tie. */
 	const bestByMetric = $derived.by(() => {
 		const best = new Map<string, string>();

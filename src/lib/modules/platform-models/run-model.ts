@@ -10,6 +10,11 @@ export interface RunModelSnapshot {
   servedModel?: string;
 }
 
+/** A sample run: no provider was called, so its scores, cost and latency are made up. */
+export function isMockRun(snapshots: readonly Pick<RunModelSnapshot, "runner">[] | null | undefined): boolean {
+  return Boolean(snapshots?.length) && snapshots!.every((item) => item.runner === "mock");
+}
+
 export const MODEL_NOT_RECORDED = "Model was not recorded";
 
 export function formatRunModel(snapshot: RunModelSnapshot | null | undefined): string {

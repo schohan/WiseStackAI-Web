@@ -62,7 +62,6 @@ describe("CostGuardrailService", () => {
       {
         scope: "organization",
         maxProjectedMonthlyUsd: 500,
-        preferredStrategy: "balanced",
       },
       context,
     );
@@ -71,7 +70,6 @@ describe("CostGuardrailService", () => {
         scope: "team",
         teamId: teamId.toString(),
         maxProjectedMonthlyUsd: 300,
-        preferredStrategy: "lowest_cost",
       },
       context,
     );
@@ -90,7 +88,6 @@ describe("CostGuardrailService", () => {
         scope: "project",
         projectId: projectId.toString(),
         maxProjectedMonthlyUsd: 200,
-        preferredStrategy: "highest_quality",
       },
       context,
     );
@@ -107,7 +104,6 @@ describe("CostGuardrailService", () => {
         scope: "project",
         projectId: projectId.toString(),
         maxProjectedMonthlyUsd: 100,
-        preferredStrategy: "balanced",
       },
       context,
     );
@@ -153,7 +149,6 @@ describe("Decision Governance", () => {
     const guardrails = new CostGuardrailService(db, orgId);
     await guardrails.upsert({
       scope: "project", projectId: String(projectId), maxProjectedMonthlyUsd: 100,
-      preferredStrategy: "balanced",
     }, context);
     const modelId = new ObjectId();
     const { insertedId: benchmarkId } = await db.collection(BENCHMARKS_COLLECTION).insertOne({

@@ -68,7 +68,7 @@ export class ReportService {
         generatedAt,
         assumptions: dashboard.projects.map((project) => ({
           projectId: project.projectId,
-          workloadProfile: project.workloadProfile,
+          workload: project.workload,
           assumptions: project.projectedEconomics?.assumptions ?? [],
           methodologyVersion: project.projectedEconomics?.methodologyVersion ?? null,
         })),
@@ -76,16 +76,18 @@ export class ReportService {
         projectProjections: dashboard.projects.map((project) => ({
           projectId: project.projectId,
           projectName: project.projectName,
-          approvedModel: project.approvedModel,
+          approvedModels: project.approvals.map(({ benchmarkId, scenarioLabel, modelId, modelName, tier, projectedEconomics }) => ({
+            benchmarkId, scenarioLabel, modelId, modelName, tier, projectedEconomics,
+          })),
           projectedEconomics: project.projectedEconomics,
         })),
         observedTests: dashboard.projects.map((project) => ({
           projectId: project.projectId,
-          observedTestRunEconomics: project.observedTestRunEconomics,
+          approvedModels: project.approvals.map(({ modelId, observedTestRunEconomics }) => ({ modelId, observedTestRunEconomics })),
         })),
         alternatives: dashboard.projects.map((project) => ({
           projectId: project.projectId,
-          alternatives: project.optimizationAlternatives,
+          approvedModels: project.approvals.map(({ modelId, alternatives }) => ({ modelId, alternatives })),
         })),
         platformCredits: dashboard.wiseStackCredits,
         costCategoryNotice:

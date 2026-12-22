@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { STARTING_WORKLOAD } from "../../lib/find/workload-defaults";
 	import SettingsSection from "../ui/SettingsSection.svelte";
 	interface Scenario {
 		requestsPerPeriod: number;
@@ -25,11 +26,11 @@
 
 	let { orgId, projectId, readOnly = false, dirty = $bindable(false) }: Props = $props();
 	let name = $state("Base workload");
-	let requestsPerPeriod = $state(10000);
-	let requestPeriod = $state<"day" | "month">("month");
-	let inputTokensPerRequest = $state(1000);
-	let outputTokensPerRequest = $state(250);
-	let daysPerMonth = $state(30);
+	let requestsPerPeriod = $state<number>(STARTING_WORKLOAD.requestsPerPeriod);
+	let requestPeriod = $state<"day" | "month">(STARTING_WORKLOAD.requestPeriod);
+	let inputTokensPerRequest = $state<number>(STARTING_WORKLOAD.inputTokensPerRequest);
+	let outputTokensPerRequest = $state<number>(STARTING_WORKLOAD.outputTokensPerRequest);
+	let daysPerMonth = $state<number>(STARTING_WORKLOAD.daysPerMonth);
 	const requestsPerMonth = $derived(
 		requestPeriod === "day" ? requestsPerPeriod * daysPerMonth : requestsPerPeriod,
 	);

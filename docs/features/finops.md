@@ -24,9 +24,16 @@ All code is in one folder, `lib/features/finops/workflows/portfolio/`.
 Trigger: a member opens `/app/planning` (`pages/app/planning.astro`) or saves a workload profile.
 
 1. `GET finops/dashboard` (`billing.view`, flag `enableTcoDashboard`) calls `PortfolioPlanningService.getDashboard`:
-   per-project projected monthly and annual cost, observed test-run cost, platform credits, cheaper alternatives
-   that meet the project's requirements, and consolidation signals (projects sharing an approved model or task
-   category; no volume-discount or savings claims).
+   per-project projected monthly and annual cost, observed test-run cost, platform credits and cheaper alternatives.
+   - **Approvals:** every current approval counts once per scenario (replaced and archived ones don't). The project's
+     request volume is split evenly between them. If any of them has no known price, the project has no total.
+   - **Test-run cost:** only runs that called a provider. Sample (mock) runs are left out.
+   - **Starting numbers:** a plan that still holds the form's figures (`lib/find/workload-defaults.ts`) is labelled,
+     because its cost says nothing about the project.
+   - **Cheaper alternatives:** up to three models from the whole active registry that the organization allows, meet
+     every project requirement, cost less, and score at least as high on the published intelligence index. An approved
+     model with no published score gets no suggestions. Batch, free and
+     zero-priced listings are left out.
 2. `GET finops/workload-profiles` (`project.read`) returns the effective profile.
 3. `PUT finops/workload-profiles` saves a profile. `scope` is `organization | team | project`; a project profile
    needs `project.update`, the others need `team.manage`.
@@ -41,9 +48,8 @@ Trigger: an admin saves a policy, or a selection path calls `CostGuardrailServic
 
 1. `GET finops/guardrails` (`billing.view`) reads policies; `?include=overrides` also needs `billing.manage`.
    `PUT finops/guardrails` (`billing.manage`) saves a policy. Both need the `enableCostGuardrails` flag.
-2. A policy has a scope (`organization | team | project`), optional `maxProjectedMonthlyUsd` and
-   `maxCostPerRequestUsd`, and `preferredStrategy` (`balanced | lowest_cost | highest_quality`). The effective
-   policy resolves project, then team, then organization.
+2. A policy has a scope (`organization | team | project`), and optional `maxProjectedMonthlyUsd` and
+   `maxCostPerRequestUsd`. The effective policy resolves project, then team, then organization.
 3. `enforceSelection` returns no warnings if the flag is off or no policy applies. If the projected cost exceeds
    the policy and no `overrideReason` is given, it throws `CostGuardrailWarningError`; routes return
    409 `COST_GUARDRAIL_WARNING` with the warnings.
@@ -69,7 +75,7 @@ A flag that is off returns 403 `FEATURE_DISABLED`. Flag checks are `requireFinOp
 | Collection | Access | Holds |
 | --- | --- | --- |
 | `workloadProfiles` | write | Scoped request volume, token mix and low/base/high scenarios |
-| `costGuardrailPolicies` | write | Scoped thresholds and preferred strategy |
+| `costGuardrailPolicies` | write | Scoped thresholds |
 | `costGuardrailOverrides` | write | Reason, actor, model and warnings for each override |
 | `projects`, `benchmarks`, model registry, billing account | read | Planning inputs |
 
@@ -97,4 +103,6 @@ A flag that is off returns 403 `FEATURE_DISABLED`. Flag checks are `requireFinOp
 
 ## Not built
 
+- Real production traffic: nothing here is measured from production. Volumes come from the workload plan.
+- A request volume per scenario; a project's plan is split evenly between its approved models.
 - UI for editing low and high scenarios (the API accepts them; the UI edits base only).

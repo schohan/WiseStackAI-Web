@@ -1,3 +1,13 @@
+# Planning page: fix the misleading figures (2026-12-21, built)
+
+- [x] 1. Cheaper alternatives work for General projects, search the whole registry, and need an equal or higher published score.
+- [x] 2. Sample runs no longer count as measured benchmark cost.
+- [x] 3. Plans still on the form's starting numbers are labelled.
+- [x] 4. Every scenario's current approval counts, with the volume split between them.
+- [x] 5. "Preferred strategy" and "Overlap signals" removed.
+
+---
+
 # Comparison results page: outcome first (2026-12-21, built)
 
 Reviewed `/app/projects/<id>/compare/<id>`. The page said which model was chosen three times and hid the watch results at the bottom of the sidebar.

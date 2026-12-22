@@ -1,37 +1,15 @@
 <script lang="ts">
+	import type { PlannedApproval, PortfolioProject } from "../../lib/features/finops/workflows/portfolio/portfolio-planning.service";
+	import { FIND_ROUTES } from "../../lib/find/routes";
+
 	interface WarningLimit {
 		id: string;
 		scope: string;
 		maxProjectedMonthlyUsd?: number;
 		maxCostPerRequestUsd?: number;
-		preferredStrategy: string;
 	}
 
-	interface ProjectRow {
-		projectId: string;
-		projectName: string;
-		teamId: string | null;
-		teamName: string | null;
-		owner?: { userId: string; label: string | null } | null;
-		taskType: string;
-		approvedModel: { modelName: string; tier: string } | null;
-		workloadProfile: { name: string; scope: string } | null;
-		effectiveGuardrail: WarningLimit | null;
-		projectedEconomics: {
-			projectedMonthlyCostUsd: number | null;
-			projectedAnnualCostUsd: number | null;
-			projectedCostPerRequestUsd: number | null;
-		} | null;
-		observedTestRunEconomics: { observedTestRunCostUsd: number } | null;
-		optimizationAlternatives: Array<{
-			modelId: string;
-			modelName: string;
-			providerName: string;
-			projectedMonthlyCostUsd: number;
-			deltaMonthlyUsd: number | null;
-		}>;
-	}
-
+	/** What the dashboard endpoint sends: `PortfolioPlanningService.getDashboard`. */
 	interface DashboardData {
 		summary: {
 			projectedMonthlyCostUsd: number;
@@ -39,16 +17,10 @@
 			observedTestRunCostUsd: number;
 			projectedProjectCount: number;
 			projectionUnavailableCount: number;
+			startingNumbersCount: number;
 		};
-		wiseStackCredits: { kind: "platform_credits"; platformCredits: number };
-		projects: ProjectRow[];
-		consolidationSignals: Array<{
-			kind: string;
-			key: string;
-			projectNames: string[];
-			message: string;
-			disclaimer: string;
-		}>;
+		wiseStackCredits: { platformCredits: number };
+		projects: PortfolioProject[];
 	}
 
 	interface Props {
@@ -69,7 +41,6 @@
 	let selectedProjectId = $state("");
 	let maxMonthly = $state("");
 	let maxPerRequest = $state("");
-	let preferredStrategy = $state("balanced");
 
 	let teams = $derived(
 		Array.from(
@@ -127,7 +98,6 @@
 					...(scope === "project" ? { projectId: selectedProjectId } : {}),
 					maxProjectedMonthlyUsd: maxMonthly === "" ? undefined : Number(maxMonthly),
 					maxCostPerRequestUsd: maxPerRequest === "" ? undefined : Number(maxPerRequest),
-					preferredStrategy,
 				}),
 			});
 			const body = (await response.json().catch(() => ({}))) as { error?: string };
@@ -141,9 +111,37 @@
 		}
 	}
 
+	function limitsLine(policy: WarningLimit): string {
+		const limits = [
+			policy.maxProjectedMonthlyUsd != null ? `${usd(policy.maxProjectedMonthlyUsd)}/mo` : null,
+			policy.maxCostPerRequestUsd != null ? `${usd(policy.maxCostPerRequestUsd, 6)}/request` : null,
+		].filter(Boolean);
+		return limits.join(" · ") || "No limit set";
+	}
+
+	const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+	/** "10,000 requests a month, 1,000 tokens in and 250 out each" */
+	function workloadLine(workload: NonNullable<PortfolioProject["workload"]>): string {
+		const n = (value: number) => Math.round(value).toLocaleString();
+		return `${n(workload.requestsPerMonth)} requests a month, ${n(workload.inputTokensPerRequest)} tokens in and ${n(workload.outputTokensPerRequest)} out each`;
+	}
+
+	/** Why a project has no monthly cost. */
+	function missingCost(project: PortfolioProject): string {
+		if (project.approvals.length === 0) return "No approved model";
+		if (!project.workload) return "No workload plan";
+		return "An approved model has no known price";
+	}
+
+	function alternativesNote(approval: PlannedApproval): string {
+		if (approval.alternatives === null) return "No cheaper models suggested: this model has no published score to compare.";
+		return "No cheaper live model has a published score this high.";
+	}
+
 	function usd(value: number | null | undefined, digits = 2): string {
 		return value == null
-			? "Unavailable"
+			? "—"
 			: new Intl.NumberFormat("en-US", {
 					style: "currency",
 					currency: "USD",
@@ -154,149 +152,162 @@
 
 <div class="space-y-6">
 	<div>
-		<p class="text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">FinOps</p>
-		<h1 class="page-title mt-1">Portfolio planning</h1>
-		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-			Compare projected production economics, observed test-run spend, and WiseStack credits without mixing the categories.
+		<h1 class="page-title">Portfolio planning</h1>
+		<p class="page-lede">
+			What each project's approved models would cost in production, worked out from its workload plan. WiseStack does not see your production traffic.
 		</p>
 	</div>
 
 	{#if error}
-		<div class="notice notice--danger p-3 text-sm" role="alert">{error}</div>
+		<div class="notice notice--danger" role="alert">{error}</div>
 	{/if}
 	{#if success}
-		<div class="notice notice--success p-3 text-sm">{success}</div>
+		<div class="notice notice--success" role="status">{success}</div>
 	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-3">
-		<div class="card card-body">
-			<p class="text-sm text-slate-500 dark:text-slate-400">Projected production</p>
-			<p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "…" : usd(data?.summary.projectedMonthlyCostUsd)}/mo</p>
-			<p class="mt-1 text-xs text-slate-500">{usd(data?.summary.projectedAnnualCostUsd)}/year · {(data?.summary.projectionUnavailableCount ?? 0)} unavailable</p>
+		<div class="stat">
+			<p class="stat-label">Estimated production cost</p>
+			<p class="stat-value">{loading ? "…" : data?.summary.projectedProjectCount ? `${usd(data.summary.projectedMonthlyCostUsd)}/mo` : "—"}</p>
+			{#if data}
+				<p class="stat-note">
+					{#if data.summary.projectedProjectCount}{usd(data.summary.projectedAnnualCostUsd)}/year for {plural(data.summary.projectedProjectCount, "project")}{:else}No project has an estimate yet{/if}{#if data.summary.projectionUnavailableCount && data.summary.projectedProjectCount}; {data.summary.projectionUnavailableCount} without an estimate{/if}
+				</p>
+				{#if data.summary.startingNumbersCount}
+					<p class="mt-2"><span class="badge badge--warning">{data.summary.startingNumbersCount} on starting numbers</span></p>
+				{/if}
+			{/if}
 		</div>
-		<div class="card card-body">
-			<p class="text-sm text-slate-500 dark:text-slate-400">Observed test runs</p>
-			<p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "…" : usd(data?.summary.observedTestRunCostUsd, 6)}</p>
-			<p class="mt-1 text-xs text-slate-500">Measured benchmark spend; not a monthly forecast</p>
+		<div class="stat">
+			<p class="stat-label">Benchmark run cost</p>
+			<p class="stat-value">{loading ? "…" : data?.projects.some((project) => project.approvals.some((approval) => approval.observedTestRunEconomics)) ? usd(data.summary.observedTestRunCostUsd, 6) : "—"}</p>
+			<p class="stat-note">The approved models' own runs. Sample runs call no provider, so they are left out.</p>
 		</div>
-		<div class="card card-body">
-			<p class="text-sm text-slate-500 dark:text-slate-400">WiseStack credits</p>
-			<p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "…" : (data?.wiseStackCredits.platformCredits ?? 0).toLocaleString()}</p>
-			<p class="mt-1 text-xs text-slate-500">Platform credits; not provider inference dollars</p>
+		<div class="stat">
+			<p class="stat-label">WiseStack credits</p>
+			<p class="stat-value">{loading ? "…" : (data?.wiseStackCredits.platformCredits ?? 0).toLocaleString()}</p>
+			<p class="stat-note">Balance for using WiseStack, not provider spend</p>
 		</div>
 	</div>
 
 	<section class="card overflow-hidden">
 		<div class="card-header">
-			<h2 class="font-semibold text-slate-900 dark:text-white">Project economics</h2>
+			<h2 class="card-title">Projects</h2>
 		</div>
-		<div class="divide-y divide-slate-200 dark:divide-gray-800">
+		<div class="divide-y divide-line">
 			{#if !loading && (data?.projects.length ?? 0) === 0}
-				<p class="p-5 text-sm text-slate-500">No active projects yet.</p>
+				<p class="p-5 text-sm text-ink-subtle">No active projects yet.</p>
 			{/if}
-			{#each data?.projects ?? [] as project}
+			{#each data?.projects ?? [] as project (project.projectId)}
 				<article class="space-y-3 p-5">
 					<div class="flex flex-wrap items-start justify-between gap-3">
-						<div>
-							<a class="font-semibold text-brand-600 hover:underline dark:text-brand-400" href={`/app/projects/${project.projectId}`}>{project.projectName}</a>
-							<p class="text-xs text-slate-500">{project.teamName ?? "Organization"} · {project.taskType}{#if project.owner?.label} · Owner: {project.owner.label}{/if}</p>
+						<div class="min-w-0">
+							<a class="link font-semibold" href={FIND_ROUTES.project(project.projectId)}>{project.projectName}</a>
+							<p class="text-xs text-ink-subtle">{[project.teamName ?? "Organization", project.owner?.label && `Owner: ${project.owner.label}`].filter(Boolean).join(" · ")}</p>
 						</div>
 						<div class="text-right text-sm">
-							<p class="font-semibold text-slate-900 dark:text-white">{usd(project.projectedEconomics?.projectedMonthlyCostUsd)}/mo</p>
-							<p class="text-xs text-slate-500">{project.approvedModel?.modelName ?? "No approved model"}</p>
+							{#if project.projectedEconomics}
+								<p class="font-semibold text-ink">{usd(project.projectedEconomics.projectedMonthlyCostUsd)}/mo</p>
+								<p class="text-xs text-ink-subtle">Estimate</p>
+							{:else}
+								<p class="font-medium text-ink-muted">No estimate</p>
+								<p class="text-xs text-ink-subtle">{missingCost(project)}</p>
+							{/if}
 						</div>
 					</div>
-					<div class="grid gap-2 text-xs text-slate-600 sm:grid-cols-3 dark:text-slate-400">
-						<p>Profile: {project.workloadProfile?.name ?? "Not configured"}</p>
-						<p>Observed: {usd(project.observedTestRunEconomics?.observedTestRunCostUsd, 6)}</p>
-						<p>Guardrail: {project.effectiveGuardrail ? `${project.effectiveGuardrail.scope} · ${project.effectiveGuardrail.preferredStrategy}` : "None"}</p>
+
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
+						{#if project.workload}
+							<span>{workloadLine(project.workload)}</span>
+							{#if project.workload.startingNumbers}<span class="badge badge--warning">Starting numbers</span>{/if}
+							<a class="link" href="{FIND_ROUTES.projectSettings(project.projectId)}#workload-planning">{project.workload.startingNumbers ? "Enter your own" : "Edit"}</a>
+						{:else}
+							<span>No workload plan.</span>
+							<a class="link" href="{FIND_ROUTES.projectSettings(project.projectId)}#workload-planning">Set one up</a>
+						{/if}
+						{#if project.effectiveGuardrail}
+							<span>Guardrail ({project.effectiveGuardrail.scope}): {limitsLine(project.effectiveGuardrail)}</span>
+						{/if}
 					</div>
-					{#if project.optimizationAlternatives.length}
-						<div class="rounded-md bg-slate-50 p-3 dark:bg-gray-900">
-							<p class="eyebrow">Requirement-compatible alternatives</p>
-							<div class="mt-2 flex flex-wrap gap-2">
-								{#each project.optimizationAlternatives as alternative}
-									<span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs dark:border-gray-700 dark:bg-gray-800">
-										{alternative.modelName} · {usd(alternative.projectedMonthlyCostUsd)}/mo
-									</span>
-								{/each}
-							</div>
-						</div>
+
+					{#if project.approvals.length > 0}
+						<ul class="divide-y divide-line rounded-lg border border-line" aria-label="Approved models for {project.projectName}">
+							{#each project.approvals as approval (approval.benchmarkId)}
+								<li class="space-y-2 p-3 text-sm">
+									<div class="flex flex-wrap items-baseline justify-between gap-x-3">
+										<p class="min-w-0 wrap-anywhere"><span class="font-medium text-ink">{approval.modelName}</span> <span class="text-ink-subtle">· {approval.scenarioLabel}</span></p>
+										<p class="text-ink">{approval.projectedEconomics?.projectedMonthlyCostUsd == null ? "No cost" : `${usd(approval.projectedEconomics.projectedMonthlyCostUsd)}/mo`}</p>
+									</div>
+									{#if approval.alternatives?.length}
+										<p class="text-xs text-ink-subtle">Cheaper, with the same or a higher published score. Compare one on your own data before switching:</p>
+										<ul class="space-y-1">
+											{#each approval.alternatives as alternative (alternative.modelId)}
+												<li class="flex flex-wrap items-baseline justify-between gap-x-3 text-ink-muted">
+													<span class="min-w-0 wrap-anywhere">{alternative.modelName}</span>
+													<span>{usd(alternative.projectedMonthlyCostUsd)}/mo, {usd(alternative.savingMonthlyUsd)} less</span>
+												</li>
+											{/each}
+										</ul>
+									{:else if approval.projectedEconomics?.projectedMonthlyCostUsd != null}
+										<p class="text-xs text-ink-subtle">{alternativesNote(approval)}</p>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+						{#if project.approvals.length > 1 && project.workload}
+							<p class="text-xs text-ink-subtle">Requests are split evenly between the {project.approvals.length} approved models.</p>
+						{/if}
 					{/if}
 				</article>
 			{/each}
 		</div>
 	</section>
 
-	<div class="grid gap-6 lg:grid-cols-2">
-		<section class="card">
-			<div class="card-header"><h2 class="font-semibold text-slate-900 dark:text-white">Overlap signals</h2></div>
-			<div class="card-body space-y-3">
-				{#if !loading && (data?.consolidationSignals.length ?? 0) === 0}
-					<p class="text-sm text-slate-500">No cross-project overlap detected.</p>
-				{/if}
-				{#each data?.consolidationSignals ?? [] as signal}
-					<div class="rounded-lg border border-slate-200 p-3 dark:border-gray-700">
-						<p class="text-sm font-medium text-slate-800 dark:text-slate-200">{signal.message}</p>
-						<p class="mt-1 text-xs text-slate-500">{signal.disclaimer}</p>
-					</div>
-				{/each}
-			</div>
-		</section>
-
-		{#if guardrailsEnabled}<section class="card">
-			<div class="card-header"><h2 class="font-semibold text-slate-900 dark:text-white">Cost guardrails</h2></div>
-			<div class="card-body space-y-4">
-				{#each policies as policy}
-					<div class="flex items-center justify-between gap-3 text-sm">
-						<span class="capitalize text-slate-700 dark:text-slate-300">{policy.scope} · {policy.preferredStrategy.replace("_", " ")}</span>
-						<span class="text-slate-500">{usd(policy.maxProjectedMonthlyUsd)}/mo · {usd(policy.maxCostPerRequestUsd, 6)}/request</span>
-					</div>
-				{/each}
-				{#if canManage}
-					<form class="space-y-3 border-t border-slate-200 pt-4 dark:border-gray-700" onsubmit={(event) => { event.preventDefault(); void saveGuardrail(); }}>
-						<div class="grid gap-3 sm:grid-cols-2">
-							<label class="text-sm">Scope
-								<select class="form-input mt-1 w-full" bind:value={scope}>
-									<option value="organization">Organization</option>
-									<option value="team">Team</option>
-									<option value="project">Project</option>
+	{#if guardrailsEnabled}<section class="card">
+		<div class="card-header"><h2 class="card-title">Cost guardrails</h2></div>
+		<div class="card-body space-y-4">
+			{#each policies as policy}
+				<div class="flex items-center justify-between gap-3 text-sm">
+					<span class="capitalize text-ink">{policy.scope}</span>
+					<span class="text-ink-subtle">{limitsLine(policy)}</span>
+				</div>
+			{/each}
+			{#if canManage}
+				<form class="space-y-3 border-t border-line pt-4" onsubmit={(event) => { event.preventDefault(); void saveGuardrail(); }}>
+					<div class="grid gap-3 sm:grid-cols-2">
+						<label class="text-sm">Scope
+							<select class="form-input mt-1 w-full" bind:value={scope}>
+								<option value="organization">Organization</option>
+								<option value="team">Team</option>
+								<option value="project">Project</option>
+							</select>
+						</label>
+						{#if scope === "team"}
+							<label class="text-sm">Team
+								<select class="form-input mt-1 w-full" bind:value={selectedTeamId} required>
+									<option value="">Select team</option>
+									{#each teams as team}<option value={team.id}>{team.name}</option>{/each}
 								</select>
 							</label>
-							{#if scope === "team"}
-								<label class="text-sm">Team
-									<select class="form-input mt-1 w-full" bind:value={selectedTeamId} required>
-										<option value="">Select team</option>
-										{#each teams as team}<option value={team.id}>{team.name}</option>{/each}
-									</select>
-								</label>
-							{:else if scope === "project"}
-								<label class="text-sm">Project
-									<select class="form-input mt-1 w-full" bind:value={selectedProjectId} required>
-										<option value="">Select project</option>
-										{#each scopedProjects as project}<option value={project.projectId}>{project.projectName}</option>{/each}
-									</select>
-								</label>
-							{/if}
-							<label class="text-sm">Max projected monthly USD
-								<input class="form-input mt-1 w-full" type="number" min="0" step="0.01" bind:value={maxMonthly} />
-							</label>
-							<label class="text-sm">Max per request USD
-								<input class="form-input mt-1 w-full" type="number" min="0" step="0.000001" bind:value={maxPerRequest} />
-							</label>
-							<label class="text-sm">Preferred strategy
-								<select class="form-input mt-1 w-full" bind:value={preferredStrategy}>
-									<option value="balanced">Balanced</option>
-									<option value="lowest_cost">Lowest cost</option>
-									<option value="highest_quality">Highest quality</option>
+						{:else if scope === "project"}
+							<label class="text-sm">Project
+								<select class="form-input mt-1 w-full" bind:value={selectedProjectId} required>
+									<option value="">Select project</option>
+									{#each scopedProjects as project}<option value={project.projectId}>{project.projectName}</option>{/each}
 								</select>
 							</label>
-						</div>
-						<p class="text-xs text-slate-500">Selections that exceed a limit show a warning and require an audited override reason.</p>
-						<button aria-busy={saving} class="btn btn--primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save guardrail"}</button>
-					</form>
-				{/if}
-			</div>
-		</section>{/if}
-	</div>
+						{/if}
+						<label class="text-sm">Max projected monthly USD
+							<input class="form-input mt-1 w-full" type="number" min="0" step="0.01" bind:value={maxMonthly} />
+						</label>
+						<label class="text-sm">Max per request USD
+							<input class="form-input mt-1 w-full" type="number" min="0" step="0.000001" bind:value={maxPerRequest} />
+						</label>
+					</div>
+					<p class="text-xs text-ink-subtle">Selections that exceed a limit show a warning and require an audited override reason.</p>
+					<button aria-busy={saving} class="btn btn--primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save guardrail"}</button>
+				</form>
+			{/if}
+		</div>
+	</section>{/if}
 </div>

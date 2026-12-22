@@ -193,6 +193,10 @@ export interface ProjectMatchResult {
   criteriaMet: ProjectMatchCriteria;
   pricing: { input1kTokens: number; output1kTokens: number; currency: string };
   contextWindow: number;
+  /** Published intelligence index, null when the registry has none. */
+  publishedScore: number | null;
+  /** The listing's variant, from its inference id: "batch", "free", … Null for the plain listing. */
+  variant: string | null;
 }
 
 

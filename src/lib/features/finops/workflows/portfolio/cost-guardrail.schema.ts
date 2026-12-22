@@ -4,11 +4,6 @@ import type { WorkloadProfileScope } from "./cost-projection.schema";
 export const COST_GUARDRAIL_POLICIES_COLLECTION = "costGuardrailPolicies";
 export const COST_GUARDRAIL_OVERRIDES_COLLECTION = "costGuardrailOverrides";
 
-export type CostOptimizationStrategy =
-  | "balanced"
-  | "lowest_cost"
-  | "highest_quality";
-
 export interface CostGuardrailPolicyDocument {
   _id: ObjectId;
   organizationId: ObjectId;
@@ -17,7 +12,6 @@ export interface CostGuardrailPolicyDocument {
   projectId?: ObjectId;
   maxProjectedMonthlyUsd?: number;
   maxCostPerRequestUsd?: number;
-  preferredStrategy: CostOptimizationStrategy;
   createdBy: ObjectId;
   updatedBy: ObjectId;
   createdAt: Date;
@@ -30,7 +24,6 @@ export interface UpsertCostGuardrailPolicyInput {
   projectId?: string;
   maxProjectedMonthlyUsd?: number;
   maxCostPerRequestUsd?: number;
-  preferredStrategy: CostOptimizationStrategy;
 }
 
 export type GuardrailMetric =
