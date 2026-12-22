@@ -7,11 +7,11 @@ export const STARTING_WORKLOAD = {
 	daysPerMonth: 30,
 } as const;
 
-/** Where a number came from: the form's starting figure, someone's own estimate, or the project's runs. */
-export type NumberSource = "default" | "estimate" | "measured";
+/** Where a number came from: the form's starting figure, someone's own estimate, the project's runs, or production usage someone entered. */
+export type NumberSource = "default" | "estimate" | "measured" | "usage";
 
 export interface WorkloadSources {
-	/** Never "measured": WiseStack does not see production traffic. */
+	/** Never "measured": WiseStack does not see production traffic, only totals someone gives it ("usage"). */
 	requests: Exclude<NumberSource, "measured">;
 	inputTokens: NumberSource;
 	outputTokens: NumberSource;

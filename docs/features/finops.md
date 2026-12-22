@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Projects production cost from a workload profile and catalog prices, shows an org-wide planning view, and applies
+Projects production cost from a workload profile (an estimate, or real usage someone enters) and catalog prices, shows an org-wide planning view, and applies
 warning-first cost guardrails when someone selects a model.
 
 Non-goals:
@@ -42,9 +42,16 @@ Trigger: a member opens `/app/planning` (`pages/app/planning.astro`) or saves a 
    The form offers them; nothing is applied until someone saves.
 3. `PUT finops/workload-profiles` saves a profile. `scope` is `organization | team | project`; a project profile
    needs `project.update`, the others need `team.manage`. `sources` records where each number came from (`default`,
-   `estimate` or `measured`; requests are never measured). A save without it clears the old labels. The low volume must
+   `estimate`, `measured`, or `usage` for production totals someone entered; requests are never measured). A save without it clears the old labels. The low volume must
    not be above the expected one, nor the high volume below it.
 4. The effective profile resolves project, then team, then organization.
+
+**Real usage.** The form in the project's settings (`components/finops/UsageImport.svelte`) also works the three numbers
+out from production totals: typed in, or added up from a provider's usage CSV (`lib/find/usage-export.ts`). The file is
+read in the browser and never uploaded. Providers don't document their column names, so columns are matched by what they
+say, and the totals are shown for checking first. What the file doesn't say (Anthropic's may have no request count;
+monthly rows don't say how many days they cover) is left for the person to fill in. 28 to 31 days counts as a month;
+other periods are scaled to 30 days. Cached input counts at the full input price, so the cost can be too high.
 
 Quick compare snapshots the effective profile on each run as decision evidence. When a provider reports only a
 total token count, projections split it evenly between input and output and say so in their assumptions.
@@ -112,13 +119,15 @@ A flag that is off returns 403 `FEATURE_DISABLED`. Flag checks are `requireFinOp
 | `lib/features/finops/workflows/portfolio/workload-profile.service.ts` | Profile precedence and save |
 | `lib/features/finops/workflows/portfolio/measured-tokens.ts` | Average tokens from live runs |
 | `lib/features/finops/workflows/portfolio/cost-guardrail.service.ts` | Policies, `enforceSelection`, overrides |
+| `lib/find/usage-export.ts` | Reads a usage CSV and turns totals into a monthly plan |
 | `lib/find/workload-plan.ts` | When to ask for an estimate, and what the answer saves |
 | `lib/features/finops/workflows/portfolio/finops-access.ts` | Flag checks |
 | `pages/api/orgs/[orgId]/finops/` | Routes |
 
 ## Not built
 
-- Real production traffic: nothing here is measured from production. Volumes come from the workload plan.
+- A live connection to production. Real usage is entered by hand or from a CSV and does not update itself.
+- Cached-token prices: cached input counts at the full input price.
 - A request volume per scenario; a project's plan is split evenly between its approved models.
 - Different token counts for low and high (the API accepts them; the form varies the volume only, and saving it
   replaces them with the expected ones).

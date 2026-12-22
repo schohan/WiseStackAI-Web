@@ -118,7 +118,7 @@
 			{#if error}<p class="text-sm text-danger" role="alert">{error}</p>{/if}
 			<div class="flex flex-wrap items-center gap-3">
 				<button type="button" class="btn btn--secondary btn--sm" disabled={saving} aria-busy={saving} onclick={save}>{saving ? "Saving…" : "Save estimate"}</button>
-				<a class="link text-xs" href="{FIND_ROUTES.projectSettings(projectId)}#workload-planning" target="_blank">More options in settings<span class="sr-only"> (opens a new tab)</span></a>
+				<a class="link text-xs" href="{FIND_ROUTES.projectSettings(projectId)}#workload-planning" target="_blank">Enter real usage in settings<span class="sr-only"> (opens a new tab)</span></a>
 			</div>
 		{/if}
 	</div>

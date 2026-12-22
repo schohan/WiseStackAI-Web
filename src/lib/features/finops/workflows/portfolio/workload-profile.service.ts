@@ -200,9 +200,9 @@ export class WorkloadProfileService {
 
 function validateSources(sources: NonNullable<UpsertWorkloadProfileInput["sources"]>): void {
   const allowed: Record<keyof typeof sources, string[]> = {
-    requests: ["default", "estimate"],
-    inputTokens: ["default", "estimate", "measured"],
-    outputTokens: ["default", "estimate", "measured"],
+    requests: ["default", "estimate", "usage"],
+    inputTokens: ["default", "estimate", "measured", "usage"],
+    outputTokens: ["default", "estimate", "measured", "usage"],
   };
   for (const key of ["requests", "inputTokens", "outputTokens"] as const) {
     if (!allowed[key].includes(sources[key])) {

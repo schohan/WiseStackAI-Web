@@ -2,6 +2,8 @@
 	import type { MeasuredTokens } from "../../lib/features/finops/workflows/portfolio/measured-tokens";
 	import { requestsPerMonth as monthly, STARTING_SOURCES, STARTING_WORKLOAD, workloadSources, type WorkloadSources } from "../../lib/find/workload-defaults";
 	import NumberSourceBadge from "./NumberSourceBadge.svelte";
+	import UsageImport from "./UsageImport.svelte";
+	import type { MonthlyUsage } from "../../lib/find/usage-export";
 	import SettingsSection from "../ui/SettingsSection.svelte";
 	interface Scenario {
 		requestsPerPeriod: number;
@@ -51,6 +53,25 @@
 		inputTokensPerRequest = measured.inputTokensPerRequest;
 		outputTokensPerRequest = measured.outputTokensPerRequest;
 		sources = { ...sources, inputTokens: "measured", outputTokens: "measured" };
+		message = null;
+	}
+
+	/** Fills the form from production totals; nothing is kept until the plan is saved. */
+	function useUsage(usage: MonthlyUsage) {
+		requestPeriod = "month";
+		requestsPerPeriod = usage.requestsPerMonth;
+		sources.requests = "usage";
+		if (usage.inputTokensPerRequest !== null) {
+			inputTokensPerRequest = usage.inputTokensPerRequest;
+			sources.inputTokens = "usage";
+		}
+		if (usage.outputTokensPerRequest !== null) {
+			outputTokensPerRequest = usage.outputTokensPerRequest;
+			sources.outputTokens = "usage";
+		}
+		// A range that no longer holds the real volume was a guess it has replaced.
+		if (lowRequests !== null && lowRequests > requestsPerPeriod) lowRequests = null;
+		if (highRequests !== null && highRequests < requestsPerPeriod) highRequests = null;
 		message = null;
 	}
 
@@ -204,6 +225,7 @@
 		{:else if source !== "project"}
 			<p class="notice notice--info mb-4 text-sm">Using the {source}'s plan.{readOnly ? "" : " Saving here makes a separate plan for this project."}</p>
 		{/if}
+		{#if !readOnly}<UsageImport onuse={useUsage} />{/if}
 		<form class="grid gap-4 sm:grid-cols-3" onsubmit={save} oninput={() => (message = null)} oninvalidcapture={(event) => {
 			const field = event.target as HTMLElement;
 			const advanced = field.closest("details");

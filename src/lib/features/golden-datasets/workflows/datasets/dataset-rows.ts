@@ -3,6 +3,7 @@
  * file with this and the API saves with it, so both read a file the same way.
  * Keep it free of database, storage and Node imports: it runs in the browser.
  */
+import { CsvError, csvRows } from "../../../../csv";
 import { parseCaseFiles } from "../case-files/case-file-refs";
 import { DatasetProfileError, profileSamples } from "./dataset-profile";
 import { detectDialect, dialectCell, importDialectRows } from "./dialect-import";
@@ -160,44 +161,12 @@ function typedCell(column: string, cell: string, row: string): unknown {
   }
 }
 
-/** Splits CSV text into rows of cells: quoted cells may hold commas, line breaks and doubled quotes. */
 function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let state: "plain" | "quoted" | "closed" = "plain";
-  const endCell = () => {
-    row.push(cell);
-    cell = "";
-    state = "plain";
-  };
-  const endRow = () => {
-    endCell();
-    if (row.some((value) => value !== "")) rows.push(row);
-    row = [];
-  };
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index]!;
-    if (state === "quoted") {
-      if (char !== '"') cell += char;
-      else if (text[index + 1] === '"') {
-        cell += '"';
-        index++;
-      } else state = "closed";
-    } else if (char === ",") endCell();
-    else if (char === "\n" || char === "\r") {
-      if (char === "\r" && text[index + 1] === "\n") index++;
-      endRow();
-    } else if (state === "closed") {
-      if (char.trim() !== "") throw new DatasetFormatError(`CSV row ${rows.length + 1}: text after a closing quote. Write a quote inside a cell as "".`);
-    } else if (char === '"' && cell.trim() === "") {
-      cell = "";
-      state = "quoted";
-    } else cell += char;
+  try {
+    return csvRows(text);
+  } catch (error) {
+    throw error instanceof CsvError ? new DatasetFormatError(error.message) : error;
   }
-  if (state === "quoted") throw new DatasetFormatError(`CSV row ${rows.length + 1}: a double quote is opened but never closed`);
-  endRow();
-  return rows;
 }
 
 function samplesFromRows({ rows, label }: FileRows, source?: DatasetImportSource): GoldenDatasetSample[] {

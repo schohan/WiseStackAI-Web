@@ -146,6 +146,8 @@ describe("WorkloadProfileService", () => {
     const input = { scope: "organization" as const, name: "Org", scenarios };
     const sources = { requests: "estimate", inputTokens: "measured", outputTokens: "measured" } as const;
     expect((await service.upsert({ ...input, sources }, actorId)).sources).toEqual(sources);
+    const usage = { requests: "usage", inputTokens: "usage", outputTokens: "estimate" } as const;
+    expect((await service.upsert({ ...input, sources: usage }, actorId)).sources).toEqual(usage);
     expect((await service.upsert(input, actorId)).sources).toBeUndefined();
     await expect(
       service.upsert({ ...input, sources: { ...sources, requests: "measured" as never } }, actorId),

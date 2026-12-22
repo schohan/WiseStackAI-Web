@@ -145,6 +145,9 @@
 	const measuredTokens = (workload: NonNullable<PortfolioProject["workload"]>) =>
 		workload.sources.inputTokens === "measured" && workload.sources.outputTokens === "measured";
 
+	const fromUsage = (workload: NonNullable<PortfolioProject["workload"]>) =>
+		Object.values(workload.sources).every((source) => source === "usage");
+
 	const rangeLine = (range: MonthlyRange) => `${usd(range.lowUsd)} to ${usd(range.highUsd)}`;
 
 	/** "10,000 requests a month, 1,000 tokens in and 250 out each" */
@@ -248,6 +251,7 @@
 							<span>{workloadLine(project.workload)}</span>
 							{#if startingLabel(project.workload)}<span class="badge badge--warning">{startingLabel(project.workload)}</span>{/if}
 							{#if measuredTokens(project.workload)}<span class="badge badge--success">Tokens measured</span>{/if}
+							{#if fromUsage(project.workload)}<span class="badge badge--success">From usage</span>{/if}
 							<a class="link" href="{FIND_ROUTES.projectSettings(project.projectId)}#workload-planning">{startingLabel(project.workload) ? "Enter your own" : "Edit"}</a>
 						{:else}
 							<span>No workload plan.</span>

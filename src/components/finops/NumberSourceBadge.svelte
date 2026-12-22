@@ -7,6 +7,7 @@
 		default: { label: "Starting number", tone: "badge--warning" },
 		estimate: { label: "Estimate", tone: "badge--neutral" },
 		measured: { label: "Measured", tone: "badge--success" },
+		usage: { label: "From usage", tone: "badge--success" },
 	} as const;
 </script>
 
