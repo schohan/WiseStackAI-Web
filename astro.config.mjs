@@ -15,6 +15,21 @@ config({
   quiet: true,
 });
 
+/**
+ * Keeps the dev server's bundled dependencies to itself. `astro build`, and the short-lived content
+ * sync server that build, sync and dev restarts all start (`noDiscovery`), bundle them with other
+ * settings. Sharing the default folder, they overwrite files a dev server is serving, so pages load
+ * two copies of Svelte and islands fail to hydrate ("lifecycle_outside_component").
+ * @type {import('vite').Plugin}
+ */
+const separateBuildCache = {
+  name: 'separate-build-cache',
+  config: ({ optimizeDeps }, { command }) =>
+    command === 'build' || optimizeDeps?.noDiscovery
+      ? { cacheDir: 'node_modules/.vite-build' }
+      : undefined,
+};
+
 // https://astro.build/config
 export default defineConfig({
   output: 'static',
@@ -22,7 +37,7 @@ export default defineConfig({
 
   vite: {
     envDir: appDir,
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), separateBuildCache],
     // The dev server writes its own log files here.
     server: { watch: { ignored: ['**/logs/**'] } },
     // Islands import these, but Vite's startup scan misses them. Found later,
