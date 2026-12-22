@@ -41,6 +41,12 @@ describe("catalogModelMatchesRange", () => {
     ).toBe(true);
   });
 
+  it("leaves out a model with no fixed price once a price limit is set", () => {
+    const router = { contextWindow: 8_000, pricing: { input1kTokens: -1000, output1kTokens: -1000 } };
+    expect(catalogModelMatchesRange(router, open)).toBe(true);
+    expect(catalogModelMatchesRange(router, { ...open, maxPriceInput: 0.01 })).toBe(false);
+  });
+
   it("excludes models below the minimum context window", () => {
     expect(
       catalogModelMatchesRange(

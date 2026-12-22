@@ -1,3 +1,4 @@
+import { hasKnownPrice } from "../../features/model-registry/workflows/catalog/model-pricing";
 import { type Db, ObjectId } from "mongodb";
 import { ModelRegistryRepository } from "../../features/model-registry/workflows/catalog/model-registry.repository";
 import type {
@@ -188,21 +189,22 @@ export class AnalysisService {
               currency: model.pricing?.currency,
             },
           );
+          const known = hasKnownPrice(model.pricing);
           return {
             modelId: model._id.toString(),
-            input: round4(
+            input: known ? round4(
               (requestsPerMonth *
                 planningScenario.scenario.inputTokensPerRequest /
                 1_000) *
                 model.pricing.input1kTokens,
-            ),
-            output: round4(
+            ) : null,
+            output: known ? round4(
               (requestsPerMonth *
                 planningScenario.scenario.outputTokensPerRequest /
                 1_000) *
                 model.pricing.output1kTokens,
-            ),
-            total: projection.projectedMonthlyCostUsd ?? 0,
+            ) : null,
+            total: projection.projectedMonthlyCostUsd,
             projection,
           };
         }),
@@ -226,13 +228,14 @@ export class AnalysisService {
             currency: m.pricing?.currency,
           },
         );
+        const known = hasKnownPrice(m.pricing);
         const dailyInput = (inputTokens / 1_000) * m.pricing.input1kTokens;
         const dailyOutput = (outputTokens / 1_000) * m.pricing.output1kTokens;
         return {
           modelId: m._id.toString(),
-          input: round4(dailyInput),
-          output: round4(dailyOutput),
-          total: round4(projection.projectedMonthlyCostUsd ?? 0),
+          input: known ? round4(dailyInput) : null,
+          output: known ? round4(dailyOutput) : null,
+          total: projection.projectedMonthlyCostUsd == null ? null : round4(projection.projectedMonthlyCostUsd),
         };
       });
 

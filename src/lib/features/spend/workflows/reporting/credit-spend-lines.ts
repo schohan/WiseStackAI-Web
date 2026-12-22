@@ -4,6 +4,8 @@ import type {
   CreditUsageRecordDocument,
 } from "../../../billing/workflows/accounts/billing.schema";
 
+import { hasKnownPrice } from "../../../model-registry/workflows/catalog/model-pricing";
+
 const MICROS = 1_000_000;
 
 export function roundCredits(value: number): number {
@@ -36,7 +38,10 @@ export function buildEqualModelLines(
       model.unitCredits > 0
         ? model.unitCredits
         : roundCredits(Math.abs(credits) / samples);
-    return { ...model, credits, unitCredits };
+    const { input1kTokens, output1kTokens, ...rest } = model;
+    // A router has no rate to record; the report says "Rate not recorded".
+    const rates = hasKnownPrice({ input1kTokens, output1kTokens }) ? { input1kTokens, output1kTokens } : {};
+    return { ...rest, ...rates, credits, unitCredits };
   });
 }
 

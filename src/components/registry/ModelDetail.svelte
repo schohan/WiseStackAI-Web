@@ -40,6 +40,7 @@
 	const providerCerts = $derived(model.provider?.complianceCertifications ?? []);
 
 	function formatPrice(price: number): string {
+		if (price < 0) return "Varies";
 		if (price === 0) return "Free";
 		if (price < 0.001) return `$${price.toFixed(4)}`;
 		return `$${price.toFixed(3)}`;

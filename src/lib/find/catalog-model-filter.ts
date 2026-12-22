@@ -1,3 +1,4 @@
+import { hasKnownPrice } from "../features/model-registry/workflows/catalog/model-pricing";
 import { registryCapabilityMatchesFilter } from "../features/model-registry/workflows/catalog/registry-capabilities";
 
 /** Match catalog model capabilities against selected use-case filter labels. */
@@ -31,6 +32,7 @@ export function catalogModelMatchesRange(
 	if (filters.minContextTokens > 0 && contextWindow < filters.minContextTokens) {
 		return false;
 	}
+	if ((filters.maxPriceInput != null || filters.maxPriceOutput != null) && model.pricing && !hasKnownPrice(model.pricing)) return false;
 	const inputPrice = model.pricing?.input1kTokens ?? 0;
 	const outputPrice = model.pricing?.output1kTokens ?? 0;
 	if (filters.maxPriceInput != null && inputPrice > filters.maxPriceInput) return false;

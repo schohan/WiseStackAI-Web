@@ -24,7 +24,7 @@ import {
 } from "../../../billing/workflows/accounts/credit-costs";
 import { formatCreditOutcomes } from "../../../billing/workflows/accounts/credit-outcomes";
 import { GoldenDatasetRepository } from "../../../golden-datasets/workflows/datasets/golden-dataset.repository";
-import { resolveModelPricing } from "../../../model-registry/workflows/catalog/model-pricing";
+import { hasKnownPrice, resolveModelPricing, sumCosts } from "../../../model-registry/workflows/catalog/model-pricing";
 import { resolveInferenceId } from "../../../model-registry/workflows/catalog/staged-to-inference";
 import {
   STAGED_MODELS_COLLECTION,
@@ -2121,7 +2121,7 @@ export class BenchmarkService {
       ...metrics.map((m) => r.scores[m]?.toFixed(4) ?? ""),
       r.metadata.latencyMs,
       r.metadata.tokenCount,
-      r.metadata.cost.toFixed(6),
+      r.metadata.cost?.toFixed(6) ?? "",
     ]);
 
     const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
@@ -2709,9 +2709,10 @@ export class BenchmarkService {
     return Math.round((input.length + expectedOutput.length) / 4);
   }
 
-  private mockCost(model: ModelDocument): number {
+  private mockCost(model: ModelDocument): number | null {
     const tokensPerCall = 500;
     const pricing = resolveModelPricing(model.pricing);
+    if (!hasKnownPrice(pricing)) return null;
     const inputCost = (tokensPerCall / 1000) * pricing.input1kTokens;
     const outputCost = (tokensPerCall / 1000) * pricing.output1kTokens;
     return parseFloat((inputCost + outputCost).toFixed(6));
@@ -2728,7 +2729,7 @@ export class BenchmarkService {
   ): BenchmarkSummary {
     const modelScores = new Map<
       string,
-      { totals: Record<string, number>; counts: Record<string, number>; cost: number; latency: number; rows: number }
+      { totals: Record<string, number>; counts: Record<string, number>; cost: number | null; latency: number; rows: number }
     >();
 
     for (const modelId of modelIds) {
@@ -2745,7 +2746,7 @@ export class BenchmarkService {
       const entry = modelScores.get(result.modelId.toString());
       if (!entry) continue;
       entry.rows += 1;
-      entry.cost += result.metadata.cost;
+      entry.cost = sumCosts([entry.cost, result.metadata.cost]);
       entry.latency += result.metadata.latencyMs;
       for (const metric of metrics) {
         if (result.scores[metric] !== undefined) {
@@ -2769,7 +2770,7 @@ export class BenchmarkService {
       return [{
         modelId,
         scores,
-        cost: entry.cost / entry.rows,
+        cost: entry.cost === null ? null : entry.cost / entry.rows,
         latencyMs: entry.latency / entry.rows,
       }];
     });
@@ -2846,7 +2847,7 @@ export class BenchmarkService {
         const modelResults = results.filter((r) =>
           r.modelId.equals(modelResult.modelId),
         );
-        const totalCost = modelResults.reduce((sum, r) => sum + r.metadata.cost, 0);
+        const totalCost = sumCosts(modelResults.map((r) => r.metadata.cost));
         const avgLatency =
           modelResults.length > 0
             ? Math.round(
@@ -2870,9 +2871,10 @@ export class BenchmarkService {
     const recommendations: Recommendation[] = [];
     const routing = benchmark.config?.metrics.includes("routing_ticket_pass") ?? false;
     const plannedPerModel = (benchmark.progress?.total ?? 0) / Math.max(1, benchmark.modelIds.length);
-    const costCandidates = routing && plannedPerModel > 0
-      ? scored.filter((entry) => entry.completedCalls >= plannedPerModel)
-      : scored;
+    // A model whose cost is unknown can't be called the cheapest or the best value.
+    const costCandidates = scored
+      .filter((entry): entry is typeof entry & { totalCost: number } => entry.totalCost !== null)
+      .filter((entry) => !routing || plannedPerModel <= 0 || entry.completedCalls >= plannedPerModel);
     const performance = [...scored].sort((a, b) => b.quality - a.quality)[0];
     const budget = [...costCandidates].sort((a, b) => a.totalCost - b.totalCost)[0];
     const balanced = [...costCandidates].sort((a, b) => {
@@ -2943,7 +2945,7 @@ export class BenchmarkService {
       model: ModelDocument;
       modelResult: ModelResult;
       quality: number;
-      totalCost: number;
+      totalCost: number | null;
       avgLatency: number | null;
     },
     providers: Map<string, ProviderDocument>,
@@ -2951,7 +2953,7 @@ export class BenchmarkService {
     workloadProfile?: WorkloadProfileDocument | null,
   ): Recommendation {
     const provider = providers.get(entry.model.providerId.toString());
-    const observed = observedTestRunCost(entry.totalCost);
+    const observed = entry.totalCost === null ? null : observedTestRunCost(entry.totalCost);
     const projection = workloadProfile
       ? projectCost(
           workloadProfile.scenarios.base,
@@ -2970,8 +2972,9 @@ export class BenchmarkService {
       providerId: entry.model.providerId.toString(),
       modelName: entry.model.displayName,
       providerName: provider?.name ?? "Unknown",
-      observedTestRunCostUsd: observed.observedTestRunCostUsd,
-      observedTestRunEconomics: observed,
+      ...(observed
+        ? { observedTestRunCostUsd: observed.observedTestRunCostUsd, observedTestRunEconomics: observed }
+        : {}),
       ...(monthly == null
         ? {}
         : {
@@ -3357,12 +3360,12 @@ function round2(value: number): number {
 /**
  * A model's run results against the benchmark's limits. Latency and per-request cost are what the run
  * measured; a monthly budget is projected from the workload profile. A limit that cannot be checked
- * (no measured latency, no workload profile) counts as not met.
+ * (no measured latency, unknown cost, no workload profile) counts as not met.
  */
 export function withinBenchmarkLimits(
   entry: {
     avgLatency: number | null;
-    totalCost: number;
+    totalCost: number | null;
     completedCalls: number;
     model: { pricing?: { input1kTokens?: number; output1kTokens?: number; currency?: string } };
   },
@@ -3375,7 +3378,11 @@ export function withinBenchmarkLimits(
     return false;
   }
   const perRequest = limits.maxBudget?.perRequestUsd;
-  if (perRequest != null && entry.completedCalls > 0 && entry.totalCost / entry.completedCalls > perRequest) {
+  if (
+    perRequest != null &&
+    entry.completedCalls > 0 &&
+    (entry.totalCost === null || entry.totalCost / entry.completedCalls > perRequest)
+  ) {
     return false;
   }
   const monthly = limits.maxBudget?.monthlyUsd;

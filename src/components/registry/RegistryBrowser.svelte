@@ -310,6 +310,7 @@
 
 	function formatTokenPrice(per1k?: number, currency = "USD"): string {
 		if (!per1k) return "—";
+		if (per1k < 0) return "Varies";
 		return new Intl.NumberFormat("en", {
 			style: "currency",
 			currency: /^[a-z]{3}$/i.test(currency) ? currency : "USD",

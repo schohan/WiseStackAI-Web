@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatModelPrice } from "../../lib/find/model-pricing";
+	import { formatModelPrice, hasKnownPrice } from "../../lib/find/model-pricing";
 	import type { ProjectMatchResult } from "../../lib/find";
 
 	interface Props {
@@ -35,6 +35,7 @@
 			case "price":
 				sorted.sort(
 					(a, b) =>
+						Number(hasKnownPrice(b.pricing)) - Number(hasKnownPrice(a.pricing)) ||
 						a.pricing.input1kTokens +
 						a.pricing.output1kTokens -
 						(b.pricing.input1kTokens + b.pricing.output1kTokens),

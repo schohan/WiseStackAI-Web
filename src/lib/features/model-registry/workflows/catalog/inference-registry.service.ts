@@ -43,6 +43,7 @@ import {
   REGISTRY_CAPABILITY_FILTER_OPTIONS,
 } from "./registry-capabilities";
 import { complianceGaps } from "../../../../find/model-filter";
+import { hasKnownPrice } from "./model-pricing";
 
 function jsonPlain(v: unknown): unknown {
   try {
@@ -911,6 +912,12 @@ export class InferenceRegistryService {
 
       const pricing = resolveRegistryPricing(doc, catalog);
       if (
+        (filters.maxPriceInput != null || filters.maxPriceOutput != null) &&
+        !hasKnownPrice(pricing)
+      ) {
+        continue;
+      }
+      if (
         filters.maxPriceInput != null &&
         pricing.input1kTokens > filters.maxPriceInput
       ) {
@@ -1017,6 +1024,11 @@ export class InferenceRegistryService {
     const sortField = filters.sort ?? "displayName";
     const order = filters.order === "desc" ? -1 : 1;
     rows.sort((a, b) => {
+      if (sortField.startsWith("pricing.")) {
+        // A model with no known price is last in both directions.
+        const known = Number(hasKnownPrice(b.pricing)) - Number(hasKnownPrice(a.pricing));
+        if (known !== 0) return known;
+      }
       const va = sortValue(a, sortField);
       const vb = sortValue(b, sortField);
       if (va < vb) return -1 * order;

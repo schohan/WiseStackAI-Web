@@ -9,6 +9,7 @@ import {
   pricingPer1kFromInferenceDoc,
   resolveRegistryLeaderboardScores,
 } from "../../../model-registry/workflows/catalog/inference-registry.service";
+import { blendedPrice } from "../../../model-registry/workflows/catalog/model-pricing";
 import { clampManualBoost } from "./model-scoring.formula";
 import type { ModelDocument } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { PERF_LEADERBOARD_KEY, type ScoringSubject } from "./model-scoring.schema";
@@ -119,7 +120,7 @@ export function scoringSubjectFromInferenceDoc(
   if (!inferenceId || isOpenRouterNonProviderId(inferenceId)) return null;
 
   const pricing = pricingPer1kFromInferenceDoc(doc);
-  const costSum = pricing.input1kTokens + pricing.output1kTokens;
+  const costSum = blendedPrice(pricing) ?? 0;
   const context = contextTokensFromInferenceDoc(doc);
   const leaderboardScores = resolveRegistryLeaderboardScores(doc, catalog);
   const numericBenches: Record<string, number> = {};

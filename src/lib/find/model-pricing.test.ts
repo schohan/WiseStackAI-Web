@@ -20,6 +20,7 @@ describe("model prices", () => {
 		expect(formatPer1MPrice(0.00004)).toBe("$0.04");
 		expect(formatPer1MPrice(0.0000042)).toBe("$0.0042");
 		expect(formatPer1MPrice(0)).toBe("$0");
+		expect(formatPer1MPrice(-1000)).toBe("Varies");
 	});
 });
 

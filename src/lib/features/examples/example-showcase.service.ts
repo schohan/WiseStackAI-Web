@@ -10,6 +10,7 @@ import {
 import { ProjectRepository } from "../../modules/projects/project.repository";
 import { BillingRepository } from "../billing/workflows/accounts/billing.repository";
 import { BillingService } from "../billing/workflows/accounts/billing.service";
+import { sumCosts } from "../model-registry/workflows/catalog/model-pricing";
 import { estimateQuickCompareCredits } from "../billing/workflows/accounts/credit-costs";
 import { BenchmarkRepository } from "../benchmarks/workflows/runs/benchmark.repository";
 import { BenchmarkService } from "../benchmarks/workflows/runs/benchmark.service";
@@ -233,7 +234,7 @@ function cannedSummary(
     {
       totals: Record<string, number>;
       counts: Record<string, number>;
-      cost: number;
+      cost: number | null;
       latency: number;
       rows: number;
     }
@@ -248,7 +249,7 @@ function cannedSummary(
       rows: 0,
     };
     entry.rows += 1;
-    entry.cost += result.metadata.cost;
+    entry.cost = sumCosts([entry.cost, result.metadata.cost]);
     entry.latency += result.metadata.latencyMs;
     for (const [metric, score] of Object.entries(result.scores)) {
       entry.totals[metric] = (entry.totals[metric] ?? 0) + score;
@@ -268,7 +269,7 @@ function cannedSummary(
     return {
       modelId,
       scores,
-      cost: entry.rows ? entry.cost / entry.rows : 0,
+      cost: entry.cost === null ? null : entry.cost / entry.rows,
       latencyMs: entry.rows ? entry.latency / entry.rows : 0,
     };
   });

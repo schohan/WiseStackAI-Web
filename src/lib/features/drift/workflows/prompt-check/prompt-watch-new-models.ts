@@ -19,7 +19,8 @@ import {
 import { createAlert } from "../watch/drift-scanner";
 import { getDriftAccess } from "../watch/drift-access";
 import { DriftRepository } from "../watch/drift.repository";
-import { blendedPrice, matchNewModels, type NewModelCandidate } from "./new-model-match";
+import { blendedPrice } from "../../../model-registry/workflows/catalog/model-pricing";
+import { matchNewModels, type NewModelCandidate } from "./new-model-match";
 import {
   DRIFT_PROMPT_WATCHES_COLLECTION,
   type FoundNewModel,
@@ -136,7 +137,7 @@ export async function scanNewModelsForPromptWatches(db: Db, organizationId: Obje
         promptWatchId: watch._id,
         teamId: watch.teamId ?? null,
         currentModelId: watch.model.inferenceId,
-        message: `"${watch.choiceName}": ${found.length === 1 ? "a new model matches" : `${found.length} new models match`} (${listed}), at no more than ${watch.model.displayName}'s price.`,
+        message: `"${watch.choiceName}": ${found.length === 1 ? "a new model matches" : `${found.length} new models match`} (${listed})${chosenPrice === null ? "" : `, at no more than ${watch.model.displayName}'s price`}.`,
         dedupeKey: `new_model:${watch._id.toString()}:${found.map((row) => row.inferenceId).sort().join(",")}`,
         newModels: found.map((row) => ({ inferenceId: row.inferenceId, displayName: row.displayName, price: row.price })),
         eligibilityEvidence: [],

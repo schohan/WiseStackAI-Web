@@ -51,6 +51,7 @@ import { migration045QuickCompareAttachmentsAndChoice } from "./045-quick-compar
 import { migration046DriftPromptWatches } from "./046-drift-prompt-watches.js";
 import { migration047ApiRateLimits } from "./047-api-rate-limits.js";
 import { migration048DatasetVersionNumbers } from "./048-dataset-version-numbers.js";
+import { migration049UnknownCosts } from "./049-unknown-costs.js";
 
 export const ALL_MIGRATIONS: Migration[] = [
   migration001InitSchema,
@@ -101,4 +102,5 @@ export const ALL_MIGRATIONS: Migration[] = [
   migration046DriftPromptWatches,
   migration047ApiRateLimits,
   migration048DatasetVersionNumbers,
+  migration049UnknownCosts,
 ];

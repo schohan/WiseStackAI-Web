@@ -11,7 +11,8 @@ export interface UnitResult {
   scores: RecordScore;
   latencyMs: number;
   tokenCount: number;
-  cost: number;
+  /** Null when it could not be worked out. */
+  cost: number | null;
   promptTokens?: number;
   completionTokens?: number;
   cachedTokens?: number;
@@ -47,7 +48,7 @@ export interface BenchmarkResultRow {
   metadata: {
     latency_ms: number;
     token_count: number;
-    cost: number;
+    cost: number | null;
     prompt_tokens?: number;
     completion_tokens?: number;
     cached_tokens?: number;
@@ -91,7 +92,7 @@ export function resultRow(unit: UnitResult): BenchmarkResultRow {
     metadata: {
       latency_ms: finite(unit.latencyMs) ?? 0,
       token_count: finite(unit.tokenCount) ?? 0,
-      cost: finite(unit.cost) ?? 0,
+      cost: finite(unit.cost ?? undefined) ?? null,
       ...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== undefined)),
     },
     ...(unit.evaluatorEvidence ? { evaluator_evidence: unit.evaluatorEvidence } : {}),

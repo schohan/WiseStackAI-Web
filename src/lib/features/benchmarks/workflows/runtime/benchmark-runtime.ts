@@ -3,6 +3,7 @@
  * Units run concurrently, retry transient failures, and are skipped on a retried job once they
  * finished. A unit that keeps failing is left out; a run where every unit failed fails.
  */
+import { sumCosts } from "../../../model-registry/workflows/catalog/model-pricing";
 import type { ChatMessage, ChatTool } from "../../../../modules/inference/chat-completion";
 import { templateSlots } from "../../../../prompt-template-render";
 import type { BenchmarkTraceEvent } from "../runs/benchmark.schema";
@@ -254,7 +255,7 @@ export async function runBenchmark(input: BenchmarkRunInput, deps: RuntimeDeps):
         : record.input;
     const started = performance.now();
     let tokens = 0;
-    let cost = 0;
+    let cost: number | null = 0;
     let fromProvider = false;
     const previous = corpusLocks.get(model.modelId) ?? Promise.resolve();
     const embedCorpus = previous.catch(() => undefined).then(async () => {
@@ -273,12 +274,13 @@ export async function runBenchmark(input: BenchmarkRunInput, deps: RuntimeDeps):
     const response = await client.embed({ model, texts: [query], signal });
     const documents = record.corpus.map(([id, text]): [string, number[]] => [id, corpusVectors.get(`${model.modelId}\u0000${text}`)!]);
     tokens += response.tokenCount;
+    const total = sumCosts([cost, response.cost]);
     return {
       text: JSON.stringify(rankCorpus(response.vectors[0]!, documents)),
       toolCalls: [],
       latencyMs: Math.round(performance.now() - started),
       tokenCount: tokens,
-      cost: Math.round((cost + response.cost) * 1e6) / 1e6,
+      cost: total === null ? null : Math.round(total * 1e6) / 1e6,
       costFromProvider: fromProvider || response.costFromProvider,
       promptTokens: tokens,
       completionTokens: 0,
@@ -294,7 +296,9 @@ export async function runBenchmark(input: BenchmarkRunInput, deps: RuntimeDeps):
     const allowed = new Set(tools.map((tool) => tool.name));
     const actualTools: ExpectedToolCall[] = [];
     let totalTokens = 0;
-    let totalCost = 0;
+    let totalCost: number | null = 0;
+    /** What the calls so far are known to have cost, for the budget check. */
+    let knownCost = 0;
     recorder.record({ eventType: "state_update", stepId: `${stepBase}:state:started`, payload: { state: "agent_started", max_steps: maxSteps } });
     for (let step = 0; step < maxSteps; step += 1) {
       const requestId = `${stepBase}:request:${step}`;
@@ -305,9 +309,10 @@ export async function runBenchmark(input: BenchmarkRunInput, deps: RuntimeDeps):
       });
       const response = await client.turn({ record, model, runIndex, messages, tools, signal });
       totalTokens += response.tokenCount;
-      totalCost += response.cost;
+      totalCost = sumCosts([totalCost, response.cost]);
+      knownCost += response.cost ?? 0;
       if (maxTokens !== undefined && totalTokens > maxTokens) throw new InferenceError("agent token budget exceeded", true);
-      if (maxCost !== undefined && totalCost > maxCost) throw new InferenceError("agent cost budget exceeded", true);
+      if (maxCost !== undefined && knownCost > maxCost) throw new InferenceError("agent cost budget exceeded", true);
       recorder.record({
         eventType: "state_update",
         stepId: `${stepBase}:response:${step}`,
@@ -415,7 +420,7 @@ export async function runBenchmark(input: BenchmarkRunInput, deps: RuntimeDeps):
           ...(actual.completionTokens !== undefined ? { completionTokens: actual.completionTokens } : {}),
           ...(actual.cachedTokens !== undefined ? { cachedTokens: actual.cachedTokens } : {}),
           ...(actual.reasoningTokens !== undefined ? { reasoningTokens: actual.reasoningTokens } : {}),
-          ...(actual.costFromProvider ? { providerCostUsd: actual.cost } : {}),
+          ...(actual.costFromProvider && actual.cost !== null ? { providerCostUsd: actual.cost } : {}),
           ...(actual.finishReason ? { finishReason: actual.finishReason } : {}),
           ...(actual.nativeFinishReason ? { nativeFinishReason: actual.nativeFinishReason } : {}),
           ...(actual.generationId ? { generationId: actual.generationId } : {}),

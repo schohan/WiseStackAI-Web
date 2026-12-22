@@ -30,14 +30,6 @@ export interface NewModelRule {
   alreadyReported: ReadonlySet<string>;
 }
 
-/** Input plus output price per 1K tokens, or null when either is missing. */
-export function blendedPrice(pricing: unknown): number | null {
-  const row = pricing as { input1kTokens?: unknown; output1kTokens?: unknown } | null | undefined;
-  const input = Number(row?.input1kTokens);
-  const output = Number(row?.output1kTokens);
-  return row && Number.isFinite(input) && Number.isFinite(output) ? input + output : null;
-}
-
 /**
  * Why a candidate isn't reported, or null when it is. A model with no price only passes when the
  * chosen model has none either.

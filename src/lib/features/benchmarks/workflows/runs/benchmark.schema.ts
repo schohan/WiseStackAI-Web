@@ -372,7 +372,8 @@ export interface BenchmarkResultDocument {
   metadata: {
     latencyMs: number;
     tokenCount: number;
-    cost: number;
+    /** Null when unknown: the provider reported none and the model has no fixed price. */
+    cost: number | null;
     promptTokens?: number;
     completionTokens?: number;
     cachedTokens?: number;

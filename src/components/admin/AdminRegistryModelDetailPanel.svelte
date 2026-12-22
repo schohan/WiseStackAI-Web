@@ -88,6 +88,7 @@
 	}
 
 	function fmtPrice(value: number): string {
+		if (value < 0) return "Varies";
 		if (value === 0) return "Free";
 		if (value < 0.001) return `$${value.toFixed(4)}`;
 		return `$${value.toFixed(3)}`;

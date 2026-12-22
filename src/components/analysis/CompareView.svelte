@@ -37,9 +37,9 @@
 
 	interface CostBreakdown {
 		modelId: string;
-		input: number;
-		output: number;
-		total: number;
+		input: number | null;
+		output: number | null;
+		total: number | null;
 	}
 
 	interface CostDimension {

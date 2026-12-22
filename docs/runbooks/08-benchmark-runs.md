@@ -63,6 +63,7 @@ Platform Ops (`/app/admin/ops`) shows the run and its queued job, and can cancel
 | "Insufficient credits" | Balance below the estimate | Top up (see 09) |
 | 409 "This benchmark is already running." | A job for it is still queued or running | Wait, or cancel it |
 | Stays "queued" | No worker is running | Start one; the job runs when it does |
+| Cost shows "—" for a model, and it is never "Lowest cost" or "Best value" | The model has no fixed price: OpenRouter lists its routers (Auto Router and others) at -1, which the registry stores as a negative price. `metadata.cost` is null unless the provider reported what the call cost (`hasKnownPrice` and `sumCosts` in `src/lib/features/model-registry/workflows/catalog/model-pricing.ts`). It also fails a per-request or monthly budget | None needed. A live OpenRouter run reports the real cost. A negative cost on an old run: run `pnpm db:migrate` (migration 049) |
 | Failed, `failureDetail` "unsupported benchmark metric(s)…" | A metric id the runtime doesn't know | Fix the benchmark's metrics |
 | Failed, "…no longer kept" | A case file was deleted after the dataset was saved | Re-upload the file or drop the case |
 | Failed with provider errors | Key, rate limit or model removed | Check the provider's key in Settings (see 02) |

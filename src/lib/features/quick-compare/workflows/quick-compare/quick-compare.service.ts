@@ -953,7 +953,8 @@ export class QuickCompareService {
           ? ["Aggregate token count is assumed to be split 50/50 between input and output."]
           : [] },
       );
-      const observedCost = observedProjection.projectedCostPerRequestUsd;
+      // A router has no list price; use what the provider says the call cost.
+      const observedCost = observedProjection.projectedCostPerRequestUsd ?? output.usage?.costUsd;
       const projection = trial.planningScenario
         ? projectCost(
             trial.planningScenario.scenario,

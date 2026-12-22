@@ -40,11 +40,11 @@ export class ModelRegistryRepository {
     }
 
     if (filters.maxPriceInput != null) {
-      query["pricing.input1kTokens"] = { $lte: filters.maxPriceInput };
+      query["pricing.input1kTokens"] = { $gte: 0, $lte: filters.maxPriceInput };
     }
 
     if (filters.maxPriceOutput != null) {
-      query["pricing.output1kTokens"] = { $lte: filters.maxPriceOutput };
+      query["pricing.output1kTokens"] = { $gte: 0, $lte: filters.maxPriceOutput };
     }
 
     if (filters.leaderboardScores) {
@@ -107,11 +107,11 @@ export class ModelRegistryRepository {
     }
 
     if (filters.maxPriceInput != null) {
-      query["pricing.input1kTokens"] = { $lte: filters.maxPriceInput };
+      query["pricing.input1kTokens"] = { $gte: 0, $lte: filters.maxPriceInput };
     }
 
     if (filters.maxPriceOutput != null) {
-      query["pricing.output1kTokens"] = { $lte: filters.maxPriceOutput };
+      query["pricing.output1kTokens"] = { $gte: 0, $lte: filters.maxPriceOutput };
     }
 
     if (filters.leaderboardScores) {

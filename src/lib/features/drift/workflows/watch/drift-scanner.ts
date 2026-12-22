@@ -3,6 +3,7 @@ import { filterByOrgAccess } from "../../../../modules/model-access/model-access
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
+import { blendedPrice } from "../../../model-registry/workflows/catalog/model-pricing";
 import { projectCost } from "../../../finops/workflows/portfolio/cost-projection";
 import { WorkloadProfileRepository } from "../../../finops/workflows/portfolio/workload-profile.repository";
 import {
@@ -174,9 +175,9 @@ export async function scanWatchedApprovedModels(
 			const publishFunctional = config.publishFunctionalAlerts === true
 				&& isFunctionalRecheckEnabled(watch.driftWatch);
 			if (types.has("economic") && profile && !publishFunctional) {
-				const currentPrice = blended(model);
+				const currentPrice = blendedPrice(model.pricing);
 				const best = eligible
-					.map((entry) => ({ ...entry, price: blended(entry.candidate) }))
+					.map((entry) => ({ ...entry, price: blendedPrice(entry.candidate.pricing) }))
 					.filter((entry): entry is typeof entry & { price: number } => entry.price != null)
 					.sort((a, b) => a.price - b.price)[0];
 				if (best && currentPrice != null && best.price < currentPrice) {
@@ -252,12 +253,6 @@ function priceSnapshot(model: ModelDocument, pricing = model.pricing, capturedAt
 
 function priceChanged(a: ModelDocument["pricing"], b: ModelDocument["pricing"]): boolean {
 	return a.input1kTokens !== b.input1kTokens || a.output1kTokens !== b.output1kTokens || a.currency !== b.currency;
-}
-
-function blended(model: ModelDocument): number | null {
-	const input = model.pricing?.input1kTokens;
-	const output = model.pricing?.output1kTokens;
-	return Number.isFinite(input) && Number.isFinite(output) ? input + output : null;
 }
 
 export function eligibilityEvidence(requirements: ProjectRequirements | undefined, model: ModelDocument): DriftEligibilityEvidence[] {

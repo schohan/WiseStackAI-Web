@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blendedPrice, matchNewModels, newModelMiss, type NewModelCandidate, type NewModelRule } from "./new-model-match";
+import { matchNewModels, newModelMiss, type NewModelCandidate, type NewModelRule } from "./new-model-match";
 
 const since = new Date("2026-12-01T00:00:00Z");
 const rule: NewModelRule = {
@@ -54,13 +54,5 @@ describe("matchNewModels", () => {
     const newer = candidate({ inferenceId: "acme/c", createdAt: new Date("2026-12-09T00:00:00Z") });
     const pricier = candidate({ inferenceId: "acme/d", price: 1 });
     expect(matchNewModels([older, pricier, newer], rule).map((row) => row.inferenceId)).toEqual(["acme/c", "acme/b"]);
-  });
-});
-
-describe("blendedPrice", () => {
-  it("adds input and output, or gives null", () => {
-    expect(blendedPrice({ input1kTokens: 0.001, output1kTokens: 0.002 })).toBeCloseTo(0.003);
-    expect(blendedPrice({ input1kTokens: 0.001 })).toBeNull();
-    expect(blendedPrice(undefined)).toBeNull();
   });
 });

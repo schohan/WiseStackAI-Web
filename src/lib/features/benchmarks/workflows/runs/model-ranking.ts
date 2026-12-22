@@ -5,7 +5,8 @@ const EXCLUDED = new Set<string>(RANK_EXCLUDED_METRIC_IDS);
 export interface RankedModel {
   modelId: string;
   scores: Record<string, number>;
-  cost: number;
+  /** Null when unknown; it then loses a tie to any known cost. */
+  cost: number | null;
   latencyMs: number;
   selfJudged?: boolean;
 }
@@ -46,7 +47,11 @@ function rankValue(model: RankedModel): number {
 function compareRank(left: RankedModel, right: RankedModel): number {
   const quality = rankValue(left) - rankValue(right);
   if (quality !== 0) return quality;
-  if (left.cost !== right.cost) return right.cost - left.cost;
+  if (left.cost !== right.cost) {
+    if (left.cost === null) return -1;
+    if (right.cost === null) return 1;
+    return right.cost - left.cost;
+  }
   return right.latencyMs - left.latencyMs;
 }
 

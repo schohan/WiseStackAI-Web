@@ -39,9 +39,10 @@ export interface PerformanceDimension {
 
 export interface CostBreakdown {
   modelId: string;
-  input: number;
-  output: number;
-  total: number;
+  /** All null when the model has no known price. */
+  input: number | null;
+  output: number | null;
+  total: number | null;
   projection?: ProjectedCost;
 }
 

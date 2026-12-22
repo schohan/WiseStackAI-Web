@@ -4,6 +4,7 @@ import type {
   ModelLeaderboardScores,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import { projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
+import { blendedPrice } from "../../features/model-registry/workflows/catalog/model-pricing";
 import { complianceGaps } from "../../find/model-filter";
 import type {
   ProjectedCost,
@@ -156,8 +157,10 @@ function selectBudgetTier(
     .map((m) => ({
       model: m,
       cost: projectionFor(m, workloadProfile).projectedCostPerRequestUsd ??
-        totalCostPer1k(m),
+        blendedPrice(m.pricing),
     }))
+    // A model with no known price can't be called the cheapest.
+    .filter((row): row is typeof row & { cost: number } => row.cost !== null)
     .sort((a, b) => a.cost - b.cost);
 
   const cheapest = sorted[0];
@@ -185,8 +188,8 @@ function selectBalancedTier(
       const perf = aggregateLeaderboardScoreScore(m.leaderboardScores);
       const cost =
         projectionFor(m, workloadProfile).projectedCostPerRequestUsd ??
-        totalCostPer1k(m);
-      const ratio = cost > 0 ? perf / cost : 0;
+        blendedPrice(m.pricing);
+      const ratio = cost !== null && cost > 0 ? perf / cost : 0;
       return { model: m, perf, cost, ratio };
     })
     .sort((a, b) => b.ratio - a.ratio);
@@ -272,10 +275,6 @@ function aggregateLeaderboardScoreScore(leaderboardScores: ModelLeaderboardScore
     }
   }
   return count > 0 ? sum : 0;
-}
-
-function totalCostPer1k(model: ModelDocument): number {
-  return model.pricing.input1kTokens + model.pricing.output1kTokens;
 }
 
 function projectionFor(

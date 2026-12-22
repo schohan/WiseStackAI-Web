@@ -183,6 +183,46 @@ describe("benchmark async flow", () => {
     expect(report.results.length).toBe(2);
   });
 
+  it("never calls a model with no fixed price the cheapest or the best value", async () => {
+    const { evalId, modelId } = await seedEvalFixtures();
+    const priced = await db.collection(STAGED_MODELS_COLLECTION).findOne({ _id: modelId });
+    const routerId = new ObjectId();
+    await db.collection(STAGED_MODELS_COLLECTION).insertOne({
+      ...priced,
+      _id: routerId,
+      identifier: "auto",
+      displayName: "Auto Router",
+      pricing: { input1kTokens: -1000, output1kTokens: -1000, currency: "USD" },
+    });
+    await db.collection(BENCHMARKS_COLLECTION).updateOne({ _id: evalId }, { $set: { modelIds: [routerId, modelId], "progress.total": 4 } });
+    await db.collection("organizations").insertOne({ _id: orgId, plan: "enterprise" });
+    await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+      organizationId: orgId,
+      plan: "starter",
+      limits: { maxSeats: 10, maxTeams: 3, maxProjects: -1, maxGoldenDatasets: 5, maxDatasetStorageMb: 100, maxBenchmarksPerMonth: 50, maxRecommendationsPerMonth: -1 },
+      usage: { currentSeats: 0, benchmarksThisMonth: 0, datasetStorageUsedMb: 0 },
+      creditBalance: 100,
+      status: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const service = new BenchmarkService(db, orgId);
+    await service.runBenchmark(evalId, ctx);
+    await runQueuedJobs(db);
+
+    const completed = await service.getBenchmark(evalId, ctx);
+    const picks = completed!.recommendations!.recommendations;
+    expect(picks.filter((pick) => pick.tier !== "performance").map((pick) => pick.modelId)).toEqual([String(modelId), String(modelId)]);
+    const { results } = await service.getBenchmarkReport(evalId, ctx);
+    const routerCosts = results.filter((row) => row.modelId.equals(routerId)).map((row) => row.metadata.cost);
+    expect(routerCosts).toEqual([null, null]);
+
+    const charge = await db.collection("creditUsageRecords").findOne({ reason: "benchmark_run" });
+    const line = charge!.models.find((row: { modelId: string }) => row.modelId === String(routerId));
+    expect(line).not.toHaveProperty("input1kTokens");
+    expect(line.credits).toBeLessThan(0);
+  });
+
   it("fails a run whose job failed without recording it, and refunds its credits", async () => {
     const { evalId } = await seedEvalFixtures();
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({

@@ -29,6 +29,7 @@ function parsePerTokenPrice(value: string | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** A router's -1 stays negative here: the registry's "price varies" value (see `hasKnownPrice`). */
 export function pricingFromOpenRouterModel(model: OpenRouterModel): ModelPricing {
   const promptPerToken = parsePerTokenPrice(model.pricing?.prompt);
   const completionPerToken = parsePerTokenPrice(model.pricing?.completion);

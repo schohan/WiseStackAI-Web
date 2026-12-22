@@ -113,8 +113,9 @@ export interface DriftAlertDocument {
 		approvedModelId: string;
 		challengerModelId: string;
 		metrics: { name: string; approvedModel: number; challenger: number }[];
-		approvedModelRunCost: number;
-		challengerRunCost: number;
+		/** Null when a call's cost is unknown. */
+		approvedModelRunCost: number | null;
+		challengerRunCost: number | null;
 	};
 	resolvedBy?: ObjectId;
 	resolvedAt?: Date;

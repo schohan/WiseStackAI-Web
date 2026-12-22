@@ -23,9 +23,9 @@
 
 	interface CostBreakdown {
 		modelId: string;
-		input: number;
-		output: number;
-		total: number;
+		input: number | null;
+		output: number | null;
+		total: number | null;
 	}
 
 	interface CostDimension {
@@ -250,7 +250,7 @@
 					</tr>
 					{#if !collapsedSections["cost"]}
 						{#each result.dimensions.cost as dim (dim.tokensPerDay)}
-							{@const allTotals = dim.costs.map((c) => c.total)}
+							{@const allTotals = dim.costs.flatMap((c) => c.total ?? [])}
 							<tr class="hover:bg-slate-50/50 dark:hover:bg-gray-800/30">
 								<td class="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2.5 pl-8">
 									<button
@@ -263,12 +263,12 @@
 								{#each result.models as model (model.modelId)}
 									{@const cost = dim.costs.find((c) => c.modelId === model.modelId)}
 									<td class="px-4 py-2.5 text-center">
-										{#if cost}
+										{#if cost && cost.total !== null}
 											<span class="text-sm font-medium {costColor(cost.total, allTotals)}">
 												${formatNumber(cost.total)}
 											</span>
 											<div class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-												in: ${formatNumber(cost.input)} / out: ${formatNumber(cost.output)}
+												in: ${formatNumber(cost.input ?? 0)} / out: ${formatNumber(cost.output ?? 0)}
 											</div>
 										{:else}
 											<span class="text-xs text-slate-400 dark:text-slate-500">N/A</span>

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import "../../../../styles/features/benchmarks.css";
+	import { sumCosts } from "../../model-registry/workflows/catalog/model-pricing";
+import "../../../../styles/features/benchmarks.css";
 	import type { Snippet } from "svelte";
 	import { tick } from "svelte";
 	import FindModelsJourneyBanner from "../../../../components/find/FindModelsJourneyBanner.svelte";
@@ -172,7 +173,7 @@
 		metadata: {
 			latencyMs: number;
 			tokenCount: number;
-			cost: number;
+			cost: number | null;
 			promptTokens?: number;
 			completionTokens?: number;
 			cachedTokens?: number;
@@ -523,20 +524,20 @@
 	}
 
 	/** Pre-aggregate per model so the table does not filter 500 rows on every render. */
-	const modelRollups = $derived.by((): Record<string, { totalCost: number; avgLatency: number }> => {
-		const accum = new Map<string, { totalCost: number; totalLatency: number; count: number }>();
+	const modelRollups = $derived.by((): Record<string, { totalCost: number | null; avgLatency: number }> => {
+		const accum = new Map<string, { totalCost: number | null; totalLatency: number; count: number }>();
 		for (const result of results) {
 			const cur = accum.get(result.modelId) ?? {
 				totalCost: 0,
 				totalLatency: 0,
 				count: 0,
 			};
-			cur.totalCost += result.metadata.cost;
+			cur.totalCost = sumCosts([cur.totalCost, result.metadata.cost]);
 			cur.totalLatency += result.metadata.latencyMs;
 			cur.count += 1;
 			accum.set(result.modelId, cur);
 		}
-		const rollups: Record<string, { totalCost: number; avgLatency: number }> = {};
+		const rollups: Record<string, { totalCost: number | null; avgLatency: number }> = {};
 		for (const [modelId, { totalCost, totalLatency, count }] of accum) {
 			rollups[modelId] = {
 				totalCost,
@@ -843,8 +844,8 @@
 		return sort ? sortRows(comparisonRows, (row) => sortValue(row, sort.key), sort.direction) : comparisonRows;
 	});
 
-	function rollupFor(modelId: string): { totalCost: number; avgLatency: number } {
-		return modelRollups[modelId] ?? { totalCost: 0, avgLatency: 0 };
+	function rollupFor(modelId: string): { totalCost: number | null; avgLatency: number } {
+		return modelRollups[modelId] ?? { totalCost: null, avgLatency: 0 };
 	}
 
 	/** Open an example (or close with null), keeping its page, the URL and the marks in step. */
@@ -1539,7 +1540,7 @@
 										{#if routingRun}
 											<td class="text-right">{plannedRoutingCalls === null ? "—" : Math.max(0, plannedRoutingCalls - (routing?.scored ?? 0))}</td>
 										{/if}
-										<td class="text-right">{exampleRun || !modelRollups[result.modelId] ? "—" : `$${rollup.totalCost.toFixed(4)}`}</td>
+										<td class="text-right">{exampleRun || rollup.totalCost === null ? "—" : `$${rollup.totalCost.toFixed(4)}`}</td>
 										<td class="text-right">{exampleRun || !modelRollups[result.modelId] ? "—" : `${rollup.avgLatency}ms`}</td>
 									</tr>
 								{/each}

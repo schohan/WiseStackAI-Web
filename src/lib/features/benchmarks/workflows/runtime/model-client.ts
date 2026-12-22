@@ -13,6 +13,7 @@ import {
 } from "../../../../modules/inference/chat-completion";
 import type { RouteKind } from "../../../../modules/inference/llm-routing";
 import { resolveModelRoute, type CredentialCache } from "../../../../modules/model-run/live-caller";
+import { hasKnownPrice } from "../../../model-registry/workflows/catalog/model-pricing";
 import { seededRng } from "../../../../shared/seeded-rng";
 import type { ExpectedToolCall, NormalizedRecord } from "./dataset-normalizer";
 import { InferenceError } from "./inference-error";
@@ -44,7 +45,8 @@ export interface TurnResult {
   isFinal: boolean;
   latencyMs: number;
   tokenCount: number;
-  cost: number;
+  /** Null when the provider reported none and the model has no known price. */
+  cost: number | null;
   /** The provider reported `cost`; otherwise it is estimated from the model's prices. */
   costFromProvider: boolean;
   promptTokens?: number;
@@ -61,7 +63,7 @@ export interface TurnResult {
 export interface EmbedResult {
   vectors: number[][];
   tokenCount: number;
-  cost: number;
+  cost: number | null;
   costFromProvider: boolean;
 }
 
@@ -111,9 +113,10 @@ export function inferenceControls(settings: Record<string, unknown> | undefined)
 
 const DEFAULT_PRICING: ModelPricing = { input1kTokens: 0.001, output1kTokens: 0.002 };
 
-/** Cost from token counts and the model's catalog prices, for providers that don't report one. */
-export function estimateCost(model: BenchmarkModel, promptTokens: number, completionTokens: number): number {
+/** Cost from token counts and the model's catalog prices, for providers that don't report one. Null for a router: its price varies. */
+export function estimateCost(model: BenchmarkModel, promptTokens: number, completionTokens: number): number | null {
   const pricing = model.pricing ?? DEFAULT_PRICING;
+  if (!hasKnownPrice(pricing)) return null;
   return Math.round(((promptTokens / 1000) * pricing.input1kTokens + (completionTokens / 1000) * pricing.output1kTokens) * 1e6) / 1e6;
 }
 

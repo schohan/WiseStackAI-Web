@@ -140,7 +140,11 @@ export function answerWatchStatus(watch: PromptWatchView | null, overdue: boolea
 export function newModelWatchStatus(watch: PromptWatchView | null, overdue: boolean): WatchStatus {
 	const part = watch?.newModels;
 	if (!part?.enabled) return { label: "Off", tone: "neutral", note: null };
-	if (part.found.length > 0) return { label: newModelsLabel(watch), tone: "info", note: "Same price or less" };
+	if (part.found.length > 0) {
+		// The chosen model may have no fixed price to compare with.
+		const compared = part.found.every((model) => model.chosenPrice !== null);
+		return { label: newModelsLabel(watch), tone: "info", note: compared ? "Same price or less" : null };
+	}
 	const note = part.lastScanAt ? `Last scan ${shortDate(part.lastScanAt)}` : "Not scanned yet";
 	return overdue ? { label: "Scan is late", tone: "warning", note } : { label: newModelsLabel(watch), tone: "neutral", note };
 }

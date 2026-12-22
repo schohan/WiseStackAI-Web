@@ -1,3 +1,4 @@
+import { sumCosts } from "../../../model-registry/workflows/catalog/model-pricing";
 import { pausedProjectIds } from "../../../../modules/projects/project-activity";
 import { filterByOrgAccess } from "../../../../modules/model-access/model-access";
 import { type Db, ObjectId } from "mongodb";
@@ -41,7 +42,8 @@ export interface FunctionalRunOutcome {
 	benchmarkId: string;
 	status: string;
 	summary?: BenchmarkSummary;
-	runCosts: Record<string, number>;
+	/** Null when a call's cost is unknown. */
+	runCosts: Record<string, number | null>;
 }
 
 export interface FunctionalExecuteInput {
@@ -105,9 +107,9 @@ async function sumRunCosts(
 	db: Db,
 	organizationId: ObjectId,
 	benchmarkId: ObjectId,
-): Promise<Record<string, number>> {
+): Promise<Record<string, number | null>> {
 	const repo = new BenchmarkRepository(db, organizationId);
-	const costs: Record<string, number> = {};
+	const costs: Record<string, number | null> = {};
 	let skip = 0;
 	let total = Number.POSITIVE_INFINITY;
 	while (skip < total) {
@@ -115,7 +117,7 @@ async function sumRunCosts(
 		total = batch.total;
 		for (const row of batch.results) {
 			const id = row.modelId.toString();
-			costs[id] = (costs[id] ?? 0) + (row.metadata?.cost ?? 0);
+			costs[id] = sumCosts([id in costs ? costs[id] : 0, row.metadata.cost]);
 		}
 		if (batch.results.length === 0) break;
 		skip += batch.results.length;
@@ -339,8 +341,8 @@ async function applyOutcome(
 				metrics: gate.metrics,
 				approvedModelRunCost: outcome.runCosts[approvedModel._id.toString()]
 					?? outcome.runCosts[approvedModelId]
-					?? 0,
-				challengerRunCost: outcome.runCosts[challengerId] ?? 0,
+					?? null,
+				challengerRunCost: outcome.runCosts[challengerId] ?? null,
 			},
 			reBenchmarkId: new ObjectId(outcome.benchmarkId),
 			compliance: { current: approvedModel.compliance, alternative: challenger.compliance },

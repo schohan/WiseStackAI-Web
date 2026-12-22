@@ -9,6 +9,7 @@ import {
   providerNameFromPrefix,
   splitOpenRouterId,
 } from "./openrouter-ingest";
+import { hasKnownPrice } from "../../../model-registry/workflows/catalog/model-pricing";
 import {
   isOpenRouterLatestAlias,
   isOpenRouterPreset,
@@ -215,5 +216,13 @@ describe("openrouter-ingest", () => {
     const mapped = mapOpenRouterEndpoints(raw);
     expect(mapped[0]?.providerName).toBe("AI21");
     expect(mapped[0]?.uptimeLast30m).toBe(100);
+  });
+});
+
+describe("a router's price", () => {
+  it("is stored as unknown, not as free or as a usable number", () => {
+    const pricing = pricingFromOpenRouterModel({ ...SAMPLE_MODEL, id: "openrouter/auto", pricing: { prompt: "-1", completion: "-1" } });
+    expect(hasKnownPrice(pricing)).toBe(false);
+    expect(hasKnownPrice(pricingFromOpenRouterModel(SAMPLE_MODEL))).toBe(true);
   });
 });

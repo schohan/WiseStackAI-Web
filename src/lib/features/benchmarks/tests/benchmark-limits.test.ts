@@ -38,6 +38,12 @@ describe("withinBenchmarkLimits", () => {
     // 0.5 USD over 100 calls is 0.005 per call.
     expect(withinBenchmarkLimits(entry(), { maxBudget: { perRequestUsd: 0.01 } }, null)).toBe(true);
     expect(withinBenchmarkLimits(entry(), { maxBudget: { perRequestUsd: 0.001 } }, null)).toBe(false);
+    expect(withinBenchmarkLimits(entry({ totalCost: null }), { maxBudget: { perRequestUsd: 0.01 } }, null)).toBe(false);
+  });
+
+  it("fails a monthly budget for a model with no fixed price", () => {
+    const router = entry({ model: { pricing: { input1kTokens: -1000, output1kTokens: -1000 } } });
+    expect(withinBenchmarkLimits(router, { maxBudget: { monthlyUsd: 100 } }, workload)).toBe(false);
   });
 
   it("projects a monthly budget from the workload, failing without one", () => {

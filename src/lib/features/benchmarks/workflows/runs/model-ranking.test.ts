@@ -33,6 +33,15 @@ describe("assignModelRanks", () => {
     ]);
     expect(ranked.map((row) => row.modelId)).toEqual(["cheaper", "fast", "slow"]);
   });
+
+  it("puts an unknown cost after any known one in a tie", () => {
+    const ranked = assignModelRanks([
+      { modelId: "router", scores: { accuracy: 0.8 }, cost: null, latencyMs: 1 },
+      { modelId: "dear", scores: { accuracy: 0.8 }, cost: 9, latencyMs: 900 },
+      { modelId: "better-router", scores: { accuracy: 0.9 }, cost: null, latencyMs: 900 },
+    ]);
+    expect(ranked.map((row) => row.modelId)).toEqual(["better-router", "dear", "router"]);
+  });
 });
 
 describe("rankingMetrics", () => {

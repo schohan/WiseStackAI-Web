@@ -55,6 +55,7 @@ A running scheduler, which runs maintenance (without it, no scans run; see 10). 
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
+| A router (Auto Router and others) is never reported as a cheaper or new matching model | It has no fixed price (stored negative), so it can't be said to cost less. If the chosen model is itself a router, new models are reported without a price claim | None needed |
 | No scans ever run | The scheduler isn't running | See 10 |
 | "The daily check is late" on the Watches page or a comparison | No scan has run for the org: maintenance isn't being called, or drift is off for it | See 10; check `driftConfigs.lastScheduledScanAt` |
 | Watches are on but one project is never checked | The project is archived: its scheduled checks pause and "Check now" is refused | Restore it in the project's Settings |

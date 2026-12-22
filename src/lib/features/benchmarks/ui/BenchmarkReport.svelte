@@ -1,5 +1,6 @@
 <script lang="ts">
-	import ExportMenu from "./ExportMenu.svelte";
+	import { sumCosts } from "../../model-registry/workflows/catalog/model-pricing";
+import ExportMenu from "./ExportMenu.svelte";
 	import ShareModal from "./ShareModal.svelte";
 	import ResponseUsage from "../../../../components/shared/ResponseUsage.svelte";
 	import { usageFromStoredMetrics } from "../../../provider-usage";
@@ -36,7 +37,7 @@
 		metadata: {
 			latencyMs: number;
 			tokenCount: number;
-			cost: number;
+			cost: number | null;
 			promptTokens?: number;
 			completionTokens?: number;
 			cachedTokens?: number;
@@ -516,7 +517,7 @@
 				{#each sortedModelResults as mr (mr.modelId)}
 					{@const modelResults = results.filter((r) => r.modelId === mr.modelId)}
 					{@const avgLatency = modelResults.length > 0 ? Math.round(modelResults.reduce((s, r) => s + r.metadata.latencyMs, 0) / modelResults.length) : 0}
-					{@const totalCost = modelResults.reduce((s, r) => s + r.metadata.cost, 0)}
+					{@const totalCost = sumCosts(modelResults.map((r) => r.metadata.cost))}
 
 					<div class="card">
 						<div class="card-header flex items-center justify-between">
@@ -530,7 +531,7 @@
 							</div>
 							<div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
 								<span>Avg Latency: {avgLatency}ms</span>
-								<span>Cost: ${totalCost.toFixed(4)}</span>
+								<span>Cost: {totalCost === null ? "—" : `$${totalCost.toFixed(4)}`}</span>
 							</div>
 						</div>
 						<div class="card-body">
@@ -615,7 +616,7 @@
 										<ResponseUsage
 											latencyMs={result.metadata.latencyMs}
 											usage={usageFromStoredMetrics(result.metadata)}
-											estimatedCostUsd={result.metadata.cost}
+											estimatedCostUsd={result.metadata.cost ?? undefined}
 										/>
 										<div class="flex flex-wrap gap-2 mt-2">
 											{#each metrics as metric (metric)}

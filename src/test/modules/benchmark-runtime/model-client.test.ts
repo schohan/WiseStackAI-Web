@@ -247,6 +247,16 @@ describe("live model client", () => {
     expect(sent[0]!.body).toMatchObject({ temperature: 0.2, max_tokens: 64 });
   });
 
+  it("knows a router's cost only when the provider reports it", async () => {
+    const router = { ...MODEL, pricing: { input1kTokens: -1000, output1kTokens: -1000 } };
+    const run = async (usage: Record<string, unknown>) => {
+      const client = createLiveModelClient(db, inferenceControls({}), answer({ choices: [{ message: { content: "ok" } }], usage }).fetchFn);
+      return client.turn({ record: makeRecord({ index: 0, input: "x", expectedOutput: "" }), model: router, runIndex: 0, messages: [{ role: "user", content: "x" }], tools: [] });
+    };
+    expect(await run({ prompt_tokens: 3, completion_tokens: 1 })).toMatchObject({ cost: null, costFromProvider: false });
+    expect(await run({ prompt_tokens: 3, completion_tokens: 1, cost: 0.0004 })).toMatchObject({ cost: 0.0004, costFromProvider: true });
+  });
+
   it("sends the seed, gives up after the chosen wait, and keeps both from the judge", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     const { fetchFn, sent } = answer({ choices: [{ message: { content: "ok" } }], usage: {} });

@@ -1,23 +1,18 @@
+import { hasKnownPrice } from "../features/model-registry/workflows/catalog/model-pricing";
+
+export { hasKnownPrice };
+
 /** Price per 1K tokens as the catalog stores it. Routers report a negative sentinel. */
 export interface PerKPricing {
 	input1kTokens: number;
 	output1kTokens: number;
 }
 
-/** False for router sentinels (negative) and non-numbers: the real price depends on the routed model. */
-export function hasKnownPrice(pricing: PerKPricing): boolean {
-	return (
-		Number.isFinite(pricing.input1kTokens) &&
-		Number.isFinite(pricing.output1kTokens) &&
-		pricing.input1kTokens >= 0 &&
-		pricing.output1kTokens >= 0
-	);
-}
-
-/** A price stored per 1K tokens, shown per 1M: "$2.50". Small prices keep enough digits never to read as $0. */
+/** A price stored per 1K tokens, shown per 1M: "$2.50". Small prices keep enough digits never to read as $0. A router's is "Varies". */
 export function formatPer1MPrice(per1k: number): string {
 	const price = per1k * 1_000;
-	if (price <= 0) return "$0";
+	if (price < 0) return "Varies";
+	if (price === 0) return "$0";
 	if (price < 0.01) return `$${Number(price.toPrecision(2))}`;
 	return `$${price.toFixed(2)}`;
 }
