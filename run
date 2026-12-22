@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start the web app, the job worker, or both.
+# Start the web app, the job worker, or both (with the scheduler).
 # A process is required. No argument prints usage and starts nothing.
 # -live: call providers (INFERENCE_MODE=live). Without it, development runs mock jobs.
 
@@ -9,7 +9,7 @@ usage() {
 	echo "Usage: $script {web|worker|both} [-live]" >&2
 	echo "  web       pages and API (pnpm dev)" >&2
 	echo "  worker    background jobs: Quick Compare, Quick Prompt, drafting, benchmarks" >&2
-	echo "  both      web + worker" >&2
+	echo "  both      web + worker + scheduler (watch checks and other timed work)" >&2
 	echo "  -live     call providers; set LLM_OVERRIDE_URL in .env for a local model" >&2
 }
 

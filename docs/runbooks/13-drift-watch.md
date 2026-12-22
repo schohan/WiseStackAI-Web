@@ -36,7 +36,7 @@ Both are listed on the project's **Watches** tab (`/app/projects/<id>/watches`, 
 
 ## Settings
 
-A running scheduler, which runs maintenance (without it, no scans run; see 10). A running worker for functional re-checks and model choice checks (see 08). For model choice checks, an embedding model in the registry, or one set as the **Similarity** platform model. The `enableDriftMonitoring` flag turned on for the org (Admin → Feature flags); with it off, scans skip the org and drift pages return 403.
+A running scheduler, which runs maintenance (without it, no scans run; see 10). In development, `pnpm dev:full` starts one. A running worker for functional re-checks and model choice checks (see 08). For model choice checks, an embedding model in the registry, or one set as the **Similarity** platform model. The `enableDriftMonitoring` flag turned on for the org (Admin → Feature flags); with it off, scans skip the org and drift pages return 403.
 
 ## Test it
 

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#
+# Run the maintenance pass on a schedule in development, as the `scheduler` service in
+# deploy/compose.yaml does for a deployed stack: watch checks, webhook retries, registry
+# refreshes, stuck jobs and retention. Each organization's watches still run on its own daily
+# or weekly schedule; this only decides how often we look for due work.
+#
+# Usage: from repo root:
+#   pnpm dev:scheduler          (pnpm dev:full starts it with the web app and worker)
+#   MAINTENANCE_INTERVAL_SECONDS=60 pnpm dev:scheduler
+#
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+
+while :; do
+  # A failed pass is logged and tried again next time; it must not stop the web app and worker.
+  ROLE=worker pnpm exec vite-node --config vite.runtime.config.ts src/runtime/main.ts maintenance \
+    || echo "[dev-scheduler] maintenance failed; trying again in ${MAINTENANCE_INTERVAL_SECONDS:-300}s" >&2
+  sleep "${MAINTENANCE_INTERVAL_SECONDS:-300}" || exit 1
+done

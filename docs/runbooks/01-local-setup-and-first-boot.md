@@ -30,10 +30,11 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 
 | Command | Runs | Use for |
 | --- | --- | --- |
-| `pnpm dev:full` (or `./run both`) | Web + worker, mock inference | UI and backend work, no model calls |
-| `pnpm dev:full:live` (or `./run both -live`) | Web + worker, live inference | Real model calls (costs money) |
-| `pnpm dev:full` with `LLM_OVERRIDE_URL` set | Web + worker, local model server | Real calls without provider spend |
+| `pnpm dev:full` (or `./run both`) | Web + worker + scheduler, mock inference | UI and backend work, no model calls |
+| `pnpm dev:full:live` (or `./run both -live`) | Web + worker + scheduler, live inference | Real model calls (costs money, including the scheduled watch checks) |
+| `pnpm dev:full` with `LLM_OVERRIDE_URL` set | Web + worker + scheduler, local model server | Real calls without provider spend |
 | `pnpm dev` | Web only | Pages that start no job; queued jobs wait for a worker |
+| `pnpm dev:scheduler` | Scheduler only | Timed work (see 10) when you started `pnpm dev` and `pnpm dev:worker` yourself |
 
 ## Test it
 
@@ -53,6 +54,7 @@ An engineer brings up the web app (Astro, port 4321), the job worker and MongoDB
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Runs stay "queued" | No worker is running | `pnpm dev:full`, or `pnpm dev:worker` next to `pnpm dev` |
+| Watches say "Check is late" | No scheduler is running | `pnpm dev:full`, or `pnpm dev:scheduler` next to the others |
 | Every answer is sample text | `INFERENCE_MODE` is `mock` | `pnpm dev:full:live`, or set `INFERENCE_MODE=live` |
 | Can't sign in as superadmin | The seed ran without `SUPERADMIN_*` set, or into another database than the one you sign in to: `pnpm initdb` sets up `.env`'s, `deploy/ops db init` the stack's | Sign in with the login of the database the app uses (`.env` for `pnpm dev`, `deploy/.local/<env>/bootstrap.env` for a stack), or set it and rerun the matching command |
 | Drafting says "No model is available…" | No provider connection yet | Do [platform setup](02-platform-setup.md) |

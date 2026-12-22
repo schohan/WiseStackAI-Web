@@ -17,7 +17,7 @@ pnpm install
 
 ## 2. Work on the code: `pnpm dev:full`
 
-The fast loop, with hot reload. It runs the web app at http://localhost:4321 and a job worker, with MongoDB on your machine.
+The fast loop, with hot reload. It runs the web app at http://localhost:4321, a job worker and the scheduler for timed work, with MongoDB on your machine.
 
 1. Start MongoDB on your machine as a replica set ([how](docs/runbooks/00-new-database.md#make-it-a-replica-set); `scripts/mongostart` starts it and checks).
 2. Create `.env` at the repository root (git-ignored):

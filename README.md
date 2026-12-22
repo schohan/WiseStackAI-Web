@@ -18,7 +18,7 @@ Browse the Model Registry, create a Project, then start a prompt-based Quick Com
 
 Follow [laptop setup](SETUP.md). In short: install Node.js 24, pnpm, Docker and (for `pnpm dev`) MongoDB 7, run `pnpm install`, then either:
 
-- `pnpm initdb dev` and `pnpm dev:full` for the web app on http://localhost:4321 and a job worker, with hot reload; or
+- `pnpm initdb dev` and `pnpm dev:full` for the web app on http://localhost:4321, a job worker and the scheduler, with hot reload; or
 - `deploy/ops up dev` (or `test`, `staging`, `production`) to run that environment's whole stack in Docker, the way a server runs it.
 
 WiseStackAI is one app built with Astro, Svelte 5, Tailwind, Better Auth and MongoDB. The web process serves the UI and API and owns tenant data, access, billing and run records. A worker process (`ROLE=worker`, or `ROLE=all`) from the same build runs the jobs (Quick Compare, Quick Prompt, drafting, benchmarks) from a MongoDB queue and calls the model providers.

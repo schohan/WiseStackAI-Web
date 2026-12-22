@@ -10,7 +10,7 @@ Org admins generate reports (cost planning, decision audit, compliance conformit
 2. Generate: `src/pages/api/orgs/[orgId]/reports/index.ts` (POST) → `ReportService.generate` in `src/lib/modules/report/report.service.ts`. It stores a snapshot (`buildPayload`); types are in `src/lib/modules/report/report.schema.ts`.
 3. Download: `src/pages/api/orgs/[orgId]/reports/[reportId]/download.ts`.
 4. Spend: org page `src/pages/app/spend.astro`, platform page `src/pages/app/admin/spend.astro`. Both read `creditUsageRecords` through `src/lib/features/spend/workflows/reporting/credit-spend.service.ts`.
-5. Maintenance: the image command `main.mjs maintenance` (`src/runtime/main.ts`) calls `runMaintenance` in `src/lib/modules/maintenance/maintenance.ts`. The `scheduler` service in `deploy/compose.yaml` runs it every `MAINTENANCE_INTERVAL_SECONDS` (300); on a managed platform, a scheduled task runs the same command. A lease in `maintenanceLease` (15 minutes, freed when the pass ends) lets only one pass run at a time, so overlapping schedules are safe. Each pass runs:
+5. Maintenance: the image command `main.mjs maintenance` (`src/runtime/main.ts`) calls `runMaintenance` in `src/lib/modules/maintenance/maintenance.ts`. The `scheduler` service in `deploy/compose.yaml` runs it every `MAINTENANCE_INTERVAL_SECONDS` (300); on a managed platform, a scheduled task runs the same command; in development `pnpm dev:full` starts `scripts/dev-scheduler`, which runs it at the same interval (`pnpm dev:test` and `pnpm dev:e2e` do not, so tests stay predictable). A lease in `maintenanceLease` (15 minutes, freed when the pass ends) lets only one pass run at a time, so overlapping schedules are safe. Each pass runs:
    - `runDueDriftScans` (see 13)
    - `reconcileStaleExecutionJobs` (stuck runs; see 08)
    - `runDuePlatformJobs` (queues due registry refreshes; a worker runs them, see `docs/features/model-ingestion.md`)
@@ -30,7 +30,7 @@ Org admins generate reports (cost planning, decision audit, compliance conformit
 
 ## Settings
 
-Audit and case-file retention settings. `MAINTENANCE_INTERVAL_SECONDS` on the scheduler (default 300). The command needs the same database settings as the app (`main.mjs check-env maintenance` lists any that are missing).
+Audit and case-file retention settings. `MAINTENANCE_INTERVAL_SECONDS` on the scheduler (default 300; in development, set it in the shell, not `.env`). The command needs the same database settings as the app (`main.mjs check-env maintenance` lists any that are missing).
 
 ## Test it
 
@@ -40,10 +40,10 @@ Audit and case-file retention settings. `MAINTENANCE_INTERVAL_SECONDS` on the sc
 
 ```bash
 deploy/ops maintenance <env>                                   # a deployed or local stack
-pnpm build && node dist/runtime/main.mjs maintenance   # a dev checkout
+pnpm dev:scheduler                                             # a dev checkout: runs a pass at once, then every 5 minutes
 ```
 
-Expect a `maintenance done` log line with each task's result and the job queue (`queue.waiting`, and `queue.oldestWaitSeconds`, which the "jobs are stuck" alert reads), or `maintenance skipped` if another pass holds the lease.
+Expect a `maintenance done` log line with each task's result and the job queue (`queue.waiting`, and `queue.oldestWaitSeconds`, which the "jobs are stuck" alert reads), or `maintenance skipped` if another pass holds the lease. In development the process can exit before that line prints: look for a new `lastScheduledScanAt` or `maintenanceLease.owner` instead.
 
 ## Debug it
 
@@ -57,7 +57,7 @@ Expect a `maintenance done` log line with each task's result and the job queue (
 | --- | --- | --- |
 | 403 on generate or download | Missing `report.generate` or `report.export` | Change the role (see 05) |
 | Every pass logs `maintenance skipped` | A pass died holding the lease | It expires 15 minutes after it was taken; then passes resume |
-| Drift scans, webhook retries and refreshes all stopped | The scheduler isn't running, or exits on a settings check | `deploy/ops status <env>`, then its logs |
+| Drift scans, webhook retries and refreshes all stopped | The scheduler isn't running, or exits on a settings check | `deploy/ops status <env>`, then its logs. In development, restart `pnpm dev:full` or run `pnpm dev:scheduler` |
 | Old audit entries are missing | Retention purge | Expected; adjust retention if needed |
 
 ## Undo
