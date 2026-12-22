@@ -28,15 +28,22 @@ Trigger: a member opens `/app/planning` (`pages/app/planning.astro`) or saves a 
    - **Approvals:** every current approval counts once per scenario (replaced and archived ones don't). The project's
      request volume is split evenly between them. If any of them has no known price, the project has no total.
    - **Test-run cost:** only runs that called a provider. Sample (mock) runs are left out.
-   - **Starting numbers:** a plan that still holds the form's figures (`lib/find/workload-defaults.ts`) is labelled,
-     because its cost says nothing about the project.
+   - **Starting numbers:** a plan that still holds any of the form's figures (`lib/find/workload-defaults.ts`) is
+     labelled, because its cost is a placeholder.
+   - **Range:** when a plan has a low or high volume, the monthly cost is also shown at each end. A missing end uses
+     the expected volume.
    - **Cheaper alternatives:** up to three models from the whole active registry that the organization allows, meet
      every project requirement, cost less, and score at least as high on the published intelligence index. An approved
      model with no published score gets no suggestions. Batch, free and
      zero-priced listings are left out.
-2. `GET finops/workload-profiles` (`project.read`) returns the effective profile.
+2. `GET finops/workload-profiles` (`project.read`) returns the effective profile and, for a project, `measuredTokens`:
+   the mean input and output tokens per answer in its last 10 live benchmark runs (only the approved models' answers
+   when there are some), or in its last 10 live comparisons when it has no benchmark figures. Sample runs never count.
+   The form offers them; nothing is applied until someone saves.
 3. `PUT finops/workload-profiles` saves a profile. `scope` is `organization | team | project`; a project profile
-   needs `project.update`, the others need `team.manage`.
+   needs `project.update`, the others need `team.manage`. `sources` records where each number came from (`default`,
+   `estimate` or `measured`; requests are never measured). A save without it clears the old labels. The low volume must
+   not be above the expected one, nor the high volume below it.
 4. The effective profile resolves project, then team, then organization.
 
 Quick compare snapshots the effective profile on each run as decision evidence. When a provider reports only a
@@ -74,10 +81,10 @@ A flag that is off returns 403 `FEATURE_DISABLED`. Flag checks are `requireFinOp
 
 | Collection | Access | Holds |
 | --- | --- | --- |
-| `workloadProfiles` | write | Scoped request volume, token mix and low/base/high scenarios |
+| `workloadProfiles` | write | Scoped request volume, token mix, low/base/high scenarios and number sources |
 | `costGuardrailPolicies` | write | Scoped thresholds |
 | `costGuardrailOverrides` | write | Reason, actor, model and warnings for each override |
-| `projects`, `benchmarks`, model registry, billing account | read | Planning inputs |
+| `projects`, `benchmarks`, `benchmarkResults`, `quickCompares`, model registry, billing account | read | Planning inputs |
 
 ## Config and flags
 
@@ -97,6 +104,7 @@ A flag that is off returns 403 `FEATURE_DISABLED`. Flag checks are `requireFinOp
 | `lib/features/finops/workflows/portfolio/portfolio-planning.service.ts` | Planning dashboard |
 | `lib/features/finops/workflows/portfolio/cost-projection.ts` | Projection math |
 | `lib/features/finops/workflows/portfolio/workload-profile.service.ts` | Profile precedence and save |
+| `lib/features/finops/workflows/portfolio/measured-tokens.ts` | Average tokens from live runs |
 | `lib/features/finops/workflows/portfolio/cost-guardrail.service.ts` | Policies, `enforceSelection`, overrides |
 | `lib/features/finops/workflows/portfolio/finops-access.ts` | Flag checks |
 | `pages/api/orgs/[orgId]/finops/` | Routes |
@@ -105,4 +113,5 @@ A flag that is off returns 403 `FEATURE_DISABLED`. Flag checks are `requireFinOp
 
 - Real production traffic: nothing here is measured from production. Volumes come from the workload plan.
 - A request volume per scenario; a project's plan is split evenly between its approved models.
-- UI for editing low and high scenarios (the API accepts them; the UI edits base only).
+- Different token counts for low and high (the API accepts them; the form varies the volume only, and saving it
+  replaces them with the expected ones).

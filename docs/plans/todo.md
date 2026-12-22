@@ -1,3 +1,12 @@
+# Planning estimate: measured tokens, a range, and labels (2026-12-21, built)
+
+- [x] 1. Suggest token counts from the project's live benchmark runs, or its live comparisons.
+- [x] 2. Optional low and high request volume; Planning shows the cost as a range.
+- [x] 3. Each number is labelled: starting number, estimate or measured.
+- [ ] 4. Next: ask for the estimate when someone sets a budget, approves a model or turns on a watch.
+
+---
+
 # Planning page: fix the misleading figures (2026-12-21, built)
 
 - [x] 1. Cheaper alternatives work for General projects, search the whole registry, and need an equal or higher published score.

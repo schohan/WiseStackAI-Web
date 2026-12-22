@@ -140,4 +140,25 @@ describe("WorkloadProfileService", () => {
       service.getEffective({ projectId: projectId.toString() }),
     ).resolves.toBeNull();
   });
+
+  it("saves where each number came from, and drops it when new numbers come without it", async () => {
+    const service = new WorkloadProfileService(db, orgId);
+    const input = { scope: "organization" as const, name: "Org", scenarios };
+    const sources = { requests: "estimate", inputTokens: "measured", outputTokens: "measured" } as const;
+    expect((await service.upsert({ ...input, sources }, actorId)).sources).toEqual(sources);
+    expect((await service.upsert(input, actorId)).sources).toBeUndefined();
+    await expect(
+      service.upsert({ ...input, sources: { ...sources, requests: "measured" as never } }, actorId),
+    ).rejects.toThrow("sources.requests is invalid");
+  });
+
+  it("rejects a range that does not contain the expected volume", async () => {
+    const service = new WorkloadProfileService(db, orgId);
+    const at = (requestsPerPeriod: number) => ({ ...scenarios.base, requestsPerPeriod });
+    const save = (range: object) =>
+      service.upsert({ scope: "organization", name: "Org", scenarios: { ...scenarios, ...range } }, actorId);
+    await expect(save({ low: at(1_001) })).rejects.toThrow("low request volume");
+    await expect(save({ high: at(999) })).rejects.toThrow("high request volume");
+    expect((await save({ low: at(500), high: at(5_000) })).scenarios.high?.requestsPerPeriod).toBe(5_000);
+  });
 });

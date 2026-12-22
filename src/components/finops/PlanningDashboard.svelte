@@ -1,6 +1,7 @@
 <script lang="ts">
-	import type { PlannedApproval, PortfolioProject } from "../../lib/features/finops/workflows/portfolio/portfolio-planning.service";
+	import type { MonthlyRange, PlannedApproval, PortfolioProject } from "../../lib/features/finops/workflows/portfolio/portfolio-planning.service";
 	import { FIND_ROUTES } from "../../lib/find/routes";
+	import { startingNumberCount } from "../../lib/find/workload-defaults";
 
 	interface WarningLimit {
 		id: string;
@@ -14,6 +15,7 @@
 		summary: {
 			projectedMonthlyCostUsd: number;
 			projectedAnnualCostUsd: number;
+			projectedMonthlyRange: MonthlyRange | null;
 			observedTestRunCostUsd: number;
 			projectedProjectCount: number;
 			projectionUnavailableCount: number;
@@ -121,6 +123,18 @@
 
 	const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
+	/** "Starting numbers" when nobody changed any of the three, null when all were set. */
+	function startingLabel(workload: NonNullable<PortfolioProject["workload"]>): string | null {
+		const count = startingNumberCount(workload.sources);
+		if (count === 0) return null;
+		return count === 3 ? "Starting numbers" : `${count} of 3 are starting numbers`;
+	}
+
+	const measuredTokens = (workload: NonNullable<PortfolioProject["workload"]>) =>
+		workload.sources.inputTokens === "measured" && workload.sources.outputTokens === "measured";
+
+	const rangeLine = (range: MonthlyRange) => `${usd(range.lowUsd)} to ${usd(range.highUsd)}`;
+
 	/** "10,000 requests a month, 1,000 tokens in and 250 out each" */
 	function workloadLine(workload: NonNullable<PortfolioProject["workload"]>): string {
 		const n = (value: number) => Math.round(value).toLocaleString();
@@ -173,6 +187,7 @@
 				<p class="stat-note">
 					{#if data.summary.projectedProjectCount}{usd(data.summary.projectedAnnualCostUsd)}/year for {plural(data.summary.projectedProjectCount, "project")}{:else}No project has an estimate yet{/if}{#if data.summary.projectionUnavailableCount && data.summary.projectedProjectCount}; {data.summary.projectionUnavailableCount} without an estimate{/if}
 				</p>
+				{#if data.summary.projectedMonthlyRange}<p class="stat-note">Range: {rangeLine(data.summary.projectedMonthlyRange)}/mo</p>{/if}
 				{#if data.summary.startingNumbersCount}
 					<p class="mt-2"><span class="badge badge--warning">{data.summary.startingNumbersCount} on starting numbers</span></p>
 				{/if}
@@ -205,10 +220,10 @@
 							<a class="link font-semibold" href={FIND_ROUTES.project(project.projectId)}>{project.projectName}</a>
 							<p class="text-xs text-ink-subtle">{[project.teamName ?? "Organization", project.owner?.label && `Owner: ${project.owner.label}`].filter(Boolean).join(" · ")}</p>
 						</div>
-						<div class="text-right text-sm">
+						<div class="text-sm sm:text-right">
 							{#if project.projectedEconomics}
 								<p class="font-semibold text-ink">{usd(project.projectedEconomics.projectedMonthlyCostUsd)}/mo</p>
-								<p class="text-xs text-ink-subtle">Estimate</p>
+								<p class="text-xs text-ink-subtle">{project.projectedEconomics.monthlyRange ? `Range: ${rangeLine(project.projectedEconomics.monthlyRange)}` : "Estimate"}</p>
 							{:else}
 								<p class="font-medium text-ink-muted">No estimate</p>
 								<p class="text-xs text-ink-subtle">{missingCost(project)}</p>
@@ -219,8 +234,9 @@
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
 						{#if project.workload}
 							<span>{workloadLine(project.workload)}</span>
-							{#if project.workload.startingNumbers}<span class="badge badge--warning">Starting numbers</span>{/if}
-							<a class="link" href="{FIND_ROUTES.projectSettings(project.projectId)}#workload-planning">{project.workload.startingNumbers ? "Enter your own" : "Edit"}</a>
+							{#if startingLabel(project.workload)}<span class="badge badge--warning">{startingLabel(project.workload)}</span>{/if}
+							{#if measuredTokens(project.workload)}<span class="badge badge--success">Tokens measured</span>{/if}
+							<a class="link" href="{FIND_ROUTES.projectSettings(project.projectId)}#workload-planning">{startingLabel(project.workload) ? "Enter your own" : "Edit"}</a>
 						{:else}
 							<span>No workload plan.</span>
 							<a class="link" href="{FIND_ROUTES.projectSettings(project.projectId)}#workload-planning">Set one up</a>

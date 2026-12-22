@@ -59,6 +59,7 @@ export class WorkloadProfileRepository {
     const set = {
       name: input.name,
       scenarios: input.scenarios,
+      ...(input.sources ? { sources: input.sources } : {}),
       currency: input.currency ?? "USD",
       assumptions: input.assumptions ?? [],
       methodologyVersion: COST_METHODOLOGY_VERSION,
@@ -81,7 +82,8 @@ export class WorkloadProfileRepository {
       .collection<WorkloadProfileDocument>(WORKLOAD_PROFILES_COLLECTION)
       .findOneAndUpdate(
         filter,
-        { $set: set, $setOnInsert: setOnInsert },
+        // New numbers without sources must not keep the old labels.
+        { $set: set, $setOnInsert: setOnInsert, ...(input.sources ? {} : { $unset: { sources: "" as const } }) },
         { upsert: true, returnDocument: "after" },
       ))!;
   }

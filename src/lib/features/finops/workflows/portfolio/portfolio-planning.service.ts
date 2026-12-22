@@ -3,7 +3,7 @@ import { AUTH_COLLECTIONS } from "../../../../modules/auth/auth.schema";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
 import { scenarioKey } from "../../../../find/approval-scope";
 import { scenarioLabel } from "../../../../find/scenario-label";
-import { isStartingWorkload } from "../../../../find/workload-defaults";
+import { requestsPerMonth, startingNumberCount, workloadSources, type WorkloadSources } from "../../../../find/workload-defaults";
 import { modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
 import { isMockRun } from "../../../../modules/platform-models/run-model";
 import { BENCHMARKS_COLLECTION, type BenchmarkDocument } from "../../../benchmarks/workflows/runs/benchmark.schema";
@@ -28,6 +28,7 @@ import {
   type ProjectedCost,
   type WorkloadProfileDocument,
   type WorkloadScenario,
+  type WorkloadScenarios,
 } from "./cost-projection.schema";
 import { WorkloadProfileService } from "./workload-profile.service";
 import { requireFinOpsPlanning } from "./finops-access";
@@ -41,6 +42,11 @@ export interface CheaperAlternative {
   publishedScore: number;
 }
 
+export interface MonthlyRange {
+  lowUsd: number;
+  highUsd: number;
+}
+
 /** The model approved for one scenario of a project. */
 export interface PlannedApproval {
   benchmarkId: string;
@@ -52,6 +58,8 @@ export interface PlannedApproval {
   projectedEconomics: ProjectedCost | null;
   /** Null when no provider was called: a sample run, or a decision without a benchmark. */
   observedTestRunEconomics: ObservedTestRunCost | null;
+  /** Monthly cost at the plan's low and high volume. Null when the plan has neither. */
+  monthlyRange: MonthlyRange | null;
   /**
    * Cheaper models that meet the project's requirements and score at least as high on the published
    * index. Null when there is nothing to compare: no cost estimate, or no published score.
@@ -73,14 +81,14 @@ export interface PortfolioProject {
     requestsPerMonth: number;
     inputTokensPerRequest: number;
     outputTokensPerRequest: number;
-    /** Still the form's starting figures, so the cost is a placeholder. */
-    startingNumbers: boolean;
+    sources: WorkloadSources;
   } | null;
   effectiveGuardrail: SerializedGuardrail | null;
   /** All approvals together. Null unless every one of them has a cost. */
   projectedEconomics: {
     projectedMonthlyCostUsd: number;
     projectedAnnualCostUsd: number;
+    monthlyRange: MonthlyRange | null;
     methodologyVersion: string;
     assumptions: string[];
   } | null;
@@ -138,10 +146,12 @@ export class PortfolioPlanningService {
     summary: {
       projectedMonthlyCostUsd: number;
       projectedAnnualCostUsd: number;
+      /** Null when no project's plan has a low or high volume. A project without one adds its single figure. */
+      projectedMonthlyRange: MonthlyRange | null;
       observedTestRunCostUsd: number;
       projectedProjectCount: number;
       projectionUnavailableCount: number;
-      /** Projects in the total whose plan still holds the starting figures. */
+      /** Projects in the total whose plan still holds any of the starting figures. */
       startingNumbersCount: number;
     };
     wiseStackCredits: {
@@ -208,7 +218,10 @@ export class PortfolioPlanningService {
         ),
         projectedProjectCount: projected.length,
         projectionUnavailableCount: projects.length - projected.length,
-        startingNumbersCount: projects.filter((project) => project.projectedEconomics && project.workload?.startingNumbers).length,
+        projectedMonthlyRange: addRanges(projected),
+        startingNumbersCount: projects.filter(
+          (project) => project.projectedEconomics && project.workload && startingNumberCount(project.workload.sources) > 0,
+        ).length,
       },
       wiseStackCredits: {
         kind: "platform_credits",
@@ -263,6 +276,12 @@ export class PortfolioPlanningService {
           : {
               projectedMonthlyCostUsd: round6(monthly),
               projectedAnnualCostUsd: round6(monthly * 12),
+              monthlyRange: addRanges(
+                approvals.map((approval) => ({
+                  projectedMonthlyCostUsd: approval.projectedEconomics?.projectedMonthlyCostUsd ?? 0,
+                  monthlyRange: approval.monthlyRange,
+                })),
+              ),
               methodologyVersion: COST_METHODOLOGY_VERSION,
               assumptions: [
                 ...(profile?.assumptions ?? []),
@@ -316,8 +335,10 @@ export class PortfolioPlanningService {
       .toArray();
     const modelById = new Map(models.map((model) => [model._id.toString(), model]));
     // The plan is the project's whole volume, so each approved model gets a share of it, not all of it.
-    const base = profile?.scenarios.base;
-    const workload = base && { ...base, requestsPerPeriod: base.requestsPerPeriod / groups.length };
+    const share = (scenario: WorkloadScenario | undefined) =>
+      scenario && { ...scenario, requestsPerPeriod: scenario.requestsPerPeriod / groups.length };
+    const workload = share(profile?.scenarios.base);
+    const [low, high] = [share(profile?.scenarios.low), share(profile?.scenarios.high)];
     const matches = workload && models.length > 0 ? await this.allowedMatches(project._id) : [];
 
     return groups.map((records) => {
@@ -336,6 +357,7 @@ export class PortfolioPlanningService {
         tier: approved.tier,
         projectedEconomics: projection,
         observedTestRunEconomics: measuredRunCost(records),
+        monthlyRange: model && workload ? monthlyRange(model, { low, base: workload, high }) : null,
         alternatives:
           model && workload
             ? cheaperAlternatives(
@@ -374,6 +396,22 @@ function measuredRunCost(records: BenchmarkDocument[]): ObservedTestRunCost | nu
   return null;
 }
 
+function monthlyRange(model: ModelDocument, scenarios: WorkloadScenarios): MonthlyRange | null {
+  const { low, base, high } = scenarios;
+  if (!low && !high) return null;
+  const cost = (scenario: WorkloadScenario) => projectCost(scenario, priceInput(model.pricing)).projectedMonthlyCostUsd;
+  const [lowUsd, highUsd] = [cost(low ?? base), cost(high ?? base)];
+  return lowUsd === null || highUsd === null ? null : { lowUsd, highUsd };
+}
+
+/** The ranges added up; a part without one adds its single figure to both ends. */
+function addRanges(parts: Array<{ projectedMonthlyCostUsd: number; monthlyRange: MonthlyRange | null }>): MonthlyRange | null {
+  if (!parts.some((part) => part.monthlyRange)) return null;
+  const sum = (end: keyof MonthlyRange) =>
+    round6(parts.reduce((total, part) => total + (part.monthlyRange?.[end] ?? part.projectedMonthlyCostUsd), 0));
+  return { lowUsd: sum("lowUsd"), highUsd: sum("highUsd") };
+}
+
 function priceInput(pricing: { input1kTokens?: number; output1kTokens?: number; currency?: string } | undefined) {
   return {
     inputUsdPer1kTokens: pricing?.input1kTokens,
@@ -385,11 +423,11 @@ function priceInput(pricing: { input1kTokens?: number; output1kTokens?: number; 
 function serializeWorkload(profile: WorkloadProfileDocument): NonNullable<PortfolioProject["workload"]> {
   const base = profile.scenarios.base;
   const numbers = {
-    requestsPerMonth: base.requestPeriod === "day" ? base.requestsPerPeriod * base.daysPerMonth : base.requestsPerPeriod,
+    requestsPerMonth: requestsPerMonth(base),
     inputTokensPerRequest: base.inputTokensPerRequest,
     outputTokensPerRequest: base.outputTokensPerRequest,
   };
-  return { scope: profile.scope, ...numbers, startingNumbers: isStartingWorkload(numbers) };
+  return { scope: profile.scope, ...numbers, sources: workloadSources(numbers, profile.sources) };
 }
 
 function serializeGuardrail(

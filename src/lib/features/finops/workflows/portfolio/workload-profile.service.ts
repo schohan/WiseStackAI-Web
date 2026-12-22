@@ -9,6 +9,8 @@ import {
   WorkloadProfileValidationError,
 } from "./cost-projection.schema";
 import { WorkloadProfileRepository } from "./workload-profile.repository";
+import { requestsPerMonth } from "../../../../find/workload-defaults";
+import { measureTokens, type MeasuredTokens } from "./measured-tokens";
 import { finOpsPlanningEnabled, requireFinOpsPlanning } from "./finops-access";
 
 export class WorkloadProfileService {
@@ -28,6 +30,12 @@ export class WorkloadProfileService {
     if (!(await finOpsPlanningEnabled(this.db, this.orgId))) return null;
     const context = await this.resolveContext(input, false);
     return this.repo.findEffective(context);
+  }
+
+  /** Average token counts from the project's live runs, or null when it has none. */
+  async getMeasuredTokens(projectId: string): Promise<MeasuredTokens | null> {
+    await requireFinOpsPlanning(this.db, this.orgId);
+    return measureTokens(this.db, this.orgId, parseId(projectId, "projectId")!);
   }
 
   async upsert(
@@ -153,6 +161,27 @@ export class WorkloadProfileService {
     validateScenario(input.scenarios.base, "base");
     if (input.scenarios.low) validateScenario(input.scenarios.low, "low");
     if (input.scenarios.high) validateScenario(input.scenarios.high, "high");
+    const { low, base, high } = input.scenarios;
+    if (low && requestsPerMonth(low) > requestsPerMonth(base)) {
+      throw new WorkloadProfileValidationError("The low request volume must not be above the expected one");
+    }
+    if (high && requestsPerMonth(high) < requestsPerMonth(base)) {
+      throw new WorkloadProfileValidationError("The high request volume must not be below the expected one");
+    }
+    if (input.sources != null) validateSources(input.sources);
+  }
+}
+
+function validateSources(sources: NonNullable<UpsertWorkloadProfileInput["sources"]>): void {
+  const allowed: Record<keyof typeof sources, string[]> = {
+    requests: ["default", "estimate"],
+    inputTokens: ["default", "estimate", "measured"],
+    outputTokens: ["default", "estimate", "measured"],
+  };
+  for (const key of ["requests", "inputTokens", "outputTokens"] as const) {
+    if (!allowed[key].includes(sources[key])) {
+      throw new WorkloadProfileValidationError(`sources.${key} is invalid`);
+    }
   }
 }
 

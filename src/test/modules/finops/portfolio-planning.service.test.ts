@@ -41,10 +41,17 @@ const listing = (name: string, price: number, stagedModelId: ObjectId, capabilit
   pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
 });
 
-async function plan(requestsPerPeriod: number, inputTokensPerRequest = 1_000, outputTokensPerRequest = 0) {
+async function plan(requestsPerPeriod: number, inputTokensPerRequest = 1_000, outputTokensPerRequest = 0, range: { low?: number; high?: number } = {}) {
+  const at = (requests: number) => ({ requestsPerPeriod: requests, requestPeriod: "month", inputTokensPerRequest, outputTokensPerRequest, daysPerMonth: 30 });
   await db.collection("workloadProfiles").insertOne({
     organizationId: orgId, projectId, scope: "project", name: "Base workload", assumptions: [],
-    scenarios: { base: { requestsPerPeriod, requestPeriod: "month", inputTokensPerRequest, outputTokensPerRequest, daysPerMonth: 30 } },
+    scenarios: {
+      base: at(requestsPerPeriod),
+      ...(range.low === undefined ? {} : { low: at(range.low) }),
+      ...(range.high === undefined ? {} : { high: at(range.high) }),
+    },
+    // Set by hand, except where a test uses the form's starting numbers.
+    ...(requestsPerPeriod === 10_000 ? {} : { sources: { requests: "estimate", inputTokens: "estimate", outputTokens: "estimate" } }),
   });
 }
 
@@ -108,8 +115,22 @@ describe("PortfolioPlanningService", () => {
     await approval(await model("approved", 0.01));
 
     const { projects: [project], summary } = await dashboard();
-    expect(project!.workload).toMatchObject({ startingNumbers: true, requestsPerMonth: 10_000 });
+    expect(project!.workload).toMatchObject({
+      requestsPerMonth: 10_000,
+      sources: { requests: "default", inputTokens: "default", outputTokens: "default" },
+    });
     expect(summary.startingNumbersCount).toBe(1);
+  });
+
+  it("shows the cost at the plan's low and high volume, split like the total", async () => {
+    await plan(1_000, 1_000, 0, { high: 4_000 });
+    await approval(await model("first", 0.01));
+    await approval(await model("second", 0.03), { scenarioId: "PII_DETECTION" });
+
+    const { projects: [project], summary } = await dashboard();
+    // No low volume was given, so the range starts at the expected cost.
+    expect(project!.projectedEconomics).toMatchObject({ projectedMonthlyCostUsd: 20, monthlyRange: { lowUsd: 20, highUsd: 80 } });
+    expect(summary.projectedMonthlyRange).toEqual({ lowUsd: 20, highUsd: 80 });
   });
 
   it("finds a cheaper model for a General project wherever it sorts in the registry", async () => {

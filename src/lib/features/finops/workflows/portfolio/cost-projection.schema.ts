@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import type { WorkloadSources } from "../../../../find/workload-defaults";
 
 export const WORKLOAD_PROFILES_COLLECTION = "workloadProfiles";
 export const COST_METHODOLOGY_VERSION = "2026-09-01";
@@ -50,6 +51,8 @@ export interface WorkloadProfileDocument {
   projectId?: ObjectId;
   name: string;
   scenarios: WorkloadScenarios;
+  /** Where the base numbers came from. Absent on plans saved before it was recorded. */
+  sources?: WorkloadSources;
   currency: string;
   assumptions: string[];
   pricingSnapshots: PricingSnapshot[];
@@ -66,6 +69,7 @@ export interface UpsertWorkloadProfileInput {
   projectId?: string;
   name: string;
   scenarios: WorkloadScenarios;
+  sources?: WorkloadSources;
   currency?: string;
   assumptions?: string[];
 }

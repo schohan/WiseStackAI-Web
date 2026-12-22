@@ -29,11 +29,12 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   const url = new URL(request.url);
   try {
     const service = new WorkloadProfileService(context.db, context.orgId);
-    const profile = await service.getEffective({
-      teamId: url.searchParams.get("teamId") ?? undefined,
-      projectId: url.searchParams.get("projectId") ?? undefined,
-    });
-    return jsonResponse({ profile });
+    const projectId = url.searchParams.get("projectId") ?? undefined;
+    const [profile, measuredTokens] = await Promise.all([
+      service.getEffective({ teamId: url.searchParams.get("teamId") ?? undefined, projectId }),
+      projectId ? service.getMeasuredTokens(projectId) : null,
+    ]);
+    return jsonResponse({ profile, measuredTokens });
   } catch (error) {
     return handleError(error);
   }

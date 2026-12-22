@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { STARTING_WORKLOAD } from "../../lib/find/workload-defaults";
+	import type { MeasuredTokens } from "../../lib/features/finops/workflows/portfolio/measured-tokens";
+	import { requestsPerMonth as monthly, STARTING_SOURCES, STARTING_WORKLOAD, workloadSources, type WorkloadSources } from "../../lib/find/workload-defaults";
+	import NumberSourceBadge from "./NumberSourceBadge.svelte";
 	import SettingsSection from "../ui/SettingsSection.svelte";
 	interface Scenario {
 		requestsPerPeriod: number;
@@ -12,7 +14,8 @@
 	interface Profile {
 		scope: "organization" | "team" | "project";
 		name: string;
-		scenarios: { base: Scenario };
+		scenarios: { base: Scenario; low?: Scenario; high?: Scenario };
+		sources?: WorkloadSources;
 		assumptions?: string[];
 	}
 
@@ -31,9 +34,39 @@
 	let inputTokensPerRequest = $state<number>(STARTING_WORKLOAD.inputTokensPerRequest);
 	let outputTokensPerRequest = $state<number>(STARTING_WORKLOAD.outputTokensPerRequest);
 	let daysPerMonth = $state<number>(STARTING_WORKLOAD.daysPerMonth);
-	const requestsPerMonth = $derived(
-		requestPeriod === "day" ? requestsPerPeriod * daysPerMonth : requestsPerPeriod,
+	const requestsPerMonth = $derived(monthly({ requestsPerPeriod, requestPeriod, daysPerMonth }));
+	/** Requests per month at each end of the range; empty when not given. */
+	let lowRequests = $state<number | null>(null);
+	let highRequests = $state<number | null>(null);
+	let sources = $state<WorkloadSources>({ ...STARTING_SOURCES });
+	/** What the project's own live runs averaged; null when it has none. */
+	let measured = $state<MeasuredTokens | null>(null);
+	const usingMeasured = $derived(
+		measured !== null && inputTokensPerRequest === measured.inputTokensPerRequest && outputTokensPerRequest === measured.outputTokensPerRequest
+			&& sources.inputTokens === "measured" && sources.outputTokens === "measured",
 	);
+
+	function useMeasured() {
+		if (!measured) return;
+		inputTokensPerRequest = measured.inputTokensPerRequest;
+		outputTokensPerRequest = measured.outputTokensPerRequest;
+		sources = { ...sources, inputTokens: "measured", outputTokens: "measured" };
+		message = null;
+	}
+
+	const plural = (count: number, word: string) => `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
+	const measuredFrom = $derived(
+		measured
+			? `${plural(measured.answers, "answer")}${measured.approvedOnly ? " from the approved model" : ""} in ${plural(measured.runs, measured.source === "benchmark" ? "recent benchmark run" : "recent comparison")}`
+			: "",
+	);
+
+	/** An end of the range: the same request, at another volume. */
+	function atVolume(requests: number | null): Scenario | undefined {
+		return requests == null
+			? undefined
+			: { requestsPerPeriod: requests, requestPeriod: "month", inputTokensPerRequest, outputTokensPerRequest, daysPerMonth };
+	}
 
 	function changeRequestPeriod(event: Event) {
 		const period = (event.currentTarget as HTMLSelectElement).value as Scenario["requestPeriod"];
@@ -51,9 +84,9 @@
 	let source = $state<Profile["scope"] | null>(null);
 
 	// What was last loaded or saved: Save and Cancel only act on a difference from it.
-	type Fields = Scenario & { name: string; assumptions: string };
+	type Fields = Scenario & { name: string; assumptions: string; lowRequests: number | null; highRequests: number | null; sources: WorkloadSources };
 	let lastSaved = $state<Fields | null>(null);
-	const fields = (): Fields => ({ name, requestsPerPeriod, requestPeriod, inputTokensPerRequest, outputTokensPerRequest, daysPerMonth, assumptions });
+	const fields = (): Fields => ({ name, requestsPerPeriod, requestPeriod, inputTokensPerRequest, outputTokensPerRequest, daysPerMonth, assumptions, lowRequests, highRequests, sources: { ...sources } });
 	const changed = $derived(!loading && lastSaved !== null && JSON.stringify(fields()) !== JSON.stringify(lastSaved));
 
 	$effect(() => {
@@ -68,7 +101,8 @@
 
 	function cancel() {
 		if (!lastSaved) return;
-		({ name, requestsPerPeriod, requestPeriod, inputTokensPerRequest, outputTokensPerRequest, daysPerMonth, assumptions } = lastSaved);
+		({ name, requestsPerPeriod, requestPeriod, inputTokensPerRequest, outputTokensPerRequest, daysPerMonth, assumptions, lowRequests, highRequests } = lastSaved);
+		sources = { ...lastSaved.sources };
 		message = null;
 		error = null;
 	}
@@ -84,8 +118,9 @@
 		try {
 			const params = new URLSearchParams({ projectId });
 			const response = await fetch(`/api/orgs/${orgId}/finops/workload-profiles?${params}`);
-			const data = (await response.json()) as { profile?: Profile; error?: string };
+			const data = (await response.json()) as { profile?: Profile; measuredTokens?: MeasuredTokens | null; error?: string };
 			if (!response.ok) throw new Error(data.error ?? "Failed to load workload profile");
+			measured = data.measuredTokens ?? null;
 			if (data.profile) {
 				source = data.profile.scope;
 				const base = data.profile.scenarios.base;
@@ -95,6 +130,10 @@
 				inputTokensPerRequest = base.inputTokensPerRequest;
 				outputTokensPerRequest = base.outputTokensPerRequest;
 				daysPerMonth = base.daysPerMonth;
+				const { low, high } = data.profile.scenarios;
+				lowRequests = low ? monthly(low) : null;
+				highRequests = high ? monthly(high) : null;
+				sources = { ...workloadSources({ ...base, requestsPerMonth: monthly(base) }, data.profile.sources) };
 				assumptions = (data.profile.assumptions ?? []).join("\n");
 			}
 		} catch (err) {
@@ -127,7 +166,10 @@
 							outputTokensPerRequest,
 							daysPerMonth,
 						},
+						low: atVolume(lowRequests),
+						high: atVolume(highRequests),
 					},
+					sources,
 					assumptions: assumptions
 						.split("\n")
 						.map((value) => value.trim())
@@ -168,23 +210,52 @@
 			if (advanced) advanced.open = true;
 		}}>
 			<fieldset disabled={readOnly} class="contents">
-			<label class="text-sm">
+			{#if measured}
+				<div class="notice notice--info flex flex-wrap items-center justify-between gap-2 text-sm sm:col-span-3">
+					<p>
+						Your runs averaged <strong>{measured.inputTokensPerRequest.toLocaleString()} tokens in</strong> and <strong>{measured.outputTokensPerRequest.toLocaleString()} out</strong> per request ({measuredFrom}). Production requests may be longer or shorter than your test prompts.
+					</p>
+					{#if usingMeasured}
+						<span class="text-xs">In use</span>
+					{:else if !readOnly}
+						<button type="button" class="btn btn--secondary text-sm" onclick={useMeasured}>Use these token counts</button>
+					{/if}
+				</div>
+			{/if}
+			<label class="flex flex-col justify-end text-sm">
 				<span class="mb-1 block font-medium text-ink">Requests per month</span>
 				{#if requestPeriod === "day"}
 					<input class="form-input w-full" type="number" value={requestsPerMonth} readonly />
 					<span class="mt-1 block text-xs text-ink-subtle">Calculated from the daily schedule in Advanced.</span>
 				{:else}
-					<input class="form-input w-full" type="number" min="0" step="any" bind:value={requestsPerPeriod} required />
+					<input class="form-input w-full" type="number" min="0" step="any" bind:value={requestsPerPeriod} oninput={() => (sources.requests = "estimate")} required />
 				{/if}
+				<span class="mt-1 block"><NumberSourceBadge source={sources.requests} /></span>
 			</label>
-			<label class="text-sm">
+			<label class="flex flex-col justify-end text-sm">
 				<span class="mb-1 block font-medium text-ink">Input tokens per request</span>
-				<input class="form-input w-full" type="number" min="0" step="any" bind:value={inputTokensPerRequest} required />
+				<input class="form-input w-full" type="number" min="0" step="any" bind:value={inputTokensPerRequest} oninput={() => (sources.inputTokens = "estimate")} required />
+				<span class="mt-1 block"><NumberSourceBadge source={sources.inputTokens} /></span>
 			</label>
-			<label class="text-sm">
+			<label class="flex flex-col justify-end text-sm">
 				<span class="mb-1 block font-medium text-ink">Output tokens per request</span>
-				<input class="form-input w-full" type="number" min="0" step="any" bind:value={outputTokensPerRequest} required />
+				<input class="form-input w-full" type="number" min="0" step="any" bind:value={outputTokensPerRequest} oninput={() => (sources.outputTokens = "estimate")} required />
+				<span class="mt-1 block"><NumberSourceBadge source={sources.outputTokens} /></span>
 			</label>
+			<fieldset class="sm:col-span-3">
+				<legend class="text-sm font-medium text-ink">Request range (optional)</legend>
+				<p class="text-xs text-ink-subtle">Not sure of the volume? Give a low and a high month, and Planning shows the cost as a range.</p>
+				<div class="mt-2 grid gap-4 sm:grid-cols-3">
+					<label class="text-sm">
+						<span class="mb-1 block text-ink-muted">Low, per month</span>
+						<input class="form-input w-full" type="number" min="0" max={requestsPerMonth} step="any" bind:value={lowRequests} />
+					</label>
+					<label class="text-sm">
+						<span class="mb-1 block text-ink-muted">High, per month</span>
+						<input class="form-input w-full" type="number" min={requestsPerMonth} step="any" bind:value={highRequests} />
+					</label>
+				</div>
+			</fieldset>
 			<details class="sm:col-span-3">
 				<summary class="cursor-pointer text-sm font-medium text-ink-muted hover:text-ink">Advanced: daily volume, name, assumptions</summary>
 				<div class="mt-3 grid gap-4 sm:grid-cols-3">
@@ -198,11 +269,11 @@
 					{#if requestPeriod === "day"}
 						<label class="text-sm">
 							<span class="mb-1 block font-medium text-ink">Requests per day</span>
-							<input class="form-input w-full" type="number" min="0" step="any" bind:value={requestsPerPeriod} required />
+							<input class="form-input w-full" type="number" min="0" step="any" bind:value={requestsPerPeriod} oninput={() => (sources.requests = "estimate")} required />
 						</label>
 						<label class="text-sm">
 							<span class="mb-1 block font-medium text-ink">Active days per month</span>
-							<input class="form-input w-full" type="number" min="1" max="31" step="any" bind:value={daysPerMonth} required />
+							<input class="form-input w-full" type="number" min="1" max="31" step="any" bind:value={daysPerMonth} oninput={() => (sources.requests = "estimate")} required />
 						</label>
 					{/if}
 					<label class="text-sm">
