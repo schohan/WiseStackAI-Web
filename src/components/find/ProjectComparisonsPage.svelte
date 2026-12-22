@@ -37,10 +37,14 @@
 	import { watchQuickCompare } from "../../lib/quick-compare-poll";
 	import { scenarioLabel } from "../../lib/find/scenario-label";
 	import type { Project } from "../../lib/find";
+	import type { ProjectHeading } from "../../lib/find/project-page-guard";
+	import type { ProjectTabCounts } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
 		projectId: string;
+		initialCounts: ProjectTabCounts;
+		heading: ProjectHeading;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		showQuickCompare: boolean;
@@ -68,6 +72,8 @@
 	let {
 		orgId,
 		projectId,
+		initialCounts,
+		heading,
 		activeTeamId,
 		activeTeamName,
 		showQuickCompare,
@@ -318,12 +324,11 @@
 	{projectId}
 	{activeTeamId}
 	{activeTeamName}
-	projectName={project?.name}
-	projectDescription={project?.description}
+	projectName={project?.name ?? heading.name}
+	projectDescription={project ? project.description : heading.description}
 	chrome="overview"
-	headerActions={trials.length > 0 ? createAction : undefined}
 >
-	<ProjectTabs {orgId} {projectId} current="overview" {showQuickCompare} {showBenchmarks} counts={view === "active" && !loading ? { comparisons: trials.length } : undefined} />
+	<ProjectTabs {projectId} {initialCounts} current="overview" {showQuickCompare} {showBenchmarks} counts={view === "active" && !loading ? { comparisons: trials.length } : undefined} />
 	<ProjectTabPanel>
 		{#if !showQuickCompare}
 			<div class="rounded-xl border border-slate-200 p-6 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
@@ -354,6 +359,7 @@
 		{:else}
 		<ProjectWorkList
 			title="Comparisons"
+			action={trials.length > 0 ? createAction : undefined}
 			{view}
 			onViewChange={setView}
 			{loading}

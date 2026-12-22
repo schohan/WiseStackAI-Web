@@ -1,35 +1,75 @@
 /**
- * Loads the counts shown beside a project's tabs, once per project per page view.
- * Pages that already hold fresher data pass their own counts to ProjectTabs instead.
+ * The counts beside a project's tabs, read on the server so they arrive with the page and the
+ * labels never move. A page that holds fresher data passes its own counts to ProjectTabs.
  */
-import { listProjectBenchmarks } from "../features/benchmarks/ui/benchmark-api";
-import { listProjectPromptWatches } from "../prompt-watch-api";
-import { fetchQuickCompareSummaries } from "../quick-compare-api";
+import { ObjectId, type Db } from "mongodb";
+import { benchmarkRecordToProjectBenchmark } from "../features/benchmarks/ui/benchmark-mapper";
+import { BenchmarkService } from "../features/benchmarks/workflows/runs/benchmark.service";
+import { toCustomerBenchmark } from "../features/benchmarks/workflows/runs/benchmark-customer";
+import { serializePromptWatch } from "../features/drift/workflows/prompt-check/prompt-watch-http";
+import { PromptWatchService } from "../features/drift/workflows/prompt-check/prompt-watch.service";
+import { getDriftAccess } from "../features/drift/workflows/watch/drift-access";
+import { DriftRepository } from "../features/drift/workflows/watch/drift.repository";
+import { QuickCompareService } from "../features/quick-compare/workflows/quick-compare/quick-compare.service";
+import { hasPermission, type PermissionContext } from "../permissions";
+import type { DriftAlertView } from "../drift-alerts";
+import type { PromptWatchView } from "../prompt-watch-api";
+import type { ProjectBenchmark } from "./types";
 import { projectTabCounts, type ProjectTabCounts } from "./project-tab-views";
 
-const cache = new Map<string, Promise<ProjectTabCounts>>();
+/** As the browser would receive it: ids and dates as strings. */
+const asJson = <T>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
 
-export function loadProjectTabCounts(
-	orgId: string,
+async function loadComparisons(db: Db, orgId: ObjectId, projectId: ObjectId): Promise<number> {
+	const summaries = await new QuickCompareService(db, orgId).summarizeByProjects([projectId]);
+	return summaries[projectId.toString()]?.total ?? 0;
+}
+
+async function loadBenchmarks(db: Db, orgId: ObjectId, projectId: ObjectId): Promise<ProjectBenchmark[]> {
+	const grouped = await new BenchmarkService(db, orgId).listDefinitionsWithRuns(projectId, { archived: false });
+	return grouped.map(({ definition, runs }) => benchmarkRecordToProjectBenchmark(asJson({
+		...toCustomerBenchmark(definition),
+		runs: runs.map((run) => toCustomerBenchmark(run)),
+	})));
+}
+
+async function loadWatches(db: Db, orgId: ObjectId, projectId: ObjectId) {
+	if (!(await getDriftAccess(db, orgId)).featureEnabled) return null;
+	const service = new PromptWatchService(db, orgId);
+	const [watches, approvedAlerts] = await Promise.all([
+		service.listByProject(projectId),
+		new DriftRepository(db, orgId).openBenchmarkAlerts(projectId),
+	]);
+	const alerts = await service.openAlerts(watches.map((watch) => watch._id));
+	return {
+		watches: asJson<PromptWatchView[]>(watches.map((watch) => serializePromptWatch(watch, alerts.get(watch._id.toString())))),
+		approvedAlerts: asJson<DriftAlertView[]>(approvedAlerts),
+	};
+}
+
+/** Call only for a project the viewer can open. A count that fails to load is left out; the page still opens. */
+export async function loadProjectTabCounts(
+	db: Db,
+	orgId: ObjectId,
 	projectId: string,
-	access: { quickCompare: boolean; benchmarks: boolean },
+	permissions: PermissionContext,
+	access: { showQuickCompare: boolean; showBenchmarks: boolean },
 ): Promise<ProjectTabCounts> {
-	const key = `${orgId}:${projectId}:${access.quickCompare}:${access.benchmarks}`;
-	let pending = cache.get(key);
-	if (!pending) {
-		pending = Promise.all([
-			access.quickCompare ? fetchQuickCompareSummaries(orgId, [projectId]).then((s) => s[projectId]?.total ?? 0) : null,
-			access.quickCompare || access.benchmarks ? listProjectPromptWatches(orgId, projectId).catch(() => null) : null,
-			access.benchmarks ? listProjectBenchmarks(orgId, projectId).catch(() => null) : null,
-		]).then(([comparisons, watches, benchmarks]) => projectTabCounts({
-			comparisons,
-			watches: access.quickCompare ? watches?.watches : null,
-			benchmarks,
-			approvedAlerts: access.benchmarks ? watches?.approvedAlerts : null,
-		}));
-		// A failed load is retried on the next page.
-		pending.catch(() => cache.delete(key));
-		cache.set(key, pending);
-	}
-	return pending;
+	const project = new ObjectId(projectId);
+	const orNull = <T>(load: Promise<T>) => load.catch((error: unknown) => {
+		console.error("Project tab count failed to load", error);
+		return null;
+	});
+	const canViewWatches = (access.showQuickCompare || access.showBenchmarks) && hasPermission(permissions, "drift.view");
+	const [comparisons, watches, benchmarks] = await Promise.all([
+		access.showQuickCompare ? orNull(loadComparisons(db, orgId, project)) : null,
+		canViewWatches ? orNull(loadWatches(db, orgId, project)) : null,
+		access.showBenchmarks ? orNull(loadBenchmarks(db, orgId, project)) : null,
+	]);
+	return projectTabCounts({
+		comparisons,
+		watches: access.showQuickCompare ? watches?.watches : null,
+		benchmarks,
+		approvedAlerts: access.showBenchmarks ? watches?.approvedAlerts : null,
+	});
 }

@@ -4,11 +4,13 @@
 
 	let {
 		title, view = "active", onViewChange, loading = false, error,
-		onRetry, filters, empty = false, emptyTitle, emptyDescription, emptyAction, children,
+		onRetry, filters, action, empty = false, emptyTitle, emptyDescription, emptyAction, children,
 	}: {
 		title: string;
 		view?: View;
 		filters?: Snippet;
+		/** The page's main button, at the end of the title row. */
+		action?: Snippet;
 		onViewChange?: (next: View) => void;
 		loading?: boolean;
 		error?: string | null;
@@ -28,6 +30,7 @@
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 	<h2 class="section-title">{title}</h2>
+	<div class="flex flex-wrap items-center gap-3">
 	{#if filters}
 		{@render filters()}
 	{:else if onViewChange}
@@ -42,6 +45,8 @@
 			{/each}
 		</div>
 	{/if}
+	{#if action}{@render action()}{/if}
+	</div>
 </div>
 
 {#if loading}

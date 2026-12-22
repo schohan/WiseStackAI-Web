@@ -7,6 +7,7 @@ import { getAuth } from "../../../../../lib/auth";
 import { getMongoDb } from "../../../../../lib/db-config";
 import ProjectNotFound from "../../../../../components/find/ProjectNotFound.astro";
 import { canOpenProjectPage } from "../../../../../lib/find/project-page-guard";
+import { loadProjectTabCounts } from "../../../../../lib/find/project-tab-counts";
 import { getProjectStageAccess } from "../../../../../lib/find/project-stage-access";
 import { resolvePromptPageAccess } from "../../../../../lib/modules/prompts/prompt-page-access";
 
@@ -33,6 +34,9 @@ const [access, stages] = await Promise.all([
 	resolvePromptPageAccess(db, ctx.orgId, session.user.id, permissions),
 	getProjectStageAccess(db, ctx.membership.organizationId, permissions),
 ]);
+const initialCounts = projectFound
+	? await loadProjectTabCounts(db, ctx.membership.organizationId, projectId, permissions, stages)
+	: {};
 ---
 <AppLayout title="Prompt — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -41,6 +45,7 @@ const [access, stages] = await Promise.all([
 		client:load
 		orgId={ctx.orgId}
 		{projectId}
+		{initialCounts}
 		{promptId}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}

@@ -22,11 +22,13 @@
 		type PromptTemplateRecord,
 		type PromptUsageRecord,
 	} from "../../lib/prompt-template-api";
+	import type { ProjectTabCounts } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
 		/** Project the prompt belongs to. */
 		projectId: string;
+		initialCounts: ProjectTabCounts;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		showQuickCompare: boolean;
@@ -50,6 +52,7 @@
 	let {
 		orgId,
 		projectId,
+		initialCounts,
 		activeTeamId,
 		activeTeamName,
 		showQuickCompare,
@@ -336,7 +339,7 @@
 	breadcrumbTrail={[{ label: "Prompts", href: listHref }, { label: title }]}
 	mobileBackLink={{ label: "Prompts", href: listHref }}
 >
-	<ProjectTabs {orgId} {projectId} current="prompts" {showQuickCompare} {showBenchmarks} />
+	<ProjectTabs {projectId} {initialCounts} current="prompts" {showQuickCompare} {showBenchmarks} />
 	<ProjectTabPanel>
 		<div class="max-w-3xl">
 			{#if !canRead}

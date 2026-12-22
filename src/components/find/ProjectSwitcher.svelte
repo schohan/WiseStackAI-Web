@@ -112,7 +112,7 @@
 
 <svelte:window onclick={onWindowClick} />
 
-<div class="relative inline-flex min-w-0 items-center" bind:this={root} onkeydown={onKeydown} onfocusout={onFocusOut} role="presentation">
+<div class="relative flex min-w-0 items-center" bind:this={root} onkeydown={onKeydown} onfocusout={onFocusOut} role="presentation">
 	{#if href}
 		<a {href} class="link truncate font-medium max-w-48">{projectName}</a>
 	{/if}

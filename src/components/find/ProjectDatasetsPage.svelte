@@ -3,11 +3,14 @@
 	import ProjectTabs from "./ProjectTabs.svelte";
 	import ProjectTabPanel from "./ProjectTabPanel.svelte";
 	import DatasetManager from "../datasets/DatasetManager.svelte";
-	import { fetchProject } from "../../lib/find/project-api";
+	import type { ProjectHeading } from "../../lib/find/project-page-guard";
+	import type { ProjectTabCounts } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
 		projectId: string;
+		initialCounts: ProjectTabCounts;
+		heading: ProjectHeading;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		showQuickCompare: boolean;
@@ -22,6 +25,8 @@
 	let {
 		orgId,
 		projectId,
+		initialCounts,
+		heading,
 		activeTeamId,
 		activeTeamName,
 		showQuickCompare,
@@ -32,20 +37,6 @@
 		returnTo = null,
 		initialView = null,
 	}: Props = $props();
-
-	let projectName = $state<string>();
-
-	$effect(() => {
-		let cancelled = false;
-		void fetchProject(orgId, projectId)
-			.then(({ project }) => {
-				if (!cancelled) projectName = project.name;
-			})
-			.catch(() => undefined);
-		return () => {
-			cancelled = true;
-		};
-	});
 </script>
 
 <FindModelsProjectLayout
@@ -53,10 +44,12 @@
 	{projectId}
 	{activeTeamId}
 	{activeTeamName}
-	{projectName}
+	projectName={heading.name}
+	projectDescription={heading.description}
 	breadcrumbLabel="Datasets"
+	chrome="overview"
 >
-	<ProjectTabs {orgId} {projectId} current="datasets" {showQuickCompare} {showBenchmarks} />
+	<ProjectTabs {projectId} {initialCounts} current="datasets" {showQuickCompare} {showBenchmarks} />
 	<ProjectTabPanel>
 		<DatasetManager {orgId} {projectId} {canCreate} {canEdit} {canDelete} {returnTo} {initialView} />
 	</ProjectTabPanel>

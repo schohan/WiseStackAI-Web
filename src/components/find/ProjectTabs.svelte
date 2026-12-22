@@ -1,39 +1,26 @@
 <script lang="ts">
-	import type { Snippet } from "svelte";
 	import { buildProjectTabs, projectSubTabs, sectionOfPage } from "../../lib/find/project-tabs";
-	import { loadProjectTabCounts } from "../../lib/find/project-tab-counts";
 	import type { ProjectTabCounts } from "../../lib/find/project-tab-views";
 	import type { ProjectDetailTab, ProjectSection } from "../../lib/find/routes";
 
 	interface Props {
-		/** Loads the counts beside the tabs when given. */
-		orgId?: string;
 		projectId: string;
 		current: ProjectDetailTab;
 		showQuickCompare: boolean;
 		showBenchmarks: boolean;
-		/** Fresher counts the page already holds; they win over the loaded ones. */
+		/** The counts the server sent with the page. */
+		initialCounts: ProjectTabCounts;
+		/** Fresher counts the page already holds; they win over the first ones. */
 		counts?: ProjectTabCounts;
-		/** Page actions, shown at the end of the tab row (or the sub-tab row when there is one). */
-		actions?: Snippet;
 	}
 
-	let { orgId, projectId, current, showQuickCompare, showBenchmarks, counts, actions }: Props = $props();
+	let { projectId, current, showQuickCompare, showBenchmarks, initialCounts, counts }: Props = $props();
 
 	const tabs = $derived(buildProjectTabs(projectId, { quickCompare: showQuickCompare, benchmarks: showBenchmarks }));
 	const currentSection = $derived(sectionOfPage(current));
 	const subTabs = $derived(projectSubTabs(projectId, current));
 
-	let loaded = $state<ProjectTabCounts>({});
-	$effect(() => {
-		if (!orgId) return;
-		let cancelled = false;
-		void loadProjectTabCounts(orgId, projectId, { quickCompare: showQuickCompare, benchmarks: showBenchmarks })
-			.then((next) => { if (!cancelled) loaded = next; })
-			.catch(() => { /* Tabs work without counts. */ });
-		return () => { cancelled = true; };
-	});
-	const shown = $derived({ ...loaded, ...counts });
+	const shown = $derived({ ...initialCounts, ...counts });
 
 	/** The count beside a tab, and whether it marks things that need a look. */
 	function countFor(section: ProjectSection): { value: number; alert: boolean } | null {
@@ -48,6 +35,7 @@
 		section === "comparisons" ? "comparisons" : section === "watches" ? (alert ? "need a look" : "on") : "need attention";
 </script>
 
+<!-- The same on every tab. A page's own buttons go inside its ProjectTabPanel. -->
 <div class="mb-5">
 	<nav class="tab-list min-w-0" aria-label="Project">
 		{#each tabs as tab (tab.id)}
@@ -75,18 +63,14 @@
 				</span>
 			{/if}
 		{/each}
-		{#if actions && subTabs.length === 0}
-			<div class="ml-2 flex shrink-0 items-center pb-2">{@render actions()}</div>
-		{/if}
 	</nav>
 	{#if subTabs.length > 0}
-		<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+		<div class="mt-3 flex">
 			<nav class="segmented" aria-label="{tabs.find((tab) => tab.id === currentSection)?.label ?? 'Section'} pages">
 				{#each subTabs as sub (sub.id)}
 					<a href={sub.href} aria-current={current === sub.id ? "page" : undefined} class="segmented-item no-underline">{sub.label}</a>
 				{/each}
 			</nav>
-			{#if actions}{@render actions()}{/if}
 		</div>
 	{/if}
 </div>

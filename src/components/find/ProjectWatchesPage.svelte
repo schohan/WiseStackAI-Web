@@ -21,17 +21,21 @@
 	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { currentApprovals, isApprovalAlert, projectTabCounts, watchAttention } from "../../lib/find/project-tab-views";
 	import { alertRowKey, approvedRowKey, attentionKeys, choiceRowKey, choiceRows, type ChoiceRow } from "../../lib/find/watch-rows";
+	import type { ProjectHeading } from "../../lib/find/project-page-guard";
+	import type { ProjectTabCounts } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
 		projectId: string;
+		initialCounts: ProjectTabCounts;
+		heading: ProjectHeading;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		showQuickCompare: boolean;
 		showBenchmarks: boolean;
 	}
 
-	let { orgId, projectId, activeTeamId, activeTeamName, showQuickCompare, showBenchmarks }: Props = $props();
+	let { orgId, projectId, initialCounts, heading, activeTeamId, activeTeamName, showQuickCompare, showBenchmarks }: Props = $props();
 
 	let project = $state<Project | null>(null);
 	let benchmarks = $state<ProjectBenchmark[]>([]);
@@ -160,11 +164,12 @@
 	{projectId}
 	{activeTeamId}
 	{activeTeamName}
-	projectName={project?.name}
-	projectDescription={project?.description}
+	projectName={project?.name ?? heading.name}
+	projectDescription={project ? project.description : heading.description}
+	breadcrumbLabel="Watches"
 	chrome="overview"
 >
-	<ProjectTabs {orgId} {projectId} current="watches" {showQuickCompare} {showBenchmarks} counts={loading ? undefined : { watches: tabCounts.watches, watchAlerts: tabCounts.watchAlerts }} />
+	<ProjectTabs {projectId} {initialCounts} current="watches" {showQuickCompare} {showBenchmarks} counts={loading ? undefined : { watches: tabCounts.watches, watchAlerts: tabCounts.watchAlerts }} />
 	<ProjectTabPanel>
 		<div class="space-y-6">
 			<div>

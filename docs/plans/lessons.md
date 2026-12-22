@@ -199,3 +199,9 @@ When reviewing shared navigation, check the sidebar with each available role. Gi
 **Correction:** I moved the laptop `dev` stack to `DB_MODE=host`. That quietly changed which settings `pnpm initdb dev` read: `scripts/initdb` preferred the stack's folder unless its database was in a container. `pnpm initdb dev` then seeded `wisestack_dev` (the stack's database and login) while `pnpm dev` used `.env`'s database. The user couldn't sign in. Separately, a test of mine that read `DATABASE_URL` too late fell back to the default `mongodb://localhost:27017/wisestackai` and wrote three users into the user's real MongoDB.
 
 **Pattern to watch for:** Before changing a setting such as `DB_MODE`, find every command that branches on it (`grep` the scripts too, not only `src/`) and run the user's documented flow (SETUP.md) end to end after the change. Each tool should read the settings of what it starts: `pnpm initdb` uses `pnpm dev`'s `.env`, `deploy/ops` the stack's folder. Tests must never be able to reach a developer's database: `src/test/setup.ts` points `DATABASE_URL` at the in-memory replica set, and after a test run, compare the real `mongod`'s document counts.
+
+## 2026-12-21: Switching tabs must not change anything outside the tab panel
+
+**Correction:** Moving between Benchmarks and Datasets made the whole page jump. Datasets left out the project title block (`chrome="overview"`), and other tabs put their own buttons in the title or tab row.
+
+**Pattern to watch for:** Every page behind a tab renders the same frame: same title, description and tab row, filled in by the server. A page's own buttons, notices and loading states go inside `ProjectTabPanel`. After changing a tab page, compare the position of the tab row and the panel on every sibling tab.

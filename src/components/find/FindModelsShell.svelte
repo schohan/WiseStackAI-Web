@@ -33,8 +33,6 @@
 		 */
 		chrome?: "overview" | "nested";
 		onProjectNameChange?: (name: string) => void;
-		/** Overview actions, rendered beside the project title. */
-		headerActions?: Snippet;
 		children: Snippet;
 	}
 
@@ -52,7 +50,6 @@
 		hidePageHeader = false,
 		chrome = "nested",
 		onProjectNameChange,
-		headerActions,
 		children,
 	}: Props = $props();
 
@@ -129,8 +126,9 @@
 			</a>
 		{/if}
 		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400 {mobileBackLink ? 'hidden md:block' : ''}" aria-label="Breadcrumb">
-			<ol class="flex flex-wrap items-center gap-1.5">
-				<li>
+			<!-- One line of fixed height, so the page below stays put between tabs; a long project name is cut short. -->
+			<ol class="flex min-h-6 items-center gap-1.5 {hasBreadcrumbTrail ? 'flex-wrap' : ''}">
+				<li class="shrink-0">
 					<a href={FIND_ROUTES.hub} class="link font-medium">Projects</a>
 				</li>
 				{#if isNew}
@@ -163,7 +161,7 @@
 						</li>
 						<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 						<li
-							class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-48"
+							class="shrink-0 text-slate-700 dark:text-slate-200 font-medium truncate max-w-48"
 							aria-current="page"
 						>
 							{projectStepLabel}
@@ -198,7 +196,7 @@
 			<p class="page-lede">{pageSubtitle}</p>
 		</div>
 
-		{#if isHub || isNew || headerActions}
+		{#if isHub || isNew}
 		<div class="flex items-center gap-2 shrink-0">
 			{#if isHub}
 				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm whitespace-nowrap">
@@ -208,8 +206,6 @@
 				<a href={FIND_ROUTES.hub} class="btn btn--secondary text-sm whitespace-nowrap">
 					Back to projects
 				</a>
-			{:else if headerActions}
-				{@render headerActions()}
 			{/if}
 		</div>
 		{/if}

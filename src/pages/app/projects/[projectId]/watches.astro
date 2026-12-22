@@ -1,6 +1,7 @@
 ---
 import ProjectNotFound from "../../../../components/find/ProjectNotFound.astro";
-import { canOpenProjectPage } from "../../../../lib/find/project-page-guard";
+import { loadProjectHeading } from "../../../../lib/find/project-page-guard";
+import { loadProjectTabCounts } from "../../../../lib/find/project-tab-counts";
 import AppLayout from "../../../../layouts/AppLayout.astro";
 import ProjectWatchesPage from "../../../../components/find/ProjectWatchesPage.svelte";
 import { getAppUserContext } from "../../../../lib/app-user-context";
@@ -21,21 +22,26 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const projectId = Astro.params.projectId;
 if (!projectId) return Astro.redirect("/app/projects");
-const projectFound = await canOpenProjectPage(db, ctx.membership.organizationId, session.user.id, projectId);
-if (!projectFound) Astro.response.status = 404;
+const heading = await loadProjectHeading(db, ctx.membership.organizationId, session.user.id, projectId);
+if (!heading) Astro.response.status = 404;
 
 const access = await getProjectStageAccess(db, ctx.membership.organizationId, {
 	permissionKeys: ctx.permissionKeys,
 	isSuperadmin: ctx.isSuperadmin,
 });
+const initialCounts = heading
+	? await loadProjectTabCounts(db, ctx.membership.organizationId, projectId, { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin }, access)
+	: {};
 ---
 <AppLayout title="Watches — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	{projectFound ? (
+	{heading ? (
 		<ProjectWatchesPage
 			client:load
 			orgId={ctx.orgId}
 			{projectId}
+			{initialCounts}
+			{heading}
 			activeTeamId={ctx.activeTeamId}
 			activeTeamName={ctx.activeTeamName}
 			showQuickCompare={access.showQuickCompare}

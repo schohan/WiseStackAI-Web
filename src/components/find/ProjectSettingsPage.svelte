@@ -14,10 +14,14 @@
 		setProjectStatus,
 	} from "../../lib/find/project-api";
 	import type { Project } from "../../lib/find";
+	import type { ProjectHeading } from "../../lib/find/project-page-guard";
+	import type { ProjectTabCounts } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
 		projectId: string;
+		initialCounts: ProjectTabCounts;
+		heading: ProjectHeading;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		canUpdate?: boolean;
@@ -34,6 +38,8 @@
 	let {
 		orgId,
 		projectId,
+		initialCounts,
+		heading,
 		activeTeamId,
 		activeTeamName,
 		canUpdate = false,
@@ -181,12 +187,13 @@
 	{projectId}
 	{activeTeamId}
 	{activeTeamName}
-	projectName={project?.name}
-	projectDescription={project?.description}
+	projectName={project?.name ?? heading.name}
+	projectDescription={project ? project.description : heading.description}
+	breadcrumbLabel="Settings"
 	chrome="overview"
 	{onProjectNameChange}
 >
-	<ProjectTabs {orgId} {projectId} current="settings" {showQuickCompare} {showBenchmarks} />
+	<ProjectTabs {projectId} {initialCounts} current="settings" {showQuickCompare} {showBenchmarks} />
 	{#if loading}
 		<p class="text-sm text-ink-subtle">Loading project…</p>
 	{:else if loadError}

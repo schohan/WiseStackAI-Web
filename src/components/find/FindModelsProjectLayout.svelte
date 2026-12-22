@@ -15,7 +15,6 @@
 		hidePageHeader?: boolean;
 		chrome?: "overview" | "nested";
 		onProjectNameChange?: (name: string) => void;
-		headerActions?: Snippet;
 		children: Snippet;
 	}
 
@@ -32,7 +31,6 @@
 		hidePageHeader,
 		chrome,
 		onProjectNameChange,
-		headerActions,
 		children,
 	}: Props = $props();
 </script>
@@ -50,7 +48,6 @@
 	{hidePageHeader}
 	{chrome}
 	{onProjectNameChange}
-	{headerActions}
 	mode="project"
 >
 	{@render children()}

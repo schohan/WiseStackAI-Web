@@ -282,7 +282,7 @@
 			</div>
 		{:else}
 			<div class="min-w-0">
-				<h1 class="page-title wrap-anywhere">{dataset.name}</h1>
+				<h2 class="page-title wrap-anywhere">{dataset.name}</h2>
 				<p class="page-meta">
 					{#if shown}v{shown.version}{shown.version === dataset.currentVersion ? "" : ` of ${dataset.currentVersion}`} · {shown.sampleCount} {shown.sampleCount === 1 ? "record" : "records"} · Added {formatProjectHomeDate(shown.createdAt)}{:else}No records yet{/if}
 					{#if usage}· {#if usage.length > 0}<a class="link" href="#dataset-usage">Used by {usage.length} {usage.length === 1 ? "benchmark" : "benchmarks"}</a>{:else}Not used by a benchmark yet{/if}{/if}

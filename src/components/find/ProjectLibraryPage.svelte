@@ -12,10 +12,14 @@
 	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { fetchProject } from "../../lib/find/project-api";
 	import type { Project, ProjectBenchmark } from "../../lib/find";
+	import type { ProjectHeading } from "../../lib/find/project-page-guard";
+	import type { ProjectTabCounts } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
 		projectId: string;
+		initialCounts: ProjectTabCounts;
+		heading: ProjectHeading;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		showQuickCompare: boolean;
@@ -29,6 +33,8 @@
 	let {
 		orgId,
 		projectId,
+		initialCounts,
+		heading,
 		activeTeamId,
 		activeTeamName,
 		showQuickCompare,
@@ -110,13 +116,21 @@
 	{projectId}
 	{activeTeamId}
 	{activeTeamName}
-	projectName={project?.name}
-	projectDescription={project?.description}
+	projectName={project?.name ?? heading.name}
+	projectDescription={project ? project.description : heading.description}
+	breadcrumbLabel="Benchmarks"
 	chrome="overview"
 	onProjectNameChange={onProjectNameChange}
 >
-	<ProjectTabs {orgId} {projectId} current="benchmark" showBenchmarks={true} {showQuickCompare} actions={createAction} counts={attentionCount === null ? undefined : { benchmarks: attentionCount }} />
+	<ProjectTabs {projectId} {initialCounts} current="benchmark" showBenchmarks={true} {showQuickCompare} counts={attentionCount === null ? undefined : { benchmarks: attentionCount }} />
 	<ProjectTabPanel>
+		<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+			<div>
+				<h2 class="section-title">Benchmarks</h2>
+				<p class="text-sm text-ink-muted">Compare models on a labeled dataset, then approve one.</p>
+			</div>
+			{@render createAction()}
+		</div>
 		<!-- Decision panel first in reading order on narrow screens; beside the list from 1280px. -->
 		<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
 		<aside class="xl:sticky xl:top-20 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:pb-2" aria-label="Approvals">
@@ -124,8 +138,7 @@
 		</aside>
 		<div class="min-w-0 xl:col-start-1 xl:row-start-1">
 		<ProjectWorkList
-			title="Benchmarks"
-
+			title="Benchmark list"
 			{loading}
 			{error}
 			onRetry={() => load(view === "archived")}

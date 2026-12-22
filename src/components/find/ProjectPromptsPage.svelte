@@ -18,10 +18,14 @@
 	} from "../../lib/prompt-template-api";
 	import { templateSlots } from "../../lib/prompt-template-render";
 	import { matchesSearch, SEARCH_THRESHOLD } from "../../lib/find/project-tab-views";
+	import type { ProjectHeading } from "../../lib/find/project-page-guard";
+	import type { ProjectTabCounts } from "../../lib/find/project-tab-views";
 
 	interface Props {
 		orgId: string;
 		projectId: string;
+		initialCounts: ProjectTabCounts;
+		heading: ProjectHeading;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		showQuickCompare: boolean;
@@ -34,6 +38,8 @@
 	let {
 		orgId,
 		projectId,
+		initialCounts,
+		heading,
 		activeTeamId,
 		activeTeamName,
 		showQuickCompare,
@@ -264,23 +270,27 @@
 	{projectId}
 	{activeTeamId}
 	{activeTeamName}
-	projectName={project?.name}
-	projectDescription={project?.description}
+	projectName={project?.name ?? heading.name}
+	projectDescription={project ? project.description : heading.description}
+	breadcrumbLabel="Prompts"
 	chrome="overview"
 >
-	<ProjectTabs {orgId} {projectId} current="prompts" {showQuickCompare} {showBenchmarks} {actions} />
+	<ProjectTabs {projectId} {initialCounts} current="prompts" {showQuickCompare} {showBenchmarks} />
 	<ProjectTabPanel>
 		<section aria-labelledby="prompt-stage-title" class="space-y-4">
-			<div>
-				<h2 id="prompt-stage-title" class="section-title">Prompts</h2>
-				<p class="mt-1 max-w-2xl text-sm text-ink-muted">The prompts this project sends. The default is where new comparisons and benchmarks start.</p>
-				<details class="mt-1 max-w-2xl text-sm text-ink-muted">
-					<summary class="link cursor-pointer">How prompts are used</summary>
-					<p class="mt-2">
-						Each comparison or benchmark can pick another prompt or version. An approval records the version it was tested on, so
-						what you approve is what ships. Changing the default doesn't change existing benchmarks.
-					</p>
-				</details>
+			<div class="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h2 id="prompt-stage-title" class="section-title">Prompts</h2>
+					<p class="mt-1 max-w-2xl text-sm text-ink-muted">The prompts this project sends. The default is where new comparisons and benchmarks start.</p>
+					<details class="mt-1 max-w-2xl text-sm text-ink-muted">
+						<summary class="link cursor-pointer">How prompts are used</summary>
+						<p class="mt-2">
+							Each comparison or benchmark can pick another prompt or version. An approval records the version it was tested on, so
+							what you approve is what ships. Changing the default doesn't change existing benchmarks.
+						</p>
+					</details>
+				</div>
+				{@render actions()}
 			</div>
 
 			{#if actionError}
