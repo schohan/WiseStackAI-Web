@@ -17,12 +17,23 @@ The files are kept while Grafana isn't connected (`MONITORING=0`, the default). 
 
 Under `pnpm dev`: `pnpm trace <request-id>`.
 
+## From the browser
+
+**Platform Ops → Logs** (`/app/admin/logs`, superadmins only) reads the same files:
+
+1. Choose the time, then the **organization** (name or ID), the **user** (email or ID), or paste the **request or job ID** from the error page. An ID is looked up in everything kept, whatever the time says. **View logs** on a tenant's page opens it with that organization chosen.
+2. Narrow by **request type** (sign-ups, invites, payments, comparisons…), by **Warnings and errors**, or by text in any line. **Hide views and reads** leaves only requests that could change something.
+3. Choose a bar in the chart to see only that time. **All lines** shows single log lines, including the processes' own.
+4. Open a request for its timeline: every line, the jobs it started, and the full error. **Copy link** gives a colleague the same request.
+
+An organization's results include its members' requests that name no organization, such as sign-ins. A failed sign-in names nobody, because email addresses aren't logged: look for type "Sign-in and passwords" around the time.
+
 ## What there is to follow
 
 - **Request ID.** Every response carries an `x-request-id` header. A gateway or load balancer in front may send its own; the app keeps it if it's a plain token (letters, digits, `. _ : -`, up to 200 characters), and otherwise makes a UUID. Every log line written while the request is handled carries it as `requestId`, **and so does every line of the jobs it queued**, in the worker, on every attempt.
 - **Job ID.** `jobId` is the queue job (`jobQueue`). Quick Compare and benchmark lines may show their own record's ID there; the shared request ID ties them together.
 - **Maintenance passes** have a request ID too (`maintenance-<uuid>`), and the jobs they queue keep it.
-- **Organization and user.** `orgId` and `userId` are on the lines once sign-in is known; the audit log (`auditLogs`) records who changed what.
+- **Organization and user.** `orgId` and `userId` are on the lines once sign-in is known (for a Stripe event, once its customer is); the audit log (`auditLogs`) records who changed what.
 
 What is logged for each request:
 
@@ -46,13 +57,13 @@ Never logged: request and response bodies, prompts, headers, query strings, emai
 - **The request ID.** The "Something went wrong" and "Page not found" pages show it. Anywhere else in the browser: Developer Tools → Network → the failed request → Response Headers → `x-request-id`. From an API client: `curl -i` shows it.
 - **When** (with time zone), **who** (email), **which organization**, the **page or API path**, and the **error text** on screen (API errors return a JSON `code`, such as `ORG_SUSPENDED` or `INSUFFICIENT_CREDITS`).
 
-No request ID? `trace <env> <org-id> --since 2h` lists that organization's requests with their status; pick the one that matches.
+No request ID? Search by organization or user in [Platform Ops → Logs](#from-the-browser), or `trace <env> <org-id> --since 2h` lists that organization's requests with their status; pick the one that matches.
 
 ## 2. Find the log lines
 
 Run `deploy/ops trace <env> <request-id>` as above. Other places to look:
 
-- **Platform Ops → Logs** (`/app/admin/logs?requestId=<request-id>`) reads the same files, newest 8 MB.
+- **Platform Ops → Logs** (`/app/admin/logs?requestId=<request-id>`), [as above](#from-the-browser).
 - **`deploy/ops logs <env> --since 2h | grep '<request-id>'`** reads Docker's own copy, including the gateway's lines around it.
 - **Splunk:** search `requestId="<request-id>"`.
 - **Cloud Run / Fargate:** Cloud Logging query `jsonPayload.requestId="<request-id>"`; CloudWatch Logs Insights `filter requestId = "<request-id>"`.

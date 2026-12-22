@@ -1,25 +1,13 @@
 import type { APIContext } from "astro";
-import { ObjectId, type Db } from "mongodb";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
-import { lookupUserEmailsById } from "../../../../lib/modules/audit/audit-actor";
-import {
-  logDirectoryNotice,
-  logSourcesFromEnv,
-  queryLogFiles,
-  type LogEntry,
-  type LogOrder,
-  type LogSort,
-} from "../../../../lib/modules/admin/log-file";
-import { AUTH_COLLECTIONS } from "../../../../lib/modules/auth/auth.schema";
-import { ORGANIZATIONS_COLLECTION } from "../../../../lib/modules/organization/organization.schema";
-import { readLogConfig } from "../../../../lib/shared/log-config";
+import { logDirectoryNotice, logFilesOldestFirst } from "../../../../lib/modules/admin/log-file";
+import { findLogOrgs, findLogUsers, memberIdsOf, namesFor } from "../../../../lib/modules/admin/log-people";
+import { searchLines, searchRequests, type LogSearch } from "../../../../lib/modules/admin/log-search";
+import { isRequestType } from "../../../../lib/modules/admin/request-type";
 import { logger } from "../../../../lib/shared/logger";
 
 export const prerender = false;
-
-const SORTS = new Set<LogSort>(["time", "tenant", "user", "action", "level"]);
-const ORDERS = new Set<LogOrder>(["asc", "desc"]);
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -28,22 +16,10 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-function parseDate(value: string | null): Date | undefined {
-  if (!value) return undefined;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-function clip(value: string | null, max = 200): string | undefined {
-  const text = value?.trim() ?? "";
-  if (!text) return undefined;
-  return text.slice(0, max);
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
+/**
+ * Searches the log files. `view=requests` (default) answers one row per request, `view=lines` every
+ * line. Filters: org, user, requestId, type, changes=1, outcome, q, from, to; sort, order, limit, offset.
+ */
 export async function GET({ request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
   if (session instanceof Response) return session;
@@ -52,120 +28,52 @@ export async function GET({ request }: APIContext): Promise<Response> {
   const superadminCheck = await requireSuperadmin(db, session.user.id);
   if (superadminCheck instanceof Response) return superadminCheck;
 
-  let sources;
-  let sink = "stdout";
-  try {
-    const config = readLogConfig(process.env, import.meta.env.PROD);
-    sink = config.sink;
-    sources = logSourcesFromEnv(process.env);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Log configuration is invalid";
-    logger.error({ err }, "request failed");
-    return jsonResponse({ error: message, code: "LOG_CONFIG" }, 500);
-  }
-
-  const url = new URL(request.url);
-  const sortParam = url.searchParams.get("sort");
-  const orderParam = url.searchParams.get("order");
-  const sort: LogSort = SORTS.has(sortParam as LogSort) ? (sortParam as LogSort) : "time";
-  const order: LogOrder = ORDERS.has(orderParam as LogOrder) ? (orderParam as LogOrder) : "desc";
-  const tenant = clip(url.searchParams.get("tenant"));
-  const user = clip(url.searchParams.get("user"));
-  const limit = Number(url.searchParams.get("limit") ?? "50");
-  const offset = Number(url.searchParams.get("offset") ?? "0");
+  const { searchParams } = new URL(request.url);
+  const text = (key: string) => searchParams.get(key)?.trim().slice(0, 200) || undefined;
+  const number = (key: string, fallback: number) => {
+    const value = Number.parseInt(searchParams.get(key) ?? "", 10);
+    return Number.isNaN(value) ? fallback : value;
+  };
+  const time = (key: string) => {
+    const value = Date.parse(searchParams.get(key) ?? "");
+    return Number.isNaN(value) ? undefined : value;
+  };
+  const org = text("org");
+  const user = text("user");
+  const type = text("type");
+  const outcome = text("outcome");
 
   try {
-    const [tenantIds, userIds] = await Promise.all([
-      tenantIdsForFilter(db, tenant),
-      userIdsForFilter(db, user),
-    ]);
-    const result = queryLogFiles({
-      sources,
-      tenant,
-      tenantIds,
-      user,
-      userIds,
-      action: clip(url.searchParams.get("action")),
-      level: clip(url.searchParams.get("level"), 32),
-      service: clip(url.searchParams.get("service"), 64),
-      workflow: clip(url.searchParams.get("workflow")),
-      requestId: clip(url.searchParams.get("requestId")),
-      q: clip(url.searchParams.get("q")),
-      from: parseDate(url.searchParams.get("from")),
-      to: parseDate(url.searchParams.get("to")),
-      sort,
-      order,
-      limit,
-      offset,
-    });
-    const entries = await attachNames(db, result.entries);
-    const notice =
-      logDirectoryNotice(result) ??
-      (result.truncated ? "Showing the newest part of the log files. Older lines were left out of this read." : null);
+    const { files } = logFilesOldestFirst();
+    const [orgs, users] = await Promise.all([org ? findLogOrgs(db, org) : null, user ? findLogUsers(db, user) : null]);
+    const search: LogSearch = {
+      files,
+      orgIds: orgs?.map(({ id }) => id),
+      memberIds: orgs ? await memberIdsOf(db, orgs.map(({ id }) => id)) : undefined,
+      userIds: users?.map(({ id }) => id),
+      requestId: text("requestId"),
+      type: isRequestType(type) ? type : undefined,
+      changesOnly: searchParams.get("changes") === "1",
+      outcome: outcome === "problems" || outcome === "error" ? outcome : undefined,
+      q: text("q"),
+      from: time("from"),
+      to: time("to"),
+      sort: text("sort") === "duration" ? "duration" : "time",
+      order: text("order") === "asc" ? "asc" : "desc",
+      limit: Math.min(Math.max(number("limit", 50), 1), 200),
+      offset: Math.max(number("offset", 0), 0),
+    };
+    const result = searchParams.get("view") === "lines" ? await searchLines(search) : await searchRequests(search);
+    const rows = "entries" in result ? result.entries : result.requests;
     return jsonResponse({
-      entries,
-      total: result.total,
-      scannedLines: result.scannedLines,
-      truncated: result.truncated,
-      files: result.files,
-      directories: result.directories,
-      sink,
-      notice,
+      ...result,
+      names: await namesFor(db, rows),
+      // Which customers the text matched, so a wrong or too wide match is seen.
+      matched: { orgs: orgs?.map(({ name }) => name) ?? null, users: users?.map(({ name }) => name) ?? null },
+      notice: logDirectoryNotice(files),
     });
   } catch (err) {
     logger.error({ err }, "request failed");
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
-}
-
-async function tenantIdsForFilter(db: Db, tenant: string | undefined): Promise<string[]> {
-  if (!tenant || tenant.length < 2) return [];
-  const pattern = escapeRegex(tenant);
-  const orgs = await db
-    .collection<{ _id: ObjectId }>(ORGANIZATIONS_COLLECTION)
-    .find(
-      { $or: [{ name: { $regex: pattern, $options: "i" } }, { slug: { $regex: pattern, $options: "i" } }] },
-      { projection: { _id: 1 }, limit: 25 },
-    )
-    .toArray();
-  return orgs.map((org) => org._id.toString());
-}
-
-async function userIdsForFilter(db: Db, user: string | undefined): Promise<string[]> {
-  if (!user || user.length < 3) return [];
-  const users = await db
-    .collection<{ _id: ObjectId }>(AUTH_COLLECTIONS.users)
-    .find(
-      { email: { $regex: escapeRegex(user), $options: "i" } },
-      { projection: { _id: 1 }, limit: 25 },
-    )
-    .toArray();
-  return users.map((userDoc) => userDoc._id.toString());
-}
-
-async function attachNames(
-  db: Db,
-  entries: LogEntry[],
-): Promise<Array<LogEntry & { tenantName: string | null; userEmail: string | null }>> {
-  const orgIds = [
-    ...new Set(entries.map((entry) => entry.tenant).filter((id): id is string => Boolean(id && ObjectId.isValid(id)))),
-  ];
-  const [emails, orgs] = await Promise.all([
-    lookupUserEmailsById(
-      db,
-      entries.map((entry) => entry.user),
-    ),
-    orgIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .collection<{ _id: ObjectId; name?: string }>(ORGANIZATIONS_COLLECTION)
-          .find({ _id: { $in: orgIds.map((id) => new ObjectId(id)) } }, { projection: { name: 1 } })
-          .toArray(),
-  ]);
-  const names = new Map(orgs.map((org) => [org._id.toString(), org.name ?? ""]));
-  return entries.map((entry) => ({
-    ...entry,
-    tenantName: entry.tenant ? names.get(entry.tenant) || null : null,
-    userEmail: entry.user ? emails.get(entry.user) ?? null : null,
-  }));
 }

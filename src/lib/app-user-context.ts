@@ -4,6 +4,7 @@ import { MEMBERSHIP_STATUS } from "./modules/membership/membership.schema";
 import { getPermissionsForUserInOrg } from "./middleware/rbac";
 import type { AccessibleTeam } from "./team-context";
 import { resolveTeamContext } from "./team-context";
+import { asyncLocalStorage, bindRequestIdentity } from "./request-context";
 import { chooseOrgMembership } from "./modules/organization/org-suspension";
 
 /** Only active memberships grant access. Missing status is treated as active. */
@@ -126,6 +127,9 @@ async function withCurrentRoleName(
 	userId: ObjectId,
 	ctx: AppUserContextBase,
 ): Promise<AppUserContext> {
+	// Pages read the session themselves and have no organization in their address, so name both for the logs.
+	const known = asyncLocalStorage.getStore();
+	bindRequestIdentity({ userId: known?.userId ?? userId.toString(), orgId: known?.orgId ?? ctx.orgId });
 	const currentRoleName = await resolveCurrentRoleName(db, userId, ctx);
 	return { ...ctx, currentRoleName };
 }

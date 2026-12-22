@@ -28,6 +28,10 @@ let initialized = false;
  */
 const handledRequests = new WeakMap<Request, string>();
 
+/** The organization a request is about, when its address says so: its own API and the platform admin's. */
+const ORG_IN_PATH =
+  /^\/(?:api\/orgs|api\/admin\/(?:billing|(?:spend\/)?organizations)|app\/admin\/tenants)\/([a-f0-9]{24})(?:\/|$)/i;
+
 export const onRequest = defineMiddleware(async (context, next) => {
   if (!initialized) {
     // Fail on renamed environment variables rather than run with their settings silently lost.
@@ -65,7 +69,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     } finally {
       rateLimit = getApiRateLimitState();
     }
-  }, requestId, { orgId: pathname.match(/^\/api\/orgs\/([a-f0-9]{24})(\/|$)/i)?.[1] });
+  }, requestId, { orgId: ORG_IN_PATH.exec(pathname)?.[1] });
 
   async function handle(): Promise<Response> {
     // The checks below ran the first time, and may be what failed.

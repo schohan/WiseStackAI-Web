@@ -25,6 +25,7 @@ import {
   CREDIT_USAGE_RECORDS_COLLECTION,
 } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
+import { asyncLocalStorage, withRequestContext } from "../../../lib/request-context.js";
 
 let db: Db;
 let testOrgId: ObjectId;
@@ -257,7 +258,12 @@ describe("handleStripeWebhookEvent()", () => {
       },
     } as unknown as import("stripe").Stripe.Event;
 
-    await handleStripeWebhookEvent(event, db);
+    // Stripe calls without an organization; the log lines get it from the subscription.
+    const loggedOrg = await withRequestContext(async () => {
+      await handleStripeWebhookEvent(event, db);
+      return asyncLocalStorage.getStore()?.orgId;
+    });
+    expect(loggedOrg).toBe(testOrgId.toString());
 
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)

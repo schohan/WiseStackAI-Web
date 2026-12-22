@@ -13,7 +13,7 @@ Superadmin tools for running the platform: tenants, the model registry and its s
 - Platform jobs (`/app/admin/jobs`): scheduled jobs such as registry refresh, with run-now and run history.
 - Platform Ops (`/app/admin/ops`): eval runs, synthesis jobs, Quick Compare jobs and the worker `jobQueue`. See [platform-ops.md](../00-product/platform-ops.md); this page does not repeat it.
 - Feature releases (`/app/admin/features`): global release mode per flag, with tenant allow-lists.
-- Logs (`/app/admin/logs`): reads the app's log files. Audit (`/app/admin/audit`): cross-org audit log.
+- Logs (`/app/admin/logs`): searches the app's log files by organization, user, request or job ID, request type, result, text and time. One row per request with the jobs it started, a chart over time, and each request's timeline. `lib/modules/admin/log-search.ts` reads the files on every search; `request-type.ts` says which type a route or job belongs to, so a new API area needs a line there (a test fails without it). Audit (`/app/admin/audit`): cross-org audit log.
 - Example showcases (`/app/admin/examples`): generate and clear demo examples.
 - Setup: `POST /api/admin/setup` runs migrations and seeds. With no users in the database it runs without auth (bootstrap).
 - Assume-org: a superadmin can set an HttpOnly cookie that switches their org context. It is not impersonation and makes no DB change.

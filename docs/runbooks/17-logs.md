@@ -40,7 +40,7 @@ Apply a change by recreating the containers (on a server: `deploy/vps/release.sh
 - **Docker:** `deploy/ops logs <env> [web|worker|scheduler|gateway] [--since 10m]`. It follows on a terminal and prints and exits when piped. Add `| grep -o '{.*}' | jq .` for readable JSON.
 - **One request or job, end to end:** `deploy/ops trace <env> <id>` ([runbook 16](16-trace-a-request.md)).
 - **The files themselves:** `deploy/ops shell <env>`, then `ls /var/log/wisestack`.
-- **Platform Ops → Logs** (`/app/admin/logs`): reads the log files, so not while `LOG_FILE_FALLBACK=auto` has turned them off. It filters by level, text, request ID and time.
+- **Platform Ops → Logs** (`/app/admin/logs`): searches the log files by customer, user, request ID, type of request, result, text and time ([runbook 16](16-trace-a-request.md#from-the-browser)). It has nothing to read while `LOG_FILE_FALLBACK=auto` has turned the files off. One search reads the newest 128 MB; choose a shorter time if it says there is more.
 - **Cloud Run:** Cloud Logging picks up stdout and parses the JSON, so fields are searchable as `jsonPayload.<field>`.
 - **Fargate:** use the `awslogs` log driver in the task definition, then CloudWatch Logs Insights.
 

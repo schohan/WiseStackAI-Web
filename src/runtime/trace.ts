@@ -9,10 +9,8 @@
  *     --limit 50                       how many requests to list
  *     --json                           the matching log lines as they are, for jq
  */
-import { createReadStream } from "node:fs";
-import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { logFilesOldestFirst } from "../lib/modules/admin/log-file";
+import { logFilesOldestFirst, parseLogObject, readLogLines, requestLines, type LogRead } from "../lib/modules/admin/log-file";
 
 type Line = Record<string, unknown> & { time: number; level: number; msg?: string };
 
@@ -55,30 +53,19 @@ function parseOptions(args: string[], now: number): TraceOptions {
   };
 }
 
-/** The log lines `wanted` accepts, oldest first. Reads line by line, so file size doesn't matter. */
-async function readLines(files: string[], since: number, wanted: (line: Line, raw: string) => boolean): Promise<Line[]> {
+/** The log lines `wanted` accepts, oldest first. */
+async function readLines(read: LogRead, wanted: (line: Line, raw: string) => boolean): Promise<Line[]> {
   const found: Line[] = [];
-  for (const file of files) {
-    try {
-      for await (const raw of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
-        const line = parseLine(raw);
-        if (line && line.time >= since && wanted(line, raw)) found.push(line);
-      }
-    } catch (err) {
-      // Rotated away while we were reading.
-      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-    }
-  }
+  await readLogLines(read, (raw) => {
+    const line = parseLine(raw);
+    if (line && line.time >= (read.from ?? 0) && wanted(line, raw)) found.push(line);
+  });
   return found.sort((a, b) => a.time - b.time);
 }
 
 function parseLine(raw: string): Line | null {
-  try {
-    const line = JSON.parse(raw) as Line | null;
-    return line && typeof line.time === "number" ? line : null;
-  } catch {
-    return null;
-  }
+  const line = parseLogObject(raw);
+  return line && typeof line.time === "number" ? (line as Line) : null;
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -158,23 +145,13 @@ function summary(lines: Line[], limit: number): string {
 }
 
 async function lookUp(options: TraceOptions, files: string[]): Promise<{ lines: Line[]; one: boolean }> {
-  const since = options.since ?? 0;
+  const read = { files, from: options.since };
   const { id } = options;
-  if (!id) return { lines: await readLines(files, since, (line) => line.level >= 40), one: false };
+  if (!id) return { lines: await readLines(read, (line) => line.level >= 40), one: false };
 
-  const mentions = await readLines(files, since, (_line, raw) => raw.includes(id));
-  const direct = mentions.filter((line) => line.requestId === id || line.jobId === id);
-  if (direct.length === 0) return { lines: mentions, one: false };
-  // A job's lines name the request that queued it, and that request names its other jobs.
-  const requestIds = new Set(direct.map((line) => text(line.requestId)).filter(Boolean));
-  const jobIds = new Set(direct.map((line) => text(line.jobId)).filter(Boolean));
-  return {
-    lines: await readLines(files, since, (line) => {
-      const own = text(line.requestId);
-      return own ? requestIds.has(own) : jobIds.has(text(line.jobId));
-    }),
-    one: true,
-  };
+  const own = (await requestLines(read, id)).map(parseLine).filter((line) => line !== null);
+  if (own.length > 0) return { lines: own, one: true };
+  return { lines: await readLines(read, (_line, raw) => raw.includes(id)), one: false };
 }
 
 /** Runs the command and returns the exit code: 1 when nothing matched, 2 when it was asked wrongly. */

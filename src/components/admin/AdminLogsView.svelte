@@ -1,677 +1,466 @@
 <script lang="ts">
+	import { onMount } from "svelte";
+	import type { LogEntry } from "../../lib/modules/admin/log-file";
+	import type { LogOutcome } from "../../lib/modules/admin/log-search";
+	import { isRequestType, REQUEST_TYPES, type RequestType } from "../../lib/modules/admin/request-type";
+	import type { TableSort } from "../../lib/table-sort";
+	import GuideSlideOver from "../shared/GuideSlideOver.svelte";
+	import SegmentedControl from "../ui/SegmentedControl.svelte";
+	import SortHeader from "../ui/SortHeader.svelte";
 	import JsonBlock from "./ops/JsonBlock.svelte";
-
-	interface OrgOption {
-		_id: string;
-		name: string;
-		slug: string;
-	}
-
-	interface LogEntry {
-		id: string;
-		time: string | null;
-		level: string;
-		service: string | null;
-		tenant: string | null;
-		tenantName: string | null;
-		user: string | null;
-		userEmail: string | null;
-		action: string;
-		workflow: string | null;
-		step: string | null;
-		phase: string | null;
-		message: string;
-		requestId: string | null;
-		params: unknown;
-		jobId: string | null;
-		sourceFile: string;
-		fields: Record<string, unknown>;
-	}
-
-	type SortKey = "time" | "tenant" | "user" | "action" | "level";
-	type SortOrder = "asc" | "desc";
-
-	interface Filters {
-		tenant: string;
-		user: string;
-		action: string;
-		level: string;
-		service: string;
-		workflow: string;
-		requestId: string;
-		q: string;
-		from: string;
-		to: string;
-	}
+	import { formatDuration, formatTime, levelBadge, OUTCOMES, requestTitle, resultLabel, type LogAnswer } from "./logs/log-format";
+	import LogVolumeChart from "./logs/LogVolumeChart.svelte";
+	import RequestPanel from "./logs/RequestPanel.svelte";
 
 	const LIMIT = 50;
-	const emptyFilters = (): Filters => ({
-		tenant: "",
-		user: "",
-		action: "",
-		level: "",
-		service: "",
-		workflow: "",
-		requestId: "",
-		q: "",
+	const MINUTE = 60_000;
+	const RANGES = [
+		{ id: "15m", label: "Last 15 minutes", ms: 15 * MINUTE },
+		{ id: "1h", label: "Last hour", ms: 60 * MINUTE },
+		{ id: "24h", label: "Last 24 hours", ms: 1_440 * MINUTE },
+		{ id: "7d", label: "Last 7 days", ms: 10_080 * MINUTE },
+		{ id: "all", label: "Everything kept", ms: null },
+	] as const;
+	const VIEWS = [
+		{ id: "requests", label: "Requests", title: "One row per request, with the jobs it started" },
+		{ id: "lines", label: "All lines", title: "Every log line, including the processes' own" },
+	] as const;
+	const RESULTS = [
+		{ id: "", label: "All" },
+		{ id: "problems", label: "Warnings and errors" },
+		{ id: "error", label: "Errors" },
+	] as const;
+
+	/** Everything that decides what is shown, and all of it is in the address, so a search can be shared. */
+	const DEFAULTS = {
+		range: "24h",
 		from: "",
 		to: "",
-	});
+		org: "",
+		user: "",
+		requestId: "",
+		type: "",
+		q: "",
+		outcome: "",
+		changes: "",
+		view: "requests",
+		sort: "",
+		order: "",
+	};
+	type Filters = typeof DEFAULTS;
+	const KEYS = Object.keys(DEFAULTS) as (keyof Filters)[];
 
-	let orgs = $state<OrgOption[]>([]);
-	let entries = $state<LogEntry[]>([]);
-	let total = $state(0);
-	let scannedLines = $state(0);
-	let files = $state<string[]>([]);
-	let directories = $state<string[]>([]);
-	let notice = $state<string | null>(null);
-	let loading = $state(false);
-	let error = $state<string | null>(null);
-	let draft = $state<Filters>(emptyFilters());
-	let applied = $state<Filters>(emptyFilters());
-	let sort = $state<SortKey>("time");
-	let order = $state<SortOrder>("desc");
-	let offset = $state(0);
-	let refreshToken = $state(0);
-	let selected = $state<LogEntry | null>(null);
-	let closeButton = $state<HTMLButtonElement | null>(null);
-	let copiedRequestId = $state(false);
-	let requestSerial = 0;
-	let requestFromUrl = $state(false);
-
-	const levels = ["trace", "debug", "info", "warn", "error", "fatal"];
-	const services = ["wisestack"];
-	const columns: { key: SortKey; label: string }[] = [
-		{ key: "time", label: "Time" },
-		{ key: "level", label: "Level" },
-		{ key: "tenant", label: "Tenant" },
-		{ key: "user", label: "User" },
-		{ key: "action", label: "Action" },
-	];
-
-	async function fetchOrgs() {
-		try {
-			const res = await fetch("/api/admin/organizations?limit=100", { credentials: "include" });
-			if (!res.ok) return;
-			const data = (await res.json()) as { organizations?: OrgOption[] };
-			orgs = data.organizations ?? [];
-		} catch {
-			// The tenant box still accepts an id when the org list is unavailable.
-		}
+	function fromAddress(): Filters {
+		const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+		return Object.fromEntries(KEYS.map((key) => [key, params.get(key)?.slice(0, 200) ?? DEFAULTS[key]])) as Filters;
 	}
 
-	async function fetchLogs() {
-		const serial = ++requestSerial;
+	/** What the boxes say, and what was searched for. Typing changes only the first. */
+	let form = $state<Filters>({ ...DEFAULTS });
+	let applied = $state<Filters | null>(null);
+	let offset = $state(0);
+	let refresh = $state(0);
+	let answer = $state<LogAnswer | null>(null);
+	let loading = $state(true);
+	let error = $state<string | null>(null);
+	let openId = $state<string | null>(null);
+	let openLine = $state<LogEntry | null>(null);
+	let orgOptions = $state<string[]>([]);
+	let userOptions = $state<string[]>([]);
+	let suggestTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const view = $derived(applied?.view === "lines" ? "lines" : "requests");
+	const noun = $derived(view === "lines" ? "lines" : "requests");
+	const filtered = $derived(applied !== null && KEYS.some((key) => key !== "view" && applied![key] !== DEFAULTS[key]));
+	const sort = $derived<TableSort | null>(
+		applied?.order ? { key: applied.sort || "time", direction: applied.order === "asc" ? "asc" : "desc" } : null,
+	);
+	const count = $derived(view === "lines" ? (answer?.entries?.length ?? 0) : (answer?.requests?.length ?? 0));
+	const unmatched = $derived(
+		answer?.matched.orgs?.length === 0
+			? "No organization has that name, address name or ID."
+			: answer?.matched.users?.length === 0
+				? "No user has that email or ID."
+				: null,
+	);
+	/** A name can match several customers; say which, so their requests aren't taken for one customer's. */
+	const several = $derived(
+		[answer?.matched.orgs, answer?.matched.users].filter((names) => names && names.length > 1).map((names) => names!.join(", ")),
+	);
+
+	onMount(() => {
+		const filters = fromAddress();
+		form = filters;
+		applied = { ...filters };
+	});
+
+	$effect(() => {
+		void refresh;
+		if (!applied) return;
+		const abort = new AbortController();
+		void search(applied, offset, abort.signal);
+		return () => abort.abort();
+	});
+
+	function apply(change: Partial<Filters> = {}) {
+		const next = { ...form, ...change };
+		for (const key of ["org", "user", "requestId", "q"] as const) next[key] = next[key].trim();
+		form = next;
+		if (applied && KEYS.every((key) => applied![key] === next[key])) return;
+		offset = 0;
+		applied = { ...next };
+		const params = new URLSearchParams(KEYS.filter((key) => next[key] !== DEFAULTS[key]).map((key) => [key, next[key]]));
+		history.replaceState(null, "", params.size > 0 ? `${location.pathname}?${params}` : location.pathname);
+	}
+
+	function searchParams(filters: Filters, from: number): URLSearchParams {
+		const params = new URLSearchParams({ limit: String(LIMIT), offset: String(from) });
+		for (const key of ["org", "user", "requestId", "type", "q", "outcome", "changes", "view", "sort", "order"] as const) {
+			if (filters[key]) params.set(key, filters[key]);
+		}
+		if (filters.range === "custom") {
+			for (const key of ["from", "to"] as const) {
+				const time = Date.parse(filters[key]);
+				if (!Number.isNaN(time)) params.set(key, new Date(time).toISOString());
+			}
+		} else {
+			const ms = RANGES.find((range) => range.id === filters.range)?.ms;
+			if (ms) params.set("from", new Date(Date.now() - ms).toISOString());
+		}
+		return params;
+	}
+
+	async function search(filters: Filters, from: number, signal: AbortSignal) {
 		loading = true;
 		error = null;
 		try {
-			const params = new URLSearchParams();
-			params.set("limit", String(LIMIT));
-			params.set("offset", String(offset));
-			params.set("sort", sort);
-			params.set("order", order);
-			if (applied.tenant) params.set("tenant", applied.tenant);
-			if (applied.user) params.set("user", applied.user);
-			if (applied.action) params.set("action", applied.action);
-			if (applied.level) params.set("level", applied.level);
-			if (applied.service) params.set("service", applied.service);
-			if (applied.workflow) params.set("workflow", applied.workflow);
-			if (applied.requestId) params.set("requestId", applied.requestId);
-			if (applied.q) params.set("q", applied.q);
-			if (applied.from) params.set("from", new Date(applied.from).toISOString());
-			if (applied.to) params.set("to", new Date(applied.to).toISOString());
-			const res = await fetch(`/api/admin/logs?${params}`, { credentials: "include" });
-			if (serial !== requestSerial) return;
-			if (!res.ok) {
-				const data = (await res.json().catch(() => ({}))) as { error?: string };
-				throw new Error(data.error ?? `HTTP ${res.status}`);
-			}
-			const data = (await res.json()) as {
-				entries: LogEntry[];
-				total: number;
-				scannedLines: number;
-				files: string[];
-				directories: string[];
-				notice: string | null;
-			};
-			entries = data.entries;
-			total = data.total;
-			scannedLines = data.scannedLines;
-			files = data.files;
-			directories = data.directories;
-			notice = data.notice;
+			const res = await fetch(`/api/admin/logs?${searchParams(filters, from)}`, { signal });
+			const data = (await res.json()) as LogAnswer & { error?: string };
+			if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+			answer = data;
+			// Whoever pastes a request ID wants that request, not a list of one.
+			if (filters.requestId && data.requests?.length === 1) openId = data.requests[0]!.id;
 		} catch (err) {
-			if (serial !== requestSerial) return;
-			error = err instanceof Error ? err.message : "Failed to load logs";
-			entries = [];
-			total = 0;
-		} finally {
-			if (serial === requestSerial) loading = false;
+			if (signal.aborted) return;
+			error = err instanceof Error ? err.message : "Couldn't read the logs";
+			answer = null;
 		}
+		loading = false;
 	}
 
-	function applyFilters(event?: Event) {
-		event?.preventDefault();
-		const next = { ...draft, requestId: draft.requestId.trim() };
-		draft = next;
-		applied = next;
-		offset = 0;
-		syncRequestParam(next.requestId);
-		refreshToken += 1;
+	function suggest(what: "org" | "user", text: string) {
+		clearTimeout(suggestTimer);
+		if (text.trim().length < 2) return;
+		suggestTimer = setTimeout(async () => {
+			const path = what === "org" ? "organizations" : "users";
+			const res = await fetch(`/api/admin/${path}?limit=10&search=${encodeURIComponent(text.trim())}`).catch(() => null);
+			// The box takes any text, so it works without suggestions too.
+			if (!res?.ok) return;
+			const data = (await res.json()) as { organizations?: { name: string }[]; users?: { email?: string }[] };
+			if (what === "org") orgOptions = (data.organizations ?? []).map((org) => org.name);
+			else userOptions = (data.users ?? []).flatMap((user) => user.email ?? []);
+		}, 250);
 	}
 
-	function clearFilters() {
-		draft = emptyFilters();
-		applied = emptyFilters();
-		offset = 0;
-		sort = "time";
-		order = "desc";
-		syncRequestParam("");
-		refreshToken += 1;
+	/** For a datetime-local box, which has no time zone of its own. */
+	function localInput(ms: number): string {
+		return new Date(ms - new Date(ms).getTimezoneOffset() * MINUTE).toISOString().slice(0, 16);
 	}
 
-	function traceRequest(requestId: string) {
-		const next = requestId.trim();
-		if (!next) return;
-		draft = { ...draft, requestId: next };
-		applied = { ...applied, requestId: next };
-		sort = "time";
-		order = "asc";
-		offset = 0;
-		selected = null;
-		syncRequestParam(next);
-		refreshToken += 1;
+	function chooseRange(range: string) {
+		if (range !== "custom") return apply({ range, from: "", to: "" });
+		apply({ range, from: localInput(Date.now() - 1_440 * MINUTE), to: localInput(Date.now() + MINUTE) });
 	}
 
-	function syncRequestParam(requestId: string) {
-		if (typeof window === "undefined") return;
-		const url = new URL(window.location.href);
-		if (requestId) url.searchParams.set("requestId", requestId);
-		else url.searchParams.delete("requestId");
-		const next = `${url.pathname}${url.search}${url.hash}`;
-		if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-			window.history.replaceState(null, "", next);
-		}
+	function setSort(next: TableSort | null) {
+		apply({ sort: next && next.key !== "time" ? next.key : "", order: next?.direction ?? "" });
 	}
 
-	async function copyRequestId(value: string) {
-		try {
-			await navigator.clipboard.writeText(value);
-			copiedRequestId = true;
-			setTimeout(() => (copiedRequestId = false), 1500);
-		} catch {
-			copiedRequestId = false;
-		}
+	function openEntry(entry: LogEntry) {
+		const id = entry.requestId ?? entry.jobId;
+		if (id) openId = id;
+		else openLine = entry;
 	}
 
-	function setSort(next: SortKey) {
-		if (sort === next) order = order === "asc" ? "desc" : "asc";
-		else {
-			sort = next;
-			order = next === "time" ? "desc" : "asc";
-		}
-		offset = 0;
+	function typeLabel(type: RequestType): string {
+		const found = answer?.types[type];
+		return found ? `${REQUEST_TYPES[type]} (${found.toLocaleString()})` : REQUEST_TYPES[type];
 	}
 
-	function tenantLabel(entry: LogEntry): string {
-		if (entry.tenantName) return entry.tenantName;
-		if (!entry.tenant) return "—";
-		const org = orgs.find((item) => item._id === entry.tenant);
-		return org?.name ?? entry.tenant;
-	}
-
-	function userLabel(entry: LogEntry): string {
-		return entry.userEmail ?? entry.user ?? "—";
-	}
-
-	function levelClass(level: string): string {
-		if (level === "error" || level === "fatal") return "text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-950/40";
-		if (level === "warn") return "text-amber-800 bg-amber-50 dark:text-amber-300 dark:bg-amber-950/40";
-		if (level === "debug" || level === "trace" || level === "raw") {
-			return "text-slate-500 bg-slate-100 dark:text-slate-400 dark:bg-gray-800";
-		}
-		return "text-slate-700 bg-slate-100 dark:text-slate-200 dark:bg-gray-800";
-	}
-
-	function sortMark(key: SortKey): string {
-		if (sort !== key) return "";
-		return order === "asc" ? "↑" : "↓";
-	}
-
-	function closeDetail() {
-		selected = null;
-		copiedRequestId = false;
-	}
-
-	function onKeydown(event: KeyboardEvent) {
-		if (selected && event.key === "Escape") closeDetail();
-	}
-
-	$effect(() => {
-		fetchOrgs();
-	});
-
-	$effect(() => {
-		if (requestFromUrl || typeof window === "undefined") return;
-		requestFromUrl = true;
-		const requestId = new URL(window.location.href).searchParams.get("requestId")?.trim().slice(0, 200) ?? "";
-		if (!requestId) return;
-		const next = { ...emptyFilters(), requestId };
-		draft = next;
-		applied = next;
-		order = "asc";
-		offset = 0;
-	});
-
-	$effect(() => {
-		if (!requestFromUrl) return;
-		const _ = [
-			offset,
-			sort,
-			order,
-			refreshToken,
-			applied.tenant,
-			applied.user,
-			applied.action,
-			applied.level,
-			applied.service,
-			applied.workflow,
-			applied.requestId,
-			applied.q,
-			applied.from,
-			applied.to,
-		];
-		selected = null;
-		fetchLogs();
-	});
-
-	$effect(() => {
-		if (!selected || typeof document === "undefined") return;
-		const previous = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
-		closeButton?.focus();
-		return () => {
-			document.body.style.overflow = previous;
-		};
-	});
+	const name = (id: string | null) => (id ? (answer?.names[id] ?? id) : "—");
+	const countOf = (key: LogOutcome) =>
+		answer ? (key === "ok" ? answer.total - answer.warning - answer.error : answer[key]) : 0;
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-
 <div class="space-y-4">
-	<form class="flex flex-wrap items-end gap-3" onsubmit={applyFilters}>
-		<div>
-			<label for="logs-tenant" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Tenant</label>
-			<input
-				id="logs-tenant"
-				list="logs-tenant-options"
-				bind:value={draft.tenant}
-				placeholder="Name, slug, or id"
-				class="mt-1 block w-44 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			/>
-			<datalist id="logs-tenant-options">
-				{#each orgs as org (org._id)}
-					<option value={org.name}>{org.slug}</option>
-				{/each}
-			</datalist>
-		</div>
-		<div>
-			<label for="logs-user" class="block text-xs font-medium text-slate-500 dark:text-slate-400">User</label>
-			<input
-				id="logs-user"
-				bind:value={draft.user}
-				placeholder="Email or id"
-				class="mt-1 block w-44 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			/>
-		</div>
-		<div>
-			<label for="logs-action" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Action</label>
-			<input
-				id="logs-action"
-				bind:value={draft.action}
-				placeholder="workflow_started, run…"
-				class="mt-1 block w-48 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			/>
-		</div>
-		<div>
-			<label for="logs-level" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Level</label>
-			<select
-				id="logs-level"
-				bind:value={draft.level}
-				class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			>
-				<option value="">All levels</option>
-				{#each levels as level}
-					<option value={level}>{level}</option>
-				{/each}
-			</select>
-		</div>
-		<div>
-			<label for="logs-service" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Service</label>
-			<select
-				id="logs-service"
-				bind:value={draft.service}
-				class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			>
-				<option value="">All services</option>
-				{#each services as service}
-					<option value={service}>{service}</option>
-				{/each}
-			</select>
-		</div>
-		<div>
-			<label for="logs-workflow" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Workflow</label>
-			<input
-				id="logs-workflow"
-				bind:value={draft.workflow}
-				placeholder="benchmark"
-				class="mt-1 block w-36 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			/>
-		</div>
-		<div>
-			<label for="logs-request" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Request id</label>
-			<input
-				id="logs-request"
-				bind:value={draft.requestId}
-				placeholder="Exact id"
-				spellcheck="false"
-				class="mt-1 block w-64 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 font-mono text-sm text-slate-900 dark:text-white"
-			/>
-		</div>
-		<div>
-			<label for="logs-from" class="block text-xs font-medium text-slate-500 dark:text-slate-400">From</label>
-			<input
-				id="logs-from"
-				type="datetime-local"
-				bind:value={draft.from}
-				class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			/>
-		</div>
-		<div>
-			<label for="logs-to" class="block text-xs font-medium text-slate-500 dark:text-slate-400">To</label>
-			<input
-				id="logs-to"
-				type="datetime-local"
-				bind:value={draft.to}
-				class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			/>
-		</div>
-		<div class="min-w-48 flex-1">
-			<label for="logs-q" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Search</label>
-			<input
-				id="logs-q"
-				bind:value={draft.q}
-				placeholder="Message, run ID, request ID, params"
-				class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
-			/>
-		</div>
-		<button
-			type="submit"
-			disabled={loading}
-			class="btn btn--primary btn--sm"
-		>
-			Apply
-		</button>
-		<button
-			type="button"
-			onclick={clearFilters}
-			class="btn btn--secondary btn--sm"
-		>
-			Clear
-		</button>
-		<button
-			type="button"
-			onclick={() => (refreshToken += 1)}
-			disabled={loading}
-			class="btn btn--secondary btn--sm"
-		>
-			Refresh
-		</button>
-	</form>
-
-	{#if notice}
-		<p class="text-sm text-slate-500 dark:text-slate-400">{notice}</p>
-	{/if}
-	{#if files.length > 0}
-		<p class="text-xs text-slate-400 dark:text-slate-500">
-			{scannedLines} lines from {files.join(", ")}
-			{#if directories.length > 0}
-				in {directories.join(", ")}
-			{/if}
-		</p>
-	{/if}
-
-	{#if error}
-		<p class="text-sm text-red-600 dark:text-red-400">{error}</p>
-	{:else if loading && entries.length === 0}
-		<p class="text-sm text-slate-500 dark:text-slate-400">Loading logs…</p>
-	{:else if entries.length === 0}
-		<p class="text-sm text-slate-500 dark:text-slate-400">No log lines match these filters.</p>
-	{:else}
-		<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
-			<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
-				<thead class="bg-slate-50 dark:bg-gray-800/50">
-					<tr>
-						{#each columns as column (column.key)}
-							<th
-								class="px-3 py-2 text-left text-xs font-medium uppercase text-slate-500 dark:text-slate-400"
-								aria-sort={sort === column.key ? (order === "asc" ? "ascending" : "descending") : "none"}
-							>
-								<button
-									type="button"
-									class="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200"
-									onclick={() => setSort(column.key)}
-								>
-									{column.label}
-									<span class="font-normal" aria-hidden="true">{sortMark(column.key)}</span>
-								</button>
-							</th>
-						{/each}
-						<th class="px-3 py-2 text-left text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Request id</th>
-						<th class="px-3 py-2 text-left text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Message</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-slate-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
-					{#each entries as entry (entry.id)}
-						<tr class={selected?.id === entry.id ? "bg-slate-50 dark:bg-gray-800/70" : ""}>
-							<td class="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-700 dark:text-slate-300">
-								{entry.time ? new Date(entry.time).toLocaleString() : "—"}
-							</td>
-							<td class="px-3 py-2">
-								<span class="rounded px-1.5 py-0.5 text-xs font-medium {levelClass(entry.level)}">{entry.level}</span>
-							</td>
-							<td class="max-w-40 truncate px-3 py-2 text-slate-700 dark:text-slate-300" title={entry.tenant ?? undefined}>
-								{#if entry.tenant && /^[a-f0-9]{24}$/i.test(entry.tenant)}
-									<a href="/app/admin/tenants/{entry.tenant}" class="link">
-										{tenantLabel(entry)}
-									</a>
-								{:else}
-									{tenantLabel(entry)}
-								{/if}
-							</td>
-							<td class="max-w-40 truncate px-3 py-2 text-xs text-slate-700 dark:text-slate-300" title={entry.user ?? undefined}>
-								{userLabel(entry)}
-							</td>
-							<td class="max-w-56 truncate px-3 py-2 text-slate-800 dark:text-slate-200" title={entry.action}>
-								<button
-									type="button"
-									class="link block w-full truncate"
-									aria-expanded={selected?.id === entry.id}
-									onclick={() => (selected = entry)}
-								>
-									{entry.action}
-								</button>
-							</td>
-							<td class="max-w-44 px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-								{#if entry.requestId}
-									<button
-										type="button"
-										class="link block max-w-44 truncate text-left"
-										title="Show every line for this request"
-										onclick={() => traceRequest(entry.requestId ?? "")}
-									>
-										{entry.requestId}
-									</button>
-								{:else}
-									—
-								{/if}
-							</td>
-							<td class="max-w-md px-3 py-2 text-slate-600 dark:text-slate-300">
-								<button
-									type="button"
-									class="link block w-full truncate"
-									onclick={() => (selected = entry)}
-								>
-									{entry.message || "—"}
-								</button>
-								{#if entry.workflow || entry.service}
-									<p class="truncate text-xs text-slate-400 dark:text-slate-500">
-										{[entry.service, entry.workflow, entry.phase].filter(Boolean).join(" · ")}
-									</p>
-								{/if}
-							</td>
-						</tr>
+	<form
+		class="card card-body space-y-3"
+		onsubmit={(event) => {
+			event.preventDefault();
+			apply();
+		}}
+	>
+		<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+			<label class="form-group">
+				<span class="form-label">Time</span>
+				<select class="form-select" value={form.range} onchange={(event) => chooseRange(event.currentTarget.value)}>
+					{#each RANGES as range (range.id)}<option value={range.id}>{range.label}</option>{/each}
+					<option value="custom">Custom range</option>
+				</select>
+			</label>
+			<label class="form-group">
+				<span class="form-label">Organization</span>
+				<input
+					class="form-input"
+					type="search"
+					list="log-orgs"
+					autocomplete="off"
+					placeholder="Name or ID"
+					bind:value={form.org}
+					oninput={() => suggest("org", form.org)}
+					onchange={() => apply()}
+				/>
+			</label>
+			<label class="form-group">
+				<span class="form-label">User</span>
+				<input
+					class="form-input"
+					type="search"
+					list="log-users"
+					autocomplete="off"
+					placeholder="Email or ID"
+					bind:value={form.user}
+					oninput={() => suggest("user", form.user)}
+					onchange={() => apply()}
+				/>
+			</label>
+			<label class="form-group">
+				<span class="form-label">Request type</span>
+				<select class="form-select" value={form.type} onchange={(event) => apply({ type: event.currentTarget.value })}>
+					<option value="">All types</option>
+					{#each Object.keys(REQUEST_TYPES).filter(isRequestType) as type (type)}
+						<option value={type}>{typeLabel(type)}</option>
 					{/each}
-				</tbody>
-			</table>
+				</select>
+			</label>
+			<label class="form-group">
+				<span class="form-label">Request or job ID</span>
+				<input
+					class="form-input"
+					type="search"
+					autocomplete="off"
+					spellcheck="false"
+					placeholder="From the error page"
+					bind:value={form.requestId}
+					onchange={() => apply()}
+				/>
+			</label>
 		</div>
-		<div class="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
-			<span>
-				{total === 0 ? 0 : offset + 1}–{Math.min(offset + LIMIT, total)} of {total}
-			</span>
-			<div class="flex gap-2">
+		<datalist id="log-orgs">{#each orgOptions as option (option)}<option value={option}></option>{/each}</datalist>
+		<datalist id="log-users">{#each userOptions as option (option)}<option value={option}></option>{/each}</datalist>
+
+		{#if form.range === "custom"}
+			<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+				<label class="form-group">
+					<span class="form-label">From</span>
+					<input class="form-input" type="datetime-local" bind:value={form.from} onchange={() => apply()} />
+				</label>
+				<label class="form-group">
+					<span class="form-label">To</span>
+					<input class="form-input" type="datetime-local" bind:value={form.to} onchange={() => apply()} />
+				</label>
+			</div>
+		{/if}
+
+		<div class="flex flex-wrap items-center gap-3">
+			<input
+				class="form-input sm:max-w-xs"
+				type="search"
+				aria-label="Text in any log line"
+				placeholder="Text in any log line"
+				bind:value={form.q}
+				onchange={() => apply()}
+			/>
+			<SegmentedControl
+				label="Result"
+				options={RESULTS}
+				value={(applied?.outcome ?? "") as "" | "problems" | "error"}
+				onChange={(outcome) => apply({ outcome })}
+			/>
+			<label class="flex items-center gap-2 text-sm text-ink-muted">
+				<input
+					type="checkbox"
+					checked={form.changes === "1"}
+					onchange={(event) => apply({ changes: event.currentTarget.checked ? "1" : "" })}
+				/>
+				Hide views and reads
+			</label>
+			<div class="flex gap-2 sm:ml-auto">
+				{#if filtered}
+					<button type="button" class="btn btn--ghost btn--sm" onclick={() => apply({ ...DEFAULTS, view: form.view })}>Clear</button>
+				{/if}
 				<button
-					type="button"
-					disabled={offset === 0 || loading}
-					onclick={() => (offset = Math.max(0, offset - LIMIT))}
+					type="submit"
 					class="btn btn--secondary btn--sm"
+					aria-busy={loading}
+					onclick={() => (refresh += 1)}
 				>
-					Previous
-				</button>
-				<button
-					type="button"
-					disabled={offset + LIMIT >= total || loading}
-					onclick={() => (offset += LIMIT)}
-					class="btn btn--secondary btn--sm"
-				>
-					Next
+					Refresh
 				</button>
 			</div>
 		</div>
+	</form>
+
+	{#if error}
+		<p class="notice notice--danger" role="alert">{error}</p>
+	{/if}
+	{#if answer?.notice}
+		<p class="notice notice--info">{answer.notice}</p>
+	{/if}
+	{#if answer?.truncated}
+		<p class="notice notice--warning">There is more in the log files than one search reads. These are the newest; choose a shorter time to be sure of the counts.</p>
+	{/if}
+	{#if several.length > 0}
+		<p class="notice notice--info">That matches more than one: {several.join("; ")}.</p>
+	{/if}
+
+	{#if answer}
+		<section class="card" aria-label="Results">
+			<div class="card-body space-y-4 {loading ? 'opacity-60' : ''}">
+				<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+					<h2 class="section-title" role="status">{answer.total.toLocaleString()} {answer.total === 1 ? noun.slice(0, -1) : noun}</h2>
+					{#if answer.total > 0}
+						{#each ["ok", "warning", "error"] as const as key (key)}
+							<span class="inline-flex items-center gap-1.5 text-sm text-ink-muted">
+								<span class="size-2.5 rounded-sm {OUTCOMES[key].fill}" aria-hidden="true"></span>
+								{OUTCOMES[key].label}
+								<span class="tabular-nums text-ink">{countOf(key).toLocaleString()}</span>
+							</span>
+						{/each}
+					{/if}
+					<SegmentedControl class="sm:ml-auto" size="sm" label="Show" options={VIEWS} value={view} onChange={(next) => apply({ view: next, sort: "", order: "" })} />
+				</div>
+				{#if answer.buckets.length > 1}
+					<LogVolumeChart
+						buckets={answer.buckets}
+						bucketMs={answer.bucketMs}
+						{noun}
+						onZoom={(from, to) => apply({ range: "custom", from: localInput(from), to: localInput(to) })}
+					/>
+				{/if}
+			</div>
+
+			{#if answer.total === 0}
+				<p class="border-t border-line px-4 py-10 text-center text-sm text-ink-muted">
+					{unmatched ??
+						(applied?.requestId
+							? "The log files have nothing under that ID. They may have rotated past it."
+							: "Nothing matches. Try a longer time or fewer filters.")}
+				</p>
+			{:else}
+				<div class="overflow-x-auto border-t border-line {loading ? 'opacity-60' : ''}">
+					<table class="table">
+						<thead class="table-header">
+							<tr>
+								<SortHeader key="time" {sort} onSort={setSort} align="left" class="px-4 py-3"><span class="uppercase">Time</span></SortHeader>
+								{#if view === "requests"}
+									<th scope="col" class="px-4 py-3">Request</th>
+									<th scope="col" class="px-4 py-3">Result</th>
+									<SortHeader key="duration" {sort} onSort={setSort} class="max-md:hidden px-4 py-3 text-right"><span class="uppercase">Took</span></SortHeader>
+								{:else}
+									<th scope="col" class="px-4 py-3">Line</th>
+									<th scope="col" class="px-4 py-3">Level</th>
+									<th scope="col" class="max-md:hidden px-4 py-3">Process</th>
+								{/if}
+								<th scope="col" class="max-lg:hidden px-4 py-3">Organization</th>
+								<th scope="col" class="max-lg:hidden px-4 py-3">User</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#if view === "requests"}
+								{#each answer.requests ?? [] as request (request.id)}
+									<tr class="table-row relative">
+										<td class="table-cell align-top tabular-nums sm:whitespace-nowrap max-sm:pr-0 max-sm:text-xs">{formatTime(request.startedAt)}</td>
+										<td class="table-cell align-top sm:min-w-56">
+											<button
+												type="button"
+												class="break-all text-left font-medium text-ink after:absolute after:inset-0"
+												onclick={() => (openId = request.id)}
+											>
+												{requestTitle(request)}
+											</button>
+											<p class="break-all text-xs text-ink-subtle">
+												{#if request.name && request.path}<span class="font-mono">{request.method} {request.path}</span>{:else}{REQUEST_TYPES[request.type]}{/if}
+												{#if request.jobs > 0 && request.path}· {request.jobs} {request.jobs === 1 ? "job" : "jobs"}{/if}
+											</p>
+											{#if request.problem}
+												<p class="mt-0.5 line-clamp-2 break-words text-xs text-ink-muted">{request.problem}</p>
+											{/if}
+											<p class="mt-0.5 break-all text-xs text-ink-subtle lg:hidden">{name(request.orgId)} · {name(request.userId)}</p>
+										</td>
+										<td class="table-cell align-top">
+											<span class="badge {OUTCOMES[request.outcome].badge}">
+												{resultLabel(request)}
+											</span>
+										</td>
+										<td class="table-cell max-md:hidden whitespace-nowrap text-right align-top tabular-nums">{formatDuration(request.durationMs)}</td>
+										<td class="table-cell max-lg:hidden align-top">{name(request.orgId)}</td>
+										<td class="table-cell max-lg:hidden break-all align-top">{name(request.userId)}</td>
+									</tr>
+								{/each}
+							{:else}
+								{#each answer.entries ?? [] as entry, index (index)}
+									<tr class="table-row relative">
+										<td class="table-cell align-top tabular-nums sm:whitespace-nowrap max-sm:pr-0 max-sm:text-xs">{formatTime(entry.time)}</td>
+										<td class="table-cell align-top sm:min-w-56">
+											<button
+												type="button"
+												class="break-all text-left font-medium text-ink after:absolute after:inset-0"
+												onclick={() => openEntry(entry)}
+											>
+												{entry.message}
+											</button>
+											{#if entry.fields.path}
+												<p class="break-all font-mono text-xs text-ink-subtle">{entry.fields.method} {entry.fields.path} {entry.fields.status}</p>
+											{/if}
+										</td>
+										<td class="table-cell align-top"><span class="badge {levelBadge(entry.level)}">{entry.level}</span></td>
+										<td class="table-cell max-md:hidden align-top">{entry.role ?? "—"}</td>
+										<td class="table-cell max-lg:hidden align-top">{name(entry.orgId)}</td>
+										<td class="table-cell max-lg:hidden break-all align-top">{name(entry.userId)}</td>
+									</tr>
+								{/each}
+							{/if}
+						</tbody>
+					</table>
+				</div>
+				<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-ink-muted">
+					<span>{(offset + 1).toLocaleString()}–{(offset + count).toLocaleString()} of {answer.total.toLocaleString()}</span>
+					<div class="flex gap-2">
+						<button type="button" class="btn btn--secondary btn--sm" disabled={offset === 0} onclick={() => (offset = Math.max(0, offset - LIMIT))}>
+							Previous
+						</button>
+						<button type="button" class="btn btn--secondary btn--sm" disabled={offset + LIMIT >= answer.total} onclick={() => (offset += LIMIT)}>
+							Next
+						</button>
+					</div>
+				</div>
+			{/if}
+		</section>
+	{:else if loading}
+		<p class="text-sm text-ink-muted" role="status">Reading the log files…</p>
 	{/if}
 </div>
 
-{#if selected}
-	{@const entry = selected}
-	<div class="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-labelledby="log-detail-title">
-		<button type="button" class="absolute inset-0 bg-black/40" aria-label="Close log details" onclick={closeDetail}></button>
-		<aside class="relative z-10 flex h-full w-full max-w-xl flex-col bg-white shadow-elevated animate-log-slide-in dark:bg-gray-900">
-			<div class="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-gray-800">
-				<div class="min-w-0">
-					<p class="text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">Log line</p>
-					<h2 id="log-detail-title" class="mt-1 break-words text-lg font-semibold text-slate-900 dark:text-white">
-						{entry.action}
-					</h2>
-					<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-						{entry.time ? new Date(entry.time).toLocaleString() : "No timestamp"}
-						<span aria-hidden="true"> · </span>
-						{entry.level}
-					</p>
-				</div>
-				<button
-					type="button"
-					bind:this={closeButton}
-					class="shrink-0 rounded-md p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-					onclick={closeDetail}
-					aria-label="Close"
-				>
-					<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-					</svg>
-				</button>
-			</div>
-			<div class="flex-1 space-y-6 overflow-y-auto px-5 py-4">
-				{#if entry.message}
-					<p class="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-						{entry.message}
-					</p>
-				{/if}
-				<dl class="space-y-2 text-sm">
-					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
-						<dt class="text-slate-500 dark:text-slate-400">Tenant</dt>
-						<dd class="break-all text-slate-800 dark:text-slate-200">
-							{tenantLabel(entry)}
-							{#if entry.tenant}
-								<span class="mt-0.5 block font-mono text-xs text-slate-500 dark:text-slate-400">{entry.tenant}</span>
-							{/if}
-						</dd>
-					</div>
-					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
-						<dt class="text-slate-500 dark:text-slate-400">User</dt>
-						<dd class="break-all text-slate-800 dark:text-slate-200">
-							{userLabel(entry)}
-							{#if entry.user && entry.userEmail}
-								<span class="mt-0.5 block font-mono text-xs text-slate-500 dark:text-slate-400">{entry.user}</span>
-							{/if}
-						</dd>
-					</div>
-					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
-						<dt class="text-slate-500 dark:text-slate-400">Service</dt>
-						<dd class="text-slate-800 dark:text-slate-200">{entry.service ?? "—"}</dd>
-					</div>
-					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
-						<dt class="text-slate-500 dark:text-slate-400">Workflow</dt>
-						<dd class="text-slate-800 dark:text-slate-200">{entry.workflow ?? "—"}</dd>
-					</div>
-					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
-						<dt class="text-slate-500 dark:text-slate-400">Step</dt>
-						<dd class="break-all text-slate-800 dark:text-slate-200">{entry.step ?? entry.phase ?? "—"}</dd>
-					</div>
-					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
-						<dt class="text-slate-500 dark:text-slate-400">Job</dt>
-						<dd class="break-all font-mono text-xs text-slate-800 dark:text-slate-200">{entry.jobId ?? "—"}</dd>
-					</div>
-					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
-						<dt class="text-slate-500 dark:text-slate-400">Request</dt>
-						<dd class="break-all font-mono text-xs text-slate-800 dark:text-slate-200">
-							{entry.requestId ?? "—"}
-							{#if entry.requestId}
-								<span class="mt-1 flex flex-wrap gap-3 font-sans text-xs">
-									<button type="button" class="link" onclick={() => traceRequest(entry.requestId ?? "")}>
-										Show this request
-									</button>
-									<button type="button" class="link" onclick={() => copyRequestId(entry.requestId ?? "")}>
-										{copiedRequestId ? "Copied" : "Copy"}
-									</button>
-								</span>
-							{/if}
-						</dd>
-					</div>
-					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
-						<dt class="text-slate-500 dark:text-slate-400">File</dt>
-						<dd class="text-slate-800 dark:text-slate-200">{entry.sourceFile}</dd>
-					</div>
-				</dl>
-				{#if entry.params !== null && entry.params !== undefined}
-					<JsonBlock title="Request params" data={entry.params} maxHeight="none" />
-				{/if}
-				<JsonBlock title="Fields" data={entry.fields} maxHeight="none" />
-			</div>
-		</aside>
-	</div>
-{/if}
+<RequestPanel
+	id={openId}
+	onclose={() => (openId = null)}
+	onFilter={(filter) => {
+		openId = null;
+		apply({ requestId: "", ...filter });
+	}}
+/>
 
-<style>
-	@keyframes logSlideIn {
-		from {
-			transform: translateX(100%);
-		}
-		to {
-			transform: translateX(0);
-		}
-	}
-
-	.animate-log-slide-in {
-		animation: logSlideIn 0.22s ease-out;
-	}
-</style>
+<GuideSlideOver open={openLine !== null} wide title={openLine?.message ?? "Line"} subtitle={formatTime(openLine?.time ?? null)} onclose={() => (openLine = null)}>
+	{#if openLine}<JsonBlock data={openLine.fields} title="All fields" maxHeight="none" />{/if}
+</GuideSlideOver>

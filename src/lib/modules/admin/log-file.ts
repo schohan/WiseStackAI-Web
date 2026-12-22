@@ -1,5 +1,6 @@
-import fs from "node:fs";
+import fs, { createReadStream } from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { readLogConfig } from "../../shared/log-config";
 
 /**
@@ -8,70 +9,57 @@ import { readLogConfig } from "../../shared/log-config";
  * Symlinks are skipped so a planted link cannot pull in another path.
  */
 
-export const LOG_SORTS = ["time", "tenant", "user", "action", "level"] as const;
-export type LogSort = (typeof LOG_SORTS)[number];
-export type LogOrder = "asc" | "desc";
-
 export type LogSource = {
-  label: string;
   directory: string;
   fileName: string;
 };
 
-export type LogFileQuery = {
-  sources: LogSource[];
-  tenant?: string;
-  tenantIds?: string[];
-  user?: string;
-  userIds?: string[];
-  action?: string;
-  level?: string;
-  service?: string;
-  workflow?: string;
-  /** Exact request id. Also keeps lines that share its job id and have none. */
-  requestId?: string;
-  q?: string;
-  from?: Date;
-  to?: Date;
-  sort?: LogSort;
-  order?: LogOrder;
-  limit?: number;
-  offset?: number;
-  maxBytes?: number;
-  maxLines?: number;
-};
-
 export type LogEntry = {
-  id: string;
-  time: string | null;
+  /** Milliseconds. */
+  time: number | null;
   level: string;
-  service: string | null;
-  tenant: string | null;
-  user: string | null;
-  action: string;
-  workflow: string | null;
-  step: string | null;
-  phase: string | null;
+  /** Process that wrote it: web, worker or scheduler. */
+  role: string | null;
   message: string;
   requestId: string | null;
-  /** Parameters sent on an outbound call. Null when the line has none. */
-  params: unknown;
   jobId: string | null;
-  sourceFile: string;
+  orgId: string | null;
+  userId: string | null;
   fields: Record<string, unknown>;
 };
 
-export type LogFileRead = {
-  entries: LogEntry[];
-  total: number;
-  scannedLines: number;
-  truncated: boolean;
-  files: string[];
-  directories: string[];
-};
+/**
+ * The lines of one request or job, oldest first, unparsed: its own, those of the jobs it queued, and,
+ * for a job, those of the request that queued it. Empty when the id is neither.
+ */
+export async function requestLines(read: LogRead, id: string): Promise<string[]> {
+  const requestIds = new Set<string>();
+  const jobIds = new Set<string>();
+  await readLogLines(read, (raw) => {
+    if (!raw.includes(id)) return;
+    const ids = lineIds(parseLogObject(raw) ?? {});
+    if (ids.requestId !== id && ids.jobId !== id) return;
+    if (ids.requestId) requestIds.add(ids.requestId);
+    if (ids.jobId) jobIds.add(ids.jobId);
+  });
+  if (requestIds.size === 0 && jobIds.size === 0) return [];
 
-const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
-const DEFAULT_MAX_LINES = 20_000;
+  const wanted = [...requestIds, ...jobIds];
+  const found: { raw: string; time: number }[] = [];
+  await readLogLines(read, (raw) => {
+    if (!wanted.some((one) => raw.includes(one))) return;
+    const line = parseLogObject(raw);
+    if (!line) return;
+    const ids = lineIds(line);
+    // A line that names a request belongs to that one, even when it mentions the same job.
+    const belongs = ids.requestId ? requestIds.has(ids.requestId) : ids.jobId !== null && jobIds.has(ids.jobId);
+    if (belongs) found.push({ raw, time: lineTime(line) ?? 0 });
+  });
+  return found.sort((a, b) => a.time - b.time).map(({ raw }) => raw);
+}
+
+/** Where pino puts the time, found without parsing the line. */
+const LINE_TIME = /"time":(\d{12,})/;
 const MAX_STRING = 4_000;
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
@@ -105,151 +93,87 @@ const PINO_LEVELS: Record<number, string> = {
   60: "fatal",
 };
 
-const LEVEL_RANK: Record<string, number> = {
-  trace: 10,
-  debug: 20,
-  info: 30,
-  warn: 40,
-  error: 50,
-  fatal: 60,
-  raw: 0,
-};
-
-type ParsedLine = LogEntry & { timeMs: number | null; seq: number };
-
 type FileRef = {
   path: string;
-  fileName: string;
-  serviceLabel: string;
-  directory: string;
-  mtime: number;
   index: number;
 };
 
-/** The log file every process writes: web and worker share one file in one directory. */
-export function logSourcesFromEnv(env: NodeJS.ProcessEnv = process.env): LogSource[] {
-  const control = readLogConfig(env, false);
-  return [{ label: "wisestack", directory: control.file.directory, fileName: control.file.fileName }];
+/** The log file every process writes: web, worker and scheduler share one file in one directory. */
+export function logSourceFromEnv(env: NodeJS.ProcessEnv = process.env): LogSource {
+  const { file } = readLogConfig(env, false);
+  return { directory: file.directory, fileName: file.fileName };
 }
 
 /** Every kept log file, oldest lines first, for reading a request from its start. */
 export function logFilesOldestFirst(env: NodeJS.ProcessEnv = process.env): { directory: string; files: string[] } {
-  const [source] = logSourcesFromEnv(env);
-  const files = filesForSource(source!).sort((a, b) => b.index - a.index);
-  return { directory: path.resolve(source!.directory), files: files.map((file) => file.path) };
+  const source = logSourceFromEnv(env);
+  const files = filesForSource(source).sort((a, b) => b.index - a.index);
+  return { directory: path.resolve(source.directory), files: files.map((file) => file.path) };
 }
 
-/** Shown when the logs page has no lines to list. */
-export function logDirectoryNotice(
-  read: Pick<LogFileRead, "files" | "directories">,
-  env: NodeJS.ProcessEnv = process.env,
-): string | null {
-  if (read.files.length > 0) return null;
-  const { sink, alsoFile } = readLogConfig(env, false);
+/** Why the logs page has no lines to list, or null when there are files. */
+export function logDirectoryNotice(files: string[], env: NodeJS.ProcessEnv = process.env): string | null {
+  if (files.length > 0) return null;
+  const { sink, alsoFile, file } = readLogConfig(env, false);
   if (sink !== "file" && !alsoFile) {
     return "Log files are off, because Grafana or Splunk collects the logs here (or LOG_FILE_FALLBACK=off). Read them there, or set LOG_FILE_FALLBACK=on for web, worker and scheduler to keep files as well.";
   }
-  if (read.directories.length === 0) {
+  if (!fs.existsSync(path.resolve(file.directory))) {
     return "The log directory is not there yet. It is created when a process writes its first file line.";
   }
   return "No log lines in the shared log directory yet.";
 }
 
-export function queryLogFiles(query: LogFileQuery): LogFileRead {
-  const sort = query.sort ?? "time";
-  const order = query.order ?? "desc";
-  const limit = clamp(query.limit ?? 50, 1, 200);
-  const offset = Math.max(0, query.offset ?? 0);
-  const maxBytes = clamp(query.maxBytes ?? DEFAULT_MAX_BYTES, 1, 32 * 1024 * 1024);
-  const maxLines = clamp(query.maxLines ?? DEFAULT_MAX_LINES, 1, 50_000);
+export type LogRead = {
+  files: string[];
+  /** Skip lines written before this (ms). */
+  from?: number;
+  /** Read only the newest part of the files, this many bytes. */
+  maxBytes?: number;
+};
 
-  const files = collectFiles(query.sources);
-  const directories = existingDirectories(query.sources);
-  const budget = { remaining: maxBytes };
-  const parsed: ParsedLine[] = [];
+/**
+ * Passes every kept line to `visit`, oldest first, reading line by line so file size doesn't matter.
+ * Lines before `from` are skipped without being parsed. Says whether `maxBytes` left lines unread.
+ */
+export async function readLogLines(
+  { files, from = 0, maxBytes = Number.POSITIVE_INFINITY }: LogRead,
+  visit: (raw: string) => void,
+): Promise<{ truncated: boolean }> {
+  const parts: { file: string; start: number }[] = [];
+  let remaining = maxBytes;
   let truncated = false;
-  let scannedLines = 0;
-  const readNames: string[] = [];
-
-  for (const file of files) {
-    if (parsed.length >= maxLines || budget.remaining <= 0) {
+  for (const file of [...files].reverse()) {
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    // Nothing in a file is newer than its last write.
+    if (!stat || stat.mtimeMs < from) continue;
+    if (remaining <= 0) {
       truncated = true;
       break;
     }
-    const read = readTail(file.path, budget.remaining);
-    if (!read) continue;
-    budget.remaining -= read.bytes;
-    if (read.truncatedFile) truncated = true;
-    readNames.push(file.fileName);
-    const lines = read.text.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    for (let index = lines.length - 1; index >= 0; index -= 1) {
-      scannedLines += 1;
-      parsed.push(parseLine(lines[index], file, parsed.length));
-      if (parsed.length >= maxLines) {
-        truncated = true;
-        break;
-      }
-    }
+    const start = Math.max(0, stat.size - remaining);
+    if (start > 0) truncated = true;
+    remaining -= stat.size - start;
+    parts.unshift({ file, start });
   }
-
-  const filtered = withRelatedJobLines(
-    parsed.filter((entry) => matches(entry, query)),
-    parsed,
-    query,
-  );
-  filtered.sort((a, b) => compareEntries(a, b, sort, order));
-  const page = filtered.slice(offset, offset + limit).map(toPublic);
-
-  return {
-    entries: page,
-    total: filtered.length,
-    scannedLines,
-    truncated,
-    files: readNames,
-    directories,
-  };
-}
-
-function dedupeSources(sources: LogSource[]): LogSource[] {
-  const seen = new Set<string>();
-  const unique: LogSource[] = [];
-  for (const source of sources) {
-    const key = `${path.resolve(source.directory)}:${source.fileName}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    unique.push(source);
-  }
-  return unique;
-}
-
-function existingDirectories(sources: LogSource[]): string[] {
-  const found: string[] = [];
-  for (const source of sources) {
-    if (!source.directory.trim()) continue;
-    const root = path.resolve(source.directory);
+  for (const { file, start } of parts) {
+    let partial = start > 0;
     try {
-      if (!fs.statSync(root).isDirectory()) continue;
-      const real = fs.realpathSync(root);
-      if (!found.includes(real)) found.push(real);
-    } catch {
-      continue;
+      for await (const raw of createInterface({ input: createReadStream(file, { start }), crlfDelay: Infinity })) {
+        if (partial) {
+          partial = false;
+          continue;
+        }
+        const time = from > 0 ? LINE_TIME.exec(raw)?.[1] : undefined;
+        if (time && Number(time) < from) continue;
+        if (raw.trim()) visit(raw);
+      }
+    } catch (err) {
+      // Rotated away while we were reading.
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     }
   }
-  return found;
-}
-
-function collectFiles(sources: LogSource[]): FileRef[] {
-  const refs: FileRef[] = [];
-  const seen = new Set<string>();
-  for (const source of sources) {
-    for (const file of filesForSource(source)) {
-      if (seen.has(file.path)) continue;
-      seen.add(file.path);
-      refs.push(file);
-    }
-  }
-  refs.sort((a, b) => b.mtime - a.mtime || a.index - b.index);
-  return refs;
+  return { truncated };
 }
 
 function filesForSource(source: LogSource): FileRef[] {
@@ -280,10 +204,6 @@ function filesForSource(source: LogSource): FileRef[] {
       if (relative.startsWith("..") || path.isAbsolute(relative)) continue;
       refs.push({
         path: full,
-        fileName: item.name,
-        serviceLabel: source.label,
-        directory: realRoot,
-        mtime: stat.mtimeMs,
         index: item.index,
       });
     } catch {
@@ -307,223 +227,61 @@ function rotatedIndexes(fileName: string, names: string[]): { name: string; inde
   return found;
 }
 
-function readTail(
-  filePath: string,
-  budget: number,
-): { text: string; bytes: number; truncatedFile: boolean } | null {
-  let fd: number | null = null;
+/** A log line as an object, or null when it isn't one (a stack trace someone printed, half a line). */
+export function parseLogObject(raw: string): Record<string, unknown> | null {
   try {
-    const size = fs.statSync(filePath).size;
-    if (size <= 0 || budget <= 0) return null;
-    const bytes = Math.min(size, budget);
-    const start = size - bytes;
-    fd = fs.openSync(filePath, "r");
-    const buffer = Buffer.alloc(bytes);
-    fs.readSync(fd, buffer, 0, bytes, start);
-    let text = buffer.toString("utf8");
-    if (start > 0) {
-      const newline = text.indexOf("\n");
-      text = newline >= 0 ? text.slice(newline + 1) : "";
-    }
-    return { text, bytes, truncatedFile: start > 0 };
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
   } catch {
     return null;
-  } finally {
-    if (fd !== null) fs.closeSync(fd);
   }
 }
 
-function parseLine(line: string, file: FileRef, seq: number): ParsedLine {
-  const sourceFile = file.fileName;
-  const id = `${file.serviceLabel}:${sourceFile}:${seq}`;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(line);
-  } catch {
-    parsed = null;
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    const message = scrubText(line.trim()).slice(0, MAX_STRING);
-    return {
-      id,
-      time: null,
-      timeMs: null,
-      level: "raw",
-      service: file.serviceLabel,
-      tenant: null,
-      user: null,
-      action: "log",
-      workflow: null,
-      step: null,
-      phase: null,
-      message,
-      requestId: null,
-      params: null,
-      jobId: null,
-      sourceFile,
-      fields: { line: message },
-      seq,
-    };
-  }
-  const obj = redact(parsed) as Record<string, unknown>;
-  const timed = parseTime(obj);
-  const action =
-    textField(obj, ["action"]) ??
-    textField(obj, ["msg", "event", "message"]) ??
-    textField(obj, ["step"]) ??
-    "log";
+/** Who and what a line is about, wherever the process that wrote it put the ids. */
+export function lineIds(line: Record<string, unknown>) {
   return {
-    id,
-    time: timed.iso,
-    timeMs: timed.ms,
-    level: normalizeLevel(obj.level),
-    service: textField(obj, ["service"]) ?? file.serviceLabel,
-    tenant: textFieldNested(obj, ["orgId", "org_id", "organizationId", "organization_id"]),
-    user: textFieldNested(obj, ["userId", "user_id", "actorId", "actor_id"]),
-    action,
-    workflow: textField(obj, ["workflow"]),
-    step: textField(obj, ["step"]),
-    phase: textField(obj, ["phase"]),
-    message: messageOf(obj, action),
-    requestId: requestIdOf(obj),
-    params: "params" in obj ? (obj.params ?? null) : null,
-    jobId: textFieldNested(obj, ["jobId", "job_id", "runId", "run_id"]),
-    sourceFile,
-    fields: obj,
-    seq,
+    requestId: requestIdOf(line),
+    jobId: textFieldNested(line, ["jobId", "job_id", "runId", "run_id"]),
+    orgId: textFieldNested(line, ["orgId", "org_id", "organizationId", "organization_id"]),
+    userId: textFieldNested(line, ["userId", "user_id", "actorId", "actor_id"]),
   };
 }
 
-function messageOf(obj: Record<string, unknown>, action: string): string {
-  const error = textField(obj, ["errorMessage", "error_message", "detail"]);
-  if (error) return error;
-  const msg = textField(obj, ["msg", "message", "event"]) ?? "";
-  if (msg && msg !== action) return msg;
-  return [textField(obj, ["phase"]), textField(obj, ["step"]), textField(obj, ["status"])]
-    .filter((part): part is string => Boolean(part))
-    .join(" · ");
+/** What a warning or error line says went wrong, or null. */
+export function lineProblem(line: Record<string, unknown>): string | null {
+  const err = line.err;
+  const fromError = err && typeof err === "object" ? textField(err as Record<string, unknown>, ["message"]) : textField(line, ["err"]);
+  const said = fromError ?? textField(line, ["error", "errorMessage", "error_message", "detail", "reason", "code"]);
+  const msg = textField(line, ["msg"]);
+  // The closing line of a request: its status says it already.
+  const text = said ?? (msg === "request" ? null : msg);
+  return text ? scrubText(text.split("\n")[0]!).slice(0, 300) : null;
 }
 
-function matches(entry: ParsedLine, query: LogFileQuery): boolean {
-  if (!matchesTenant(entry, query)) return false;
-  if (!matchesUser(entry, query)) return false;
-  if (query.action?.trim() && !includesAny(query.action, [entry.action, entry.step, entry.phase, entry.message])) {
-    return false;
+/** One line as the logs page shows it, with secrets removed. */
+export function toLogEntry(raw: string): LogEntry {
+  const parsed = parseLogObject(raw);
+  if (!parsed) {
+    const line = scrubText(raw.trim()).slice(0, MAX_STRING);
+    return { time: null, level: "raw", role: null, message: line, requestId: null, jobId: null, orgId: null, userId: null, fields: { line } };
   }
-  if (query.level?.trim() && normalizeLevel(query.level) !== entry.level) return false;
-  if (query.service?.trim() && (entry.service ?? "").toLowerCase() !== query.service.trim().toLowerCase()) {
-    return false;
-  }
-  if (query.workflow?.trim() && !includes(entry.workflow, query.workflow)) return false;
-  if (!matchesRequestId(entry, query)) return false;
-  if (query.from && (entry.timeMs === null || entry.timeMs < query.from.getTime())) return false;
-  if (query.to && (entry.timeMs === null || entry.timeMs > query.to.getTime())) return false;
-  if (query.q?.trim()) {
-    const found = includesAny(query.q, [
-      entry.action,
-      entry.message,
-      entry.tenant,
-      entry.user,
-      entry.workflow,
-      entry.step,
-      entry.phase,
-      entry.requestId,
-      entry.jobId,
-      paramsText(entry.params),
-      entry.level,
-      entry.service,
-      entry.sourceFile,
-    ]);
-    if (!found) return false;
-  }
-  return true;
+  const line = redact(parsed) as Record<string, unknown>;
+  return {
+    ...lineIds(line),
+    time: lineTime(line),
+    level: normalizeLevel(line.level),
+    role: textField(line, ["role", "service"]),
+    message: textField(line, ["msg", "event", "message", "action", "step"]) ?? "log",
+    fields: line,
+  };
 }
 
-function matchesRequestId(entry: ParsedLine, query: LogFileQuery): boolean {
-  const needle = query.requestId?.trim().toLowerCase() ?? "";
-  if (!needle) return true;
-  return (entry.requestId ?? "").toLowerCase() === needle;
-}
-
-/**
- * Worker lines carry the job id but not the x-request-id of the request that queued the job.
- * A request filter also keeps lines that share a matched job id and name no request of their own.
- * A line that already names a different request stays out.
- */
-function withRelatedJobLines(matched: ParsedLine[], parsed: ParsedLine[], query: LogFileQuery): ParsedLine[] {
-  const needle = query.requestId?.trim().toLowerCase() ?? "";
-  if (!needle) return matched;
-  const jobIds = new Set(matched.map((entry) => entry.jobId).filter((id): id is string => Boolean(id)));
-  if (jobIds.size === 0) return matched;
-  const seen = new Set(matched.map((entry) => entry.id));
-  const related = parsed.filter((entry) => {
-    if (seen.has(entry.id) || !entry.jobId || !jobIds.has(entry.jobId)) return false;
-    if (entry.requestId) return false;
-    return matches(entry, { ...query, requestId: undefined });
-  });
-  return matched.concat(related);
-}
-
-function matchesTenant(entry: ParsedLine, query: LogFileQuery): boolean {
-  const needle = query.tenant?.trim() ?? "";
-  const ids = query.tenantIds ?? [];
-  if (!needle && ids.length === 0) return true;
-  const value = entry.tenant ?? "";
-  if (needle && value.toLowerCase().includes(needle.toLowerCase())) return true;
-  return ids.some((id) => id === value);
-}
-
-function matchesUser(entry: ParsedLine, query: LogFileQuery): boolean {
-  const needle = query.user?.trim() ?? "";
-  const ids = query.userIds ?? [];
-  if (!needle && ids.length === 0) return true;
-  const value = entry.user ?? "";
-  if (needle && value.toLowerCase().includes(needle.toLowerCase())) return true;
-  if (needle && includes(textField(entry.fields, ["email", "userEmail", "user_email"]), needle)) return true;
-  return Boolean(value) && ids.includes(value);
-}
-
-function compareEntries(a: ParsedLine, b: ParsedLine, sort: LogSort, order: LogOrder): number {
-  const direction = order === "asc" ? 1 : -1;
-  if (sort === "time") {
-    if (a.timeMs === null && b.timeMs === null) return a.seq - b.seq;
-    if (a.timeMs === null) return 1;
-    if (b.timeMs === null) return -1;
-    const diff = a.timeMs - b.timeMs;
-    if (diff === 0) return order === "desc" ? a.seq - b.seq : b.seq - a.seq;
-    return diff * direction;
-  }
-  if (sort === "level") {
-    const diff = (LEVEL_RANK[a.level] ?? 0) - (LEVEL_RANK[b.level] ?? 0);
-    if (diff === 0) return order === "desc" ? a.seq - b.seq : b.seq - a.seq;
-    return diff * direction;
-  }
-  const av = sort === "tenant" ? a.tenant : sort === "user" ? a.user : a.action;
-  const bv = sort === "tenant" ? b.tenant : sort === "user" ? b.user : b.action;
-  if (!av && !bv) return a.seq - b.seq;
-  if (!av) return 1;
-  if (!bv) return -1;
-  const diff = av.localeCompare(bv, undefined, { sensitivity: "base", numeric: true });
-  if (diff === 0) return order === "desc" ? a.seq - b.seq : b.seq - a.seq;
-  return diff * direction;
-}
-
-function toPublic(entry: ParsedLine): LogEntry {
-  const { timeMs: _timeMs, seq: _seq, ...publicEntry } = entry;
-  return publicEntry;
-}
-
-function parseTime(obj: Record<string, unknown>): { iso: string | null; ms: number | null } {
-  const value = obj.time ?? obj.timestamp ?? obj.ts;
-  if (typeof value === "number" && Number.isFinite(value)) {
-    const ms = value < 1e12 ? value * 1000 : value;
-    return { iso: new Date(ms).toISOString(), ms };
-  }
-  if (typeof value === "string" && value.trim()) {
-    const ms = Date.parse(value);
-    if (!Number.isNaN(ms)) return { iso: new Date(ms).toISOString(), ms };
-  }
-  return { iso: null, ms: null };
+/** When a line was written, in milliseconds. */
+export function lineTime(line: Record<string, unknown>): number | null {
+  const value = line.time ?? line.timestamp ?? line.ts;
+  if (typeof value === "number" && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
+  const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(parsed) ? null : parsed;
 }
 
 export function normalizeLevel(value: unknown): string {
@@ -569,24 +327,6 @@ function textFieldNested(obj: Record<string, unknown>, keys: string[]): string |
   return textField(params as Record<string, unknown>, keys);
 }
 
-function paramsText(value: unknown): string {
-  if (value == null) return "";
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return "";
-  }
-}
-
-function includes(value: string | null | undefined, needle: string): boolean {
-  return (value ?? "").toLowerCase().includes(needle.trim().toLowerCase());
-}
-
-function includesAny(needle: string, values: Array<string | null>): boolean {
-  const wanted = needle.trim().toLowerCase();
-  return values.some((value) => (value ?? "").toLowerCase().includes(wanted));
-}
-
 function redact(value: unknown, depth = 0): unknown {
   if (depth > 6) return "[truncated]";
   if (typeof value === "string") return scrubText(value).slice(0, MAX_STRING);
@@ -611,9 +351,4 @@ function scrubText(text: string): string {
   return text
     .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[redacted]")
     .replace(/\b(bearer)\s+[A-Za-z0-9._-]{8,}/gi, "$1 [redacted]");
-}
-
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, Math.floor(value)));
 }

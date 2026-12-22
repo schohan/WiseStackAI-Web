@@ -3210,3 +3210,13 @@ Status: done, not committed.
 - [x] A page that breaks after part of it was sent is logged.
 
 **Review (2026-12-21):** Followed a mock Quick Compare from web through the worker in a throwaway compose stack, with the web container and MongoDB stopped, too. With `MONITORING=1` no file is written.
+
+# Log explorer for superadmins (2026-12-22)
+
+A light stand-in for Grafana or Elasticsearch on Platform Ops → Logs, until one is needed.
+
+- [x] One row per request with its jobs, searched by organization, user, request or job ID, type, result, text and time.
+- [x] Every API route and job has a type; a test fails for a new area without one.
+- [x] Sign-ins, sign-ups, accepted invites, new organizations, page views, platform-admin calls and Stripe events now carry their user or organization.
+- [x] Chart over time that narrows the range, timeline panel, All lines view, searches kept in the address, View logs on the tenant page.
+- [x] `trace` and the page share one reader.

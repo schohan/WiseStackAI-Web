@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../lib/db-config";
 import { requireAuth } from "../../../lib/middleware";
+import { bindRequestIdentity } from "../../../lib/request-context";
 import {
   OrganizationService,
   SlugConflictError,
@@ -86,6 +87,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
       { headers: request.headers, actorId },
     );
 
+    bindRequestIdentity({ orgId: org._id.toString() });
     return jsonResponse(org, 201);
   } catch (err) {
     if (err instanceof SlugConflictError) {

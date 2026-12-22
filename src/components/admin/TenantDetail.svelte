@@ -614,6 +614,7 @@
 				</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
+				<a class="btn btn--secondary" href={`/app/admin/logs?org=${orgId}`}>View logs</a>
 				<button aria-busy={assumeLoading}
 					type="button"
 					disabled={assumeLoading}

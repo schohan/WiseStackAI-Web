@@ -5,6 +5,7 @@ import { auth as authConfig, isProduction } from "./config";
 import { mockEmailVerificationService } from "./shared/email/mock-email-verification.service";
 import { sendPasswordResetLinkEmail } from "./shared/email/password-email";
 import { notifyPasswordResetComplete } from "./modules/auth/password.service";
+import { bindRequestIdentity } from "./request-context";
 import { enforcePendingInviteOnSignup } from "./modules/invites/signup-guard";
 
 /** Origins allowed for cross-origin auth (CORS + CSRF). From BETTER_AUTH_URL + BETTER_AUTH_TRUSTED_ORIGINS. */
@@ -48,6 +49,12 @@ export function getAuth(): ReturnType<typeof betterAuth> {
     // shares one count. The default, memory, would give each replica its own.
     rateLimit: { storage: "database" },
     databaseHooks: {
+      session: {
+        create: {
+          // Sign-in and sign-up requests start with nobody signed in, so name them in the logs here.
+          after: async (session) => bindRequestIdentity({ userId: session.userId }),
+        },
+      },
       user: {
         create: {
           before: async (user, context) => {

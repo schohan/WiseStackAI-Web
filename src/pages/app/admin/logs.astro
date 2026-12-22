@@ -25,9 +25,9 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 	assumedOrg={ctx.assumedOrg}
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<h1 class="page-title mb-2">Logs</h1>
-	<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-		Lines from the log file the web and worker processes write. Filter by request id, or click an id in the table, to see that call in time order. Lines that share its job id and have no request id of their own are included.
+	<h1 class="page-title">Logs</h1>
+	<p class="page-lede mb-4">
+		What a customer did and what went wrong, from the log files web, worker and scheduler keep. Open a request to follow it from start to finish, including the jobs it started.
 	</p>
 	<AdminLogsView client:load />
 </AppLayout>

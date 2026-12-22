@@ -6,6 +6,7 @@
  * file guards the joins between them, and getAuth()'s database options. Sign-up broke on 2026-12-16
  * because those options turned on transactions that the server could not run, with every unit test green.
  */
+import { asyncLocalStorage, withRequestContext } from "../../../lib/request-context.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ObjectId, type Db, MongoClient } from "mongodb";
 import { applySeeds } from "../../../lib/db/seeds/index.js";
@@ -86,8 +87,13 @@ describe("invite → sign up → accept → member", () => {
   it("turns an invite into an account and an active membership", async () => {
     const invite = await new InviteService(db, ORG_ID).createInvite({ email: "New.Person@Example.com", role: "org_member", invitedBy: ADMIN_ID }, adminCtx());
 
-    const signedUp = await signUp("new.person@example.com", invite.token);
+    // Nobody is signed in when a sign-up starts; its log line still has to name the new user.
+    const [signedUp, loggedUser] = await withRequestContext(async () => {
+      const result = await signUp("new.person@example.com", invite.token);
+      return [result, asyncLocalStorage.getStore()?.userId] as const;
+    });
     const userId = new ObjectId(signedUp.user.id);
+    expect(loggedUser).toBe(signedUp.user.id);
     expect(await db.collection(AUTH_COLLECTIONS.accounts).countDocuments({ userId })).toBe(1);
     expect(await db.collection(AUTH_COLLECTIONS.sessions).countDocuments({ userId })).toBe(1);
 

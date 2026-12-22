@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../lib/db-config";
 import { requireAuth } from "../../../lib/middleware";
+import { bindRequestIdentity } from "../../../lib/request-context";
 import { InviteService } from "../../../lib/modules/invites/invite.service";
 import {
   InviteNotFoundError,
@@ -75,6 +76,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       },
     );
 
+    bindRequestIdentity({ orgId: accepted.organizationId.toString() });
     return jsonResponse(accepted);
   } catch (err) {
     if (err instanceof InviteNotFoundError) {

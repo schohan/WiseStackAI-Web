@@ -6,6 +6,7 @@
 import Stripe from "stripe";
 import { type Db, ObjectId } from "mongodb";
 import { stripe as stripeConfig } from "../../../../config";
+import { bindRequestIdentity } from "../../../../request-context";
 import { BillingRepository } from "./billing.repository";
 import { BillingAccountNotFoundError } from "./billing.schema";
 import { recordCommerceEvent } from "./commerce-event.repository";
@@ -500,6 +501,7 @@ async function onCheckoutSessionCompleted(
       ? session.payment_intent
       : (session.payment_intent as Stripe.PaymentIntent | null)?.id ?? session.id;
   const orgId = new ObjectId(orgIdStr);
+  bindRequestIdentity({ orgId: orgIdStr });
 
   if (paid && creditsAdded > 0) {
     const repo = new BillingRepository(db, orgId);
@@ -534,6 +536,7 @@ async function onSubscriptionCreatedOrUpdated(
     customerId,
   );
   if (!account) return;
+  bindRequestIdentity({ orgId: account.organizationId.toString() });
 
   // First item is the plan (team/platform); others are add-ons
   const items = sub.items?.data ?? [];
@@ -608,6 +611,7 @@ async function onSubscriptionDeleted(
 ): Promise<void> {
   const account = await BillingRepository.findByStripeSubscriptionId(db, sub.id);
   if (!account) return;
+  bindRequestIdentity({ orgId: account.organizationId.toString() });
 
   const orgId = account.organizationId;
   const repo = new BillingRepository(db, orgId);
@@ -669,6 +673,7 @@ async function onInvoicePaid(db: Db, invoice: Stripe.Invoice): Promise<void> {
         subscriptionId,
       );
       if (account) {
+        bindRequestIdentity({ orgId: account.organizationId.toString() });
         const plan = normalizeOrganizationPlan(account.plan);
         const allowance = getMonthlyCreditAllowance(plan);
         let creditsAdded = 0;
@@ -713,6 +718,7 @@ async function onInvoicePaid(db: Db, invoice: Stripe.Invoice): Promise<void> {
       const amount = parseInt(creditsStr, 10);
       if (!Number.isNaN(amount) && amount > 0) {
         const orgId = new ObjectId(orgIdStr);
+        bindRequestIdentity({ orgId: orgIdStr });
         const repo = new BillingRepository(db, orgId);
         const ref = invoiceObj.payment_intent ?? invoice.id;
         await repo.addCredits(amount, "top_up", { referenceId: ref });
