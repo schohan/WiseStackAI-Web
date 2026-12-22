@@ -10,7 +10,7 @@
  *     --json                           the matching log lines as they are, for jq
  */
 import { parseArgs } from "node:util";
-import { logFilesOldestFirst, parseLogObject, readLogLines, requestLines, type LogRead } from "../lib/modules/admin/log-file";
+import { byCallOrder, callTime, lineStart, logFilesOldestFirst, parseLogObject, queueJobIdOf, readLogLines, requestLines, type LogRead } from "../lib/modules/admin/log-file";
 
 type Line = Record<string, unknown> & { time: number; level: number; msg?: string };
 
@@ -53,14 +53,14 @@ function parseOptions(args: string[], now: number): TraceOptions {
   };
 }
 
-/** The log lines `wanted` accepts, oldest first. */
+/** The log lines `wanted` accepts, in the order things began. */
 async function readLines(read: LogRead, wanted: (line: Line, raw: string) => boolean): Promise<Line[]> {
   const found: Line[] = [];
   await readLogLines(read, (raw) => {
     const line = parseLine(raw);
     if (line && line.time >= (read.from ?? 0) && wanted(line, raw)) found.push(line);
   });
-  return found.sort((a, b) => a.time - b.time);
+  return found.sort((a, b) => byCallOrder(callTime(a), callTime(b)));
 }
 
 function parseLine(raw: string): Line | null {
@@ -82,8 +82,9 @@ function errorText(line: Line): string {
 }
 
 function formatLine(line: Line, startedAt: number): string {
-  const clock = new Date(line.time).toISOString().slice(11, 23);
-  const offset = `+${((line.time - startedAt) / 1000).toFixed(3)}s`;
+  const start = lineStart(line) ?? line.time;
+  const clock = new Date(start).toISOString().slice(11, 23);
+  const offset = `+${((start - startedAt) / 1000).toFixed(3)}s`;
   const fields = Object.entries(line)
     .filter(([key]) => !HIDDEN.has(key))
     .map(([key, value]) => `${key}=${show(value)}`)
@@ -97,16 +98,19 @@ function formatLine(line: Line, startedAt: number): string {
   ].join("\n");
 }
 
+const startOf = (lines: Line[]) => Math.min(...lines.map((line) => lineStart(line) ?? line.time));
+
 function timeline(lines: Line[]): string {
-  const startedAt = lines[0]!.time;
-  const list = (key: string) => [...new Set(lines.map((line) => text(line[key])).filter(Boolean))].join(", ") || "-";
-  const seconds = ((lines[lines.length - 1]!.time - startedAt) / 1000).toFixed(1);
+  const startedAt = startOf(lines);
+  const unique = (values: string[]) => [...new Set(values.filter(Boolean))].join(", ") || "-";
+  const list = (key: string) => unique(lines.map((line) => text(line[key])));
+  const seconds = ((Math.max(...lines.map((line) => line.time)) - startedAt) / 1000).toFixed(1);
   const problems = lines.filter((line) => line.level >= 40).length;
   return [
     `Request       ${list("requestId")}`,
     `Organization  ${list("orgId")}`,
     `User          ${list("userId")}`,
-    `Jobs          ${list("jobId")}`,
+    `Jobs          ${unique(lines.map((line) => queueJobIdOf(line) ?? ""))}`,
     `Started       ${new Date(startedAt).toISOString()} (UTC), over ${seconds}s, ${lines.length} lines, ${problems} warnings or errors`,
     "",
     ...lines.map((line) => formatLine(line, startedAt)),
@@ -128,7 +132,7 @@ function summary(lines: Line[], limit: number): string {
       : `${text(own[0]!.role)}: ${own[0]!.msg ?? ""}`;
     const why = worst.level >= 40 ? errorText(worst) || text(worst.error) || text(worst.code) || worst.msg : "";
     return [
-      new Date(own[0]!.time).toISOString(),
+      new Date(startOf(own)).toISOString(),
       (LEVELS[worst.level] ?? "?").padEnd(5),
       id,
       what,

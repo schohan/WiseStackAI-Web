@@ -386,6 +386,9 @@ describe("model trial async flow", () => {
       const match = await db.collection<QuickCompareDocument>(QUICK_COMPARES_COLLECTION).findOne({ _id: id });
       expect(values("jobId")).toEqual([job!._id.toString()]);
       expect(values("runId")).toEqual([match!.currentRunId]);
+      // The queue's line says all that the comparison's own line says, but for the step in the code.
+      const { step: _step, time: _time, msg: _msg, ...own } = lines.find((line) => line.msg === "Quick Compare queued")!;
+      expect(lines.find((line) => line.msg === "job queued")).toMatchObject(own);
       expect(values("comparisonId")).toEqual([id.toString()]);
       return match!.currentRunId;
     };

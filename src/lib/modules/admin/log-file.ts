@@ -15,7 +15,7 @@ export type LogSource = {
 };
 
 export type LogEntry = {
-  /** Milliseconds. */
+  /** When what it reports began, in milliseconds (`lineStart`). */
   time: number | null;
   level: string;
   /** Process that wrote it: web, worker or scheduler. */
@@ -29,7 +29,7 @@ export type LogEntry = {
 };
 
 /**
- * The lines of one request or job, oldest first, unparsed: its own, those of the jobs it queued, and,
+ * The lines of one request or job in the order things began, unparsed: its own, those of the jobs it queued, and,
  * for a job, those of the request that queued it. Empty when the id is neither.
  */
 export async function requestLines(read: LogRead, id: string): Promise<string[]> {
@@ -37,15 +37,22 @@ export async function requestLines(read: LogRead, id: string): Promise<string[]>
   const jobIds = new Set<string>();
   await readLogLines(read, (raw) => {
     if (!raw.includes(id)) return;
-    const ids = lineIds(parseLogObject(raw) ?? {});
-    if (ids.requestId !== id && ids.jobId !== id) return;
-    if (ids.requestId) requestIds.add(ids.requestId);
-    if (ids.jobId) jobIds.add(ids.jobId);
+    const line = parseLogObject(raw);
+    if (!line) return;
+    const { requestId, jobId } = lineIds(line);
+    const queueJob = queueJobIdOf(line);
+    if (requestId === id) {
+      requestIds.add(id);
+      if (queueJob) jobIds.add(queueJob);
+    } else if (jobId === id && (queueJob || !requestId)) {
+      jobIds.add(id);
+      if (requestId) requestIds.add(requestId);
+    }
   });
   if (requestIds.size === 0 && jobIds.size === 0) return [];
 
   const wanted = [...requestIds, ...jobIds];
-  const found: { raw: string; time: number }[] = [];
+  const found: ({ raw: string } & CallTime)[] = [];
   await readLogLines(read, (raw) => {
     if (!wanted.some((one) => raw.includes(one))) return;
     const line = parseLogObject(raw);
@@ -53,9 +60,9 @@ export async function requestLines(read: LogRead, id: string): Promise<string[]>
     const ids = lineIds(line);
     // A line that names a request belongs to that one, even when it mentions the same job.
     const belongs = ids.requestId ? requestIds.has(ids.requestId) : ids.jobId !== null && jobIds.has(ids.jobId);
-    if (belongs) found.push({ raw, time: lineTime(line) ?? 0 });
+    if (belongs) found.push({ raw, ...callTime(line) });
   });
-  return found.sort((a, b) => a.time - b.time).map(({ raw }) => raw);
+  return found.sort(byCallOrder).map(({ raw }) => raw);
 }
 
 /** Where pino puts the time, found without parsing the line. */
@@ -247,6 +254,42 @@ export function lineIds(line: Record<string, unknown>) {
   };
 }
 
+/**
+ * The queue job whose own step this line is, or null. The queue and the worker name the job's type on
+ * those. A bare `jobId` may be a mention from another request (a cancel), or, before 2026-12-22, a
+ * comparison's or dataset's own id, which every run shares.
+ */
+export function queueJobIdOf(line: Record<string, unknown>): string | null {
+  return typeof line.jobType === "string" ? lineIds(line).jobId : null;
+}
+
+/**
+ * Lines that report a whole call and are written when it ends, after the lines of what it set off.
+ * Not "job completed" and the like: those report the end, and "job started" has a line of its own.
+ */
+const WHOLE_CALLS = new Set([
+  "request", "outgoing call", "slow database command", "database command failed", "webhook delivered",
+  "maintenance done", "maintenance failed",
+]);
+
+/** When what the line reports began, in milliseconds. */
+export function lineStart(line: Record<string, unknown>): number | null {
+  const time = lineTime(line);
+  const whole = typeof line.msg === "string" && WHOLE_CALLS.has(line.msg);
+  return time !== null && whole && typeof line.durationMs === "number" ? time - line.durationMs : time;
+}
+
+type CallTime = { start: number; end: number };
+
+export function callTime(line: Record<string, unknown>): CallTime {
+  return { start: lineStart(line) ?? 0, end: lineTime(line) ?? 0 };
+}
+
+/** The order things began. Of two that began together, the longer set off the other; else as written. */
+export function byCallOrder(a: CallTime, b: CallTime): number {
+  return a.start - b.start || b.end - a.end;
+}
+
 /** What a warning or error line says went wrong, or null. */
 export function lineProblem(line: Record<string, unknown>): string | null {
   const err = line.err;
@@ -268,7 +311,7 @@ export function toLogEntry(raw: string): LogEntry {
   const line = redact(parsed) as Record<string, unknown>;
   return {
     ...lineIds(line),
-    time: lineTime(line),
+    time: lineStart(line),
     level: normalizeLevel(line.level),
     role: textField(line, ["role", "service"]),
     message: textField(line, ["msg", "event", "message", "action", "step"]) ?? "log",

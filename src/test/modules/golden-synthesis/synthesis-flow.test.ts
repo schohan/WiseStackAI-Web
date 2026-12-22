@@ -95,6 +95,7 @@ describe("golden synthesis through the worker", () => {
     expect(lines.map((line) => line.msg)).toEqual(expect.arrayContaining(["synthesis job queued", "synthesis ready for review"]));
     expect(values("jobId")).toEqual([job!._id.toString()]);
     expect(values("synthesisJobId")).toEqual([id]);
+    expect(lines.find((line) => line.msg === "job queued")).toMatchObject({ synthesisJobId: id, mode: "from_contexts" });
   });
 
   it("cancels a queued job so the worker never runs it", async () => {

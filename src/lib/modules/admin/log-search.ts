@@ -1,4 +1,4 @@
-import { lineIds, lineProblem, lineTime, normalizeLevel, parseLogObject, readLogLines, requestLines, toLogEntry, type LogEntry } from "./log-file";
+import { byCallOrder, callTime, lineIds, lineProblem, lineStart, lineTime, normalizeLevel, parseLogObject, queueJobIdOf, readLogLines, requestLines, toLogEntry, type LogEntry } from "./log-file";
 import { changesSomething, requestNameOf, requestTypeOf, type RequestType } from "./request-type";
 
 /**
@@ -67,7 +67,10 @@ export type LogTotals = {
 };
 
 const DEFAULT_MAX_BYTES = 128 * 1024 * 1024;
-/** A job may fail well after the request that started it, so read on past the end of the range. */
+/**
+ * A job may run well after the request that started it. Read on past the end of the range to see how it
+ * ended, and from before its start, so a job of an earlier request isn't taken for a request of its own.
+ */
 const FOLLOW_UP_MS = 60 * 60_000;
 const MAX_LINES_KEPT = 50_000;
 const MINUTE = 60_000;
@@ -90,7 +93,6 @@ type Trace = {
   requestMs: number | null;
   outcome: LogOutcome;
   problem: string | null;
-  /** From lines with a `jobType` only: lines written before 2026-12-22 may give a comparison's or dataset's own id as `jobId`. */
   queueJobs: Set<string>;
   lines: number;
   orgIds: Set<string>;
@@ -103,24 +105,26 @@ type Trace = {
 function collect(traces: Map<string, Trace>, line: Record<string, unknown>, time: number, text: string, needle: string): Trace {
   const { requestId, jobId, orgId, userId } = lineIds(line);
   const id = requestId ?? jobId ?? "";
+  const start = lineStart(line) ?? time;
 
   let trace = traces.get(id);
   if (!trace) {
     trace = {
-      id, startedAt: time, lastAt: time, method: null, path: null, jobType: null, status: null, requestMs: null,
+      id, startedAt: start, lastAt: time, method: null, path: null, jobType: null, status: null, requestMs: null,
       outcome: "ok", problem: null, queueJobs: new Set(), lines: 0, orgIds: new Set(), userIds: new Set(),
       mentionsText: needle === "",
     };
     if (id) traces.set(id, trace);
   }
   trace.lines += 1;
-  trace.startedAt = Math.min(trace.startedAt, time);
+  trace.startedAt = Math.min(trace.startedAt, start);
   trace.lastAt = Math.max(trace.lastAt, time);
   if (orgId) trace.orgIds.add(orgId);
   if (userId) trace.userIds.add(userId);
   if (typeof line.jobType === "string") {
     trace.jobType ??= line.jobType;
-    if (jobId) trace.queueJobs.add(jobId);
+    const queueJob = queueJobIdOf(line);
+    if (queueJob) trace.queueJobs.add(queueJob);
   }
   if (!trace.mentionsText) trace.mentionsText = text.toLowerCase().includes(needle);
 
@@ -200,7 +204,8 @@ async function read(search: LogSearch, visit: Visit): Promise<{ truncated: boole
     for (const raw of await requestLines({ files: search.files }, search.requestId)) parse(raw);
     return { truncated: false };
   }
-  return readLogLines({ files: search.files, from: search.from, maxBytes: search.maxBytes ?? DEFAULT_MAX_BYTES }, parse);
+  const from = search.from === undefined ? undefined : search.from - FOLLOW_UP_MS;
+  return readLogLines({ files: search.files, from, maxBytes: search.maxBytes ?? DEFAULT_MAX_BYTES }, parse);
 }
 
 function totals(items: { time: number; outcome: LogOutcome }[], search: LogSearch): Omit<LogTotals, "types" | "truncated"> {
@@ -262,14 +267,15 @@ export async function searchRequests(search: LogSearch): Promise<LogTotals & { r
 export async function searchLines(search: LogSearch): Promise<LogTotals & { entries: LogEntry[] }> {
   const traces = new Map<string, Trace>();
   const needle = needleOf(search);
-  let kept: { raw: string; time: number; outcome: LogOutcome; trace: Trace }[] = [];
+  let kept: { raw: string; time: number; start: number; end: number; outcome: LogOutcome; trace: Trace }[] = [];
   let dropped = false;
-  const { truncated } = await read(search, (line, time, raw) => {
-    const trace = collect(traces, line, time, "", "");
+  const { truncated } = await read(search, (line, written, raw) => {
+    const trace = collect(traces, line, written, "", "");
+    const { start, end } = callTime(line);
     const outcome = LEVEL_OUTCOME[normalizeLevel(line.level)] ?? "ok";
-    if (!inRange(time, search) || !matchesOutcome(outcome, search.outcome)) return;
+    if (!inRange(start, search) || !matchesOutcome(outcome, search.outcome)) return;
     if (needle && !raw.toLowerCase().includes(needle)) return;
-    kept.push({ raw, time, outcome, trace });
+    kept.push({ raw, time: start, start, end, outcome, trace });
     if (kept.length >= MAX_LINES_KEPT * 2) {
       kept = kept.slice(-MAX_LINES_KEPT);
       dropped = true;
@@ -289,8 +295,9 @@ export async function searchLines(search: LogSearch): Promise<LogTotals & { entr
     types[type] = (types[type] ?? 0) + 1;
     return !search.type || type === search.type;
   });
-  const direction = search.order === "asc" ? 1 : -1;
-  matched.sort((a, b) => direction * (a.time - b.time));
+  matched.sort(byCallOrder);
+  // Reversed whole, so lines of the same millisecond are newest first too.
+  if (search.order !== "asc") matched.reverse();
   return {
     ...totals(matched, search),
     types,

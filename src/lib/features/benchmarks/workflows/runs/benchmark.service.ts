@@ -446,8 +446,14 @@ export class BenchmarkService {
         benchmarkId: benchmarkId.toString(),
         mock,
       };
-      await this.jobs.enqueue({ type: BENCHMARK_RUN_JOB, payload, activeKey: benchmarkRunActiveKey(benchmarkId.toString()) });
-      log.info({ creditCost, totalWork, mock }, "benchmark queued");
+      const details = { creditCost, totalWork, mock };
+      const job = await this.jobs.enqueue({
+        type: BENCHMARK_RUN_JOB,
+        payload,
+        activeKey: benchmarkRunActiveKey(benchmarkId.toString()),
+        logFields: { workflow: "benchmark", ...benchmarkLogIds(benchmark), ...details },
+      });
+      log.info({ jobId: job._id.toHexString(), ...details }, "benchmark queued");
     } catch (err) {
       if (creditCost > 0) {
         try {

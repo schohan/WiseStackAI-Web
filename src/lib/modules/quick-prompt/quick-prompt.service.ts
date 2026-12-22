@@ -284,6 +284,12 @@ export class QuickPromptService {
         payload,
         activeKey: quickPromptActiveKey(run._id),
         maxAttempts: 2,
+        logFields: {
+          workflow: "quick_prompt",
+          runId: run._id.toHexString(),
+          runner: inference.mode === "mock" ? "mock" : "live",
+          promptChars: prompt.length,
+        },
       });
       executionJobId = job._id.toHexString();
     } catch (err) {

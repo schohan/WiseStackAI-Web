@@ -42,6 +42,7 @@ export class JobQueueRepository {
       ...(input.activeKey ? { activeKey: input.activeKey } : {}),
       ...(requestId ? { requestId } : {}),
       ...(userId ? { userId } : {}),
+      ...(input.logFields ? { logFields: input.logFields } : {}),
       attempts: 0,
       maxAttempts: input.maxAttempts ?? DEFAULT_JOB_MAX_ATTEMPTS,
       runAfter: now,
@@ -143,7 +144,9 @@ export class JobQueueRepository {
       this.terminalUpdate("cancelled", now),
     );
     if (queued) {
-      logger.info(jobLogFields(queued), "job cancelled before it started");
+      // Without the type, which marks a line as a step of the request that queued the job; this is another's.
+      const { jobId, orgId } = jobLogFields(queued);
+      logger.info({ jobId, ...(orgId ? { orgId } : {}) }, "job cancelled before it started");
       return "cancelled";
     }
     const running = await this.jobs.updateOne(

@@ -16,7 +16,6 @@
 	} = $props();
 
 	const KEYS: LogOutcome[] = ["ok", "warning", "error"];
-	const DAY = 86_400_000;
 
 	let active = $state<number | null>(null);
 	const sum = (bucket: LogBucket) => bucket.ok + bucket.warning + bucket.error;
@@ -24,9 +23,8 @@
 	const shown = $derived(active === null ? null : (buckets[active] ?? null));
 
 	function label(ms: number): string {
-		const day = { month: "short", day: "numeric" } as const;
-		const clock = { hour: "2-digit", minute: "2-digit" } as const;
-		return new Date(ms).toLocaleString(undefined, bucketMs >= DAY ? day : { ...day, ...clock });
+		// With the clock even for bars of a day or more: those start at midnight UTC, not here.
+		return new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 	}
 
 	function describe(bucket: LogBucket): string {

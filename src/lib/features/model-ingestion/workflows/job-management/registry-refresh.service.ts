@@ -144,6 +144,12 @@ export class RegistryRefreshService {
         payload: { refreshJobId: job._id.toString() },
         activeKey: REGISTRY_REFRESH_ACTIVE_KEY,
         maxAttempts: 1,
+        logFields: {
+          workflow: "registry_refresh",
+          refreshJobId: job._id.toString(),
+          trigger: input.trigger ?? "manual",
+          connectionCount: connections.length,
+        },
       });
     } catch (err) {
       const conflict = err instanceof JobConflictError;

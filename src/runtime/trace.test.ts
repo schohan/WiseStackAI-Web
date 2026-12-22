@@ -50,10 +50,11 @@ beforeAll(async () => {
   const queue = new JobQueueRepository(db);
 
   await withRequestContext(async () => {
+    const startedAt = performance.now();
     bindRequestIdentity({ userId: "user-1" });
     const job = await queue.enqueue({ type: "demo", payload: { organizationId: ORG }, maxAttempts: 1 });
     jobId = job._id.toHexString();
-    await logRequest({ method: "POST", path: `/api/orgs/${ORG}/demo` }, new Response(null, { status: 202 }), performance.now());
+    await logRequest({ method: "POST", path: `/api/orgs/${ORG}/demo` }, new Response(null, { status: 202 }), startedAt);
   }, REQUEST, { orgId: ORG });
   await withRequestContext(
     () => logRequest({ method: "GET", path: "/api/other" }, Response.json({ code: "NOPE", error: "Not yours" }, { status: 403 }), performance.now()),
@@ -87,7 +88,7 @@ describe("trace", () => {
   it("follows a request from the API call through its job to the provider's answer", async () => {
     const { code, text } = await run(REQUEST);
     expect(code).toBe(0);
-    const steps = ["job queued", `POST`, "job started", "outgoing call", "deep inside the job", "job failed", "provider said no"];
+    const steps = [`POST`, "job queued", "job started", "outgoing call", "deep inside the job", "job failed", "provider said no"];
     const positions = steps.map((step) => text.indexOf(step));
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(positions).not.toContain(-1);

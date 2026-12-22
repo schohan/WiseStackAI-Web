@@ -87,12 +87,12 @@ describe("logFilesOldestFirst", () => {
 
 describe("requestLines", () => {
   const LINES = [
-    { time: 1, requestId: "r1", jobId: "j1", msg: "job queued" },
+    { time: 1, requestId: "r1", jobId: "j1", jobType: "demo", msg: "job queued" },
     { time: 2, requestId: "r1", msg: "request" },
-    { time: 3, jobId: "j1", msg: "a job line that names no request" },
+    { time: 3, jobId: "j1", jobType: "demo", msg: "a job line that names no request" },
     { time: 4, requestId: "r2", jobId: "j1", msg: "someone else looking at the job" },
     { time: 5, requestId: "r3", msg: "about r1 but not of it" },
-    { time: 6, requestId: "r1", jobId: "j1", msg: "job completed" },
+    { time: 6, requestId: "r1", jobId: "j1", jobType: "demo", msg: "job completed" },
   ];
   const OWN = ["job queued", "request", "a job line that names no request", "job completed"];
 
@@ -101,6 +101,14 @@ describe("requestLines", () => {
     write(directory, "wisestack.log", LINES);
     const lines = await requestLines({ files: filesIn(directory) }, "r1");
     expect(lines.map((raw) => toLogEntry(raw).message)).toEqual(OWN);
+  });
+
+  it("finds the same lines from the job, without another request that mentions it", async () => {
+    const directory = tempDir();
+    write(directory, "wisestack.log", LINES);
+    const read = { files: filesIn(directory) };
+    expect(await requestLines(read, "j1")).toEqual(await requestLines(read, "r1"));
+    expect((await requestLines(read, "r2")).map((raw) => toLogEntry(raw).message)).toEqual(["someone else looking at the job"]);
   });
 
   it("answers nothing for an id no line carries", async () => {

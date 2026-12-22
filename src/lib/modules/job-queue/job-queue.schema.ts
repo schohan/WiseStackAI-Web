@@ -29,6 +29,8 @@ export interface JobDocument<P = unknown> {
   /** The web request (or maintenance pass) that queued it, and for whom: what ties its log lines together. */
   requestId?: string;
   userId?: string;
+  /** See `EnqueueJobInput.logFields`. */
+  logFields?: JobLogDetails;
   /** Claims so far, including the current one. */
   attempts: number;
   maxAttempts: number;
@@ -45,10 +47,14 @@ export interface JobDocument<P = unknown> {
   expireAt?: Date;
 }
 
-/** The ids a log line about a job carries. */
-export function jobLogFields(job: JobDocument): { jobId: string; jobType: string; orgId?: string } {
+/** Ids and short facts: never prompts, names or anything else a person typed. */
+export type JobLogDetails = Record<string, string | number | boolean | undefined>;
+
+/** What a log line about a job carries: its ids, and what the job is about. */
+export function jobLogFields(job: JobDocument): JobLogDetails & { jobId: string; jobType: string; orgId?: string } {
   const orgId = (job.payload as { organizationId?: unknown } | null)?.organizationId;
   return {
+    ...job.logFields,
     jobId: job._id.toHexString(),
     jobType: job.type,
     ...(typeof orgId === "string" ? { orgId } : {}),
@@ -61,6 +67,8 @@ export interface EnqueueJobInput<P> {
   /** See `JobDocument.activeKey`. */
   activeKey?: string;
   maxAttempts?: number;
+  /** What the job is about, for every log line of its steps: the record's id, the run's, sizes. */
+  logFields?: JobLogDetails;
 }
 
 export class JobConflictError extends Error {

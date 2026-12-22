@@ -419,6 +419,13 @@ export class PromptWatchService {
         payload,
         activeKey: promptCheckActiveKey(watch._id),
         maxAttempts: 2,
+        logFields: {
+          workflow: "drift_prompt_check",
+          checkId,
+          watchId: watch._id.toHexString(),
+          comparisonId: watch.quickCompareId.toString(),
+          runner: mockScenario ? "mock" : "live",
+        },
       });
       await this.updateCheck(watch._id, checkId, { jobId: job._id });
     } catch (err) {

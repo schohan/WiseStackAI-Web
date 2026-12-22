@@ -24,7 +24,7 @@ Under `pnpm dev`: `pnpm trace <request-id>`.
 1. Choose the time, then the **organization** (name or ID), the **user** (email or ID), or paste the **request or job ID** from the error page. An ID is looked up in everything kept, whatever the time says. **View logs** on a tenant's page opens it with that organization chosen.
 2. Narrow by **request type** (sign-ups, invites, payments, comparisons…), by **Warnings and errors**, or by text in any line. **Hide views and reads** leaves only requests that could change something.
 3. Choose a bar in the chart to see only that time. **All lines** shows single log lines, including the processes' own.
-4. Open a request for its timeline: every line, the jobs it started, and the full error. **Copy link** gives a colleague the same request.
+4. Open a request for its timeline: every line, the jobs it started, and the full error. **Started** is when the request arrived, and the times in the timeline count from it. Lines are in the order things began: a request or an outgoing call is written when it ends, but is listed where it started, with its length in `durationMs`. A list goes by that time too: a job that fails now, for a request made before the chosen time, is under **All lines**. **Copy link** gives a colleague the same request.
 
 An organization's results include its members' requests that name no organization, such as sign-ins. A failed sign-in names nobody, because email addresses aren't logged: look for type "Sign-in and passwords" around the time.
 
@@ -43,10 +43,10 @@ What is logged for each request:
 
 | Line (`msg`) | Says |
 | --- | --- |
-| `request` | One per request: method, path, route, status, duration, database calls and their time. A refusal also has the `code` and `error` the user saw |
+| `request` | One per request: method, path, route, status, duration, database calls and their time (`dbMs` adds the calls up, so calls made at once can come to more than the duration). A refusal also has the `code` and `error` the user saw |
 | `request failed` | The error behind a 500 (or a 503 when the database was lost partway), with its stack |
 | `[mongodb] Connection lost`, `[mongodb] Connection attempt failed`, `[mongodb] Connected successfully` | The web app's database connection |
-| `job queued`, `job started`, `job completed`, `job failed`, `job will retry`, `job cancelled`, `closed abandoned job` | Each step of a job: type, attempt, how long it waited and ran, which worker, and the error |
+| `job queued`, `job started`, `job completed`, `job failed`, `job will retry`, `job cancelled`, `closed abandoned job` | Each step of a job: type, what it is about (`comparisonId`, `runId`, `modelCount`…; `logFields` on the queued job), attempt, how long it waited and ran, which worker, and the error |
 | `outgoing call` | Each call to another service made with `fetch` (model providers, email): host, path, status, duration |
 | `slow database command`, `database command failed` | Over 500 ms, or refused: command, collection, duration |
 | `email sent`, `email refused…`, `webhook delivered`, `webhook delivery will retry`, `Stripe webhook received` | What left and arrived |

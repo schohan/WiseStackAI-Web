@@ -1,3 +1,17 @@
+# Logs page: values that match their labels (2026-12-22, built)
+
+A rerun's panel said it started when the comparison's first run did.
+
+- [x] 1. Only the queue's and worker's own lines tie a job to a request, so an older run's lines, or a request that cancels the job, stay out. Same for `trace`.
+- [x] 2. A request starts when it arrived, not when its first line was written.
+- [x] 3. A job whose request came before the chosen time is no longer listed as a request of its own.
+- [x] 4. No more "1 min 60 s"; the chart's day bars show the hour they start.
+- [x] 5. Start, time taken, status, organization, user, jobs and result compared with the raw lines of 1,537 requests.
+- [x] 6. Job lines (queued, started, completed, failed) name the comparison, benchmark, dataset, check or prompt run they are for.
+- [x] 7. Timeline, All lines and `trace` go by when each call began, not when its line was written.
+
+---
+
 # One job ID per request in the logs (2026-12-22, built)
 
 Quick Compare, dataset generation and drift check lines gave their own record's ID as `jobId`, so one request's timeline showed two.

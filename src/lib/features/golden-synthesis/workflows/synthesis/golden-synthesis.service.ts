@@ -281,6 +281,7 @@ export class GoldenSynthesisService {
       userId: ctx.actorId.toString(),
       synthesisJobId: job._id.toString(),
     });
+    const details = { mode: job.mode, creditsEstimated, documentCount: documentIds.length, mock };
     let queued;
     try {
       queued = await this.queue.enqueue<GoldenSynthesisJobPayload>({
@@ -288,13 +289,14 @@ export class GoldenSynthesisService {
         payload: { organizationId: this.orgId.toString(), synthesisJobId: job._id.toString(), mock },
         activeKey: goldenSynthesisActiveKey(job._id.toString()),
         maxAttempts: 2,
+        logFields: { workflow: "synthesis", synthesisJobId: job._id.toString(), ...details },
       });
     } catch (err) {
       log.error(workflowErrorFields(err), "synthesis enqueue failed");
       await this.markJobFailed(job._id, "The job could not be started. Try again.");
       throw err;
     }
-    log.info({ jobId: queued._id.toHexString(), mode: job.mode, creditsEstimated, documentCount: documentIds.length, mock }, "synthesis job queued");
+    log.info({ jobId: queued._id.toHexString(), ...details }, "synthesis job queued");
     job.executionJobId = queued._id.toHexString();
     await this.jobRepo.update(job._id, { executionJobId: job.executionJobId });
 

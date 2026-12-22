@@ -65,9 +65,18 @@ describe("searchRequests", () => {
   });
 
   it("goes by when the request started, and still sees its job fail later", async () => {
-    const { requests } = await search({ from: T + 4 * MINUTE - 10, to: T + 5 * MINUTE });
+    const { requests } = await search({ from: T + 4 * MINUTE - 1_000, to: T + 5 * MINUTE });
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ id: "compare", outcome: "error" });
+  });
+
+  it("starts a request when it arrived, though its line is written when it ends", async () => {
+    const { requests } = await search({ requestId: "compare" });
+    expect(requests[0]!.startedAt).toBe(T + 4 * MINUTE - 900);
+  });
+
+  it("doesn't list a job as a request of its own when its request came before the range", async () => {
+    expect(await ids({ from: T + 20 * MINUTE })).toEqual([]);
   });
 
   it("finds a request or job id at any time", async () => {
@@ -88,7 +97,7 @@ describe("searchRequests", () => {
     expect(bucketMs).toBe(2 * MINUTE);
     expect(buckets[0]!.start).toBe(T);
     expect(buckets.reduce((sum, { ok, warning, error }) => sum + ok + warning + error, 0)).toBe(total);
-    expect(buckets[2]).toEqual({ start: T + 4 * MINUTE, ok: 0, warning: 0, error: 0 });
+    expect(buckets[4]).toEqual({ start: T + 8 * MINUTE, ok: 0, warning: 0, error: 0 });
   });
 });
 
@@ -109,9 +118,43 @@ describe("searchLines", () => {
 describe("readRequest", () => {
   it("tells one request from start to finish, from its own id or its job's", async () => {
     const byRequest = await readRequest([file], "compare");
-    expect(byRequest?.entries.map(({ message }) => message)).toEqual(["job queued", "request", "job failed"]);
+    expect(byRequest?.entries.map(({ message }) => message)).toEqual(["request", "job queued", "job failed"]);
     expect(byRequest).toMatchObject({ jobIds: ["job-1"], total: 3, request: { id: "compare", outcome: "error" } });
     expect(await readRequest([file], "job-1")).toEqual(byRequest);
     expect(await readRequest([file], "nothing")).toBeNull();
+  });
+
+  it("orders the timeline by when each call began, not when its line was written", async () => {
+    const nested = path.join(directory, "nested.log");
+    const line = (time: number, msg: string, fields = {}) => ({ level: 30, time: T + time, requestId: "nested", msg, ...fields });
+    fs.writeFileSync(nested, [
+      line(93, "job queued", { jobId: "job-3", jobType: "quick_compare" }),
+      line(93, "Quick Compare queued"),
+      line(108, "request", { method: "POST", path: "/api/orgs", durationMs: 108 }),
+      line(270, "job started", { jobId: "job-3", jobType: "quick_compare" }),
+      line(300, "slow database command", { durationMs: 20 }),
+      line(400, "outgoing call", { durationMs: 120 }),
+      line(446, "job completed", { jobId: "job-3", jobType: "quick_compare", durationMs: 176 }),
+    ].map((one) => JSON.stringify(one)).join("\n"));
+    const inOrder = ["request", "job queued", "Quick Compare queued", "job started", "outgoing call", "slow database command", "job completed"];
+    const found = await readRequest([nested], "nested");
+    expect(found!.entries.map(({ message }) => message)).toEqual(inOrder);
+    expect(found!.entries.map(({ time }) => time! - found!.request.startedAt)).toEqual([0, 93, 93, 270, 280, 280, 446]);
+    const all = await searchLines({ files: [nested], limit: 50, offset: 0 });
+    expect(all.entries.map(({ message }) => message)).toEqual([...inOrder].reverse());
+  });
+
+  it("starts a rerun when it was asked for, not at an earlier run of the same comparison", async () => {
+    const old = path.join(directory, "rerun.log");
+    fs.writeFileSync(old, [
+      // Lines written before 2026-12-22 give the comparison's own id as `jobId`.
+      { level: 50, time: T - 600 * MINUTE, orgId: OTHER, jobId: "comparison", msg: "Quick Compare failed" },
+      { level: 30, time: T, requestId: "rerun", jobId: "job-2", jobType: "quick_compare", msg: "job queued" },
+      request(0, "rerun", { method: "POST", path: `/api/orgs/${ACME}/quick-compare/comparison/rerun`, orgId: ACME, durationMs: 100 }),
+      { level: 30, time: T + 500, requestId: "rerun", jobId: "comparison", msg: "Quick Compare complete" },
+    ].map((line) => JSON.stringify(line)).join("\n"));
+    expect(await readRequest([old], "rerun")).toMatchObject({
+      jobIds: ["job-2"], total: 3, request: { startedAt: T - 100, durationMs: 100, outcome: "ok", orgId: ACME, lines: 3 },
+    });
   });
 });
