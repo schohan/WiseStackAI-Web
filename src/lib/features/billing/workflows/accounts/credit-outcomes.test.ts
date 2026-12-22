@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   creditsToEvalRuns,
-  creditsToMonitoredInteractions,
+  creditsToQuickCompareAnswers,
   formatCreditOutcomes,
 } from "./credit-outcomes";
 
@@ -11,16 +11,14 @@ describe("credit-outcomes", () => {
     expect(creditsToEvalRuns(100_000)).toBe(100);
   });
 
-  it("creditsToMonitoredInteractions uses 0.1 credits per interaction", () => {
-    expect(creditsToMonitoredInteractions(100_000)).toBe(1_000_000);
-    expect(creditsToMonitoredInteractions(10_000)).toBe(100_000);
+  it("a Quick Compare answer costs one credit", () => {
+    expect(creditsToQuickCompareAnswers(10_000)).toBe(10_000);
   });
 
-  it("formatCreditOutcomes returns both equivalents", () => {
-    const o = formatCreditOutcomes(100_000);
-    expect(o.evalRuns).toBe(100);
-    expect(o.monitoredInteractions).toBe(1_000_000);
-    expect(o.shortSummary).toContain("100 benchmark runs");
-    expect(o.shortSummary).toContain("1.0 million monitored interactions");
+  it("describes a balance only by what credits are charged for", () => {
+    const o = formatCreditOutcomes(299_772);
+    expect(o).toMatchObject({ evalRuns: 299, quickCompareAnswers: 299_772 });
+    expect(o.shortSummary).toBe("≈ 299 benchmark runs of 1,000 answers, or 299,772 Quick Compare answers");
+    expect(formatCreditOutcomes(0).shortSummary).toBe("No credits remaining");
   });
 });

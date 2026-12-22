@@ -7,9 +7,9 @@ export const DEFAULT_MODELS_PER_EVAL_RUN = 1;
 export interface CreditOutcomeSummary {
   credits: number;
   evalRuns: number;
-  monitoredInteractions: number;
+  quickCompareAnswers: number;
   evalRunsLabel: string;
-  monitoredInteractionsLabel: string;
+  quickCompareAnswersLabel: string;
   shortSummary: string;
 }
 
@@ -41,10 +41,10 @@ export function creditsToEvalRuns(
 }
 
 /**
- * Credits → approximate monitored production interactions.
+ * Credits → Quick Compare answers (one model answering one prompt).
  */
-export function creditsToMonitoredInteractions(credits: number): number {
-  return Math.floor(credits / CREDIT_COSTS.driftMonitorInteraction);
+export function creditsToQuickCompareAnswers(credits: number): number {
+  return Math.floor(credits / CREDIT_COSTS.quickCompareRun);
 }
 
 export function formatCreditOutcomes(
@@ -58,29 +58,23 @@ export function formatCreditOutcomes(
     options?.samplesPerRun ?? DEFAULT_SAMPLES_PER_EVAL_RUN;
   const modelsPerRun = options?.modelsPerRun ?? DEFAULT_MODELS_PER_EVAL_RUN;
   const evalRuns = creditsToEvalRuns(credits, samplesPerRun, modelsPerRun);
-  const monitoredInteractions = creditsToMonitoredInteractions(credits);
+  const quickCompareAnswers = creditsToQuickCompareAnswers(credits);
+  const answersPerRun = samplesPerRun * modelsPerRun;
 
-  const evalRunsLabel = `≈ ${formatCount(evalRuns)} benchmark run${evalRuns === 1 ? "" : "s"}`;
-  const monitoredInteractionsLabel = `≈ ${formatCount(monitoredInteractions)} monitored interaction${monitoredInteractions === 1 ? "" : "s"}`;
+  const evalRunsLabel = `≈ ${formatCount(evalRuns)} benchmark run${evalRuns === 1 ? "" : "s"} of ${formatCount(answersPerRun)} answer${answersPerRun === 1 ? "" : "s"}`;
+  const quickCompareAnswersLabel = `${quickCompareAnswers.toLocaleString()} Quick Compare answer${quickCompareAnswers === 1 ? "" : "s"}`;
 
   const shortSummary =
     credits <= 0
       ? "No credits remaining"
-      : `${evalRunsLabel} or ${monitoredInteractionsLabel}`;
+      : `${evalRunsLabel}, or ${quickCompareAnswersLabel}`;
 
   return {
     credits,
     evalRuns,
-    monitoredInteractions,
+    quickCompareAnswers,
     evalRunsLabel,
-    monitoredInteractionsLabel,
+    quickCompareAnswersLabel,
     shortSummary,
   };
-}
-
-/** Multi-line block for plan cards. */
-export function formatPlanCreditOutcomes(credits: number): string {
-  if (credits <= 0) return "";
-  const o = formatCreditOutcomes(credits);
-  return `${credits.toLocaleString()} credits included\n${o.evalRunsLabel}\nor\n${o.monitoredInteractionsLabel}\nor any combination of both`;
 }
