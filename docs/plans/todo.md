@@ -3,7 +3,8 @@
 - [x] 1. Suggest token counts from the project's live benchmark runs, or its live comparisons.
 - [x] 2. Optional low and high request volume; Planning shows the cost as a range.
 - [x] 3. Each number is labelled: starting number, estimate or measured.
-- [ ] 4. Next: ask for the estimate when someone sets a budget, approves a model or turns on a watch.
+- [x] 4. Ask for the estimate when someone sets a cost limit, submits a model for approval or turns on a watch. The limit is checked against the plan as it is now, not the one the run used.
+- [ ] 5. Later: accept real usage (a pasted monthly total or a provider usage export).
 
 ---
 

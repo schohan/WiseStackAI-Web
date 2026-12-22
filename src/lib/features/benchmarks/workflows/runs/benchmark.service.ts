@@ -113,6 +113,7 @@ import {
 } from "../../../finops/workflows/portfolio/cost-projection";
 import type { WorkloadProfileDocument } from "../../../finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../../finops/workflows/portfolio/workload-profile.service";
+import type { ProjectedCost } from "../../../finops/workflows/portfolio/cost-projection.schema";
 import { CostGuardrailService } from "../../../finops/workflows/portfolio/cost-guardrail.service";
 import type { RunModelRunner } from "../../../../modules/platform-models/run-model";
 import { uniqueIds, projectOwnerFor } from "../../../../modules/notification/notification-recipients";
@@ -1079,6 +1080,16 @@ export class BenchmarkService {
       ctx,
     });
 
+    // The decision records the cost under the plan it was submitted with, not the run's.
+    const projection = await new WorkloadProfileService(this.db, this.orgId).projectModel({
+      teamId: benchmark.teamId?.toString(),
+      projectId: benchmark.projectId?.toString(),
+      modelId: tierRec.modelId,
+    });
+    if (projection) {
+      await this.repo.setRecommendationProjection(benchmarkId, tierRec.modelId, projectionFields(projection));
+    }
+
     try {
       await this.selectRecommendation(
         benchmarkId,
@@ -1481,13 +1492,19 @@ export class BenchmarkService {
     if (!teamId) throw new DecisionWithoutBenchmarkError("The project has no team to record the decision under.");
 
     const id = new ObjectId();
+    const projection = await new WorkloadProfileService(this.db, this.orgId).projectModel({
+      teamId: teamId.toString(),
+      projectId: project._id.toString(),
+      modelId,
+    });
+    const costs = projection ? projectionFields(projection) : picked.costs;
     await new CostGuardrailService(this.db, this.orgId).enforceSelection({
       teamId: teamId.toString(),
       projectId: project._id.toString(),
       selectionType: "approval",
       resourceId: id,
       modelId,
-      costs: picked.costs,
+      costs,
       overrideReason: input.guardrailOverrideReason,
       ctx,
     });
@@ -1506,7 +1523,7 @@ export class BenchmarkService {
       teamId: new ObjectId(teamId),
       project: { _id: project._id, name: project.name },
       match: { _id: match._id, prompt: match.prompt, context: match.context, scenarioId: match.scenarioId },
-      model: { modelId, displayName: picked.displayName, providerSlug: picked.providerSlug, costs: picked.costs },
+      model: { modelId, displayName: picked.displayName, providerSlug: picked.providerSlug, costs },
       reason,
       promptSnapshot,
       guardrailOverrideReason: input.guardrailOverrideReason?.trim() || undefined,
@@ -2965,7 +2982,6 @@ export class BenchmarkService {
           { assumptions: workloadProfile.assumptions },
         )
       : undefined;
-    const monthly = projection?.projectedMonthlyCostUsd ?? undefined;
     return {
       tier,
       modelId: entry.model._id.toString(),
@@ -2975,19 +2991,7 @@ export class BenchmarkService {
       ...(observed
         ? { observedTestRunCostUsd: observed.observedTestRunCostUsd, observedTestRunEconomics: observed }
         : {}),
-      ...(monthly == null
-        ? {}
-        : {
-            projectedMonthlyCost: round2(monthly),
-            projectedMonthlyCostUsd: monthly,
-          }),
-      ...(projection?.projectedCostPerRequestUsd == null
-        ? {}
-        : { projectedCostPerRequestUsd: projection.projectedCostPerRequestUsd }),
-      ...(projection?.projectedAnnualCostUsd == null
-        ? {}
-        : { projectedAnnualCostUsd: projection.projectedAnnualCostUsd }),
-      ...(projection ? { costProjection: projection } : {}),
+      ...(projection ? projectionFields(projection) : {}),
       performanceScores: entry.modelResult.scores,
       complianceStatus: modelComplianceStatus(entry.model),
       latencyEstimates: {
@@ -3396,4 +3400,17 @@ export function withinBenchmarkLimits(
     }),
     { monthlyUsd: monthly },
   );
+}
+
+/** A recommendation's cost fields for one projection. */
+function projectionFields(
+  projection: ProjectedCost,
+): Pick<Recommendation, "projectedMonthlyCost" | "projectedMonthlyCostUsd" | "projectedCostPerRequestUsd" | "projectedAnnualCostUsd" | "costProjection"> {
+  const { projectedMonthlyCostUsd: monthly, projectedCostPerRequestUsd: perRequest, projectedAnnualCostUsd: annual } = projection;
+  return {
+    ...(monthly == null ? {} : { projectedMonthlyCost: round2(monthly), projectedMonthlyCostUsd: monthly }),
+    ...(perRequest == null ? {} : { projectedCostPerRequestUsd: perRequest }),
+    ...(annual == null ? {} : { projectedAnnualCostUsd: annual }),
+    costProjection: projection,
+  };
 }

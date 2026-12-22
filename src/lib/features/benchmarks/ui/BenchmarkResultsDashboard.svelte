@@ -1960,6 +1960,7 @@ import "../../../../styles/features/benchmarks.css";
 
 {#if selection}
 	<RecordDecisionModal
+		{orgId}
 		modelName={selection.modelName}
 		{linkedProjectId}
 		onclose={() => (selectingTier = null)}

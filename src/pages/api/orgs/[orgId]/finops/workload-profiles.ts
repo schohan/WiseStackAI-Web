@@ -30,11 +30,12 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   try {
     const service = new WorkloadProfileService(context.db, context.orgId);
     const projectId = url.searchParams.get("projectId") ?? undefined;
-    const [profile, measuredTokens] = await Promise.all([
+    const [profile, measuredTokens, canUpdate] = await Promise.all([
       service.getEffective({ teamId: url.searchParams.get("teamId") ?? undefined, projectId }),
       projectId ? service.getMeasuredTokens(projectId) : null,
+      requirePermission(context.db, context.userId, context.orgId, "project.update"),
     ]);
-    return jsonResponse({ profile, measuredTokens });
+    return jsonResponse({ profile, measuredTokens, canEdit: !(canUpdate instanceof Response) });
   } catch (error) {
     return handleError(error);
   }

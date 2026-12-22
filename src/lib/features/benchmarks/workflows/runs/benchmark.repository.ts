@@ -1,3 +1,4 @@
+import type { Recommendation } from "../../../../modules/recommendation-engine/recommendation.schema";
 import { createHash } from "node:crypto";
 import { type Db, ObjectId, type Document, type Filter } from "mongodb";
 import {
@@ -799,6 +800,23 @@ export class BenchmarkRepository {
         { $set: setFields },
         { returnDocument: "after" },
       );
+  }
+
+  /** Replaces a pick's projected cost with one worked out from the plan as it is now. */
+  async setRecommendationProjection(
+    id: ObjectId,
+    modelId: string,
+    projection: Partial<Recommendation>,
+  ): Promise<void> {
+    await this.db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).updateOne(
+      { _id: id, organizationId: this.orgId },
+      {
+        $set: Object.fromEntries(
+          Object.entries(projection).map(([key, value]) => [`recommendations.recommendations.$[pick].${key}`, value]),
+        ),
+      },
+      { arrayFilters: [{ "pick.modelId": modelId }] },
+    );
   }
 
   // ── Sharing ─────────────────────────────────────────────────────

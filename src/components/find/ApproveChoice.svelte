@@ -5,6 +5,7 @@
 	 * Opened from the model choice on the comparison's results page.
 	 */
 	import { decisionCandidates, reasonProblem, NO_BENCHMARK_REASON_MIN } from "./decide-without-benchmark";
+	import WorkloadPrompt from "../finops/WorkloadPrompt.svelte";
 	import type { QuickCompareRecord } from "../../lib/quick-compare-api";
 
 	interface Props {
@@ -32,6 +33,7 @@
 	let overrideReason = $state("");
 	let guardrailWarnings = $state<string[] | null>(null);
 	let busy = $state(false);
+	let estimate = $state<WorkloadPrompt>();
 	let error = $state<string | null>(null);
 
 
@@ -48,6 +50,7 @@
 		busy = true;
 		error = null;
 		try {
+			if (estimate && !(await estimate.settle())) return;
 			const res = await fetch(`/api/orgs/${orgId}/projects/${projectId}/decision-without-benchmark`, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -91,6 +94,7 @@
 		</p>
 		<textarea id="{formId}-reason" class="form-input mt-1 w-full" rows="3" bind:this={reasonField} bind:value={reason} disabled={busy}></textarea>
 	</div>
+	<WorkloadPrompt bind:this={estimate} {orgId} {projectId} why="Without an estimate, the decision has no monthly cost and a cost limit can't be checked." />
 	{#if guardrailWarnings}
 		<div>
 			<ul class="mb-2 list-disc pl-5 text-sm text-amber-800 dark:text-amber-200">

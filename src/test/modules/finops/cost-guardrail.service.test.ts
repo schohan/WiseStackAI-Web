@@ -5,6 +5,7 @@ import {
   setupTestDb,
   teardownTestDb,
 } from "../../helpers/mongodb";
+import { WorkloadProfileService } from "../../../lib/features/finops/workflows/portfolio/workload-profile.service";
 import { CostGuardrailService } from "../../../lib/features/finops/workflows/portfolio/cost-guardrail.service";
 import { DecisionHistoryService } from "../../../lib/features/benchmarks/workflows/runs/decision-history.service";
 import { BenchmarkService } from "../../../lib/features/benchmarks/workflows/runs/benchmark.service";
@@ -141,6 +142,51 @@ describe("CostGuardrailService", () => {
         .collection("auditLogs")
         .countDocuments({ action: "finops.guardrail.override" }),
     ).toBe(1);
+  });
+});
+
+describe("estimates added after a run", () => {
+  it("checks the limit against the plan as it is now, not the cost the run recorded", async () => {
+    const guardrails = new CostGuardrailService(db, orgId);
+    const plans = new WorkloadProfileService(db, orgId);
+    await guardrails.upsert({ scope: "project", projectId: String(projectId), maxProjectedMonthlyUsd: 100 }, context);
+    const modelId = new ObjectId();
+    await db.collection("stagedModels").insertOne({ _id: modelId, pricing: { input1kTokens: 0.01, output1kTokens: 0.01, currency: "USD" } });
+    const submit = (costs = {}) => guardrails.enforceSelection({
+      projectId: String(projectId), selectionType: "approval", resourceId: new ObjectId(), modelId: String(modelId), costs, ctx: context,
+    });
+    const expect1kTokensEach = (requestsPerPeriod: number) => plans.upsert({
+      scope: "project", projectId: String(projectId), name: "Plan",
+      scenarios: { base: { requestsPerPeriod, requestPeriod: "month", inputTokensPerRequest: 1_000, outputTokensPerRequest: 0, daysPerMonth: 30 } },
+    }, actorId);
+
+    await expect(submit()).rejects.toThrow("guardrail");
+    await expect1kTokensEach(1_000); // $10 a month
+    await expect(submit()).resolves.toEqual([]);
+    await expect(submit({ projectedMonthlyCostUsd: 900 })).resolves.toEqual([]);
+    await expect1kTokensEach(20_000); // $200 a month
+    await expect(submit({ projectedMonthlyCostUsd: 1 })).rejects.toMatchObject({ warnings: [{ actualUsd: 200 }] });
+  });
+
+  it("records the current estimate on the submitted decision", async () => {
+    const modelId = new ObjectId();
+    await db.collection("stagedModels").insertOne({ _id: modelId, pricing: { input1kTokens: 0.01, output1kTokens: 0.01, currency: "USD" } });
+    const { insertedId } = await db.collection(BENCHMARKS_COLLECTION).insertOne({
+      organizationId: orgId, teamId, projectId, modelIds: [modelId], datasetId: new ObjectId(), name: "Run", status: "completed", createdAt: new Date(),
+      recommendations: { recommendations: [
+        { tier: "balanced", modelId: String(modelId), modelName: "Picked", observedTestRunCostUsd: 0.5 },
+        { tier: "budget", modelId: String(new ObjectId()), modelName: "Other" },
+      ] },
+    });
+    await new WorkloadProfileService(db, orgId).upsert({
+      scope: "project", projectId: String(projectId), name: "Plan",
+      scenarios: { base: { requestsPerPeriod: 1_000, requestPeriod: "month", inputTokensPerRequest: 1_000, outputTokensPerRequest: 0, daysPerMonth: 30 } },
+    }, actorId);
+
+    const { benchmark } = await new BenchmarkService(db, orgId).submitRecommendation(insertedId, { tier: "balanced" }, context);
+    const [picked, other] = benchmark.recommendations!.recommendations;
+    expect(picked).toMatchObject({ projectedMonthlyCostUsd: 10, projectedAnnualCostUsd: 120, observedTestRunCostUsd: 0.5 });
+    expect(other).not.toHaveProperty("projectedMonthlyCostUsd");
   });
 });
 

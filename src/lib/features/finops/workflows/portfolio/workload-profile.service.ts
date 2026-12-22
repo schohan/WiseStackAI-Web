@@ -1,13 +1,15 @@
 import { type Db, ObjectId } from "mongodb";
-import type { ModelDocument } from "../../../model-registry/workflows/catalog/model-registry.schema";
+import { STAGED_MODELS_COLLECTION, type ModelDocument } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { PROJECTS_COLLECTION } from "../../../../modules/projects/project.schema";
 import {
   type PricingSnapshot,
+  type ProjectedCost,
   type UpsertWorkloadProfileInput,
   type WorkloadProfileDocument,
   type WorkloadScenario,
   WorkloadProfileValidationError,
 } from "./cost-projection.schema";
+import { projectCost } from "./cost-projection";
 import { WorkloadProfileRepository } from "./workload-profile.repository";
 import { requestsPerMonth } from "../../../../find/workload-defaults";
 import { measureTokens, type MeasuredTokens } from "./measured-tokens";
@@ -30,6 +32,30 @@ export class WorkloadProfileService {
     if (!(await finOpsPlanningEnabled(this.db, this.orgId))) return null;
     const context = await this.resolveContext(input, false);
     return this.repo.findEffective(context);
+  }
+
+  /**
+   * What a model would cost under the plan as it is now, at today's registry price. Null without a
+   * plan, or when the model or its price isn't known.
+   */
+  async projectModel(input: { teamId?: string; projectId?: string; modelId: string }): Promise<ProjectedCost | null> {
+    if (!ObjectId.isValid(input.modelId)) return null;
+    const profile = await this.getEffective(input);
+    if (!profile) return null;
+    const model = await this.db
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
+      .findOne({ _id: new ObjectId(input.modelId) });
+    if (!model) return null;
+    const projection = projectCost(
+      profile.scenarios.base,
+      {
+        inputUsdPer1kTokens: model.pricing?.input1kTokens,
+        outputUsdPer1kTokens: model.pricing?.output1kTokens,
+        currency: model.pricing?.currency,
+      },
+      { assumptions: profile.assumptions },
+    );
+    return projection.projectedMonthlyCostUsd === null ? null : projection;
   }
 
   /** Average token counts from the project's live runs, or null when it has none. */

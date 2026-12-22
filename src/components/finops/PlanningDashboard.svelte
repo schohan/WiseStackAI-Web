@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { MonthlyRange, PlannedApproval, PortfolioProject } from "../../lib/features/finops/workflows/portfolio/portfolio-planning.service";
 	import { FIND_ROUTES } from "../../lib/find/routes";
+	import WorkloadPrompt from "./WorkloadPrompt.svelte";
 	import { startingNumberCount } from "../../lib/find/workload-defaults";
 
 	interface WarningLimit {
@@ -41,8 +42,10 @@
 	let scope = $state<"organization" | "team" | "project">("organization");
 	let selectedTeamId = $state("");
 	let selectedProjectId = $state("");
-	let maxMonthly = $state("");
-	let maxPerRequest = $state("");
+	// A number input gives null once it is cleared.
+	let maxMonthly = $state<number | null>(null);
+	let estimate = $state<WorkloadPrompt>();
+	let maxPerRequest = $state<number | null>(null);
 
 	let teams = $derived(
 		Array.from(
@@ -65,6 +68,14 @@
 	$effect(() => {
 		void load();
 	});
+
+	/** Projects this limit would cover that have no expected volume, so every approval in them would warn. */
+	const limitGiven = $derived(maxMonthly !== null || maxPerRequest !== null);
+	const uncovered = $derived(
+		scope === "project" || (scope === "team" && !selectedTeamId)
+			? []
+			: scopedProjects.filter((project) => !project.workload || project.workload.sources.requests === "default"),
+	);
 
 	async function load() {
 		loading = true;
@@ -91,6 +102,7 @@
 		error = null;
 		success = null;
 		try {
+			if (estimate && !(await estimate.settle())) return;
 			const response = await fetch(`/api/orgs/${orgId}/finops/guardrails`, {
 				method: "PUT",
 				headers: { "Content-Type": "application/json" },
@@ -98,8 +110,8 @@
 					scope,
 					...(scope === "team" ? { teamId: selectedTeamId } : {}),
 					...(scope === "project" ? { projectId: selectedProjectId } : {}),
-					maxProjectedMonthlyUsd: maxMonthly === "" ? undefined : Number(maxMonthly),
-					maxCostPerRequestUsd: maxPerRequest === "" ? undefined : Number(maxPerRequest),
+					maxProjectedMonthlyUsd: maxMonthly ?? undefined,
+					maxCostPerRequestUsd: maxPerRequest ?? undefined,
 				}),
 			});
 			const body = (await response.json().catch(() => ({}))) as { error?: string };
@@ -320,6 +332,21 @@
 							<input class="form-input mt-1 w-full" type="number" min="0" step="0.000001" bind:value={maxPerRequest} />
 						</label>
 					</div>
+					{#if limitGiven && scope === "project" && selectedProjectId}
+						{#key selectedProjectId}
+							<WorkloadPrompt bind:this={estimate} {orgId} projectId={selectedProjectId} why="A cost limit is checked against an estimate. Without one, every approval in this project gets a warning." onsaved={() => void load()} />
+						{/key}
+					{:else if limitGiven && uncovered.length > 0}
+						<div class="notice notice--warning text-sm">
+							<p>{plural(uncovered.length, "project")} here {uncovered.length === 1 ? "has" : "have"} no request estimate, so this limit can't be checked properly. Add one:</p>
+							<ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+								{#each uncovered.slice(0, 5) as project (project.projectId)}
+									<li><a class="link" href="{FIND_ROUTES.projectSettings(project.projectId)}#workload-planning">{project.projectName}</a></li>
+								{/each}
+								{#if uncovered.length > 5}<li>and {uncovered.length - 5} more</li>{/if}
+							</ul>
+						</div>
+					{/if}
 					<p class="text-xs text-ink-subtle">Selections that exceed a limit show a warning and require an audited override reason.</p>
 					<button aria-busy={saving} class="btn btn--primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save guardrail"}</button>
 				</form>

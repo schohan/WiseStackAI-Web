@@ -49,6 +49,11 @@ Trigger: a member opens `/app/planning` (`pages/app/planning.astro`) or saves a 
 Quick compare snapshots the effective profile on each run as decision evidence. When a provider reports only a
 total token count, projections split it evenly between input and output and say so in their assumptions.
 
+The estimate is also asked for where it is needed (`components/finops/WorkloadPrompt.svelte`): setting a cost limit on
+Planning, submitting a model for approval (from a run or a comparison), and a watch that has cheaper-model alerts on. It
+shows only when the project has no plan or its request volume is still the starting number, it never blocks the action,
+and it saves a project plan. Someone without `project.update` is told to ask for one (`canEdit` in the `GET`).
+
 ### Guardrails
 
 Trigger: an admin saves a policy, or a selection path calls `CostGuardrailService.enforceSelection`.
@@ -57,9 +62,10 @@ Trigger: an admin saves a policy, or a selection path calls `CostGuardrailServic
    `PUT finops/guardrails` (`billing.manage`) saves a policy. Both need the `enableCostGuardrails` flag.
 2. A policy has a scope (`organization | team | project`), and optional `maxProjectedMonthlyUsd` and
    `maxCostPerRequestUsd`. The effective policy resolves project, then team, then organization.
-3. `enforceSelection` returns no warnings if the flag is off or no policy applies. If the projected cost exceeds
-   the policy and no `overrideReason` is given, it throws `CostGuardrailWarningError`; routes return
-   409 `COST_GUARDRAIL_WARNING` with the warnings.
+3. `enforceSelection` works out the model's cost from the plan and registry price as they are now; the costs passed in
+   are used only when that can't be done. A submitted decision records the same figures. It returns no warnings if the
+   flag is off or no policy applies. If the projected cost exceeds the policy and no `overrideReason` is given, it
+   throws `CostGuardrailWarningError`; routes return 409 `COST_GUARDRAIL_WARNING` with the warnings.
 4. Retrying with a non-empty reason writes a `costGuardrailOverrides` record and a `finops.guardrail.override`
    audit entry, and the selection proceeds.
 
@@ -106,6 +112,7 @@ A flag that is off returns 403 `FEATURE_DISABLED`. Flag checks are `requireFinOp
 | `lib/features/finops/workflows/portfolio/workload-profile.service.ts` | Profile precedence and save |
 | `lib/features/finops/workflows/portfolio/measured-tokens.ts` | Average tokens from live runs |
 | `lib/features/finops/workflows/portfolio/cost-guardrail.service.ts` | Policies, `enforceSelection`, overrides |
+| `lib/find/workload-plan.ts` | When to ask for an estimate, and what the answer saves |
 | `lib/features/finops/workflows/portfolio/finops-access.ts` | Flag checks |
 | `pages/api/orgs/[orgId]/finops/` | Routes |
 

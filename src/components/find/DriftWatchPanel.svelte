@@ -7,6 +7,8 @@
 	import { onMount } from "svelte";
 	import DriftAlertNotice from "../drift/DriftAlertNotice.svelte";
 	import DriftOrgSettings from "../drift/DriftOrgSettings.svelte";
+	import WorkloadPrompt from "../finops/WorkloadPrompt.svelte";
+	import { fetchWorkloadPlan, needsEstimate } from "../../lib/find/workload-plan";
 	import WatchRow from "../drift/WatchRow.svelte";
 	import WatchSwitch from "../drift/WatchSwitch.svelte";
 	import { alertHeading, fetchDriftAlert, isSettledAlert, type DriftAlertView } from "../../lib/drift-alerts";
@@ -146,6 +148,11 @@
 			});
 			enabled = benchmark.driftWatch?.enabled ?? false;
 			onupdated?.(benchmark.driftWatch);
+			// Turned on from the closed row: open it when cheaper-model alerts still need an estimate.
+			if (enabled && collapsible && !open && projectId && selectedTypes.has("economic")) {
+				const plan = await fetchWorkloadPlan(orgId, projectId);
+				if (plan && needsEstimate(plan)) open = true;
+			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not change the watch";
 			enabled = driftWatch?.enabled ?? false;
@@ -230,6 +237,10 @@
 					<dd>{watchTypes.filter((wt) => selectedTypes.has(wt.id)).map((wt) => wt.label).join(", ")}</dd>
 				{/if}
 			</dl>
+		{/if}
+
+		{#if enabled && projectId && canConfigure && selectedTypes.has("economic")}
+			<WorkloadPrompt {orgId} {projectId} why="Cheaper-model alerts need an estimate to work out the saving." />
 		{/if}
 
 		{#if withoutBenchmark}

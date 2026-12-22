@@ -13,6 +13,7 @@ import {
   type UpsertCostGuardrailPolicyInput,
 } from "./cost-guardrail.schema";
 import { costGuardrailsEnabled, requireCostGuardrails } from "./finops-access";
+import { WorkloadProfileService } from "./workload-profile.service";
 
 interface GuardrailContext {
   headers: Headers;
@@ -213,7 +214,9 @@ export class CostGuardrailService {
     if (!(await costGuardrailsEnabled(this.db, this.orgId))) return [];
     const policy = await this.getEffective(input);
     if (!policy) return [];
-    const warnings = evaluateCostGuardrail(policy, input.costs);
+    // The costs passed in were worked out when the run finished; the plan may be newer, or didn't exist then.
+    const current = await new WorkloadProfileService(this.db, this.orgId).projectModel(input);
+    const warnings = evaluateCostGuardrail(policy, current ?? input.costs);
     if (warnings.length === 0) return [];
     const reason = input.overrideReason?.trim();
     if (!reason) {

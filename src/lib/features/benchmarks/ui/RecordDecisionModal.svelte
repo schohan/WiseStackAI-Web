@@ -1,20 +1,23 @@
 <script lang="ts">
 	import { onMount } from "svelte";
+	import WorkloadPrompt from "../../../../components/finops/WorkloadPrompt.svelte";
 
 	interface Props {
+		orgId: string;
 		modelName: string;
 		linkedProjectId: string;
 		onconfirm: (reason: string) => Promise<void>;
 		onclose: () => void;
 	}
 
-	let { modelName, linkedProjectId, onconfirm, onclose }: Props = $props();
+	let { orgId, modelName, linkedProjectId, onconfirm, onclose }: Props = $props();
 	const dialogId = $props.id();
 	let dialog: HTMLDialogElement;
 
 	let reason = $state("");
 	let error = $state<string | null>(null);
 	let submitting = $state(false);
+	let estimate = $state<WorkloadPrompt>();
 
 	onMount(() => {
 		dialog.showModal();
@@ -26,6 +29,7 @@
 		submitting = true;
 		error = null;
 		try {
+			if (estimate && !(await estimate.settle())) return;
 			await onconfirm(reason.trim());
 			dialog.close();
 		} catch (err) {
@@ -59,6 +63,9 @@
 			Reason (optional)
 			<textarea class="form-input mt-1 w-full" rows="3" bind:value={reason} disabled={submitting}></textarea>
 		</label>
+		{#if linkedProjectId}
+			<WorkloadPrompt bind:this={estimate} {orgId} projectId={linkedProjectId} why="Without an estimate, the decision has no monthly cost and a cost limit can't be checked." />
+		{/if}
 		{#if error}
 			<p role="alert" class="text-sm text-danger">{error}</p>
 		{/if}
