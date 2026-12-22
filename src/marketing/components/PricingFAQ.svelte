@@ -14,7 +14,7 @@
     {
       question: "What are credits used for?",
       answer:
-        "Every plan includes every feature. Quick Compares, benchmarks, dataset synthesis and functional drift checks use credits. Check the estimate before starting a run.",
+        "Every plan includes every feature. Quick Compares, benchmarks, dataset synthesis, answer watches and functional drift checks use credits. Check the estimate before starting a run.",
     },
     {
       question: "Do you charge per seat?",

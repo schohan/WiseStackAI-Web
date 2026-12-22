@@ -15,11 +15,22 @@ import SectionHeading from "../marketing/components/SectionHeading.astro";
 
   <Section variant="alt">
     <div class="max-w-3xl mx-auto mkt-prose">
+      <h2>December 2026</h2>
+      <ul>
+        <li><strong>Estimates from real usage.</strong> Enter your production totals, or read them from a provider's usage CSV in your browser, and Planning works out the monthly cost.</li>
+        <li><strong>Better cost estimates.</strong> Token counts can come from your own test runs, a low and high volume show the cost as a range, and every number is labelled with where it came from.</li>
+        <li><strong>Estimates when you need them.</strong> WiseStackAI asks for your expected requests when you set a cost limit, submit a model for approval, or watch for cheaper models. Approvals are checked against the current estimate and price.</li>
+        <li><strong>Cheaper alternatives you can trust.</strong> Planning only suggests models that meet the project's requirements, cost less, and have an equal or higher published score.</li>
+        <li><strong>Clearer comparison results.</strong> The page opens with the chosen model, its approval and its watches, and the next step to take.</li>
+        <li><strong>Sortable benchmark results.</strong> Sort the results table by any column.</li>
+      </ul>
+
       <h2>Current capabilities</h2>
       <ul>
         <li>Projects bring together prompts, datasets, Quick Compares, benchmarks, and approved models for one use case.</li>
-        <li>Quick Compare runs one prompt against the top-scored models in a category and records a winner. Benchmarks score a shortlist of models on a versioned golden dataset.</li>
-        <li>Drift monitoring watches approved models for registry changes and supports scheduled dataset checks.</li>
+        <li>Quick Compare runs one prompt against the top-scored models in a category, so you can compare the answers and choose one. Benchmarks score a shortlist of models on a versioned golden dataset.</li>
+        <li>Planning estimates the production cost of approved models, and cost limits flag choices that go over.</li>
+        <li>Drift monitoring checks whether a chosen model still answers the same way, watches approved models for changes and cheaper alternatives, and supports scheduled dataset checks.</li>
         <li>Organization API keys provide REST and MCP access.</li>
       </ul>
       <p>Every plan includes every feature; plans differ by limits and included credits. Drift monitoring is rolling out per organization.</p>

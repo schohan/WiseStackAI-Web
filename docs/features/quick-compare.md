@@ -4,7 +4,7 @@
 
 Runs one prompt (plus optional context and attachment) against the top N scored models for a category, inside a
 project, so a team can read the answers side by side, judge them, and pick a winner. It is the project's
-**Shortlist** stage, before Benchmark.
+**Comparisons** tab, before Benchmark.
 
 Non-goals:
 
@@ -18,7 +18,7 @@ Non-goals:
 
 ### Run a comparison
 
-Trigger: a member with `quickCompare.run` submits the wizard at `/app/projects/[projectId]/shortlist/new`
+Trigger: a member with `quickCompare.run` submits the wizard at `/app/projects/[projectId]/compare/new`
 (`POST /api/orgs/[orgId]/quick-compare`, returns 202).
 
 Steps:
@@ -58,6 +58,13 @@ Invariants:
 - `POST [matchId]/save-case` saves the prompt and answer as a golden dataset case (needs `dataset.create`).
 - `POST [matchId]/lifecycle` with `action` `archive`, `restore` or `delete`.
 - `DELETE [matchId]` cancels a running comparison and refunds its credits.
+
+### After a choice
+
+The results page opens with an outcome card: the chosen model, its benchmark, approval and watches, and one button for
+the next step. From there a member can benchmark the choice, submit it for approval without a benchmark (with a reason
+and a workload estimate; see [FinOps](finops.md)), or watch it (see [drift](drift.md)). Details:
+`docs/runbooks/06-projects-and-quick-compare.md`.
 
 ### Estimate and preview
 
@@ -113,7 +120,8 @@ it (for example generation), and `lib/legacy-env.ts` refuses the old `FEATURE_OP
 | `lib/features/quick-compare/workflows/quick-compare/save-as-case.ts` | Save as golden dataset case |
 | `lib/modules/model-run/` | Live and mock model calls |
 | `pages/api/orgs/[orgId]/quick-compare/` | Tenant routes |
-| `pages/app/projects/[projectId]/shortlist/` | List, new, and result pages |
+| `pages/app/projects/[projectId]/compare/` | New and result pages (`shortlist/` redirects old links) |
+| `lib/comparison-outcome.ts` | Rules for the outcome card: approval status, watches, next step |
 | `components/quick-compare/` | Wizard, prompt picker, results |
 
 ## Not built

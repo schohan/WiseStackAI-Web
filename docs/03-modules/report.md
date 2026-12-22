@@ -18,7 +18,7 @@ audit and compliance conformity.
 
 | Type | Payload |
 | --- | --- |
-| `cost_planning` | Portfolio planning dashboard: per-project assumptions and workload profile, projected economics, observed test-run costs, alternatives, and platform credits. Credits stay a separate category and are never netted against projected or observed costs. |
+| `cost_planning` | Portfolio planning dashboard: per-project assumptions and workload profile (with where each number came from), projected economics, observed test-run costs, alternatives, and platform credits. Credits stay a separate category and are never netted against projected or observed costs. |
 | `decision_audit` | The org's audit log entries (up to 10,000). |
 | `compliance_conformity` | Current approved-model compliance posture and the org's policies. |
 

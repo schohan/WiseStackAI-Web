@@ -1,10 +1,17 @@
+# Docs and public pages: catch up with December's changes (2026-12-21, built)
+
+- [x] 1. Home, features, pricing and changelog: estimates from real usage, cost limits, model watches, comparison outcome. Removed the "shared models across workspaces" claim.
+- [x] 2. Feature docs, product docs, module docs and the README.
+
+---
+
 # Planning estimate: measured tokens, a range, and labels (2026-12-21, built)
 
 - [x] 1. Suggest token counts from the project's live benchmark runs, or its live comparisons.
 - [x] 2. Optional low and high request volume; Planning shows the cost as a range.
 - [x] 3. Each number is labelled: starting number, estimate or measured.
 - [x] 4. Ask for the estimate when someone sets a cost limit, submits a model for approval or turns on a watch. The limit is checked against the plan as it is now, not the one the run used.
-- [ ] 5. Later: accept real usage (a pasted monthly total or a provider usage export).
+- [x] 5. Accept real usage: totals typed in, or a provider's usage CSV, read in the browser and checked before use. Not yet tried with a real export file.
 
 ---
 

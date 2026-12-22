@@ -76,7 +76,9 @@ Trigger: a completed run.
 - `GET recommendations` (`benchmark.read`) lists tiers; `POST recommendations/select` (`benchmark.run`) records the
   chosen tier.
 - `POST approve-model` (`benchmark.run`) proposes a tier as the project's model (`submitRecommendation`). Cost
-  guardrails from [FinOps](finops.md) run here. `POST recommendation` (`benchmark.run`) resubmits or withdraws it.
+  guardrails from [FinOps](finops.md) run here, against the current workload plan and registry price; the pick's stored
+  projection is replaced with the same figures.
+  `POST projects/[projectId]/decision-without-benchmark` does the same for a comparison's choice. `POST recommendation` (`benchmark.run`) resubmits or withdraws it.
 - `GET/POST review-recommendation` (`benchmark.approve` to decide) lets a different user approve or reject it.
   Approval sets `approvedModel`; `POST projects/[projectId]/accept-benchmark` (`project.update`) also sets it.
   A project has one current approved model per scenario; a later approval sets `supersededAt` / `supersededBy` on

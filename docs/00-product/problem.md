@@ -39,8 +39,8 @@ Who feels this, and how they use the product: [personas.md](personas.md).
 - **Benchmarks and recommendations.** Run the shortlist on a golden dataset in the background, then get Performance, Budget and Balanced recommendations.
 - **Decisions.** A recommended model is proposed, reviewed (with comments) and approved; approval sets the project's approved model for that scenario. Decisions can be exported as a brief.
 - **Governance.** Compliance policies filter models; an append-only audit log can be searched and exported.
-- **Cost.** Planning (projected cost, guardrails, overlap across projects) and spend views.
-- **Drift watch.** Scheduled checks on approved models for price changes, deprecations and new matching models. It ships behind a release flag that is off by default.
+- **Cost.** Planning (projected cost from estimates or real usage, cheaper alternatives, guardrails) and spend views.
+- **Drift watch.** Scheduled checks on approved models for price changes, deprecations and new matching models, and on a comparison's chosen model for changed answers. It ships behind a release flag that is off by default.
 
 Feature detail lives in [`docs/features/`](../features/README.md) and the module docs under [`docs/03-modules/`](../03-modules/). What is built and what is not: [user-stories-by-module.md](user-stories-by-module.md).
 

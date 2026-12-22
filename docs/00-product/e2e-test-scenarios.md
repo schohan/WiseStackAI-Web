@@ -80,7 +80,7 @@ Background jobs (benchmarks, Quick Compare, synthesis) need a running worker; us
 
 | ID | Story | Page | Scenario | Spec |
 | --- | --- | --- | --- | --- |
-| E2E-F18-001 | UC-2.1, 2.6 | `/app/planning`, `/app/spend`, `/app/settings/reports` | Projected cost and guardrails show on Planning; spend shows on Spend; a cost-planning report downloads as CSV. | `test/e2e/finance-user.spec.ts` (visits `/app/recommendations`, which does not exist) |
+| E2E-F18-001 | UC-2.1, 2.6 | `/app/planning`, `/app/spend`, `/app/settings/reports` | Projected cost and guardrails show on Planning; a guardrail for a project with no estimate asks for one; spend shows on Spend; a cost-planning report downloads as CSV. | `test/e2e/finance-user.spec.ts` (visits `/app/recommendations`, which does not exist) |
 
 ---
 

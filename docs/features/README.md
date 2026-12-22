@@ -22,7 +22,7 @@ One file per feature, in the shape of [`_template.md`](_template.md).
 | [Benchmarks](benchmarks.md) | Runs a golden dataset against models, scores and ranks them, records the decision |
 | [Billing](billing.md) | Plans, Stripe subscription, credit balance and ledger, plan limits |
 | [Drift](drift.md) | Watches a project's approved model for catalog changes and raises alerts |
-| [FinOps](finops.md) | Cost projection from workload profiles, planning view, cost guardrails |
+| [FinOps](finops.md) | Production cost from estimates or real usage, planning view, cost guardrails |
 | [Golden datasets](golden-datasets.md) | Versioned test datasets per project |
 | [Golden synthesis](golden-synthesis.md) | Drafts test cases and criteria from contexts, documents or images |
 | [Model collections](model-collections.md) | Named, shareable lists of catalog models |

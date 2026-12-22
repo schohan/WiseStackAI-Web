@@ -41,7 +41,8 @@ budget limits. It prices at the cheapest allowed host when the org has a hosting
 
 Each `Recommendation` carries `observedTestRunCostUsd` (benchmark only) and, when the project or team
 has a workload profile, `projectedCostPerRequestUsd`, `projectedMonthlyCostUsd` and
-`projectedAnnualCostUsd` from the FinOps cost domain. `projectedMonthlyCost` is a deprecated alias,
+`projectedAnnualCostUsd` from the FinOps cost domain. They are worked out when the run finishes; submitting a pick
+replaces its figures with ones from the current workload plan and registry price. `projectedMonthlyCost` is a deprecated alias,
 set only when a projection exists.
 
 ## Access

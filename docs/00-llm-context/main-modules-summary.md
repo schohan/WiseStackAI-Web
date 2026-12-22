@@ -8,8 +8,8 @@ One row per feature or module: what it does, its doc, and its code. Code paths a
 | --- | --- | --- | --- |
 | Benchmarks | Score shortlisted models on a golden dataset, rank them, recommend Performance / Budget / Balanced, record the approved model per scenario | [benchmarks](../features/benchmarks.md) | `lib/features/benchmarks/` |
 | Billing | Plans, credits, Stripe checkout and portal, plan limits | [billing](../features/billing.md) | `lib/features/billing/` |
-| Drift | Watch an approved model; scheduled re-checks and alerts | [drift](../features/drift.md) | `lib/features/drift/` |
-| FinOps | Workload profiles, cost projections, cost guardrails (`/app/planning`) | [finops](../features/finops.md) | `lib/features/finops/` |
+| Drift | Watch an approved model or a comparison's choice; scheduled re-checks and alerts | [drift](../features/drift.md) | `lib/features/drift/` |
+| FinOps | Workload profiles (estimated, from test runs, or from real usage), cost projections, cost guardrails (`/app/planning`) | [finops](../features/finops.md) | `lib/features/finops/` |
 | Golden datasets | Versioned test cases per project: upload, samples, case files, task types, criteria, PII scan | [golden-datasets](../features/golden-datasets.md) | `lib/features/golden-datasets/` |
 | Golden synthesis | Draft cases or criteria from text, documents, images or one example prompt; review and commit | [golden-synthesis](../features/golden-synthesis.md) | `lib/features/golden-synthesis/` |
 | Model collections | Named, shareable lists of catalog models | [model-collections](../features/model-collections.md) | `lib/features/model-collections/` |

@@ -6,12 +6,12 @@ Read this first before you write or change application code. Pair it with [codin
 
 WiseStackAI helps a team pick, check and keep watching the LLM it uses for one application. The model market changes every month, published benchmarks rarely match a team's workload, and the cost of a poor fit is large. WiseStackAI keeps one record per application: the candidates, the evidence and the decision.
 
-Core workflow: create a project → browse and compare the catalog → shortlist models (optionally run a Quick Compare on one prompt) → pick, upload or draft a golden dataset → run a benchmark → get Performance / Budget / Balanced recommendations → approve one model per scenario → optionally watch it for drift.
+Core workflow: create a project → browse and compare the catalog → shortlist models (optionally run a Quick Compare on one prompt) → pick, upload or draft a golden dataset → run a benchmark → get Performance / Budget / Balanced recommendations → approve one model per scenario → optionally watch it for changes.
 
 Three ways to compare models, each answering a different question:
 
 - **Catalog Compare** (`/app/compare`): published registry scores side by side. No model calls.
-- **Quick Compare** (project Shortlist stage, `/app/projects/:id/shortlist`): one prompt (plus optional context or image) sent to the top N scored models in a category. A `quick_compare` worker job.
+- **Quick Compare** (project Comparisons tab, `/app/projects/:id/compare`): one prompt (plus optional context or image) sent to the top N scored models in a category. A `quick_compare` worker job.
 - **Benchmarks** (`/app/projects/:id/benchmark`): a versioned golden dataset scored with deterministic and judge metrics. A `benchmark_run` worker job.
 
 **Prompts** belong to one project (`/app/projects/:id/prompt`) and are reused by Try this model, Quick Compare and benchmarks (each run records the version it sent).
@@ -79,7 +79,7 @@ Collection names come from the `*_COLLECTION` constants in each `*.schema.ts`.
 
 **Global:** Better Auth's `users`, `sessions`, `accounts`, `verifications` (plural, `usePlural: true`) and `rateLimits`; `roles`, `permissions`, `rolePermissions`; `systemConfig`; catalog: `providers`, `stagedModels`, `inferenceModels` (with stored `scoring`), `providerConnections`, `providerSourcePresets`, `benchmarkScenarios`; platform work: `jobQueue`, `platformJobs`, `registryRefreshJobs`, `registryRefreshOutcomes`, `maintenanceLease`, `exampleShowcases`; `_migrations`, `_seeds`.
 
-**Tenant-scoped (carry `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `promptTemplates`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `benchmarks`, `benchmarkResults`, `benchmarkTraces`, `benchmarkArtifacts`, `benchmarkUnitCheckpoints`, `decisionComments`, `quickCompares`, `quickPrompts`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `billingCommerceEvents`, `providerCostRecords`, `workloadProfiles`, `costGuardrailPolicies`, `costGuardrailOverrides`, `compliancePolicies`, `driftConfigs`, `driftAlerts`, `driftWatchSnapshots`, `reportSnapshots`, `auditLogs`, `apiKeys`, `webhooks`, `webhookDeliveries`, `notifications`, `notificationPreferences`, `a2aTasks`.
+**Tenant-scoped (carry `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `promptTemplates`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `benchmarks`, `benchmarkResults`, `benchmarkTraces`, `benchmarkArtifacts`, `benchmarkUnitCheckpoints`, `decisionComments`, `quickCompares`, `quickPrompts`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `billingCommerceEvents`, `providerCostRecords`, `workloadProfiles`, `costGuardrailPolicies`, `costGuardrailOverrides`, `compliancePolicies`, `driftConfigs`, `driftAlerts`, `driftPromptWatches`, `driftWatchSnapshots`, `reportSnapshots`, `auditLogs`, `apiKeys`, `webhooks`, `webhookDeliveries`, `notifications`, `notificationPreferences`, `a2aTasks`.
 
 ## Plans and feature flags
 

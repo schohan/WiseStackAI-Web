@@ -88,7 +88,7 @@ Uses the product to decide, not to build.
 
 ### Finance User
 
-- Reads planning (projected cost, workload profiles, guardrails) and spend.
+- Reads planning (projected cost, workload profiles, guardrails) and spend, and supplies real usage totals where a project is live.
 - Reviews the Budget recommendation next to Performance and Balanced.
 - Exports cost-planning reports.
 

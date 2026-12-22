@@ -2,14 +2,20 @@
 
 ## Purpose
 
-Watches a project's approved model for catalog changes (price, status, capabilities, compliance terms, newly
-released cheaper models), raises alerts, and can re-run the watched benchmark's canonical dataset to check whether
-a cheaper model keeps the scores.
+Watches two things and raises alerts:
+
+- **A comparison's model choice.** Asks the chosen model the same prompt again and alerts when the answer changes, or
+  when a new matching model arrives.
+- **A project's approved model.** Alerts on catalog changes (price, status, capabilities, compliance terms, newly
+  released or cheaper models), and can re-run the watched benchmark's canonical dataset to check whether a cheaper
+  model keeps the scores.
+
+Both are listed on the project's Watches tab.
 
 Non-goals:
 
 - The catalog write path is [model ingestion](model-ingestion.md) and [model registry](model-registry.md).
-  The scanner only diffs catalog/registry metadata; it never reads production traffic.
+  Nothing here reads production traffic.
 - Benchmark runs are [benchmarks](benchmarks.md). Drift only creates and submits them.
 
 Drift is behind the release flag `enableDriftMonitoring`, which is off by default (the only flag that is).
@@ -27,6 +33,19 @@ Trigger: `PUT benchmarks/[benchmarkId]/drift-watch` (`benchmark.run`) or `PUT pr
   (`canConfigureWatch` in `drift-access.ts`).
 - The watch stores `types` (`economic`, `pricing`, `capability`, `deprecation`, `terms`, `new_model`),
   optional `functionalRecheck`, and `maxChallengers` (default 3, max 10).
+
+- `economic` alerts need a workload profile. The panel asks for one when it is missing (see [FinOps](finops.md)).
+
+### Watch a comparison's choice
+
+Trigger: `PUT quick-compare/[matchId]/watch` (`drift.configure` and `quickCompare.run`). Code:
+`lib/features/drift/workflows/prompt-check/`.
+
+- Each due scan queues one `drift_prompt_check` job per watch. It asks the model again and compares the answer with the
+  baseline by embedding similarity; below the threshold (default 0.85) it raises an `output_changed` alert. A check
+  costs 1 credit, refunded if it fails.
+- New matching models are looked for in the same scan, for free.
+- Steps, routes and failure modes: `docs/runbooks/13-drift-watch.md`.
 
 ### Registry scan
 
@@ -97,6 +116,7 @@ no Slack channel.
 | Collection | Access | Holds |
 | --- | --- | --- |
 | `driftAlerts` | write | Alert type, severity, status, evidence, `reBenchmarkId`, `functionalComparison` |
+| `driftPromptWatches` | write | Watches on a comparison's choice: baseline, threshold, last check, found models |
 | `driftConfigs` | write | Org config: `enabled`, `schedule`, `economicSavingsThresholdPercent` (default 15), `scoreTolerance`, `maxCreditsPerRun`, `publishFunctionalAlerts`, `notifyInApp`, scheduler lease |
 | `driftWatchSnapshots` | write | Last compared catalog snapshot per watched benchmark |
 | `benchmarks` | read/write `driftWatch` | Watches, approvals, re-benchmark runs |

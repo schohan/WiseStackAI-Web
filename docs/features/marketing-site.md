@@ -15,7 +15,7 @@ and log-in. Every page renders on the server (`prerender = false`). It is not a 
 | `/docs`, `/docs/quickstart`, `/docs/authentication`, `/docs/errors` | `pages/docs/` | Markdown from `marketing/content/docs/` (draft entries 404) |
 | `/docs/api`, `/docs/mcp` and their detail pages | `pages/docs/api/`, `pages/docs/mcp/` | Generated from the agent-access catalog (`lib/agent-access/catalog.ts`) |
 | `/blog`, `/blog/<slug>` | `pages/blog/` | Markdown from `marketing/content/blog/`; drafts are hidden |
-| `/about`, `/careers`, `/partners`, `/contact`, `/changelog`, `/status` | `pages/*.astro` | Static copy. Contact lists mail addresses (no form). Status has no live data. |
+| `/about`, `/careers`, `/partners`, `/contact`, `/changelog`, `/status` | `pages/*.astro` | Static copy; the changelog has dated updates above the current capabilities. Contact lists mail addresses (no form). Status has no live data. |
 | `/privacy`, `/terms`, `/cookies`, `/acceptable-use` | `pages/*.astro` | Legal text written inline in each page |
 | `/login`, `/register`, `/reset-password` | `pages/*.astro` | Auth entry points (below) |
 | `/invites/[token]` | `pages/invites/[token].astro` | Invite landing |

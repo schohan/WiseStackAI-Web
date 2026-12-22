@@ -12,8 +12,8 @@
     },
     {
       title: "Compare Prompt Responses",
-      description: "When Quick Compare is enabled, send the same prompt to selected models and record a winner.",
-      details: ["Choose a scoring category or selected models", "Compare responses and judgments", "Save the winner to the project shortlist"],
+      description: "When Quick Compare is enabled, send the same prompt to selected models and choose one.",
+      details: ["Choose a scoring category or selected models", "Compare answers and votes side by side", "See the choice, its approval and its watches in one place"],
     },
     {
       title: "Run a Dataset Evaluation",
@@ -22,13 +22,13 @@
     },
     {
       title: "Record a Model Decision",
-      description: "Review the results, choose a model, and record why you chose it in the evaluation.",
-      details: ["Review model results and individual cases", "Export results as CSV or JSON", "See selection history in the project"],
+      description: "Choose a model, say why, and send it for approval, from a benchmark or straight from a comparison.",
+      details: ["Review model results and individual cases", "Estimate the monthly cost and check it against your limits", "See the decision history in the project"],
     },
     {
       title: "Watch for Model Drift",
-      description: "When drift monitoring is enabled, track a selected model and its baseline evaluation.",
-      details: ["Review registry change alerts", "Configure scheduled checks on a baseline dataset", "Start a re-evaluation from an alert"],
+      description: "When drift monitoring is enabled, find out when a model you chose changes or a better one arrives.",
+      details: ["Re-ask your prompt on a schedule and compare the answers", "Get alerts for price changes, retirement and new or cheaper models", "Start a re-evaluation from an alert"],
     },
   ];
 

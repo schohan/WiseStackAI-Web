@@ -180,7 +180,7 @@ Left: org price overrides per provider and model (discounts, committed rates, pr
 - Each proposal shows savings next to quality change; the owner approves (becomes a Switch decision) or rejects; summary exportable.
 
 ### UC-2.16 — Portfolio dashboard (Partial)
-Planning shows projected cost and overlap. Left: one row per approved model with owner, approval state and approver, last evaluated, drift status, open alerts, monthly cost and dataset quality; filters (stale, drifting, over budget, awaiting approval); CSV export.
+Planning shows projected cost and cheaper alternatives. Left: one row per approved model with owner, approval state and approver, last evaluated, drift status, open alerts, monthly cost and dataset quality; filters (stale, drifting, over budget, awaiting approval); CSV export.
 
 ### UC-2.17 — CI gate (Not built)
 **As an** AI/ML Engineer, **I want** my pipeline to run a benchmark on each prompt or model change and pass or fail the build.

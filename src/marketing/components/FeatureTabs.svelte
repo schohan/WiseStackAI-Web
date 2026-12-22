@@ -43,7 +43,7 @@
           icon: "recommendation",
           name: "Quick Compare",
           description:
-            "When enabled, compare model responses to the same prompt, review judgments, and record a winner.",
+            "When enabled, compare how models answer the same prompt, vote on the answers, and choose one. The choice, its approval and its watches stay together on the result page.",
         },
         {
           icon: "dataset",
@@ -55,7 +55,7 @@
           icon: "evaluation",
           name: "Custom Evaluation",
           description:
-            "When enabled, run selected models on a dataset version and compare quality, latency, and cost.",
+            "When enabled, run selected models on a dataset version, then sort and compare them by quality, latency, and cost.",
         },
         {
           icon: "share",
@@ -67,7 +67,7 @@
           icon: "history",
           name: "Decision History & Audit Trail",
           description:
-            "Review selected approved models and their recorded rationale in the workspace.",
+            "Review approved models and the reasons for them. A model picked from a comparison can be submitted without a benchmark, with a written reason.",
         },
       ],
     },
@@ -75,49 +75,55 @@
       id: "platform",
       label: "Planning & Drift",
       tagline:
-        "Workload-based cost planning, guardrails, and registry-driven monitoring for platform and finance teams.",
+        "Cost estimates, cost limits, and model watches for platform and finance teams.",
       features: [
         {
           icon: "tco",
           name: "Cost Planning Portfolio",
           description:
-            "Review workload-based projections, observed test-run costs, and WiseStack credit usage.",
+            "See what each project's approved models would cost in production, next to benchmark run costs and WiseStack credits.",
         },
         {
           icon: "forecast",
-          name: "Cost Simulation & Forecasting",
+          name: "Workload Estimates",
           description:
-            "Project per-request, monthly, and annual costs from declared request volume and input/output token assumptions.",
+            "Estimate monthly and annual costs from your expected requests, with a low and high range. Token counts can come from your own test runs, and every number shows where it came from.",
+        },
+        {
+          icon: "usage",
+          name: "Real Usage Import",
+          description:
+            "Already in production? Enter your usage totals, or read them from your provider's usage CSV. The file stays in your browser.",
         },
         {
           icon: "guardrail",
           name: "Cost Guardrails",
           description:
-            "Set projected-cost limits by organization, team, or workload, with warnings and audited overrides.",
+            "Set cost limits for an organization, team, or project. Each approval is checked against the current estimate, and going over needs a recorded reason.",
         },
         {
           icon: "drift",
           name: "Drift Monitoring",
           description:
-            "When enabled, watch a selected model for registry changes and configure scheduled checks against its baseline dataset.",
+            "When enabled, re-ask your prompt on a schedule to see if the answer changed, and track price, capability, and retirement changes for approved models.",
         },
         {
           icon: "alert",
           name: "Drift Alerts & Response",
           description:
-            "Review drift alerts and start a re-evaluation from an alert.",
+            "Get alerts for changed answers, new matching models, and cheaper ones, and start a re-evaluation from an alert.",
         },
         {
           icon: "report",
           name: "Planning Reports",
           description:
-            "Export CSV or JSON snapshots of assumptions, projections, test-run economics, and optimization opportunities.",
+            "Export CSV or JSON snapshots of assumptions, projections, test-run costs, and cheaper alternatives.",
         },
         {
           icon: "multiworkload",
-          name: "Portfolio Optimization",
+          name: "Cheaper Alternatives",
           description:
-            "Review requirement-compatible alternatives and shared models across workspaces.",
+            "See up to three models that meet a project's requirements, cost less, and have an equal or higher published score.",
         },
       ],
     },
@@ -197,6 +203,8 @@
     history:
       "M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
     tco: "M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z",
+    usage:
+      "M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5",
     forecast:
       "M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941",
     guardrail:
@@ -230,7 +238,7 @@
   function selectLinkedTab() {
     switch (window.location.hash) {
       case "#model-registry":
-      case "#evaluations":
+      case "#benchmarks":
         activeTab = "team";
         break;
       case "#drift-monitoring":

@@ -49,7 +49,7 @@ Stories marked *(v3)* came from PRD v3 and are listed here once built or partly 
 | SYS-8 / UC-1.3 | As **Engineer**, I create a project for a use case and set its compliance requirements. Each Quick Compare and benchmark picks its own scenario; the project keeps one approved model per scenario. | Built |
 | UC-1.14 | As **Engineer**, I keep prompts in the project, set a default, and use them in Quick Compare, single-model tries and benchmarks ([`docs/03-modules/prompts.md`](../03-modules/prompts.md)). | Built |
 | UC-1.15 *(v3)* | As **Engineer**, the project overview shows the next step and a checklist of done and remaining steps. | Built |
-| UC-2.7 | As **Platform Lead**, I see projects across teams with projected cost and model overlap. | Built (Planning) |
+| UC-2.7 | As **Platform Lead**, I see projects across teams with projected cost and cheaper alternatives. | Built (Planning) |
 
 ## 5. Golden datasets
 
@@ -84,8 +84,8 @@ Stories marked *(v3)* came from PRD v3 and are listed here once built or partly 
 | ID | Story | Status |
 | --- | --- | --- |
 | UC-2.1 | As **Finance / Leader**, I see projected cost by project and actual spend. | Partial: no breakdown by provider over time |
-| UC-2.2 | As **Finance / Engineer**, I model cost with workload profiles (volumes, token mix). | Built |
-| UC-2.3 | As **Platform Lead**, I set cost guardrails at org, team and project scope and handle overrides with a reason. | Built |
+| UC-2.2 | As **Finance / Engineer**, I model cost with workload profiles (volumes, token mix), as an estimate with a low and high range, from test runs, or from real usage (typed totals or a provider's usage CSV). | Built |
+| UC-2.3 | As **Platform Lead**, I set cost guardrails at org, team and project scope and handle overrides with a reason. | Built; checked against the current estimate and price at approval |
 | UC-2.14 *(v3)* | As **Finance**, I enter volumes and our negotiated prices. | Partial: workload profiles; no price overrides |
 | UC-2.6 | As **Finance**, I export a financial report. | Partial: cost-planning report as CSV/JSON |
 
@@ -97,6 +97,7 @@ All drift stories sit behind the `enableDriftMonitoring` release flag, which is 
 | --- | --- | --- |
 | UC-2.4 | As **Platform Lead**, I turn on a scheduled watch for a project's approved models with a canonical dataset. | Built |
 | UC-2.10 *(v3)* | The scanner finds price, capability, terms and deprecation changes and new matching models, and respects compliance policy. | Built; no quality-regression signal |
+| — | As **Engineer**, I watch a comparison's chosen model and hear when its answer to my prompt changes. | Built |
 | UC-2.5 | As **Engineer / Finance / Platform Lead**, I acknowledge, dismiss or re-evaluate an alert, or add a new model as a challenger. | Built |
 | UC-2.12 *(v3)* | The stored golden dataset is re-run on a schedule against the approved model and challengers. | Partial: functional re-check with challengers; no regression thresholds |
 

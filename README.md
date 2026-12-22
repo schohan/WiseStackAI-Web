@@ -2,7 +2,7 @@
 
 WiseStackAI helps teams compare AI models for an application scenario, evaluate them against their own data, and track the resulting model decisions and costs.
 
-Browse the Model Registry, create a Project, then start a prompt-based Quick Compare run or a dataset-backed Benchmark (each picks its own scenario). Review the results in the project and save the model decision. Drift monitoring and cost planning are available where enabled.
+Browse the Model Registry, create a Project, then start a prompt-based Quick Compare run or a dataset-backed Benchmark (each picks its own scenario). Review the results in the project and save the model decision. Planning estimates what the approved models would cost in production, from expected or real usage. Drift monitoring is available where enabled.
 
 ## Contents
 
