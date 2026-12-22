@@ -4,6 +4,7 @@
 	import { tick } from "svelte";
 	import FindModelsJourneyBanner from "../../../../components/find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
+	import SortHeader from "../../../../components/ui/SortHeader.svelte";
 	import Tabs from "../../../../components/ui/Tabs.svelte";
 	import SegmentedControl from "../../../../components/ui/SegmentedControl.svelte";
 	import BenchmarkDecisionRecord from "./BenchmarkDecisionRecord.svelte";
@@ -16,6 +17,7 @@
 	import { TICKET_ROUTING_METRICS } from "../workflows/runs/ticket-routing";
 	import { SMOKE_ROW_LIMIT } from "../../golden-datasets/workflows/datasets/dataset-profile";
 	import { FIND_ROUTES } from "../../../find";
+	import { sortRows, type SortDirection, type TableSort } from "../../../table-sort";
 	import { criteriaChecklist } from "./criteria-checklist";
 	import {
 		createBenchmarkRun,
@@ -813,6 +815,34 @@
 		}
 	}
 
+	/** The column the results table is sorted by; null keeps the ranking, leader first. */
+	let tableSort = $state<TableSort | null>(null);
+
+	/** What a column shows for a model, as something to sort by; null where it shows "—". */
+	function sortValue(row: ModelResult, key: string): number | string | null {
+		const routing = routingCounts.get(row.modelId);
+		if (key === "model") return modelName(row.modelId);
+		if (key === "cost") return exampleRun ? null : (modelRollups[row.modelId]?.totalCost ?? null);
+		if (key === "latency") return exampleRun ? null : (modelRollups[row.modelId]?.avgLatency ?? null);
+		if (key === "failed") return plannedRoutingCalls === null ? null : Math.max(0, plannedRoutingCalls - (routing?.scored ?? 0));
+		const metric = key.slice("metric:".length);
+		if (routingRun && metric === "routing_valid_output") return resultsComplete ? (routing?.invalid ?? 0) : null;
+		if (routingRun && metric === "routing_ticket_pass") return resultsComplete ? (routing?.pass ?? 0) : null;
+		if (routingRun && metric === "routing_queue_match") return resultsComplete ? (routing?.queue ?? 0) : null;
+		return row.scores[metric] ?? null;
+	}
+
+	/** Most metrics are better high; a hallucination rate, or a count of invalid output, is better low. */
+	function bestFirst(metric: string): SortDirection {
+		if (routingRun && metric === "routing_valid_output") return "asc";
+		return effectiveScore(metric, 1) < effectiveScore(metric, 0) ? "asc" : "desc";
+	}
+
+	const tableRows = $derived.by(() => {
+		const sort = tableSort;
+		return sort ? sortRows(comparisonRows, (row) => sortValue(row, sort.key), sort.direction) : comparisonRows;
+	});
+
 	function rollupFor(modelId: string): { totalCost: number; avgLatency: number } {
 		return modelRollups[modelId] ?? { totalCost: 0, avgLatency: 0 };
 	}
@@ -1402,7 +1432,7 @@
 									</li>
 								{:else}
 									<li>
-										<strong>Order and scores.</strong> Models are listed by the run’s quality scoring rules, the leader first.
+										<strong>Order and scores.</strong> Models are listed by the run’s quality scoring rules, the leader first. Select a column heading to sort by it, again to reverse, and once more to return to this order.
 										Each metric column shows that model’s average score.
 										{#if comparisonMetrics.includes("accuracy")}
 											Reference overlap is the share of the expected answer’s words found in the model’s answer, so a correct answer worded differently scores lower.
@@ -1449,20 +1479,20 @@
 						<table class="benchmark-comparison">
 							<thead>
 								<tr>
-									<th scope="col" class="benchmark-comparison-model text-left">Model</th>
+									<SortHeader key="model" first="asc" align="left" class="benchmark-comparison-model text-left" sort={tableSort} onSort={(next) => (tableSort = next)}>Model</SortHeader>
 
 									{#each comparisonMetrics as metric (metric)}
-										<th scope="col" class="text-right">{comparisonMetricLabel(metric)}{#if !routingRun && metric === primaryMetric}<span class="block text-xs font-normal">95% CI</span>{/if}</th>
+										<SortHeader key="metric:{metric}" first={bestFirst(metric)} class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>{comparisonMetricLabel(metric)}{#if !routingRun && metric === primaryMetric}<span class="block text-xs font-normal">95% CI</span>{/if}</SortHeader>
 									{/each}
 									{#if routingRun}
-										<th scope="col" class="text-right">Failed calls</th>
+										<SortHeader key="failed" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Failed calls</SortHeader>
 									{/if}
-									<th scope="col" class="text-right">Run cost</th>
-									<th scope="col" class="text-right">Mean latency</th>
+									<SortHeader key="cost" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Run cost</SortHeader>
+									<SortHeader key="latency" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Mean latency</SortHeader>
 								</tr>
 							</thead>
 							<tbody>
-								{#each comparisonRows as result (result.modelId)}
+								{#each tableRows as result (result.modelId)}
 									{@const rollup = rollupFor(result.modelId)}
 									{@const primaryStats = primaryStatsByModel.get(result.modelId)}
 									{@const routing = routingCounts.get(result.modelId)}

@@ -336,6 +336,25 @@ html[data-busy]::after {
   @apply px-4 py-3 text-slate-700 dark:text-slate-300;
 }
 
+/* A column header that sorts (components/ui/SortHeader.svelte). */
+.sort-header {
+  @apply inline-flex cursor-pointer items-center gap-1 rounded text-left font-[inherit] hover:text-ink
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600;
+}
+
+.sort-header--right {
+  @apply text-right;
+}
+
+.sort-header-mark {
+  @apply w-3 shrink-0 text-center text-xs text-ink-subtle;
+}
+
+[aria-sort="ascending"] > .sort-header .sort-header-mark,
+[aria-sort="descending"] > .sort-header .sort-header-mark {
+  @apply text-brand-600 dark:text-brand-400;
+}
+
 /* ─── Page structure ─── */
 
 .app-page-padding {

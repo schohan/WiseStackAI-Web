@@ -90,6 +90,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | What changed between two texts (answers, prompt versions) | `components/drift/OutputDiff.svelte` (`lib/word-diff.ts`) |
 | Words picked out in a passage (e.g. expected words an answer missed) | `<mark class="text-mark">` |
 | Status label | `.badge` + `.badge--success`, `--warning`, `--danger`, `--info`, `--neutral` |
+| A table column header that sorts | `components/ui/SortHeader.svelte` with `sortRows` (`lib/table-sort.ts`): best first, reversed, then the table's own order |
 | Tabs | `components/ui/Tabs.svelte` (`.tab-list`, `.tab`, `.tab-count`) |
 | A model to add to or remove from a selection | `components/find/ModelPickRow.svelte` |
 | A few exclusive choices in a form, each with a line on what it means or costs | `components/ui/ChoiceCard.svelte`, inside a `<fieldset>` with a `<legend>` |
