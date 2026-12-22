@@ -211,8 +211,8 @@ describe("setting limits", () => {
 
   it("applies the platform's when it overtakes the organization's", async () => {
     await setPlatform("hourly", "daily");
-    await setOrg("six_hourly", "daily");
-    expect(await getRunLimit(db, orgId, "comparisonWatch")).toEqual({ fastest: "six_hourly", setBy: "organization" });
+    await setOrg("four_hourly", "daily");
+    expect(await getRunLimit(db, orgId, "comparisonWatch")).toEqual({ fastest: "four_hourly", setBy: "organization" });
     await setPlatform("weekly", "daily");
     expect(await getRunLimit(db, orgId, "comparisonWatch")).toEqual({ fastest: "weekly", setBy: "platform" });
   });
@@ -281,6 +281,17 @@ describe("due answer checks", () => {
     await checkedWatch("daily");
     expect(await queued(after(DAY - 1000))).toBe(0);
     expect(await queued(after(DAY))).toBe(1);
+  });
+
+  it("run every 15 minutes once the platform allows it and the organization sets nothing slower", async () => {
+    const matchId = await comparison();
+    expect((await setWatch(matchId, "quarter_hourly")).status).toBe(400);
+    await setPlatform("quarter_hourly", "quarter_hourly");
+    expect((await setWatch(matchId, "quarter_hourly")).status).toBe(200);
+    expect((await setBenchmark(await benchmark(), "quarter_hourly")).status).toBe(200);
+    await db.collection("driftPromptWatches").updateOne({ quickCompareId: matchId }, { $set: { lastScheduledAt: start } });
+    expect(await queued(after(HOUR / 4 - 1000))).toBe(0);
+    expect(await queued(after(HOUR / 4))).toBe(1);
   });
 
   it("follow the organization's schedule without a frequency of their own", async () => {

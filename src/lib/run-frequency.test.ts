@@ -13,7 +13,8 @@ import { answerCheckCostLabel, answerCheckSchedule } from "./prompt-watch-api";
 
 describe("run limits", () => {
 	it("allows the limit itself and anything slower", () => {
-		expect(allowedFrequencies("hourly")).toEqual(["hourly", "six_hourly", "twelve_hourly", "daily", "weekly", "monthly"]);
+		expect(allowedFrequencies("hourly")).toEqual(["hourly", "two_hourly", "four_hourly", "eight_hourly", "twelve_hourly", "daily", "weekly", "monthly"]);
+		expect(allowedFrequencies("quarter_hourly")).toHaveLength(10);
 		expect(isFasterThan("half_hourly", "hourly")).toBe(true);
 		expect(isFasterThan("hourly", "hourly")).toBe(false);
 		expect(strictest("half_hourly", "hourly")).toBe("hourly");
@@ -37,6 +38,7 @@ describe("run limits", () => {
 
 	it("says what a schedule costs", () => {
 		expect(scheduleCostLabel(1, "daily", "check")).toBe("1 credit per check, about 30 a month");
+		expect(scheduleCostLabel(1, "quarter_hourly", "check")).toBe("1 credit per check, about 2,880 a month");
 		expect(scheduleCostLabel(20, "weekly")).toBe("20 credits per run, about 80 a month");
 	});
 });

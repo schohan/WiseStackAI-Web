@@ -1,3 +1,10 @@
+# Finer run limits: from every 15 minutes (2026-12-22, built)
+
+- [x] 1. Limits and schedules offer every 15 or 30 minutes, 1, 2, 4, 8 or 12 hours, then every day, week or 30 days. "Every 6 hours" is gone; nothing had used it.
+- [x] 2. Org admins and members are offered the finer choices as soon as the superadmin's limit allows them. The defaults stay daily for watches and weekly for benchmarks.
+
+---
+
 # Choose how often watches and benchmarks run, within limits (2026-12-22, built)
 
 Watches all followed one organization schedule, and benchmarks couldn't repeat at all.

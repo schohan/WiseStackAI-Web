@@ -434,6 +434,8 @@ export const adminTopics = {
 			{
 				title: "When you change one",
 				items: [
+					{ text: "Choose from every 15 minutes to every 30 days. Org admins and members are then offered that and anything slower, so nobody sees hourly choices while the limit is every day." },
+					{ text: "Short intervals add up: a 1-credit check every 15 minutes uses about 2,880 credits a month." },
 					{ text: "It applies from the next scheduler pass, a few minutes later, to schedules already saved as well as new ones." },
 					{ text: "Nobody's choice is rewritten. A schedule that is now too fast runs at the limit and says so; loosen the limit and it speeds up again." },
 					{ text: "Checks and runs started by hand aren't limited." },

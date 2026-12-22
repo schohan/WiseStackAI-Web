@@ -3,14 +3,18 @@
  * pages. A limit is the fastest frequency allowed; a longer interval is stricter.
  */
 
-const HOUR = 3_600_000;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** Fastest first. */
 export const RUN_FREQUENCIES = [
-	{ id: "half_hourly", label: "Every 30 minutes", ms: HOUR / 2 },
+	{ id: "quarter_hourly", label: "Every 15 minutes", ms: 15 * MINUTE },
+	{ id: "half_hourly", label: "Every 30 minutes", ms: 30 * MINUTE },
 	{ id: "hourly", label: "Every hour", ms: HOUR },
-	{ id: "six_hourly", label: "Every 6 hours", ms: 6 * HOUR },
+	{ id: "two_hourly", label: "Every 2 hours", ms: 2 * HOUR },
+	{ id: "four_hourly", label: "Every 4 hours", ms: 4 * HOUR },
+	{ id: "eight_hourly", label: "Every 8 hours", ms: 8 * HOUR },
 	{ id: "twelve_hourly", label: "Every 12 hours", ms: 12 * HOUR },
 	{ id: "daily", label: "Every day", ms: DAY },
 	{ id: "weekly", label: "Every week", ms: 7 * DAY },
