@@ -4,13 +4,19 @@
 		QUICK_COMPARE_ELO_MIN_VOTES,
 		type LeaderboardSource,
 	} from "../../lib/features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
-	import type { LeaderboardRow } from "../../lib/quick-compare-page";
+	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
+	import { LEADER_MIN_VOTES, RESULT_CARDS_MAX, costComparison, costPer1000, type LeaderboardRow } from "../../lib/quick-compare-page";
+	import type { QuickCompareOutput } from "../../lib/quick-compare-api";
 	import type { UnansweredModel } from "../../lib/quick-compare-runs";
-	import { formatLatency, formatUsd } from "../../lib/provider-usage";
+	import { formatLatency } from "../../lib/provider-usage";
 
-	/** Results: every model ranked by how often reviewers (or the judge) preferred it. */
+	/**
+	 * Results: every model ranked by how often reviewers (or the judge) preferred it. A few models are
+	 * cards with a piece of each answer; more are a table.
+	 */
 	interface Props {
 		rows: LeaderboardRow[];
+		outputs: QuickCompareOutput[];
 		/** Models in the run that gave nothing to compare, listed last. */
 		unanswered: UnansweredModel[];
 		source: LeaderboardSource;
@@ -30,6 +36,7 @@
 
 	let {
 		rows,
+		outputs,
 		unanswered,
 		source,
 		hasJudgeVotes,
@@ -46,6 +53,10 @@
 
 	const ranked = $derived(rows.filter((row) => row.rank !== null));
 	const leader = $derived(decisiveVotes > 0 ? ranked[0] : undefined);
+	/** Enough votes to call the model ahead the leader, not just ahead. */
+	const settled = $derived(decisiveVotes >= LEADER_MIN_VOTES);
+	const asCards = $derived(rows.length <= RESULT_CARDS_MAX);
+	const costs = $derived(rows.map((row) => row.costUsd));
 	const showCost = $derived(rows.some((row) => row.costUsd !== null));
 	const sourceLabel = $derived(source === "llm_judge" ? "Model judge votes" : source === "both" ? "Reviewer and judge votes" : "Reviewer votes");
 	const sources = $derived(
@@ -62,7 +73,7 @@
 </script>
 
 {#snippet marks(row: LeaderboardRow)}
-	{#if row.inferenceId === leader?.inferenceId}<span class="badge badge--warning">Leading</span>{/if}
+	{#if row.inferenceId === leader?.inferenceId}<span class="badge {settled ? 'badge--warning' : 'badge--neutral'}">{settled ? "Leading" : "Ahead so far"}</span>{/if}
 	{#if row.inferenceId === chosenInferenceId}<span class="badge badge--success">Chosen</span>{/if}
 {/snippet}
 
@@ -70,7 +81,7 @@
 	{#if row.compared > 0}
 		<div class="flex items-center gap-2">
 			<div class="meter w-24 shrink-0" aria-hidden="true">
-				<span class="meter-fill {row.inferenceId === leader?.inferenceId ? 'meter-fill--warning' : ''}" style="width: {percent(row.preferenceRate)}%"></span>
+				<span class="meter-fill {settled && row.inferenceId === leader?.inferenceId ? 'meter-fill--warning' : ''}" style="width: {percent(row.preferenceRate)}%"></span>
 			</div>
 			<span class="whitespace-nowrap text-xs text-ink-muted">
 				{row.wins} of {row.compared}{row.ties > 0 ? ` · ${row.ties} tied` : ""}
@@ -82,16 +93,59 @@
 {/snippet}
 
 {#snippet actions(row: LeaderboardRow)}
-	<button type="button" class="btn btn--ghost btn--sm" aria-label="Compare {row.displayName}" onclick={() => onCompare(row.inferenceId)}>Compare</button>
+	<button type="button" class="btn btn--ghost btn--sm" aria-label="{asCards ? 'Read the answer from' : 'Compare'} {row.displayName}" onclick={() => onCompare(row.inferenceId)}>{asCards ? "Read answer" : "Compare"}</button>
 	{#if canChoose && row.inferenceId !== chosenInferenceId}
 		<button type="button" class="btn btn--secondary btn--sm" aria-label="Choose {row.displayName}" onclick={() => onChoose(row.inferenceId)}>Choose</button>
 	{/if}
 {/snippet}
 
+{#snippet cost(row: LeaderboardRow)}
+	{@const compared = costComparison(row.costUsd, costs)}
+	{row.costUsd != null ? costPer1000(row.costUsd) : "—"}
+	{#if compared}<span class="block text-xs text-ink-subtle">{compared}</span>{/if}
+{/snippet}
+
+{#snippet card(row: LeaderboardRow)}
+	{@const out = outputs.find((item) => item.inferenceId === row.inferenceId)}
+	<li class="card flex flex-col">
+		<div class="flex flex-1 flex-col gap-3 p-4">
+			<div class="flex flex-wrap items-center gap-1.5">
+				<h3 class="mr-1 wrap-anywhere text-sm font-semibold text-ink">{row.displayName}</h3>
+				{@render marks(row)}
+			</div>
+			{#if out?.assets?.length}<GeneratedOutput assets={out.assets} />{/if}
+			{#if out?.text?.trim()}<p class="line-clamp-4 flex-1 wrap-anywhere whitespace-pre-line text-sm text-ink-muted">{out.text.trim()}</p>{/if}
+			<dl class="mt-auto grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 text-sm">
+				<div class="col-span-2">
+					<dt class="text-xs text-ink-subtle">Preferred</dt>
+					<dd class="mt-1">{@render preferred(row)}</dd>
+				</div>
+				<div>
+					<dt class="text-xs text-ink-subtle">Latency</dt>
+					<dd class="mt-0.5 tabular-nums">{row.latencyMs != null ? formatLatency(row.latencyMs) : "—"}</dd>
+				</div>
+				{#if showCost}
+					<div>
+						<dt class="text-xs text-ink-subtle">Cost per 1,000 runs</dt>
+						<dd class="mt-0.5 tabular-nums">{@render cost(row)}</dd>
+					</div>
+				{/if}
+				{#if showScore && row.compared > 0}
+					<div>
+						<dt class="text-xs text-ink-subtle">Score</dt>
+						<dd class="mt-0.5 tabular-nums">{Math.round(row.elo)}</dd>
+					</div>
+				{/if}
+			</dl>
+		</div>
+		<div class="flex justify-end gap-1 border-t border-line px-3 py-2">{@render actions(row)}</div>
+	</li>
+{/snippet}
+
 <section aria-labelledby="comparison-results-title">
 	<div class="mb-4 flex flex-wrap items-end justify-between gap-3">
 		<div class="min-w-0">
-			<h2 id="comparison-results-title" class="text-base font-semibold">Ranking</h2>
+			<h2 id="comparison-results-title" class="section-title">Ranking</h2>
 			<p class="mt-0.5 text-sm text-ink-muted">
 				{#if leader}
 					{decisiveVotes < QUICK_COMPARE_ELO_MIN_VOTES ? "Preliminary" : "Current"} ranking from {sourceLabel.toLowerCase()} ·
@@ -107,16 +161,33 @@
 	</div>
 
 	{#if !leader}
-		<div class="panel border-dashed p-8 text-center">
-			<p class="text-sm font-semibold">Vote on pairs to rank the models</p>
-			<p class="mt-1 text-sm text-ink-muted">Each vote moves the preferred answer up. The ranking fills in here as you go.</p>
-			<button type="button" class="btn btn--primary btn--sm mt-4" onclick={onStartReview}>Start reviewing</button>
+		<div class="panel mb-4 flex flex-wrap items-center justify-between gap-3 border-dashed">
+			<div class="min-w-0">
+				<p class="text-sm font-semibold">Vote on pairs to rank the models</p>
+				<p class="mt-0.5 text-sm text-ink-muted">Each vote moves the preferred answer up. The ranking fills in here as you go.</p>
+			</div>
+			<button type="button" class="btn btn--secondary btn--sm" onclick={onStartReview}>Start reviewing</button>
 		</div>
+	{/if}
+	{#if asCards}
+		<ul class="grid gap-3 md:grid-cols-2 {rows.length === 3 ? 'xl:grid-cols-3' : ''}">
+			{#each rows as row (row.inferenceId)}{@render card(row)}{/each}
+		</ul>
+		{#if unanswered.length > 0}
+			<ul class="card mt-3 divide-y divide-line">
+				{#each unanswered as model (model.inferenceId)}
+					<li class="px-4 py-3 text-sm">
+						<p class="font-medium text-ink-muted">{model.displayName}</p>
+						<p class="mt-0.5 text-xs wrap-anywhere text-ink-subtle">Didn't answer: {model.reason}</p>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	{:else}
 		<!-- The table needs about 700px; narrower screens get one block per model so nothing is cut off. -->
 		<ul class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface lg:hidden">
 			{#each rows as row (row.inferenceId)}
-				{@const isLeader = row.inferenceId === leader?.inferenceId}
+				{@const isLeader = settled && row.inferenceId === leader?.inferenceId}
 				<li class="space-y-2.5 px-4 py-3 {isLeader ? 'bg-amber-50/60 dark:bg-amber-950/20' : ''}">
 					<div class="flex flex-wrap items-center gap-1.5">
 						<span class="w-5 text-sm tabular-nums text-ink-subtle">{row.rank ?? "—"}</span>
@@ -127,7 +198,7 @@
 					<p class="text-xs tabular-nums text-ink-subtle">
 						{[
 							row.latencyMs != null ? formatLatency(row.latencyMs) : null,
-							row.costUsd != null ? formatUsd(row.costUsd) : null,
+							row.costUsd != null ? `${costPer1000(row.costUsd)} per 1,000 runs` : null,
 							showScore && row.compared > 0 ? `Score ${Math.round(row.elo)}` : null,
 						].filter(Boolean).join(" · ")}
 					</p>
@@ -150,13 +221,13 @@
 						<th scope="col" class="min-w-44 px-4 py-2.5 font-medium">Preferred</th>
 						{#if showScore}<th scope="col" class="px-4 py-2.5 text-right font-medium">Score</th>{/if}
 						<th scope="col" class="px-4 py-2.5 text-right font-medium">Latency</th>
-						{#if showCost}<th scope="col" class="px-4 py-2.5 text-right font-medium">Cost</th>{/if}
+						{#if showCost}<th scope="col" class="px-4 py-2.5 text-right font-medium">Cost per 1,000 runs</th>{/if}
 						<th scope="col" class="px-4 py-2.5"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-line">
 					{#each rows as row (row.inferenceId)}
-						{@const isLeader = row.inferenceId === leader?.inferenceId}
+						{@const isLeader = settled && row.inferenceId === leader?.inferenceId}
 						<tr class={isLeader ? "bg-amber-50/60 dark:bg-amber-950/20" : row.rank === null ? "text-ink-subtle" : ""}>
 							<td class="px-4 py-3 tabular-nums text-ink-subtle">{row.rank ?? "—"}</td>
 							<td class="px-4 py-3">
@@ -170,7 +241,7 @@
 							</td>
 							{#if showScore}<td class="px-4 py-3 text-right tabular-nums">{row.compared > 0 ? Math.round(row.elo) : "—"}</td>{/if}
 							<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">{row.latencyMs != null ? formatLatency(row.latencyMs) : "—"}</td>
-							{#if showCost}<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">{row.costUsd != null ? formatUsd(row.costUsd) : "—"}</td>{/if}
+							{#if showCost}<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">{@render cost(row)}</td>{/if}
 							<td class="px-4 py-2 text-right">
 								<div class="flex justify-end gap-1">
 									{@render actions(row)}

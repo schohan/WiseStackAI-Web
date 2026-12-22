@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import { FIND_ROUTES } from "../../lib/find/routes";
 	import {
 		isSaveCaseTaskType,
@@ -7,6 +8,7 @@
 		type SaveCaseTaskType,
 	} from "../../lib/features/quick-compare/workflows/quick-compare/save-as-case-target";
 
+	/** The form that saves a comparison as a dataset case. It sits in a dialog and starts fresh each time. */
 	interface Props {
 		orgId: string;
 		/** The comparison's project; cases are saved to its datasets. */
@@ -15,14 +17,14 @@
 		/** Prefills the expected answer, usually the preferred model's output. */
 		suggestedAnswer: string;
 		hasAttachment: boolean;
+		onclose: () => void;
 	}
 
-	let { orgId, projectId, matchId, suggestedAnswer, hasAttachment }: Props = $props();
+	let { orgId, projectId, matchId, suggestedAnswer, hasAttachment, onclose }: Props = $props();
 
 	type TaskType = SaveCaseTaskType;
 	type DatasetOption = SaveCaseDatasetOption;
 
-	let open = $state(false);
 	let taskType = $state<TaskType>("question_answering");
 	let answer = $state("");
 	let datasets = $state<DatasetOption[]>([]);
@@ -69,7 +71,8 @@
 		return loadPromise;
 	}
 
-	$effect(() => {
+	onMount(() => {
+		answer = suggestedAnswer;
 		void loadDatasets();
 	});
 
@@ -84,14 +87,6 @@
 		if (isSaveCaseTaskType(dataset.taskType)) taskType = dataset.taskType;
 		target = dataset._id;
 		if (!datasets.some((row) => row._id === dataset._id)) datasets = [dataset, ...datasets];
-	}
-
-	async function start() {
-		open = true;
-		saved = null;
-		error = null;
-		answer = answer || suggestedAnswer;
-		await loadDatasets();
 	}
 
 	async function save() {
@@ -137,24 +132,24 @@
 	}
 </script>
 
-{#if !open}
-	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-		<button type="button" class="btn btn--secondary btn--sm" onclick={start}>Save as test case</button>
-		<p class="text-sm text-ink-muted">
-			{#if linkedDataset}
-				Already saved to <a class="link" href={FIND_ROUTES.projectDatasets(projectId, { dataset: linkedDataset._id })}>{linkedDataset.name}</a>.
-			{:else}
-				{hasAttachment ? "Save the image, prompt, and expected answer to a dataset." : "Save the prompt and expected answer to a dataset."}
-			{/if}
-		</p>
-	</div>
-{:else if saved}
-	<p role="status" class="text-sm text-emerald-700 dark:text-emerald-300">
+{#if saved}
+	<h2 id="save-case-title" class="section-title">Save as test case</h2>
+	<p role="status" class="mt-2 text-sm text-emerald-700 dark:text-emerald-300">
 		Saved to <a class="link" href={FIND_ROUTES.projectDatasets(projectId, { dataset: saved.datasetId })}>{saved.name}</a>.
 	</p>
+	<div class="mt-4 flex justify-end"><button type="button" class="btn" onclick={onclose}>Close</button></div>
 {:else}
-	<section class="card space-y-4 p-4" aria-labelledby="save-case-title">
-		<h3 id="save-case-title" class="font-semibold text-ink">Save as test case</h3>
+	<div class="space-y-4">
+		<div>
+			<h2 id="save-case-title" class="section-title">Save as test case</h2>
+			<p class="mt-1 text-sm text-ink-muted">
+				{#if linkedDataset}
+					Already saved to <a class="link" href={FIND_ROUTES.projectDatasets(projectId, { dataset: linkedDataset._id })}>{linkedDataset.name}</a>. Saving again adds or updates a case.
+				{:else}
+					{hasAttachment ? "Save the image, prompt, and expected answer to a dataset." : "Save the prompt and expected answer to a dataset."}
+				{/if}
+			</p>
+		</div>
 		<fieldset>
 			<legend class="form-label">What does this case test?</legend>
 			<div class="mt-1 flex flex-wrap gap-4 text-sm">
@@ -193,11 +188,11 @@
 			{/if}
 		</div>
 		{#if error}<p role="alert" class="text-sm text-danger">{error}</p>{/if}
-		<div class="flex gap-2">
+		<div class="flex justify-end gap-2">
 			<button aria-busy={saving} type="button" class="btn btn--primary" disabled={saving || !answer.trim() || (target === "new" && !newName.trim())} onclick={save}>
 				{saving ? "Saving…" : "Save case"}
 			</button>
-			<button type="button" class="btn btn--ghost" onclick={() => (open = false)}>Cancel</button>
+			<button type="button" class="btn btn--ghost" onclick={onclose}>Cancel</button>
 		</div>
-	</section>
+	</div>
 {/if}

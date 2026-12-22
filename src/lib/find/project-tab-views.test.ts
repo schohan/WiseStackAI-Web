@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { PromptWatchView } from "../prompt-watch-api";
 import type { ProjectBenchmark } from "./types";
 import {
-	approvalsByComparison,
 	benchmarkNeedsAttention,
 	comparisonFilterCounts,
 	comparisonNextStep,
@@ -71,22 +70,6 @@ describe("comparison filters", () => {
 		expect(matchesSearch("LUNA", ["tezt chat", "luna"])).toBe(true);
 		expect(matchesSearch("  ", ["x"])).toBe(true);
 		expect(matchesSearch("zzz", ["x", null])).toBe(false);
-	});
-});
-
-describe("approvalsByComparison", () => {
-	it("reads current no-benchmark decisions", () => {
-		const pick = { quickCompareId: "q1", modelName: "M", reason: "r" };
-		const benchmarks = [
-			{ _id: "1", kind: "decision", recommendation: { status: "pending", withoutBenchmark: pick } },
-			{ _id: "2", kind: "decision", approvedModel: { withoutBenchmark: { ...pick, quickCompareId: "q2" }, acceptedAt: "x" } },
-			{ _id: "3", kind: "decision", approvedModel: { withoutBenchmark: { ...pick, quickCompareId: "q3" }, supersededAt: "y" } },
-			{ _id: "4", kind: "definition" },
-		] as unknown as ProjectBenchmark[];
-		const map = approvalsByComparison(benchmarks);
-		expect(map.get("q1")).toBe("in_review");
-		expect(map.get("q2")).toBe("approved");
-		expect(map.has("q3")).toBe(false);
 	});
 });
 

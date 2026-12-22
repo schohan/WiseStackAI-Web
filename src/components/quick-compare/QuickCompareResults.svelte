@@ -11,7 +11,10 @@
 	import ComparisonPromptPanel from "./ComparisonPromptPanel.svelte";
 	import ComparisonReview from "./ComparisonReview.svelte";
 	import ComparisonLeaderboard from "./ComparisonLeaderboard.svelte";
-	import ComparisonDecisionPanel from "./ComparisonDecisionPanel.svelte";
+	import ComparisonOutcome from "./ComparisonOutcome.svelte";
+	import SaveAsTestCase from "./SaveAsTestCase.svelte";
+	import ChoiceWatchPanel from "../drift/ChoiceWatchPanel.svelte";
+	import ScheduleLateNotice from "../drift/ScheduleLateNotice.svelte";
 	import ComparisonRunHistory from "./ComparisonRunHistory.svelte";
 	import {
 		COMPARISON_TAB_LABELS,
@@ -23,6 +26,11 @@
 		type VotePreference,
 	} from "../../lib/quick-compare-page";
 	import { choiceNameProblem, choiceNoteProblem, CHOICE_NAME_MAX, CHOICE_NOTE_MAX, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from "../../lib/quick-compare-rules";
+	import { watchOverdue } from "../../lib/comparison-outcome";
+	import type { DriftScheduleView } from "../../lib/drift-schedule";
+	import { createDraftBenchmark } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { watchAttention } from "../../lib/find/project-tab-views";
+	import { fetchComparisonWatch, PromptWatchUnavailableError, type PromptWatchAccess, type PromptWatchView } from "../../lib/prompt-watch-api";
 	import { modelReadsImages } from "../../lib/model-image-input";
 	import { FIND_ROUTES, type ProjectMatchResult } from "../../lib/find";
 	import { matchDisplayTitle } from "../../lib/find/project-home";
@@ -108,6 +116,13 @@
 	let choiceTouched = $state(false);
 	let bestMatchDialog = $state<HTMLDialogElement | null>(null);
 	let collectionDialog = $state<HTMLDialogElement | null>(null);
+	let saveCaseDialog = $state<HTMLDialogElement | null>(null);
+	let savingCase = $state(false);
+	let creatingBenchmark = $state(false);
+	/** The watches on the model choice; null until read, or when the viewer can't see drift data. */
+	let watching = $state<{ watch: PromptWatchView | null; access: PromptWatchAccess; schedule: DriftScheduleView | null } | null>(null);
+	/** "hidden": the viewer may not see drift data. "unavailable": the Watch tab says why. */
+	let watchState = $state<"loading" | "ready" | "unavailable" | "hidden">("loading");
 	let deleteOpen = $state(false);
 	let mobilePane = $state<"left" | "right">("left");
 	let reviewRef = $state<ComparisonReview | null>(null);
@@ -755,28 +770,103 @@
 	]);
 
 	const matchTitle = $derived(trial ? trial.name?.trim() || matchDisplayTitle(trial.prompt) : "Comparison");
+	$effect(() => {
+		if (trial) document.title = `${matchTitle} — WiseStackAI`;
+	});
 	const canSaveCase = $derived(canCreateBenchmark && trial?.status === "completed" && flowStep === "results");
 	const canCreateBenchmarkDraft = $derived(
 		canCreateBenchmark && !!activeTeamId && trial?.status === "completed" && flowStep === "results",
 	);
-	const hasNextSteps = $derived(Boolean(savedWinner || (canRunQuickCompare && selectableRuns.length > 0) || canSaveCase));
+	const canChoose = $derived(canRunQuickCompare && selectableRuns.length > 0);
+	const hasNamedChoice = $derived(Boolean(savedWinner && trial?.choice));
+	/** Changes when the choice does, so its watches are read again. */
+	const choiceKey = $derived(hasNamedChoice ? `${trial?.winnerInferenceId}|${trial?.choice?.chosenAt}` : null);
+	const watchCount = $derived(watching?.watch ? watchAttention(watching.watch).length : 0);
+	const reuseActions = $derived([
+		...(canCreateBenchmarkDraft && !savedWinner ? [{ label: "Create benchmark", onclick: () => void createBenchmark() }] : []),
+		...(canSaveCase ? [{ label: "Save as test case", onclick: openSaveCase }] : []),
+		...(canRunQuickCompare && savedWinner && showModelNames ? [{ label: "Add model to collection", onclick: openCollectionDialog }] : []),
+	]);
 
 	const hasResponses = $derived(trial?.status === "completed" && successfulModels.length > 0);
 	const tabs = $derived(
 		availableTabs({
 			hasResponses,
 			successfulCount: successfulModels.length,
-			namesShown: showModelNames,
+			canWatch: hasNamedChoice && watchState !== "hidden",
 			earlierRunCount: earlierRuns.length,
 		}),
 	);
 	const currentTab = $derived(selectedTab && tabs.includes(selectedTab) ? selectedTab : (tabs[0] ?? null));
 	const leaderboard = $derived(trial ? leaderboardRows(rankRows, trial.outputs) : []);
-	const showDecisionPanel = $derived(hasNextSteps && showModelNames);
+	/** The leader and the chosen model as the ranking has them, for the outcome card. */
+	const leaderRow = $derived(topRanked ? (leaderboard.find((row) => row.inferenceId === topRanked.inferenceId) ?? null) : null);
+	const chosenRow = $derived(savedWinner?.run.isCurrent ? (leaderboard.find((row) => row.inferenceId === savedWinner.model.inferenceId) ?? null) : null);
+	const showOutcome = $derived(Boolean(savedWinner || canChoose));
+
+	async function loadWatching() {
+		try {
+			watching = await fetchComparisonWatch(orgId, trialId);
+			watchState = "ready";
+		} catch (err) {
+			watching = null;
+			watchState = err instanceof PromptWatchUnavailableError && err.code === "FORBIDDEN" ? "hidden" : "unavailable";
+		}
+	}
+
+	$effect(() => {
+		if (choiceKey) void loadWatching();
+	});
+
+	/** A watch was switched, checked or accepted in the Watch tab: keep the outcome card in step. */
+	function onWatchChange(watch: PromptWatchView) {
+		if (!watching) return;
+		watching = { ...watching, watch };
+		// The first watch creates the organization's schedule.
+		if (!watching.schedule) void loadWatching();
+	}
+
+	/** Watches are a tab once there are answers, and a section under the run's progress until then. */
+	function showWatch() {
+		if (hasResponses) selectTab("watch", true);
+		else document.getElementById("comparison-watch")?.scrollIntoView({ block: "start", behavior: "smooth" });
+	}
+
+	async function createBenchmark() {
+		if (!trial || !activeTeamId || !canCreateBenchmarkDraft || creatingBenchmark) return;
+		creatingBenchmark = true;
+		error = null;
+		try {
+			const draft = await createDraftBenchmark(orgId, {
+				projectId,
+				teamId: activeTeamId,
+				// Named after what the model is for, when the comparison has a named choice.
+				name: trial.choice?.name.trim() || matchTitle,
+				// A comparison on General leaves the scenario for the wizard's first step.
+				scenarioId: trial.scenarioId ?? undefined,
+				sourceMatchId: trial._id,
+			});
+			window.location.href = FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: draft._id });
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Could not create the benchmark draft";
+			creatingBenchmark = false;
+		}
+	}
+
+	function openSaveCase() {
+		savingCase = true;
+		saveCaseDialog?.showModal();
+	}
+
+	function openCollectionDialog() {
+		error = null;
+		collectionNote = null;
+		collectionDialog?.showModal();
+	}
 
 	// Pick the opening tab once, when the answers are in; after that the viewer's choice stands.
 	$effect(() => {
-		if (selectedTab !== null || tabs.length === 0) return;
+		if (selectedTab !== null || !hasResponses || tabs.length === 0) return;
 		selectedTab = defaultTab(tabs, {
 			fromHash: hashTab,
 			allPairsRated: pairProgress.total > 0 && pairProgress.rated >= pairProgress.total,
@@ -789,13 +879,20 @@
 		history.replaceState(history.state, "", `${window.location.pathname}${window.location.search}#${tab}`);
 		if (scrollToTabs) tablistEl?.scrollIntoView({ block: "start", behavior: "smooth" });
 	}
-
-	function showDecision() {
-		document.getElementById("comparison-decision")?.scrollIntoView({ block: "start", behavior: "smooth" });
-		document.getElementById("best-match-title")?.focus({ preventScroll: true });
-	}
-
 </script>
+
+{#snippet watchPanel()}
+	{#if watchState === "loading"}
+		<p class="text-sm text-ink-subtle">Loading watches…</p>
+	{:else}
+		{#if watching?.schedule && watchOverdue(watching.watch, watching.schedule)}
+			<div class="mb-4"><ScheduleLateNotice schedule={watching.schedule} /></div>
+		{/if}
+		{#key `${choiceKey}|${watchState}`}
+			<ChoiceWatchPanel {orgId} quickCompareId={trialId} initial={watching ?? undefined} onchange={onWatchChange} />
+		{/key}
+	{/if}
+{/snippet}
 
 <FindModelsProjectLayout
 	{orgId}
@@ -818,8 +915,7 @@
 					{trial}
 					title={matchTitle}
 					runNumber={Math.max(runViews.length, 1)}
-					leaderName={showModelNames ? (topRanked?.displayName ?? null) : null}
-					chosenName={showModelNames && savedWinner ? (trial.choice?.name ?? savedWinner.model.displayName) : null}
+					actions={reuseActions}
 					canManage={canRunQuickCompare}
 					canEdit={flowStep === "results" && canEditPrompt}
 					busy={busy || winnerBusy}
@@ -827,8 +923,6 @@
 					onEdit={() => goToStep("prompt")}
 					{onArchive}
 					onDelete={() => (deleteOpen = true)}
-					onShowResults={() => selectTab("results", true)}
-					onShowDecision={showDecision}
 				/>
 			</div>
 			<ConfirmDialog
@@ -1041,124 +1135,142 @@
 					</form>
 				</dialog>
 			{/if}
+				{#if canSaveCase}
+					<dialog bind:this={saveCaseDialog} aria-labelledby="save-case-title" class="dialog" onclose={() => (savingCase = false)}>
+						{#if savingCase}
+							<SaveAsTestCase {orgId} {projectId} matchId={trial._id} suggestedAnswer={suggestedCaseAnswer} hasAttachment={Boolean(trial.attachments?.length)} onclose={() => saveCaseDialog?.close()} />
+						{/if}
+					</dialog>
+				{/if}
+				{#if showOutcome}
+					<ComparisonOutcome
+						{orgId}
+						{projectId}
+						{trial}
+						{savedWinner}
+						{canChoose}
+						canBenchmark={canCreateBenchmarkDraft}
+						leader={leaderRow}
+						{chosenRow}
+						{watching}
+						concealed={!showModelNames}
+						busy={busy || winnerBusy || collectionBusy}
+						{creatingBenchmark}
+						onChoose={() => openBestMatchPicker()}
+						onBenchmark={createBenchmark}
+						onShowWatch={showWatch}
+						onReveal={() => (namesRevealed = true)}
+					/>
+				{/if}
 				<ComparisonPromptPanel {orgId} {trial} title={matchTitle} onCopy={copyText} />
 
-				<div class="grid gap-6 {showDecisionPanel ? 'xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start' : ''}">
-					<div class="min-w-0">
-						{#if !hasResponses}
-							<div class="grid gap-3 md:grid-cols-2">
-								{#each trial.models as model}
-									{@const out = outputFor(model.inferenceId)}
-									<article
-										class="panel"
-									>
-										<h3 class="mb-2 text-sm font-medium">{model.displayName}</h3>
-										{#if out?.error}
-											<p class="text-sm text-red-600 dark:text-red-400">{out.error}</p>
-										{:else if trial.status === "failed" || trial.status === "cancelled"}
-											<p class="text-sm text-ink-muted">Did not run</p>
-										{:else if trial.status === "completed"}
-											<p class="text-sm text-ink-muted">No response recorded.</p>
-										{:else}
-											<p class="text-sm text-ink-muted">Waiting for output…</p>
-										{/if}
-									</article>
-								{/each}
-							</div>
-							{#if showModelNames && earlierRuns.length > 0}
-								<div class="mt-8"><ComparisonRunHistory runs={earlierRuns} currentPrompt={trial.prompt} /></div>
-							{/if}
-						{:else}
-							{#if tabs.length > 1}
-								<Tabs
-									class="mb-5 scroll-mt-20"
-									label="Comparison sections"
-									idPrefix="comparison"
-									tabs={tabs.map((tab) => ({
-										id: tab,
-										label: COMPARISON_TAB_LABELS[tab],
-										count: tab === "review" && pairProgress.total > 1 ? `${pairProgress.rated}/${pairProgress.total}` : tab === "history" ? earlierRuns.length : null,
-									}))}
-									selected={currentTab}
-									onSelect={(tab) => selectTab(tab)}
-									bind:tablist={tablistEl}
-								/>
-							{/if}
+				{#if !hasResponses}
+					<div class="grid gap-3 md:grid-cols-2">
+						{#each trial.models as model}
+							{@const out = outputFor(model.inferenceId)}
+							<article
+								class="panel"
+							>
+								<h3 class="mb-2 text-sm font-medium">{model.displayName}</h3>
+								{#if out?.error}
+									<p class="text-sm text-red-600 dark:text-red-400">{out.error}</p>
+								{:else if trial.status === "failed" || trial.status === "cancelled"}
+									<p class="text-sm text-ink-muted">Did not run</p>
+								{:else if trial.status === "completed"}
+									<p class="text-sm text-ink-muted">No response recorded.</p>
+								{:else}
+									<p class="text-sm text-ink-muted">Waiting for output…</p>
+								{/if}
+							</article>
+						{/each}
+					</div>
+					{#if showModelNames && tabs.includes("watch")}
+						<div id="comparison-watch" class="mt-8 scroll-mt-20">{@render watchPanel()}</div>
+					{/if}
+					{#if showModelNames && earlierRuns.length > 0}
+						<div class="mt-8"><ComparisonRunHistory runs={earlierRuns} currentPrompt={trial.prompt} /></div>
+					{/if}
+				{:else}
+					{#if tabs.length > 1}
+						<Tabs
+							class="mb-5 scroll-mt-20"
+							label="Comparison sections"
+							idPrefix="comparison"
+							tabs={tabs.map((tab) => ({
+								id: tab,
+								label: COMPARISON_TAB_LABELS[tab],
+								count: tab === "review" && pairProgress.total > 1 ? `${pairProgress.rated}/${pairProgress.total}` : tab === "watch" ? (watchCount || null) : tab === "history" ? earlierRuns.length : null,
+							}))}
+							selected={currentTab}
+							onSelect={(tab) => selectTab(tab)}
+							bind:tablist={tablistEl}
+						/>
+					{/if}
 
-							<div id="comparison-panel-review" role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? "comparison-tab-review" : undefined} hidden={currentTab !== "review"}>
-								<ComparisonReview
-									bind:this={reviewRef}
-									models={successfulModels}
-									outputs={trial.outputs}
-									{rankRows}
-									unanswered={unansweredModels}
-									{myVote}
-									{pairProgress}
-									canVote={canRunQuickCompare && trial.status === "completed"}
-									busy={busy || winnerBusy}
-									visible={currentTab === "review" && flowStep === "results"}
-									bind:leftId
-									bind:rightId
-									bind:viewMode
-									bind:focusPane
-									bind:syncScroll
-									{blindMode}
-									onBlindChange={setBlindMode}
-									bind:namesRevealed
-									bind:mobilePane
-									{onVote}
-									onNextPair={advanceToNextPair}
-									onShowResults={() => selectTab("results", true)}
-								/>
-							</div>
-
-							{#if currentTab === "results"}
-								<div id="comparison-panel-results" role="tabpanel" aria-labelledby="comparison-tab-results">
-									<ComparisonLeaderboard
-										rows={leaderboard}
-										unanswered={unansweredModels}
-										source={leaderboardSource}
-										{hasJudgeVotes}
-										{hasHumanVotes}
-										{decisiveVotes}
-										showScore={hasRepeatedComparisons}
-										chosenInferenceId={savedWinner?.run.isCurrent ? savedWinner.model.inferenceId : null}
-										canChoose={canRunQuickCompare && trial.status === "completed"}
-										onSourceChange={(next) => (selectedScoreSource = next)}
-										onCompare={(id) => { selectTab("review"); void reviewRef?.openInCompare(id); }}
-										onChoose={(id) => openBestMatchPicker(id)}
-										onStartReview={() => selectTab("review")}
-									/>
-								</div>
-							{:else if currentTab === "history"}
-								<div id="comparison-panel-history" role="tabpanel" aria-labelledby="comparison-tab-history">
-									<ComparisonRunHistory runs={earlierRuns} currentPrompt={trial.prompt} />
-								</div>
-							{/if}
-						{/if}
+					<div id="comparison-panel-review" role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? "comparison-tab-review" : undefined} hidden={currentTab !== "review"}>
+						<ComparisonReview
+							bind:this={reviewRef}
+							models={successfulModels}
+							outputs={trial.outputs}
+							{rankRows}
+							unanswered={unansweredModels}
+							{myVote}
+							{pairProgress}
+							canVote={canRunQuickCompare && trial.status === "completed"}
+							busy={busy || winnerBusy}
+							visible={currentTab === "review" && flowStep === "results"}
+							bind:leftId
+							bind:rightId
+							bind:viewMode
+							bind:focusPane
+							bind:syncScroll
+							{blindMode}
+							onBlindChange={setBlindMode}
+							bind:namesRevealed
+							bind:mobilePane
+							{onVote}
+							onNextPair={advanceToNextPair}
+							onShowResults={() => selectTab("results", true)}
+						/>
 					</div>
 
-					{#if showDecisionPanel}
-						<aside id="comparison-decision" class="scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:pb-2" aria-label="Decision">
-							<ComparisonDecisionPanel
-								{orgId}
-								{projectId}
-								{activeTeamId}
-								{trial}
-								{savedWinner}
-								canManage={canRunQuickCompare}
-								canChoose={selectableRuns.length > 0}
-								{canCreateBenchmarkDraft}
-								{canSaveCase}
-								{suggestedCaseAnswer}
-								leaderName={topRanked?.displayName ?? null}
-								busy={busy || winnerBusy || collectionBusy}
-								onChoose={() => openBestMatchPicker()}
-								onAddToCollection={() => { error = null; collectionNote = null; collectionDialog?.showModal(); }}
-							/>
-						</aside>
+					{#if tabs.includes("watch") && (showModelNames || currentTab !== "watch")}
+						<!-- Stays mounted so a running check keeps the outcome card up to date. -->
+						<div id="comparison-panel-watch" role="tabpanel" aria-labelledby="comparison-tab-watch" hidden={currentTab !== "watch"}>
+							{@render watchPanel()}
+						</div>
 					{/if}
-				</div>
+					{#if !showModelNames && currentTab && currentTab !== "review"}
+						<div id="comparison-panel-{currentTab}" role="tabpanel" aria-labelledby="comparison-tab-{currentTab}" class="panel border-dashed p-8 text-center">
+							<p class="text-sm font-semibold">Hidden during blind review</p>
+							<p class="mt-1 text-sm text-ink-muted">This tab names the models. It opens again once you vote on the pair.</p>
+							<button type="button" class="btn btn--secondary btn--sm mt-4" onclick={() => (namesRevealed = true)}>Reveal model names</button>
+						</div>
+					{:else if currentTab === "results"}
+						<div id="comparison-panel-results" role="tabpanel" aria-labelledby="comparison-tab-results">
+							<ComparisonLeaderboard
+								rows={leaderboard}
+								outputs={trial.outputs}
+								unanswered={unansweredModels}
+								source={leaderboardSource}
+								{hasJudgeVotes}
+								{hasHumanVotes}
+								{decisiveVotes}
+								showScore={hasRepeatedComparisons}
+								chosenInferenceId={savedWinner?.run.isCurrent ? savedWinner.model.inferenceId : null}
+								canChoose={canRunQuickCompare && trial.status === "completed"}
+								onSourceChange={(next) => (selectedScoreSource = next)}
+								onCompare={(id) => { selectTab("review"); void reviewRef?.openInCompare(id); }}
+								onChoose={(id) => openBestMatchPicker(id)}
+								onStartReview={() => selectTab("review")}
+							/>
+						</div>
+					{:else if currentTab === "history"}
+						<div id="comparison-panel-history" role="tabpanel" aria-labelledby="comparison-tab-history">
+							<ComparisonRunHistory runs={earlierRuns} currentPrompt={trial.prompt} />
+						</div>
+					{/if}
+				{/if}
 			</div>
 		{/if}
 	</ProjectTabPanel>

@@ -21,6 +21,7 @@
 		fetchComparisonWatch,
 		formatCombinedPrice,
 		lastCheckLabel,
+		lastCheckTone,
 		newModelsLabel,
 		PromptWatchUnavailableError,
 		setComparisonWatch,
@@ -32,7 +33,7 @@
 	interface Props {
 		orgId: string;
 		quickCompareId: string;
-		/** A watch the parent already loaded (the Watches tab); the panel loads its own otherwise. */
+		/** A watch the parent already loaded; the panel loads its own otherwise. */
 		initial?: { watch: PromptWatchView | null; access: PromptWatchAccess };
 		/** The choice itself, to name the row before it has a watch; with collapsible only. */
 		choice?: { choiceName: string; model: { displayName: string } };
@@ -134,14 +135,7 @@
 		return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 	}
 
-	const statusClass = $derived.by(() => {
-		const status = watch?.enabled ? watch.lastCheck?.status : undefined;
-		if (status === "changed" && !watch?.lastCheck?.acceptedAt) return "badge--warning";
-		if (status === "same") return "badge--success";
-		if (status === "failed") return "badge--danger";
-		if (status === "skipped") return "badge--warning";
-		return "badge--neutral";
-	});
+	const statusClass = $derived(`badge--${lastCheckTone(watch)}`);
 	const newModelsOn = $derived(Boolean(watch?.newModels?.enabled));
 	const found = $derived(watch?.newModels?.found ?? []);
 	/** How many found models show before "Show all". */
@@ -176,6 +170,8 @@
 				{/if}
 			</div>
 		{/if}
+		<!-- On a comparison's Watch tab the two parts sit side by side, until a changed answer needs the width. -->
+		<div class={collapsible ? "space-y-3" : changedText ? "space-y-6" : "grid items-start gap-6 lg:grid-cols-2"}>
 		<div class="space-y-3">
 			<div class="flex items-start justify-between gap-3">
 				<div class="min-w-0">
@@ -253,7 +249,7 @@
 			{/if}
 		</div>
 
-		<div class="space-y-3 border-t border-line pt-3">
+		<div class="space-y-3 border-t border-line pt-3 {collapsible || changedText ? '' : 'lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0'}">
 			<div class="flex items-start justify-between gap-3">
 				<div class="min-w-0">
 					<h3 id="{headingId}-models" class="text-sm font-semibold">New models</h3>
@@ -313,6 +309,7 @@
 					</button>
 				{/if}
 			{/if}
+		</div>
 		</div>
 		{#if access && !access.canConfigure && !watch?.enabled && !newModelsOn}
 			<p class="text-xs text-ink-subtle">Ask someone who can configure drift monitoring to turn these on.</p>

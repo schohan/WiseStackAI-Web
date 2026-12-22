@@ -10,7 +10,9 @@ import {
   type QuickCompareDocument,
 } from "../../../quick-compare/workflows/quick-compare/quick-compare.schema";
 import { getDriftAccess } from "../watch/drift-access";
+import { DriftRepository } from "../watch/drift.repository";
 import type { DriftAlertDocument } from "../watch/drift.schema";
+import type { DriftScheduleView } from "../../../../drift-schedule";
 import { PromptWatchError, type PromptWatchDocument } from "./prompt-watch.schema";
 import { PROMPT_CHECK_CREDITS } from "./prompt-watch.service";
 
@@ -77,6 +79,19 @@ export async function comparisonForCaller(
     .findOne({ _id: new ObjectId(rawId), organizationId: orgId });
   if (!trial || !(await findAccessibleProject(db, orgId, actorId, trial.projectId))) return notFound;
   return trial;
+}
+
+/** When the organization's drift checks run; null until it turns its first watch on. */
+export async function driftScheduleView(db: ReturnType<typeof getMongoDb>, orgId: ObjectId): Promise<DriftScheduleView | null> {
+  const config = await new DriftRepository(db, orgId).findConfig();
+  return config
+    ? {
+        paused: !config.enabled,
+        schedule: config.schedule,
+        lastRunAt: config.lastScheduledScanAt?.toISOString() ?? null,
+        since: config.createdAt.toISOString(),
+      }
+    : null;
 }
 
 /** A watch as the API returns it: ids as strings, without the cached embedding. */

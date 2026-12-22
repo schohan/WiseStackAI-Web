@@ -91,6 +91,18 @@
 		tie: "You called it a tie",
 		both_poor: "You marked both poor",
 	};
+	/** Only offer "Sync scroll" when an answer is long enough to scroll. */
+	let scrollable = $state(false);
+	$effect(() => {
+		// The pair, the view and the tab decide which answers are on screen.
+		pairKey; focusPane; viewMode; visible;
+		const panes = [leftPaneEl, rightPaneEl].filter((el) => el !== null);
+		const measure = () => { scrollable = panes.length === 2 && panes.some((el) => el.scrollHeight > el.clientHeight + 1); };
+		const observer = new ResizeObserver(measure);
+		for (const el of panes) observer.observe(el);
+		measure();
+		return () => observer.disconnect();
+	});
 	const allRated = $derived(pairProgress.total > 0 && pairProgress.rated >= pairProgress.total);
 	const progressPercent = $derived(pairProgress.total > 0 ? Math.round((pairProgress.rated / pairProgress.total) * 100) : 0);
 
@@ -264,7 +276,7 @@
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
 			{#if showNames}
 				<SegmentedControl
-					options={[{ id: "compare", label: "Side by side" }, { id: "gallery", label: `All responses (${models.length})` }]}
+					options={[{ id: "compare", label: "Two at a time" }, { id: "gallery", label: `All responses (${models.length})` }]}
 					value={viewMode}
 					label="Review view"
 					onChange={(next) => { viewMode = next; focusPane = "none"; }}
@@ -274,10 +286,12 @@
 			{/if}
 			{#if viewMode === "compare"}
 				<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
-					<label class="hidden items-center gap-2 lg:flex">
-						<input type="checkbox" bind:checked={syncScroll} class="rounded border-line" />
-						Sync scroll
-					</label>
+					{#if scrollable}
+						<label class="hidden items-center gap-2 lg:flex">
+							<input type="checkbox" bind:checked={syncScroll} class="rounded border-line" />
+							Sync scroll
+						</label>
+					{/if}
 					<label class="flex items-center gap-2" title="Hide model names until you vote">
 						<input
 							type="checkbox"
@@ -337,8 +351,8 @@
 		</div>
 
 		{#if voteOpen}
-			<div class="sticky bottom-3 z-10 rounded-card border border-line bg-surface/95 p-3 shadow-lg backdrop-blur">
-				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<div class="sticky bottom-3 z-10 rounded-card border border-line bg-surface/95 shadow-lg backdrop-blur {reviewed ? 'px-3 py-1.5 sm:p-3' : 'p-3'}">
+				<div class="flex gap-3 sm:flex-row sm:items-center sm:justify-between {reviewed ? 'flex-wrap items-center justify-between gap-y-1' : 'flex-col'}">
 					<div class="min-w-0 sm:flex-1">
 						<h2 id="comparison-vote-title" class="text-sm font-semibold" role="status">
 							{reviewed && myVote ? VOTE_TEXT[myVote] : "Which response fits better?"}
@@ -353,12 +367,12 @@
 						{/if}
 					</div>
 					{#if reviewed}
-						<div class="flex flex-wrap gap-2">
-							<button type="button" class="btn btn--ghost text-sm" disabled={busy} onclick={() => (changingPair = pairKey)}>Change vote</button>
+						<div class="flex gap-1 sm:gap-2">
+							<button type="button" class="btn btn--ghost btn--sm" disabled={busy} onclick={() => (changingPair = pairKey)}>Change vote</button>
 							{#if !allRated}
-								<button type="button" class="btn btn--primary text-sm" onclick={onNextPair}>Next pair{@render kbd("N")}</button>
+								<button type="button" class="btn btn--primary btn--sm" onclick={onNextPair}>Next pair{@render kbd("N")}</button>
 							{:else}
-								<button type="button" class="btn btn--primary text-sm" onclick={onShowResults}>See results</button>
+								<button type="button" class="btn btn--secondary btn--sm" onclick={onShowResults}>See results</button>
 							{/if}
 						</div>
 					{:else}

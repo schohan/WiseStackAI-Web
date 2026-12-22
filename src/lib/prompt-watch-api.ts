@@ -109,7 +109,7 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export function fetchComparisonWatch(orgId: string, matchId: string) {
-  return call<{ watch: PromptWatchView | null; access: PromptWatchAccess }>(base(orgId, matchId));
+  return call<{ watch: PromptWatchView | null; access: PromptWatchAccess; schedule: DriftScheduleView | null }>(base(orgId, matchId));
 }
 
 export function setComparisonWatch(orgId: string, matchId: string, input: { enabled: boolean; similarityThreshold?: number }) {
@@ -155,6 +155,16 @@ export function lastCheckLabel(watch: PromptWatchView): string {
     case "failed":
       return "Check failed";
   }
+}
+
+/** The badge tone for `lastCheckLabel`. */
+export function lastCheckTone(watch: PromptWatchView | null): "success" | "warning" | "danger" | "neutral" {
+  const check = watch?.enabled ? watch.lastCheck : null;
+  if (check?.status === "changed" && !check.acceptedAt) return "warning";
+  if (check?.status === "same") return "success";
+  if (check?.status === "failed") return "danger";
+  if (check?.status === "skipped") return "warning";
+  return "neutral";
 }
 
 export function checkInFlight(watch: PromptWatchView | null): boolean {

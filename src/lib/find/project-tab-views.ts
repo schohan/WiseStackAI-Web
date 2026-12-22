@@ -2,6 +2,7 @@
  * What each project tab shows first: the next step on each comparison, the comparison and
  * watch filters, what needs a look, and the counts beside the project's tabs.
  */
+import type { ApprovalStatus } from "../comparison-outcome";
 import type { DriftAlertView } from "../drift-alerts";
 import type { PromptWatchView } from "../prompt-watch-api";
 import { isCurrentApproval } from "./approval-scope";
@@ -24,25 +25,6 @@ export interface ComparisonLike {
 	status: string;
 	winnerInferenceId?: string;
 	progress?: { completed: number; total: number };
-}
-
-export type ApprovalStatus = "approved" | "in_review" | "changes_requested";
-
-/** The approval of each comparison's model choice, keyed by comparison id. */
-export function approvalsByComparison(benchmarks: readonly ProjectBenchmark[]): Map<string, ApprovalStatus> {
-	const out = new Map<string, ApprovalStatus>();
-	for (const benchmark of benchmarks) {
-		if (benchmark.kind !== "decision" || benchmark.approvedModel?.supersededAt) continue;
-		const pick = benchmark.approvedModel?.withoutBenchmark ?? benchmark.recommendation?.withoutBenchmark;
-		if (!pick) continue;
-		const status: ApprovalStatus = benchmark.approvedModel
-			? "approved"
-			: benchmark.recommendation?.status === "changes_requested"
-				? "changes_requested"
-				: "in_review";
-		out.set(pick.quickCompareId, status);
-	}
-	return out;
 }
 
 /** Comparisons whose model choice has a watch on: its answer, or new models. */

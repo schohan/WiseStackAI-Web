@@ -1,0 +1,279 @@
+<script lang="ts">
+	import ApproveChoice from "../find/ApproveChoice.svelte";
+	import {
+		OUTCOME_ACTION_LABELS,
+		answerWatchStatus,
+		approvalOfChoice,
+		comparisonApprovals,
+		comparisonBenchmark,
+		newModelWatchStatus,
+		outcomeNextAction,
+		watchOverdue,
+		type ComparisonApproval,
+		type OutcomeAction,
+	} from "../../lib/comparison-outcome";
+	import type { DriftScheduleView } from "../../lib/drift-schedule";
+	import { FIND_ROUTES, type ProjectBenchmark } from "../../lib/find";
+	import { TONE_BADGE, watchAttention } from "../../lib/find/project-tab-views";
+	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import type { PromptWatchAccess, PromptWatchView } from "../../lib/prompt-watch-api";
+	import type { QuickCompareRecord, QuickCompareSnapshotModel } from "../../lib/quick-compare-api";
+	import type { QuickCompareRunView } from "../../lib/quick-compare-runs";
+	import type { LeaderboardRow } from "../../lib/quick-compare-page";
+
+	/**
+	 * The comparison's outcome, above the tabs: the model chosen, whether it is benchmarked, approved
+	 * and still answering the same, and one main button for what to do next.
+	 */
+	interface Props {
+		orgId: string;
+		projectId: string;
+		trial: QuickCompareRecord;
+		savedWinner: { run: QuickCompareRunView; model: QuickCompareSnapshotModel } | null;
+		/** The viewer can run comparisons and there is an answer to choose. */
+		canChoose: boolean;
+		/** The viewer can benchmark and submit for approval. */
+		canBenchmark: boolean;
+		/** The model ahead in the votes. */
+		leader?: LeaderboardRow | null;
+		/** The chosen model's votes, when it was chosen from the current run. */
+		chosenRow?: LeaderboardRow | null;
+		/** Null while loading, or when the viewer can't see watches. */
+		watching: { watch: PromptWatchView | null; access: PromptWatchAccess; schedule: DriftScheduleView | null } | null;
+		/** Blind review: keep the card's place, but don't name the model. */
+		concealed: boolean;
+		busy: boolean;
+		creatingBenchmark: boolean;
+		onChoose: () => void;
+		onBenchmark: () => void;
+		onShowWatch: () => void;
+		onReveal: () => void;
+	}
+
+	let {
+		orgId,
+		projectId,
+		trial,
+		savedWinner,
+		canChoose,
+		canBenchmark,
+		leader = null,
+		chosenRow = null,
+		watching,
+		concealed,
+		busy,
+		creatingBenchmark,
+		onChoose,
+		onBenchmark,
+		onShowWatch,
+		onReveal,
+	}: Props = $props();
+
+	let benchmarks = $state<ProjectBenchmark[] | null>(null);
+	let benchmarksFailed = $state(false);
+	/** Bumped after a choice is submitted, to read its approval again. */
+	let reload = $state(0);
+	let submitting = $state(false);
+
+	const comparisonId = $derived(trial._id);
+	const winnerId = $derived(trial.winnerInferenceId);
+	const hasNamedChoice = $derived(Boolean(savedWinner && trial.choice));
+	const approvals = $derived<ComparisonApproval[]>(benchmarks ? (comparisonApprovals(benchmarks).get(comparisonId) ?? []) : []);
+	const approval = $derived(approvalOfChoice(approvals, trial.winnerModelId));
+	/** Another model of this comparison that is approved, from before the choice changed. */
+	const otherApproval = $derived(approval ? null : (approvals.find((item) => item.status === "approved") ?? null));
+	const benchmark = $derived(benchmarks ? comparisonBenchmark(benchmarks, comparisonId) : null);
+	const canSubmit = $derived(canBenchmark && hasNamedChoice && benchmarks !== null && !approval);
+
+	const watch = $derived(hasNamedChoice ? (watching?.watch ?? null) : null);
+	const overdue = $derived(watchOverdue(watch, watching?.schedule ?? null));
+	const watchTiles = $derived([
+		{ label: "Answer watch", status: answerWatchStatus(watch, overdue) },
+		{ label: "New model watch", status: newModelWatchStatus(watch, overdue) },
+	]);
+
+	const action = $derived(
+		outcomeNextAction({
+			hasChoice: Boolean(savedWinner),
+			canChoose,
+			canBenchmark: canBenchmark && benchmarks !== null,
+			approval: approval?.status ?? null,
+			benchmark: benchmark?.state ?? null,
+			attention: watch ? watchAttention(watch) : [],
+			canStartWatch: hasNamedChoice && Boolean(watching?.access.canConfigure) && !watch?.enabled && !watch?.newModels?.enabled,
+		}),
+	);
+
+	const facts = $derived(
+		!savedWinner ? "" : [
+			trial.choice ? `For ${trial.choice.name}` : null,
+			chosenRow && chosenRow.compared > 0 ? `preferred in ${chosenRow.wins} of ${chosenRow.compared} ${chosenRow.compared === 1 ? "vote" : "votes"}` : null,
+			`run ${savedWinner.run.number}`,
+		].filter(Boolean).join(" · "),
+	);
+
+	const APPROVAL_BADGE = {
+		approved: { label: "Approved", tone: "badge--success" },
+		in_review: { label: "Awaiting approval", tone: "badge--warning" },
+		changes_requested: { label: "Changes requested", tone: "badge--danger" },
+	} as const;
+
+	const benchmarkHref = $derived(
+		!benchmark ? null
+		: benchmark.state === "draft" ? FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: benchmark.id })
+		: FIND_ROUTES.projectBenchmarkDetail(projectId, benchmark.id),
+	);
+	const approvalHref = $derived(
+		!approval ? null
+		: approval.runId ? FIND_ROUTES.projectBenchmarkRunResults(projectId, approval.recordId, approval.runId)
+		: FIND_ROUTES.projectBenchmarkDetail(projectId, approval.recordId),
+	);
+
+	$effect(() => {
+		comparisonId;
+		reload;
+		let cancelled = false;
+		benchmarksFailed = false;
+		void listProjectBenchmarks(orgId, projectId)
+			.then((list) => { if (!cancelled) benchmarks = list; })
+			.catch(() => { if (!cancelled) benchmarksFailed = true; });
+		return () => { cancelled = true; };
+	});
+
+	// Submitting is about the model on screen: a new choice closes the form.
+	$effect(() => {
+		winnerId;
+		submitting = false;
+	});
+
+	function run(next: OutcomeAction) {
+		if (next === "choose") onChoose();
+		else if (next === "benchmark") onBenchmark();
+		else onShowWatch();
+	}
+
+	const formatDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+</script>
+
+{#snippet mainButton(next: OutcomeAction)}
+	{@const href = next === "continue-benchmark" || next === "open-benchmark" ? benchmarkHref : next === "see-requested-changes" ? approvalHref : null}
+	{#if href}
+		<a class="btn btn--primary btn--sm" {href}>{OUTCOME_ACTION_LABELS[next]}</a>
+	{:else}
+		<button type="button" class="btn btn--primary btn--sm" disabled={busy || creatingBenchmark} aria-busy={next === "benchmark" && creatingBenchmark} onclick={() => run(next)}>
+			{next === "benchmark" && creatingBenchmark ? "Creating draft…" : OUTCOME_ACTION_LABELS[next]}
+		</button>
+	{/if}
+{/snippet}
+
+<section id="comparison-outcome" class="panel panel--accent relative mb-6 scroll-mt-20" aria-label="Outcome">
+	<div class={concealed ? "invisible" : ""} inert={concealed}>
+		<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+			<div class="min-w-0 flex-1 basis-72">
+				<h2 id="best-match-title" class="eyebrow eyebrow--accent scroll-mt-24" tabindex="-1">Model choice</h2>
+				{#if savedWinner}
+					<p class="mt-1 wrap-anywhere text-lg font-semibold text-ink">{savedWinner.model.displayName}</p>
+					<p class="wrap-anywhere text-sm text-ink-muted">{facts}</p>
+					{#if trial.choice?.note}<p class="mt-1 wrap-anywhere text-sm text-ink-muted">{trial.choice.note}</p>{/if}
+					{#if leader && leader.inferenceId !== savedWinner.model.inferenceId}
+						<p class="mt-1 text-sm text-ink-muted"><span class="text-ink">{leader.displayName}</span> is ahead in the votes.</p>
+					{/if}
+				{:else}
+					<p class="mt-1 text-lg font-semibold text-ink">No model chosen yet</p>
+					<p class="text-sm text-ink-muted">
+						{#if leader}<span class="text-ink">{leader.displayName}</span> is ahead in the votes.{:else}Compare the answers, then choose the model you will use.{/if}
+					</p>
+				{/if}
+			</div>
+			<div class="flex flex-wrap gap-2">
+				{#if savedWinner && canChoose}
+					<button type="button" class="btn btn--secondary btn--sm" disabled={busy} onclick={onChoose}>Change model choice</button>
+				{/if}
+				{#if action}{@render mainButton(action)}{/if}
+			</div>
+		</div>
+
+		{#if savedWinner && (canBenchmark || benchmark || approval || (hasNamedChoice && watching))}
+			<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line-accent pt-4 lg:grid-cols-4">
+				{#if canBenchmark || benchmark}
+					<div class="min-w-0">
+						<dt class="text-xs text-ink-muted">Benchmark</dt>
+						<dd class="mt-1 space-y-1 text-sm">
+							{#if benchmark}
+								<span class="badge {TONE_BADGE[benchmark.tone]}">{benchmark.label}</span>
+								{#if action !== "open-benchmark" && action !== "continue-benchmark"}
+									<a class="link block text-xs" href={benchmarkHref}>{benchmark.state === "draft" ? "Continue setup" : "Open benchmark"}</a>
+								{/if}
+							{:else if benchmarksFailed}
+								<span class="text-ink-muted">Couldn't load</span>
+							{:else if benchmarks === null}
+								<span class="text-ink-subtle">Loading…</span>
+							{:else}
+								<span class="badge badge--neutral">Not benchmarked</span>
+								{#if action !== "benchmark"}
+									<button type="button" class="link block text-xs" disabled={creatingBenchmark} onclick={onBenchmark}>{creatingBenchmark ? "Creating draft…" : "Benchmark this choice"}</button>
+								{/if}
+							{/if}
+						</dd>
+					</div>
+				{/if}
+				{#if canBenchmark || approval}
+					<div class="min-w-0">
+						<dt class="text-xs text-ink-muted">Approval</dt>
+						<dd class="mt-1 space-y-1 text-sm">
+							{#if approval}
+								<span class="badge {APPROVAL_BADGE[approval.status].tone}">{APPROVAL_BADGE[approval.status].label}</span>
+								<p class="text-xs text-ink-muted">
+									{#if approval.approvedAt}{formatDay(approval.approvedAt)}{" · "}{/if}<a class="link" href={approvalHref}>See approval</a>
+								</p>
+							{:else if benchmarksFailed}
+								<span class="text-ink-muted">Couldn't load</span>
+							{:else if benchmarks === null}
+								<span class="text-ink-subtle">Loading…</span>
+							{:else}
+								<span class="badge badge--neutral">Not submitted</span>
+								{#if otherApproval}
+									<p class="wrap-anywhere text-xs text-ink-muted">{otherApproval.modelName ?? "Another model"} is approved, not this one.</p>
+								{/if}
+								{#if canSubmit && !submitting}
+									<button type="button" class="link block text-xs" onclick={() => (submitting = true)}>Submit without a benchmark</button>
+								{/if}
+							{/if}
+						</dd>
+					</div>
+				{/if}
+				{#if hasNamedChoice && watching}
+					{#each watchTiles as tile (tile.label)}
+						<div class="min-w-0">
+							<dt class="text-xs text-ink-muted">{tile.label}</dt>
+							<dd class="mt-1 space-y-1 text-sm">
+								<span class="badge {TONE_BADGE[tile.status.tone]}">{tile.status.label}</span>
+								{#if tile.status.note}<p class="text-xs text-ink-muted">{tile.status.note}</p>{/if}
+								<button type="button" class="link block text-xs" onclick={onShowWatch}>
+									{tile.status.label === "Off" && watching.access.canConfigure ? "Turn on" : "See details"}<span class="sr-only">: {tile.label}</span>
+								</button>
+							</dd>
+						</div>
+					{/each}
+				{/if}
+			</dl>
+			{#if submitting && canSubmit}
+				<div class="mt-4">
+					<ApproveChoice
+						{orgId}
+						{projectId}
+						quickCompare={trial}
+						oncancel={() => (submitting = false)}
+						onsubmitted={() => { submitting = false; reload += 1; }}
+					/>
+				</div>
+			{/if}
+		{/if}
+	</div>
+	{#if concealed}
+		<div class="absolute inset-0 flex flex-col items-start justify-center gap-1 px-4">
+			<p class="text-sm font-semibold text-ink">Hidden during blind review</p>
+			<button type="button" class="link text-sm" onclick={onReveal}>Reveal model names</button>
+		</div>
+	{/if}
+</section>

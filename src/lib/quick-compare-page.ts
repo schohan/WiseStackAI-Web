@@ -4,13 +4,14 @@
  */
 import type { ModelRankRow } from "./features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
 
-export type ComparisonTab = "review" | "results" | "history";
+export type ComparisonTab = "results" | "review" | "watch" | "history";
 
-export const COMPARISON_TABS: readonly ComparisonTab[] = ["review", "results", "history"];
+export const COMPARISON_TABS: readonly ComparisonTab[] = ["results", "review", "watch", "history"];
 
 export const COMPARISON_TAB_LABELS: Record<ComparisonTab, string> = {
-	review: "Review",
 	results: "Results",
+	review: "Answers",
+	watch: "Watch",
 	history: "History",
 };
 
@@ -19,17 +20,22 @@ export interface TabContext {
 	hasResponses: boolean;
 	/** Answers that can be ranked against each other. */
 	successfulCount: number;
-	/** False during blind review: results would name the models. */
-	namesShown: boolean;
+	/** A named model choice exists, and the viewer may see its watches. */
+	canWatch: boolean;
 	earlierRunCount: number;
 }
 
-/** Review needs answers; Results needs two to rank and visible names; History needs an earlier run. */
+/**
+ * Results needs two answers to rank; Answers needs one; Watch needs a model choice; History needs an
+ * earlier run. Blind review doesn't change the tabs, so the page doesn't move: the ones that name
+ * models are covered instead.
+ */
 export function availableTabs(context: TabContext): ComparisonTab[] {
-	if (!context.hasResponses) return context.earlierRunCount > 0 && context.namesShown ? ["history"] : [];
-	const tabs: ComparisonTab[] = ["review"];
-	if (context.successfulCount > 1 && context.namesShown) tabs.push("results");
-	if (context.earlierRunCount > 0 && context.namesShown) tabs.push("history");
+	const tabs: ComparisonTab[] = [];
+	if (context.hasResponses && context.successfulCount > 1) tabs.push("results");
+	if (context.hasResponses) tabs.push("review");
+	if (context.canWatch) tabs.push("watch");
+	if (context.earlierRunCount > 0) tabs.push("history");
 	return tabs;
 }
 
@@ -40,7 +46,7 @@ export function parseTabHash(hash: string): ComparisonTab | null {
 
 /**
  * The tab that opens first: the one in the URL if it exists, else Results once there is
- * nothing left to review (every pair rated, or a model already chosen), else Review.
+ * nothing left to review (every pair rated, or a model already chosen), else Answers.
  */
 export function defaultTab(
 	available: ComparisonTab[],
@@ -48,7 +54,7 @@ export function defaultTab(
 ): ComparisonTab | null {
 	if (state.fromHash && available.includes(state.fromHash)) return state.fromHash;
 	if (available.includes("results") && (state.allPairsRated || state.hasChoice)) return "results";
-	return available[0] ?? null;
+	return available.includes("review") ? "review" : (available[0] ?? null);
 }
 
 export interface LeaderboardRow {
@@ -94,6 +100,30 @@ export function leaderboardRows(rankRows: ModelRankRow[], outputs: OutputFacts[]
 			costUsd: output?.observedTestRunCostUsd ?? null,
 		};
 	});
+}
+
+/** Up to this many models are shown as cards with their answer; more read better as a table. */
+export const RESULT_CARDS_MAX = 4;
+/** Fewer votes than this put a model ahead, but don't make it the leader. */
+export const LEADER_MIN_VOTES = 3;
+
+/** One answer's cost, for a thousand like it: costs this small can't be compared by eye. */
+export function costPer1000(costUsd: number): string {
+	const value = costUsd * 1000;
+	if (value === 0) return "$0";
+	if (value >= 1) return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+	return `$${value.toLocaleString("en-US", { maximumSignificantDigits: 2 })}`;
+}
+
+/** How a cost compares with the lowest: "Lowest", "75× the lowest", or null when nothing differs. */
+export function costComparison(costUsd: number | null, all: readonly (number | null)[]): string | null {
+	const known = all.filter((cost): cost is number => cost !== null && cost > 0);
+	if (costUsd === null || costUsd <= 0 || known.length < 2) return null;
+	const lowest = Math.min(...known);
+	if (Math.max(...known) === lowest) return null;
+	const ratio = costUsd / lowest;
+	if (ratio === 1) return "Lowest";
+	return `${ratio >= 10 ? Math.round(ratio).toLocaleString("en-US") : ratio.toFixed(1)}× the lowest`;
 }
 
 export type BadgeTone = "success" | "info" | "warning" | "danger" | "neutral";

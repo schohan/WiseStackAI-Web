@@ -62,6 +62,7 @@ function mapApprovedModel(raw: unknown): ProjectBenchmark["approvedModel"] {
 		modelId: String(approvedModel.modelId),
 		tier: String(approvedModel.tier),
 		acceptedAt: String(approvedModel.acceptedAt),
+		...(approvedModel.approvedAt ? { approvedAt: String(approvedModel.approvedAt) } : {}),
 		...(prompt?.templateId && typeof prompt.version === "number"
 			? { prompt: { templateId: String(prompt.templateId), version: prompt.version } }
 			: {}),

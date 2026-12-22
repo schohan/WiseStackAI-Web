@@ -1,3 +1,18 @@
+# Comparison results page: outcome first (2026-12-21, built)
+
+Reviewed `/app/projects/<id>/compare/<id>`. The page said which model was chosen three times and hid the watch results at the bottom of the sidebar.
+
+**Plan**
+- [x] 1. Approval status: count only the model chosen now, include approvals made through a benchmark, and ignore withdrawn and rejected proposals. Same rule on the Comparisons list.
+- [x] 2. Outcome card above the tabs: choice, benchmark, approval, watches, one main button. The sidebar is gone.
+- [x] 3. Watch tab with the full-width answer difference; a late schedule shows as late, not "No change".
+- [x] 4. Results as cards for up to 4 models, with cost per 1,000 runs; a table for more. "Leading" needs 3 votes.
+- [x] 5. Blind review covers the names without moving the page.
+- [x] 6. Save as test case and add to collection moved to the ⋯ menu.
+- [x] 7. Runbooks 06 and 13, tests.
+
+---
+
 # Staging, step by step: green CI first, then one real server (2026-12-19, proposed)
 
 Reviewed `deploy/`, the Dockerfile, CI, the runbooks and the open deployment items below. Ran the whole stack in an isolated copy on this laptop (own project, image and volumes; mock models; MongoDB and storage in containers).

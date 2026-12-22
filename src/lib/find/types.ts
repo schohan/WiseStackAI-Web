@@ -204,6 +204,8 @@ export interface ProjectBenchmark {
 		modelId: string;
 		tier: string;
 		acceptedAt: string;
+		/** When an approver approved it; absent when it was accepted without a review. */
+		approvedAt?: string;
 		/** Prompt version the approved run used. */
 		prompt?: { templateId: string; version: number };
 		withoutBenchmark?: ProjectDecisionWithoutBenchmark;

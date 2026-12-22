@@ -6,6 +6,7 @@
 	import DriftWatchPanel from "./DriftWatchPanel.svelte";
 	import ChoiceWatchPanel from "../drift/ChoiceWatchPanel.svelte";
 	import DriftOrgSettings from "../drift/DriftOrgSettings.svelte";
+	import ScheduleLateNotice from "../drift/ScheduleLateNotice.svelte";
 	import {
 		listProjectPromptWatches,
 		PromptWatchUnavailableError,
@@ -226,9 +227,7 @@
 					<p class="notice notice--info px-4 py-3 text-sm" role="status">The alert you opened isn't about anything watched here now. It may have been settled, or its model choice changed.</p>
 				{/if}
 				{#if overdue && schedule}
-					<p class="notice notice--warning px-4 py-3 text-sm" role="status">
-						The {schedule.schedule} check is late{schedule.lastRunAt ? "" : ": it hasn't run since watching started"}. Nothing is being checked until it runs. Ask whoever runs this WiseStackAI installation to check its scheduler.
-					</p>
+					<ScheduleLateNotice {schedule} />
 				{/if}
 				{#if choices.length === 0 && approved.length === 0}
 					<div class="panel border-dashed p-6 text-center">

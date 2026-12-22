@@ -4,7 +4,7 @@
 
 Drift watch re-checks models on the org's daily or weekly schedule and raises an alert when something changes. It watches two things:
 
-- **A comparison's model choice.** It re-asks the chosen model the comparison's prompt (with its files) and alerts when the answer's similarity to the baseline answer drops below the watch's threshold (0.85 by default). Members turn it on under **Model choice** on the comparison's results page (`src/components/drift/ChoiceWatchPanel.svelte`).
+- **A comparison's model choice.** It re-asks the chosen model the comparison's prompt (with its files) and alerts when the answer's similarity to the baseline answer drops below the watch's threshold (0.85 by default). Members turn it on in the **Watch** tab of the comparison's results page (`src/components/drift/ChoiceWatchPanel.svelte`).
 - **An approved model.** It alerts on a registry price, deprecation, capability or compliance change, a better new model, or a drop in quality on a functional re-check.
 
 Both are listed on the project's **Watches** tab (`/app/projects/<id>/watches`, `src/components/find/ProjectWatchesPage.svelte`). One line gives the schedule, the last run and what a run costs, with **Change schedule** for people with `org.manage` (it changes the whole organization); a warning shows when a run is more than 12 hours late (`src/lib/drift-schedule.ts`). Then rows (`src/components/drift/WatchRow.svelte`, rules in `src/lib/find/watch-rows.ts`): what **needs a look** (a changed answer, found models, a failed or skipped check, or a new alert on an approved model), the other model choices, watched or not, and the other approved models. A choice has **Answer** (paid) and **New models** (free) switches, an approved model has **Model changes**. Rows keep their place until the page is loaded again. Every alert link (`?driftAlert=<id>`, `FIND_ROUTES.driftAlert`) opens here, at the row the alert is about. An approval is copied to a run and its benchmark, and the watch is stored on whichever page turned it on; `findApprovalWatches` (`src/lib/features/benchmarks/workflows/runs/approval-supersede.ts`) treats the two as one watch, so every page shows the same state and turning it off clears both. Drift is behind the release flag `enableDriftMonitoring`, which is off for every org until a superadmin turns it on (Admin → Feature flags).
@@ -41,7 +41,7 @@ A running scheduler, which runs maintenance (without it, no scans run; see 10). 
 ## Test it
 
 - Unit: `npx vitest run src/test/modules/drift src/lib/features/drift src/lib/word-diff.test.ts`.
-- Manual, model choice (mock inference): choose a model on a comparison, turn on the **Answer changes** switch in the Decision panel, then **Check now**: expect "No change". To see a change, queue a check with `mockScenario: "changed-output"` (POST `watch/check`, mock mode only): expect "Answer changed", a word diff, an alert and an in-app notification; **Accept as new baseline** resolves it.
+- Manual, model choice (mock inference): choose a model on a comparison, turn on the **Answer changes** switch in the Watch tab, then **Check now**: expect "No change". To see a change, queue a check with `mockScenario: "changed-output"` (POST `watch/check`, mock mode only): expect "Answer changed", a word diff, an alert and an in-app notification; **Accept as new baseline** resolves it.
 - Manual: turn on drift watch for a completed benchmark, set `lastScheduledScanAt` back two days in `driftConfigs`, then call maintenance (see 10). Expect a new `lastScheduledScanAt`, and an alert if the model's registry entry changed (for example, edit its pricing first). A functional re-check also queues a benchmark run in `jobQueue`.
 
 ## Debug it
@@ -56,7 +56,7 @@ A running scheduler, which runs maintenance (without it, no scans run; see 10). 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | No scans ever run | The scheduler isn't running | See 10 |
-| "The daily check is late" on the Watches page | No scan has run for the org: maintenance isn't being called, or drift is off for it | See 10; check `driftConfigs.lastScheduledScanAt` |
+| "The daily check is late" on the Watches page or a comparison | No scan has run for the org: maintenance isn't being called, or drift is off for it | See 10; check `driftConfigs.lastScheduledScanAt` |
 | Watches are on but one project is never checked | The project is archived: its scheduled checks pause and "Check now" is refused | Restore it in the project's Settings |
 | Scan skipped for one org | Not due yet, org suspended, `enableDriftMonitoring` off, or drift config disabled | Wait, or check the flag and `driftConfigs.enabled` |
 | Re-check never runs | Its estimate is above `maxCreditsPerRun`, or no challenger models qualify | Raise the cap in drift config |
@@ -64,7 +64,7 @@ A running scheduler, which runs maintenance (without it, no scans run; see 10). 
 | Many false alerts | Thresholds too tight, or a noisy judge | Raise thresholds in drift config |
 | Model choice check fails with "Set a Similarity model" | No embedding model in the registry and none set | Add one, or choose one in Admin → Platform models → Similarity. The check is refunded |
 | Model choice check stays "Check queued" | No worker is running | Start a worker (see 08) |
-| Watch panel missing on a comparison | No model choice yet, or the member lacks `drift.view` | Choose a model; check the role |
+| Watch tab missing on a comparison | No model choice yet, or the member lacks `drift.view` | Choose a model; check the role |
 | 403 on drift pages | `enableDriftMonitoring` is off for the org, or the role lacks `drift.view` / `drift.configure` (`org.manage` for drift config) | Check the `drift/access.ts` result and the role |
 
 ## Undo

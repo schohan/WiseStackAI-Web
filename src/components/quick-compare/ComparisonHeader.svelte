@@ -10,10 +10,8 @@
 		trial: QuickCompareRecord;
 		title: string;
 		runNumber: number;
-		/** Leading model in the ranking; shown when names are visible. */
-		leaderName?: string | null;
-		/** Name of the saved model choice; shown when names are visible. */
-		chosenName?: string | null;
+		/** Ways to reuse this comparison, listed first in the ⋯ menu. */
+		actions: { label: string; onclick: () => void }[];
 		canManage: boolean;
 		canEdit: boolean;
 		busy: boolean;
@@ -21,16 +19,13 @@
 		onEdit: () => void;
 		onArchive: () => void;
 		onDelete: () => void;
-		onShowResults: () => void;
-		onShowDecision: () => void;
 	}
 
 	let {
 		trial,
 		title,
 		runNumber,
-		leaderName = null,
-		chosenName = null,
+		actions,
 		canManage,
 		canEdit,
 		busy,
@@ -38,8 +33,6 @@
 		onEdit,
 		onArchive,
 		onDelete,
-		onShowResults,
-		onShowDecision,
 	}: Props = $props();
 
 	const TONE_CLASS: Record<BadgeTone, string> = {
@@ -89,12 +82,12 @@
 			<p class="page-meta">{meta.join(" · ")}</p>
 		</div>
 
-		{#if canManage}
+		{#if canManage || actions.length > 0}
 			<div class="flex shrink-0 items-center gap-2">
-				{#if running}
+				{#if canManage && running}
 					<button type="button" class="btn btn--secondary btn--sm" onclick={onCancel} disabled={busy}>Cancel run</button>
 				{/if}
-				{#if canEdit}
+				{#if canManage && canEdit}
 					<button type="button" class="btn btn--secondary btn--sm hidden sm:inline-flex" disabled={busy} onclick={onEdit}>Edit and rerun</button>
 				{/if}
 				<details class="relative" use:dismissable>
@@ -103,34 +96,23 @@
 							<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
 						</svg>
 					</summary>
-					<div class="absolute end-0 z-30 mt-1 grid w-44 gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg">
-						{#if canEdit}
-							<button type="button" class="btn btn--ghost btn--sm justify-start sm:hidden" disabled={busy} onclick={(event) => { closeMenu(event); onEdit(); }}>Edit and rerun</button>
+					<div class="menu-panel absolute end-0 mt-1 w-56">
+						{#if canManage && canEdit}
+							<button type="button" class="menu-item sm:hidden" disabled={busy} onclick={(event) => { closeMenu(event); onEdit(); }}>Edit and rerun</button>
 						{/if}
-						<button type="button" class="btn btn--ghost btn--sm justify-start" onclick={(event) => { closeMenu(event); onArchive(); }} disabled={busy}>
-							{trial.archivedAt ? "Restore" : "Archive"}
-						</button>
-						<button type="button" class="btn btn--ghost btn--sm justify-start text-danger" onclick={(event) => { closeMenu(event); onDelete(); }} disabled={busy}>Delete</button>
+						{#each actions as action (action.label)}
+							<button type="button" class="menu-item" disabled={busy} onclick={(event) => { closeMenu(event); action.onclick(); }}>{action.label}</button>
+						{/each}
+						{#if canManage}
+							{#if actions.length > 0}<div class="menu-divider"></div>{/if}
+							<button type="button" class="menu-item" onclick={(event) => { closeMenu(event); onArchive(); }} disabled={busy}>
+								{trial.archivedAt ? "Restore" : "Archive"}
+							</button>
+							<button type="button" class="menu-item menu-item--danger" onclick={(event) => { closeMenu(event); onDelete(); }} disabled={busy}>Delete</button>
+						{/if}
 					</div>
 				</details>
 			</div>
 		{/if}
 	</div>
-
-	{#if leaderName || chosenName}
-		<div class="mt-3 flex flex-wrap gap-2">
-			{#if chosenName}
-				<button type="button" class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-900 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-950/70" onclick={onShowDecision}>
-					<svg class="size-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-					<span class="truncate">Chosen: {chosenName}</span>
-				</button>
-			{/if}
-			{#if leaderName}
-				<button type="button" class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-muted hover:bg-surface-muted" onclick={onShowResults}>
-					<svg class="size-3.5 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7.1L12 17.3 5.7 21l1.7-7.1L2 9.2l7.1-.6z" /></svg>
-					<span class="truncate">Leading: {leaderName}</span>
-				</button>
-			{/if}
-		</div>
-	{/if}
 </header>

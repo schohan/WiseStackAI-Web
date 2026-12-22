@@ -1,6 +1,7 @@
 import type { APIContext } from "astro";
 import {
   comparisonForCaller,
+  driftScheduleView,
   jsonResponse,
   promptWatchErrorResponse,
   serializePromptWatch,
@@ -10,16 +11,19 @@ import { PromptWatchService } from "../../../../../../../lib/features/drift/work
 
 export const prerender = false;
 
-/** The comparison's drift watch (null when it has none) and what the caller may do with it. */
+/** The comparison's drift watch (null when it has none), the schedule it runs on, and what the caller may do with it. */
 export async function GET(context: APIContext): Promise<Response> {
   const auth = await withPromptWatchAuth(context, "view");
   if (auth instanceof Response) return auth;
   const trial = await comparisonForCaller(auth.db, auth.orgId, auth.actorId, context.params.matchId);
   if (trial instanceof Response) return trial;
   const service = new PromptWatchService(auth.db, auth.orgId);
-  const watch = await service.findByComparison(trial._id);
+  const [watch, schedule] = await Promise.all([
+    service.findByComparison(trial._id),
+    driftScheduleView(auth.db, auth.orgId),
+  ]);
   const alert = watch ? (await service.openAlerts([watch._id])).get(watch._id.toString()) : null;
-  return jsonResponse({ watch: watch ? serializePromptWatch(watch, alert) : null, access: auth.access });
+  return jsonResponse({ watch: watch ? serializePromptWatch(watch, alert) : null, schedule, access: auth.access });
 }
 
 /**

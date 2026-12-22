@@ -1,6 +1,7 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import {
+  driftScheduleView,
   jsonResponse,
   serializePromptWatch,
   withPromptWatchAuth,
@@ -25,25 +26,18 @@ export async function GET(context: APIContext): Promise<Response> {
   const service = new PromptWatchService(auth.db, auth.orgId);
   const projectId = new ObjectId(raw);
   const drift = new DriftRepository(auth.db, auth.orgId);
-  const [watches, unwatched, approvedAlerts, config] = await Promise.all([
+  const [watches, unwatched, approvedAlerts, schedule] = await Promise.all([
     service.listByProject(projectId),
     service.unwatchedChoices(projectId),
     drift.openBenchmarkAlerts(projectId),
-    drift.findConfig(),
+    driftScheduleView(auth.db, auth.orgId),
   ]);
   const alerts = await service.openAlerts(watches.map((watch) => watch._id));
   return jsonResponse({
     watches: watches.map((watch) => serializePromptWatch(watch, alerts.get(watch._id.toString()))),
     unwatched,
     approvedAlerts,
-    schedule: config
-      ? {
-          paused: !config.enabled,
-          schedule: config.schedule,
-          lastRunAt: config.lastScheduledScanAt?.toISOString() ?? null,
-          since: config.createdAt.toISOString(),
-        }
-      : null,
+    schedule,
     access: auth.access,
   });
 }

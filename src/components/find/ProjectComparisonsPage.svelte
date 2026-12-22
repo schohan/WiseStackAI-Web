@@ -7,16 +7,15 @@
 	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { listProjectPromptWatches, type PromptWatchView } from "../../lib/prompt-watch-api";
 	import {
-		approvalsByComparison,
 		comparisonFilterCounts,
 		comparisonNextStep,
 		matchesComparisonFilter,
 		matchesSearch,
 		SEARCH_THRESHOLD,
 		watchedComparisons,
-		type ApprovalStatus,
 		type ComparisonFilter,
 	} from "../../lib/find/project-tab-views";
+	import { approvalOfChoice, comparisonApprovals, type ComparisonApproval } from "../../lib/comparison-outcome";
 	import ProjectTabs from "./ProjectTabs.svelte";
 	import { isArchivedProject } from "../../lib/find/project-stats";
 	import { NO_ACCESS_REASON } from "../../lib/find/project-tabs";
@@ -88,7 +87,7 @@
 	/** Model choice watches, to show which comparisons are watched. */
 	let watches = $state<PromptWatchView[]>([]);
 	/** Approval of each comparison's model choice. */
-	let approvals = $state<Map<string, ApprovalStatus>>(new Map());
+	let approvals = $state<Map<string, ComparisonApproval[]>>(new Map());
 	let filter = $state<ComparisonFilter>("all");
 	let query = $state("");
 
@@ -96,7 +95,7 @@
 	const items = $derived(
 		trials.map((trial) => {
 			const isWatched = watched.has(trial._id);
-			return { trial, watched: isWatched, step: comparisonNextStep(trial, { approval: approvals.get(trial._id), watched: isWatched }) };
+			return { trial, watched: isWatched, step: comparisonNextStep(trial, { approval: approvalOfChoice(approvals.get(trial._id), trial.winnerModelId)?.status, watched: isWatched }) };
 		}),
 	);
 	const filterOptions = $derived(comparisonFilterCounts(items));
@@ -146,7 +145,7 @@
 			project = ws;
 			trials = list;
 			watches = watchList;
-			approvals = approvalsByComparison(benchmarks);
+			approvals = comparisonApprovals(benchmarks);
 		} catch (err) {
 			if (seq !== loadSeq) return;
 			error = err instanceof Error ? err.message : "Failed to load comparisons";

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ModelRankRow } from "./features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
 import {
 	availableTabs,
+	costComparison,
+	costPer1000,
 	defaultTab,
 	leaderboardRows,
 	parseTabHash,
@@ -25,32 +27,28 @@ function row(inferenceId: string, wins: number, losses: number, ties = 0): Model
 }
 
 describe("availableTabs", () => {
-	const base = { hasResponses: true, successfulCount: 3, namesShown: true, earlierRunCount: 0 };
+	const base = { hasResponses: true, successfulCount: 3, canWatch: false, earlierRunCount: 0 };
 
-	it("has Review and Results for a finished comparison", () => {
-		expect(availableTabs(base)).toEqual(["review", "results"]);
+	it("has Results and Answers for a finished comparison", () => {
+		expect(availableTabs(base)).toEqual(["results", "review"]);
 	});
 
-	it("adds History only when there is an earlier run", () => {
-		expect(availableTabs({ ...base, earlierRunCount: 2 })).toEqual(["review", "results", "history"]);
-	});
-
-	it("hides Results and History during blind review, since they name the models", () => {
-		expect(availableTabs({ ...base, namesShown: false, earlierRunCount: 1 })).toEqual(["review"]);
+	it("adds Watch with a model choice, and History with an earlier run", () => {
+		expect(availableTabs({ ...base, canWatch: true, earlierRunCount: 2 })).toEqual(["results", "review", "watch", "history"]);
 	});
 
 	it("has no Results with a single answer", () => {
 		expect(availableTabs({ ...base, successfulCount: 1 })).toEqual(["review"]);
 	});
 
-	it("keeps History reachable while a rerun has no answers yet", () => {
-		expect(availableTabs({ ...base, hasResponses: false, earlierRunCount: 1 })).toEqual(["history"]);
+	it("keeps Watch and History reachable while a rerun has no answers yet", () => {
+		expect(availableTabs({ ...base, hasResponses: false, canWatch: true, earlierRunCount: 1 })).toEqual(["watch", "history"]);
 		expect(availableTabs({ ...base, hasResponses: false })).toEqual([]);
 	});
 });
 
 describe("defaultTab", () => {
-	const all = ["review", "results", "history"] as const;
+	const all = ["results", "review", "watch", "history"] as const;
 
 	it("opens the tab named in the URL when it exists", () => {
 		expect(defaultTab([...all], { fromHash: "history", allPairsRated: false, hasChoice: false })).toBe("history");
@@ -62,12 +60,29 @@ describe("defaultTab", () => {
 		expect(defaultTab([...all], { fromHash: null, allPairsRated: false, hasChoice: true })).toBe("results");
 	});
 
-	it("opens Review while pairs are left", () => {
+	it("opens Answers while pairs are left", () => {
 		expect(defaultTab([...all], { fromHash: null, allPairsRated: false, hasChoice: false })).toBe("review");
 	});
 
 	it("returns null with no tabs", () => {
 		expect(defaultTab([], { fromHash: null, allPairsRated: false, hasChoice: false })).toBeNull();
+	});
+});
+
+describe("costs", () => {
+	it("shows a cost for a thousand runs", () => {
+		expect(costPer1000(0.000013)).toBe("$0.013");
+		expect(costPer1000(0.00098)).toBe("$0.98");
+		expect(costPer1000(0.0123)).toBe("$12.30");
+		expect(costPer1000(0)).toBe("$0");
+	});
+
+	it("compares each cost with the lowest", () => {
+		const costs = [0.000013, 0.00098, null];
+		expect(costComparison(0.000013, costs)).toBe("Lowest");
+		expect(costComparison(0.00098, costs)).toBe("75× the lowest");
+		expect(costComparison(null, costs)).toBeNull();
+		expect(costComparison(0.1, [0.1, 0.1])).toBeNull();
 	});
 });
 
