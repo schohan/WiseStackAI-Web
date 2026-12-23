@@ -53,7 +53,7 @@ See the [runtime diagram](../02-architecture/arch-diagram.md#runtime), [containe
 | Database | MongoDB, native driver 7.x, no ODM |
 | Tests | Vitest 4 (node environment, MongoMemoryServer for DB tests), Playwright for `test/e2e/` |
 | Language | TypeScript 5, strict |
-| Runtime | Node.js 22 (`Dockerfile`), pnpm |
+| Runtime | Node.js 24 (`.nvmrc` and `Dockerfile`, kept the same), pnpm |
 
 Settings are read in `lib/config.ts` and `lib/db-config.ts`; `runtime/env-check.ts` lists what each role needs. Core ones: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ROLE`, `INFERENCE_MODE`, `PROVIDER_CREDENTIALS_KEY`, `OPENROUTER_API_KEY`, `FILE_STORAGE_PROVIDER` (`s3` when deployed), `STRIPE_SECRET_KEY`. Old names are refused at startup (`lib/legacy-env.ts`).
 

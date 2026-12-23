@@ -4,7 +4,7 @@
 #   docker run IMAGE maintenance         one maintenance pass under a database lease, exit
 #   docker run IMAGE trace ID            what happened to one request or job, from the log files, exit
 #   docker run IMAGE check-env [command] check the settings, exit 1 naming what is missing
-FROM node:22-bookworm-slim AS base
+FROM node:24-bookworm-slim AS base
 RUN npm install --global pnpm@10.33.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
