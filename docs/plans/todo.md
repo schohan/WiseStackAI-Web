@@ -1,3 +1,14 @@
+# Portable project playbook for other projects (2026-12-23, built)
+
+- [x] 1. `docs/project-playbook.md`: stack-neutral rules for an LLM, covering structure, shared UI, backend, settings, testing, deployment, operations, a maturity checklist, templates and prompts.
+- [x] 2. A row in `docs/README.md`.
+- [x] 3. Checked: doc path test, section links, tables, no product names.
+- [ ] 4. Try it on a real second project and fix what is unclear.
+
+Also fixed: `Dockerfile` built on Node 22 while `.nvmrc` says 24. Both are 24 now.
+
+---
+
 # Finer run limits: from every 15 minutes (2026-12-22, built)
 
 - [x] 1. Limits and schedules offer every 15 or 30 minutes, 1, 2, 4, 8 or 12 hours, then every day, week or 30 days. "Every 6 hours" is gone; nothing had used it.

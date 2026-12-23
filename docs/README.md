@@ -18,6 +18,7 @@
 | [features/](features/README.md) | One page per product feature (`lib/features/`) |
 | [03-modules/](03-modules/) | One page per platform module (`lib/modules/`), plus the generated [permission and flag inventory](03-modules/rbac/permission-and-flag-inventory.md) |
 | [runbooks/](runbooks/README.md) | Superadmin tasks for running an environment, and product workflows, numbered |
+| [project-playbook.md](project-playbook.md) | Best practices for *another* project, written for an LLM: code structure, shared UI, deployment and operations. Copy the file there; it doesn't describe this app |
 | [plans/](plans/) | Current plan, lessons learned |
 | [archive/](archive/) | Old requirements, prompts, research and design notes. Not maintained; do not edit |
 
