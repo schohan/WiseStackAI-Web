@@ -71,9 +71,12 @@ Trigger: Stripe posts to `/api/webhooks/stripe`. The signature is checked with `
 Rules the handlers keep:
 
 - **Credits once per payment.** Each paid grant has a unique `grantKey` (`stripe:checkout:<id>`,
-  `stripe:invoice:<id>` or `stripe:auto-top-off:<job id>`). The ledger row, balance and purchase record are saved in one transaction.
+  `stripe:invoice:<id>` or `stripe:payment:<id>`). The ledger row, balance and purchase record are saved in one transaction.
 - **Order doesn't matter.** Subscriptions and invoices are read fresh from Stripe, not from the event's copy.
 - **Repeats are skipped.** `stripeEvents` has one row per event; one that failed runs again when Stripe retries.
+- **A missing webhook doesn't cost the buyer.** The billing page asks Stripe itself (`POST billing/confirm`,
+  `stripe-confirm.ts`) 6 seconds after a buyer returns, and on each visit for purchases of the last 3 days that are
+  still waiting. It does the same work as the webhook and logs a warning. Renewals still need webhooks.
 - **Unknown product.** On a subscription bought in the app the webhook fails, so Stripe retries until the catalog
   has it again. A subscription made by hand in the Dashboard is left alone.
 - Refunds and disputes don't change credits yet (step 5 of the Stripe plan in `docs/plans/todo.md`).
@@ -101,7 +104,7 @@ Trigger: a deduct leaves the balance at or below the threshold, or auto top-off 
    the customer's default, then the subscription's.
 3. A low balance queues an `auto_top_off` job, at most one waiting or running per organization. The worker reads the
    balance, settings, suspension and month's spending again, then charges the card. The job id is Stripe's
-   idempotency key and the `grantKey`, so a retried job neither charges nor adds credits twice.
+   idempotency key and credits are added once per payment, so a retried job neither charges nor adds credits twice.
 4. A declined card, a bank that wants approval or a missing card **pauses** top-off until someone turns it on again.
    A charge that would pass the monthly limit (UTC calendar month) is skipped. Both send
    `credits.auto_top_off_stopped` to people with `billing.manage`, the limit once a month.
@@ -134,7 +137,7 @@ the billing account):
 | Check | Routes | Enforced by |
 | --- | --- | --- |
 | `billing.view` | `GET billing`, `credits`, `plans`, `credit-packs`, `purchases`, `spend` | `requirePermission` in `pages/api/orgs/[orgId]/billing/` |
-| `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*`, `auto-top-off` | same |
+| `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*`, `auto-top-off`, `confirm` | same |
 | Org admin | `mock-purchase`, `mock-change-plan` | `requireOrgAdmin` |
 | Stripe signature | `/api/webhooks/stripe` | `constructWebhookEvent` in `stripe.ts` |
 | Superadmin | `pages/api/admin/billing/` | `requireSuperadmin` |
@@ -192,6 +195,7 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 | `lib/features/billing/workflows/accounts/stripe-catalog.ts` | Finds the synced prices and portal settings |
 | `lib/features/billing/workflows/accounts/stripe.ts` | Checkout, portal, plan changes |
 | `lib/features/billing/workflows/accounts/stripe-webhooks.ts` | What each Stripe event does |
+| `lib/features/billing/workflows/accounts/stripe-confirm.ts` | Asks Stripe about payments the webhook missed |
 | `lib/features/billing/workflows/accounts/stripe-event.repository.ts` | `stripeEvents`, the webhook log |
 | `lib/features/billing/workflows/accounts/plan-actions.ts` | What the billing page offers for each plan |
 | `lib/features/billing/workflows/accounts/billing-client.ts` | Billing calls made by the browser |

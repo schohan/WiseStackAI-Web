@@ -23,7 +23,10 @@ export async function POST({ request }: APIContext): Promise<Response> {
   try {
     event = constructWebhookEvent(rawBody, signature);
   } catch (err) {
-    logger.warn({ err }, "Stripe webhook refused: signature not verified");
+    logger.warn(
+      { err },
+      "Stripe webhook refused, so nothing it reports is saved. STRIPE_WEBHOOK_SECRET must be the secret of the webhook that sent it: the one `stripe listen` prints, or the one `pnpm stripe:sync --url` printed",
+    );
     const message = err instanceof Error ? err.message : "Webhook signature verification failed";
     return new Response(message, { status: 400 });
   }
@@ -33,7 +36,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
   try {
     await handleStripeWebhookEvent(event, db);
   } catch (err) {
-    logger.error({ err, stripeEventId: event.id, stripeEventType: event.type }, "[Stripe webhook] Handler error");
+    logger.error({ err, stripeEventId: event.id, stripeEventType: event.type }, "Stripe webhook failed. Stripe sends it again later; the error is also in stripeEvents");
     return new Response("Webhook handler failed", { status: 500 });
   }
 

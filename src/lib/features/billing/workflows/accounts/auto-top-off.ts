@@ -99,7 +99,7 @@ export async function getAutoTopOff(db: Db, orgId: ObjectId): Promise<AutoTopOff
         }
       : null,
     paused: saved?.paused?.reason ?? null,
-    awaitingCard: saved?.awaitingCard ?? false,
+    awaitingCard: Boolean(saved?.awaitingCard),
     card: card?.card ? { brand: card.card.brand, last4: card.card.last4 } : null,
     spentThisMonthUsd: spent / 100,
   };
@@ -124,7 +124,7 @@ export async function turnOnAutoTopOff(
   const account = await accounts(db).findOne({ organizationId: orgId });
   if (!account) throw new BillingAccountNotFoundError(orgId.toString());
 
-  const url =
+  const page =
     input.newCard || !(await savedCard(account))
       ? await createCardSetupSession({
           db,
@@ -139,9 +139,9 @@ export async function turnOnAutoTopOff(
     {
       $set: {
         autoTopOff: {
-          enabled: url === null,
+          enabled: page === null,
           ...input.choice,
-          ...(url && { awaitingCard: true }),
+          ...(page && { awaitingCard: page.sessionId }),
           consent: {
             userId: input.userId,
             at: new Date(),
@@ -152,7 +152,7 @@ export async function turnOnAutoTopOff(
       },
     },
   );
-  if (url) return { status: "card_required", url };
+  if (page) return { status: "card_required", url: page.url };
   await topOffIfLow(db, orgId);
   return { status: "on" };
 }
@@ -169,26 +169,27 @@ export async function turnOffAutoTopOff(db: Db, orgId: ObjectId): Promise<void> 
 }
 
 /** The customer saved a card on Stripe's page: make it their default, and turn on what waited for it. */
-export async function onCardSaved(db: Db, session: Stripe.Checkout.Session): Promise<void> {
-  if (session.mode !== "setup" || session.metadata?.purpose !== PURPOSE) return;
+export async function onCardSaved(db: Db, session: Stripe.Checkout.Session): Promise<boolean> {
+  if (session.metadata?.purpose !== PURPOSE) return false;
   const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
   const setupId = typeof session.setup_intent === "string" ? session.setup_intent : session.setup_intent?.id;
-  if (!customerId || !setupId) return;
+  if (!customerId || !setupId) return false;
 
   const { payment_method: method } = await getStripe().setupIntents.retrieve(setupId);
   const methodId = typeof method === "string" ? method : method?.id;
-  if (!methodId) return;
+  if (!methodId) return false;
   await getStripe().customers.update(customerId, {
     invoice_settings: { default_payment_method: methodId },
   });
   const account = await accounts(db).findOneAndUpdate(
-    { stripeCustomerId: customerId, "autoTopOff.awaitingCard": true },
+    { stripeCustomerId: customerId, "autoTopOff.awaitingCard": { $type: "string" } },
     {
       $set: { "autoTopOff.enabled": true, updatedAt: new Date() },
       $unset: { "autoTopOff.awaitingCard": "", "autoTopOff.paused": "" },
     },
   );
   if (account) await topOffIfLow(db, account.organizationId);
+  return true;
 }
 
 // ── Charging ───────────────────────────────────────────────────────────

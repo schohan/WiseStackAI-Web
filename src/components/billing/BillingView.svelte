@@ -9,7 +9,7 @@
 	import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
 	import { getPlanDisplayName } from "../../lib/features/billing/workflows/accounts/plan-config";
 	import { formatBillingApiError } from "../../lib/features/billing/workflows/accounts/api-errors";
-	import { billingRequest, openPortal } from "../../lib/features/billing/workflows/accounts/billing-client";
+	import { billingRequest, confirmWithStripe, openPortal } from "../../lib/features/billing/workflows/accounts/billing-client";
 	import type { PlanAccountView } from "../../lib/features/billing/workflows/accounts/plan-actions";
 	import { publishCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { CREDIT_PACKS, creditPackLabel, getCreditPack } from "../../lib/features/billing/workflows/accounts/catalog";
@@ -122,6 +122,8 @@
 		// The message is at the top; an upgrade starts further down.
 		window.scrollTo({ top: 0 });
 		for (let attempt = 0; attempt < 30; attempt++) {
+			// Stripe hasn't told the app after 6 seconds: ask it, and again every 20.
+			if (attempt % 10 === 3) await confirmWithStripe(orgId, purchaseKey);
 			try {
 				const purchase = await billingRequest<{ paymentStatus: string; creditsAdded: number; planTo: string | null }>(
 					orgId,
@@ -173,6 +175,8 @@
 		}
 		await loadAll();
 		if (purchaseKey) await confirmPayment(purchaseKey);
+		// An earlier payment the app never heard about.
+		if (stripePayments && canManageBilling && (await confirmWithStripe(orgId))) await loadAll();
 		// A cancellation made on Stripe's page reaches the app a moment later.
 		if (fromPortal) setTimeout(() => void loadAll(), 3000);
 	}

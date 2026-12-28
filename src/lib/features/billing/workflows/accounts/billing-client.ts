@@ -23,6 +23,19 @@ export async function billingRequest<T>(
   return data as T;
 }
 
+/**
+ * Has the app ask Stripe about payments (or a saved card) it hasn't heard of: one purchase, or all recent
+ * ones. True when it found something. Never throws; the payment is safe with Stripe either way.
+ */
+export async function confirmWithStripe(orgId: string, key?: string): Promise<boolean> {
+  try {
+    const { settled } = await billingRequest<{ settled: number }>(orgId, "/confirm", "Could not check with Stripe", { key });
+    return settled > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Leaves for Stripe's payment page. It comes back to the billing page with `?purchase=<key>`. */
 export async function openCheckout(
   orgId: string,

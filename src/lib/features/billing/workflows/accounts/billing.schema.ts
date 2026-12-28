@@ -159,8 +159,8 @@ export interface BillingAccountDocument {
     monthlyLimitUsd?: number;
     /** Who agreed to be charged, when, and to which words. Nothing is charged without it. */
     consent?: { userId: ObjectId; at: Date; text: string };
-    /** Turns on once the customer has saved a card on Stripe's page. */
-    awaitingCard?: boolean;
+    /** The Stripe page (`cs_…`) where the customer is saving a card. Top-off turns on once they have. */
+    awaitingCard?: string;
     /** Set when a charge failed; nothing more is charged until someone turns it on again. */
     paused?: { reason: AutoTopOffPause; at: Date };
     /** The month people were told the limit was reached. */

@@ -7,7 +7,7 @@
 		type AutoTopOffPause,
 		type AutoTopOffView,
 	} from "../../lib/features/billing/workflows/accounts/auto-top-off-settings";
-	import { BILLING_PAGE, billingRequest } from "../../lib/features/billing/workflows/accounts/billing-client";
+	import { BILLING_PAGE, billingRequest, confirmWithStripe } from "../../lib/features/billing/workflows/accounts/billing-client";
 	import { CREDIT_PACKS, creditPackLabel, getCreditPack } from "../../lib/features/billing/workflows/accounts/catalog";
 
 	interface Props {
@@ -125,6 +125,8 @@
 		savingCard = cardSaved && Boolean(view?.awaitingCard);
 		for (let attempt = 0; attempt < 15 && savingCard; attempt++) {
 			await new Promise((resolve) => setTimeout(resolve, 2000));
+			// Stripe hasn't told the app after 6 seconds, so ask it.
+			if (attempt === 2) await confirmWithStripe(orgId);
 			await load();
 			if (!view?.awaitingCard) {
 				savingCard = false;

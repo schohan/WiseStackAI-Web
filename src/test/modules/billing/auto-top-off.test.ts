@@ -148,12 +148,12 @@ describe("turning auto top-off on", () => {
     await seed(10, null);
     api.customer.mockResolvedValue({ invoice_settings: { default_payment_method: null } });
     expect(await (await put(settings)).json()).toEqual({ status: "card_required", url: "https://pay.test/card" });
-    expect((await account())?.autoTopOff).toMatchObject({ enabled: false, awaitingCard: true });
+    expect((await account())?.autoTopOff).toMatchObject({ enabled: false, awaitingCard: "cs_1" });
     expect(await jobs()).toEqual([]);
 
     const [{ metadata }] = api.checkout.mock.calls[0];
     api.setupIntent.mockResolvedValue({ payment_method: "pm_new" });
-    const session = { id: "cs_1", mode: "setup", customer: "cus_1", setup_intent: "seti_1", metadata };
+    const session = { id: "cs_1", mode: "setup", status: "complete", customer: "cus_1", setup_intent: "seti_1", metadata };
     await handleStripeWebhookEvent({ id: "evt_1", type: "checkout.session.completed", data: { object: session } } as never, db);
     expect(api.updateCustomer).toHaveBeenCalledWith("cus_1", { invoice_settings: { default_payment_method: "pm_new" } });
     const saved = (await account())?.autoTopOff;

@@ -38,6 +38,7 @@ const stripeApi = vi.hoisted(() => ({
   listPrices: vi.fn(),
   updateSubscription: vi.fn(),
   createCheckout: vi.fn(),
+  checkouts: new Map<string, unknown>(),
   createCustomer: vi.fn(),
 }));
 
@@ -62,7 +63,7 @@ vi.mock("stripe", async (importOriginal) => {
       };
       invoices = { retrieve: read(stripeApi.invoices) };
       prices = { list: stripeApi.listPrices };
-      checkout = { sessions: { create: stripeApi.createCheckout } };
+      checkout = { sessions: { create: stripeApi.createCheckout, retrieve: read(stripeApi.checkouts) } };
       customers = { create: stripeApi.createCustomer };
       // The real signature check; it needs no network.
       webhooks = new RealStripe("sk_test_unused").webhooks;
@@ -102,6 +103,7 @@ beforeEach(async () => {
   stripeApi.subscriptions.clear();
   stripeApi.invoices.clear();
   stripeApi.schedules.clear();
+  stripeApi.checkouts.clear();
   stripeApi.createSchedule.mockReset().mockResolvedValue({ id: "sub_sched_1", phases: [{ start_date: PERIOD_START }] });
   stripeApi.updateSchedule.mockReset();
   stripeApi.releaseSchedule.mockReset();
@@ -209,6 +211,7 @@ function packSession(overrides: Record<string, unknown> = {}) {
   return {
     id: "cs_1",
     mode: "payment",
+    status: "complete",
     payment_status: "paid",
     payment_intent: "pi_1",
     amount_total: 10_000,
@@ -711,6 +714,71 @@ describe("GET billing/purchases", () => {
     await seedOrg();
     await db.collection(BILLING_COMMERCE_EVENTS_COLLECTION).insertOne({ organizationId: new ObjectId(), idempotencyKey: "theirs", paymentStatus: "paid" });
     expect((await get("?key=theirs")).status).toBe(404);
+  });
+});
+
+describe("POST billing/confirm, when the webhook never came", () => {
+  const confirm = async (body: object = {}) => {
+    const { POST } = await import("../../../pages/api/orgs/[orgId]/billing/confirm.js");
+    return (await call(POST, body)).json();
+  };
+  async function startCheckout(item: object) {
+    const { POST } = await import("../../../pages/api/orgs/[orgId]/billing/checkout.js");
+    await call(POST, { ...urls, ...item });
+    const [{ metadata }] = stripeApi.createCheckout.mock.calls[0];
+    return metadata as Record<string, string>;
+  }
+  const age = (ms: number) =>
+    db.collection(BILLING_COMMERCE_EVENTS_COLLECTION).updateMany({}, { $set: { createdAt: new Date(Date.now() - ms) } });
+
+  it("adds a paid pack's credits once, however often it is asked and even if the webhook comes later", async () => {
+    await seedOrg();
+    const metadata = await startCheckout({ mode: "one_time", packId: "medium" });
+    const key = metadata.commerceEventKey;
+    stripeApi.checkouts.set("cs_new", packSession({ id: "cs_new", status: "open", payment_status: "unpaid", metadata }));
+    expect(await confirm({ key })).toEqual({ settled: 0 });
+
+    const paid = packSession({ id: "cs_new", metadata });
+    stripeApi.checkouts.set("cs_new", paid);
+    await Promise.all([confirm({ key }), confirm({ key }), send("checkout.session.completed", paid)]);
+    expect(await confirm({ key })).toEqual({ settled: 0 });
+    expect((await account())?.creditBalance).toBe(10_000);
+    expect(await purchases()).toMatchObject([{ paymentStatus: "paid", referenceId: "pi_1" }]);
+  });
+
+  it("finds an earlier paid purchase without its key, but leaves a new one to the webhook", async () => {
+    await seedOrg();
+    const metadata = await startCheckout({ mode: "one_time", packId: "medium" });
+    stripeApi.checkouts.set("cs_new", packSession({ id: "cs_new", metadata }));
+    expect(await confirm()).toEqual({ settled: 0 });
+    await age(10 * 60_000);
+    expect(await confirm()).toEqual({ settled: 1 });
+    expect((await account())?.creditBalance).toBe(10_000);
+  });
+
+  it("starts a paid plan", async () => {
+    await seedOrg();
+    const metadata = await startCheckout({ mode: "subscription", plan: "starter" });
+    subscription({ metadata });
+    invoice("in_1", "subscription_create", { metadata });
+    stripeApi.checkouts.set("cs_new", { id: "cs_new", mode: "subscription", status: "complete", invoice: "in_1", metadata });
+    expect(await confirm({ key: metadata.commerceEventKey })).toEqual({ settled: 1 });
+    expect(await account()).toMatchObject({ plan: "starter", creditBalance: 10_000 });
+    expect(await purchases()).toMatchObject([{ paymentStatus: "paid", planTo: "starter" }]);
+  });
+
+  it("doesn't fail when Stripe doesn't know the purchase", async () => {
+    await seedOrg();
+    const { commerceEventKey: key } = await startCheckout({ mode: "one_time", packId: "medium" });
+    expect(await confirm({ key })).toEqual({ settled: 0 });
+  });
+
+  it("ignores another organization's purchase", async () => {
+    await seedOrg();
+    const metadata = await startCheckout({ mode: "one_time", packId: "medium" });
+    stripeApi.checkouts.set("cs_new", packSession({ id: "cs_new", metadata }));
+    await db.collection(BILLING_COMMERCE_EVENTS_COLLECTION).updateMany({}, { $set: { organizationId: new ObjectId() } });
+    expect(await confirm({ key: metadata.commerceEventKey })).toEqual({ settled: 0 });
   });
 });
 

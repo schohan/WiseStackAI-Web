@@ -179,7 +179,7 @@ export async function createCardSetupSession(input: {
   returnUrl: string;
   purpose: string;
   customerEmail?: string;
-}): Promise<string> {
+}): Promise<{ sessionId: string; url: string }> {
   const { db, orgId, returnUrl, purpose } = input;
   const successUrl = new URL(returnUrl);
   successUrl.searchParams.set("card", "saved");
@@ -194,7 +194,7 @@ export async function createCardSetupSession(input: {
     metadata: { purpose, organizationId: orgId.toString() },
   });
   if (!session.url) throw new Error("Stripe returned no page to save a card");
-  return session.url;
+  return { sessionId: session.id, url: session.url };
 }
 
 // ── Customer portal ────────────────────────────────────────────────────

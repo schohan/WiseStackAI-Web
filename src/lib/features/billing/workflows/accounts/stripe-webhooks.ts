@@ -35,8 +35,9 @@ async function applyEvent(event: Stripe.Event, db: Db): Promise<void> {
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded":
-      await onCardSaved(db, event.data.object);
-      return onPackCheckout(db, event.data.object);
+      // A plan's checkout is followed by `invoice.paid`, which gives the plan and its credits.
+      if (event.data.object.mode !== "subscription") await applyCheckout(db, event.data.object);
+      return;
     case "checkout.session.async_payment_failed":
       return onPackPaymentFailed(db, event.data.object);
     case "customer.subscription.created":
@@ -47,7 +48,8 @@ async function applyEvent(event: Stripe.Event, db: Db): Promise<void> {
     case "subscription_schedule.released":
       return onScheduleChanged(db, event.data.object);
     case "invoice.paid":
-      return onInvoicePaid(db, event.data.object.id);
+      await applyPaidInvoice(db, event.data.object.id);
+      return;
     case "payment_intent.succeeded":
       return onTopOffPaid(db, event.data.object);
     case "invoice.payment_failed":
@@ -76,7 +78,26 @@ async function accountForCustomer(
   if (!customerId) return null;
   const account = await BillingRepository.findByStripeCustomerId(db, customerId);
   if (account) bindRequestIdentity({ orgId: account.organizationId.toString() });
+  else logger.warn({ stripeCustomerId: customerId }, "No organization has this Stripe customer; event ignored");
   return account;
+}
+
+/**
+ * Gives what a finished checkout bought: credits, a plan or a saved card. False when it isn't finished
+ * or paid yet, or wasn't started by this app.
+ */
+export async function applyCheckout(db: Db, session: Stripe.Checkout.Session): Promise<boolean> {
+  if (session.status !== "complete") return false;
+  switch (session.mode) {
+    case "payment":
+      return onPackCheckout(db, session);
+    case "subscription": {
+      const invoiceId = idOf(session.invoice);
+      return invoiceId ? applyPaidInvoice(db, invoiceId) : false;
+    }
+    case "setup":
+      return onCardSaved(db, session);
+  }
 }
 
 // ── Credit packs ───────────────────────────────────────────────────────
@@ -105,12 +126,16 @@ function packPurchase(session: Stripe.Checkout.Session): RecordCommerceEventInpu
   };
 }
 
-async function onPackCheckout(db: Db, session: Stripe.Checkout.Session): Promise<void> {
+async function onPackCheckout(db: Db, session: Stripe.Checkout.Session): Promise<boolean> {
   // Bank debits finish checkout first and pay days later; the purchase stays pending until then.
-  if (session.payment_status === "unpaid") return;
+  if (session.payment_status === "unpaid") return false;
   const purchase = packPurchase(session);
-  if (!purchase) return;
+  if (!purchase) {
+    logger.warn({ stripeSessionId: session.id }, "Paid Stripe checkout wasn't started by this app; no credits added");
+    return false;
+  }
   await recordPaidCredits(db, `stripe:checkout:${session.id}`, "top_up", purchase);
+  return true;
 }
 
 async function onPackPaymentFailed(db: Db, session: Stripe.Checkout.Session): Promise<void> {
@@ -266,16 +291,16 @@ function fullMonthProducts(invoice: Stripe.Invoice): string[] {
 }
 
 /** The first month, a renewal or an upgrade was paid: give that month's credits. */
-async function onInvoicePaid(db: Db, invoiceId: string): Promise<void> {
+export async function applyPaidInvoice(db: Db, invoiceId: string): Promise<boolean> {
   const invoice = await getStripe().invoices.retrieve(invoiceId);
   const details = invoice.parent?.subscription_details;
   const subscriptionId = idOf(details?.subscription);
-  if (!details || !subscriptionId || invoice.status !== "paid") return;
+  if (!details || !subscriptionId || invoice.status !== "paid") return false;
 
   const account = await accountForCustomer(db, invoice.customer);
   if (!account) {
     reportUnknownCustomer(details.metadata, invoiceId);
-    return;
+    return false;
   }
 
   const products = fullMonthProducts(invoice);
@@ -306,6 +331,7 @@ async function onInvoicePaid(db: Db, invoiceId: string): Promise<void> {
   }
 
   await syncSubscription(db, subscriptionId);
+  return true;
 }
 
 function reportUnknownCustomer(metadata: Stripe.Metadata | null, invoiceId: string): void {

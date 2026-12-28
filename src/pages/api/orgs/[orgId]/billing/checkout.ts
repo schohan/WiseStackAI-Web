@@ -152,6 +152,10 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       note: mode === "one_time" ? "Checkout started" : "Subscription checkout started",
     });
 
+    logger.info(
+      { orgId: orgId.toString(), stripeSessionId: result.sessionId, item: targetPlan ?? packId },
+      "Stripe checkout started",
+    );
     return jsonResponse(
       { sessionId: result.sessionId, url: result.url },
       201,

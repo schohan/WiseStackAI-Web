@@ -81,7 +81,8 @@ db.creditUsageRecords.aggregate([{$match: {organizationId: O}}, {$group: {_id: n
 db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 ```
 
-- Did a payment add its credits? `db.creditUsageRecords.findOne({ grantKey: "stripe:invoice:<in_…>" })`, `"stripe:checkout:<cs_…>"` for a pack, or `"stripe:auto-top-off:<job id>"`.
+- Did a payment add its credits? `db.creditUsageRecords.findOne({ grantKey: "stripe:invoice:<in_…>" })`, `"stripe:checkout:<cs_…>"` for a pack, or `"stripe:payment:<pi_…>"` for an auto top-off.
+- What the log says about one purchase, in order: `Stripe checkout started`, `Stripe webhook received`, `Credits added for a payment`. On a laptop: `grep -i "stripe\|credits added" logs/control-plane.log | tail`.
 
 ## Failure modes
 
@@ -93,7 +94,9 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | Log says "two live Stripe subscriptions" | The customer finished two checkouts | Cancel and refund one in Stripe |
 | Upgrade says the payment didn't go through | Card declined, or the bank wants approval | The customer pays the linked invoice; the plan changes then |
 | Checkout fails; the log says "Run `pnpm stripe:sync`" | Stripe's price is missing or differs from the catalog | Run it for that account |
-| Billing says the payment is still being processed | The webhook hasn't arrived: on a laptop `stripe listen` isn't running, or it was sent to the wrong address | Start it, then resend the event from Stripe |
+| Log says "no Stripe webhook has arrived" | On a laptop `stripe listen` isn't running, is signed in to another Stripe account or sandbox than `STRIPE_SECRET_KEY`, or forwards to the wrong port. On a server the webhook address is wrong | Run it with `--api-key` and the same key. Purchases still get their credits; renewals don't until it works |
+| Log says "Stripe webhook refused" | `STRIPE_WEBHOOK_SECRET` belongs to another webhook. `stripe listen` prints its own | Set the right one and restart |
+| Billing says the payment is still being processed | A bank payment that takes days, or Stripe can't be reached | Look for "Could not confirm a purchase with Stripe" in the log. Opening Billing again checks once more |
 | "Stripe is not configured" | No `STRIPE_SECRET_KEY` | Set it, or use the mock purchase in development |
 | 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off and Stripe isn't set up | Set up Stripe. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
 | Auto top-off never fires | No worker is running, or Billing shows it paused or at its monthly limit | Start the worker; or turn it on again or raise the limit on Billing |
