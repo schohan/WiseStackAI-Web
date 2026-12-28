@@ -1,8 +1,8 @@
 /**
- * Stripe ids on the billing account, and the plans and packs on offer. Webhooks, checkout and plan
+ * Stripe ids on the billing account, and the plans on offer. Webhooks, checkout and plan
  * changes are in stripe-payments.test.ts.
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { type Db, ObjectId } from "mongodb";
 import {
   setupTestDb,
@@ -13,11 +13,6 @@ import { BillingRepository } from "../../../lib/features/billing/workflows/accou
 import {
   getAvailablePlans,
   isUpgrade,
-  getPriceIdForPlan,
-  getCreditPacks,
-  getCreditPackById,
-  getDriftAddOnPriceId,
-  isDriftAddOnAvailable,
 } from "../../../lib/features/billing/workflows/accounts/stripe.js";
 import {
   BILLING_ACCOUNTS_COLLECTION,
@@ -102,30 +97,6 @@ describe("BillingRepository (Stripe fields)", () => {
       const updated = await repo.updateStripeFields({ cancelAtPeriodEnd: true });
       expect(updated?.cancelAtPeriodEnd).toBe(true);
     });
-
-    it("should set drift add-on fields (Task 4.6)", async () => {
-      await insertBillingAccount(testOrgId);
-      const repo = new BillingRepository(db, testOrgId);
-      const updated = await repo.updateStripeFields({
-        driftTrackingEnabled: true,
-        driftAddOnSubscriptionItemId: "si_drift_123",
-        driftAddOnCancelAtPeriodEnd: false,
-      });
-      expect(updated?.driftTrackingEnabled).toBe(true);
-      expect(updated?.driftAddOnSubscriptionItemId).toBe("si_drift_123");
-      expect(updated?.driftAddOnCancelAtPeriodEnd).toBe(false);
-    });
-
-    it("should clear drift add-on item id when set to null", async () => {
-      await insertBillingAccount(testOrgId, {
-        driftAddOnSubscriptionItemId: "si_old",
-      });
-      const repo = new BillingRepository(db, testOrgId);
-      const updated = await repo.updateStripeFields({
-        driftAddOnSubscriptionItemId: null,
-      });
-      expect(updated?.driftAddOnSubscriptionItemId ?? undefined).toBeUndefined();
-    });
   });
 
   describe("findByStripeCustomerId()", () => {
@@ -159,9 +130,9 @@ describe("BillingRepository (Stripe fields)", () => {
   });
 });
 
-// ── Task 4.4: Plan selection and upgrade helpers ─────────────────────
+// ── Plan selection and upgrade helpers ─────────────────────
 
-describe("getAvailablePlans() / isUpgrade() / getPriceIdForPlan()", () => {
+describe("getAvailablePlans() / isUpgrade()", () => {
   it("should return four plans with free first and enterprise contactSales", () => {
     const plans = getAvailablePlans();
     expect(plans).toHaveLength(4);
@@ -178,81 +149,5 @@ describe("getAvailablePlans() / isUpgrade() / getPriceIdForPlan()", () => {
     expect(isUpgrade("free", "free")).toBe(false);
     expect(isUpgrade("starter", "free")).toBe(false);
     expect(isUpgrade("growth", "starter")).toBe(false);
-  });
-
-  it("getPriceIdForPlan should return env value when set", () => {
-    const prev = process.env.STRIPE_PRICE_TEAM_MONTHLY;
-    process.env.STRIPE_PRICE_TEAM_MONTHLY = "price_team_env";
-    expect(getPriceIdForPlan("starter")).toBe("price_team_env");
-    if (prev !== undefined) process.env.STRIPE_PRICE_TEAM_MONTHLY = prev;
-    else delete process.env.STRIPE_PRICE_TEAM_MONTHLY;
-  });
-
-  it("getPriceIdForPlan should return undefined for free and enterprise", () => {
-    expect(getPriceIdForPlan("free")).toBeUndefined();
-    expect(getPriceIdForPlan("enterprise")).toBeUndefined();
-  });
-});
-
-// ── Task 4.5: Credit packs (one-time top-up) ─────────────────────────────
-
-describe("getCreditPacks() / getCreditPackById()", () => {
-  const envKeys = [
-    "STRIPE_PRICE_CREDITS_20K",
-    "STRIPE_PRICE_CREDITS_120K",
-    "STRIPE_PRICE_CREDITS_300K",
-  ] as const;
-
-  afterEach(() => {
-    envKeys.forEach((k) => delete process.env[k]);
-  });
-
-  it("should return only packs with configured price IDs", () => {
-    process.env.STRIPE_PRICE_CREDITS_20K = "price_credits_20k";
-    process.env.STRIPE_PRICE_CREDITS_120K = "price_credits_120k";
-    const packs = getCreditPacks();
-    expect(packs).toHaveLength(2);
-    expect(packs.map((p) => p.id)).toEqual(["20k", "120k"]);
-    expect(packs[0].credits).toBe(20_000);
-  });
-
-  it("should return empty array when no credit prices configured", () => {
-    expect(getCreditPacks()).toHaveLength(0);
-  });
-
-  it("getCreditPackById should return pack when configured", () => {
-    process.env.STRIPE_PRICE_CREDITS_120K = "price_120k";
-    const pack = getCreditPackById("120k");
-    expect(pack?.credits).toBe(120_000);
-    expect(pack?.priceId).toBe("price_120k");
-  });
-
-  it("getCreditPackById should return undefined for unknown or unconfigured pack", () => {
-    expect(getCreditPackById("999")).toBeUndefined();
-    expect(getCreditPackById("120k")).toBeUndefined();
-    process.env.STRIPE_PRICE_CREDITS_20K = "price_20k";
-    expect(getCreditPackById("120k")).toBeUndefined();
-    expect(getCreditPackById("20k")).toBeDefined();
-  });
-});
-
-// ── Task 4.6: Drift add-on ─────────────────────────────────────────────
-
-describe("getDriftAddOnPriceId() / isDriftAddOnAvailable()", () => {
-  const envKey = "STRIPE_PRICE_DRIFT_ADDON_MONTHLY";
-
-  afterEach(() => {
-    delete process.env[envKey];
-  });
-
-  it("should return price id when configured", () => {
-    process.env[envKey] = "price_drift_monthly";
-    expect(getDriftAddOnPriceId()).toBe("price_drift_monthly");
-    expect(isDriftAddOnAvailable()).toBe(true);
-  });
-
-  it("should return undefined and false when not configured", () => {
-    expect(getDriftAddOnPriceId()).toBeUndefined();
-    expect(isDriftAddOnAvailable()).toBe(false);
   });
 });

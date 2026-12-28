@@ -5,10 +5,10 @@ import { BillingService } from "../features/billing/workflows/accounts/billing.s
 import { CreditSpendService } from "../features/spend/workflows/reporting/credit-spend.service";
 import type { CreditSpendQuery } from "../features/spend/workflows/reporting/credit-spend.service";
 import { isCreditUsageReason } from "../features/billing/workflows/accounts/billing.schema";
+import { isStripeConfigured } from "../features/billing/workflows/accounts/stripe-client";
 import {
   createPortalSession,
   getOrCreateStripeCustomer,
-  isStripeConfigured,
 } from "../features/billing/workflows/accounts/stripe";
 import { BillingAccountNotFoundError } from "../features/billing/workflows/accounts/billing.schema";
 import { BenchmarkService } from "../features/benchmarks/workflows/runs/benchmark.service";

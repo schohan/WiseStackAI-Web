@@ -35,7 +35,27 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 
 ## Settings
 
-`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, Stripe price ids; `FREE_SEED_CREDITS` (1,000).
+`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; `FREE_SEED_CREDITS` (1,000). Prices and credits are in `src/lib/features/billing/workflows/accounts/catalog.ts`. Old `STRIPE_PRICE_*` settings are no longer read; delete them.
+
+## Set up Stripe, or change a price
+
+`pnpm stripe:sync` creates or updates the products, prices, customer portal settings and webhook in the account your key belongs to. It is safe to run again, and `--dry-run` only lists what would change.
+
+**Sandbox, on a laptop**
+
+1. In Stripe, create a sandbox and copy its secret key (`sk_test_…`) to `STRIPE_SECRET_KEY` in `.env`.
+2. Run `pnpm stripe:sync`.
+3. Run `stripe listen --forward-to localhost:4321/api/webhooks/stripe` (Stripe CLI), and put the `whsec_…` it prints in `STRIPE_WEBHOOK_SECRET`. Leave it running while you test.
+
+**Staging or production**
+
+1. Run it from a shell that has that environment's key: `pnpm stripe:sync --url https://<domain>`. For a live key add `--live`; it lists the changes and asks you to type `live`.
+2. Set the `STRIPE_WEBHOOK_SECRET` it prints, and restart.
+
+**Change a price or credit amount**
+
+1. Edit `catalog.ts`, then run `pnpm stripe:sync` against each account around the time you deploy. Until both are done, checkout refuses to open rather than charge the wrong amount.
+2. Stripe prices can't be edited, so the command makes a new one and archives the old. Current subscribers keep paying the old price, but get the plan's new credit amount.
 
 ## Test it
 
@@ -65,9 +85,10 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | --- | --- | --- |
 | "Insufficient credits…" | Balance below the cost | Top up, or a superadmin grants credits |
 | Paid, but the plan didn't change | Webhook rejected (wrong `STRIPE_WEBHOOK_SECRET`) | Fix the secret; resend the event from Stripe |
-| Paid, but no credits; `stripeEvents` says "No plan matches the Stripe price" | A `STRIPE_PRICE_*` setting is missing or wrong | Fix the setting; Stripe retries by itself for up to 3 days, or resend the event |
+| Paid, but no credits; `stripeEvents` says "No plan matches the Stripe product" | The plan was removed from `catalog.ts` while people subscribe to it | Put it back and deploy; Stripe retries by itself for up to 3 days, or resend the event |
 | Log says "two live Stripe subscriptions" | The customer finished two checkouts | Cancel and refund one in Stripe |
 | Upgrade says the payment didn't go through | Card declined, or the bank wants approval | The customer pays the linked invoice; the plan changes then |
+| Checkout fails; the log says "Run `pnpm stripe:sync`" | Stripe's price is missing or differs from the catalog | Run it for that account |
 | "Stripe is not configured" | No `STRIPE_SECRET_KEY` | Set it, or use the mock purchase in development |
 | 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off (the default in production) | Expected in production. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
 | Auto top-off never fires | Simulated payments are off | As above |

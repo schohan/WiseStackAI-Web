@@ -6,7 +6,7 @@
 	import { getPlanDisplayName } from "../../lib/features/billing/workflows/accounts/plan-config";
 	import { formatBillingApiError } from "../../lib/features/billing/workflows/accounts/api-errors";
 	import { publishCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
-	import { MOCK_CREDIT_PACKS } from "../../lib/features/billing/workflows/accounts/mock-credit-packs";
+	import { CREDIT_PACKS, creditPackLabel, getCreditPack } from "../../lib/features/billing/workflows/accounts/catalog";
 
 	interface Props {
 		orgId: string;
@@ -45,7 +45,7 @@
 
 	let autoTopOffEnabled = $state(false);
 	let autoTopOffThreshold = $state(500);
-	let autoTopOffPackId = $state(MOCK_CREDIT_PACKS[0]?.id ?? "20k");
+	let autoTopOffPackId = $state<string>(CREDIT_PACKS[0].id);
 	let savingAutoTopOff = $state(false);
 	let autoTopOffMessage = $state<string | null>(null);
 
@@ -90,7 +90,7 @@
 		const topOff = data.billing.autoTopOff;
 		autoTopOffEnabled = topOff?.enabled ?? false;
 		autoTopOffThreshold = topOff?.threshold ?? 500;
-		autoTopOffPackId = topOff?.packId ?? MOCK_CREDIT_PACKS[0]?.id ?? "20k";
+		autoTopOffPackId = (getCreditPack(topOff?.packId ?? "") ?? CREDIT_PACKS[0]).id;
 	}
 
 	async function loadAll() {
@@ -292,8 +292,8 @@
 								bind:value={autoTopOffPackId}
 								disabled={!autoTopOffEnabled}
 							>
-								{#each MOCK_CREDIT_PACKS as pack (pack.id)}
-									<option value={pack.id}>{pack.label}</option>
+								{#each CREDIT_PACKS as pack (pack.id)}
+									<option value={pack.id}>{creditPackLabel(pack)}</option>
 								{/each}
 							</select>
 						</div>

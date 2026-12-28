@@ -18,9 +18,9 @@ import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/orga
 import { migration051PaymentSafety } from "../../../lib/db/migrations/051-payment-safety.js";
 import { asyncLocalStorage, withRequestContext } from "../../../lib/request-context.js";
 
-const STARTER = "price_starter";
-const GROWTH = "price_growth";
-const PACK = "price_pack_20k";
+// Product ids, which is how the app recognizes a plan.
+const STARTER = "wisestackai_plan_starter_monthly";
+const GROWTH = "wisestackai_plan_growth_monthly";
 const CUSTOMER = "cus_1";
 const SUB = "sub_1";
 const PERIOD_START = 1_798_700_000;
@@ -31,6 +31,7 @@ const testUserId = "507f1f77bcf86cd799439011";
 const stripeApi = vi.hoisted(() => ({
   subscriptions: new Map<string, unknown>(),
   invoices: new Map<string, unknown>(),
+  listPrices: vi.fn(),
   updateSubscription: vi.fn(),
   createCheckout: vi.fn(),
   createCustomer: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock("stripe", async (importOriginal) => {
         update: stripeApi.updateSubscription,
       };
       invoices = { retrieve: read(stripeApi.invoices) };
+      prices = { list: stripeApi.listPrices };
       checkout = { sessions: { create: stripeApi.createCheckout } };
       customers = { create: stripeApi.createCustomer };
       // The real signature check; it needs no network.
@@ -57,6 +59,12 @@ vi.mock("stripe", async (importOriginal) => {
     },
   };
 });
+
+const STRIPE_PRICES: Record<string, number> = {
+  plan_starter_monthly: 9_900,
+  plan_growth_monthly: 49_900,
+  credits_medium: 10_000,
+};
 
 const testDbRef = { current: null as Db | null };
 vi.mock("../../../lib/db-config", () => ({ getMongoDb: () => testDbRef.current }));
@@ -86,11 +94,11 @@ beforeEach(async () => {
   stripeApi.updateSubscription.mockReset();
   stripeApi.createCheckout.mockReset().mockResolvedValue({ id: "cs_new", url: "https://pay.test/cs_new" });
   stripeApi.createCustomer.mockReset();
+  stripeApi.listPrices.mockReset().mockImplementation(async ({ lookup_keys: [key] }) => ({
+    data: STRIPE_PRICES[key] ? [{ id: `price_${key}`, unit_amount: STRIPE_PRICES[key], currency: "usd" }] : [],
+  }));
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", WEBHOOK_SECRET);
-  vi.stubEnv("STRIPE_PRICE_STARTER_MONTHLY", STARTER);
-  vi.stubEnv("STRIPE_PRICE_GROWTH_MONTHLY", GROWTH);
-  vi.stubEnv("STRIPE_PRICE_CREDITS_20K", PACK);
 });
 
 // ── Fixtures ───────────────────────────────────────────────────────────
@@ -119,7 +127,7 @@ async function seedOrg(account: Record<string, unknown> = {}): Promise<void> {
   });
 }
 
-function subscription(overrides: Partial<Stripe.Subscription> = {}, price = STARTER) {
+function subscription(overrides: Partial<Stripe.Subscription> = {}, product = STARTER) {
   const sub = {
     id: SUB,
     customer: CUSTOMER,
@@ -132,7 +140,7 @@ function subscription(overrides: Partial<Stripe.Subscription> = {}, price = STAR
       data: [
         {
           id: "si_1",
-          price: { id: price },
+          price: { id: "price_any", product },
           current_period_start: PERIOD_START,
           current_period_end: PERIOD_END,
         },
@@ -148,7 +156,7 @@ function invoice(
   id: string,
   reason: Stripe.Invoice.BillingReason,
   opts: {
-    price?: string;
+    product?: string;
     amount?: number;
     proration?: boolean;
     metadata?: Record<string, string>;
@@ -173,7 +181,7 @@ function invoice(
         {
           amount,
           parent: { subscription_item_details: { proration: opts.proration ?? false } },
-          pricing: { price_details: { price: opts.price ?? STARTER } },
+          pricing: { price_details: { price: "price_any", product: opts.product ?? STARTER } },
         },
       ],
     },
@@ -191,7 +199,7 @@ function packSession(overrides: Record<string, unknown> = {}) {
     payment_intent: "pi_1",
     amount_total: 10_000,
     currency: "usd",
-    metadata: { organizationId: orgId.toString(), creditsAmount: "20000", packId: "20k" },
+    metadata: { organizationId: orgId.toString(), creditsAmount: "10000", packId: "medium" },
     ...overrides,
   };
 }
@@ -219,12 +227,12 @@ describe("credit pack payments", () => {
     await send("checkout.session.completed", packSession(), "evt_same");
     await send("checkout.session.completed", packSession(), "evt_same");
 
-    expect((await account())?.creditBalance).toBe(20_010);
+    expect((await account())?.creditBalance).toBe(10_010);
     const rows = await ledger();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ amount: 20_000, reason: "top_up", grantKey: "stripe:checkout:cs_1" });
+    expect(rows[0]).toMatchObject({ amount: 10_000, reason: "top_up", grantKey: "stripe:checkout:cs_1" });
     expect(await purchases()).toMatchObject([
-      { kind: "credit_purchase", paymentStatus: "paid", creditsAdded: 20_000, amountCents: 10_000, referenceId: "pi_1" },
+      { kind: "credit_purchase", paymentStatus: "paid", creditsAdded: 10_000, amountCents: 10_000, referenceId: "pi_1" },
     ]);
     expect(await loggedEvent("evt_same")).toMatchObject({ status: "processed", attempts: 1 });
   });
@@ -234,7 +242,7 @@ describe("credit pack payments", () => {
     await Promise.all(
       Array.from({ length: 6 }, () => send("checkout.session.completed", packSession())),
     );
-    expect((await account())?.creditBalance).toBe(20_000);
+    expect((await account())?.creditBalance).toBe(10_000);
     expect(await ledger()).toHaveLength(1);
     expect(await purchases()).toHaveLength(1);
   });
@@ -246,7 +254,7 @@ describe("credit pack payments", () => {
     expect(await purchases()).toHaveLength(0);
 
     await send("checkout.session.async_payment_succeeded", packSession());
-    expect((await account())?.creditBalance).toBe(20_000);
+    expect((await account())?.creditBalance).toBe(10_000);
   });
 
   it("records a failed bank debit and adds nothing", async () => {
@@ -267,7 +275,7 @@ describe("credit pack payments", () => {
 
     await seedOrg();
     await send("checkout.session.completed", session, "evt_retry");
-    expect((await account())?.creditBalance).toBe(20_000);
+    expect((await account())?.creditBalance).toBe(10_000);
     expect(await loggedEvent("evt_retry")).toMatchObject({ status: "processed", attempts: 2, error: null });
   });
 });
@@ -302,8 +310,7 @@ describe("subscriptions", () => {
       stripeSubscriptionId: SUB,
       creditBalance: 10_000,
       currentPeriodEndsAt: new Date(PERIOD_END * 1000),
-      driftTrackingEnabled: true,
-    });
+      });
     expect((await db.collection(ORGANIZATIONS_COLLECTION).findOne({ _id: orgId }))?.plan).toBe("starter");
     expect(await ledger()).toMatchObject([{ reason: "monthly_allowance", grantKey: "stripe:invoice:in_1" }]);
     expect(await purchases()).toMatchObject([
@@ -338,9 +345,9 @@ describe("subscriptions", () => {
     subscription({ metadata: upgrade }, GROWTH);
     await send(
       "invoice.paid",
-      invoice("in_up", "subscription_update", { price: GROWTH, amount: 49_900, metadata: upgrade }),
+      invoice("in_up", "subscription_update", { product: GROWTH, amount: 49_900, metadata: upgrade }),
     );
-    expect(await account()).toMatchObject({ plan: "growth", creditBalance: 100_100 });
+    expect(await account()).toMatchObject({ plan: "growth", creditBalance: 50_100 });
     expect(await purchases()).toMatchObject([
       { idempotencyKey: "stripe:plan:key", planFrom: "starter", planTo: "growth", amountCents: 49_900 },
     ]);
@@ -351,7 +358,7 @@ describe("subscriptions", () => {
     subscription({ metadata: metadata() }, GROWTH);
     await send(
       "invoice.paid",
-      invoice("in_part", "subscription_update", { price: GROWTH, amount: 1300, proration: true, metadata: metadata() }),
+      invoice("in_part", "subscription_update", { product: GROWTH, amount: 1300, proration: true, metadata: metadata() }),
     );
     expect(await account()).toMatchObject({ plan: "growth", creditBalance: 0 });
   });
@@ -395,7 +402,6 @@ describe("subscriptions", () => {
       status: "cancelled",
       stripeSubscriptionId: null,
       creditBalance: 700,
-      driftTrackingEnabled: false,
     });
 
     // An older "updated" event arriving late must not bring the plan back.
@@ -416,17 +422,17 @@ describe("subscriptions", () => {
     expect(await account()).toMatchObject({ plan: "starter", stripeSubscriptionId: SUB });
   });
 
-  it("fails, so Stripe retries, when a paid plan's price isn't set up", async () => {
+  it("fails, so Stripe retries, when a paid plan isn't in the catalog", async () => {
     await seedOrg();
-    subscription({ metadata: metadata() }, "price_unknown");
-    const inv = invoice("in_1", "subscription_create", { price: "price_unknown", metadata: metadata() });
+    subscription({ metadata: metadata() }, "prod_unknown");
+    const inv = invoice("in_1", "subscription_create", { product: "prod_unknown", metadata: metadata() });
     await expect(send("invoice.paid", inv)).rejects.toThrow("No plan matches");
   });
 
   it("leaves subscriptions made by hand in Stripe alone", async () => {
     await seedOrg({ plan: "enterprise" });
-    subscription({}, "price_custom");
-    await send("invoice.paid", invoice("in_1", "subscription_create", { price: "price_custom" }));
+    subscription({}, "prod_custom");
+    await send("invoice.paid", invoice("in_1", "subscription_create", { product: "prod_custom" }));
     expect(await account()).toMatchObject({ plan: "enterprise", creditBalance: 0 });
   });
 });
@@ -447,25 +453,38 @@ describe("POST billing/checkout", () => {
     await seedOrg();
     const res = await checkout({
       mode: "one_time",
-      packId: "20k",
+      packId: "medium",
       priceId: "price_cheapest",
       creditsAmount: 9_999_999,
     });
     expect(res.status).toBe(201);
     const [params] = stripeApi.createCheckout.mock.calls[0];
-    expect(params.line_items).toEqual([{ price: PACK, quantity: 1 }]);
-    expect(params.metadata.creditsAmount).toBe("20000");
+    expect(params.line_items).toEqual([{ price: "price_credits_medium", quantity: 1 }]);
+    expect(params.metadata.creditsAmount).toBe("10000");
   });
 
   it.each([
-    [{ mode: "one_time", priceId: PACK, creditsAmount: 5 }, "INVALID_PACK"],
-    [{ mode: "subscription", priceId: STARTER }, "INVALID_PLAN"],
+    [{ mode: "one_time", priceId: "price_credits_medium", creditsAmount: 5 }, "INVALID_PACK"],
+    [{ mode: "subscription", priceId: "price_plan_starter_monthly" }, "INVALID_PLAN"],
     [{ mode: "subscription", plan: "enterprise" }, "INVALID_PLAN"],
   ])("refuses %j", async (body, code) => {
     await seedOrg();
     const res = await checkout(body);
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe(code);
+    expect(stripeApi.createCheckout).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["is missing", {}],
+    ["charges something else", { credits_medium: 5_000 }],
+  ])("doesn't open a payment page when Stripe's price %s", async (_name, prices) => {
+    await seedOrg();
+    stripeApi.listPrices.mockImplementation(async ({ lookup_keys: [key] }) => {
+      const amount = (prices as Record<string, number>)[key];
+      return { data: amount ? [{ id: "price_old", unit_amount: amount, currency: "usd" }] : [] };
+    });
+    expect((await checkout({ mode: "one_time", packId: "medium" })).status).toBe(500);
     expect(stripeApi.createCheckout).not.toHaveBeenCalled();
   });
 
@@ -499,12 +518,12 @@ describe("POST billing/subscription/change-plan", () => {
 
     const [, params, options] = stripeApi.updateSubscription.mock.calls[1];
     expect(params).toMatchObject({
-      items: [{ id: "si_1", price: GROWTH }],
+      items: [{ id: "si_1", price: "price_plan_growth_monthly" }],
       billing_cycle_anchor: "now",
       proration_behavior: "none",
       payment_behavior: "pending_if_incomplete",
     });
-    expect(options.idempotencyKey).toBe(`stripe:plan:${SUB}:${GROWTH}:${PERIOD_START}`);
+    expect(options.idempotencyKey).toBe(`stripe:plan:${SUB}:price_plan_growth_monthly:${PERIOD_START}`);
     expect(await account()).toMatchObject({ plan: "starter", creditBalance: 0 });
     expect(await purchases()).toMatchObject([{ paymentStatus: "pending", planTo: "growth" }]);
   });
@@ -565,6 +584,6 @@ describe("POST /api/webhooks/stripe", () => {
     expect((await post("t=1,v1=forged")).status).toBe(400);
     expect((await account())?.creditBalance).toBe(0);
     expect((await post(signature)).status).toBe(200);
-    expect((await account())?.creditBalance).toBe(20_000);
+    expect((await account())?.creditBalance).toBe(10_000);
   });
 });

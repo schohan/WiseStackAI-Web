@@ -8,14 +8,13 @@ import {
 } from "../../../../../lib/middleware";
 import {
   createCheckoutSession,
-  getPriceIdForPlan,
-  getCreditPackById,
-  isStripeConfigured,
 } from "../../../../../lib/features/billing/workflows/accounts/stripe";
 import {
   normalizeOrganizationPlan,
-  type OrganizationPlan,
 } from "../../../../../lib/modules/organization/organization.schema";
+import { getCreditPack, getPaidPlan } from "../../../../../lib/features/billing/workflows/accounts/catalog";
+import { getStripePriceId } from "../../../../../lib/features/billing/workflows/accounts/stripe-catalog";
+import { isStripeConfigured } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
@@ -76,30 +75,15 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   const requestedPlan = typeof body.plan === "string" ? body.plan : "";
 
   // The browser names a pack or a plan. Its price and credits come from the server only.
-  let priceId: string;
-  let creditsAmount: number | undefined;
-  let targetPlan: OrganizationPlan | null = null;
-  if (mode === "one_time") {
-    const pack = getCreditPackById(packId);
-    if (!pack) {
-      return jsonResponse(
-        { error: "Invalid or unavailable credit pack", code: "INVALID_PACK" },
-        400,
-      );
-    }
-    priceId = pack.priceId;
-    creditsAmount = pack.credits;
-  } else {
-    targetPlan = normalizeOrganizationPlan(requestedPlan);
-    const planPriceId = getPriceIdForPlan(targetPlan);
-    if (!planPriceId) {
-      return jsonResponse(
-        { error: "Choose a plan that can be bought online", code: "INVALID_PLAN" },
-        400,
-      );
-    }
-    priceId = planPriceId;
+  const targetPlan = mode === "subscription" ? normalizeOrganizationPlan(requestedPlan) : null;
+  const item = targetPlan ? getPaidPlan(targetPlan) : getCreditPack(packId);
+  if (!item) {
+    return targetPlan
+      ? jsonResponse({ error: "Choose a plan that can be bought online", code: "INVALID_PLAN" }, 400)
+      : jsonResponse({ error: "Invalid or unavailable credit pack", code: "INVALID_PACK" }, 400);
   }
+  // Plan credits come with each paid invoice; a pack's are fixed when it is bought.
+  const creditsAmount = mode === "one_time" ? item.credits : undefined;
 
   const successUrl = typeof body.successUrl === "string" ? body.successUrl : undefined;
   const cancelUrl = typeof body.cancelUrl === "string" ? body.cancelUrl : undefined;
@@ -135,7 +119,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       orgId,
       db,
       mode,
-      priceId,
+      priceId: await getStripePriceId(item),
       successUrl,
       cancelUrl,
       customerEmail,

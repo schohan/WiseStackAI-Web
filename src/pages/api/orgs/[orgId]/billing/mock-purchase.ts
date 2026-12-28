@@ -12,7 +12,7 @@ import {
 } from "../../../../../lib/middleware";
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
-import { getMockCreditPackById } from "../../../../../lib/features/billing/workflows/accounts/mock-credit-packs";
+import { getCreditPack } from "../../../../../lib/features/billing/workflows/accounts/catalog";
 
 import { mockPaymentsDisabledResponse } from "../../../../../lib/features/billing/workflows/accounts/mock-payments";
 import { logger } from "../../../../../lib/shared/logger";
@@ -52,7 +52,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   const packId = typeof body.packId === "string" ? body.packId.trim() : "";
-  const pack = getMockCreditPackById(packId);
+  const pack = getCreditPack(packId);
   if (!pack) {
     return jsonResponse(
       { error: "Invalid credit pack", code: "INVALID_PACK" },

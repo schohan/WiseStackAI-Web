@@ -25,6 +25,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "docs:inventory": "tsx scripts/permission-inventory.ts",
+    "stripe:sync": "tsx scripts/stripe-sync.ts",
     "dns:render": "tsx scripts/dns/render-zone.ts",
     "dns:publish": "tsx scripts/dns/publish-zone.ts",
     "dns:verify": "tsx scripts/dns/verify-zone.ts",

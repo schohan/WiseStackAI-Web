@@ -147,12 +147,6 @@ export interface BillingAccountDocument {
   stripeSubscriptionId?: string;
   /** When true, subscription will not renew; access until currentPeriodEndsAt. */
   cancelAtPeriodEnd?: boolean;
-  /** UC-P.4: Drift tracking add-on enabled (proactive drift monitoring and alerts). */
-  driftTrackingEnabled?: boolean;
-  /** Stripe subscription item id for drift add-on; used to cancel at period end. */
-  driftAddOnSubscriptionItemId?: string;
-  /** When true, drift add-on is scheduled to be removed at period end; access until then. */
-  driftAddOnCancelAtPeriodEnd?: boolean;
   /** Auto top-up when credit balance falls at or below threshold (demo / Stripe). */
   autoTopOff?: {
     enabled: boolean;

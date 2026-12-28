@@ -79,27 +79,27 @@ describe("POST /api/orgs/:orgId/billing/mock-purchase", () => {
       request: new Request("http://localhost", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ packId: "120k" }),
+        body: JSON.stringify({ packId: "large" }),
       }),
     } as unknown as import("astro").APIContext);
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.added).toBe(120_000);
-    expect(body.balance).toBe(120_010);
+    expect(body.added).toBe(50_000);
+    expect(body.balance).toBe(50_010);
     expect(body.mock).toBe(true);
 
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: testOrgId });
-    expect(account?.creditBalance).toBe(120_010);
+    expect(account?.creditBalance).toBe(50_010);
 
     const records = await db
       .collection(CREDIT_USAGE_RECORDS_COLLECTION)
       .find({ organizationId: testOrgId })
       .toArray();
     expect(records).toHaveLength(1);
-    expect(records[0].amount).toBe(120_000);
+    expect(records[0].amount).toBe(50_000);
     expect(records[0].reason).toBe("top_up");
 
     const purchases = await db
@@ -109,9 +109,9 @@ describe("POST /api/orgs/:orgId/billing/mock-purchase", () => {
     expect(purchases).toHaveLength(1);
     expect(purchases[0].kind).toBe("credit_purchase");
     expect(purchases[0].paymentStatus).toBe("simulated");
-    expect(purchases[0].creditsAdded).toBe(120_000);
+    expect(purchases[0].creditsAdded).toBe(50_000);
     expect(purchases[0].amountCents).toBe(50_000);
-    expect(purchases[0].packId).toBe("120k");
+    expect(purchases[0].packId).toBe("large");
     expect(purchases[0].actorUserId?.toString()).toBe(testUserId);
   });
 
@@ -206,7 +206,7 @@ describe("simulated payments switch (BILLING_MOCK_PAYMENTS)", () => {
     vi.stubEnv("BILLING_MOCK_PAYMENTS", "false");
     await insertAccount(10);
     const { POST } = await import("../../../pages/api/orgs/[orgId]/billing/mock-purchase.js");
-    const res = await POST(jsonRequest("POST", { packId: "120k" }));
+    const res = await POST(jsonRequest("POST", { packId: "large" }));
     expect(res.status).toBe(403);
     expect((await res.json()).code).toBe("MOCK_PAYMENTS_DISABLED");
     const account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: testOrgId });
@@ -226,9 +226,9 @@ describe("simulated payments switch (BILLING_MOCK_PAYMENTS)", () => {
 
   it("refuses to turn auto top-off on when off, but still lets it be turned off", async () => {
     vi.stubEnv("BILLING_MOCK_PAYMENTS", "false");
-    await insertAccount(10, { autoTopOff: { enabled: true, threshold: 100, packId: "20k" } });
+    await insertAccount(10, { autoTopOff: { enabled: true, threshold: 100, packId: "medium" } });
     const { PUT } = await import("../../../pages/api/orgs/[orgId]/billing/auto-top-off.js");
-    const on = await PUT(jsonRequest("PUT", { enabled: true, threshold: 100, packId: "20k" }));
+    const on = await PUT(jsonRequest("PUT", { enabled: true, threshold: 100, packId: "medium" }));
     expect(on.status).toBe(403);
     const off = await PUT(jsonRequest("PUT", { enabled: false }));
     expect(off.status).toBe(200);
@@ -237,7 +237,7 @@ describe("simulated payments switch (BILLING_MOCK_PAYMENTS)", () => {
   });
 
   it("does not run a saved auto top-off when off, and does when on", async () => {
-    await insertAccount(150, { autoTopOff: { enabled: true, threshold: 100, packId: "20k" } });
+    await insertAccount(150, { autoTopOff: { enabled: true, threshold: 100, packId: "medium" } });
     const repo = new BillingRepository(db, testOrgId);
 
     vi.stubEnv("BILLING_MOCK_PAYMENTS", "false");
@@ -248,6 +248,6 @@ describe("simulated payments switch (BILLING_MOCK_PAYMENTS)", () => {
     vi.stubEnv("BILLING_MOCK_PAYMENTS", "true");
     await repo.deductCredits(10, "quick_compare");
     account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: testOrgId });
-    expect(account?.creditBalance).toBe(80 + 20_000);
+    expect(account?.creditBalance).toBe(80 + 10_000);
   });
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { publishCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
-	import { MOCK_CREDIT_PACKS } from "../../lib/features/billing/workflows/accounts/mock-credit-packs";
+	import { CREDIT_PACKS, creditPackLabel } from "../../lib/features/billing/workflows/accounts/catalog";
 
 	interface Props {
 		orgId: string;
@@ -9,13 +9,13 @@
 
 	let { orgId, onPurchased }: Props = $props();
 
-	let selectedPackId = $state(MOCK_CREDIT_PACKS[0]?.id ?? "20k");
+	let selectedPackId = $state<string>(CREDIT_PACKS[0].id);
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
 	let success = $state<string | null>(null);
 
 	const selectedPack = $derived(
-		MOCK_CREDIT_PACKS.find((p) => p.id === selectedPackId) ?? MOCK_CREDIT_PACKS[0],
+		CREDIT_PACKS.find((p) => p.id === selectedPackId) ?? CREDIT_PACKS[0],
 	);
 
 	async function purchase() {
@@ -70,7 +70,7 @@
 		{/if}
 
 		<div class="grid gap-2 sm:grid-cols-3">
-			{#each MOCK_CREDIT_PACKS as pack (pack.id)}
+			{#each CREDIT_PACKS as pack (pack.id)}
 				<button
 					type="button"
 					class="rounded-lg border p-4 text-left transition-colors
@@ -83,7 +83,7 @@
 						success = null;
 					}}
 				>
-					<p class="font-medium text-slate-900 dark:text-white">{pack.label}</p>
+					<p class="font-medium text-slate-900 dark:text-white">{creditPackLabel(pack)}</p>
 				</button>
 			{/each}
 		</div>

@@ -1,7 +1,7 @@
 /**
  * GET /api/orgs/[orgId]/billing/credit-packs
  * Task 4.5 — Purchase or top-up benchmark credits (Flow 2.3).
- * Returns available credit packs and whether the org is allowed to purchase (paid plan + Stripe configured).
+ * Returns available credit packs and whether the org is allowed to purchase (Stripe configured).
  */
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../lib/db-config";
@@ -10,7 +10,8 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { isStripeConfigured, getCreditPacks } from "../../../../../lib/features/billing/workflows/accounts/stripe";
+import { CREDIT_PACKS, creditPackLabel } from "../../../../../lib/features/billing/workflows/accounts/catalog";
+import { isStripeConfigured } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { logger } from "../../../../../lib/shared/logger";
@@ -48,7 +49,12 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       throw new BillingAccountNotFoundError(orgId.toString());
     }
 
-    const creditPacks = getCreditPacks();
+    const creditPacks = CREDIT_PACKS.map((pack) => ({
+      id: pack.id,
+      credits: pack.credits,
+      priceUsd: pack.priceUsd,
+      label: creditPackLabel(pack),
+    }));
     const allowed = isStripeConfigured();
 
     return jsonResponse({

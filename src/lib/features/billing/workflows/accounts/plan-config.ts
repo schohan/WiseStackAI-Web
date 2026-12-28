@@ -1,5 +1,6 @@
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
 import { normalizeOrganizationPlan } from "../../../../modules/organization/organization.schema";
+import { PAID_PLAN_CATALOG } from "./catalog";
 
 /** One-time credits seeded on free org creation. */
 export const FREE_SEED_CREDITS = 1_000;
@@ -33,20 +34,20 @@ export const PLAN_TIER_CONFIG: Record<OrganizationPlan, PlanTierConfig> = {
   starter: {
     name: "Starter",
     maxProjects: PLAN_PROJECT_LIMITS.starter,
-    priceUsdMonthly: 99,
+    priceUsdMonthly: PAID_PLAN_CATALOG.starter.priceUsd,
     contactSales: false,
   },
   growth: {
     name: "Growth",
     maxProjects: PLAN_PROJECT_LIMITS.growth,
-    priceUsdMonthly: 499,
+    priceUsdMonthly: PAID_PLAN_CATALOG.growth.priceUsd,
     contactSales: false,
   },
   /** @deprecated Legacy tier — normalized to growth on read. */
   business: {
     name: "Growth",
     maxProjects: PLAN_PROJECT_LIMITS.growth,
-    priceUsdMonthly: 499,
+    priceUsdMonthly: PAID_PLAN_CATALOG.growth.priceUsd,
     contactSales: false,
   },
   enterprise: {
@@ -73,12 +74,12 @@ export function getPlanDisplayName(plan: string): string {
   return getPlanTierConfig(plan).name;
 }
 
-/** Recurring credits included with each paid plan (granted on subscribe / plan change). */
+/** Recurring credits included with each paid plan (added each time a month is paid). */
 export const PLAN_MONTHLY_CREDITS: Record<OrganizationPlan, number> = {
   free: 0,
-  starter: 10_000,
-  growth: 100_000,
-  business: 500_000,
+  starter: PAID_PLAN_CATALOG.starter.credits,
+  growth: PAID_PLAN_CATALOG.growth.credits,
+  business: PAID_PLAN_CATALOG.growth.credits,
   enterprise: 0,
 };
 

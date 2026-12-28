@@ -54,7 +54,7 @@ describe("plan-tiers", () => {
   it("getMonthlyCreditAllowance matches plan credit pools", () => {
     expect(getMonthlyCreditAllowance("free")).toBe(PLAN_MONTHLY_CREDITS.free);
     expect(getMonthlyCreditAllowance("starter")).toBe(10_000);
-    expect(getMonthlyCreditAllowance("growth")).toBe(100_000);
+    expect(getMonthlyCreditAllowance("growth")).toBe(50_000);
     expect(getMonthlyCreditAllowance("enterprise")).toBe(0);
   });
 });

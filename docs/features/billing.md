@@ -11,9 +11,9 @@ Non-goals:
 - Benchmarks, golden synthesis and quick compare decide what to charge; billing only stores the balance and ledger.
 - Invoices are shown in the Stripe customer portal; there is no invoice API.
 
-Plans are `free | starter | growth | enterprise`. The type also allows `business`, but it is an old id read as `growth` (like `team` → `starter` and `platform` → `growth`). Limits and monthly credits per plan are in
-`lib/features/billing/workflows/accounts/plan-config.ts` (`PLAN_TIER_CONFIG`, `PLAN_PROJECT_LIMITS`,
-`PLAN_MONTHLY_CREDITS`). They are not restated here.
+Plans are `free | starter | growth | enterprise`. The type also allows `business`, but it is an old id read as `growth` (like `team` → `starter` and `platform` → `growth`). Prices and credits of
+plans and packs are in one file, `lib/features/billing/workflows/accounts/catalog.ts`: 1 credit costs 1¢. Project
+limits are in `plan-config.ts` (`PLAN_TIER_CONFIG`, `PLAN_PROJECT_LIMITS`). They are not restated here.
 
 ## Workflows
 
@@ -21,8 +21,7 @@ Plans are `free | starter | growth | enterprise`. The type also allows `business
 
 Trigger: a member with `billing.view` opens Settings → Billing.
 
-- `GET billing` returns plan, limits, usage, balance and drift add-on status. It also runs
-  `reconcileDriftAddOnAtPeriodEnd`, which removes a cancelled drift add-on once the period has ended.
+- `GET billing` returns plan, limits, project count, balance and auto top-off settings.
 - `GET billing/credits` returns the balance and, optionally, paginated ledger history.
 - `GET billing/plans` and `GET billing/credit-packs` list what can be bought.
 - `POST billing` (`billing.manage`) creates the billing account if it is missing (`ensureBillingAccount`).
@@ -63,8 +62,8 @@ Rules the handlers keep:
   `stripe:invoice:<id>`). The ledger row, balance and purchase record are saved in one transaction.
 - **Order doesn't matter.** Subscriptions and invoices are read fresh from Stripe, not from the event's copy.
 - **Repeats are skipped.** `stripeEvents` has one row per event; one that failed runs again when Stripe retries.
-- **Unknown price.** On a subscription bought in the app the webhook fails, so Stripe retries until the price
-  settings are fixed. A subscription made by hand in the Dashboard is left alone.
+- **Unknown product.** On a subscription bought in the app the webhook fails, so Stripe retries until the catalog
+  has it again. A subscription made by hand in the Dashboard is left alone.
 - Refunds and disputes don't change credits yet (step 5 of the Stripe plan in `docs/plans/todo.md`).
 
 ### Charge and refund credits
@@ -92,12 +91,6 @@ Trigger: another feature calls `BillingRepository.deductCredits` / `addCredits`.
   (`pages/app/settings/billing.astro`) hides the mock forms and auto top-off. There is no Stripe checkout page
   yet, so with simulated payments off, plans and credits change only through a superadmin.
 
-### Drift add-on
-
-`POST billing/add-ons/drift/enable` adds the drift subscription item; `POST billing/add-ons/drift/cancel`
-schedules removal at period end. Drift itself is gated by the `enableDriftMonitoring` release flag; see
-[Drift](drift.md).
-
 ### Limit enforcement
 
 Create paths read limits from `effectiveOrgLimits` (`org-limits.ts`: plan defaults plus any per-org override on
@@ -114,7 +107,7 @@ the billing account):
 | Check | Routes | Enforced by |
 | --- | --- | --- |
 | `billing.view` | `GET billing`, `credits`, `plans`, `credit-packs`, `spend` | `requirePermission` in `pages/api/orgs/[orgId]/billing/` |
-| `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*`, `add-ons/drift/*` | same |
+| `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*` | same |
 | Org admin | `mock-purchase`, `mock-change-plan`, `auto-top-off` | `requireOrgAdmin` |
 | Stripe signature | `/api/webhooks/stripe` | `constructWebhookEvent` in `stripe.ts` |
 | Superadmin | `pages/api/admin/billing/` | `requireSuperadmin` |
@@ -123,7 +116,7 @@ the billing account):
 
 | Collection | Access | Holds |
 | --- | --- | --- |
-| `billingAccounts` | write | Plan, limits override, usage, credit balance, Stripe ids, drift add-on, auto top-off |
+| `billingAccounts` | write | Plan, limits override, usage, credit balance, Stripe ids, auto top-off |
 | `creditUsageRecords` | write | Signed ledger rows with reason, references and spend attribution |
 | `billingCommerceEvents` | write | Purchases, plan changes, grants, renewals, payment status |
 | `stripeEvents` | write | One row per webhook event: type, status, attempts, error |
@@ -137,12 +130,15 @@ Env vars, read in `src/lib/config.ts`:
 | --- | --- |
 | `STRIPE_SECRET_KEY` | Stripe calls fail |
 | `STRIPE_WEBHOOK_SECRET` | Webhooks are rejected |
-| `STRIPE_PRICE_STARTER_MONTHLY`, `STRIPE_PRICE_GROWTH_MONTHLY`, `STRIPE_PRICE_BUSINESS_MONTHLY` | That plan cannot be bought self-serve (legacy `STRIPE_PRICE_TEAM_MONTHLY` / `STRIPE_PRICE_PLATFORM_MONTHLY` still read) |
-| `STRIPE_PRICE_CREDITS_20K`, `STRIPE_PRICE_CREDITS_120K`, `STRIPE_PRICE_CREDITS_300K` | That pack is not offered (legacy `_100` / `_500` / `_2000` names still read) |
-| `STRIPE_PRICE_DRIFT_ADDON_MONTHLY` | Drift add-on checkout is unavailable |
 | `BILLING_MOCK_PAYMENTS` | Simulated purchases, plan changes and auto top-off are on outside production and off in production (`mockPayments` in `lib/config.ts`, checked by `lib/features/billing/workflows/accounts/mock-payments.ts`). `true` turns them on in production; use it only on a demo deployment |
 
-Credit packs are defined in `stripe.ts` (20k, 120k, 300k credits); mock packs mirror them in `mock-credit-packs.ts`.
+### Products and prices in Stripe
+
+`pnpm stripe:sync` (`scripts/stripe-sync.ts`) makes a Stripe account match `catalog.ts`: products, prices, customer
+portal settings and, with `--url`, the webhook. There are no price id settings. Checkout finds a price by its lookup
+key (such as `credits_medium`), and webhooks recognize a plan by its product id (such as
+`wisestackai_plan_starter_monthly`). Both are the same in the sandbox and in production. Checkout refuses to open
+when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](../runbooks/09-billing-and-credits.md#set-up-stripe-or-change-a-price).
 
 ## Operations
 
@@ -157,13 +153,16 @@ Credit packs are defined in `stripe.ts` (20k, 120k, 300k credits); mock packs mi
 
 | Path | Role |
 | --- | --- |
-| `lib/features/billing/workflows/accounts/billing.service.ts` | Account, plan change, credits, drift reconcile |
+| `lib/features/billing/workflows/accounts/billing.service.ts` | Account, plan change, credits |
 | `lib/features/billing/workflows/accounts/billing.repository.ts` | Balance, ledger, auto top-off |
 | `lib/features/billing/workflows/accounts/billing.schema.ts` | Account and ledger types, reasons |
-| `lib/features/billing/workflows/accounts/stripe.ts` | Stripe client, plans, packs, checkout, portal, plan changes |
+| `lib/features/billing/workflows/accounts/catalog.ts` | Plans and packs: names, prices, credits |
+| `lib/features/billing/workflows/accounts/stripe-sync.ts` | What `pnpm stripe:sync` changes in Stripe |
+| `lib/features/billing/workflows/accounts/stripe-catalog.ts` | Finds the synced prices and portal settings |
+| `lib/features/billing/workflows/accounts/stripe.ts` | Checkout, portal, plan changes |
 | `lib/features/billing/workflows/accounts/stripe-webhooks.ts` | What each Stripe event does |
 | `lib/features/billing/workflows/accounts/stripe-event.repository.ts` | `stripeEvents`, the webhook log |
-| `lib/features/billing/workflows/accounts/plan-config.ts` | Plan limits and monthly credits |
+| `lib/features/billing/workflows/accounts/plan-config.ts` | Plan limits |
 | `lib/features/billing/workflows/accounts/org-limits.ts` | `effectiveOrgLimits` |
 | `lib/features/billing/workflows/accounts/credit-costs.ts` | Credit prices |
 | `lib/features/billing/workflows/accounts/commerce-event.repository.ts` | `billingCommerceEvents` |

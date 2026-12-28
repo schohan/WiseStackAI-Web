@@ -22,8 +22,9 @@ import type {
 } from "./billing.schema";
 import { ensureCommerceEventIndexes, recordCommerceEvent } from "./commerce-event.repository";
 import type { RecordCommerceEventInput } from "./commerce-event.schema";
-import { getMonthlyCreditAllowance, isDriftEnabledForPlan } from "./plan-config";
-import { getStripe, planFromPriceId } from "./stripe";
+import { planForStripeProduct } from "./catalog";
+import { getMonthlyCreditAllowance } from "./plan-config";
+import { getStripe } from "./stripe-client";
 import { processStripeEventOnce } from "./stripe-event.repository";
 
 /** Handles one webhook event. A repeat of an event that already succeeded does nothing. */
@@ -181,25 +182,23 @@ async function syncSubscription(db: Db, subscriptionId: string): Promise<void> {
   }
 
   const item = sub.items.data[0];
-  const pricePlan = item && planFromPriceId(item.price.id);
-  if (!item || !pricePlan) {
-    reportUnknownPrice(sub.metadata, { stripeSubscriptionId: sub.id });
+  const productId = idOf(item?.price.product);
+  const soldPlan = productId && planForStripeProduct(productId);
+  if (!item || !soldPlan) {
+    reportUnknownProduct(sub.metadata, { stripeSubscriptionId: sub.id });
     return;
   }
 
   const planFrom = normalizeOrganizationPlan(account.plan);
   const status = accountStatusFor(sub.status);
   // Out of retries (`unpaid`) or paused: keep the link, so paying brings the plan back.
-  const plan = status ? normalizeOrganizationPlan(pricePlan) : "free";
+  const plan: OrganizationPlan = status ? soldPlan : "free";
 
   await new BillingRepository(db, account.organizationId).updateStripeFields({
     stripeSubscriptionId: sub.id,
     currentPeriodEndsAt: new Date(item.current_period_end * 1000),
     cancelAtPeriodEnd: sub.cancel_at_period_end,
     status: status ?? "past_due",
-    driftTrackingEnabled: isDriftEnabledForPlan(plan),
-    driftAddOnSubscriptionItemId: null,
-    driftAddOnCancelAtPeriodEnd: false,
   });
   if (planFrom === plan) return;
 
@@ -251,31 +250,28 @@ async function endSubscription(
     currentPeriodEndsAt: null,
     cancelAtPeriodEnd: false,
     status: "cancelled",
-    driftTrackingEnabled: false,
-    driftAddOnSubscriptionItemId: null,
-    driftAddOnCancelAtPeriodEnd: false,
   });
 }
 
 /**
- * A price the app doesn't sell. On a subscription started in the app it means the price settings
- * are wrong and a customer has paid for nothing, so fail and let Stripe retry until they're fixed.
+ * A product the app doesn't sell. On a subscription started in the app it means a customer paid for
+ * something the catalog no longer has, so fail and let Stripe retry until that's fixed.
  * One made by hand in the Stripe Dashboard is left to whoever made it.
  */
-function reportUnknownPrice(metadata: Stripe.Metadata | null, ids: Record<string, string>): void {
+function reportUnknownProduct(metadata: Stripe.Metadata | null, ids: Record<string, string>): void {
   if (metadata?.organizationId) {
-    throw new Error(`No plan matches the Stripe price on ${Object.values(ids).join(", ")}`);
+    throw new Error(`No plan matches the Stripe product on ${Object.values(ids).join(", ")}`);
   }
-  logger.warn(ids, "Stripe subscription has a price the app doesn't sell; left alone");
+  logger.warn(ids, "Stripe subscription is for something the app doesn't sell; left alone");
 }
 
 // ── Subscription invoices ──────────────────────────────────────────────
 
-/** Prices charged for a full month. Part-month adjustments made in the Dashboard don't count. */
-function fullMonthPrices(invoice: Stripe.Invoice): string[] {
+/** Products charged for a full month. Part-month adjustments made in the Dashboard don't count. */
+function fullMonthProducts(invoice: Stripe.Invoice): string[] {
   return invoice.lines.data
     .filter((line) => line.amount > 0 && !line.parent?.subscription_item_details?.proration)
-    .flatMap((line) => idOf(line.pricing?.price_details?.price) ?? []);
+    .flatMap((line) => idOf(line.pricing?.price_details?.product) ?? []);
 }
 
 /** The first month, a renewal or an upgrade was paid: give that month's credits. */
@@ -291,9 +287,8 @@ async function onInvoicePaid(db: Db, invoiceId: string): Promise<void> {
     return;
   }
 
-  const prices = fullMonthPrices(invoice);
-  const paidPlan = prices.map(planFromPriceId).find((plan) => plan !== undefined);
-  const plan = paidPlan && normalizeOrganizationPlan(paidPlan);
+  const products = fullMonthProducts(invoice);
+  const plan = products.map(planForStripeProduct).find((sold) => sold !== undefined);
   const credits = plan ? getMonthlyCreditAllowance(plan) : 0;
   if (plan && credits > 0) {
     const renewal = invoice.billing_reason === "subscription_cycle";
@@ -315,8 +310,8 @@ async function onInvoicePaid(db: Db, invoiceId: string): Promise<void> {
       referenceId: invoiceId,
       note: renewal ? "Subscription renewal" : "Plan payment",
     });
-  } else if (!plan && prices.length > 0) {
-    reportUnknownPrice(details.metadata, { stripeInvoiceId: invoiceId });
+  } else if (!plan && products.length > 0) {
+    reportUnknownProduct(details.metadata, { stripeInvoiceId: invoiceId });
   }
 
   await syncSubscription(db, subscriptionId);

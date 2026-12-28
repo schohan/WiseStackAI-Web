@@ -36,31 +36,6 @@ test.describe("Org Admin — F-19: Upgrade and manage subscription", () => {
   });
 });
 
-test.describe("Org Admin — F-20: Drift tracking add-on", () => {
-  test.beforeEach(async ({ page }) => {
-    await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
-  });
-
-  test("E2E-F20-001 — Subscribe to or cancel drift add-on", async ({ page }) => {
-    await page.goto("/app/settings/billing");
-    const addonsTab = page.getByRole("tab", { name: /add-ons|addons/i }).or(page.getByText(/add-ons/i));
-    if (await addonsTab.isVisible()) {
-      await addonsTab.click();
-      await expect(page.getByText(/drift|tracking|add-on/i)).toBeVisible({ timeout: 5_000 }).catch(() => {});
-      const enableBtn = page.getByRole("button", { name: /enable|subscribe/i });
-      if (await enableBtn.isVisible()) {
-        await enableBtn.click();
-        await expect(page.getByText(/active|success/i)).toBeVisible({ timeout: 5_000 }).catch(() => {});
-      }
-      const cancelBtn = page.getByRole("button", { name: /cancel/i });
-      if (await cancelBtn.isVisible()) {
-        await cancelBtn.click();
-        await expect(page.getByText(/period end|effective/i)).toBeVisible({ timeout: 5_000 }).catch(() => {});
-      }
-    }
-  });
-});
-
 test.describe("AI/ML Engineer — F-21: Credit balance and benchmarks", () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);

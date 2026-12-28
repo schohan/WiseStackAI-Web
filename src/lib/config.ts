@@ -96,50 +96,6 @@ export const stripe = {
   get webhookSecret(): string | undefined {
     return getEnv("STRIPE_WEBHOOK_SECRET");
   },
-  /** Optional: price IDs for subscription plans (monthly). Used by checkout session. */
-  get priceIdStarter(): string | undefined {
-    return getEnv("STRIPE_PRICE_STARTER_MONTHLY") ?? getEnv("STRIPE_PRICE_TEAM_MONTHLY");
-  },
-  get priceIdGrowth(): string | undefined {
-    return getEnv("STRIPE_PRICE_GROWTH_MONTHLY") ?? getEnv("STRIPE_PRICE_PLATFORM_MONTHLY");
-  },
-  get priceIdBusiness(): string | undefined {
-    return getEnv("STRIPE_PRICE_BUSINESS_MONTHLY");
-  },
-  /** @deprecated Use priceIdStarter */
-  get priceIdTeam(): string | undefined {
-    return this.priceIdStarter;
-  },
-  /** @deprecated Use priceIdGrowth */
-  get priceIdPlatform(): string | undefined {
-    return this.priceIdGrowth;
-  },
-  /** One-time credit pack price IDs (20k / 120k / 300k credits). Legacy env names supported. */
-  get priceIdCredits20k(): string | undefined {
-    return getEnv("STRIPE_PRICE_CREDITS_20K") ?? getEnv("STRIPE_PRICE_CREDITS_100");
-  },
-  get priceIdCredits120k(): string | undefined {
-    return getEnv("STRIPE_PRICE_CREDITS_120K") ?? getEnv("STRIPE_PRICE_CREDITS_500");
-  },
-  get priceIdCredits300k(): string | undefined {
-    return getEnv("STRIPE_PRICE_CREDITS_300K") ?? getEnv("STRIPE_PRICE_CREDITS_2000");
-  },
-  /** @deprecated Use priceIdCredits20k */
-  get priceIdCredits100(): string | undefined {
-    return this.priceIdCredits20k;
-  },
-  /** @deprecated Use priceIdCredits120k */
-  get priceIdCredits500(): string | undefined {
-    return this.priceIdCredits120k;
-  },
-  /** @deprecated Use priceIdCredits300k */
-  get priceIdCredits2000(): string | undefined {
-    return this.priceIdCredits300k;
-  },
-  /** Optional: price ID for drift tracking add-on (monthly). Task 4.6 — UC-P.4. */
-  get priceIdDriftAddOnMonthly(): string | undefined {
-    return getEnv("STRIPE_PRICE_DRIFT_ADDON_MONTHLY");
-  },
   /** Whether Stripe is configured (has secret key). */
   get isConfigured(): boolean {
     return Boolean(stripe.secretKey);

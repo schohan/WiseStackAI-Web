@@ -77,7 +77,7 @@ Stories marked *(v3)* came from PRD v3 and are listed here once built or partly 
 | ID | Story | Status |
 | --- | --- | --- |
 | — | As **Org Admin**, I see plan, usage and limits, and upgrade. | Built |
-| UC-P.1–P.5 | Self-serve upgrade, credit balance and top-up (with auto top-off), drift add-on, payment method and invoices (Stripe portal), cancel or downgrade. | Built |
+| UC-P.1–P.5 | Self-serve upgrade, credit balance and top-up (with auto top-off), payment method and invoices (Stripe portal), cancel or downgrade. | Built |
 
 ## 8. Cost and guardrails
 

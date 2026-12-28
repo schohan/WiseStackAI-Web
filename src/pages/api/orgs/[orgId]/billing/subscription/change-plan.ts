@@ -7,10 +7,11 @@ import {
 } from "../../../../../../lib/middleware";
 import {
   upgradeSubscription,
-  getPriceIdForPlan,
   isUpgrade,
-  isStripeConfigured,
 } from "../../../../../../lib/features/billing/workflows/accounts/stripe";
+import { getPaidPlan } from "../../../../../../lib/features/billing/workflows/accounts/catalog";
+import { getStripePriceId } from "../../../../../../lib/features/billing/workflows/accounts/stripe-catalog";
+import { isStripeConfigured } from "../../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { BillingRepository } from "../../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingService } from "../../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
@@ -20,8 +21,6 @@ import { normalizeOrganizationPlan } from "../../../../../../lib/modules/organiz
 import { logger } from "../../../../../../lib/shared/logger";
 
 export const prerender = false;
-
-const VALID_UPGRADE_PLANS = ["starter", "growth", "business", "team", "platform"];
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -84,31 +83,14 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  const plan = normalizeOrganizationPlan(String(body.plan ?? ""));
-  if (
-    !body.plan ||
-    !VALID_UPGRADE_PLANS.includes(String(body.plan))
-  ) {
+  const target = getPaidPlan(normalizeOrganizationPlan(String(body.plan ?? "")));
+  if (!target) {
     return jsonResponse(
-      {
-        error: "plan must be one of: starter, growth, business",
-        code: "INVALID_PLAN",
-      },
+      { error: "plan must be one of: starter, growth", code: "INVALID_PLAN" },
       400,
     );
   }
-
-  const targetPlan = plan;
-  const priceId = getPriceIdForPlan(targetPlan);
-  if (!priceId) {
-    return jsonResponse(
-      {
-        error: "Selected plan is not configured for self-serve upgrade",
-        code: "PLAN_NOT_AVAILABLE",
-      },
-      400,
-    );
-  }
+  const targetPlan = target.plan;
 
   try {
     const repo = new BillingRepository(db, orgId);
@@ -144,7 +126,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
     const { result, commerceEventKey } = await upgradeSubscription({
       subscriptionId: account.stripeSubscriptionId,
-      newPriceId: priceId,
+      newPriceId: await getStripePriceId(target),
       plan: targetPlan,
       actorUserId: actorId.toString(),
     });

@@ -8,8 +8,8 @@ import {
 import {
   createPortalSession,
   getOrCreateStripeCustomer,
-  isStripeConfigured,
 } from "../../../../../lib/features/billing/workflows/accounts/stripe";
+import { isStripeConfigured } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { logger } from "../../../../../lib/shared/logger";
 

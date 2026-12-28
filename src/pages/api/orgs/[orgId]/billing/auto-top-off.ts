@@ -12,7 +12,7 @@ import {
 } from "../../../../../lib/middleware";
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
-import { getMockCreditPackById } from "../../../../../lib/features/billing/workflows/accounts/mock-credit-packs";
+import { CREDIT_PACKS, getCreditPack } from "../../../../../lib/features/billing/workflows/accounts/catalog";
 
 import { mockPaymentsDisabledResponse } from "../../../../../lib/features/billing/workflows/accounts/mock-payments";
 import { logger } from "../../../../../lib/shared/logger";
@@ -58,7 +58,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     // Top-off adds a mock pack with no payment; turning it off is always allowed.
     const mockOff = mockPaymentsDisabledResponse();
     if (mockOff) return mockOff;
-    if (!packId || !getMockCreditPackById(packId)) {
+    if (!packId || !getCreditPack(packId)) {
       return jsonResponse(
         { error: "Select a valid credit pack", code: "INVALID_PACK" },
         400,
@@ -71,7 +71,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     const updated = await service.updateAutoTopOff({
       enabled,
       threshold,
-      packId: packId || "20k",
+      packId: packId || CREDIT_PACKS[0].id,
     });
     return jsonResponse({
       autoTopOff: updated.autoTopOff ?? null,

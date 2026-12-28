@@ -40,8 +40,8 @@ Jobs already queued keep the mode they started with: a benchmark records mock or
 ## Switch payments
 
 - **Simulated:** `BILLING_MOCK_PAYMENTS=true`. The billing page shows mock purchase and plan forms. For dev and test only.
-- **Stripe test mode:** leave `BILLING_MOCK_PAYMENTS` unset; set `STRIPE_SECRET_KEY=sk_test_…`, `STRIPE_WEBHOOK_SECRET` from a webhook endpoint created in **test** mode at `https://<domain>/api/webhooks/stripe`, and the test-mode price ids (`STRIPE_PRICE_STARTER_MONTHLY`, `STRIPE_PRICE_GROWTH_MONTHLY`, `STRIPE_PRICE_CREDITS_20K`, …; full list in the [billing feature doc](../features/billing.md)).
-- **Stripe live mode:** the same keys from Stripe's live mode. Test and live mode have different keys, webhook secrets and price ids: change them all together.
+- **Stripe test mode:** leave `BILLING_MOCK_PAYMENTS` unset; set `STRIPE_SECRET_KEY=sk_test_…`, `STRIPE_WEBHOOK_SECRET` from a webhook endpoint created in **test** mode at `https://<domain>/api/webhooks/stripe`. `pnpm stripe:sync` creates the products, prices and webhook ([runbook 09](09-billing-and-credits.md#set-up-stripe-or-change-a-price)).
+- **Stripe live mode:** the same keys from Stripe's live mode. Test and live mode have different keys and webhook secrets: change both together, and run `pnpm stripe:sync --live` once.
 
 With simulated payments off, the app has no self-serve checkout page yet, so plans and credits change through a superadmin ([runbook 09](09-billing-and-credits.md#invoice-a-customer)).
 

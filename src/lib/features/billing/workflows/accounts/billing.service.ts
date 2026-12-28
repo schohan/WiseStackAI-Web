@@ -4,10 +4,6 @@ import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organ
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import { BillingRepository } from "./billing.repository";
-import {
-  deleteDriftAddOnSubscriptionItem,
-  isStripeConfigured,
-} from "./stripe";
 import { normalizeOrganizationPlan } from "../../../../modules/organization/organization.schema";
 import {
   TIER_LIMITS,
@@ -255,37 +251,6 @@ export class BillingService {
     return newBalance;
   }
 
-  /**
-   * If drift add-on was set to cancel at period end and the period has ended,
-   * remove the subscription item in Stripe and clear drift state (UC-P.4).
-   */
-  async reconcileDriftAddOnAtPeriodEnd(): Promise<void> {
-    const account = await this.repo.findByOrg();
-    if (!account) return;
-    if (
-      !account.driftAddOnCancelAtPeriodEnd ||
-      !account.driftAddOnSubscriptionItemId ||
-      !account.currentPeriodEndsAt ||
-      account.currentPeriodEndsAt > new Date()
-    ) {
-      return;
-    }
-    if (!isStripeConfigured()) return;
-
-    try {
-      await deleteDriftAddOnSubscriptionItem(
-        account.driftAddOnSubscriptionItemId,
-      );
-    } catch {
-      // Item may already be deleted (e.g. subscription cancelled); clear state anyway
-    }
-    await this.repo.updateStripeFields({
-      driftTrackingEnabled: false,
-      driftAddOnSubscriptionItemId: null,
-      driftAddOnCancelAtPeriodEnd: false,
-    });
-  }
-
   async getPlanUsageSummary(): Promise<PlanUsageSummary> {
     const account = await this.repo.findByOrg();
     if (!account) {
@@ -312,14 +277,10 @@ export class BillingService {
       throw new BillingAccountNotFoundError(this.orgId.toString());
     }
 
-    await this.reconcileDriftAddOnAtPeriodEnd();
-    const accountAfter = await this.repo.findByOrg();
-    const current = accountAfter ?? account;
-
-    const liveCounts = await this.getLiveUsageCounts(current);
+    const liveCounts = await this.getLiveUsageCounts(account);
     const effectiveLimits = resolveEffectiveLimits(
-      current.plan,
-      current.limits,
+      account.plan,
+      account.limits,
     );
 
     const usagePercentages: Record<string, number> = {};
@@ -340,11 +301,11 @@ export class BillingService {
     }
 
     return {
-      ...current,
+      ...account,
       limits: effectiveLimits,
-      creditBalance: current.creditBalance ?? 0,
+      creditBalance: account.creditBalance ?? 0,
       usage: {
-        ...current.usage,
+        ...account.usage,
         currentSeats: liveCounts.maxSeats,
         benchmarksThisMonth: liveCounts.maxBenchmarksPerMonth,
         datasetStorageUsedMb: liveCounts.maxDatasetStorageMb,

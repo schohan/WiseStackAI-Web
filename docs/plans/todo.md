@@ -12,7 +12,7 @@ Checkout, plan change and webhook code existed, but nobody had paid through it. 
 
 Next, each on its own:
 
-- [ ] Step 2. One catalog of plans and packs (1 credit = 1¢), and `pnpm stripe:sync` to create them in Stripe.
+- [x] Step 2. One catalog of plans and packs (1 credit = 1¢), and `pnpm stripe:sync` to create them in Stripe. `STRIPE_PRICE_*` settings, the drift add-on and the old Business price are gone. Not yet run against a sandbox.
 - [ ] Step 3. Packs and plans on the billing page.
 - [ ] Step 4. Auto top-up that charges the saved card. Today it is a simulation, off in production.
 - [ ] Step 5. Refunds and disputes take back credits. Unused pack credits are refundable for 14 days; plan months aren't.

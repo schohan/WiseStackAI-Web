@@ -89,7 +89,6 @@ Background jobs (benchmarks, Quick Compare, synthesis) need a running worker; us
 | ID | Story | Page | Scenario | Spec |
 | --- | --- | --- | --- | --- |
 | E2E-F19-001 | UC-P.1, P.2, P.3, P.5 | `/app/settings/billing` | See plan and usage; upgrade (Stripe test mode or the mock checkout); see the credit balance; buy credits; open payment method and invoices; cancel or downgrade (effective at period end). | `test/e2e/purchase-upgrade.spec.ts` |
-| E2E-F20-001 | UC-P.4 | `/app/settings/billing` | Enable the drift add-on on a paid plan; cancel it. Free is refused with an upgrade message. | `test/e2e/purchase-upgrade.spec.ts` |
 | E2E-F21-001 | UC-P.2 | `/app/settings/billing`, benchmark wizard | The balance shows; a benchmark shows its estimate; after it completes the balance and history reflect the charge. | `test/e2e/purchase-upgrade.spec.ts` |
 
 ---

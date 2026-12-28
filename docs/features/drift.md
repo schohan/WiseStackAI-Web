@@ -130,7 +130,6 @@ no Slack channel.
 
 - Release flag `enableDriftMonitoring` (system config, off by default).
 - Org settings on `driftConfigs` (above); no drift-specific env var.
-- Drift add-on price is billing config (`STRIPE_PRICE_DRIFT_ADDON_MONTHLY`); see [Billing](billing.md).
 - Functional re-checks call real providers unless `INFERENCE_MODE=mock`.
 
 ## Operations

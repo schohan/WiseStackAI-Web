@@ -9,8 +9,8 @@ import {
 } from "../../../../../../lib/middleware";
 import {
   reactivateSubscription,
-  isStripeConfigured,
 } from "../../../../../../lib/features/billing/workflows/accounts/stripe";
+import { isStripeConfigured } from "../../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { BillingRepository } from "../../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { createAuditEntry } from "../../../../../../lib/modules/audit/audit.helper";

@@ -17,7 +17,7 @@ import {
 } from "./billing.schema";
 import { FREE_SEED_CREDITS } from "./plan-config";
 import { mockPaymentsEnabled } from "./mock-payments";
-import { getMockCreditPackById } from "./mock-credit-packs";
+import { getCreditPack } from "./catalog";
 
 function normalizeBillingLimits(
   doc: BillingAccountDocument,
@@ -123,7 +123,7 @@ export class BillingRepository {
   }
 
   /**
-   * Update Stripe-related fields (customer id, subscription id, period end, status, drift add-on).
+   * Update Stripe-related fields (customer id, subscription id, period end, status).
    * Used after checkout and by webhook handlers.
    */
   async updateStripeFields(fields: {
@@ -132,9 +132,6 @@ export class BillingRepository {
     currentPeriodEndsAt?: Date | null;
     cancelAtPeriodEnd?: boolean;
     status?: BillingAccountDocument["status"];
-    driftTrackingEnabled?: boolean;
-    driftAddOnSubscriptionItemId?: string | null;
-    driftAddOnCancelAtPeriodEnd?: boolean;
   }): Promise<BillingAccountDocument | null> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (fields.stripeCustomerId !== undefined)
@@ -146,13 +143,6 @@ export class BillingRepository {
     if (fields.cancelAtPeriodEnd !== undefined)
       set.cancelAtPeriodEnd = fields.cancelAtPeriodEnd;
     if (fields.status !== undefined) set.status = fields.status;
-    if (fields.driftTrackingEnabled !== undefined)
-      set.driftTrackingEnabled = fields.driftTrackingEnabled;
-    if (fields.driftAddOnSubscriptionItemId !== undefined)
-      set.driftAddOnSubscriptionItemId =
-        fields.driftAddOnSubscriptionItemId ?? null;
-    if (fields.driftAddOnCancelAtPeriodEnd !== undefined)
-      set.driftAddOnCancelAtPeriodEnd = fields.driftAddOnCancelAtPeriodEnd;
 
     return this.db
       .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
@@ -380,7 +370,7 @@ export class BillingRepository {
     // Auto top-off adds a mock pack with no payment, so it runs only where mock payments are on.
     if (!mockPaymentsEnabled()) return;
 
-    const pack = getMockCreditPackById(topOff.packId);
+    const pack = getCreditPack(topOff.packId);
     if (!pack) return;
 
     await this.addCredits(pack.credits, "top_up", {

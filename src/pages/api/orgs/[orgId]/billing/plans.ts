@@ -7,11 +7,10 @@ import {
 } from "../../../../../lib/middleware";
 import {
   getAvailablePlans,
-  getPriceIdForPlan,
-  isStripeConfigured,
   type AvailablePlan,
 } from "../../../../../lib/features/billing/workflows/accounts/stripe";
 import { formatTierLimit } from "../../../../../lib/features/billing/workflows/accounts/plan-tiers";
+import { isStripeConfigured } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import type { OrganizationPlan } from "../../../../../lib/modules/organization/organization.schema";
@@ -67,10 +66,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       maxProjectsLabel: formatTierLimit(p.limits.maxProjects),
     }));
 
-    const stripeCheckoutAvailable =
-      isStripeConfigured() &&
-      (Boolean(getPriceIdForPlan("team")) ||
-        Boolean(getPriceIdForPlan("platform")));
+    const stripeCheckoutAvailable = isStripeConfigured();
 
     return jsonResponse({
       plans,
