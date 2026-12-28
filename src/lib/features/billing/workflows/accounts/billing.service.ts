@@ -25,7 +25,9 @@ import {
   type PlanUsageLimitKey,
 } from "./plan-usage";
 import { getMonthlyCreditAllowance, getPlanTierConfig } from "./plan-config";
+import type { CreditAdjustment, CreditAdjustmentResult } from "./credit-adjustment";
 import {
+  ensureCommerceEventIndexes,
   listCommerceEvents,
   recordCommerceEvent,
 } from "./commerce-event.repository";
@@ -249,6 +251,55 @@ export class BillingService {
       );
     }
     return newBalance;
+  }
+
+  /**
+   * A superadmin's correction or grant. The balance, ledger row, purchase history and audit entry
+   * are saved together, so no change is left without its audit entry.
+   */
+  async adjustCredits(
+    adjustment: CreditAdjustment & { reason: string },
+    ctx: BillingContext,
+  ): Promise<CreditAdjustmentResult> {
+    const { mode, amount, reason } = adjustment;
+    await ensureCommerceEventIndexes(this.db);
+    return this.db.client.withSession((session) =>
+      session.withTransaction(async () => {
+        const result = await this.repo.adjustCredits(
+          { mode, amount },
+          { referenceId: reason },
+          session,
+        );
+        const { previousBalance, balance, change } = result;
+        await recordCommerceEvent(
+          this.db,
+          {
+            organizationId: this.orgId,
+            kind: change > 0 ? "admin_grant" : "admin_adjustment",
+            source: "admin",
+            paymentStatus: change > 0 ? "comped" : "not_charged",
+            creditsAdded: change,
+            actorUserId: ctx.actorId,
+            note: reason,
+          },
+          session,
+        );
+        await this.auditRepo.log(
+          createAuditEntry({
+            organizationId: this.orgId,
+            actor: { userId: ctx.actorId, type: "user" },
+            action: "billing.credit_adjust",
+            resourceType: "billingAccount",
+            resourceId: null,
+            before: { creditBalance: previousBalance },
+            after: { creditBalance: balance, change, mode, reason },
+            headers: ctx.headers,
+          }),
+          session,
+        );
+        return result;
+      }),
+    );
   }
 
   async getPlanUsageSummary(): Promise<PlanUsageSummary> {

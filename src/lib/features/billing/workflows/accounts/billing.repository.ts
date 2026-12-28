@@ -5,6 +5,8 @@ import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
   BillingAccountNotFoundError,
+  CreditBalanceUnchangedError,
+  InsufficientCreditsError,
   resolveEffectiveLimits,
   TIER_LIMITS,
   type BillingAccountDocument,
@@ -15,6 +17,11 @@ import {
   type CreditUsageRecordDocument,
   type CreditUsageHistoryFilters,
 } from "./billing.schema";
+import {
+  adjustedBalance,
+  type CreditAdjustment,
+  type CreditAdjustmentResult,
+} from "./credit-adjustment";
 import { FREE_SEED_CREDITS } from "./plan-config";
 import { queueAutoTopOff } from "./auto-top-off-queue";
 import { mockPaymentsEnabled } from "./mock-payments";
@@ -346,6 +353,43 @@ export class BillingRepository {
 
     await ledger.insertOne(ledgerRecord(this.orgId, amount, reason, options), { session });
     return true;
+  }
+
+  /**
+   * Adds, takes away or sets credits by hand. Call it inside a transaction: the change is worked out
+   * from the balance read there, and a run charging at the same moment makes MongoDB retry it.
+   * Never starts an auto top-off, so a correction can't charge a customer's card.
+   */
+  async adjustCredits(
+    adjustment: CreditAdjustment,
+    options: CreditLedgerWriteOptions,
+    session: ClientSession,
+  ): Promise<CreditAdjustmentResult> {
+    const accounts = this.db.collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION);
+    const account = await accounts.findOne(
+      { organizationId: this.orgId },
+      { session, projection: { creditBalance: 1 } },
+    );
+    if (!account) throw new BillingAccountNotFoundError(this.orgId.toString());
+
+    const previousBalance = account.creditBalance ?? 0;
+    const balance = adjustedBalance(previousBalance, adjustment);
+    if (balance < 0) throw new InsufficientCreditsError(previousBalance, adjustment.amount);
+    const change = balance - previousBalance;
+    if (change === 0) throw new CreditBalanceUnchangedError(balance);
+
+    await accounts.updateOne(
+      { _id: account._id },
+      { $set: { creditBalance: balance, updatedAt: new Date() } },
+      { session },
+    );
+    await this.db
+      .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
+      .insertOne(
+        ledgerRecord(this.orgId, change, change > 0 ? "admin_grant" : "adjustment", options),
+        { session },
+      );
+    return { previousBalance, balance, change };
   }
 
   async updateAutoTopOff(settings: {

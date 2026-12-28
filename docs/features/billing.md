@@ -111,10 +111,12 @@ Trigger: a deduct leaves the balance at or below the threshold, or auto top-off 
 
 Where simulated payments are on, the pack is added at once with no payment, card or job.
 
-### Admin grant and mock purchases
+### Admin adjustments and mock purchases
 
-- `POST /api/admin/billing/[orgId]/credits` (superadmin) adds a positive integer amount with reason
-  `admin_grant` and writes a commerce event. `GET .../commerce-events` lists the commercial history.
+- `POST /api/admin/billing/[orgId]/credits` (superadmin) takes `{mode, amount, reason}`: `add`, `subtract` or
+  `set` the balance, never below 0. The reason is required. The balance, ledger row (`admin_grant` up, `adjustment`
+  down), commerce event (`admin_grant` or `admin_adjustment`) and audit entry (`billing.credit_adjust`) are saved in
+  one transaction. It never starts an auto top-off. `GET .../commerce-events` lists the commercial history.
 - `POST billing/mock-purchase` and `POST billing/mock-change-plan` (org admin) simulate a pack purchase or plan
   change without payment, for development and demos. They run only when simulated payments are on
   (`BILLING_MOCK_PAYMENTS`, see Config); otherwise they return 403 `MOCK_PAYMENTS_DISABLED` and the billing page
@@ -172,7 +174,7 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 
 ## Operations
 
-- Trigger: billing admins in the app; Stripe webhooks; superadmin grants from admin billing.
+- Trigger: billing admins in the app; Stripe webhooks; superadmin adjustments from admin billing.
 - Renewals arrive as `invoice.paid` webhooks. There is no in-app invoicing cron.
 - Failures: a webhook that fails the signature check is not applied. A failed deduct writes nothing. Commerce
   events keep the payment status Stripe reported.

@@ -14,6 +14,7 @@ export const COMMERCE_EVENT_KINDS = [
   "credit_purchase",
   "plan_change",
   "admin_grant",
+  "admin_adjustment",
   "subscription_renewal",
   "payment_failed",
 ] as const;
@@ -45,6 +46,7 @@ export interface BillingCommerceEventDocument {
   /**
    * Credits this event grants when it succeeds.
    * A failed or pending status means the credits were not applied yet.
+   * Negative only for `admin_adjustment`: credits a superadmin took away.
    */
   creditsAdded: number;
   /** Charged amount in minor currency units. Null when nothing was priced. */

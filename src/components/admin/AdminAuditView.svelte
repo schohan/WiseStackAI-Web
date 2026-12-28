@@ -97,8 +97,15 @@
 					failed: Number(a.failedCount) || 0,
 				});
 			}
+			if (entry.action === "billing.credit_adjust") {
+				const change = Number(a.change);
+				const from = Number(entry.before?.creditBalance).toLocaleString();
+				const to = Number(a.creditBalance).toLocaleString();
+				const sign = change > 0 ? "+" : "−";
+				return `${sign}${Math.abs(change).toLocaleString()} credits (${from} → ${to}): ${a.reason}`;
+			}
 			if (a.amount != null && entry.action.includes("credit"))
-				return `+${a.amount} credits`;
+				return `${entry.action === "billing.credit_deduct" ? "−" : "+"}${a.amount} credits`;
 			if (a.plan != null) return `plan: ${a.plan}`;
 			if (entry.action === "benchmark.run" && a.submitted === true) return "submitted";
 			if (a.status != null) return String(a.status);

@@ -279,6 +279,13 @@ export class InsufficientCreditsError extends Error {
   }
 }
 
+export class CreditBalanceUnchangedError extends Error {
+  constructor(public readonly balance: number) {
+    super(`The balance is already ${balance.toLocaleString("en-US")} credits.`);
+    this.name = "CreditBalanceUnchangedError";
+  }
+}
+
 // ── Credit usage history filters ─────────────────────────────────────
 
 export interface CreditUsageHistoryFilters {

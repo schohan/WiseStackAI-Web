@@ -1,3 +1,15 @@
+# Superadmins adjust a tenant's credits (2026-12-28, built)
+
+Superadmins could only add credits. Undoing a wrong grant took a hand-made database edit.
+
+- [x] 1. Add, subtract or set a balance, with a required reason. Balance, ledger, purchase history and audit entry are saved together or not at all.
+- [x] 2. Corrections don't count as spend, and never charge a customer's card by themselves.
+- [x] 3. **Adjust credits** dialog on the tenant's Billing tab, showing the result before saving.
+- [x] 4. Purchase history and the audit page show the change.
+- [x] 5. Tests, runbook 09, billing and admin docs, admin help.
+
+---
+
 # Stripe payments, step 1: make payments safe (2026-12-28, built, not yet tried against Stripe)
 
 Checkout, plan change and webhook code existed, but nobody had paid through it. Reading it showed credits could be claimed, doubled or missed.

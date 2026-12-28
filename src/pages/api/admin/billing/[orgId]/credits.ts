@@ -3,7 +3,16 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
-import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
+import {
+  BillingAccountNotFoundError,
+  CreditBalanceUnchangedError,
+  InsufficientCreditsError,
+} from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
+import {
+  CREDIT_ADJUSTMENT_REASON_MAX,
+  creditAmountError,
+  isCreditAdjustmentMode,
+} from "../../../../../lib/features/billing/workflows/accounts/credit-adjustment";
 import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
@@ -15,6 +24,10 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
+/**
+ * Adds, takes away or sets an organization's credits. Body: mode (add, subtract or set), amount,
+ * reason. The change and its audit entry are saved together.
+ */
 export async function POST({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
   if (session instanceof Response) return session;
@@ -42,45 +55,56 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  const amount = body.amount;
-  if (typeof amount !== "number" || amount <= 0 || !Number.isInteger(amount)) {
+  const { mode, amount } = body;
+  if (!isCreditAdjustmentMode(mode)) {
     return jsonResponse(
-      { error: "amount must be a positive integer", code: "VALIDATION_ERROR" },
+      { error: "mode must be add, subtract or set", code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+  const amountError = creditAmountError(mode, amount);
+  if (amountError) {
+    return jsonResponse({ error: amountError, code: "VALIDATION_ERROR" }, 400);
+  }
+
+  const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+  if (!reason || reason.length > CREDIT_ADJUSTMENT_REASON_MAX) {
+    return jsonResponse(
+      {
+        error: `Give a reason of up to ${CREDIT_ADJUSTMENT_REASON_MAX} characters.`,
+        code: "VALIDATION_ERROR",
+      },
       400,
     );
   }
 
-  const note =
-    typeof body.note === "string" && body.note.trim().length > 0
-      ? body.note.trim().slice(0, 500)
-      : undefined;
-
   try {
-    const service = new BillingService(db, new ObjectId(orgId));
-    const actorId = new ObjectId(session.user.id);
-    const newBalance = await service.addCredits(
-      amount,
-      "admin_grant",
-      { referenceId: note },
-      {
-        headers: request.headers,
-        actorId,
-      },
+    const result = await new BillingService(db, new ObjectId(orgId)).adjustCredits(
+      { mode, amount: amount as number, reason },
+      { headers: request.headers, actorId: new ObjectId(session.user.id) },
     );
-    await service.recordCommerceEvent({
-      kind: "admin_grant",
-      source: "admin",
-      paymentStatus: "comped",
-      creditsAdded: amount,
-      actorUserId: actorId,
-      note: note ?? null,
-    });
-    return jsonResponse({ balance: newBalance, added: amount });
+    return jsonResponse(result);
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {
       return jsonResponse(
         { error: err.message, code: "BILLING_NOT_FOUND" },
         404,
+      );
+    }
+    if (err instanceof InsufficientCreditsError) {
+      return jsonResponse(
+        {
+          error: `Only ${err.balance.toLocaleString("en-US")} credits are left, so ${err.required.toLocaleString("en-US")} can't be taken away.`,
+          code: "INSUFFICIENT_CREDITS",
+          balance: err.balance,
+        },
+        409,
+      );
+    }
+    if (err instanceof CreditBalanceUnchangedError) {
+      return jsonResponse(
+        { error: err.message, code: "BALANCE_UNCHANGED", balance: err.balance },
+        409,
       );
     }
     logger.error({ err }, "request failed");

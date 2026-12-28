@@ -1,4 +1,4 @@
-import { type Db, type Filter, ObjectId } from "mongodb";
+import { type ClientSession, type Db, type Filter, ObjectId } from "mongodb";
 import {
   AUDIT_LOGS_COLLECTION,
   type AuditLogEntry,
@@ -9,7 +9,8 @@ import {
 export class AuditLogRepository {
   constructor(private db: Db) {}
 
-  async log(input: CreateAuditLogInput): Promise<AuditLogEntry> {
+  /** With `session`, the entry is part of that transaction. */
+  async log(input: CreateAuditLogInput, session?: ClientSession): Promise<AuditLogEntry> {
     const doc = {
       ...input,
       timestamp: new Date(),
@@ -17,7 +18,7 @@ export class AuditLogRepository {
 
     const result = await this.db
       .collection(AUDIT_LOGS_COLLECTION)
-      .insertOne(doc);
+      .insertOne(doc, { session });
 
     return { _id: result.insertedId, ...doc } as AuditLogEntry;
   }

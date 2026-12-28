@@ -31,6 +31,12 @@ const ADDED_REASONS = new Set<CreditUsageReason>([
   "adjustment",
 ]);
 
+/** Runs that cost credits, and refunds of them. Credits a superadmin took away aren't spend. */
+const SPEND_ROWS = [
+  { reason: "refund" as const },
+  { amount: { $lt: 0 }, reason: { $ne: "adjustment" as const } },
+];
+
 export class CreditSpendQueryError extends Error {
   constructor(message: string) {
     super(message);
@@ -215,7 +221,7 @@ export class CreditSpendService {
     const clauses: Record<string, unknown>[] = [
       { organizationId: this.orgId },
       { createdAt: { $gte: from, $lte: to } },
-      { $or: [{ reason: "refund" }, { amount: { $lt: 0 } }] },
+      { $or: SPEND_ROWS },
     ];
     if (query.teamId) clauses.push({ teamId: query.teamId });
     if (query.projectId) clauses.push({ projectId: query.projectId });
@@ -281,7 +287,7 @@ export class CreditSpendService {
         {
           $match: {
             createdAt: { $gte: from, $lte: to },
-            $or: [{ reason: "refund" }, { amount: { $lt: 0 } }],
+            $or: SPEND_ROWS,
           },
         },
         { $group: { _id: "$organizationId", net: { $sum: "$amount" } } },
@@ -329,7 +335,8 @@ export class CreditSpendService {
     const models = new Map<string, ModelBucket>();
 
     for (const row of rows) {
-      if (row.reason !== "refund" && row.amount > 0 && ADDED_REASONS.has(row.reason)) {
+      // An adjustment that takes credits away lowers what was added.
+      if ((row.amount > 0 || row.reason === "adjustment") && ADDED_REASONS.has(row.reason)) {
         added += row.amount;
         continue;
       }

@@ -2,7 +2,7 @@
 
 ## What and when
 
-Every paid action spends credits from one balance per org. Credits come from the plan allowance, credit packs, auto top-off or a superadmin grant. Viewing needs `billing.view`; changing the plan or buying needs `billing.manage`. Plans and payments go through Stripe.
+Every paid action spends credits from one balance per org. Credits come from the plan allowance, credit packs, auto top-off or a superadmin. Viewing needs `billing.view`; changing the plan or buying needs `billing.manage`. Plans and payments go through Stripe.
 
 Open **Account → Billing & credits** in the top-right header to check the current organization's balance and open Billing. **Settings → Billing** also opens the billing page.
 
@@ -16,7 +16,7 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 3. Effective limits are plan defaults plus any per-org override on the billing account: `effectiveOrgLimits` in `src/lib/features/billing/workflows/accounts/org-limits.ts`. Projects and datasets check these.
 4. Org UI: `src/pages/app/settings/billing.astro` → `src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
 5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe-webhooks.ts` handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `subscription_schedule.updated`, `subscription_schedule.released`, `invoice.paid`, `invoice.payment_failed` and `payment_intent.succeeded`. Select exactly these on the webhook endpoint. Plan credits come only from `invoice.paid`, once per invoice.
-6. Superadmin grant: `src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount, note}`; ledger reason `admin_grant`). Plan change: `PUT src/pages/api/admin/billing/[orgId].ts` (`{plan}`). Both are on the tenant page in Platform Ops.
+6. Superadmin adjustment: `src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{mode, amount, reason}`; `mode` is `add`, `subtract` or `set`; the reason is required). `BillingService.adjustCredits` saves the balance, ledger row (`admin_grant` for an increase, `adjustment` for a decrease), purchase history and audit entry (`billing.credit_adjust`) together. The balance can't go below 0, and an adjustment never starts an auto top-off itself; the next paid run can. Plan change: `PUT src/pages/api/admin/billing/[orgId].ts` (`{plan}`). Both are on the tenant page in Platform Ops.
 7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a pack with no payment. All three run only when `BILLING_MOCK_PAYMENTS` allows it (when unset: on outside production unless `STRIPE_SECRET_KEY` is set, off in production; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
 8. Auto top-off with Stripe: a deduct queues an `auto_top_off` job, and the **worker** charges the saved card (`src/lib/features/billing/workflows/accounts/auto-top-off.ts`). Without a running worker nothing is charged.
 9. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
@@ -27,12 +27,12 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 | --- | --- |
 | `billingAccounts` | `plan`, `creditBalance`, `limits` (per-org overrides), Stripe ids |
 | `creditUsageRecords` | `amount` (negative = spend), `reason`, `createdAt`; the source of truth |
-| `billingCommerceEvents` | Purchases, plan changes and failed payments |
+| `billingCommerceEvents` | Purchases, plan changes, failed payments and superadmin adjustments (`creditsAdded` is negative when credits were taken away) |
 | `stripeEvents` | Every webhook event received: `status` (`processed` or `failed`), `attempts`, `error` |
 
 Credits a payment bought carry a unique `grantKey` on their ledger row, such as `stripe:invoice:in_123`.
 
-Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, `refund`, `adjustment`, `benchmark_run`, `quick_compare`, `quick_prompt`, `golden_synthesis`, `drift_monitor`, `quality_analysis`, `safety_analysis`, `storage_overage`, `archive`. Nothing writes `drift_monitor`, `quality_analysis` or `safety_analysis` today (drift scans are free; see 13).
+Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, `refund`, `adjustment`, `benchmark_run`, `quick_compare`, `quick_prompt`, `golden_synthesis`, `drift_monitor`, `quality_analysis`, `safety_analysis`, `storage_overage`, `archive`. A negative `adjustment` is a superadmin taking credits away: spend reports subtract it from credits added and don't count it as spend. Nothing writes `drift_monitor`, `quality_analysis` or `safety_analysis` today (drift scans are free; see 13).
 
 ## Settings
 
@@ -88,7 +88,7 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| "Insufficient credits…" | Balance below the cost | Top up, or a superadmin grants credits |
+| "Insufficient credits…" | Balance below the cost | Top up, or a superadmin adds credits |
 | Paid, but the plan didn't change | Webhook rejected (wrong `STRIPE_WEBHOOK_SECRET`) | Fix the secret; resend the event from Stripe |
 | Paid, but no credits; `stripeEvents` says "No plan matches the Stripe product" | The plan was removed from `catalog.ts` while people subscribe to it | Put it back and deploy; Stripe retries by itself for up to 3 days, or resend the event |
 | Log says "two live Stripe subscriptions" | The customer finished two checkouts | Cancel and refund one in Stripe |
@@ -145,7 +145,7 @@ In the Stripe Dashboard:
 4. **Review and send.** *Review invoice* → **Send invoice**. Stripe finalizes it, emails it with a PDF and a payment link, and sends reminders if you turned them on. To email it yourself, download the PDF from the invoice page.
 5. **Give them what they paid for** in the app, when you've agreed (on sending, or once paid):
    - **Plan:** Platform Ops → Tenants → the organization → Edit tenant → **Plan** → `enterprise` (or `PUT /api/admin/billing/<org-id>` with `{"plan": "enterprise"}`).
-   - **Credits:** the organization's Billing tab → **Add credits**, with the amount and the Stripe invoice number as the **Note** (or `POST /api/admin/billing/<org-id>/credits` with `{"amount": 50000, "note": "INV-0042"}`). The grant goes on the credit ledger with your note, and in the audit log.
+   - **Credits:** the organization's Billing tab → **Adjust credits** → **Add**, with the amount and the Stripe invoice number as the **Reason** (or `POST /api/admin/billing/<org-id>/credits` with `{"mode": "add", "amount": 50000, "reason": "INV-0042"}`). The change goes on the credit ledger and in the audit log with your reason.
 
    The app doesn't hear about invoices made in the Dashboard: Stripe's `invoice.paid` webhook adds credits automatically only for self-serve subscriptions and credit packs. Grant manual invoices' credits yourself, once.
 6. **Check:** the organization's Billing tab shows the plan and new balance. Stripe → the invoice shows *Paid* once they pay. If they don't, Stripe marks it *Past due*: decide whether to [suspend the organization](12-org-suspension-and-deletion.md#suspend-or-reactivate).
@@ -156,7 +156,7 @@ All in the Stripe Dashboard:
 
 - **Resend:** the invoice → *Send invoice* again (or copy its payment link).
 - **Correct an unpaid invoice:** *Void* it and create a new one. **A paid one:** issue a *Credit note*.
-- **Refund:** the payment → *Refund*. The app doesn't take credits back: if you refund credits, ask a developer to record a negative adjustment, or note it on the next invoice.
+- **Refund:** the payment → *Refund*. The app doesn't take credits back: if you refund credits, take them back with **Adjust credits** → **Subtract** on the organization's Billing tab.
 
 ### Check self-serve billing works
 
@@ -177,4 +177,12 @@ These are recorded in `docs/plans/todo.md`.
 
 ## Undo
 
-Credits charged by mistake: give them back with the admin grant (`src/pages/api/admin/billing/[orgId]/credits.ts`; positive whole numbers only, ledger reason `admin_grant`, put the reason in the note). There is no API to take credits away: a grant made by mistake needs a manual `adjustment` ledger row and a matching `creditBalance` change. Never edit `creditBalance` without a matching ledger row.
+Platform Ops → Tenants → the organization → Billing → **Adjust credits**:
+
+- **Credits charged by mistake:** **Add** them back.
+- **A wrong grant:** **Subtract** it. If some is already spent, you can take away only what is left.
+- **An exact balance:** **Set to**. This overrides anything spent since you opened the page, so prefer Add or Subtract while the organization is running things.
+
+Each needs a reason. To see who changed what, open the Tenant audit page: the entry has the balance before and after and the reason. To undo an adjustment, make the opposite one.
+
+Never edit `creditBalance` without a matching ledger row.

@@ -52,8 +52,9 @@ function cleanText(value: string | null | undefined, max: number): string | null
 }
 
 function assertRecordable(input: RecordCommerceEventInput): void {
-  if (!Number.isInteger(input.creditsAdded) || input.creditsAdded < 0) {
-    throw new Error("creditsAdded must be a non-negative integer");
+  const takesAway = input.kind === "admin_adjustment";
+  if (!Number.isInteger(input.creditsAdded) || (input.creditsAdded < 0 && !takesAway)) {
+    throw new Error("creditsAdded must be a whole number, negative only for an admin adjustment");
   }
   if (
     input.amountCents != null &&

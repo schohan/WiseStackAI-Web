@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AdjustCreditsDialog from "./AdjustCreditsDialog.svelte";
 	import PurchaseHistoryPanel from "./PurchaseHistoryPanel.svelte";
 	import { assumeOrgAndOpenApp } from "../../lib/assume-org-api";
 	import CreditSpendReport from "../billing/CreditSpendReport.svelte";
@@ -28,6 +29,7 @@
 		tier?: string;
 		status?: string;
 		creditBalance?: number;
+		autoTopOff?: { enabled: boolean; threshold: number };
 		limits?: BillingLimits;
 		usage?: BillingUsage;
 		currentPeriodEndsAt?: string | null;
@@ -123,11 +125,7 @@
 	let editName = $state("");
 	let editPlan = $state("");
 	let suspendConfirmOpen = $state(false);
-	let addCreditsOpen = $state(false);
-	let creditsAmount = $state(100);
-	let creditsNote = $state("");
-	let creditsSubmitting = $state(false);
-	let creditsError = $state<string | null>(null);
+	let adjustCreditsOpen = $state(false);
 	let historyRefresh = $state(0);
 
 	let opsEditOpen = $state(false);
@@ -360,36 +358,6 @@
 			error = err instanceof Error ? err.message : "Suspend failed";
 		} finally {
 			actionLoading = false;
-		}
-	}
-
-	async function submitAddCredits() {
-		creditsError = null;
-		if (creditsAmount < 1 || creditsAmount > 1000000) {
-			creditsError = "Amount must be between 1 and 1,000,000";
-			return;
-		}
-		creditsSubmitting = true;
-		try {
-			const res = await fetch(`/api/admin/billing/${orgId}/credits`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ amount: creditsAmount, note: creditsNote.trim() || undefined }),
-				credentials: "include",
-			});
-			if (!res.ok) {
-				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? "Failed to add credits");
-			}
-			addCreditsOpen = false;
-			creditsAmount = 100;
-			creditsNote = "";
-			historyRefresh += 1;
-			await fetchDetail();
-		} catch (err) {
-			creditsError = err instanceof Error ? err.message : "Add credits failed";
-		} finally {
-			creditsSubmitting = false;
 		}
 	}
 
@@ -842,8 +810,8 @@
 								<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Billing account</h2>
 								<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Plan, balance, limits, and usage for this tenant.</p>
 							</div>
-							<button type="button" class="btn btn--secondary" onclick={() => (addCreditsOpen = true)}>
-								Add credits
+							<button type="button" class="btn btn--secondary" onclick={() => (adjustCreditsOpen = true)}>
+								Adjust credits
 							</button>
 						</div>
 						<div class="card-body space-y-5">
@@ -1326,48 +1294,18 @@
 			</div>
 		{/if}
 
-		{#if addCreditsOpen}
-			<div
-				class="modal p-4"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="credits-title"
-				tabindex="-1"
-				onkeydown={(event) => {
-					if (event.key === "Escape" && !creditsSubmitting) addCreditsOpen = false;
+		{#if org.billing}
+			<AdjustCreditsDialog
+				bind:open={adjustCreditsOpen}
+				{orgId}
+				orgName={org.name}
+				balance={org.billing.creditBalance ?? 0}
+				topOffThreshold={org.billing.autoTopOff?.enabled ? org.billing.autoTopOff.threshold : null}
+				onadjusted={() => {
+					historyRefresh += 1;
+					void fetchDetail();
 				}}
-				onclick={(event) => {
-					if (event.target === event.currentTarget && !creditsSubmitting) addCreditsOpen = false;
-				}}
-			>
-				<div class="modal-panel max-w-sm">
-					<div class="modal-header">
-						<h2 id="credits-title" class="text-lg font-semibold text-slate-900 dark:text-white">Add credits</h2>
-					</div>
-					<div class="modal-body space-y-3">
-						<p class="text-sm text-slate-600 dark:text-slate-400">Grant benchmark credits for a promotion or a trial.</p>
-						<div class="form-group">
-							<label for="credits-amount" class="form-label">Amount</label>
-							<input id="credits-amount" type="number" min="1" max="1000000" bind:value={creditsAmount} class="form-input" />
-						</div>
-						<div class="form-group">
-							<label for="credits-note" class="form-label">Note</label>
-							<input id="credits-note" type="text" placeholder="Trial extension, promotion" bind:value={creditsNote} class="form-input" />
-						</div>
-						{#if creditsError}
-							<p class="text-sm text-red-600 dark:text-red-400" role="alert">{creditsError}</p>
-						{/if}
-					</div>
-					<div class="modal-footer">
-						<button type="button" disabled={creditsSubmitting} onclick={() => (addCreditsOpen = false)} class="btn btn--secondary">
-							Cancel
-						</button>
-						<button aria-busy={creditsSubmitting} type="button" disabled={creditsSubmitting} onclick={submitAddCredits} class="btn btn--primary">
-							{creditsSubmitting ? "Adding…" : "Add credits"}
-						</button>
-					</div>
-				</div>
-			</div>
+			/>
 		{/if}
 	{:else if !loading}
 		<div class="space-y-3">
