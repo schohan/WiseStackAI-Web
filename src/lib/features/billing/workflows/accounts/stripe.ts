@@ -395,6 +395,11 @@ export async function cancelSubscriptionAtPeriodEnd(
   });
 }
 
+/** Ends a subscription today. Stripe refunds nothing by itself. */
+export async function cancelSubscriptionNow(subscriptionId: string): Promise<void> {
+  await getStripe().subscriptions.cancel(subscriptionId);
+}
+
 /** Drops a planned cancellation or move to a lower plan, so the subscription renews as it is. */
 export async function reactivateSubscription(
   subscriptionId: string,

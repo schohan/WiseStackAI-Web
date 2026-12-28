@@ -15,7 +15,7 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 2. Costs: `src/lib/features/billing/workflows/accounts/credit-costs.ts`. Plans and limits: `src/lib/features/billing/workflows/accounts/plan-config.ts` and `src/lib/features/billing/workflows/accounts/plan-tiers.ts`.
 3. Effective limits are plan defaults plus any per-org override on the billing account: `effectiveOrgLimits` in `src/lib/features/billing/workflows/accounts/org-limits.ts`. Projects and datasets check these.
 4. Org UI: `src/pages/app/settings/billing.astro` → `src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
-5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe-webhooks.ts` handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `subscription_schedule.updated`, `subscription_schedule.released`, `invoice.paid`, `invoice.payment_failed` and `payment_intent.succeeded`. Select exactly these on the webhook endpoint. Plan credits come only from `invoice.paid`, once per invoice.
+5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe-webhooks.ts` handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `subscription_schedule.updated`, `subscription_schedule.released`, `invoice.paid`, `invoice.payment_failed`, `payment_intent.succeeded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created` and `charge.dispute.closed`. Select exactly these on the webhook endpoint. Plan credits come only from `invoice.paid`, once per invoice.
 6. Superadmin grant: `src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount, note}`; ledger reason `admin_grant`). Plan change: `PUT src/pages/api/admin/billing/[orgId].ts` (`{plan}`). Both are on the tenant page in Platform Ops.
 7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a pack with no payment. All three run only when `BILLING_MOCK_PAYMENTS` allows it (when unset: on outside production unless `STRIPE_SECRET_KEY` is set, off in production; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
 8. Auto top-off with Stripe: a deduct queues an `auto_top_off` job, and the **worker** charges the saved card (`src/lib/features/billing/workflows/accounts/auto-top-off.ts`). Without a running worker nothing is charged.
@@ -32,7 +32,7 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 
 Credits a payment bought carry a unique `grantKey` on their ledger row, such as `stripe:invoice:in_123`.
 
-Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, `refund`, `adjustment`, `benchmark_run`, `quick_compare`, `quick_prompt`, `golden_synthesis`, `drift_monitor`, `quality_analysis`, `safety_analysis`, `storage_overage`, `archive`. Nothing writes `drift_monitor`, `quality_analysis` or `safety_analysis` today (drift scans are free; see 13).
+Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, `refund`, `adjustment`, `benchmark_run`, `quick_compare`, `quick_prompt`, `golden_synthesis`, `drift_monitor`, `quality_analysis`, `safety_analysis`, `storage_overage`, `archive`, `payment_refund`, `payment_dispute`. Nothing writes `drift_monitor`, `quality_analysis` or `safety_analysis` today (drift scans are free; see 13).
 
 ## Settings
 
@@ -97,6 +97,7 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | Log says "no Stripe webhook has arrived" | On a laptop `stripe listen` isn't running, is signed in to another Stripe account or sandbox than `STRIPE_SECRET_KEY`, or forwards to the wrong port. On a server the webhook address is wrong | Run it with `--api-key` and the same key. Purchases still get their credits; renewals don't until it works |
 | Log says "Stripe webhook refused" | `STRIPE_WEBHOOK_SECRET` belongs to another webhook. `stripe listen` prints its own | Set the right one and restart |
 | Billing says the payment is still being processed | A bank payment that takes days, or Stripe can't be reached | Look for "Could not confirm a purchase with Stripe" in the log. Opening Billing again checks once more |
+| The balance is below zero | A refund or dispute took back credits that were already used | Expected. Buying credits, or an admin grant, brings it back |
 | "Stripe is not configured" | No `STRIPE_SECRET_KEY` | Set it, or use the mock purchase in development |
 | 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off and Stripe isn't set up | Set up Stripe. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
 | Auto top-off never fires | No worker is running, or Billing shows it paused or at its monthly limit | Start the worker; or turn it on again or raise the limit on Billing |
@@ -152,11 +153,14 @@ In the Stripe Dashboard:
 
 ### Resend, correct or refund
 
-All in the Stripe Dashboard:
+- **Refund a card purchase:** Platform Ops → Tenants → the organization → Billing → Purchase history → **Refund**. It suggests the unused part, takes back that share of the credits, and can end a plan at the same time. Policy: unused pack credits for 14 days; plan months only at your discretion. A refund made in the Stripe Dashboard takes back credits too.
+- **Dispute:** the credits are held and superadmins get an email. Answer it in the Stripe Dashboard before its deadline. If you win, the credits return. A disputed payment can't be refunded.
+
+Invoices, in the Stripe Dashboard:
 
 - **Resend:** the invoice → *Send invoice* again (or copy its payment link).
 - **Correct an unpaid invoice:** *Void* it and create a new one. **A paid one:** issue a *Credit note*.
-- **Refund:** the payment → *Refund*. The app doesn't take credits back: if you refund credits, ask a developer to record a negative adjustment, or note it on the next invoice.
+- **Refund a manual invoice:** the payment → *Refund*. The app doesn't know manual invoices, so ask a developer to record a negative adjustment for credits you granted.
 
 ### Check self-serve billing works
 

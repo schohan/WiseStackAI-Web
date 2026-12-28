@@ -12,6 +12,7 @@ import {
   type BillingUsageField,
   type CreditLedgerWriteOptions,
   type CreditUsageReason,
+  type PAYMENT_REVERSAL_REASONS,
   type CreditUsageRecordDocument,
   type CreditUsageHistoryFilters,
 } from "./billing.schema";
@@ -346,6 +347,30 @@ export class BillingRepository {
 
     await ledger.insertOne(ledgerRecord(this.orgId, amount, reason, options), { session });
     return true;
+  }
+
+  /**
+   * Takes back credits whose payment was refunded or disputed (negative), or returns them. The balance
+   * may go below zero when they were already used; runs then wait until more are bought.
+   */
+  async reversePaidCredits(
+    amount: number,
+    reason: (typeof PAYMENT_REVERSAL_REASONS)[number],
+    paymentId: string,
+    session: ClientSession,
+  ): Promise<void> {
+    if (amount === 0) return;
+    const { matchedCount } = await this.db
+      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+      .updateOne(
+        { organizationId: this.orgId },
+        { $inc: { creditBalance: amount }, $set: { updatedAt: new Date() } },
+        { session },
+      );
+    if (matchedCount === 0) throw new BillingAccountNotFoundError(this.orgId.toString());
+    await this.db
+      .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
+      .insertOne(ledgerRecord(this.orgId, amount, reason, { referenceId: paymentId }), { session });
   }
 
   async updateAutoTopOff(settings: {

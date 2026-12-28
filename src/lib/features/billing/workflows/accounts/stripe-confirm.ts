@@ -12,6 +12,7 @@ import {
 } from "./commerce-event.schema";
 import { getStripe } from "./stripe-client";
 import { STRIPE_EVENTS_COLLECTION } from "./stripe-event.repository";
+import { applyReversals } from "./stripe-reversals";
 import { applyCheckout, applyPaidInvoice } from "./stripe-webhooks";
 
 /** Stripe's webhook usually takes a few seconds, so younger purchases are left to it. */
@@ -65,7 +66,12 @@ export async function confirmWithStripe(db: Db, orgId: ObjectId, key?: string): 
 /** Applies a finished checkout, or a paid upgrade. False when there is nothing to apply yet. */
 async function settle(db: Db, reference: string): Promise<boolean> {
   if (reference.startsWith("cs_")) {
-    return applyCheckout(db, await getStripe().checkout.sessions.retrieve(reference));
+    const session = await getStripe().checkout.sessions.retrieve(reference);
+    if (!(await applyCheckout(db, session))) return false;
+    // It may have been refunded before the app heard it was paid.
+    const payment = session.payment_intent;
+    if (payment) await applyReversals(db, typeof payment === "string" ? payment : payment.id);
+    return true;
   }
   if (reference.startsWith("sub_")) {
     const { latest_invoice: invoice } = await getStripe().subscriptions.retrieve(reference);
@@ -83,6 +89,6 @@ async function reportMissedWebhook(db: Db, orgId: ObjectId, reference: string, s
     { orgId: orgId.toString(), stripeId: reference, webhooksSince },
     webhooksSince === 0
       ? "Payment confirmed by asking Stripe, because no Stripe webhook has arrived since it began. Renewals need webhooks: check that `stripe listen` is running for this Stripe account, or that the webhook address is right"
-      : "Payment confirmed by asking Stripe, because its webhook hasn't been handled. Look for failed rows in stripeEvents",
+      : "Payment confirmed by asking Stripe, because the webhook for it never came or failed. If it failed, stripeEvents has the error",
   );
 }

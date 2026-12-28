@@ -934,7 +934,7 @@
 					</section>
 				{/if}
 
-				<PurchaseHistoryPanel {orgId} refreshToken={historyRefresh} />
+				<PurchaseHistoryPanel {orgId} refreshToken={historyRefresh} onchanged={() => void fetchDetail()} />
 			</div>
 		{/if}
 

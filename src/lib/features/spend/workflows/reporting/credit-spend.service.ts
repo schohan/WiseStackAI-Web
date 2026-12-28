@@ -10,6 +10,7 @@ import { QUICK_PROMPTS_COLLECTION } from "../../../../modules/quick-prompt/quick
 import {
   CREDIT_USAGE_RECORDS_COLLECTION,
   isCreditUsageReason,
+  PAYMENT_REVERSAL_REASONS,
   type CreditSpendModelLine,
   type CreditUsageReason,
   type CreditUsageRecordDocument,
@@ -30,6 +31,14 @@ const ADDED_REASONS = new Set<CreditUsageReason>([
   "admin_grant",
   "adjustment",
 ]);
+
+const REVERSED: ReadonlySet<string> = new Set(PAYMENT_REVERSAL_REASONS);
+
+/** Rows that are spending, or give spending back. */
+const SPENDING = {
+  $or: [{ reason: "refund" }, { amount: { $lt: 0 } }],
+  reason: { $nin: [...PAYMENT_REVERSAL_REASONS] },
+};
 
 export class CreditSpendQueryError extends Error {
   constructor(message: string) {
@@ -215,7 +224,7 @@ export class CreditSpendService {
     const clauses: Record<string, unknown>[] = [
       { organizationId: this.orgId },
       { createdAt: { $gte: from, $lte: to } },
-      { $or: [{ reason: "refund" }, { amount: { $lt: 0 } }] },
+      SPENDING,
     ];
     if (query.teamId) clauses.push({ teamId: query.teamId });
     if (query.projectId) clauses.push({ projectId: query.projectId });
@@ -281,7 +290,7 @@ export class CreditSpendService {
         {
           $match: {
             createdAt: { $gte: from, $lte: to },
-            $or: [{ reason: "refund" }, { amount: { $lt: 0 } }],
+            ...SPENDING,
           },
         },
         { $group: { _id: "$organizationId", net: { $sum: "$amount" } } },
@@ -329,7 +338,8 @@ export class CreditSpendService {
     const models = new Map<string, ModelBucket>();
 
     for (const row of rows) {
-      if (row.reason !== "refund" && row.amount > 0 && ADDED_REASONS.has(row.reason)) {
+      // Bought credits that went back with their money count against what was added.
+      if (REVERSED.has(row.reason) || (row.reason !== "refund" && row.amount > 0 && ADDED_REASONS.has(row.reason))) {
         added += row.amount;
         continue;
       }

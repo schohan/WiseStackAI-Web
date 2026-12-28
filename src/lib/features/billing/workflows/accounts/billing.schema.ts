@@ -56,7 +56,12 @@ export const CREDIT_USAGE_REASONS = [
   "golden_synthesis",
   "quick_compare",
   "quick_prompt",
+  "payment_refund",
+  "payment_dispute",
 ] as const;
+
+/** Bought credits taken back, or returned, with their money. Not spending, unlike `refund` (a failed run). */
+export const PAYMENT_REVERSAL_REASONS = ["payment_refund", "payment_dispute"] as const;
 
 export type CreditUsageReason = (typeof CREDIT_USAGE_REASONS)[number];
 

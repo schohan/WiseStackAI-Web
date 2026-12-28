@@ -234,9 +234,11 @@ const PAUSED_BECAUSE: Record<AutoTopOffPause, string> = {
   declined: "Your card was declined",
   needs_approval: "Your bank wants you to approve the payment",
   no_card: "There is no saved card to charge",
+  disputed: "A payment was disputed with your bank",
 };
 
-async function pause(db: Db, orgId: ObjectId, reason: AutoTopOffPause): Promise<void> {
+/** Stops charging until someone turns auto top-off on again, and tells billing admins. */
+export async function pauseAutoTopOff(db: Db, orgId: ObjectId, reason: AutoTopOffPause): Promise<void> {
   const { modifiedCount } = await accounts(db).updateOne(
     { organizationId: orgId, "autoTopOff.enabled": true, "autoTopOff.paused": { $exists: false } },
     { $set: { "autoTopOff.paused": { reason, at: new Date() }, updatedAt: new Date() } },
@@ -246,7 +248,7 @@ async function pause(db: Db, orgId: ObjectId, reason: AutoTopOffPause): Promise<
     db,
     orgId,
     "Auto top-off is paused",
-    `${PAUSED_BECAUSE[reason]}, so no credits were added. Buy credits or use another card in Settings → Billing.`,
+    `${PAUSED_BECAUSE[reason]}, so credits are no longer added by themselves. Buy credits or turn it on again in Settings → Billing.`,
   );
 }
 
@@ -323,7 +325,7 @@ export async function runAutoTopOff(db: Db, orgId: ObjectId, attempt: string): P
   }
 
   const card = await savedCard(account);
-  if (!card || !account.stripeCustomerId) return pause(db, orgId, "no_card");
+  if (!card || !account.stripeCustomerId) return pauseAutoTopOff(db, orgId, "no_card");
 
   await recordCommerceEvent(db, purchase);
   let payment: Stripe.PaymentIntent;
@@ -351,7 +353,7 @@ export async function runAutoTopOff(db: Db, orgId: ObjectId, attempt: string): P
   } catch (err) {
     if (!(err instanceof Stripe.errors.StripeCardError)) throw err;
     await recordCommerceEvent(db, { ...purchase, paymentStatus: "failed", note: `Auto top-off: ${err.code}` });
-    return pause(db, orgId, err.code === "authentication_required" ? "needs_approval" : "declined");
+    return pauseAutoTopOff(db, orgId, err.code === "authentication_required" ? "needs_approval" : "declined");
   }
   // One still processing is added by the webhook when it clears.
   await onTopOffPaid(db, payment);

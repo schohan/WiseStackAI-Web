@@ -4,6 +4,7 @@
 	import type {
 		CommerceEventKind,
 		CommercePaymentStatus,
+		PaymentReversal,
 	} from "../../lib/features/billing/workflows/accounts/commerce-event.schema";
 	import { getPlanDisplayName } from "../../lib/features/billing/workflows/accounts/plan-config";
 
@@ -15,6 +16,9 @@
 		creditsAdded: number;
 		amountCents: number | null;
 		currency: string | null;
+		refundedCents: number;
+		creditsRemoved: number;
+		dispute: PaymentReversal["dispute"];
 		planFrom: string | null;
 		planTo: string | null;
 		createdAt: string;
@@ -36,6 +40,12 @@
 		failed: { label: "Failed", badge: "badge--danger" },
 		simulated: { label: "Simulated", badge: "badge--neutral" },
 	};
+
+	function statusOf({ paymentStatus, dispute, refundedCents, amountCents }: Purchase) {
+		if (dispute === "open" || dispute === "lost") return { label: "Disputed", badge: "badge--warning" };
+		if (refundedCents === 0) return STATUS[paymentStatus];
+		return { label: refundedCents >= (amountCents ?? 0) ? "Refunded" : "Partly refunded", badge: "badge--neutral" };
+	}
 
 	let purchases = $state<Purchase[]>([]);
 	let total = $state(0);
@@ -98,7 +108,7 @@
 	{#if purchases.length > 0}
 		<ul class="divide-y divide-line">
 			{#each purchases as purchase (purchase.id)}
-				{@const status = STATUS[purchase.paymentStatus]}
+				{@const status = statusOf(purchase)}
 				<li class="flex items-start justify-between gap-4 px-4 py-3 text-sm sm:px-5">
 					<div class="min-w-0">
 						<p class="font-medium text-ink">{describe(purchase)}</p>
@@ -108,6 +118,16 @@
 								· +{purchase.creditsAdded.toLocaleString()} credits
 							{/if}
 						</p>
+						{#if purchase.refundedCents > 0 || purchase.creditsRemoved > 0}
+							<p class="text-ink-muted">
+								{[
+									purchase.refundedCents > 0 && `${money(purchase.refundedCents, purchase.currency)} refunded`,
+									purchase.creditsRemoved > 0 && `${purchase.creditsRemoved.toLocaleString()} credits taken back`,
+								]
+									.filter(Boolean)
+									.join(" · ")}
+							</p>
+						{/if}
 					</div>
 					<div class="flex shrink-0 items-center gap-3">
 						{#if status}<span class="badge {status.badge}">{status.label}</span>{/if}

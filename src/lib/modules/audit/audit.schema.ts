@@ -163,6 +163,7 @@ export const AUDIT_ACTIONS = [
   "billing.account_create",
   "billing.tier_change",
   "billing.payment",
+  "billing.refund",
   "billing.credit_add",
   "billing.credit_deduct",
   "billing.auto_top_off_update",

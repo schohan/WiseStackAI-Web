@@ -60,6 +60,17 @@ export async function orgMembersWithPermission(db: Db, orgId: ObjectId, permissi
   return uniqueIds(memberships.map((m) => m.userId));
 }
 
+/** Everyone who runs the platform. */
+export async function superadminIds(db: Db): Promise<ObjectId[]> {
+  const role = await db.collection<{ _id: ObjectId; name: string }>("roles").findOne({ name: "superadmin" });
+  if (!role) return [];
+  const memberships = await db
+    .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+    .find({ roleId: role._id, ...ACTIVE })
+    .toArray();
+  return uniqueIds(memberships.map((m) => m.userId));
+}
+
 /** The project's owner (its creator for projects made before owners existed). */
 export async function projectOwnerFor(db: Db, orgId: ObjectId, projectId: ObjectId | null | undefined): Promise<ObjectId[]> {
   if (!projectId) return [];

@@ -354,6 +354,11 @@
 				<p class="text-3xl font-semibold tabular-nums text-slate-900 dark:text-white mt-1">
 					{billing.creditBalance.toLocaleString()}
 				</p>
+				{#if billing.creditBalance < 0}
+					<p class="mt-2 text-sm text-ink-muted">
+						A refund or a disputed payment took back credits that were already used. New runs wait until the balance is above zero.
+					</p>
+				{/if}
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
 					Usage depends on models and benchmark settings — there is no fixed credits-per-run
 					rate.

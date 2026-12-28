@@ -66,6 +66,7 @@ Trigger: Stripe posts to `/api/webhooks/stripe`. The signature is checked with `
 | `customer.subscription.created` / `updated` / `deleted` | Makes plan, status, period end and cancellation match Stripe. Adds no credits. Ended means `free` and `cancelled`; out of retries means `free` and `past_due` until paid |
 | `subscription_schedule.updated` / `released` | Syncs the subscription, so a planned lower plan shows or clears |
 | `invoice.paid` | First month, renewal or upgrade: adds that month's credits (`monthly_allowance`), then syncs the subscription. A prorated line adds none |
+| `refund.created` / `updated` / `failed`, `charge.dispute.created` / `closed` | Makes the purchase's credits match the payment's refunds and disputes (below) |
 | `invoice.payment_failed` | Records the failed payment and syncs the subscription (`past_due` while Stripe retries) |
 
 Rules the handlers keep:
@@ -79,7 +80,20 @@ Rules the handlers keep:
   still waiting. It does the same work as the webhook and logs a warning. Renewals still need webhooks.
 - **Unknown product.** On a subscription bought in the app the webhook fails, so Stripe retries until the catalog
   has it again. A subscription made by hand in the Dashboard is left alone.
-- Refunds and disputes don't change credits yet (step 5 of the Stripe plan in `docs/plans/todo.md`).
+
+### Refunds and disputes
+
+Trigger: a superadmin's **Refund** button, the Stripe Dashboard, or a customer's bank. `stripe-reversals.ts` reads
+the payment's refunds and disputes from Stripe and makes the purchase's credits match, so order and repeats don't matter.
+
+- A refund takes back the same share of the credits (`payment_refund`). One that fails gives them back.
+- An open or lost dispute holds the credits (`payment_dispute`), pauses auto top-off and emails superadmins once. A won
+  dispute returns the credits. Early warnings from the bank change nothing.
+- The balance can go below zero when the credits were already used. Runs then wait until more are bought.
+- What was refunded, taken back or disputed is saved on the purchase (`reversal` in `billingCommerceEvents`) and shown
+  in both purchase histories. Spend reports don't count it as spending.
+- `GET /api/admin/billing/[orgId]/refunds?purchase=` suggests the unused part. `POST` refunds up to the full amount and
+  can end the plan now. Refunding a plan month doesn't end the plan by itself.
 
 ### Charge and refund credits
 
@@ -196,6 +210,8 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 | `lib/features/billing/workflows/accounts/stripe.ts` | Checkout, portal, plan changes |
 | `lib/features/billing/workflows/accounts/stripe-webhooks.ts` | What each Stripe event does |
 | `lib/features/billing/workflows/accounts/stripe-confirm.ts` | Asks Stripe about payments the webhook missed |
+| `lib/features/billing/workflows/accounts/stripe-reversals.ts` | Refunds and disputes |
+| `lib/features/billing/workflows/accounts/dispute-alert.ts` | Emails superadmins about a dispute |
 | `lib/features/billing/workflows/accounts/stripe-event.repository.ts` | `stripeEvents`, the webhook log |
 | `lib/features/billing/workflows/accounts/plan-actions.ts` | What the billing page offers for each plan |
 | `lib/features/billing/workflows/accounts/billing-client.ts` | Billing calls made by the browser |

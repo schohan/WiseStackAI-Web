@@ -1,4 +1,6 @@
 <script lang="ts">
+	import RefundDialog from "./RefundDialog.svelte";
+
 	interface CommerceEvent {
 		id: string;
 		kind: string;
@@ -16,6 +18,9 @@
 		note: string | null;
 		createdAt: string;
 		settledAt: string | null;
+		refundedCents: number;
+		creditsRemoved: number;
+		dispute: "open" | "won" | "lost" | null;
 	}
 
 	interface Page {
@@ -28,9 +33,11 @@
 	interface Props {
 		orgId: string;
 		refreshToken?: number;
+		/** The balance or plan changed. */
+		onchanged?: () => void;
 	}
 
-	let { orgId, refreshToken = 0 }: Props = $props();
+	let { orgId, refreshToken = 0, onchanged }: Props = $props();
 
 	const PAGE_SIZE = 20;
 
@@ -50,6 +57,12 @@
 		pending: "Pending",
 		failed: "Failed",
 	};
+
+	let refunding = $state<CommerceEvent | null>(null);
+
+	function canRefund({ source, paymentStatus, amountCents, refundedCents, dispute }: CommerceEvent): boolean {
+		return source === "stripe" && paymentStatus === "paid" && (amountCents ?? 0) > refundedCents && dispute !== "open" && dispute !== "lost";
+	}
 
 	let events = $state<CommerceEvent[]>([]);
 	let total = $state(0);
@@ -208,7 +221,7 @@
 	{:else if events.length === 0}
 		<p class="text-sm text-slate-500 dark:text-slate-400">No purchases or plan changes yet.</p>
 	{:else}
-		<div class="overflow-x-auto">
+		<div class="relative overflow-x-auto">
 			<table class="min-w-full text-sm">
 				<thead>
 					<tr class="text-left text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -219,6 +232,7 @@
 						<th class="px-2 py-2">Payment</th>
 						<th class="px-2 py-2">Plan</th>
 						<th class="px-2 py-2">By</th>
+						<th class="px-2 py-2"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -246,9 +260,23 @@
 								<span class="inline-flex px-2 py-0.5 text-xs font-medium rounded {statusClass(event.paymentStatus)}">
 									{STATUS_LABEL[event.paymentStatus] ?? event.paymentStatus}
 								</span>
+								{#if event.refundedCents > 0}
+									<div class="mt-1 text-xs text-ink-muted">{formatMoney(event.refundedCents, event.currency)} refunded</div>
+								{/if}
+								{#if event.dispute}
+									<div class="mt-1 text-xs text-ink-muted">Dispute {event.dispute}</div>
+								{/if}
+								{#if event.creditsRemoved > 0}
+									<div class="mt-1 text-xs text-ink-muted">{event.creditsRemoved.toLocaleString()} credits taken back</div>
+								{/if}
 							</td>
 							<td class="px-2 py-2 text-slate-700 dark:text-slate-300">{planLabel(event)}</td>
 							<td class="px-2 py-2 text-slate-700 dark:text-slate-300">{actorLabel(event)}</td>
+							<td class="px-2 py-2 text-right">
+								{#if canRefund(event)}
+									<button type="button" class="btn btn--secondary btn--sm" onclick={() => (refunding = event)}>Refund</button>
+								{/if}
+							</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -266,3 +294,16 @@
 		{/if}
 	{/if}
 </section>
+
+{#if refunding}
+	<RefundDialog
+		{orgId}
+		purchaseId={refunding.id}
+		onclose={() => (refunding = null)}
+		onrefunded={() => {
+			refunding = null;
+			void load(0, false);
+			onchanged?.();
+		}}
+	/>
+{/if}

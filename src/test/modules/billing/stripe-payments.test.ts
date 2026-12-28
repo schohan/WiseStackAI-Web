@@ -65,6 +65,8 @@ vi.mock("stripe", async (importOriginal) => {
       prices = { list: stripeApi.listPrices };
       checkout = { sessions: { create: stripeApi.createCheckout, retrieve: read(stripeApi.checkouts) } };
       customers = { create: stripeApi.createCustomer };
+      refunds = { list: async () => ({ data: [] }) };
+      disputes = { list: async () => ({ data: [] }) };
       // The real signature check; it needs no network.
       webhooks = new RealStripe("sk_test_unused").webhooks;
     },

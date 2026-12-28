@@ -25,6 +25,7 @@ import { getMonthlyCreditAllowance } from "./plan-config";
 import { getScheduledPlan, isCancelScheduled } from "./stripe";
 import { getStripe } from "./stripe-client";
 import { processStripeEventOnce } from "./stripe-event.repository";
+import { applyReversals } from "./stripe-reversals";
 
 /** Handles one webhook event. A repeat of an event that already succeeded does nothing. */
 export async function handleStripeWebhookEvent(event: Stripe.Event, db: Db): Promise<void> {
@@ -52,6 +53,15 @@ async function applyEvent(event: Stripe.Event, db: Db): Promise<void> {
       return;
     case "payment_intent.succeeded":
       return onTopOffPaid(db, event.data.object);
+    case "refund.created":
+    case "refund.updated":
+    case "refund.failed":
+    case "charge.dispute.created":
+    case "charge.dispute.closed": {
+      const paymentId = idOf(event.data.object.payment_intent);
+      if (paymentId) await applyReversals(db, paymentId);
+      return;
+    }
     case "invoice.payment_failed":
       return onInvoicePaymentFailed(db, event.data.object.id);
     default:
@@ -170,7 +180,7 @@ async function onScheduleChanged(db: Db, schedule: Stripe.SubscriptionSchedule):
 }
 
 /** Makes the organization's plan match what Stripe says about this subscription now. */
-async function syncSubscription(db: Db, subscriptionId: string): Promise<void> {
+export async function syncSubscription(db: Db, subscriptionId: string): Promise<void> {
   const sub = await getStripe().subscriptions.retrieve(subscriptionId);
   const account = await accountForCustomer(db, sub.customer);
   if (!account) return;

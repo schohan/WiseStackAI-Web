@@ -192,6 +192,9 @@ export function toCommerceEventView(
     note: doc.note,
     createdAt: doc.createdAt.toISOString(),
     settledAt: doc.settledAt ? doc.settledAt.toISOString() : null,
+    refundedCents: doc.reversal?.refundedCents ?? 0,
+    creditsRemoved: (doc.reversal?.refundedCredits ?? 0) + (doc.reversal?.disputedCredits ?? 0),
+    dispute: doc.reversal?.dispute ?? null,
   };
 }
 

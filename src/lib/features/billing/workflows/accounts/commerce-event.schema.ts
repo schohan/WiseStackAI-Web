@@ -36,6 +36,18 @@ export const COMMERCE_SOURCES = ["mock", "stripe", "admin"] as const;
 
 export type CommerceSource = (typeof COMMERCE_SOURCES)[number];
 
+/** Money of a purchase that went back to the customer, and the credits that went with it. */
+export interface PaymentReversal {
+  refundedCents: number;
+  refundedCredits: number;
+  /** Held by the customer's bank, or lost to it. */
+  disputedCents: number;
+  disputedCredits: number;
+  dispute: "open" | "won" | "lost" | null;
+  /** Goes up by one each time, so an older answer from Stripe can't replace a newer one. */
+  revision: number;
+}
+
 export interface BillingCommerceEventDocument {
   _id: ObjectId;
   organizationId: ObjectId;
@@ -63,6 +75,7 @@ export interface BillingCommerceEventDocument {
   createdAt: Date;
   /** Set when payment status leaves `pending`. */
   settledAt: Date | null;
+  reversal?: PaymentReversal;
 }
 
 export interface RecordCommerceEventInput {
@@ -104,6 +117,10 @@ export interface CommerceEventView {
   note: string | null;
   createdAt: string;
   settledAt: string | null;
+  refundedCents: number;
+  /** Taken back by refunds and disputes. */
+  creditsRemoved: number;
+  dispute: PaymentReversal["dispute"];
 }
 
 export interface CommerceEventListFilters {
