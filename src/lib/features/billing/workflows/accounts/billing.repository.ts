@@ -1,9 +1,10 @@
-import { type Db, ObjectId } from "mongodb";
+import { type ClientSession, type Db, ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
 import { normalizeOrganizationPlan } from "../../../../modules/organization/organization.schema";
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
+  BillingAccountNotFoundError,
   resolveEffectiveLimits,
   TIER_LIMITS,
   type BillingAccountDocument,
@@ -162,6 +163,18 @@ export class BillingRepository {
       );
   }
 
+  /** Saves the organization's Stripe customer unless it already has one, and returns the one in use. */
+  async claimStripeCustomerId(stripeCustomerId: string): Promise<string> {
+    await this.db
+      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+      .updateOne(
+        { organizationId: this.orgId, stripeCustomerId: { $not: { $type: "string" } } },
+        { $set: { stripeCustomerId, updatedAt: new Date() } },
+      );
+    const account = await this.findByOrg();
+    return account?.stripeCustomerId ?? stripeCustomerId;
+  }
+
   async incrementUsage(
     field: BillingUsageField,
     amount: number,
@@ -310,6 +323,36 @@ export class BillingRepository {
     return result.creditBalance ?? 0;
   }
 
+  /**
+   * Adds the credits a payment bought, once per `grantKey`. Returns false when that payment's
+   * credits were already added. Call it inside a transaction, so the ledger row and the balance
+   * are saved together; two calls at once conflict on the account and MongoDB retries one.
+   */
+  async grantOnce(
+    amount: number,
+    reason: CreditUsageReason,
+    options: CreditLedgerWriteOptions & { grantKey: string },
+    session: ClientSession,
+  ): Promise<boolean> {
+    if (!Number.isInteger(amount) || amount <= 0) {
+      throw new Error("grantOnce amount must be a positive whole number");
+    }
+    const ledger = this.db.collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION);
+    if (await ledger.findOne({ grantKey: options.grantKey }, { session })) return false;
+
+    const { matchedCount } = await this.db
+      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+      .updateOne(
+        { organizationId: this.orgId },
+        { $inc: { creditBalance: amount }, $set: { updatedAt: new Date() } },
+        { session },
+      );
+    if (matchedCount === 0) throw new BillingAccountNotFoundError(this.orgId.toString());
+
+    await ledger.insertOne(ledgerRecord(this.orgId, amount, reason, options), { session });
+    return true;
+  }
+
   async updateAutoTopOff(settings: {
     enabled: boolean;
     threshold: number;
@@ -361,6 +404,7 @@ function ledgerRecord(
   };
   if (options.benchmarkId) record.benchmarkId = options.benchmarkId;
   if (options.referenceId) record.referenceId = options.referenceId;
+  if (options.grantKey) record.grantKey = options.grantKey;
   const attribution = options.attribution;
   if (!attribution) return record;
   if (attribution.activityId) record.activityId = attribution.activityId;

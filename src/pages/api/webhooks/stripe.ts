@@ -1,9 +1,7 @@
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../lib/db-config";
-import {
-  constructWebhookEvent,
-  handleStripeWebhookEvent,
-} from "../../../lib/features/billing/workflows/accounts/stripe";
+import { constructWebhookEvent } from "../../../lib/features/billing/workflows/accounts/stripe";
+import { handleStripeWebhookEvent } from "../../../lib/features/billing/workflows/accounts/stripe-webhooks";
 import { logger } from "../../../lib/shared/logger";
 
 export const prerender = false;

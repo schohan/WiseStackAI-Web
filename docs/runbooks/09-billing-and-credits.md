@@ -15,7 +15,7 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 2. Costs: `src/lib/features/billing/workflows/accounts/credit-costs.ts`. Plans and limits: `src/lib/features/billing/workflows/accounts/plan-config.ts` and `src/lib/features/billing/workflows/accounts/plan-tiers.ts`.
 3. Effective limits are plan defaults plus any per-org override on the billing account: `effectiveOrgLimits` in `src/lib/features/billing/workflows/accounts/org-limits.ts`. Projects and datasets check these.
 4. Org UI: `src/pages/app/settings/billing.astro` → `src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
-5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe.ts` handles `checkout.session.completed`, `customer.subscription.*`, `invoice.paid` and `invoice.payment_failed`.
+5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe-webhooks.ts` handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Select exactly these on the webhook endpoint. Plan credits come only from `invoice.paid`, once per invoice.
 6. Superadmin grant: `src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount, note}`; ledger reason `admin_grant`). Plan change: `PUT src/pages/api/admin/billing/[orgId].ts` (`{plan}`). Both are on the tenant page in Platform Ops.
 7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a mock pack. All three run only when `BILLING_MOCK_PAYMENTS` allows it (on outside production, off in production unless set to `true`; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
 8. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
@@ -26,7 +26,10 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 | --- | --- |
 | `billingAccounts` | `plan`, `creditBalance`, `limits` (per-org overrides), Stripe ids |
 | `creditUsageRecords` | `amount` (negative = spend), `reason`, `createdAt`; the source of truth |
-| `billingCommerceEvents` | What Stripe reported |
+| `billingCommerceEvents` | Purchases, plan changes and failed payments |
+| `stripeEvents` | Every webhook event received: `status` (`processed` or `failed`), `attempts`, `error` |
+
+Credits a payment bought carry a unique `grantKey` on their ledger row, such as `stripe:invoice:in_123`.
 
 Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, `refund`, `adjustment`, `benchmark_run`, `quick_compare`, `quick_prompt`, `golden_synthesis`, `drift_monitor`, `quality_analysis`, `safety_analysis`, `storage_overage`, `archive`. Nothing writes `drift_monitor`, `quality_analysis` or `safety_analysis` today (drift scans are free; see 13).
 
@@ -48,7 +51,13 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 db.creditUsageRecords.aggregate([{$match: {organizationId: O}}, {$group: {_id: null, sum: {$sum: "$amount"}}}])
 ```
 
-- Webhook problems: Admin → Billing → org → commerce events, and the Stripe dashboard's delivery log.
+- Webhook problems: Admin → Billing → org → commerce events, the Stripe dashboard's delivery log, and:
+
+```js
+db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
+```
+
+- Did a payment add its credits? `db.creditUsageRecords.findOne({ grantKey: "stripe:invoice:<in_…>" })`, or `"stripe:checkout:<cs_…>"` for a pack.
 
 ## Failure modes
 
@@ -56,6 +65,9 @@ db.creditUsageRecords.aggregate([{$match: {organizationId: O}}, {$group: {_id: n
 | --- | --- | --- |
 | "Insufficient credits…" | Balance below the cost | Top up, or a superadmin grants credits |
 | Paid, but the plan didn't change | Webhook rejected (wrong `STRIPE_WEBHOOK_SECRET`) | Fix the secret; resend the event from Stripe |
+| Paid, but no credits; `stripeEvents` says "No plan matches the Stripe price" | A `STRIPE_PRICE_*` setting is missing or wrong | Fix the setting; Stripe retries by itself for up to 3 days, or resend the event |
+| Log says "two live Stripe subscriptions" | The customer finished two checkouts | Cancel and refund one in Stripe |
+| Upgrade says the payment didn't go through | Card declined, or the bank wants approval | The customer pays the linked invoice; the plan changes then |
 | "Stripe is not configured" | No `STRIPE_SECRET_KEY` | Set it, or use the mock purchase in development |
 | 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off (the default in production) | Expected in production. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
 | Auto top-off never fires | Simulated payments are off | As above |
@@ -128,7 +140,7 @@ More on Stripe, plans and price ids: [billing feature doc](../features/billing.m
 ### Gaps
 
 - **No in-app invoices or receipts.** Organization admins see their plan, balance and ledger, and reach Stripe's portal for invoices.
-- **Manual invoices aren't linked to the app.** Paying a Dashboard invoice doesn't add credits; a webhook path for invoices with `organizationId` and `creditsAmount` metadata exists but only fires for `billing_reason: "one_time"`, which Stripe doesn't send for Dashboard invoices.
+- **Manual invoices aren't linked to the app.** Paying a Dashboard invoice doesn't add credits.
 - **No self-serve checkout page:** the APIs exist, but with simulated payments off, plan changes go through a superadmin.
 
 These are recorded in `docs/plans/todo.md`.

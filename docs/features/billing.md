@@ -32,9 +32,13 @@ Trigger: a member with `billing.view` opens Settings → Billing.
 Trigger: a member with `billing.manage`.
 
 1. `POST billing/checkout` opens a Stripe Checkout session: `subscription` mode for a plan, one-time for a
-   credit pack. Credit packs need a paid plan.
-2. `POST billing/subscription/change-plan` moves an existing subscription to a higher plan (Stripe prorates).
-   It refuses downgrades; downgrade is cancel then subscribe again.
+   credit pack. The browser sends only a `plan` or `packId`; the server looks up the price and credits. An
+   organization that already has a subscription gets 409 `SUBSCRIPTION_EXISTS`.
+2. `POST billing/subscription/change-plan` moves an existing subscription to a higher plan. The full new price
+   is charged now and the billing month restarts today, with no proration, because a full month of credits
+   follows. The plan changes only once that payment succeeds; if the card is declined the route returns
+   `payment_required` with a link to pay the invoice. It refuses downgrades (cancel, then subscribe again), an
+   overdue subscription, and one set to cancel.
 3. `POST billing/subscription/cancel` sets cancel at period end; `POST billing/subscription/reactivate` clears it.
 4. `POST billing/portal` opens the Stripe customer portal (payment method, invoices).
 5. Enterprise has no price id; the plans list marks it "contact sales". A superadmin sets it with
@@ -42,15 +46,26 @@ Trigger: a member with `billing.manage`.
 
 ### Stripe webhook
 
-Trigger: Stripe posts to `/api/webhooks/stripe`. The signature is checked with `STRIPE_WEBHOOK_SECRET`.
+Trigger: Stripe posts to `/api/webhooks/stripe`. The signature is checked with `STRIPE_WEBHOOK_SECRET`, then
+`stripe-webhooks.ts` handles the event.
 
 | Event | Effect |
 | --- | --- |
-| `checkout.session.completed` | Applies the plan or adds credit-pack credits (`top_up`) |
-| `customer.subscription.created` / `updated` | Syncs plan, status, period end and drift add-on; on a new subscription or plan change adds the monthly allowance (`monthly_allowance`) and writes a `plan_change` commerce event |
-| `customer.subscription.deleted` | Sets status `cancelled` and moves the org to `free` |
-| `invoice.paid` | `subscription_cycle`: adds the monthly allowance and writes `subscription_renewal`. `one_time`: fallback path for credit packs |
-| `invoice.payment_failed` | Sets status `past_due` and records the failed payment |
+| `checkout.session.completed` / `async_payment_succeeded` | Adds a paid credit pack's credits (`top_up`). An unpaid bank debit waits |
+| `checkout.session.async_payment_failed` | Marks the pack purchase failed |
+| `customer.subscription.created` / `updated` / `deleted` | Makes plan, status, period end and cancellation match Stripe. Adds no credits. Ended means `free` and `cancelled`; out of retries means `free` and `past_due` until paid |
+| `invoice.paid` | First month, renewal or upgrade: adds that month's credits (`monthly_allowance`), then syncs the subscription. A prorated line adds none |
+| `invoice.payment_failed` | Records the failed payment and syncs the subscription (`past_due` while Stripe retries) |
+
+Rules the handlers keep:
+
+- **Credits once per payment.** Each paid grant has a unique `grantKey` (`stripe:checkout:<id>` or
+  `stripe:invoice:<id>`). The ledger row, balance and purchase record are saved in one transaction.
+- **Order doesn't matter.** Subscriptions and invoices are read fresh from Stripe, not from the event's copy.
+- **Repeats are skipped.** `stripeEvents` has one row per event; one that failed runs again when Stripe retries.
+- **Unknown price.** On a subscription bought in the app the webhook fails, so Stripe retries until the price
+  settings are fixed. A subscription made by hand in the Dashboard is left alone.
+- Refunds and disputes don't change credits yet (step 5 of the Stripe plan in `docs/plans/todo.md`).
 
 ### Charge and refund credits
 
@@ -111,6 +126,7 @@ the billing account):
 | `billingAccounts` | write | Plan, limits override, usage, credit balance, Stripe ids, drift add-on, auto top-off |
 | `creditUsageRecords` | write | Signed ledger rows with reason, references and spend attribution |
 | `billingCommerceEvents` | write | Purchases, plan changes, grants, renewals, payment status |
+| `stripeEvents` | write | One row per webhook event: type, status, attempts, error |
 | `organizations` | write `plan` | Plan label is kept in sync on plan change |
 
 ## Config and flags
@@ -144,7 +160,9 @@ Credit packs are defined in `stripe.ts` (20k, 120k, 300k credits); mock packs mi
 | `lib/features/billing/workflows/accounts/billing.service.ts` | Account, plan change, credits, drift reconcile |
 | `lib/features/billing/workflows/accounts/billing.repository.ts` | Balance, ledger, auto top-off |
 | `lib/features/billing/workflows/accounts/billing.schema.ts` | Account and ledger types, reasons |
-| `lib/features/billing/workflows/accounts/stripe.ts` | Stripe client, plans, packs, checkout, portal, webhooks |
+| `lib/features/billing/workflows/accounts/stripe.ts` | Stripe client, plans, packs, checkout, portal, plan changes |
+| `lib/features/billing/workflows/accounts/stripe-webhooks.ts` | What each Stripe event does |
+| `lib/features/billing/workflows/accounts/stripe-event.repository.ts` | `stripeEvents`, the webhook log |
 | `lib/features/billing/workflows/accounts/plan-config.ts` | Plan limits and monthly credits |
 | `lib/features/billing/workflows/accounts/org-limits.ts` | `effectiveOrgLimits` |
 | `lib/features/billing/workflows/accounts/credit-costs.ts` | Credit prices |

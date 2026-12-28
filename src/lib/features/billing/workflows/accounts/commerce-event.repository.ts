@@ -1,4 +1,4 @@
-import { type Db, MongoServerError, ObjectId } from "mongodb";
+import { type ClientSession, type Db, MongoServerError, ObjectId } from "mongodb";
 import type { UserDocument } from "../../../../modules/auth/auth.schema";
 import {
   BILLING_COMMERCE_EVENTS_COLLECTION,
@@ -15,7 +15,8 @@ const KEY_MAX = 200;
 
 const indexReady = new WeakMap<Db, Promise<void>>();
 
-function ensureIndexes(db: Db): Promise<void> {
+/** Call before a transaction that records an event: indexes can't be built inside one. */
+export function ensureCommerceEventIndexes(db: Db): Promise<void> {
   const existing = indexReady.get(db);
   if (existing) return existing;
 
@@ -72,6 +73,7 @@ async function settlePending(
   db: Db,
   existing: BillingCommerceEventDocument,
   input: RecordCommerceEventInput,
+  session?: ClientSession,
 ): Promise<BillingCommerceEventDocument> {
   if (existing.paymentStatus !== "pending" || input.paymentStatus === "pending") {
     return existing;
@@ -94,7 +96,7 @@ async function settlePending(
           settledAt,
         },
       },
-      { returnDocument: "after" },
+      { returnDocument: "after", session },
     );
 
   return updated ?? { ...existing, paymentStatus: input.paymentStatus, settledAt };
@@ -102,14 +104,15 @@ async function settlePending(
 
 /**
  * Insert a commercial event, or settle an existing pending row with the same key.
- * Webhook retries return the original row.
+ * Webhook retries return the original row. With `session`, it is part of that transaction.
  */
 export async function recordCommerceEvent(
   db: Db,
   input: RecordCommerceEventInput,
+  session?: ClientSession,
 ): Promise<BillingCommerceEventDocument> {
   assertRecordable(input);
-  await ensureIndexes(db);
+  await ensureCommerceEventIndexes(db);
 
   const col = db.collection<BillingCommerceEventDocument>(
     BILLING_COMMERCE_EVENTS_COLLECTION,
@@ -118,17 +121,16 @@ export async function recordCommerceEvent(
   const referenceId = cleanText(input.referenceId, KEY_MAX);
 
   if (idempotencyKey) {
-    const existing = await col.findOne({ idempotencyKey });
-    if (existing) return settlePending(db, existing, input);
+    const existing = await col.findOne({ idempotencyKey }, { session });
+    if (existing) return settlePending(db, existing, input, session);
   }
 
   if (referenceId && REFERENCE_DEDUPE_KINDS.has(input.kind)) {
-    const existing = await col.findOne({
-      organizationId: input.organizationId,
-      kind: input.kind,
-      referenceId,
-    });
-    if (existing) return settlePending(db, existing, input);
+    const existing = await col.findOne(
+      { organizationId: input.organizationId, kind: input.kind, referenceId },
+      { session },
+    );
+    if (existing) return settlePending(db, existing, input, session);
   }
 
   const now = new Date();
@@ -153,10 +155,11 @@ export async function recordCommerceEvent(
 
   try {
     const _id = new ObjectId();
-    await col.insertOne({ _id, ...doc });
+    await col.insertOne({ _id, ...doc }, { session });
     return { _id, ...doc };
   } catch (err) {
-    if (isDuplicateKey(err) && idempotencyKey) {
+    // Inside a transaction the duplicate has already ended it; the caller's retry finds the row.
+    if (!session && isDuplicateKey(err) && idempotencyKey) {
       const existing = await col.findOne({ idempotencyKey });
       if (existing) return settlePending(db, existing, input);
     }
@@ -195,7 +198,7 @@ export async function listCommerceEvents(
   organizationId: ObjectId,
   filters: CommerceEventListFilters = {},
 ): Promise<{ events: CommerceEventView[]; total: number; limit: number; offset: number }> {
-  await ensureIndexes(db);
+  await ensureCommerceEventIndexes(db);
 
   const limit = Math.min(
     MAX_LIMIT,

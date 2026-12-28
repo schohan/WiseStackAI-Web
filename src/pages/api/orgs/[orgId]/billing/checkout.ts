@@ -14,8 +14,8 @@ import {
 } from "../../../../../lib/features/billing/workflows/accounts/stripe";
 import {
   normalizeOrganizationPlan,
+  type OrganizationPlan,
 } from "../../../../../lib/modules/organization/organization.schema";
-import { PAID_PLANS } from "../../../../../lib/features/billing/workflows/accounts/plan-config";
 import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
@@ -57,12 +57,10 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   let body: {
     mode?: string;
-    priceId?: string;
     plan?: string;
     packId?: string;
     successUrl?: string;
     cancelUrl?: string;
-    creditsAmount?: number;
   };
   try {
     body = await request.json();
@@ -74,22 +72,15 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   const mode = body.mode === "one_time" ? "one_time" : "subscription";
-  let priceId = typeof body.priceId === "string" ? body.priceId : undefined;
-  let creditsAmount: number | undefined =
-    mode === "one_time" && typeof body.creditsAmount === "number"
-      ? body.creditsAmount
-      : undefined;
+  const packId = typeof body.packId === "string" ? body.packId : "";
+  const requestedPlan = typeof body.plan === "string" ? body.plan : "";
 
-  if (mode === "subscription" && !priceId && body.plan) {
-    const plan = normalizeOrganizationPlan(body.plan);
-    if (PAID_PLANS.includes(plan)) {
-      priceId = getPriceIdForPlan(plan);
-    }
-  }
-
-  // Task 4.5: one-time credit top-up — allow packId to resolve to priceId + creditsAmount
-  if (mode === "one_time" && typeof body.packId === "string") {
-    const pack = getCreditPackById(body.packId);
+  // The browser names a pack or a plan. Its price and credits come from the server only.
+  let priceId: string;
+  let creditsAmount: number | undefined;
+  let targetPlan: OrganizationPlan | null = null;
+  if (mode === "one_time") {
+    const pack = getCreditPackById(packId);
     if (!pack) {
       return jsonResponse(
         { error: "Invalid or unavailable credit pack", code: "INVALID_PACK" },
@@ -98,29 +89,40 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     }
     priceId = pack.priceId;
     creditsAmount = pack.credits;
+  } else {
+    targetPlan = normalizeOrganizationPlan(requestedPlan);
+    const planPriceId = getPriceIdForPlan(targetPlan);
+    if (!planPriceId) {
+      return jsonResponse(
+        { error: "Choose a plan that can be bought online", code: "INVALID_PLAN" },
+        400,
+      );
+    }
+    priceId = planPriceId;
   }
 
   const successUrl = typeof body.successUrl === "string" ? body.successUrl : undefined;
   const cancelUrl = typeof body.cancelUrl === "string" ? body.cancelUrl : undefined;
 
-  if (!priceId || !successUrl || !cancelUrl) {
+  if (!successUrl || !cancelUrl) {
     return jsonResponse(
-      {
-        error: "Missing required fields: priceId, plan (subscription), or packId (one_time); successUrl; cancelUrl",
-        code: "MISSING_FIELDS",
-      },
-      400,
-    );
-  }
-
-  if (mode === "one_time" && (creditsAmount == null || creditsAmount <= 0)) {
-    return jsonResponse(
-      { error: "creditsAmount or packId required for one_time checkout", code: "INVALID_CREDITS" },
+      { error: "Missing required fields: successUrl, cancelUrl", code: "MISSING_FIELDS" },
       400,
     );
   }
 
   try {
+    const account = await new BillingRepository(db, orgId).findByOrg();
+    if (mode === "subscription" && account?.stripeSubscriptionId) {
+      return jsonResponse(
+        {
+          error: "This organization already has a subscription. Change its plan instead.",
+          code: "SUBSCRIPTION_EXISTS",
+        },
+        409,
+      );
+    }
+
     const org = await db
       .collection(ORGANIZATIONS_COLLECTION)
       .findOne({ _id: orgId });
@@ -129,10 +131,6 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     const customerName = (org as { name?: string } | null)?.name ?? undefined;
 
     const actorUserId = ObjectId.isValid(session.user.id) ? session.user.id : undefined;
-    const targetPlan =
-      mode === "subscription" && typeof body.plan === "string"
-        ? normalizeOrganizationPlan(body.plan)
-        : null;
     const result = await createCheckoutSession({
       orgId,
       db,
@@ -144,7 +142,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       customerName,
       creditsAmount,
       actorUserId,
-      packId: mode === "one_time" && typeof body.packId === "string" ? body.packId : undefined,
+      packId: mode === "one_time" ? packId : undefined,
       plan: targetPlan ?? undefined,
     });
 
@@ -155,14 +153,13 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       );
     }
 
-    const account = await new BillingRepository(db, orgId).findByOrg();
     await new BillingService(db, orgId).recordCommerceEvent({
       kind: mode === "one_time" ? "credit_purchase" : "plan_change",
       source: "stripe",
       paymentStatus: "pending",
-      creditsAdded: mode === "one_time" ? (creditsAmount ?? 0) : 0,
+      creditsAdded: creditsAmount ?? 0,
       currency: "usd",
-      packId: mode === "one_time" && typeof body.packId === "string" ? body.packId : null,
+      packId: mode === "one_time" ? packId : null,
       planFrom: account?.plan ?? null,
       planTo: targetPlan,
       actorUserId: actorUserId ? new ObjectId(actorUserId) : null,

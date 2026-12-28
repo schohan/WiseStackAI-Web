@@ -6,7 +6,7 @@ import {
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
 import {
-  updateSubscriptionToPlan,
+  upgradeSubscription,
   getPriceIdForPlan,
   isUpgrade,
   isStripeConfigured,
@@ -30,8 +30,24 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
+const BLOCKED = {
+  payment_overdue: {
+    error: "The last payment is overdue. Update your card before changing plan.",
+    code: "PAYMENT_OVERDUE",
+  },
+  cancel_scheduled: {
+    error: "This plan is set to cancel. Reactivate it before changing plan.",
+    code: "CANCEL_SCHEDULED",
+  },
+  not_active: {
+    error: "This subscription isn't active yet.",
+    code: "SUBSCRIPTION_NOT_ACTIVE",
+  },
+} as const;
+
 /**
- * Upgrade to a higher paid plan (e.g. Team → Platform).
+ * Upgrade to a higher paid plan (e.g. Starter → Growth). Charges the full new price now and
+ * restarts the billing month; the plan changes only once that payment succeeds.
  * Use checkout session for free → paid; use this endpoint when org already has a subscription.
  */
 export async function POST({ params, request }: APIContext): Promise<Response> {
@@ -126,12 +142,18 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     const actorId = parseObjectId(session.user.id, "userId");
     if (actorId instanceof Response) return actorId;
 
-    const commerceEventKey = `stripe:plan:${account.stripeSubscriptionId}:${targetPlan}:${crypto.randomUUID()}`;
-    await updateSubscriptionToPlan(account.stripeSubscriptionId, priceId, {
-      commerceEventKey,
-      actorUserId: actorId.toString(),
+    const { result, commerceEventKey } = await upgradeSubscription({
+      subscriptionId: account.stripeSubscriptionId,
+      newPriceId: priceId,
       plan: targetPlan,
+      actorUserId: actorId.toString(),
     });
+    if (result.status === "blocked") {
+      return jsonResponse(BLOCKED[result.reason], 409);
+    }
+    if (result.status === "already_on_plan") {
+      return jsonResponse({ status: result.status, message: "You are already on this plan." });
+    }
 
     await new BillingService(db, orgId).recordCommerceEvent({
       kind: "plan_change",
@@ -155,18 +177,23 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         resourceType: "billingAccount",
         resourceId: account._id,
         before: { plan: account.plan },
-        after: { plan: targetPlan },
+        after: { plan: targetPlan, status: result.status },
         headers: request.headers,
       }),
     );
 
-    return jsonResponse(
-      {
-        message:
-          "Plan change requested. Your subscription will be updated; proration may apply.",
-      },
-      200,
-    );
+    if (result.status === "payment_required") {
+      return jsonResponse({
+        status: result.status,
+        paymentUrl: result.paymentUrl,
+        message: "The payment didn't go through. Pay the invoice to finish the upgrade.",
+      });
+    }
+    return jsonResponse({
+      status: result.status,
+      message:
+        "Plan upgraded. You paid the full monthly price and your billing date is now today. Credits arrive shortly.",
+    });
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {
       return jsonResponse(

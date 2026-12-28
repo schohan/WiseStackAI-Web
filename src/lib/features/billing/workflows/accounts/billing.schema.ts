@@ -101,6 +101,8 @@ export interface CreditSpendAttribution {
 export interface CreditLedgerWriteOptions {
   benchmarkId?: ObjectId;
   referenceId?: string;
+  /** Names the payment these credits are for. Unique, so one payment can't add credits twice. */
+  grantKey?: string;
   attribution?: CreditSpendAttribution;
 }
 
@@ -115,6 +117,8 @@ export interface CreditUsageRecordDocument {
   benchmarkId?: ObjectId;
   /** Optional reference (e.g. Stripe payment id for top_up, or a run id). */
   referenceId?: string;
+  /** Set on credits a payment bought, e.g. `stripe:invoice:in_123`. Unique (migration 051). */
+  grantKey?: string;
   /** Run or job id for spend and refund rows. */
   activityId?: string;
   teamId?: ObjectId | null;

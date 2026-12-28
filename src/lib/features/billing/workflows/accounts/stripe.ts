@@ -6,19 +6,13 @@
 import Stripe from "stripe";
 import { type Db, ObjectId } from "mongodb";
 import { stripe as stripeConfig } from "../../../../config";
-import { bindRequestIdentity } from "../../../../request-context";
 import { BillingRepository } from "./billing.repository";
 import { BillingAccountNotFoundError } from "./billing.schema";
-import { recordCommerceEvent } from "./commerce-event.repository";
-import type { CommercePaymentStatus } from "./commerce-event.schema";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
 import { TIER_LIMITS, type BillingLimits } from "./billing.schema";
-import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organization.schema";
 import { normalizeOrganizationPlan } from "../../../../modules/organization/organization.schema";
 import {
-  getMonthlyCreditAllowance,
   getPlanDisplayName,
-  isDriftEnabledForPlan,
   PLAN_TIER_CONFIG,
   CUSTOMER_PLANS,
 } from "./plan-config";
@@ -98,7 +92,7 @@ export function isStripeConfigured(): boolean {
 
 // ── Price ID to plan mapping (read at runtime for testability) ───────────
 
-function planFromPriceId(priceId: string): OrganizationPlan | undefined {
+export function planFromPriceId(priceId: string): OrganizationPlan | undefined {
   if (priceId === stripeConfig.priceIdStarter) return "starter";
   if (priceId === stripeConfig.priceIdGrowth) return "growth";
   if (priceId === stripeConfig.priceIdBusiness) return "business";
@@ -200,8 +194,8 @@ export async function getOrCreateStripeCustomer(
     metadata: { organizationId: orgId.toString() },
   });
 
-  await repo.updateStripeFields({ stripeCustomerId: customer.id });
-  return customer.id;
+  // Two checkouts started at once must end up on one customer, or payments on the other are lost.
+  return repo.claimStripeCustomerId(customer.id);
 }
 
 // ── Checkout session ────────────────────────────────────────────────────
@@ -215,7 +209,7 @@ export interface CreateCheckoutSessionInput {
   cancelUrl: string;
   customerEmail?: string;
   customerName?: string;
-  /** For one_time: credits to add (stored in metadata for webhook). */
+  /** For one_time: the pack's credits, copied to metadata so the buyer gets what was on sale. */
   creditsAmount?: number;
   actorUserId?: string;
   packId?: string;
@@ -288,27 +282,85 @@ export async function createPortalSession(
 
 // ── Subscription: upgrade (change plan) and cancel ────────────────────────
 
+export type PlanUpgradeResult =
+  | { status: "updated" }
+  | { status: "already_on_plan" }
+  /** The change waits until this invoice is paid; Stripe drops it if it never is. */
+  | { status: "payment_required"; paymentUrl: string | null }
+  | { status: "blocked"; reason: "payment_overdue" | "cancel_scheduled" | "not_active" };
+
+/** One key per subscription, price and billing month, so a double click can't charge twice. */
+function upgradeKey(subscriptionId: string, priceId: string, periodStart: number): string {
+  return `stripe:plan:${subscriptionId}:${priceId}:${periodStart}`;
+}
+
+function hostedInvoiceUrl(sub: Stripe.Subscription): string | null {
+  const invoice = sub.latest_invoice;
+  return invoice && typeof invoice !== "string" ? (invoice.hosted_invoice_url ?? null) : null;
+}
+
 /**
- * Updates an existing subscription to a new price (e.g. Team → Platform).
- * Stripe prorates automatically. Call this when org already has a subscription.
+ * Moves a subscription to a higher plan: the full new price is charged now and the billing month
+ * restarts today, so the month of credits that follows is fully paid for. Nothing changes until
+ * the payment succeeds. Credits are added by the `invoice.paid` webhook, not here.
  */
-export async function updateSubscriptionToPlan(
-  subscriptionId: string,
-  newPriceId: string,
-  metadata?: Record<string, string>,
-): Promise<void> {
+export async function upgradeSubscription(input: {
+  subscriptionId: string;
+  newPriceId: string;
+  plan: OrganizationPlan;
+  actorUserId: string;
+}): Promise<{ result: PlanUpgradeResult; commerceEventKey: string }> {
+  const { subscriptionId, newPriceId, plan, actorUserId } = input;
   const client = getStripe();
-  if (metadata && Object.keys(metadata).length > 0) {
-    await client.subscriptions.update(subscriptionId, { metadata });
-  }
   const sub = await client.subscriptions.retrieve(subscriptionId, {
-    expand: ["items.data.price"],
+    expand: ["latest_invoice"],
   });
-  const itemId = sub.items?.data?.[0]?.id;
-  if (!itemId) {
+  const item = sub.items.data[0];
+  if (!item) {
     throw new Error("Subscription has no items");
   }
-  await client.subscriptionItems.update(itemId, { price: newPriceId });
+  const commerceEventKey = upgradeKey(subscriptionId, newPriceId, item.current_period_start);
+
+  if (item.price.id === newPriceId) {
+    return { result: { status: "already_on_plan" }, commerceEventKey };
+  }
+  if (sub.pending_update) {
+    return {
+      result: { status: "payment_required", paymentUrl: hostedInvoiceUrl(sub) },
+      commerceEventKey,
+    };
+  }
+  if (sub.status === "past_due" || sub.status === "unpaid") {
+    return { result: { status: "blocked", reason: "payment_overdue" }, commerceEventKey };
+  }
+  if (sub.status !== "active") {
+    return { result: { status: "blocked", reason: "not_active" }, commerceEventKey };
+  }
+  if (sub.cancel_at_period_end) {
+    return { result: { status: "blocked", reason: "cancel_scheduled" }, commerceEventKey };
+  }
+
+  // Metadata goes first and alone: Stripe refuses it in an update that waits for payment.
+  await client.subscriptions.update(subscriptionId, {
+    metadata: { commerceEventKey, actorUserId, plan },
+  });
+  const updated = await client.subscriptions.update(
+    subscriptionId,
+    {
+      items: [{ id: item.id, price: newPriceId }],
+      billing_cycle_anchor: "now",
+      proration_behavior: "none",
+      payment_behavior: "pending_if_incomplete",
+      expand: ["latest_invoice"],
+    },
+    { idempotencyKey: commerceEventKey },
+  );
+  return {
+    result: updated.pending_update
+      ? { status: "payment_required", paymentUrl: hostedInvoiceUrl(updated) }
+      : { status: "updated" },
+    commerceEventKey,
+  };
 }
 
 /**
@@ -394,32 +446,6 @@ export async function deleteDriftAddOnSubscriptionItem(
   });
 }
 
-function actorFromMetadata(
-  metadata?: Stripe.Metadata | null,
-): ObjectId | null {
-  const id = metadata?.actorUserId;
-  if (!id || !ObjectId.isValid(id)) return null;
-  return new ObjectId(id);
-}
-
-function paymentStatusForSubscription(
-  status: Stripe.Subscription.Status,
-): CommercePaymentStatus {
-  switch (status) {
-    case "active":
-      return "paid";
-    case "trialing":
-      return "not_charged";
-    case "past_due":
-    case "unpaid":
-    case "incomplete_expired":
-    case "canceled":
-      return "failed";
-    default:
-      return "pending";
-  }
-}
-
 // ── Webhook ────────────────────────────────────────────────────────────
 
 /**
@@ -440,332 +466,4 @@ export function constructWebhookEvent(
     throw new Error("Missing Stripe-Signature header");
   }
   return getStripe().webhooks.constructEvent(rawBody, signature, secret);
-}
-
-/**
- * Handles a Stripe webhook event: updates billing tier, subscription id,
- * period end, status, and optionally adds plan allowance credits.
- */
-export async function handleStripeWebhookEvent(
-  event: Stripe.Event,
-  db: Db,
-): Promise<void> {
-  switch (event.type) {
-    case "checkout.session.completed": {
-      const session = event.data.object as Stripe.Checkout.Session;
-      await onCheckoutSessionCompleted(db, session);
-      break;
-    }
-    case "customer.subscription.created":
-    case "customer.subscription.updated": {
-      const sub = event.data.object as Stripe.Subscription;
-      await onSubscriptionCreatedOrUpdated(db, sub);
-      break;
-    }
-    case "customer.subscription.deleted": {
-      const sub = event.data.object as Stripe.Subscription;
-      await onSubscriptionDeleted(db, sub);
-      break;
-    }
-    case "invoice.paid": {
-      const invoice = event.data.object as Stripe.Invoice;
-      await onInvoicePaid(db, invoice);
-      break;
-    }
-    case "invoice.payment_failed": {
-      const invoice = event.data.object as Stripe.Invoice;
-      await onInvoicePaymentFailed(db, invoice);
-      break;
-    }
-    default:
-      break;
-  }
-}
-
-async function onCheckoutSessionCompleted(
-  db: Db,
-  session: Stripe.Checkout.Session,
-): Promise<void> {
-  if (session.mode !== "payment") return;
-
-  const orgIdStr = session.metadata?.organizationId;
-  const creditsStr = session.metadata?.creditsAmount;
-  const tracked = Boolean(session.metadata?.commerceEventKey || creditsStr);
-  if (!orgIdStr || !ObjectId.isValid(orgIdStr) || !tracked) return;
-
-  const amount = creditsStr ? parseInt(creditsStr, 10) : 0;
-  const creditsAdded = Number.isNaN(amount) || amount < 0 ? 0 : amount;
-  const paid = session.payment_status === "paid";
-  const ref =
-    typeof session.payment_intent === "string"
-      ? session.payment_intent
-      : (session.payment_intent as Stripe.PaymentIntent | null)?.id ?? session.id;
-  const orgId = new ObjectId(orgIdStr);
-  bindRequestIdentity({ orgId: orgIdStr });
-
-  if (paid && creditsAdded > 0) {
-    const repo = new BillingRepository(db, orgId);
-    await repo.addCredits(creditsAdded, "top_up", { referenceId: ref });
-  }
-
-  await recordCommerceEvent(db, {
-    organizationId: orgId,
-    kind: "credit_purchase",
-    source: "stripe",
-    paymentStatus: paid ? "paid" : "failed",
-    creditsAdded,
-    amountCents: session.amount_total ?? null,
-    currency: session.currency ?? "usd",
-    packId: session.metadata?.packId ?? null,
-    actorUserId: actorFromMetadata(session.metadata),
-    idempotencyKey: session.metadata?.commerceEventKey || `stripe:payment:${ref}`,
-    referenceId: ref,
-  });
-}
-
-async function onSubscriptionCreatedOrUpdated(
-  db: Db,
-  sub: Stripe.Subscription,
-): Promise<void> {
-  const customerId =
-    typeof sub.customer === "string" ? sub.customer : sub.customer?.id;
-  if (!customerId) return;
-
-  const account = await BillingRepository.findByStripeCustomerId(
-    db,
-    customerId,
-  );
-  if (!account) return;
-  bindRequestIdentity({ orgId: account.organizationId.toString() });
-
-  // First item is the plan (team/platform); others are add-ons
-  const items = sub.items?.data ?? [];
-  const planPriceId = items[0]?.price?.id;
-  const plan = planPriceId ? planFromPriceId(planPriceId) : undefined;
-  if (!plan) return;
-
-  const normalizedPlan = normalizeOrganizationPlan(plan);
-  const orgId = account.organizationId;
-  const repo = new BillingRepository(db, orgId);
-
-  const subObj = sub as { current_period_end?: number; cancel_at_period_end?: boolean };
-  const periodEnd = subObj.current_period_end
-    ? new Date(subObj.current_period_end * 1000)
-    : undefined;
-
-  await repo.updateStripeFields({
-    stripeSubscriptionId: sub.id,
-    currentPeriodEndsAt: periodEnd ?? null,
-    cancelAtPeriodEnd: subObj.cancel_at_period_end ?? false,
-    status: sub.status === "active" ? "active" : account.status,
-    driftTrackingEnabled: isDriftEnabledForPlan(normalizedPlan),
-    driftAddOnSubscriptionItemId: null,
-    driftAddOnCancelAtPeriodEnd: false,
-  });
-
-  const planChanged = normalizeOrganizationPlan(account.plan) !== normalizedPlan;
-  const isNewSubscription = !account.stripeSubscriptionId;
-
-  await repo.updatePlan(normalizedPlan);
-  await db
-    .collection(ORGANIZATIONS_COLLECTION)
-    .updateOne(
-      { _id: orgId },
-      { $set: { plan: normalizedPlan, updatedAt: new Date() } },
-    );
-
-  if (planChanged || isNewSubscription) {
-    const allowance = getMonthlyCreditAllowance(normalizedPlan);
-    let creditsAdded = 0;
-    if (allowance > 0) {
-      await repo.addCredits(allowance, "monthly_allowance", {
-        referenceId: sub.id,
-      });
-      creditsAdded = allowance;
-    }
-    const price = items[0]?.price as { unit_amount?: number | null; currency?: string | null };
-    const periodKey = subObj.current_period_end ?? "na";
-    await recordCommerceEvent(db, {
-      organizationId: orgId,
-      kind: "plan_change",
-      source: "stripe",
-      paymentStatus: paymentStatusForSubscription(sub.status),
-      creditsAdded,
-      amountCents: typeof price?.unit_amount === "number" ? price.unit_amount : null,
-      currency: price?.currency ?? "usd",
-      planFrom: normalizeOrganizationPlan(account.plan),
-      planTo: normalizedPlan,
-      actorUserId: actorFromMetadata(sub.metadata),
-      idempotencyKey:
-        sub.metadata?.commerceEventKey ||
-        `stripe:sub:${sub.id}:plan:${normalizedPlan}:${periodKey}`,
-      referenceId: sub.id,
-      note: isNewSubscription ? "Subscription started" : "Plan changed",
-    });
-  }
-}
-
-async function onSubscriptionDeleted(
-  db: Db,
-  sub: Stripe.Subscription,
-): Promise<void> {
-  const account = await BillingRepository.findByStripeSubscriptionId(db, sub.id);
-  if (!account) return;
-  bindRequestIdentity({ orgId: account.organizationId.toString() });
-
-  const orgId = account.organizationId;
-  const repo = new BillingRepository(db, orgId);
-
-  await repo.updateStripeFields({
-    stripeSubscriptionId: null,
-    currentPeriodEndsAt: null,
-    cancelAtPeriodEnd: false,
-    status: "cancelled",
-    driftTrackingEnabled: false,
-    driftAddOnSubscriptionItemId: null,
-    driftAddOnCancelAtPeriodEnd: false,
-  });
-  await repo.updatePlan("free");
-  await db
-    .collection(ORGANIZATIONS_COLLECTION)
-    .updateOne(
-      { _id: orgId },
-      { $set: { plan: "free", updatedAt: new Date() } },
-    );
-
-  await recordCommerceEvent(db, {
-    organizationId: orgId,
-    kind: "plan_change",
-    source: "stripe",
-    paymentStatus: "not_charged",
-    creditsAdded: 0,
-    planFrom: normalizeOrganizationPlan(account.plan),
-    planTo: "free",
-    idempotencyKey: `stripe:sub-deleted:${sub.id}`,
-    referenceId: sub.id,
-    note: "Subscription cancelled",
-  });
-}
-
-async function onInvoicePaid(db: Db, invoice: Stripe.Invoice): Promise<void> {
-  const invoiceObj = invoice as {
-    billing_reason?: string;
-    subscription?: string | { id?: string };
-    payment_intent?: string;
-    metadata?: Record<string, string>;
-    lines?: { data?: Array<{ metadata?: Record<string, string> }> };
-    id: string;
-    customer?: string | { id?: string };
-  };
-
-  // Subscription renewal: grant monthly credits
-  if (
-    invoiceObj.billing_reason === "subscription_cycle" &&
-    invoiceObj.subscription
-  ) {
-    const subscriptionId =
-      typeof invoiceObj.subscription === "string"
-        ? invoiceObj.subscription
-        : invoiceObj.subscription?.id;
-    if (subscriptionId) {
-      const account = await BillingRepository.findByStripeSubscriptionId(
-        db,
-        subscriptionId,
-      );
-      if (account) {
-        bindRequestIdentity({ orgId: account.organizationId.toString() });
-        const plan = normalizeOrganizationPlan(account.plan);
-        const allowance = getMonthlyCreditAllowance(plan);
-        let creditsAdded = 0;
-        if (allowance > 0) {
-          const repo = new BillingRepository(db, account.organizationId);
-          await repo.addCredits(allowance, "monthly_allowance", {
-            referenceId: invoice.id,
-          });
-          creditsAdded = allowance;
-        }
-        await recordCommerceEvent(db, {
-          organizationId: account.organizationId,
-          kind: "subscription_renewal",
-          source: "stripe",
-          paymentStatus: "paid",
-          creditsAdded,
-          amountCents: invoice.amount_paid ?? null,
-          currency: invoice.currency ?? "usd",
-          planFrom: plan,
-          planTo: plan,
-          idempotencyKey: `stripe:invoice:${invoice.id}`,
-          referenceId: invoice.id,
-          note: "Subscription renewal",
-        });
-      }
-    }
-    return;
-  }
-
-  // One-time payment (credit pack fallback path)
-  if (invoiceObj.billing_reason === "one_time") {
-    const subscriptionId =
-      typeof invoiceObj.subscription === "string"
-        ? invoiceObj.subscription
-        : invoiceObj.subscription?.id;
-    const metadata = subscriptionId
-      ? undefined
-      : (invoiceObj.metadata ?? invoiceObj.lines?.data?.[0]?.metadata);
-    const orgIdStr = metadata?.organizationId;
-    const creditsStr = metadata?.creditsAmount;
-    if (orgIdStr && creditsStr) {
-      const amount = parseInt(creditsStr, 10);
-      if (!Number.isNaN(amount) && amount > 0) {
-        const orgId = new ObjectId(orgIdStr);
-        bindRequestIdentity({ orgId: orgIdStr });
-        const repo = new BillingRepository(db, orgId);
-        const ref = invoiceObj.payment_intent ?? invoice.id;
-        await repo.addCredits(amount, "top_up", { referenceId: ref });
-        await recordCommerceEvent(db, {
-          organizationId: orgId,
-          kind: "credit_purchase",
-          source: "stripe",
-          paymentStatus: "paid",
-          creditsAdded: amount,
-          amountCents: invoice.amount_paid ?? null,
-          currency: invoice.currency ?? "usd",
-          packId: metadata?.packId ?? null,
-          actorUserId: actorFromMetadata(metadata),
-          idempotencyKey: metadata?.commerceEventKey || `stripe:payment:${ref}`,
-          referenceId: ref,
-        });
-      }
-    }
-  }
-}
-
-async function onInvoicePaymentFailed(
-  db: Db,
-  invoice: Stripe.Invoice,
-): Promise<void> {
-  const customerId =
-    typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
-  if (!customerId) return;
-
-  const account = await BillingRepository.findByStripeCustomerId(
-    db,
-    customerId,
-  );
-  if (!account) return;
-
-  const repo = new BillingRepository(db, account.organizationId);
-  await repo.updateStripeFields({ status: "past_due" });
-  await recordCommerceEvent(db, {
-    organizationId: account.organizationId,
-    kind: "payment_failed",
-    source: "stripe",
-    paymentStatus: "failed",
-    creditsAdded: 0,
-    amountCents: invoice.amount_due ?? null,
-    currency: invoice.currency ?? null,
-    idempotencyKey: `stripe:invoice-failed:${invoice.id}`,
-    referenceId: invoice.id,
-    note: invoice.billing_reason ?? "Payment failed",
-  });
 }

@@ -1,3 +1,25 @@
+# Stripe payments, step 1: make payments safe (2026-12-28, built, not yet tried against Stripe)
+
+Checkout, plan change and webhook code existed, but nobody had paid through it. Reading it showed credits could be claimed, doubled or missed.
+
+- [x] 1. Checkout takes a pack or plan name only; price and credits come from the server. No second subscription.
+- [x] 2. Credits are added once per payment, and only when it is paid.
+- [x] 3. Renewals add credits, and the renewal date is saved. Both read fields Stripe removed in March 2025.
+- [x] 4. An upgrade charges the full new price now and restarts the month, so money matches credits.
+- [x] 5. Events can arrive twice, late or in any order. Each is logged in `stripeEvents`.
+- [x] 6. Tests in Stripe's current format, including renewals. Billing feature doc and runbook 09.
+- [ ] 7. Repeat the main cases against a Stripe sandbox, with a test clock for renewals.
+
+Next, each on its own:
+
+- [ ] Step 2. One catalog of plans and packs (1 credit = 1¢), and `pnpm stripe:sync` to create them in Stripe.
+- [ ] Step 3. Packs and plans on the billing page.
+- [ ] Step 4. Auto top-up that charges the saved card. Today it is a simulation, off in production.
+- [ ] Step 5. Refunds and disputes take back credits. Unused pack credits are refundable for 14 days; plan months aren't.
+- [ ] Step 6. Go live: key checks at startup, pricing and terms pages.
+
+---
+
 # Portable project playbook for other projects (2026-12-23, built)
 
 - [x] 1. `docs/project-playbook.md`: stack-neutral rules for an LLM, covering structure, shared UI, backend, settings, testing, deployment, operations, a maturity checklist, templates and prompts.
