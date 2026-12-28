@@ -16,6 +16,8 @@ export const IN_APP_EVENT_TYPES = [
   { type: "project.owner_changed", label: "A project is transferred to you" },
   { type: "credits.generation_budget_warning", label: "Dataset generation nears or reaches the monthly budget (org admins)" },
   { type: "credits.auto_top_off_stopped", label: "Auto top-off stops, because a payment failed or the monthly limit is reached (billing admins)" },
+  { type: "credits.auto_top_off_added", label: "Auto top-off buys credits (billing admins)" },
+  { type: "credits.low", label: "Credits are running low (billing admins)" },
 ] as const satisfies ReadonlyArray<{ type: WebhookEventType; label: string }>;
 
 /** Events that are also emailed to their recipients. Only what waits for someone to act, so inboxes stay quiet. */
@@ -26,6 +28,7 @@ export const EMAIL_EVENT_TYPES: readonly WebhookEventType[] = [
   "benchmark.decision.changes_requested",
   "decision.comment.mentioned",
   "credits.auto_top_off_stopped",
+  "credits.low",
 ];
 
 export interface NotificationPreferencesDocument {

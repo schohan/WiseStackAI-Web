@@ -4,6 +4,7 @@
 	 * few more like it when asked. The person checks the expected answers, then saves.
 	 */
 	import { onDestroy, onMount, tick } from "svelte";
+	import { refreshCreditBalance, watchCreditBalance } from "../../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { autogrow } from "../../../lib/autogrow";
 	import { DraftWaitError, cancelDraftJob, caseExpectedMissing, caseInputMissing, expectedAnswerRequired, runDraftJob } from "../../../lib/datasets/case-authoring";
 	import { normalizeCriteria, taskTypeUsesCriteria, type DatasetTaskType } from "../../../lib/dataset-task-types";
@@ -82,7 +83,12 @@
 			// The draft request itself still refuses with a clear message.
 		}
 	}
-	onMount(() => void loadAllowance());
+	onMount(() => {
+		void loadAllowance();
+		return watchCreditBalance(orgId, ({ balance }) => {
+			if (balance !== allowance?.balance) void loadAllowance();
+		});
+	});
 	onDestroy(() => {
 		if (run) run.stopped = true;
 		if (waitingJobId) void cancelDraftJob(orgId, waitingJobId);
@@ -160,7 +166,10 @@
 			if (run === mine) {
 				run = null;
 				drafting = false;
-				if (!mine.stopped) void loadAllowance();
+				if (!mine.stopped) {
+					void loadAllowance();
+					void refreshCreditBalance();
+				}
 			}
 		}
 	}

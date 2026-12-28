@@ -11,7 +11,7 @@
 	import { formatBillingApiError } from "../../lib/features/billing/workflows/accounts/api-errors";
 	import { billingRequest, confirmWithStripe, openPortal } from "../../lib/features/billing/workflows/accounts/billing-client";
 	import type { PlanAccountView } from "../../lib/features/billing/workflows/accounts/plan-actions";
-	import { publishCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
+	import { refreshCreditBalance, watchCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { CREDIT_PACKS, creditPackLabel, getCreditPack } from "../../lib/features/billing/workflows/accounts/catalog";
 
 	interface Props {
@@ -109,9 +109,7 @@
 		projectLimit =
 			typeof data.projectLimit === "number" ? data.projectLimit : null;
 
-		if (typeof data.billing.creditBalance === "number") {
-			publishCreditBalance(data.billing.creditBalance);
-		}
+		void refreshCreditBalance();
 
 		const topOff = data.billing.autoTopOff;
 		autoTopOffEnabled = topOff?.enabled ?? false;
@@ -248,7 +246,7 @@
 			}
 			if (billing && typeof data.creditBalance === "number") {
 				billing = { ...billing, creditBalance: data.creditBalance };
-				publishCreditBalance(data.creditBalance);
+				void refreshCreditBalance();
 			}
 			autoTopOffMessage = autoTopOffEnabled
 				? "Auto top-off saved."
@@ -260,6 +258,15 @@
 			savingAutoTopOff = false;
 		}
 	}
+
+	// Someone else may spend or buy credits while this page is open.
+	$effect(() =>
+		watchCreditBalance(orgId, ({ balance }) => {
+			if (!billing || billing.creditBalance === balance) return;
+			billing = { ...billing, creditBalance: balance };
+			loads += 1;
+		}),
+	);
 
 	$effect(() => {
 		if (!orgId) return;

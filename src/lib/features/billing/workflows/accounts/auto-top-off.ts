@@ -231,21 +231,31 @@ function isLow(account: BillingAccountDocument, threshold: number): boolean {
   return (account.creditBalance ?? 0) <= threshold;
 }
 
-/** The customer has to act: tell the people who can, once. */
-async function notifyStopped(db: Db, orgId: ObjectId, title: string, message: string): Promise<void> {
+async function notifyBillingAdmins(
+  db: Db,
+  orgId: ObjectId,
+  notice: Pick<Parameters<NotificationService["publish"]>[0], "eventType" | "title" | "message" | "severity">,
+): Promise<void> {
   try {
     await new NotificationService(db, orgId).publish({
-      eventType: "credits.auto_top_off_stopped",
-      title,
-      message,
+      ...notice,
       href: "/app/settings/billing",
-      severity: "warning",
       data: {},
       recipients: await orgMembersWithPermission(db, orgId, "billing.manage"),
     });
   } catch (err) {
     logger.error({ err, orgId: orgId.toString() }, "auto top-off notice not sent");
   }
+}
+
+/** The customer has to act: tell the people who can, once. */
+function notifyStopped(db: Db, orgId: ObjectId, title: string, message: string): Promise<void> {
+  return notifyBillingAdmins(db, orgId, {
+    eventType: "credits.auto_top_off_stopped",
+    title,
+    message,
+    severity: "warning",
+  });
 }
 
 const PAUSED_BECAUSE: Record<AutoTopOffPause, string> = {
@@ -314,8 +324,9 @@ export async function onTopOffPaid(db: Db, payment: Stripe.PaymentIntent): Promi
   if (!ObjectId.isValid(organizationId ?? "") || !attempt || !Number.isInteger(credits) || credits <= 0) {
     throw new Error(`Auto top-off payment ${payment.id} doesn't say what it bought`);
   }
-  await recordPaidCredits(db, `stripe:payment:${payment.id}`, "top_up", {
-    organizationId: new ObjectId(organizationId),
+  const orgId = new ObjectId(organizationId);
+  const added = await recordPaidCredits(db, `stripe:payment:${payment.id}`, "top_up", {
+    organizationId: orgId,
     kind: "credit_purchase",
     source: "stripe",
     paymentStatus: "paid",
@@ -327,6 +338,14 @@ export async function onTopOffPaid(db: Db, payment: Stripe.PaymentIntent): Promi
     idempotencyKey: chargeKey(attempt),
     referenceId: payment.id,
     note: "Auto top-off",
+  });
+  if (!added) return;
+  const paid = (payment.amount_received / 100).toLocaleString("en-US", { style: "currency", currency: payment.currency });
+  await notifyBillingAdmins(db, orgId, {
+    eventType: "credits.auto_top_off_added",
+    title: "Auto top-off added credits",
+    message: `${credits.toLocaleString("en-US")} credits were added and your saved card was charged ${paid}.`,
+    severity: "info",
   });
 }
 

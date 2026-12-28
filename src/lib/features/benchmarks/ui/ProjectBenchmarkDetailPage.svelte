@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refreshCreditBalance } from "../../billing/workflows/accounts/credit-balance-events";
 	import { tick } from "svelte";
 	import FindModelsProjectLayout from "../../../../components/find/FindModelsProjectLayout.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
@@ -415,6 +416,7 @@
 			await createBenchmarkRun(orgId, definitionId, {
 				trigger: runs.length ? "manual_rerun" : "initial",
 			});
+			void refreshCreditBalance();
 			await load();
 		} catch (err) {
 			actionError = err instanceof Error ? err.message : "Failed to start re-run";

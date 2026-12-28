@@ -24,6 +24,8 @@ export const WEBHOOK_EVENT_TYPES = [
 	"project.owner_changed",
 	"credits.generation_budget_warning",
 	"credits.auto_top_off_stopped",
+	"credits.auto_top_off_added",
+	"credits.low",
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];

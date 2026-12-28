@@ -59,6 +59,7 @@
 		winnerChoiceKey,
 		winnerKeyFrom,
 	} from "../../lib/quick-compare-runs";
+	import { refreshCreditBalance, watchCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { watchQuickCompare } from "../../lib/quick-compare-poll";
 	import {
 		addModelsToCollection,
@@ -535,6 +536,14 @@
 		};
 	});
 
+	$effect(() =>
+		watchCreditBalance(orgId, ({ balance }) => {
+			if (rerunEstimate) {
+				rerunEstimate = { ...rerunEstimate, balance, sufficient: balance >= rerunEstimate.creditsEstimated };
+			}
+		}),
+	);
+
 	$effect(() => {
 		if (!active) return;
 		const stop = watchQuickCompare(orgId, trialId, (next) => {
@@ -599,6 +608,7 @@
 			modelsDirty = false;
 			selectedTab = null;
 			trial = next;
+			void refreshCreditBalance();
 			goToStep("results");
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not run this comparison";
@@ -612,6 +622,7 @@
 		busy = true;
 		try {
 			trial = await cancelQuickCompare(orgId, trialId);
+			void refreshCreditBalance();
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Cancel failed";
 		} finally {

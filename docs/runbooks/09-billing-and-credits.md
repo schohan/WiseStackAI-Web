@@ -4,7 +4,7 @@
 
 Every paid action spends credits from one balance per org. Credits come from the plan allowance, credit packs, auto top-off or a superadmin. Viewing needs `billing.view`; changing the plan or buying needs `billing.manage`. Plans and payments go through Stripe.
 
-Open **Account → Billing & credits** in the top-right header to check the current organization's balance and open Billing. **Settings → Billing** also opens the billing page.
+Open **Account → Billing & credits** in the top-right header to check the current organization's balance and open Billing. **Settings → Billing** also opens the billing page. Every member sees the balance in the account menu, and a badge in the header when credits are low; it updates within a minute.
 
 ## Code path
 
@@ -19,13 +19,14 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 6. Superadmin adjustment: `src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{mode, amount, reason}`; `mode` is `add`, `subtract` or `set`; the reason is required). `BillingService.adjustCredits` saves the balance, ledger row (`admin_grant` for an increase, `adjustment` for a decrease), purchase history and audit entry (`billing.credit_adjust`) together. An adjustment can't take the balance below 0 (one that a refund left below 0 can still be raised), and never starts an auto top-off itself; the next paid run or sign-in can. Plan change: `PUT src/pages/api/admin/billing/[orgId].ts` (`{plan}`). Both are on the tenant page in Platform Ops.
 7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a pack with no payment. All three run only when `BILLING_MOCK_PAYMENTS` allows it (when unset: on outside production unless `STRIPE_SECRET_KEY` is set, off in production; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
 8. Auto top-off with Stripe: a deduct or a member signing in with a low balance queues an `auto_top_off` job, one at a time per organization, and the **worker** charges the saved card (`src/lib/features/billing/workflows/accounts/auto-top-off.ts`). Without a running worker nothing is charged.
-9. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
+9. Low credits: the deduct that takes the balance to 25% or 10% of the plan's monthly credits (of 1,000 on Free and Enterprise) notifies people with `billing.manage`, at most once a day for each level, unless auto top-off will add credits (`src/lib/features/billing/workflows/accounts/low-credit-alert.ts`).
+10. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
 
 ## Data
 
 | Collection | Notes |
 | --- | --- |
-| `billingAccounts` | `plan`, `creditBalance`, `limits` (per-org overrides), Stripe ids |
+| `billingAccounts` | `plan`, `creditBalance`, `limits` (per-org overrides), Stripe ids, `creditAlerts` (when each low-credit notice was last sent) |
 | `creditUsageRecords` | `amount` (negative = spend), `reason`, `createdAt`; the source of truth |
 | `billingCommerceEvents` | Purchases, plan changes, failed payments and superadmin adjustments (`creditsAdded` is negative when credits were taken away) |
 | `stripeEvents` | Every webhook event received: `status` (`processed` or `failed`), `attempts`, `error` |
@@ -123,7 +124,8 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | The log says "auto top-off waits: an earlier charge isn't settled yet" | A charge has no outcome yet, so another could buy the pack twice | Expected. The next paid run or sign-in checks again |
 | Auto top-off paused because the payment service refused the charge | Stripe rejected the request, not the card | Read "Stripe refused an auto top-off" in the worker's log for Stripe's reason |
 | Auto top-off paused | The card was declined, the bank wants approval, the card was removed, or a purchase was refunded or disputed | A billing admin turns it on again on Billing, with that card or another |
-| A member gets 403 on the balance | Lacks `billing.view` | Expected; dataset creators see it in the drafting panel |
+| A member gets 403 on `billing/credits` or can't open Billing | Lacks `billing.view` | Expected; every member sees the balance in the account menu (`billing/balance`) |
+| No low-credit notice arrived | Auto top-off is on and working, the same level was sent in the last 24 hours, the balance dropped through a refund or a correction, or the person muted it | Check `billingAccounts.creditAlerts` and the person's notification settings. If the log says "low credit notice not sent", fix that error |
 | Need a custom limit for one org | There is no UI or API for overrides | Set `billingAccounts.limits.<key>` in the database (gap) |
 
 ## Invoice a customer

@@ -1,3 +1,4 @@
+import { refreshCreditBalance } from "./features/billing/workflows/accounts/credit-balance-events";
 import type { QuickCompareStatus } from "./features/quick-compare/workflows/quick-compare/quick-compare.schema";
 
 /** Used until the server says otherwise (JOB_STATUS_POLL_MS, sent as `pollIntervalMs`). */
@@ -45,7 +46,10 @@ export function watchQuickCompare(
   function apply(trial: TrialUpdate) {
     if (stopped) return;
     onUpdate(trial);
-    if (quickComparePollSettled(trial)) stop();
+    if (!quickComparePollSettled(trial)) return;
+    stop();
+    // A match that failed gives its credits back.
+    void refreshCreditBalance();
   }
 
   async function poll() {

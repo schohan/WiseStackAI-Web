@@ -24,6 +24,7 @@ import {
   type CreditAdjustmentResult,
 } from "./credit-adjustment";
 import { FREE_SEED_CREDITS } from "./plan-config";
+import { alertIfCreditsLow } from "./low-credit-alert";
 import { queueAutoTopOff } from "./auto-top-off-queue";
 import { mockPaymentsEnabled } from "./mock-payments";
 import { isStripeConfigured } from "./stripe-client";
@@ -277,7 +278,7 @@ export class BillingRepository {
           $inc: { creditBalance: -amount },
           $set: { updatedAt: new Date() },
         },
-        { returnDocument: "after", projection: { creditBalance: 1 } },
+        { returnDocument: "after", projection: { creditBalance: 1, plan: 1 } },
       );
 
     if (!result) return null;
@@ -288,6 +289,11 @@ export class BillingRepository {
 
     const newBalance = result.creditBalance ?? 0;
     await this.topOffIfLow();
+    await alertIfCreditsLow(this.db, this.orgId, {
+      before: newBalance + amount,
+      after: newBalance,
+      plan: result.plan ?? "free",
+    });
     return newBalance;
   }
 

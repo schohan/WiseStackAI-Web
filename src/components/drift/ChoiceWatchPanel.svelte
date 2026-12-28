@@ -6,6 +6,7 @@
 	 * - New models: free alerts when a matching model joins the registry, each with a link to compare it.
 	 */
 	import { onDestroy, onMount } from "svelte";
+	import { refreshCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import OutputDiff from "./OutputDiff.svelte";
 	import FrequencyPicker from "../ui/FrequencyPicker.svelte";
 	import Switch from "../ui/Switch.svelte";
@@ -76,6 +77,8 @@
 	const percent = (similarity: number) => Math.round(similarity * 100);
 
 	function apply(next: { watch: PromptWatchView | null; access: PromptWatchAccess }) {
+		// A check that starts, ends or fails changes the balance.
+		if (checkInFlight(watch) !== checkInFlight(next.watch)) void refreshCreditBalance();
 		watch = next.watch;
 		access = next.access;
 		if (next.watch) {

@@ -4,6 +4,7 @@ import HelpButton from "../components/shared/HelpButton.svelte";
 import Layout from "./Layout.astro";
 import AssumeOrgSwitcher from "../components/superadmin/AssumeOrgSwitcher.svelte";
 import CreditBalance from "../components/app/CreditBalance.svelte";
+import CreditStatus from "../components/app/CreditStatus.svelte";
 import TeamContextSwitcher from "../components/app/TeamContextSwitcher.svelte";
 import TeamRequiredGate from "../components/app/TeamRequiredGate.svelte";
 import UserMenu from "../components/app/UserMenu.astro";
@@ -53,6 +54,9 @@ const {
 } = Astro.props;
 const currentPath = Astro.url.pathname;
 const showTeamSwitcher = !hideAppNav && orgId && accessibleTeams.length > 0;
+const showCredits = Boolean(orgId) && !hideAppNav;
+const canManageBilling = isSuperadmin || permissionKeys.includes("billing.manage");
+const canViewBilling = canManageBilling || permissionKeys.includes("billing.view");
 const showAssumedOrg = !hideAppNav && isSuperadmin && assumedOrg;
 const blockForTeamSelection = teamContextRequired && needsTeamSelection;
 const formattedRoleName = currentRoleName ? formatRoleName(currentRoleName) : undefined;
@@ -255,8 +259,8 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 						<span class="text-slate-900 dark:text-white">AI</span>
 					</a>
 				</div>
-				{(showTeamSwitcher || showAssumedOrg) && (
-					<div class="col-span-2 col-start-1 row-start-2 flex min-w-0 items-center gap-2 pb-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end sm:pb-0">
+				{(showTeamSwitcher || showAssumedOrg || showCredits) && (
+					<div class:list={["col-span-2 col-start-1 row-start-2 flex min-w-0 items-center gap-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end sm:pb-0", (showTeamSwitcher || showAssumedOrg) && "pb-2"]}>
 						{showAssumedOrg && <AssumeOrgSwitcher client:load assumedOrg={true} orgName={orgName} />}
 						{showTeamSwitcher && (
 							<TeamContextSwitcher
@@ -266,6 +270,7 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 								orgName={showAssumedOrg ? undefined : orgName}
 							/>
 						)}
+						{showCredits && <CreditStatus client:load orgId={orgId!} canViewBilling={canViewBilling} />}
 					</div>
 				)}
 				<div class="relative col-start-2 row-start-1 flex items-center gap-1 sm:col-start-3">
@@ -278,8 +283,8 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 						activeTeamName={activeTeamName}
 						roleName={formattedRoleName}
 					>
-						{orgId && !hideAppNav && (isSuperadmin || permissionKeys.includes("billing.view")) && (
-							<CreditBalance client:load orgId={orgId} />
+						{showCredits && (
+							<CreditBalance client:load orgId={orgId!} canViewBilling={canViewBilling} canManageBilling={canManageBilling} />
 						)}
 						{!hideAppNav && isSuperadmin && !assumedOrg && <AssumeOrgSwitcher client:load />}
 					</UserMenu>

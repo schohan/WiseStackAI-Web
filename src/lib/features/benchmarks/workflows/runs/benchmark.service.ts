@@ -141,9 +141,6 @@ import { casesToRun, limitCases } from "./run-profile";
 import { getRunLimit, requireAllowedFrequency } from "../../../../modules/run-limits/run-limits";
 import { nextRunAt, type RunFrequency, type RunLimit } from "../../../../run-frequency";
 
-/** Balance below this after a run triggers a low-balance warning. */
-const LOW_BALANCE_WARNING_THRESHOLD = 500;
-
 // ── Types ────────────────────────────────────────────────────────────
 
 interface BenchmarkContext {

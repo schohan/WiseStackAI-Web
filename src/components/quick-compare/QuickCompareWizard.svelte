@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from "svelte";
+	import { watchCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { z } from "zod";
 	import FindModelsProjectLayout from "../find/FindModelsProjectLayout.svelte";
 	import ProjectTabPanel from "../find/ProjectTabPanel.svelte";
@@ -228,6 +229,12 @@
 			if (count === selectedModelIds.size) estimate = null;
 		}
 	}
+
+	$effect(() =>
+		watchCreditBalance(orgId, ({ balance }) => {
+			if (estimate) estimate = { ...estimate, balance, sufficient: balance >= estimate.creditsEstimated };
+		}),
+	);
 
 	onMount(() => {
 		const saved = draft.read();

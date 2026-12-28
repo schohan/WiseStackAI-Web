@@ -1,3 +1,4 @@
+import { refreshCreditBalance } from "../../billing/workflows/accounts/credit-balance-events";
 import type { BenchmarkStatus } from "../workflows/runs/benchmark.schema";
 import { jobAttemptBudget } from "../../../job-retries";
 
@@ -31,6 +32,7 @@ export async function pollBenchmarkUntilDone(
     };
     options.onTick?.(benchmark);
     if (TERMINAL.includes(benchmark.status)) {
+      void refreshCreditBalance();
       return { status: benchmark.status, benchmark };
     }
     if (attempt < maxAttempts - 1) {
@@ -76,6 +78,7 @@ export function startBenchmarkRunPolling(
           };
           onUpdate(benchmark);
           if (TERMINAL.includes(benchmark.status)) {
+            void refreshCreditBalance();
             return;
           }
           failures = typeof benchmark.errorMessage === "string" && benchmark.errorMessage.trim()

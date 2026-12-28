@@ -29,6 +29,19 @@ Trigger: a member with `billing.view` opens Settings → Billing.
   see. Checkouts that were never paid are left out. With `?key=` it returns the state of one purchase.
 - `POST billing` (`billing.manage`) creates the billing account if it is missing (`ensureBillingAccount`).
 
+### Show the balance to everyone
+
+Trigger: any page of the app. Every member spends from the one balance, so every member sees it.
+
+- `GET billing/balance` returns `{ balance, level }` and nothing else about billing. `credit-level.ts` sets the level:
+  `low` at 25% of the plan's monthly credits, `very_low` at 10%, `out` at zero or below. Free and Enterprise have no monthly
+  credits, so they are measured against 1,000.
+- `credit-balance-events.ts` keeps one shared balance per page. It reads it again every minute while the tab is visible,
+  when someone returns to the tab or opens the account menu, and when a page calls `refreshCreditBalance()`. Call
+  that wherever a page starts or finishes paid work; use `watchCreditBalance()` to show the balance.
+- The header shows **Credits low** or **Out of credits** (`CreditStatus.svelte`) only when it applies. The account menu always
+  shows the balance (`CreditBalance.svelte`).
+
 ### Buy, change plan, cancel
 
 Trigger: a member with `billing.manage`, on the billing page (`CreditPackPicker.svelte`, `PlanPicker.svelte`). Any
@@ -106,7 +119,18 @@ Trigger: another feature calls `BillingRepository.deductCredits` / `addCredits`.
   `InsufficientCreditsError`.
 - Credit prices are in `credit-costs.ts`. Storage over the plan allowance is charged by
   `tryChargeStorageOverage` (`storage-overage.ts`), called from golden datasets.
+- A deduct that takes the balance to a lower level tells billing admins (low-credit notices, below).
 - A deduct that leaves the balance at or below the auto top-off threshold starts a top-off (`topOffIfLow`, below).
+
+### Low-credit notices
+
+Trigger: the deduct that takes the balance to `low` or `very_low` (`low-credit-alert.ts`, called by `deductCredits`).
+
+- Sends `credits.low` in the app and by email to people with `billing.manage`, with how many days credits last at last
+  week's pace. A charge that uses everything sends the `very_low` one.
+- Only the charge that crosses a level sends it, and each level at most once in 24 hours (`creditAlerts` on the account).
+- Not sent while auto top-off will add credits. It is sent when top-off is paused or at its monthly limit.
+- Refunds, disputes and superadmin corrections don't send it. A notice that fails is logged; the charge stands.
 
 ### Auto top-off
 
@@ -128,6 +152,7 @@ Trigger: the balance is at or below the threshold after a deduct, when a member 
    automatic charge, and any charge Stripe won't accept. Billing shows the reason. Network trouble is retried.
    A charge that would pass the monthly limit (UTC calendar month) is skipped. Both send
    `credits.auto_top_off_stopped` to people with `billing.manage`, the limit once a month.
+5. When a charge adds credits, they get `credits.auto_top_off_added` in the app, once per payment.
 
 Where simulated payments are on, the pack is added at once with no payment, card or job, and only while the balance
 is still low.
@@ -159,6 +184,7 @@ the billing account):
 
 | Check | Routes | Enforced by |
 | --- | --- | --- |
+| `project.read` or `billing.view` | `GET billing/balance` | `requireAnyPermission` in `balance.ts` |
 | `billing.view` | `GET billing`, `credits`, `plans`, `credit-packs`, `purchases`, `spend` | `requirePermission` in `pages/api/orgs/[orgId]/billing/` |
 | `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*`, `auto-top-off`, `confirm` | same |
 | Org admin | `mock-purchase`, `mock-change-plan` | `requireOrgAdmin` |
@@ -169,7 +195,7 @@ the billing account):
 
 | Collection | Access | Holds |
 | --- | --- | --- |
-| `billingAccounts` | write | Plan, limits override, usage, credit balance, Stripe ids, auto top-off |
+| `billingAccounts` | write | Plan, limits override, usage, credit balance, Stripe ids, auto top-off, when low-credit notices were sent |
 | `creditUsageRecords` | write | Signed ledger rows with reason, references and spend attribution |
 | `billingCommerceEvents` | write | Purchases, plan changes, grants, renewals, payment status |
 | `stripeEvents` | write | One row per webhook event: type, status, attempts, error |
@@ -214,6 +240,9 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 | `lib/features/billing/workflows/accounts/auto-top-off-settings.ts` | Its checks and agreement text, shared with the browser |
 | `lib/features/billing/workflows/accounts/auto-top-off-queue.ts` / `auto-top-off-job.ts` | Its job |
 | `lib/features/billing/workflows/accounts/auto-top-off-login.ts` | Checks a member's organizations at sign-in |
+| `lib/features/billing/workflows/accounts/credit-level.ts` | How low a balance is |
+| `lib/features/billing/workflows/accounts/credit-balance-events.ts` | The live balance in the browser |
+| `lib/features/billing/workflows/accounts/low-credit-alert.ts` | Low-credit notices |
 | `lib/features/billing/workflows/accounts/paid-credits.ts` | Adds a payment's credits once |
 | `lib/features/billing/workflows/accounts/billing.schema.ts` | Account and ledger types, reasons |
 | `lib/features/billing/workflows/accounts/catalog.ts` | Plans and packs: names, prices, credits |
@@ -239,7 +268,7 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 
 - Invoice list API (Stripe portal only) and a cross-org admin billing dashboard.
 - Soft-limit warnings at 80%; limits block at 100%.
-- Usage-warning notifications.
+- Credit limits per member, team or project, and members asking for credits.
 
 ## Open work
 

@@ -1,3 +1,18 @@
+# Live credit balances and low-credit alerts (2026-12-28, built)
+
+An open tab kept the balance it loaded with, most members never saw it, and nobody was told as credits ran low.
+
+- [x] 1. Every member sees the balance in the account menu. Prices, purchases and history still need `billing.view`.
+- [x] 2. The balance updates by itself: every minute in a visible tab, on returning to the tab, and when paid work starts or ends.
+- [x] 3. A header badge when credits are low or used up.
+- [x] 4. Billing admins are told at 25% and 10%, once a day at most for each level, unless auto top-off will handle it.
+- [x] 5. Billing admins are told when auto top-off adds credits.
+- [x] 6. Tests, billing and webhook docs, runbook 09, help.
+
+Not built: spending limits per member or project, and members asking for credits.
+
+---
+
 # Top off credits when a member signs in (2026-12-28, built)
 
 Auto top-off ran only after a paid run. An organization already at or below its threshold stayed there.

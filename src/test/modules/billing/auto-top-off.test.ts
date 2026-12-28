@@ -225,6 +225,9 @@ describe("charging", () => {
     await handleStripeWebhookEvent({ id: "evt_1", type: "payment_intent.succeeded", data: { object: payment } } as never, db);
     expect((await account())?.creditBalance).toBe(100);
     expect(await purchases()).toMatchObject([{ paymentStatus: "paid", automatic: true, creditsAdded: 2_500, referenceId: "pi_1" }]);
+    expect(await notices()).toMatchObject([
+      { eventType: "credits.auto_top_off_added", message: "2,500 credits were added and your saved card was charged $25.00." },
+    ]);
   });
 
   it("adds the credits from the webhook when the worker died after charging", async () => {
@@ -300,7 +303,11 @@ describe("charging", () => {
       await spend();
     }
     expect(api.pay).toHaveBeenCalledTimes(2);
-    expect(await notices()).toMatchObject([{ title: "Auto top-off reached its monthly limit" }]);
+    expect((await notices()).map((notice) => notice.title)).toEqual([
+      "Auto top-off added credits",
+      "Auto top-off added credits",
+      "Auto top-off reached its monthly limit",
+    ]);
   });
 
   it("charges nothing while selling is switched off", async () => {

@@ -125,6 +125,13 @@ export const settingsTopics = {
 					{ term: "Paused", text: "means a payment failed, was refunded or was disputed, or the card can't be charged automatically. Cards issued in India can't. Nothing more is charged until you turn auto top-off on again. Billing admins are told by email." },
 				],
 			},
+			{
+				title: "When credits run low",
+				items: [
+					{ text: "Everyone sees the balance in the account menu, and a badge at the top of the page when a quarter of a month's credits is left." },
+					{ term: "Billing admins", text: "are told in the app and by email at 25% and at 10%, unless auto top-off will add credits. Free and Enterprise count from 1,000 credits." },
+				],
+			},
 			{ title: "Card and invoices", items: [{ text: "Payment method and invoices opens Stripe, which handles our payments. It appears after your first purchase." }] },
 			{ title: "Where did they go?", items: [{ text: "Open Credit Spend to see who and what used them." }] },
 		],

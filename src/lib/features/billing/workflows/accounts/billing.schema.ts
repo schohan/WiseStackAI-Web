@@ -171,6 +171,8 @@ export interface BillingAccountDocument {
     /** The month people were told the limit was reached. */
     limitReportedFor?: Date;
   };
+  /** When billing admins were last told the balance passed each level. */
+  creditAlerts?: { low?: Date; very_low?: Date };
   status: BillingAccountStatus;
   trialEndsAt?: Date;
   currentPeriodEndsAt?: Date;

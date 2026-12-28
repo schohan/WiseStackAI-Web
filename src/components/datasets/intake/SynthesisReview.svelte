@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** The last step of a generation: a person checks the questions, and they become a dataset. */
 	import { onDestroy, tick, untrack } from "svelte";
+	import { refreshCreditBalance } from "../../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { autogrow } from "../../../lib/autogrow";
 	import { estimateSynthesisCredits } from "../../../lib/features/billing/workflows/accounts/credit-costs";
 	import {
@@ -201,6 +202,7 @@
 				return void focusOn("dataset-name");
 			}
 			if (!res.ok) throw new Error(data.error ?? "Could not save the dataset");
+			void refreshCreditBalance();
 			onsave(data.datasetId);
 		} catch (err) {
 			saveError = err instanceof Error ? err.message : "Could not save the dataset";

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { publishCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
+	import { refreshCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import {
 		getMockPlanTierOptions,
 		isMockSelfServePlan,
@@ -65,16 +65,13 @@
 				error?: string;
 				plan?: string;
 				maxProjects?: number;
-				creditBalance?: number;
 			};
 			if (!res.ok) {
 				throw new Error(data.error ?? "Could not change plan");
 			}
 			const wsLabel = formatTierLimit(data.maxProjects ?? -1);
 			success = `Plan updated to ${data.plan ?? plan} (${wsLabel} projects).`;
-			if (typeof data.creditBalance === "number") {
-				publishCreditBalance(data.creditBalance);
-			}
+			void refreshCreditBalance();
 			await onPlanChanged?.();
 		} catch (e) {
 			error = e instanceof Error ? e.message : "Could not change plan";

@@ -4,6 +4,7 @@
 	import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
 	import { fetchModelAccess } from "../../../find/model-access-api";
 	import { onMount, tick, untrack } from "svelte";
+	import { watchCreditBalance } from "../../billing/workflows/accounts/credit-balance-events";
 	import BenchmarkCreationStepper from "./BenchmarkCreationStepper.svelte";
 	import BenchmarkModelShortlistEditor from "../../../../components/find/BenchmarkModelShortlistEditor.svelte";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
@@ -345,9 +346,8 @@
 		element?.focus({ preventScroll: true });
 	}
 
-	async function refreshBalance() {
+	async function loadCreditAccess() {
 		const access = await fetchBenchmarksAccess(orgId).catch(() => null);
-		creditBalance = access?.creditBalance ?? null;
 		canAddCredits = access?.canAddCredits ?? false;
 	}
 	const railModels = $derived(
@@ -998,11 +998,8 @@
 
 	$effect(() => {
 		if (currentStep !== "run") return;
-		void refreshBalance();
-		// They may add credits in another tab.
-		const refresh = () => void refreshBalance();
-		window.addEventListener("focus", refresh);
-		return () => window.removeEventListener("focus", refresh);
+		void loadCreditAccess();
+		return watchCreditBalance(orgId, ({ balance }) => (creditBalance = balance));
 	});
 
 	$effect(() => {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
+	import { refreshCreditBalance, watchCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { promptPlaceholder, promptWaitingLabel } from "../../lib/generated-output";
 	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
@@ -72,6 +73,8 @@
 		void loadBalance();
 	});
 
+	$effect(() => watchCreditBalance(orgId, (credits) => (balance = credits.balance)));
+
 	onDestroy(() => {
 		pollGeneration += 1;
 	});
@@ -96,13 +99,14 @@
 			});
 			if (generation !== pollGeneration) return;
 			result = current;
+			void refreshCreditBalance();
 			while (generation === pollGeneration && quickPromptIsActive(current.status)) {
 				await sleep(1200);
 				if (generation !== pollGeneration) return;
 				current = await fetchQuickPrompt(orgId, current._id);
 				result = current;
 			}
-			await loadBalance();
+			await refreshCreditBalance();
 		} catch (err) {
 			if (generation === pollGeneration) {
 				error = err instanceof Error ? err.message : "Failed to run prompt";

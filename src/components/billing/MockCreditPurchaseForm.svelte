@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { publishCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
+	import { refreshCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { CREDIT_PACKS, creditPackLabel } from "../../lib/features/billing/workflows/accounts/catalog";
 
 	interface Props {
@@ -37,7 +37,7 @@
 				throw new Error(data.error ?? "Purchase failed");
 			}
 			success = `Added ${(data.added ?? 0).toLocaleString()} credits. Balance: ${(data.balance ?? 0).toLocaleString()}.`;
-			if (typeof data.balance === "number") publishCreditBalance(data.balance);
+			void refreshCreditBalance();
 			await onPurchased?.();
 		} catch (e) {
 			error = e instanceof Error ? e.message : "Purchase failed";

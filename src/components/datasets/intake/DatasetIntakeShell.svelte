@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
+	import { refreshCreditBalance, watchCreditBalance } from "../../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { projectTabNarrowPageClass } from "../../../lib/find/project-tab-layout";
 	import DatasetMetadataForm from "./DatasetMetadataForm.svelte";
 	import TaskTypePicker from "../TaskTypePicker.svelte";
@@ -154,9 +155,15 @@
 		}
 	}
 
-	// Generating is offered only in forms that open on it, so the balance is read once.
-	// svelte-ignore state_referenced_locally
-	if (initialMode !== "import") void loadAllowance();
+	// Generating is offered only in forms that open on it. The organization's limits apply on top of
+	// the balance, so the allowance is read again whenever the balance changes.
+	$effect(() => {
+		if (initialMode === "import") return;
+		void loadAllowance();
+		return watchCreditBalance(orgId, ({ balance }) => {
+			if (balance !== allowance?.balance) void loadAllowance();
+		});
+	});
 
 	function suggestName(fileName: string) {
 		if (name.trim() && name !== suggestedName) return;
@@ -244,7 +251,10 @@
 			jobProgress = data.progress ?? 0;
 			jobError = data.errorMessage;
 			synthesisModelLabel = data.modelLabel ?? synthesisModelLabel;
-			if (["ready_for_review", "failed", "cancelled", "committed"].includes(data.status)) return;
+			if (["ready_for_review", "failed", "cancelled", "committed"].includes(data.status)) {
+				void refreshCreditBalance();
+				return;
+			}
 			pollTimer = setTimeout(() => void pollJob(jobId, request), 2000);
 		} catch {
 			if (!request.signal.aborted) pollError = true;

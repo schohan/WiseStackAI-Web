@@ -8,6 +8,7 @@ import {
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
 import { BillingRepository } from "../../../../../../lib/features/billing/workflows/accounts/billing.repository";
+import { creditLevel } from "../../../../../../lib/features/billing/workflows/accounts/credit-level";
 import { InsufficientCreditsError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { JobConflictError } from "../../../../../../lib/modules/job-queue/job-queue.schema";
 import { toCustomerBenchmark } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
@@ -20,7 +21,6 @@ import {
 import { benchmarkRunClientError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-run-error";
 import { logger } from "../../../../../../lib/shared/logger";
 
-const LOW_BALANCE_WARNING_THRESHOLD = 10;
 
 export const prerender = false;
 
@@ -90,8 +90,9 @@ export async function POST({
     };
 
     const billingRepo = new BillingRepository(db, orgId);
-    const balanceAfterRun = await billingRepo.getBalance();
-    if (balanceAfterRun < LOW_BALANCE_WARNING_THRESHOLD) {
+    const account = await billingRepo.findByOrg();
+    const balanceAfterRun = account?.creditBalance ?? 0;
+    if (creditLevel(balanceAfterRun, account?.plan ?? "free") !== "ok") {
       payload.lowBalanceWarning = true;
       payload.balanceAfterRun = balanceAfterRun;
     }
