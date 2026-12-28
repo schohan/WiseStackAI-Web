@@ -85,6 +85,7 @@ Before writing UI, read the classes below, `src/styles/components.css` and `src/
 | The buttons of a form in that panel, kept in view at its bottom | `.drawer-footer` |
 | A text box as tall as its text | `use:autogrow={value}` (`lib/autogrow.ts`) on the `<textarea>` |
 | Choosing files by button or by dropping them | `components/ui/FileDropZone.svelte` |
+| What to do when credits stop a run (add, change the limit, or ask) | `components/shared/CreditAction.svelte`, after the sentence from `creditShortfallText()` |
 | A `<details>` menu that closes on an outside click or Escape | `use:dismissable` (`lib/dismissable.ts`) |
 | Asking before a delete or discard (never the browser's `confirm()`) | `components/ui/ConfirmDialog.svelte` |
 | Inline message | `.notice` + `.notice--danger`, `--warning`, `--success`, `--info`; `.text-error` for a line under a field |

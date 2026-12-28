@@ -3,11 +3,15 @@
  * It is read again every minute while the tab is visible, when someone returns to the tab, and when
  * a page calls `refreshCreditBalance` because credits were spent or added.
  */
-import type { SpendableCredits } from "./credit-limit-view";
+import type { CreditRequestScope, SpendableCredits } from "./credit-limit-view";
 
 export interface LiveCredits extends SpendableCredits {
 	/** May add credits and change limits. */
 	canManage: boolean;
+	/** Can spend, and may ask an organization admin for more. */
+	canRequest: boolean;
+	/** What this person already asked for and is waiting on. */
+	requested: CreditRequestScope[];
 }
 
 export const CREDIT_REFRESH_MS = 60_000;

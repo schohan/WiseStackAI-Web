@@ -64,7 +64,7 @@
 			const estimate = await fetchQuickPromptEstimate(orgId);
 			creditCost = estimate.creditsEstimated;
 		} catch {
-			balance = null;
+			// Keep the usual cost; the server checks again when the prompt is sent.
 		} finally {
 			balanceLoading = false;
 		}

@@ -1,6 +1,8 @@
 <script lang="ts">
 	/** The organization's credits, in the account menu. */
 	import { formatCreditOutcomes } from "../../lib/features/billing/workflows/accounts/credit-outcomes";
+	import CreditAction from "../shared/CreditAction.svelte";
+	import { REQUEST_CREDITS_HASH } from "../../lib/features/billing/workflows/accounts/credit-limit-view";
 	import {
 		refreshCreditBalance,
 		watchCreditBalance,
@@ -10,16 +12,18 @@
 	interface Props {
 		orgId: string;
 		canViewBilling: boolean;
-		canManageBilling: boolean;
 	}
 
-	let { orgId, canViewBilling, canManageBilling }: Props = $props();
+	let { orgId, canViewBilling }: Props = $props();
 
 	let credits = $state<LiveCredits | null>(null);
+	/** A notice links here to open the request form. */
+	let hash = $state(typeof window === "undefined" ? "" : window.location.hash);
 	let row = $state<HTMLElement>();
 
 	const outcomes = $derived(credits ? formatCreditOutcomes(credits.balance) : null);
-	const askAdmin = $derived(credits !== null && credits.level !== "ok" && !canManageBilling);
+	/** A member who has a limit, or whose organization is short of credits, can ask for more. */
+	const canAsk = $derived(credits !== null && credits.canRequest && (credits.person !== null || credits.level !== "ok"));
 
 	$effect(() => watchCreditBalance(orgId, (next) => (credits = next)));
 
@@ -45,13 +49,10 @@
 				{credits.person.left.toLocaleString()} of your {credits.person.limit.toLocaleString()} left this month
 			</span>
 		{/if}
-		{#if askAdmin}
-			<span class="mt-0.5 block text-xs text-amber-700 dark:text-amber-300">
-				{credits.level === "out" ? "Used up" : "Running low"}. Ask an organization admin to add more.
-			</span>
-		{/if}
 	{/if}
 {/snippet}
+
+<svelte:window onhashchange={() => (hash = window.location.hash)} />
 
 <div bind:this={row}>
 	{#if canViewBilling}
@@ -68,4 +69,5 @@
 			{@render balanceLine()}
 		</p>
 	{/if}
+	{#if canAsk}{#key hash}<p class="px-4 pb-2.5 text-xs text-ink-muted"><CreditAction {orgId} opened={hash === REQUEST_CREDITS_HASH} /></p>{/key}{/if}
 </div>

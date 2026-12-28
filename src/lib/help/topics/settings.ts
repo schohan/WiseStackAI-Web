@@ -122,6 +122,14 @@ export const settingsTopics = {
 					{ text: "A run that doesn't fit is refused before it starts, and nothing is charged. People are told in the app at 80% and when a run is stopped; admins are told about projects." },
 				],
 			},
+			{
+				title: "Requests",
+				items: [
+					{ text: "Members ask for more from the message that stopped them, or from the account menu. Organization admins are told in the app and by email." },
+					{ term: "Approve", text: "raises that limit until the end of the month. You can give more or less than they asked for." },
+					{ term: "The balance ran out", text: "means a higher limit won't help. Buy credits, then mark the request as done." },
+				],
+			},
 		],
 	},
 	"settings-billing": {
@@ -160,6 +168,7 @@ export const settingsTopics = {
 				items: [
 					{ text: "Everyone sees the balance in the account menu, and a badge at the top of the page when a quarter of a month's credits is left." },
 					{ term: "Billing admins", text: "are told in the app and by email at 25% and at 10%, unless auto top-off will add credits. Free and Enterprise count from 1,000 credits." },
+					{ term: "Members", text: "can ask for more with Request credits, in the account menu or beside the message that stopped a run." },
 				],
 			},
 			{ title: "Card and invoices", items: [{ text: "Payment method and invoices opens Stripe, which handles our payments. It appears after your first purchase." }] },

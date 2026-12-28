@@ -27,6 +27,8 @@ export const WEBHOOK_EVENT_TYPES = [
 	"credits.auto_top_off_added",
 	"credits.low",
 	"credits.limit",
+	"credits.requested",
+	"credits.request_decided",
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];

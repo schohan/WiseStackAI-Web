@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** Settings → Credit limits: how many credits each role, project and person may use in a month. */
-	import { onMount } from "svelte";
+	import { onMount, tick } from "svelte";
 	import SettingsSection from "../ui/SettingsSection.svelte";
+	import CreditRequests from "./CreditRequests.svelte";
 	import CreditLimitDialog, { type LimitTarget } from "./CreditLimitDialog.svelte";
 	import { formatRoleName } from "../../lib/format-role-name";
 	import { billingRequest } from "../../lib/features/billing/workflows/accounts/billing-client";
@@ -38,7 +39,8 @@
 	}
 
 	onMount(() => {
-		void load();
+		// A link to one section, e.g. from a notice, finds it once it is there.
+		void load().then(tick).then(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView());
 	});
 
 	function edit(next: LimitTarget) {
@@ -52,9 +54,11 @@
 		used >= limit ? "meter-fill--danger" : used >= limit * 0.8 ? "meter-fill--warning" : "";
 </script>
 
-{#snippet usage(used: number, limit: number | null)}
+{#snippet usage(used: number, base: number | null, raise: number)}
+	{@const limit = base === null ? null : base + raise}
 	<p class="text-sm tabular-nums text-ink">
 		{count(used)}{limit === null ? " used" : ` of ${count(limit)} used`}
+		{#if base !== null && raise > 0}<span class="text-ink-muted">· {count(raise)} added this month</span>{/if}
 	</p>
 	{#if limit !== null}
 		<span class="meter mt-1 block max-w-48" aria-hidden="true">
@@ -85,6 +89,17 @@
 			{/if}
 		</p>
 
+		<SettingsSection id="requests" title="Requests" description="Members ask here when a limit or the balance stops them. An approval lasts until the end of the month.">
+			<CreditRequests
+				{orgId}
+				{data}
+				ondecided={(next, message) => {
+					data = next;
+					saved = message;
+				}}
+			/>
+		</SettingsSection>
+
 		<SettingsSection id="role-limits" title="By role" description="Each person with the role can use this much. With several roles, the highest counts, and a role with no limit means no limit.">
 			<ul class="divide-y divide-line">
 				{#each data.roles as role (role.id)}
@@ -108,7 +123,7 @@
 						<li class="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
 							<div class="min-w-0 flex-1">
 								<p class="text-sm font-medium text-ink wrap-anywhere">{project.name}</p>
-								{@render usage(project.used, project.limit)}
+								{@render usage(project.used, project.limit, project.raise)}
 							</div>
 							{@render change({ scope: "project", id: project.id, name: project.name, limit: project.limit, set: project.limit !== null })}
 						</li>
@@ -132,7 +147,7 @@
 							<p class="text-xs text-ink-muted wrap-anywhere">
 								{[person.email !== person.name && person.email, ...person.roles.map(formatRoleName)].filter(Boolean).join(" · ")}
 							</p>
-							{@render usage(person.used, person.limit)}
+							{@render usage(person.used, person.limit, person.raise)}
 						</div>
 						{#if person.source !== "admin"}
 							{@render change({ scope: "user", id: person.id, name: person.name, limit: person.limit, set: person.source === "own" })}

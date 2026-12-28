@@ -93,7 +93,8 @@ describe("reading the balance", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.json()).toEqual({
-      balance: 200, level: "low", available: 200, person: null, project: null, canManage: role === "org_admin",
+      balance: 200, level: "low", available: 200, person: null, project: null, canManage: role === "org_admin", requested: [],
+      canRequest: !["org_admin", "viewer"].includes(role),
     });
   });
 

@@ -11,10 +11,13 @@ import {
 import { creditRefusal } from "../../../lib/features/billing/workflows/accounts/credit-refusal.js";
 import { spendableCredits } from "../../../lib/features/billing/workflows/accounts/credit-limits.js";
 import { migration052CreditLimits } from "../../../lib/db/migrations/052-credit-limits.js";
+import { migration053CreditRequests } from "../../../lib/db/migrations/053-credit-requests.js";
 import { NOTIFICATIONS_COLLECTION } from "../../../lib/modules/notification/notification.service.js";
 import { PERMISSION_DEFINITIONS, ROLE_DEFINITIONS, type RoleName } from "../../../lib/modules/rbac/rbac.schema.js";
 import { GET as getBalance } from "../../../pages/api/orgs/[orgId]/billing/balance.js";
 import { GET as getLimits, PUT as putLimit } from "../../../pages/api/orgs/[orgId]/billing/limits.js";
+import { POST as postRequest } from "../../../pages/api/orgs/[orgId]/billing/requests/index.js";
+import { POST as answerRequest } from "../../../pages/api/orgs/[orgId]/billing/requests/[requestId].js";
 
 const signedIn = vi.hoisted(() => ({ id: "" }));
 const ref = vi.hoisted(() => ({ db: null as unknown }));
@@ -43,6 +46,7 @@ beforeAll(async () => {
   db = await setupTestDb();
   ref.db = db;
   await migration052CreditLimits.up(db);
+  await migration053CreditRequests.up(db);
 });
 afterAll(teardownTestDb);
 
@@ -263,7 +267,7 @@ describe("the limits page", () => {
     await charge(member, 30, projectId);
     const data = await (await call(getLimits, admin)).json();
     expect(data.roles.map((row: { name: string }) => row.name).sort()).toEqual(["org_member", "team_admin", "team_member"]);
-    expect(data.projects).toEqual([{ id: projectId.toString(), name: "Support bot", limit: null, used: 30 }]);
+    expect(data.projects).toEqual([{ id: projectId.toString(), name: "Support bot", limit: null, raise: 0, used: 30 }]);
     expect(data.people).toMatchObject([
       { id: member.toString(), limit: 100, source: "role", used: 30 },
       { id: admin.toString(), limit: null, source: "admin", used: 0 },
@@ -309,5 +313,120 @@ describe("reading the balance", () => {
       balance: 10_000, available: 50, canManage: false, person: { limit: 70 }, project: { limit: 50, projectName: "Support bot" },
     });
     expect(await read(hidden)).toMatchObject({ available: 70, project: null });
+  });
+});
+
+describe("asking for credits", () => {
+  const send = (route: typeof postRequest, userId: ObjectId, body: object, params: object = {}) => {
+    signedIn.id = userId.toString();
+    return route({
+      params: { orgId: orgId.toString(), ...params },
+      request: new Request("http://localhost/api", { method: "POST", body: JSON.stringify(body) }),
+    } as never);
+  };
+  const ask = (userId: ObjectId, body: object = {}) => send(postRequest, userId, { scope: "person", amount: 30, ...body });
+  const answer = (id: string, body: object, userId = admin) => send(answerRequest, userId, body, { requestId: id });
+  const open = async () => (await (await call(getLimits, admin)).json()).requests as Array<{ id: string }>;
+  const sent = (eventType: string) => db.collection(NOTIFICATIONS_COLLECTION).find({ eventType }).toArray();
+
+  it("raises the limit for this month by what the admin approves", async () => {
+    const member = await person("org_member");
+    await setLimit("role", roles.org_member, 50);
+    await charge(member, 50);
+    expect((await ask(member, { reason: " Quarterly report " })).status).toBe(201);
+    expect(await sent("credits.requested")).toMatchObject([{ userId: admin, title: "org_member asks for 30 credits" }]);
+    const [request] = await open();
+    expect(request).toMatchObject({ scope: "person", requestedBy: "org_member", amount: 30, reason: "Quarterly report" });
+    await expect(charge(member, 1)).rejects.toThrow(CreditLimitReachedError);
+
+    const res = await answer(request.id, { decision: "approve", credits: 20, note: "Go ahead" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ requests: [], people: [{ limit: 50, raise: 20, used: 50 }, {}] });
+    expect(await sent("credits.request_decided")).toMatchObject([
+      { userId: member, title: "You can use 20 more credits", message: expect.stringContaining("They wrote: Go ahead") },
+    ]);
+    await charge(member, 20);
+    await expect(charge(member, 1)).rejects.toThrow(/0 of your 70/);
+
+    await db.collection("creditRequests").updateMany({}, { $set: { month: "2020-01" } });
+    expect((await spendableCredits(db, orgId, { userId: member })).person?.limit).toBe(50);
+  });
+
+  it("raises a project's limit for everyone in it", async () => {
+    const [ann, bo] = [await person("org_member"), await person("org_member")];
+    await setLimit("project", projectId, 10);
+    expect((await ask(ann, { scope: "project", projectId: projectId.toString() })).status).toBe(201);
+    await answer((await open())[0].id, { decision: "approve", credits: 30 });
+    await charge(bo, 40, projectId);
+  });
+
+  it("keeps one open request for each limit, even when sent twice at once", async () => {
+    const member = await person("org_member");
+    await setLimit("user", member, 5);
+    const statuses = (await Promise.all([ask(member), ask(member), ask(member)])).map((res) => res.status).sort();
+    expect(statuses).toEqual([201, 409, 409]);
+    expect((await ask(member, { scope: "balance" })).status).toBe(201);
+    const balanceSeen = await (await call(getBalance, member)).json();
+    expect(balanceSeen.requested.sort()).toEqual(["balance", "person"]);
+    const first = (await open())[0].id;
+    await answer(first, { decision: "decline" });
+    expect((await ask(member)).status).toBe(201);
+  });
+
+  it("is answered once", async () => {
+    const member = await person("org_member");
+    await setLimit("user", member, 5);
+    await ask(member);
+    const [{ id }] = await open();
+    const statuses = await Promise.all([1, 2, 3].map(() => answer(id, { decision: "approve", credits: 10 })));
+    expect(statuses.map((res) => res.status).sort()).toEqual([200, 409, 409]);
+    expect(await left(member)).toBe(15);
+  });
+
+  it("ends with the month for a limit, but not for the balance", async () => {
+    const member = await person("org_member");
+    await setLimit("user", member, 5);
+    await ask(member);
+    await ask(member, { scope: "balance" });
+    const [{ id }] = await open();
+    await db.collection("creditRequests").updateOne({ scope: "person" }, { $set: { month: "2020-01" } });
+    expect(await open()).toMatchObject([{ scope: "balance" }]);
+    expect((await answer(id, { decision: "approve", credits: 10 })).status).toBe(409);
+    expect((await ask(member)).status).toBe(201);
+  });
+
+  it("about the balance is marked done, and never approved", async () => {
+    const member = await person("org_member");
+    await ask(member, { scope: "balance" });
+    const [{ id }] = await open();
+    expect((await answer(id, { decision: "approve", credits: 10 })).status).toBe(409);
+    expect((await answer(id, { decision: "done" })).status).toBe(200);
+    expect(await balance()).toBe(10_000);
+  });
+
+  it("is only for members who can spend, about limits they have, and answered by admins of the same organization", async () => {
+    const member = await person("org_member");
+    expect((await ask(member)).status).toBe(400);
+    expect((await ask(member, { scope: "project", projectId: projectId.toString() })).status).toBe(400);
+    await setLimit("user", member, 5);
+    expect((await ask(await person("viewer"), { scope: "balance" })).status).toBe(403);
+    expect((await ask(admin, { scope: "balance" })).status).toBe(400);
+    for (const body of [{ amount: 0 }, { amount: "5" }, { reason: "x".repeat(301) }, { scope: "team" }]) {
+      expect((await ask(member, body)).status, JSON.stringify(body)).toBe(400);
+    }
+    const hidden = new ObjectId();
+    await db.collection("projects").insertOne({ _id: hidden, organizationId: orgId, name: "Secret", visibility: "private", createdBy: admin });
+    expect((await ask(member, { scope: "project", projectId: hidden.toString() })).status).toBe(404);
+
+    await ask(member);
+    const [{ id }] = await open();
+    expect((await answer(id, { decision: "approve", credits: 10 }, member)).status).toBe(403);
+    const elsewhere = new ObjectId();
+    await db.collection("organizations").insertOne({ _id: elsewhere, name: "Other", status: "active" });
+    const outsider = new ObjectId();
+    await db.collection("memberships").insertOne({ userId: outsider, organizationId: elsewhere, roleId: roles.org_admin, status: "active" });
+    const res = await send(answerRequest, outsider, { decision: "approve", credits: 10 }, { orgId: elsewhere.toString(), requestId: id });
+    expect(res.status).toBe(409);
+    expect(await left(member)).toBe(5);
   });
 });

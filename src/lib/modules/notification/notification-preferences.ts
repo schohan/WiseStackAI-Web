@@ -19,6 +19,8 @@ export const IN_APP_EVENT_TYPES = [
   { type: "credits.auto_top_off_added", label: "Auto top-off buys credits (billing admins)" },
   { type: "credits.low", label: "Credits are running low (billing admins)" },
   { type: "credits.limit", label: "You near or reach your monthly credit limit, or a project does (billing admins)" },
+  { type: "credits.requested", label: "Someone asks for more credits (billing admins)" },
+  { type: "credits.request_decided", label: "Your request for credits is answered" },
 ] as const satisfies ReadonlyArray<{ type: WebhookEventType; label: string }>;
 
 /** Events that are also emailed to their recipients. Only what waits for someone to act, so inboxes stay quiet. */
@@ -30,6 +32,8 @@ export const EMAIL_EVENT_TYPES: readonly WebhookEventType[] = [
   "decision.comment.mentioned",
   "credits.auto_top_off_stopped",
   "credits.low",
+  "credits.requested",
+  "credits.request_decided",
 ];
 
 export interface NotificationPreferencesDocument {

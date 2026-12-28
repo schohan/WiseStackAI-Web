@@ -284,7 +284,7 @@ const orgNavItems = orgNavCandidates.filter((item) => {
 						roleName={formattedRoleName}
 					>
 						{showCredits && (
-							<CreditBalance client:load orgId={orgId!} canViewBilling={canViewBilling} canManageBilling={canManageBilling} />
+							<CreditBalance client:load orgId={orgId!} canViewBilling={canViewBilling} />
 						)}
 						{!hideAppNav && isSuperadmin && !assumedOrg && <AssumeOrgSwitcher client:load />}
 					</UserMenu>

@@ -3,7 +3,8 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAnyPermission, requireAuth, requirePermission, resolveTenantContext } from "../../../../../lib/middleware";
-import { spendableCredits } from "../../../../../lib/features/billing/workflows/accounts/credit-limits";
+import { spendableCredits, SPENDING_PERMISSIONS } from "../../../../../lib/features/billing/workflows/accounts/credit-limits";
+import { requestedScopes } from "../../../../../lib/features/billing/workflows/accounts/credit-requests";
 import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
@@ -31,14 +32,16 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   try {
     // A project the caller can't open is left out, and so is its limit.
     const project = await requireProjectAccess(db, orgId, session.user.id, new URL(request.url).searchParams.get("projectId"));
-    const [credits, manage] = await Promise.all([
-      spendableCredits(db, orgId, {
-        userId: new ObjectId(session.user.id),
-        projectId: project instanceof Response ? null : project._id,
-      }),
+    const userId = new ObjectId(session.user.id);
+    const projectId = project instanceof Response ? null : project._id;
+    const [credits, requested, manage, spend] = await Promise.all([
+      spendableCredits(db, orgId, { userId, projectId }),
+      requestedScopes(db, orgId, userId, projectId),
       requirePermission(db, session.user.id, orgId, "billing.manage"),
+      requireAnyPermission(db, session.user.id, orgId, [...SPENDING_PERMISSIONS]),
     ]);
-    return json({ ...credits, canManage: !(manage instanceof Response) });
+    const canManage = !(manage instanceof Response);
+    return json({ ...credits, canManage, canRequest: !canManage && !(spend instanceof Response), requested });
   } catch (err) {
     logger.error({ err }, "request failed");
     return json({ error: "Could not load credits", code: "INTERNAL_ERROR" }, 500);

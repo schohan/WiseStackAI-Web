@@ -3,8 +3,8 @@ import type { Db, ObjectId } from "mongodb";
 import { orgMembersWithPermission } from "../../../../modules/notification/notification-recipients";
 import { NotificationService } from "../../../../modules/notification/notification.service";
 import { logger } from "../../../../shared/logger";
-import type { CreditLimitUsage } from "./credit-limit-view";
-import { creditMonthStart, type CreditCap } from "./credit-limits";
+import { REQUEST_CREDITS_HASH, type CreditLimitUsage } from "./credit-limit-view";
+import { creditMonth, type CreditCap } from "./credit-limits";
 
 /** One row per notice sent, so each goes out once a month for a limit. */
 export const CREDIT_LIMIT_NOTICES_COLLECTION = "creditLimitNotices";
@@ -23,7 +23,7 @@ export async function alertCreditLimit(
   const reached = refused || usage.left === 0;
   if (!reached && usage.used < usage.limit * WARNING_SHARE) return;
   try {
-    const month = creditMonthStart().toISOString().slice(0, 7);
+    const month = creditMonth();
     const level = reached ? "reached" : "warning";
     // The limit is part of the key: once it is raised, the new one gets its own notices.
     const _id = [orgId, cap.scope, cap.targetId, month, usage.limit, level].join(":");
@@ -43,7 +43,7 @@ export async function alertCreditLimit(
       message: `${personal ? "You have" : "The project has"} used ${used} this month.${
         reached ? " A run that doesn't fit is stopped, scheduled ones too, until next month or a higher limit." : ""
       }`,
-      href: personal ? "/app" : CREDIT_LIMITS_PAGE,
+      href: personal ? `/app${reached ? REQUEST_CREDITS_HASH : ""}` : CREDIT_LIMITS_PAGE,
       severity: reached ? "critical" : "warning",
       data: { scope: cap.scope, targetId: cap.targetId.toString(), used: usage.used, limit: usage.limit, level, month },
       recipients: personal ? [cap.targetId] : await orgMembersWithPermission(db, orgId, "billing.manage"),

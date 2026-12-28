@@ -10,11 +10,14 @@ import {
   type MembershipDocument,
 } from "../../../../modules/membership/membership.schema";
 import { PROJECTS_COLLECTION, type ProjectDocument } from "../../../../modules/projects/project.schema";
+import { openCreditRequests, type OpenCreditRequest } from "./credit-requests";
 import { BillingRepository } from "./billing.repository";
 import { CREDIT_USAGE_RECORDS_COLLECTION, type CreditUsageRecordDocument } from "./billing.schema";
 import {
   CREDIT_LIMITS_COLLECTION,
+  MAX_CREDIT_LIMIT,
   creditMonthStart,
+  creditRaises,
   creditRoles,
   personLimit,
   SPENDING,
@@ -22,12 +25,12 @@ import {
   type CreditLimitScope,
 } from "./credit-limits";
 
-export const MAX_CREDIT_LIMIT = 10_000_000;
-
 export interface CreditLimitsOverview {
   balance: number;
+  requests: OpenCreditRequest[];
   roles: Array<{ id: string; name: string; limit: number | null }>;
-  projects: Array<{ id: string; name: string; limit: number | null; used: number }>;
+  /** `raise` is what was approved on top of the limit for this month. */
+  projects: Array<{ id: string; name: string; limit: number | null; raise: number; used: number }>;
   people: Array<{
     id: string;
     name: string;
@@ -37,6 +40,7 @@ export interface CreditLimitsOverview {
     limit: number | null;
     /** Where it comes from: their own setting, their role, nowhere, or an admin, who has none. */
     source: "own" | "role" | "none" | "admin";
+    raise: number;
     used: number;
   }>;
 }
@@ -81,7 +85,7 @@ async function rolesAndPeople(db: Db, orgId: ObjectId) {
 }
 
 export async function getCreditLimits(db: Db, orgId: ObjectId): Promise<CreditLimitsOverview> {
-  const [limits, { roles, people, managers, spenders }, projects, byPerson, byProject, balance] = await Promise.all([
+  const [limits, { roles, people, managers, spenders }, projects, byPerson, byProject, balance, raises, requests] = await Promise.all([
     db.collection<CreditLimitDocument>(CREDIT_LIMITS_COLLECTION).find({ organizationId: orgId }).toArray(),
     rolesAndPeople(db, orgId),
     db
@@ -92,6 +96,8 @@ export async function getCreditLimits(db: Db, orgId: ObjectId): Promise<CreditLi
     usedBy(db, orgId, "createdBy"),
     usedBy(db, orgId, "projectId"),
     new BillingRepository(db, orgId).getBalance(),
+    creditRaises(db, orgId),
+    openCreditRequests(db, orgId),
   ]);
   const users = await db
     .collection<{ _id: ObjectId; name?: string; email?: string }>(AUTH_COLLECTIONS.users)
@@ -102,6 +108,7 @@ export async function getCreditLimits(db: Db, orgId: ObjectId): Promise<CreditLi
 
   return {
     balance,
+    requests,
     roles: roles
       .filter((role) => spenders.has(role._id.toString()) && !managers.has(role._id.toString()))
       .map((role) => ({ id: role._id.toString(), name: role.name, limit: limitOf("role", role._id)?.monthlyCredits ?? null })),
@@ -109,6 +116,7 @@ export async function getCreditLimits(db: Db, orgId: ObjectId): Promise<CreditLi
       id: project._id.toString(),
       name: project.name,
       limit: limitOf("project", project._id)?.monthlyCredits ?? null,
+      raise: raises.get(project._id.toString()) ?? 0,
       used: byProject.get(project._id.toString()) ?? 0,
     })),
     people: users
@@ -129,6 +137,7 @@ export async function getCreditLimits(db: Db, orgId: ObjectId): Promise<CreditLi
             .filter((name): name is string => Boolean(name)),
           limit,
           source,
+          raise: raises.get(user._id.toString()) ?? 0,
           used: byPerson.get(user._id.toString()) ?? 0,
         };
       })

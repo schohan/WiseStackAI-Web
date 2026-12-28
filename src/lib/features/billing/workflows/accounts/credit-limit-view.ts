@@ -5,6 +5,7 @@ import type { CreditLevel } from "./credit-level";
 export interface CreditLimitUsage {
   /** The person's own limit, or the whole project's. */
   scope: "person" | "project";
+  /** This month, with what an admin added to it. */
   limit: number;
   used: number;
   left: number;
@@ -34,14 +35,29 @@ export function creditBlocker(
 
 const count = (value: number) => value.toLocaleString("en-US");
 
-/** "20 of your 500 credits left this month", for the limit that is the tightest. Null when no limit is tighter than the balance. */
+/** What someone can ask for: a higher limit of their own or a project's, or credits for the organization. */
+export type CreditRequestScope = "person" | "project" | "balance";
+
+export const CREDIT_REQUEST_TEXT_MAX = 300;
+/** Opens the request form from the account menu, e.g. from a notice. */
+export const REQUEST_CREDITS_HASH = "#request-credits";
+
+export function creditsLeft(credits: Pick<SpendableCredits, "balance" | "person" | "project">, scope: CreditRequestScope): number {
+  return Math.max(0, scope === "balance" ? credits.balance : (credits[scope]?.left ?? 0));
+}
+
+/** What limits someone most: their own limit, the project's, or the balance. */
+export function tightestScope(credits: SpendableCredits): CreditRequestScope {
+  if (credits.available >= credits.balance) return "balance";
+  return credits.person?.left === credits.available ? "person" : "project";
+}
+
+/** "20 of your 500 credits left this month", for the tightest limit. Null when the balance is tighter. */
 export function tightestLimitText(credits: SpendableCredits): string | null {
-  if (credits.available >= credits.balance) return null;
-  const { person, project } = credits;
-  if (person && person.left === credits.available) {
-    return `${count(person.left)} of your ${count(person.limit)} credits left this month`;
-  }
-  return project ? `${count(project.left)} of this project's ${count(project.limit)} credits left this month` : null;
+  const scope = tightestScope(credits);
+  const usage = scope === "balance" ? null : credits[scope];
+  if (!usage) return null;
+  return `${count(usage.left)} of ${scope === "person" ? "your" : "this project's"} ${count(usage.limit)} credits left this month`;
 }
 
 /** Why a charge of `needed` credits can't be made, or null when it can. */

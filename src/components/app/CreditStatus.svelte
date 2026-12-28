@@ -19,7 +19,7 @@
 	const badge = $derived(`badge whitespace-nowrap ${out ? "badge--danger" : "badge--warning"}`);
 	const label = $derived(out ? "Out of credits" : "Credits low");
 	const detail = $derived(
-		`${credits?.balance.toLocaleString()} credits left.${canViewBilling ? "" : " Ask an organization admin to add more."}`,
+		`${credits?.balance.toLocaleString()} credits left.${canViewBilling ? "" : " You can ask for more in the account menu."}`,
 	);
 </script>
 

@@ -33,7 +33,7 @@ Trigger: a member with `billing.view` opens Settings → Billing.
 
 Trigger: any page of the app. Every member spends from the one balance, so every member sees it.
 
-- `GET billing/balance?projectId=` returns `{ balance, level, available, person, project, canManage }`. `person` and
+- `GET billing/balance?projectId=` returns `{ balance, level, available, person, project, canManage, canRequest, requested }`. `person` and
   `project` are the monthly limits that apply to the caller (below), and `available` is the most they can spend now. A
   project they can't open is left out. `credit-level.ts` sets the level:
   `low` at 25% of the plan's monthly credits, `very_low` at 10%, `out` at zero or below. Free and Enterprise have no monthly
@@ -146,6 +146,21 @@ Without any limit, a charge only checks the balance.
 - `credits.limit` tells a member at 80% and when a run is stopped, and billing admins about a project, once a month for
   each limit (`credit-limit-alert.ts`, `creditLimitNotices`).
 
+### Members ask for credits
+
+Trigger: **Request credits** (`CreditAction.svelte`, `RequestCreditsDialog.svelte`), in the account menu or beside a message
+that credits stopped a run. Organization admins see **Add credits** or **Change the limit** there instead.
+
+1. `POST billing/requests` saves an open `creditRequests` row for the person's limit, a project's, or the balance, and
+   sends `credits.requested` in the app and by email to people with `billing.manage`. One can be open for each person and
+   limit; a second answers 409 `ALREADY_REQUESTED`.
+2. Admins answer in Settings → Credit limits (`CreditRequests.svelte`, `POST billing/requests/[requestId]`): approve an
+   amount, or decline. A request about the balance is marked done after they buy credits; approving never charges a card.
+   Each is answered once; a second answer gets 409 `NOT_OPEN`.
+3. An approved request is the raise: `creditRaises()` adds this month's to the limit. Nothing has to be put back next
+   month. An open request about a limit ends with its month.
+4. The member gets `credits.request_decided` in the app and by email, and their page shows the new limit by itself.
+
 ### Low-credit notices
 
 Trigger: the deduct that takes the balance to `low` or `very_low` (`low-credit-alert.ts`, called by `deductCredits`).
@@ -209,8 +224,9 @@ the billing account):
 | Check | Routes | Enforced by |
 | --- | --- | --- |
 | `project.read` or `billing.view` | `GET billing/balance` | `requireAnyPermission` in `balance.ts` |
+| Can spend (`SPENDING_PERMISSIONS`), without `billing.manage` | `POST billing/requests` | `requests/index.ts` |
 | `billing.view` | `GET billing`, `credits`, `plans`, `credit-packs`, `purchases`, `spend` | `requirePermission` in `pages/api/orgs/[orgId]/billing/` |
-| `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*`, `auto-top-off`, `confirm`, `limits` | same |
+| `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*`, `auto-top-off`, `confirm`, `limits`, `requests/[requestId]` | same |
 | Org admin | `mock-purchase`, `mock-change-plan` | `requireOrgAdmin` |
 | Stripe signature | `/api/webhooks/stripe` | `constructWebhookEvent` in `stripe.ts` |
 | Superadmin | `pages/api/admin/billing/` | `requireSuperadmin` |
@@ -222,6 +238,7 @@ the billing account):
 | `billingAccounts` | write | Plan, limits override, usage, credit balance, Stripe ids, auto top-off, when low-credit notices were sent |
 | `creditUsageRecords` | write | Signed ledger rows with reason, references and spend attribution |
 | `creditLimits` | write | Monthly limits: `scope` (`role`, `project`, `user`), `targetId`, `monthlyCredits` |
+| `creditRequests` | write | Requests for credits and their answers; approved ones raise a limit for their `month` |
 | `creditLimitNotices` | write | Which limit notices were sent this month |
 | `billingCommerceEvents` | write | Purchases, plan changes, grants, renewals, payment status |
 | `stripeEvents` | write | One row per webhook event: type, status, attempts, error |
@@ -267,6 +284,7 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 | `lib/features/billing/workflows/accounts/auto-top-off-queue.ts` / `auto-top-off-job.ts` | Its job |
 | `lib/features/billing/workflows/accounts/auto-top-off-login.ts` | Checks a member's organizations at sign-in |
 | `lib/features/billing/workflows/accounts/credit-limits.ts` | Monthly limits: which apply and what is used |
+| `lib/features/billing/workflows/accounts/credit-requests.ts` | Asking for credits and answering |
 | `lib/features/billing/workflows/accounts/credit-limit-settings.ts` | Reading and changing limits |
 | `lib/features/billing/workflows/accounts/credit-level.ts` | How low a balance is |
 | `lib/features/billing/workflows/accounts/credit-balance-events.ts` | The live balance in the browser |
@@ -296,7 +314,7 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 
 - Invoice list API (Stripe portal only) and a cross-org admin billing dashboard.
 - Soft-limit warnings at 80%; limits block at 100%.
-- Members asking for credits. Credit limits per team, or by day or week.
+- Credit limits per team, or by day or week.
 
 ## Open work
 

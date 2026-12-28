@@ -18,9 +18,10 @@ import {
   type CreditUsageRecordDocument,
 } from "./billing.schema";
 import { creditLevel } from "./credit-level";
-import type { CreditLimitUsage, SpendableCredits } from "./credit-limit-view";
+import type { CreditLimitUsage, CreditRequestScope, SpendableCredits } from "./credit-limit-view";
 
 export const CREDIT_LIMITS_COLLECTION = "creditLimits";
+export const MAX_CREDIT_LIMIT = 10_000_000;
 export type CreditLimitScope = "role" | "project" | "user";
 
 export interface CreditLimitDocument {
@@ -34,6 +35,28 @@ export interface CreditLimitDocument {
   updatedBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export const CREDIT_REQUESTS_COLLECTION = "creditRequests";
+
+/** A member's request for credits. An approved one is what raises a limit for its month. */
+export interface CreditRequestDocument {
+  _id: ObjectId;
+  organizationId: ObjectId;
+  userId: ObjectId;
+  scope: CreditRequestScope;
+  /** The person, the project, or for `balance` the organization. */
+  targetId: ObjectId;
+  amount: number;
+  reason?: string;
+  /** The month it is for, e.g. 2026-12. Null for the balance, which has no month. */
+  month: string | null;
+  status: "open" | "approved" | "declined" | "done";
+  approvedCredits?: number;
+  note?: string;
+  decidedBy?: ObjectId;
+  decidedAt?: Date;
+  createdAt: Date;
 }
 
 /** Who and what a charge is for. */
@@ -64,8 +87,25 @@ export function creditMonthStart(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
+export function creditMonth(): string {
+  return creditMonthStart().toISOString().slice(0, 7);
+}
+
+/** Credits approved on top of limits this month, by person or project. */
+export async function creditRaises(db: Db, orgId: ObjectId): Promise<Map<string, number>> {
+  const rows = await db
+    .collection<CreditRequestDocument>(CREDIT_REQUESTS_COLLECTION)
+    .find({ organizationId: orgId, month: creditMonth(), status: "approved" })
+    .toArray();
+  const raises = new Map<string, number>();
+  for (const { targetId, approvedCredits = 0 } of rows) {
+    raises.set(targetId.toString(), (raises.get(targetId.toString()) ?? 0) + approvedCredits);
+  }
+  return raises;
+}
+
 /** Permissions whose work costs credits. */
-const SPENDING_PERMISSIONS = ["benchmark.run", "quickCompare.run", "dataset.create"];
+export const SPENDING_PERMISSIONS = ["benchmark.run", "quickCompare.run", "dataset.create"] as const;
 
 /**
  * Which of these roles manage billing (they set the limits, so they have none of their own) and which
@@ -144,7 +184,9 @@ export async function creditCapsFor(db: Db, orgId: ObjectId, spender: CreditSpen
       .findOne({ _id: projectId, organizationId: orgId }, { projection: { name: 1 } });
     caps.push({ scope: "project", targetId: projectId, limit: projectLimit, projectName: project?.name });
   }
-  return caps;
+  if (caps.length === 0) return caps;
+  const raises = await creditRaises(db, orgId);
+  return caps.map((cap) => ({ ...cap, limit: cap.limit + (raises.get(cap.targetId.toString()) ?? 0) }));
 }
 
 /** How much of a limit is used this month. Inside a charge, pass its session. */
