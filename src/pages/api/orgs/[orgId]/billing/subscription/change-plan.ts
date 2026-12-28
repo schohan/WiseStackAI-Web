@@ -12,7 +12,7 @@ import {
 } from "../../../../../../lib/features/billing/workflows/accounts/stripe";
 import { getPaidPlan } from "../../../../../../lib/features/billing/workflows/accounts/catalog";
 import { getStripePriceId } from "../../../../../../lib/features/billing/workflows/accounts/stripe-catalog";
-import { isStripeConfigured } from "../../../../../../lib/features/billing/workflows/accounts/stripe-client";
+import { isStripeConfigured, sellingPausedResponse } from "../../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { BillingRepository } from "../../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingService } from "../../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
@@ -147,6 +147,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       });
     }
 
+    // Moving down, above, takes no payment, so it stays open.
+    const paused = sellingPausedResponse();
+    if (paused) return paused;
     const { result, commerceEventKey } = await upgradeSubscription({
       subscriptionId: account.stripeSubscriptionId,
       newPriceId: await getStripePriceId(target),

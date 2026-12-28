@@ -3,6 +3,7 @@
  * a missing or wrong setting fails at once with the names, not later on the first request or job.
  * `main.mjs check-env` runs it alone.
  */
+import { stripeKeyMode, stripeKeyProblem } from "../lib/features/billing/workflows/accounts/stripe-key";
 import { isDeployEnv, isProductionEnv, llmOverrideAllowed } from "../lib/shared/node-env";
 
 export type RuntimeCommand = "web" | "worker" | "all" | "migrate" | "maintenance";
@@ -43,6 +44,17 @@ export function checkEnv(env: NodeJS.ProcessEnv, command: RuntimeCommand): EnvCh
   }
   if (has(env, "LLM_OVERRIDE_URL") && (serves || runsJobs) && !llmOverrideAllowed(env.NODE_ENV, env.ENVIRONMENT)) {
     problems.push("LLM_OVERRIDE_URL is for development and the dev and test environments only; unset it.");
+  }
+
+  const stripeKey = (env.STRIPE_SECRET_KEY ?? "").trim();
+  if (stripeKey && command !== "migrate") {
+    const problem = stripeKeyProblem(stripeKey, env.ENVIRONMENT);
+    if (problem) problems.push(problem);
+    // Without it every webhook is refused, so nobody's plan would renew.
+    if (production && serves) need("STRIPE_WEBHOOK_SECRET");
+    if (stripeKeyMode(stripeKey) === "live" && /^(true|1)$/i.test((env.BILLING_MOCK_PAYMENTS ?? "").trim())) {
+      problems.push("BILLING_MOCK_PAYMENTS gives plans and credits away; unset it where STRIPE_SECRET_KEY is a live key.");
+    }
   }
 
   const storage = (env.FILE_STORAGE_PROVIDER ?? "local").trim().toLowerCase();

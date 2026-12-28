@@ -17,7 +17,8 @@ Next, each on its own:
 - [x] Step 4. Auto top-off charges the saved card: agreement, monthly limit, one charge at a time, pause and email when a payment fails. Clicked through with a stand-in for Stripe, not yet in a sandbox.
 - [x] Found in the first sandbox purchase: with no webhook (`stripe listen` wasn't running) paid credits never arrived. The billing page now asks Stripe itself, and the log says when webhooks are missing or refused.
 - [x] Step 5. Refunds (admin page or Stripe) and disputes take back credits, and return them when a refund fails or a dispute is won. Not yet in a sandbox.
-- [ ] Step 6. Go live: key checks at startup, pricing and terms pages.
+- [x] Step 6. Ready to go live: key checks at startup, `BILLING_CHECKOUT_ENABLED`, pricing and terms pages, steps in runbook 09.
+- [ ] Try everything in the sandbox, decide on sales tax, have the terms reviewed (governing law is still a placeholder), then go live with runbook 09.
 
 ---
 

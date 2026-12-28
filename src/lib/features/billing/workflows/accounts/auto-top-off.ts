@@ -31,7 +31,7 @@ import {
 } from "./commerce-event.schema";
 import { recordPaidCredits } from "./paid-credits";
 import { createCardSetupSession } from "./stripe";
-import { getStripe } from "./stripe-client";
+import { getStripe, isSellingEnabled } from "./stripe-client";
 
 const PURPOSE = "auto_top_off";
 
@@ -312,6 +312,7 @@ export async function onTopOffPaid(db: Db, payment: Stripe.PaymentIntent): Promi
  * with the same one can't charge again, so a worker that died halfway can be replaced.
  */
 export async function runAutoTopOff(db: Db, orgId: ObjectId, attempt: string): Promise<void> {
+  if (!isSellingEnabled()) return;
   const account = await accounts(db).findOne({ organizationId: orgId });
   const settings = active(account);
   if (!account || !settings || !isLow(account, settings.threshold)) return;

@@ -96,6 +96,15 @@ export const stripe = {
   get webhookSecret(): string | undefined {
     return getEnv("STRIPE_WEBHOOK_SECRET");
   },
+  /** BILLING_CHECKOUT_ENABLED: `false` stops new sales and auto top-off; existing plans still renew. Default on. */
+  get checkoutEnabled(): boolean {
+    const raw = getEnv("BILLING_CHECKOUT_ENABLED")?.trim().toLowerCase();
+    return raw !== "false" && raw !== "0";
+  },
+  /** The deployment's name, which decides whether a live key may be used. */
+  get environment(): string | undefined {
+    return getEnv("ENVIRONMENT");
+  },
   /** Whether Stripe is configured (has secret key). */
   get isConfigured(): boolean {
     return Boolean(stripe.secretKey);

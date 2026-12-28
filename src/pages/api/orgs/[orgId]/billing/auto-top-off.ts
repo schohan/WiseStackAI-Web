@@ -26,7 +26,7 @@ import {
   mockPaymentsDisabledResponse,
   mockPaymentsEnabled,
 } from "../../../../../lib/features/billing/workflows/accounts/mock-payments";
-import { isStripeConfigured } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
+import { isStripeConfigured, sellingPausedResponse } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { createAuditEntry } from "../../../../../lib/modules/audit/audit.helper";
 import { logger } from "../../../../../lib/shared/logger";
 
@@ -148,6 +148,9 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         jsonResponse({ error: "Billing is not configured", code: "STRIPE_NOT_CONFIGURED" }, 503)
       );
     }
+
+    const paused = sellingPausedResponse();
+    if (paused) return paused;
 
     const choice = {
       threshold: Number(body.threshold),

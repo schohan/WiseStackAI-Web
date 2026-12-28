@@ -14,15 +14,6 @@ export interface StripeChange {
   apply: () => Promise<string | void>;
 }
 
-export type StripeMode = "sandbox" | "live";
-
-/** Which account a secret key belongs to; null when it isn't a server key. */
-export function stripeKeyMode(key: string): StripeMode | null {
-  if (/^(sk|rk)_test_/.test(key)) return "sandbox";
-  if (/^(sk|rk)_live_/.test(key)) return "live";
-  return null;
-}
-
 /** Lists what has to change. Nothing changes until each `apply` is called, in order. */
 export async function planStripeSync(client: Stripe, webhookUrl: string | null): Promise<StripeChange[]> {
   const changes: StripeChange[] = [];

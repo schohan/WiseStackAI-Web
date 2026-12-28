@@ -174,6 +174,8 @@ Env vars, read in `src/lib/config.ts`:
 | --- | --- |
 | `STRIPE_SECRET_KEY` | Stripe calls fail |
 | `STRIPE_WEBHOOK_SECRET` | Webhooks are rejected |
+| `BILLING_CHECKOUT_ENABLED` | On. `false` stops checkouts, upgrades and auto top-off (503 `SELLING_PAUSED`); renewals, refunds, cancellations and webhooks keep working |
+| `ENVIRONMENT` | Live Stripe keys are refused. Only `production` may use one, and it refuses sandbox keys (`stripe-key.ts`, at startup and before any Stripe call) |
 | `BILLING_MOCK_PAYMENTS` | Simulated purchases, plan changes and auto top-off are on outside production unless `STRIPE_SECRET_KEY` is set, and off in production (`mockPayments` in `lib/config.ts`, checked by `lib/features/billing/workflows/accounts/mock-payments.ts`). `true` turns them on in production; use it only on a demo deployment |
 
 ### Products and prices in Stripe

@@ -1,4 +1,5 @@
 /** `pnpm stripe:sync`, run against an in-memory Stripe account. */
+import { stripeKeyMode } from "../../../lib/features/billing/workflows/accounts/stripe-key.js";
 import { describe, it, expect, beforeEach } from "vitest";
 import type Stripe from "stripe";
 import {
@@ -9,7 +10,6 @@ import {
 } from "../../../lib/features/billing/workflows/accounts/catalog.js";
 import {
   planStripeSync,
-  stripeKeyMode,
 } from "../../../lib/features/billing/workflows/accounts/stripe-sync.js";
 
 type Row = Record<string, any>;

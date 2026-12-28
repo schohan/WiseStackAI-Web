@@ -22,6 +22,8 @@
 		mockPayments?: boolean;
 		/** Stripe is set up, so customers can pay here. */
 		stripePayments?: boolean;
+		/** New purchases are switched off for now; plans still renew. */
+		sellingPaused?: boolean;
 	}
 
 	let {
@@ -30,6 +32,7 @@
 		canManageBilling = false,
 		mockPayments = false,
 		stripePayments = false,
+		sellingPaused = false,
 	}: Props = $props();
 
 	interface BillingSnapshot extends PlanAccountView {
@@ -452,6 +455,13 @@
 		{#if canPurchaseCredits && mockPayments}
 			<MockCreditPurchaseForm {orgId} onPurchased={loadAll} />
 			<MockPlanChangeForm {orgId} currentPlan={billing.plan} onPlanChanged={loadAll} />
+		{:else if canPurchaseCredits && sellingPaused}
+			<p class="notice notice--info" role="status">
+				New purchases and auto top-off are paused for now.
+				{#if billing.subscription}
+					Your plan still renews. To cancel it, open Payment method and invoices above.
+				{/if}
+			</p>
 		{:else if canPurchaseCredits && stripePayments}
 			<CreditPackPicker {orgId} />
 			<AutoTopOff {orgId} balance={billing.creditBalance} onchanged={loadAll} />

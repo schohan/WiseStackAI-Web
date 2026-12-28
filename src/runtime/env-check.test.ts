@@ -55,6 +55,20 @@ describe("checkEnv", () => {
     });
   });
 
+  it("lets a live Stripe key start only in production, and a sandbox key only elsewhere", () => {
+    const stripe = (ENVIRONMENT: string | undefined, STRIPE_SECRET_KEY: string, more = {}) =>
+      checkEnv({ ...base, ENVIRONMENT, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: "whsec_x", ...more }, "web");
+    const ok = { missing: [], problems: [] };
+    expect(stripe("production", "sk_live_x")).toEqual(ok);
+    expect(stripe("staging", "sk_test_x")).toEqual(ok);
+    expect(stripe("production", "rk_test_x").problems[0]).toContain("is a sandbox key");
+    expect(stripe("staging", "sk_live_x").problems[0]).toContain("is a live key");
+    expect(stripe(undefined, "sk_live_x").problems[0]).toContain("is a live key");
+    expect(stripe("production", "pk_live_x").problems[0]).toContain("must start with");
+    expect(stripe("production", "sk_live_x", { STRIPE_WEBHOOK_SECRET: "" }).missing).toEqual(["STRIPE_WEBHOOK_SECRET"]);
+    expect(stripe("production", "sk_live_x", { BILLING_MOCK_PAYMENTS: "true" }).problems).toHaveLength(1);
+  });
+
   it("flags wrong values", () => {
     const result = checkEnv({ ...base, INFERENCE_MODE: "fake", ROLE: "both", LLM_OVERRIDE_URL: "http://x" }, "worker");
     expect(result.problems).toHaveLength(3);

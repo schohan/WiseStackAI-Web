@@ -1,6 +1,8 @@
 import type { APIContext } from "astro";
+import { stripe as stripeConfig } from "../../../lib/config";
 import { getMongoDb } from "../../../lib/db-config";
 import { constructWebhookEvent } from "../../../lib/features/billing/workflows/accounts/stripe";
+import { stripeKeyMode } from "../../../lib/features/billing/workflows/accounts/stripe-key";
 import { handleStripeWebhookEvent } from "../../../lib/features/billing/workflows/accounts/stripe-webhooks";
 import { logger } from "../../../lib/shared/logger";
 
@@ -29,6 +31,15 @@ export async function POST({ request }: APIContext): Promise<Response> {
     );
     const message = err instanceof Error ? err.message : "Webhook signature verification failed";
     return new Response(message, { status: 400 });
+  }
+
+  // Signing secrets differ between the sandbox and live, so this only happens when settings are mixed up.
+  if (event.livemode !== (stripeKeyMode(stripeConfig.secretKey ?? "") === "live")) {
+    logger.error(
+      { stripeEventId: event.id, livemode: event.livemode },
+      "Stripe webhook refused: STRIPE_WEBHOOK_SECRET and STRIPE_SECRET_KEY are from different modes (sandbox and live)",
+    );
+    return new Response("Wrong Stripe mode for this deployment", { status: 400 });
   }
 
   logger.info({ stripeEventId: event.id, stripeEventType: event.type }, "Stripe webhook received");

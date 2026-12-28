@@ -784,7 +784,39 @@ describe("POST billing/confirm, when the webhook never came", () => {
   });
 });
 
+describe("BILLING_CHECKOUT_ENABLED=false", () => {
+  it("stops checkouts and upgrades, but not moving down or renewals", async () => {
+    vi.stubEnv("BILLING_CHECKOUT_ENABLED", "false");
+    await seedOrg({ plan: "starter", stripeSubscriptionId: SUB });
+    subscription();
+    const { POST: checkout } = await import("../../../pages/api/orgs/[orgId]/billing/checkout.js");
+    const { POST: change } = await import("../../../pages/api/orgs/[orgId]/billing/subscription/change-plan.js");
+    for (const res of [
+      await call(checkout, { ...urls, mode: "one_time", packId: "medium" }),
+      await call(change, { plan: "growth" }),
+    ]) {
+      expect(res.status).toBe(503);
+      expect((await res.json()).code).toBe("SELLING_PAUSED");
+    }
+    expect(stripeApi.createCheckout).not.toHaveBeenCalled();
+    expect(stripeApi.updateSubscription).not.toHaveBeenCalled();
+    await send("invoice.paid", invoice("in_renew", "subscription_cycle"));
+    expect((await account())?.creditBalance).toBe(10_000);
+  });
+});
+
 describe("POST /api/webhooks/stripe", () => {
+  it("refuses a live event while the key is for the sandbox", async () => {
+    await seedOrg();
+    const { default: StripeSdk } = await vi.importActual<typeof import("stripe")>("stripe");
+    const { POST } = await import("../../../pages/api/webhooks/stripe.js");
+    const body = JSON.stringify({ ...event("checkout.session.completed", packSession()), livemode: true });
+    const signature = new StripeSdk("sk_test_unused").webhooks.generateTestHeaderString({ payload: body, secret: WEBHOOK_SECRET });
+    const request = new Request("http://localhost/", { method: "POST", body, headers: { "stripe-signature": signature } });
+    expect((await POST({ request } as never)).status).toBe(400);
+    expect((await account())?.creditBalance).toBe(0);
+  });
+
   it("accepts a signed event and refuses a forged one", async () => {
     await seedOrg();
     const { default: StripeSdk } = await vi.importActual<typeof import("stripe")>("stripe");

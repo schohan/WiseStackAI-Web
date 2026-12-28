@@ -14,7 +14,7 @@ import {
 } from "../../../../../lib/modules/organization/organization.schema";
 import { getCreditPack, getPaidPlan } from "../../../../../lib/features/billing/workflows/accounts/catalog";
 import { getStripePriceId } from "../../../../../lib/features/billing/workflows/accounts/stripe-catalog";
-import { isStripeConfigured } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
+import { isStripeConfigured, sellingPausedResponse } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
 import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
@@ -53,6 +53,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       503,
     );
   }
+  const paused = sellingPausedResponse();
+  if (paused) return paused;
 
   let body: {
     mode?: string;

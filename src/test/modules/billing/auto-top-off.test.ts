@@ -267,6 +267,13 @@ describe("charging", () => {
     expect(await notices()).toMatchObject([{ title: "Auto top-off reached its monthly limit" }]);
   });
 
+  it("charges nothing while selling is switched off", async () => {
+    vi.stubEnv("BILLING_CHECKOUT_ENABLED", "false");
+    await seed(100);
+    await runAutoTopOff(db, orgId, "a1");
+    expect(api.pay).not.toHaveBeenCalled();
+  });
+
   it("charges nothing for a suspended organization", async () => {
     await seed(100);
     await db.collection("organizations").insertOne({ _id: orgId, status: "suspended" });

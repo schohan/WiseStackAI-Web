@@ -12,7 +12,8 @@ import "../src/lib/load-env.js";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import Stripe from "stripe";
-import { planStripeSync, stripeKeyMode } from "../src/lib/features/billing/workflows/accounts/stripe-sync.js";
+import { stripeKeyMode } from "../src/lib/features/billing/workflows/accounts/stripe-key.js";
+import { planStripeSync } from "../src/lib/features/billing/workflows/accounts/stripe-sync.js";
 
 function webhookUrl(site: string | undefined): string | null {
   if (!site) return null;

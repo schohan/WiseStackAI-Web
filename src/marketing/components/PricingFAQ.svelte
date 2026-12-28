@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { CREDIT_PACKS } from "../../lib/features/billing/workflows/accounts/catalog";
   import { FREE_SEED_CREDITS } from "../../lib/features/billing/workflows/accounts/plan-config";
   interface FaqItem {
     question: string;
     answer: string;
   }
+
+  const packs = CREDIT_PACKS.map(
+    ({ credits, priceUsd }) => `${credits.toLocaleString("en-US")} for $${priceUsd.toLocaleString("en-US")}`,
+  ).join(", ");
 
   const faqs: FaqItem[] = [
     {
@@ -27,9 +32,19 @@
         "A run that needs more credits than you have will not start. Any member who manages billing can buy a credit pack or upgrade the plan from Billing, then start the run again.",
     },
     {
-      question: "How do I change my plan?",
+      question: "What do extra credits cost?",
       answer:
-        "Start with a free organization. Organization admins can manage plans and credits in Billing. Contact sales for Enterprise.",
+        `1¢ each, on any plan: ${packs}. Buy a pack whenever you like, or turn on auto top-off to buy one when your balance runs low, up to a monthly limit you set. Unused credits stay in your balance.`,
+    },
+    {
+      question: "How do I change or cancel my plan?",
+      answer:
+        "Organization admins do both in Billing. An upgrade starts right away. A cancellation or a move to a lower plan starts when the month you paid for ends, and your credits stay. Contact sales for Enterprise.",
+    },
+    {
+      question: "Can I get a refund?",
+      answer:
+        "Yes, for credit packs: contact us within 14 days and we refund the credits you haven't used. Plan months aren't refunded, but you can cancel at any time and won't be charged again.",
     },
   ];
 

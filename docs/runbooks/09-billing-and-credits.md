@@ -56,6 +56,23 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 2. Set the `STRIPE_WEBHOOK_SECRET` it prints, and restart.
 3. Run it again after an update that adds webhook events, or Stripe won't send them.
 
+**Go live**
+
+The same build runs in both; only `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` differ.
+
+1. In Stripe, activate the account: business details, bank account, branding and the name shown on card statements.
+2. In the live Dashboard, turn on receipts, emails for failed payments, and payment retries that cancel the subscription after the last one.
+3. Decide on sales tax or VAT. The app doesn't add tax yet.
+4. From a shell with the live key: `pnpm stripe:sync --live --url https://<domain>`. Check the list it shows, then type `live`.
+5. In production's `control.env` set `ENVIRONMENT=production` (the deploy scripts do), `STRIPE_SECRET_KEY` and the `STRIPE_WEBHOOK_SECRET` it printed. Leave `BILLING_MOCK_PAYMENTS` out. Restart. The app refuses to start with a sandbox key, or without the webhook secret.
+6. Buy the $25 pack with a real card, check the credits arrive, then refund it from Platform Ops.
+
+Use a separate database: customers and subscriptions from the sandbox don't exist in live mode.
+
+**Stop selling for a while:** set `BILLING_CHECKOUT_ENABLED=false` and restart web and worker. Billing says new purchases are paused. Plans still renew, and refunds and cancellations still work.
+
+**Suspending an organization** stops its auto top-off, but Stripe keeps billing its plan. Cancel the subscription in Stripe too if it shouldn't be charged.
+
 **Change a price or credit amount**
 
 1. Edit `catalog.ts`, then run `pnpm stripe:sync` against each account around the time you deploy. Until both are done, checkout refuses to open rather than charge the wrong amount.
@@ -98,6 +115,8 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | Log says "Stripe webhook refused" | `STRIPE_WEBHOOK_SECRET` belongs to another webhook. `stripe listen` prints its own | Set the right one and restart |
 | Billing says the payment is still being processed | A bank payment that takes days, or Stripe can't be reached | Look for "Could not confirm a purchase with Stripe" in the log. Opening Billing again checks once more |
 | The balance is below zero | A refund or dispute took back credits that were already used | Expected. Buying credits, or an admin grant, brings it back |
+| "New purchases are paused" (503 `SELLING_PAUSED`) | `BILLING_CHECKOUT_ENABLED=false` | Remove it and restart |
+| Startup or the log says the key is a sandbox or live key | The key doesn't fit `ENVIRONMENT` | Use a live key in production only |
 | "Stripe is not configured" | No `STRIPE_SECRET_KEY` | Set it, or use the mock purchase in development |
 | 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off and Stripe isn't set up | Set up Stripe. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
 | Auto top-off never fires | No worker is running, or Billing shows it paused or at its monthly limit | Start the worker; or turn it on again or raise the limit on Billing |
