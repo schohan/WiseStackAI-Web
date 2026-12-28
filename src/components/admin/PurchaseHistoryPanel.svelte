@@ -45,6 +45,7 @@
 		credit_purchase: "Credit purchase",
 		plan_change: "Plan change",
 		admin_grant: "Admin grant",
+		admin_adjustment: "Credits removed by admin",
 		subscription_renewal: "Renewal",
 		payment_failed: "Payment failed",
 	};
@@ -80,6 +81,11 @@
 		} catch {
 			return "—";
 		}
+	}
+
+	function formatChange(credits: number): string {
+		if (credits === 0) return "—";
+		return `${credits > 0 ? "+" : "−"}${Math.abs(credits).toLocaleString()}`;
 	}
 
 	function formatMoney(cents: number | null, currency: string | null): string {
@@ -200,8 +206,8 @@
 		<div>
 			<h2 class="text-sm font-medium text-slate-700 dark:text-slate-300">Purchase history</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-				Credit purchases, plan changes, admin grants, and payment outcomes.
-				Credits apply when status is paid, simulated, or comped.
+				Credit purchases, plan changes, admin adjustments, and payment outcomes.
+				A pending or failed payment adds nothing.
 			</p>
 		</div>
 		<button
@@ -251,7 +257,7 @@
 								{/if}
 							</td>
 							<td class="px-2 py-2 text-slate-700 dark:text-slate-300">
-								{event.creditsAdded > 0 ? `+${event.creditsAdded.toLocaleString()}` : "—"}
+								{formatChange(event.creditsAdded)}
 							</td>
 							<td class="px-2 py-2 text-slate-700 dark:text-slate-300">
 								{formatMoney(event.amountCents, event.currency)}

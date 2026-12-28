@@ -28,7 +28,7 @@ export const adminTopics = {
 	"admin-tenant": {
 		title: "Tenant details",
 		subtitle: "One organization's account, billing and controls.",
-		purpose: "Check an organization's health, add credits, or change its limits and features.",
+		purpose: "Check an organization's health, adjust its credits, or change its limits and features.",
 		sections: [
 			{
 				title: "Actions",
@@ -41,9 +41,9 @@ export const adminTopics = {
 			{
 				title: "Billing",
 				items: [
-					{ term: "Add credits", text: "a whole number above 0. Give the reason: it shows in the purchase history." },
+					{ term: "Adjust credits", text: "add, subtract or set the balance. You can't take it below 0. Refunding a payment takes its credits back by itself. The reason is required and is saved in the audit log." },
 					{ term: "Limits and usage", text: "what the plan allows and what is used." },
-					{ term: "Purchase history", text: "credits count once an entry is paid, simulated or comped. A pending or failed one added nothing." },
+					{ term: "Purchase history", text: "payments, plan changes and credit adjustments. A pending or failed payment added nothing." },
 				],
 			},
 			{

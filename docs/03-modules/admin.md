@@ -41,7 +41,7 @@ Folder: `pages/api/admin/`. Key routes:
 | `organizations/[orgId]/suspend`, `activate` | PUT | Tenant lifecycle |
 | `organizations/[orgId]/operational` | PUT | Operational overrides listed above |
 | `billing/[orgId]` | GET, PUT | Billing status, change plan |
-| `billing/[orgId]/credits` | POST | Grant credits (`admin_grant`) |
+| `billing/[orgId]/credits` | POST | Add, subtract or set credits, with a reason (`billing.credit_adjust` in the audit log) |
 | `billing/[orgId]/commerce-events`, `billing/[orgId]/spend` | GET | Purchase history, credit spend for one org |
 | `spend/organizations/`, `spend/providers` | GET | Cross-org spend ranking, provider cost totals |
 | `config/`, `config/[key]` | GET, POST, PUT, DELETE | System config; see [system-config](./system-config.md) |

@@ -61,6 +61,8 @@
 				return `${plan} plan, monthly renewal`;
 			case "admin_grant":
 				return "Credits added by WiseStackAI";
+			case "admin_adjustment":
+				return "Credits removed by WiseStackAI";
 			case "payment_failed":
 				return "Plan payment";
 			case "plan_change":
@@ -116,6 +118,8 @@
 							{new Date(purchase.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
 							{#if purchase.creditsAdded > 0 && purchase.paymentStatus !== "failed"}
 								· +{purchase.creditsAdded.toLocaleString()} credits
+							{:else if purchase.creditsAdded < 0}
+								· −{Math.abs(purchase.creditsAdded).toLocaleString()} credits
 							{/if}
 						</p>
 						{#if purchase.refundedCents > 0 || purchase.creditsRemoved > 0}

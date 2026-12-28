@@ -34,11 +34,14 @@ const ADDED_REASONS = new Set<CreditUsageReason>([
 
 const REVERSED: ReadonlySet<string> = new Set(PAYMENT_REVERSAL_REASONS);
 
-/** Rows that are spending, or give spending back. */
-const SPENDING = {
-  $or: [{ reason: "refund" }, { amount: { $lt: 0 } }],
-  reason: { $nin: [...PAYMENT_REVERSAL_REASONS] },
-};
+/**
+ * Runs that cost credits, and refunds of them. Credits a superadmin took away, or that went back
+ * with their payment, aren't spend.
+ */
+const SPEND_ROWS = [
+  { reason: "refund" as const },
+  { amount: { $lt: 0 }, reason: { $nin: ["adjustment" as const, ...PAYMENT_REVERSAL_REASONS] } },
+];
 
 export class CreditSpendQueryError extends Error {
   constructor(message: string) {
@@ -224,7 +227,7 @@ export class CreditSpendService {
     const clauses: Record<string, unknown>[] = [
       { organizationId: this.orgId },
       { createdAt: { $gte: from, $lte: to } },
-      SPENDING,
+      { $or: SPEND_ROWS },
     ];
     if (query.teamId) clauses.push({ teamId: query.teamId });
     if (query.projectId) clauses.push({ projectId: query.projectId });
@@ -290,7 +293,7 @@ export class CreditSpendService {
         {
           $match: {
             createdAt: { $gte: from, $lte: to },
-            ...SPENDING,
+            $or: SPEND_ROWS,
           },
         },
         { $group: { _id: "$organizationId", net: { $sum: "$amount" } } },
@@ -338,8 +341,11 @@ export class CreditSpendService {
     const models = new Map<string, ModelBucket>();
 
     for (const row of rows) {
-      // Bought credits that went back with their money count against what was added.
-      if (REVERSED.has(row.reason) || (row.reason !== "refund" && row.amount > 0 && ADDED_REASONS.has(row.reason))) {
+      // Credits taken away by hand, or that went back with their payment, lower what was added.
+      if (
+        REVERSED.has(row.reason) ||
+        ((row.amount > 0 || row.reason === "adjustment") && ADDED_REASONS.has(row.reason))
+      ) {
         added += row.amount;
         continue;
       }
