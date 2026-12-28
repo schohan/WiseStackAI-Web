@@ -7,6 +7,8 @@ import { type Db, ObjectId } from "mongodb";
 import Stripe from "stripe";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
 import { runAutoTopOff } from "../../../lib/features/billing/workflows/accounts/auto-top-off.js";
+import { topOffAtLogin } from "../../../lib/features/billing/workflows/accounts/auto-top-off-login.js";
+import { autoTopOffJobHandler } from "../../../lib/features/billing/workflows/accounts/auto-top-off-job.js";
 import { AUTO_TOP_OFF_JOB } from "../../../lib/features/billing/workflows/accounts/auto-top-off-queue.js";
 import { BillingRepository } from "../../../lib/features/billing/workflows/accounts/billing.repository.js";
 import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
@@ -27,6 +29,7 @@ const api = vi.hoisted(() => ({
   setupIntent: vi.fn(),
   checkout: vi.fn(),
   pay: vi.fn(),
+  payments: vi.fn(),
 }));
 
 vi.mock("stripe", async (importOriginal) => {
@@ -38,7 +41,7 @@ vi.mock("stripe", async (importOriginal) => {
       subscriptions = { retrieve: api.subscription };
       setupIntents = { retrieve: api.setupIntent };
       checkout = { sessions: { create: api.checkout } };
-      paymentIntents = { create: api.pay };
+      paymentIntents = { create: api.pay, list: api.payments };
     },
   };
 });
@@ -72,6 +75,7 @@ beforeEach(async () => {
   for (const fn of Object.values(api)) fn.mockReset();
   api.customer.mockResolvedValue({ invoice_settings: { default_payment_method: CARD } });
   api.checkout.mockResolvedValue({ id: "cs_1", url: "https://pay.test/card" });
+  api.payments.mockImplementation(async function* () {});
   // Like Stripe, the same key gives the same payment instead of a second charge.
   const payments = new Map<string, unknown>();
   api.pay.mockImplementation(async (params, { idempotencyKey }) => {
@@ -286,5 +290,101 @@ describe("charging", () => {
     api.pay.mockRejectedValue(new Error("offline"));
     await expect(runAutoTopOff(db, orgId, "a1")).rejects.toThrow("offline");
     expect((await account())?.autoTopOff).not.toHaveProperty("paused");
+  });
+});
+
+describe("signing in", () => {
+  async function members(count: number, status = "active", organizationId = orgId): Promise<string[]> {
+    const ids = Array.from({ length: count }, () => new ObjectId());
+    await db.collection("memberships").insertMany(ids.map((id) => ({ userId: id, organizationId, status })));
+    return ids.map(String);
+  }
+  const loginAll = (ids: string[]) => Promise.all(ids.map((id) => topOffAtLogin(db, id)));
+  /** Runs what is queued, like a worker. */
+  async function work() {
+    for (const job of await db.collection(JOB_QUEUE_COLLECTION).find({ status: "queued" }).toArray()) {
+      await autoTopOffJobHandler(db).run({ job, payload: job.payload } as never);
+      await db.collection(JOB_QUEUE_COLLECTION).updateOne({ _id: job._id }, { $set: { status: "completed" }, $unset: { activeKey: "" } });
+    }
+  }
+
+  it("buys one pack however many members sign in at once, before, during and after the charge", async () => {
+    await seed(100);
+    const ids = await members(25);
+    await loginAll(ids);
+    expect(await jobs()).toHaveLength(1);
+    await Promise.all([work(), loginAll(ids)]);
+    await loginAll(ids);
+    await work();
+    expect(api.pay).toHaveBeenCalledTimes(1);
+    expect((await account())?.creditBalance).toBe(2_600);
+    expect(await purchases()).toHaveLength(1);
+  });
+
+  it.each([
+    ["credits are above the threshold", 501, ON, "active"],
+    ["auto top-off is off", 100, { ...ON, enabled: false }, "active"],
+    ["auto top-off is paused", 100, { ...ON, paused: { reason: "declined", at: new Date() } }, "active"],
+    ["the person is no longer a member", 100, ON, "deactivated"],
+  ])("charges nothing when %s", async (_name, balance, autoTopOff, status) => {
+    await seed(balance, autoTopOff);
+    await loginAll(await members(2, status));
+    expect(await jobs()).toEqual([]);
+  });
+
+  it("lets people in when credits can't be checked", async () => {
+    await seed(100);
+    const [id] = await members(1);
+    vi.spyOn(BillingRepository.prototype, "topOffIfLow").mockRejectedValueOnce(new Error("down"));
+    await expect(topOffAtLogin(db, id)).resolves.toBeUndefined();
+    await expect(topOffAtLogin(db, "not-an-id")).resolves.toBeUndefined();
+  });
+
+  it("adds one simulated pack for simultaneous sign-ins", async () => {
+    vi.stubEnv("BILLING_MOCK_PAYMENTS", "true");
+    await seed(100, { enabled: true, threshold: 500, packId: "small" });
+    await loginAll(await members(25));
+    expect((await account())?.creditBalance).toBe(2_600);
+    expect(await jobs()).toEqual([]);
+  });
+});
+
+describe("an earlier charge with no saved outcome", () => {
+  /** The worker charged for `a0`, or tried to, and every retry stopped before saving what happened. */
+  async function interrupted(minutesAgo: number, status?: string) {
+    await seed(100);
+    api.pay.mockRejectedValueOnce(new Error("offline"));
+    await expect(runAutoTopOff(db, orgId, "a0")).rejects.toThrow("offline");
+    await db.collection(BILLING_COMMERCE_EVENTS_COLLECTION).updateMany({}, { $set: { createdAt: new Date(Date.now() - minutesAgo * 60_000) } });
+    const metadata = { purpose: "auto_top_off", organizationId: orgId.toString(), packId: "small", creditsAmount: "2500", attempt: "a0" };
+    api.payments.mockImplementation(async function* () {
+      yield { id: "pi_other", status: "succeeded", metadata: {} };
+      if (status) yield { id: "pi_0", status, amount_received: 2_500, currency: "usd", metadata };
+    });
+    api.pay.mockClear();
+    await runAutoTopOff(db, orgId, "a1");
+  }
+
+  it("adds its credits instead of charging again when it went through", async () => {
+    await interrupted(1, "succeeded");
+    expect(api.pay).not.toHaveBeenCalled();
+    expect((await account())?.creditBalance).toBe(2_600);
+    expect(await purchases()).toMatchObject([{ paymentStatus: "paid", referenceId: "pi_0" }]);
+  });
+
+  it.each([
+    ["is still processing", 60, "processing"],
+    ["may still be on its way to Stripe", 1, undefined],
+  ])("waits while it %s", async (_name, minutes, status) => {
+    await interrupted(minutes, status);
+    expect(api.pay).not.toHaveBeenCalled();
+    expect(await purchases()).toMatchObject([{ paymentStatus: "pending" }]);
+  });
+
+  it.each([["requires_payment_method"], [undefined]])("charges once more when it didn't (%s)", async (status) => {
+    await interrupted(60, status);
+    expect(api.pay).toHaveBeenCalledTimes(1);
+    expect((await account())?.creditBalance).toBe(2_600);
+    expect((await purchases()).map((row) => row.paymentStatus).sort()).toEqual(["failed", "paid"]);
   });
 });

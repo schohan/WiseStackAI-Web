@@ -1,3 +1,14 @@
+# Top off credits when a member signs in (2026-12-28, built)
+
+Auto top-off ran only after a paid run. An organization already at or below its threshold stayed there.
+
+- [x] 1. Signing in checks the member's organizations and starts a top-off for each that has it on and is low. It never delays or blocks the sign-in if billing fails.
+- [x] 2. Many people signing in at once buy one pack: one job per organization, and the worker reads the balance again.
+- [x] 3. An earlier charge whose outcome wasn't saved is settled with Stripe before charging again. Simulated top-offs add credits only while the balance is low.
+- [x] 4. Tests, billing doc, runbook 09, help.
+
+---
+
 # Superadmins adjust a tenant's credits (2026-12-28, built)
 
 Superadmins could only add credits. Undoing a wrong grant took a hand-made database edit.

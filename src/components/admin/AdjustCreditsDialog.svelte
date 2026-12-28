@@ -166,7 +166,7 @@
 			{#if topOffThreshold != null && next <= topOffThreshold}
 				<p class="notice notice--warning">
 					This is at or below the tenant's auto top-off level of {topOffThreshold.toLocaleString()}. Their next paid
-					run can charge their card.
+					run or sign-in can charge their card.
 				</p>
 			{/if}
 		{/if}

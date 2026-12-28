@@ -105,11 +105,12 @@ Trigger: another feature calls `BillingRepository.deductCredits` / `addCredits`.
   `InsufficientCreditsError`.
 - Credit prices are in `credit-costs.ts`. Storage over the plan allowance is charged by
   `tryChargeStorageOverage` (`storage-overage.ts`), called from golden datasets.
-- A deduct that leaves the balance at or below the auto top-off threshold starts a top-off (`tryAutoTopOff`, below).
+- A deduct that leaves the balance at or below the auto top-off threshold starts a top-off (`topOffIfLow`, below).
 
 ### Auto top-off
 
-Trigger: a deduct leaves the balance at or below the threshold, or auto top-off is turned on with a low balance.
+Trigger: the balance is at or below the threshold after a deduct, when a member of the organization signs in
+(`auto-top-off-login.ts`, called when a session is created), or when auto top-off is turned on.
 
 1. A billing admin picks a pack, a threshold and a monthly limit, and ticks an agreement that names the amounts.
    `PUT billing/auto-top-off` saves the settings with who agreed, when and to what words. The threshold must be below
@@ -119,11 +120,14 @@ Trigger: a deduct leaves the balance at or below the threshold, or auto top-off 
 3. A low balance queues an `auto_top_off` job, at most one waiting or running per organization. The worker reads the
    balance, settings, suspension and month's spending again, then charges the card. The job id is Stripe's
    idempotency key and credits are added once per payment, so a retried job neither charges nor adds credits twice.
+   If an earlier automatic charge has no saved outcome, the worker asks Stripe first: it adds the credits if that
+   charge went through, and waits while it still might.
 4. A declined card, a bank that wants approval or a missing card **pauses** top-off until someone turns it on again.
    A charge that would pass the monthly limit (UTC calendar month) is skipped. Both send
    `credits.auto_top_off_stopped` to people with `billing.manage`, the limit once a month.
 
-Where simulated payments are on, the pack is added at once with no payment, card or job.
+Where simulated payments are on, the pack is added at once with no payment, card or job, and only while the balance
+is still low.
 
 ### Admin adjustments and mock purchases
 
@@ -206,6 +210,7 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 | `lib/features/billing/workflows/accounts/auto-top-off.ts` | Auto top-off: settings, card, charge, pause |
 | `lib/features/billing/workflows/accounts/auto-top-off-settings.ts` | Its checks and agreement text, shared with the browser |
 | `lib/features/billing/workflows/accounts/auto-top-off-queue.ts` / `auto-top-off-job.ts` | Its job |
+| `lib/features/billing/workflows/accounts/auto-top-off-login.ts` | Checks a member's organizations at sign-in |
 | `lib/features/billing/workflows/accounts/paid-credits.ts` | Adds a payment's credits once |
 | `lib/features/billing/workflows/accounts/billing.schema.ts` | Account and ledger types, reasons |
 | `lib/features/billing/workflows/accounts/catalog.ts` | Plans and packs: names, prices, credits |

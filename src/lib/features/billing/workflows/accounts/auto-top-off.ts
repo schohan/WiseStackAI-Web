@@ -16,7 +16,7 @@ import {
   type AutoTopOffPause,
   type AutoTopOffView,
 } from "./auto-top-off-settings";
-import { queueAutoTopOff } from "./auto-top-off-queue";
+import { BillingRepository } from "./billing.repository";
 import {
   BILLING_ACCOUNTS_COLLECTION,
   BillingAccountNotFoundError,
@@ -153,7 +153,7 @@ export async function turnOnAutoTopOff(
     },
   );
   if (page) return { status: "card_required", url: page.url };
-  await topOffIfLow(db, orgId);
+  await new BillingRepository(db, orgId).topOffIfLow();
   return { status: "on" };
 }
 
@@ -188,7 +188,7 @@ export async function onCardSaved(db: Db, session: Stripe.Checkout.Session): Pro
       $unset: { "autoTopOff.awaitingCard": "", "autoTopOff.paused": "" },
     },
   );
-  if (account) await topOffIfLow(db, account.organizationId);
+  if (account) await new BillingRepository(db, account.organizationId).topOffIfLow();
   return true;
 }
 
@@ -204,13 +204,6 @@ function active(account: BillingAccountDocument | null) {
 
 function isLow(account: BillingAccountDocument, threshold: number): boolean {
   return (account.creditBalance ?? 0) <= threshold;
-}
-
-/** Queues a top-off when the balance is at or below the customer's threshold. */
-export async function topOffIfLow(db: Db, orgId: ObjectId): Promise<void> {
-  const account = await accounts(db).findOne({ organizationId: orgId });
-  const settings = active(account);
-  if (account && settings && isLow(account, settings.threshold)) await queueAutoTopOff(db, orgId);
 }
 
 /** The customer has to act: tell the people who can, once. */
@@ -267,6 +260,8 @@ async function reportLimitReached(db: Db, orgId: ObjectId, limitUsd: number): Pr
   );
 }
 
+const chargeKey = (attempt: string) => `stripe:auto-top-off:${attempt}`;
+
 function purchaseOf(orgId: ObjectId, pack: CreditPack, attempt: string): RecordCommerceEventInput {
   return {
     organizationId: orgId,
@@ -278,7 +273,7 @@ function purchaseOf(orgId: ObjectId, pack: CreditPack, attempt: string): RecordC
     amountCents: pack.priceUsd * 100,
     currency: "usd",
     packId: pack.id,
-    idempotencyKey: `stripe:auto-top-off:${attempt}`,
+    idempotencyKey: chargeKey(attempt),
     note: "Auto top-off",
   };
 }
@@ -301,10 +296,65 @@ export async function onTopOffPaid(db: Db, payment: Stripe.PaymentIntent): Promi
     amountCents: payment.amount_received,
     currency: payment.currency,
     packId: packId ?? null,
-    idempotencyKey: `stripe:auto-top-off:${attempt}`,
+    idempotencyKey: chargeKey(attempt),
     referenceId: payment.id,
     note: "Auto top-off",
   });
+}
+
+/** A charge younger than this may still be on its way to Stripe. */
+const CHARGE_GRACE_MS = 5 * 60_000;
+
+/**
+ * Settles earlier charges whose outcome the app never saved, by asking Stripe: a worker can stop after
+ * charging, and a bank can take its time. Returns false while one may still go through, because
+ * charging now could buy the same pack twice.
+ */
+async function settleEarlierCharges(db: Db, account: BillingAccountDocument, exceptKey: string): Promise<boolean> {
+  const { organizationId, stripeCustomerId } = account;
+  const waiting = await db
+    .collection<BillingCommerceEventDocument>(BILLING_COMMERCE_EVENTS_COLLECTION)
+    .find({
+      organizationId,
+      automatic: true,
+      paymentStatus: "pending",
+      idempotencyKey: { $type: "string", $ne: exceptKey },
+    })
+    .sort({ createdAt: 1 })
+    .toArray();
+  if (waiting.length === 0 || !stripeCustomerId) return true;
+
+  const payments = new Map<string, Stripe.PaymentIntent>();
+  const since = Math.floor(waiting[0].createdAt.getTime() / 1000) - 60;
+  for await (const payment of getStripe().paymentIntents.list({
+    customer: stripeCustomerId,
+    created: { gte: since },
+    limit: 100,
+  })) {
+    if (payment.metadata?.purpose === PURPOSE) payments.set(chargeKey(payment.metadata.attempt), payment);
+  }
+
+  let settled = true;
+  for (const { idempotencyKey, createdAt, creditsAdded } of waiting) {
+    if (!idempotencyKey) continue;
+    const payment = payments.get(idempotencyKey);
+    if (payment?.status === "succeeded") {
+      await onTopOffPaid(db, payment);
+    } else if (payment ? payment.status === "processing" : Date.now() - createdAt.getTime() < CHARGE_GRACE_MS) {
+      settled = false;
+    } else {
+      await recordCommerceEvent(db, {
+        organizationId,
+        kind: "credit_purchase",
+        source: "stripe",
+        paymentStatus: "failed",
+        creditsAdded,
+        idempotencyKey,
+        note: "Auto top-off: not charged",
+      });
+    }
+  }
+  return settled;
 }
 
 /**
@@ -313,13 +363,21 @@ export async function onTopOffPaid(db: Db, payment: Stripe.PaymentIntent): Promi
  */
 export async function runAutoTopOff(db: Db, orgId: ObjectId, attempt: string): Promise<void> {
   if (!isSellingEnabled()) return;
-  const account = await accounts(db).findOne({ organizationId: orgId });
+  let account = await accounts(db).findOne({ organizationId: orgId });
   const settings = active(account);
   if (!account || !settings || !isLow(account, settings.threshold)) return;
   const pack = getCreditPack(settings.packId);
   if (!pack || (await isOrgSuspended(db, orgId))) return;
 
   const purchase = purchaseOf(orgId, pack, attempt);
+  if (!(await settleEarlierCharges(db, account, chargeKey(attempt)))) {
+    logger.warn({ orgId: orgId.toString() }, "auto top-off waits: an earlier charge isn't settled yet");
+    return;
+  }
+  // An earlier charge may have just added its credits.
+  account = await accounts(db).findOne({ organizationId: orgId });
+  if (!account || !isLow(account, settings.threshold)) return;
+
   const spent = await spentThisMonthCents(db, orgId, purchase.idempotencyKey);
   if (spent + pack.priceUsd * 100 > settings.monthlyLimitUsd * 100) {
     return reportLimitReached(db, orgId, settings.monthlyLimitUsd);
@@ -349,7 +407,7 @@ export async function runAutoTopOff(db: Db, orgId: ObjectId, attempt: string): P
           attempt,
         },
       },
-      { idempotencyKey: `stripe:auto-top-off:${attempt}` },
+      { idempotencyKey: chargeKey(attempt) },
     );
   } catch (err) {
     if (!(err instanceof Stripe.errors.StripeCardError)) throw err;

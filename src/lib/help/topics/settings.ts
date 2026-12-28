@@ -121,7 +121,7 @@ export const settingsTopics = {
 				note: "Buying online isn't offered everywhere, and neither is auto top-off. If you don't see one, contact support.",
 				items: [
 					{ term: "Credit pack", text: "adds to your balance as soon as the payment is confirmed. Credits from a pack that you haven't used can be refunded for 14 days: contact support." },
-					{ term: "Auto top-off", text: "charges your saved card for a pack when your balance falls to the threshold, up to your monthly limit. Set the threshold above your largest usual run, so one never stops for lack of credits." },
+					{ term: "Auto top-off", text: "charges your saved card for a pack when your balance is at or below the threshold after a paid run, or when a member signs in, up to your monthly limit. Set the threshold above your largest usual run, so one never stops for lack of credits." },
 					{ term: "Paused", text: "means a payment failed. Nothing more is charged until you turn auto top-off on again. Billing admins are told by email." },
 				],
 			},

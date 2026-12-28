@@ -287,7 +287,7 @@ export class BillingRepository {
       .insertOne(ledgerRecord(this.orgId, -amount, reason, options));
 
     const newBalance = result.creditBalance ?? 0;
-    await this.tryAutoTopOff(newBalance);
+    await this.topOffIfLow();
     return newBalance;
   }
 
@@ -439,11 +439,15 @@ export class BillingRepository {
       );
   }
 
-  /** Buys the configured credit pack when the balance is at or below the threshold. */
-  private async tryAutoTopOff(currentBalance: number): Promise<void> {
+  /**
+   * Buys the configured credit pack when the balance is at or below the threshold. Safe to call from
+   * many places at once: a real charge is one job per organization, which checks the balance again,
+   * and a simulated one adds its credits only while the balance is still low.
+   */
+  async topOffIfLow(): Promise<void> {
     const account = await this.findByOrg();
     const topOff = account?.autoTopOff;
-    if (!topOff?.enabled || currentBalance > topOff.threshold) return;
+    if (!topOff?.enabled || (account?.creditBalance ?? 0) > topOff.threshold) return;
     if (!mockPaymentsEnabled()) {
       if (isStripeConfigured() && !topOff.paused) await queueAutoTopOff(this.db, this.orgId);
       return;
@@ -451,10 +455,23 @@ export class BillingRepository {
 
     const pack = getCreditPack(topOff.packId);
     if (!pack) return;
-
-    await this.addCredits(pack.credits, "top_up", {
-      referenceId: `auto_topoff_${topOff.packId}_${Date.now()}`,
-    });
+    const { modifiedCount } = await this.db
+      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+      .updateOne(
+        {
+          organizationId: this.orgId,
+          $expr: { $lte: [{ $ifNull: ["$creditBalance", 0] }, topOff.threshold] },
+        },
+        { $inc: { creditBalance: pack.credits }, $set: { updatedAt: new Date() } },
+      );
+    if (modifiedCount === 0) return;
+    await this.db
+      .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
+      .insertOne(
+        ledgerRecord(this.orgId, pack.credits, "top_up", {
+          referenceId: `auto_topoff_${topOff.packId}_${Date.now()}`,
+        }),
+      );
   }
 }
 

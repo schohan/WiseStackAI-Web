@@ -7,6 +7,7 @@ import { sendPasswordResetLinkEmail } from "./shared/email/password-email";
 import { notifyPasswordResetComplete } from "./modules/auth/password.service";
 import { logger } from "./shared/logger";
 import { bindRequestIdentity } from "./request-context";
+import { topOffAtLogin } from "./features/billing/workflows/accounts/auto-top-off-login";
 import { enforcePendingInviteOnSignup } from "./modules/invites/signup-guard";
 
 /** Origins allowed for cross-origin auth (CORS + CSRF). From BETTER_AUTH_URL + BETTER_AUTH_TRUSTED_ORIGINS. */
@@ -53,7 +54,10 @@ export function getAuth(): ReturnType<typeof betterAuth> {
       session: {
         create: {
           // Sign-in and sign-up requests start with nobody signed in, so name them in the logs here.
-          after: async (session) => bindRequestIdentity({ userId: session.userId }),
+          after: async (session) => {
+            bindRequestIdentity({ userId: session.userId });
+            await topOffAtLogin(db, session.userId);
+          },
         },
       },
       user: {
