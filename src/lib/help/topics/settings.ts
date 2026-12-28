@@ -101,7 +101,11 @@ export const settingsTopics = {
 		sections: [
 			{
 				title: "Plans",
-				items: [{ text: "Set how many projects your organization can create. Free: 1, Starter: 5, Growth: 50, Enterprise: unlimited." }],
+				items: [
+					{ text: "Set how many projects your organization can create. Free: 1, Starter: 5, Growth: 50, Enterprise: unlimited. Starter and Growth also add credits each month." },
+					{ term: "Upgrade", text: "charges the new price at once, adds its credits, and makes today your billing date." },
+					{ term: "Switch down or cancel", text: "takes effect when the month you paid for ends. You can change your mind until then. Credits and projects stay." },
+				],
 			},
 			{
 				title: "What credits pay for",
@@ -114,12 +118,13 @@ export const settingsTopics = {
 			},
 			{
 				title: "Adding credits",
-				note: "Buying online isn't offered everywhere. If you don't see these, contact support.",
+				note: "Buying online isn't offered everywhere, and neither is auto top-off. If you don't see one, contact support.",
 				items: [
-					{ term: "Credit pack", text: "adds to your balance at once." },
+					{ term: "Credit pack", text: "adds to your balance as soon as the payment is confirmed. Credits from a pack that you haven't used can be refunded for 14 days: contact support." },
 					{ term: "Auto top-off", text: "adds a pack when your balance falls to the threshold. Set the threshold above your largest usual run, so one never stops for lack of credits." },
 				],
 			},
+			{ title: "Card and invoices", items: [{ text: "Payment method and invoices opens Stripe, which handles our payments. It appears after your first purchase." }] },
 			{ title: "Where did they go?", items: [{ text: "Open Credit Spend to see who and what used them." }] },
 		],
 	},

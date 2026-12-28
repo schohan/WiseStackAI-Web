@@ -25,9 +25,7 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-/**
- * Clear cancel_at_period_end so the subscription renews normally.
- */
+/** Drop a planned cancellation or move to a lower plan, so the subscription renews as it is. */
 export async function POST({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
   if (session instanceof Response) return session;
@@ -70,7 +68,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     }
 
     await reactivateSubscription(account.stripeSubscriptionId);
-    await repo.updateStripeFields({ cancelAtPeriodEnd: false });
+    await repo.updateStripeFields({ cancelAtPeriodEnd: false, scheduledPlan: null });
 
     const actorId = parseObjectId(session.user.id, "userId");
     if (actorId instanceof Response) return actorId;
@@ -82,8 +80,11 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         action: "billing.tier_change",
         resourceType: "billingAccount",
         resourceId: account._id,
-        before: { cancelAtPeriodEnd: account.cancelAtPeriodEnd },
-        after: { cancelAtPeriodEnd: false },
+        before: {
+          cancelAtPeriodEnd: account.cancelAtPeriodEnd,
+          scheduledPlan: account.scheduledPlan ?? null,
+        },
+        after: { cancelAtPeriodEnd: false, scheduledPlan: null },
         headers: request.headers,
       }),
     );

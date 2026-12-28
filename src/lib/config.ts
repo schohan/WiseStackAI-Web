@@ -74,14 +74,14 @@ export const databaseEnv = {
 export const mockPayments = {
   /**
    * BILLING_MOCK_PAYMENTS: allow simulated credit purchases, plan changes and auto top-off,
-   * which add credits or change the plan with no payment. Default on outside production and
-   * off in production; set `true` only on a demo deployment.
+   * which add credits or change the plan with no payment. Default on outside production, unless
+   * STRIPE_SECRET_KEY is set, and off in production; set `true` only on a demo deployment.
    */
   get enabled(): boolean {
     const raw = getEnv("BILLING_MOCK_PAYMENTS")?.trim().toLowerCase();
     if (raw === "true" || raw === "1") return true;
     if (raw === "false" || raw === "0") return false;
-    return !isProductionEnv(getEnv("MODE") ?? getEnv("NODE_ENV"));
+    return !getEnv("STRIPE_SECRET_KEY") && !isProductionEnv(getEnv("MODE") ?? getEnv("NODE_ENV"));
   },
 } as const;
 

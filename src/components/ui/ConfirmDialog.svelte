@@ -13,6 +13,8 @@
 		open: boolean;
 		title: string;
 		confirmLabel: string;
+		/** For the button that changes nothing. Name it when the action is itself a cancellation. */
+		dismissLabel?: string;
 		/** "danger" makes the confirm button red. */
 		tone?: "default" | "danger";
 		/** Disables both buttons while the action runs. */
@@ -21,7 +23,7 @@
 		children?: Snippet;
 	}
 
-	let { open = $bindable(), title, confirmLabel, tone = "default", busy = false, onconfirm, children }: Props = $props();
+	let { open = $bindable(), title, confirmLabel, dismissLabel = "Cancel", tone = "default", busy = false, onconfirm, children }: Props = $props();
 
 	const titleId = $props.id();
 	let dialog = $state<HTMLDialogElement>();
@@ -44,7 +46,7 @@
 		<div class="mt-2 text-sm text-ink-muted">{@render children()}</div>
 	{/if}
 	<div class="mt-5 flex justify-end gap-2">
-		<button type="button" class="btn btn--secondary" disabled={busy} onclick={() => (open = false)}>Cancel</button>
+		<button type="button" class="btn btn--secondary" disabled={busy} onclick={() => (open = false)}>{dismissLabel}</button>
 		<button type="button" class="btn {tone === 'danger' ? 'btn--danger' : 'btn--primary'}" aria-busy={busy} disabled={busy} onclick={onconfirm}>
 			{confirmLabel}
 		</button>

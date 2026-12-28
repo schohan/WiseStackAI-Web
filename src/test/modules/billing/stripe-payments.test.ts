@@ -31,6 +31,10 @@ const testUserId = "507f1f77bcf86cd799439011";
 const stripeApi = vi.hoisted(() => ({
   subscriptions: new Map<string, unknown>(),
   invoices: new Map<string, unknown>(),
+  schedules: new Map<string, unknown>(),
+  createSchedule: vi.fn(),
+  updateSchedule: vi.fn(),
+  releaseSchedule: vi.fn(),
   listPrices: vi.fn(),
   updateSubscription: vi.fn(),
   createCheckout: vi.fn(),
@@ -49,6 +53,12 @@ vi.mock("stripe", async (importOriginal) => {
       subscriptions = {
         retrieve: read(stripeApi.subscriptions),
         update: stripeApi.updateSubscription,
+      };
+      subscriptionSchedules = {
+        retrieve: read(stripeApi.schedules),
+        create: stripeApi.createSchedule,
+        update: stripeApi.updateSchedule,
+        release: stripeApi.releaseSchedule,
       };
       invoices = { retrieve: read(stripeApi.invoices) };
       prices = { list: stripeApi.listPrices };
@@ -91,6 +101,10 @@ beforeEach(async () => {
   orgId = new ObjectId();
   stripeApi.subscriptions.clear();
   stripeApi.invoices.clear();
+  stripeApi.schedules.clear();
+  stripeApi.createSchedule.mockReset().mockResolvedValue({ id: "sub_sched_1", phases: [{ start_date: PERIOD_START }] });
+  stripeApi.updateSchedule.mockReset();
+  stripeApi.releaseSchedule.mockReset();
   stripeApi.updateSubscription.mockReset();
   stripeApi.createCheckout.mockReset().mockResolvedValue({ id: "cs_new", url: "https://pay.test/cs_new" });
   stripeApi.createCustomer.mockReset();
@@ -563,6 +577,140 @@ describe("POST billing/subscription/change-plan", () => {
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe(code);
     expect(stripeApi.updateSubscription).not.toHaveBeenCalled();
+  });
+});
+
+/** A schedule that moves the subscription to `product` when the paid month ends. */
+function schedule(product: string) {
+  const phase = (start_date: number, soldAs: string) => ({ start_date, items: [{ price: { product: soldAs } }] });
+  const planned = {
+    id: "sub_sched_1",
+    subscription: SUB,
+    released_subscription: null,
+    phases: [phase(PERIOD_START, GROWTH), phase(PERIOD_END, product)],
+  };
+  stripeApi.schedules.set(planned.id, planned);
+  return planned;
+}
+
+describe("moving to a lower plan", () => {
+  const route = "../../../pages/api/orgs/[orgId]/billing/subscription";
+  const downgrade = async () => call((await import(`${route}/change-plan.ts`)).POST, { plan: "starter" });
+  const onGrowth = { plan: "growth", stripeSubscriptionId: SUB, creditBalance: 7 };
+
+  it("starts at the next renewal and charges nothing now", async () => {
+    await seedOrg(onGrowth);
+    subscription({}, GROWTH);
+    const res = await downgrade();
+    expect(await res.json()).toMatchObject({ status: "scheduled", effectiveAt: new Date(PERIOD_END * 1000).toISOString() });
+
+    const [id, params] = stripeApi.updateSchedule.mock.calls[0];
+    expect(id).toBe("sub_sched_1");
+    expect(params).toMatchObject({
+      end_behavior: "release",
+      phases: [
+        { items: [{ price: "price_any" }], start_date: PERIOD_START, end_date: PERIOD_END },
+        { items: [{ price: "price_plan_starter_monthly" }], proration_behavior: "none" },
+      ],
+    });
+    expect(stripeApi.updateSubscription).not.toHaveBeenCalled();
+    expect(await account()).toMatchObject({ plan: "growth", scheduledPlan: "starter", creditBalance: 7 });
+    expect(await purchases()).toEqual([]);
+  });
+
+  it.each([
+    [{ status: "past_due" }, "PAYMENT_OVERDUE"],
+    [{ cancel_at_period_end: true }, "CANCEL_SCHEDULED"],
+    // How Stripe's own portal page can cancel.
+    [{ cancel_at: PERIOD_END }, "CANCEL_SCHEDULED"],
+  ] as const)("is refused when the subscription has %j", async (state, code) => {
+    await seedOrg(onGrowth);
+    subscription(state, GROWTH);
+    const res = await downgrade();
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe(code);
+    expect(stripeApi.createSchedule).not.toHaveBeenCalled();
+  });
+
+  it("changes the plan, and adds the lower plan's credits, when the renewal is paid", async () => {
+    await seedOrg({ ...onGrowth, scheduledPlan: "starter" });
+    const sub = subscription({}, STARTER);
+    await send("customer.subscription.updated", sub);
+    await send("invoice.paid", invoice("in_low", "subscription_cycle"));
+    expect(await account()).toMatchObject({ plan: "starter", scheduledPlan: null, creditBalance: 10_007 });
+  });
+
+  it("shows a move planned or dropped in the Stripe Dashboard", async () => {
+    await seedOrg(onGrowth);
+    subscription({ schedule: "sub_sched_1" }, GROWTH);
+    const planned = schedule(STARTER);
+    await send("subscription_schedule.updated", planned);
+    expect((await account())?.scheduledPlan).toBe("starter");
+
+    subscription({}, GROWTH);
+    await send("subscription_schedule.released", { ...planned, subscription: null, released_subscription: SUB });
+    expect((await account())?.scheduledPlan).toBeNull();
+  });
+
+  it("doesn't call a schedule's current plan a planned one", async () => {
+    await seedOrg(onGrowth);
+    const sub = subscription({ schedule: "sub_sched_1" }, STARTER);
+    sub.items.data[0].current_period_start = PERIOD_END;
+    schedule(STARTER);
+    await send("customer.subscription.updated", sub);
+    expect(await account()).toMatchObject({ plan: "starter", scheduledPlan: null });
+  });
+
+  it.each(["cancel", "reactivate"])("%s takes the subscription off its schedule", async (action) => {
+    await seedOrg({ ...onGrowth, scheduledPlan: "starter" });
+    subscription({ schedule: "sub_sched_1" }, GROWTH);
+    expect((await call((await import(`${route}/${action}.ts`)).POST, {})).status).toBe(200);
+    expect(stripeApi.releaseSchedule).toHaveBeenCalledWith("sub_sched_1");
+    expect(await account()).toMatchObject({ scheduledPlan: null, cancelAtPeriodEnd: action === "cancel" });
+    expect(stripeApi.updateSubscription).toHaveBeenCalledTimes(action === "cancel" ? 1 : 0);
+  });
+
+  it.each([
+    [{ cancel_at_period_end: true, cancel_at: PERIOD_END }, { cancel_at_period_end: false }],
+    [{ cancel_at: PERIOD_END }, { cancel_at: "", proration_behavior: "none" }],
+  ])("reactivate undoes %j", async (state, params) => {
+    await seedOrg({ ...onGrowth, cancelAtPeriodEnd: true });
+    subscription(state, GROWTH);
+    await call((await import(`${route}/reactivate.ts`)).POST, {});
+    expect(stripeApi.updateSubscription).toHaveBeenCalledWith(SUB, params);
+  });
+});
+
+describe("GET billing/purchases", () => {
+  const get = async (query = "") => {
+    const { GET } = await import("../../../pages/api/orgs/[orgId]/billing/purchases.js");
+    const request = new Request(`http://localhost/${query}`);
+    return GET({ params: { orgId: orgId.toString() }, request } as never);
+  };
+
+  it("follows a checkout from the page the buyer returns to until it is paid", async () => {
+    await seedOrg();
+    const { POST } = await import("../../../pages/api/orgs/[orgId]/billing/checkout.js");
+    await call(POST, { ...urls, mode: "one_time", packId: "medium" });
+    const [{ success_url, metadata }] = stripeApi.createCheckout.mock.calls[0];
+    const key = new URL(success_url).searchParams.get("purchase") ?? "";
+    const state = async () => (await get(`?key=${encodeURIComponent(key)}`)).json();
+
+    expect(await state()).toMatchObject({ paymentStatus: "pending" });
+    expect(await (await get()).json()).toEqual({ purchases: [], total: 0 });
+
+    await send("checkout.session.completed", packSession({ metadata }));
+    expect(await state()).toMatchObject({ paymentStatus: "paid", creditsAdded: 10_000 });
+    const { purchases: list, total } = await (await get()).json();
+    expect(total).toBe(1);
+    expect(list[0]).toMatchObject({ kind: "credit_purchase", amountCents: 10_000 });
+    expect(list[0]).not.toHaveProperty("note");
+  });
+
+  it("doesn't show another organization's purchase", async () => {
+    await seedOrg();
+    await db.collection(BILLING_COMMERCE_EVENTS_COLLECTION).insertOne({ organizationId: new ObjectId(), idempotencyKey: "theirs", paymentStatus: "paid" });
+    expect((await get("?key=theirs")).status).toBe(404);
   });
 });
 

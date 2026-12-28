@@ -49,7 +49,7 @@
 
 <section class="card" id="buy-credits">
 	<div class="card-header">
-		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Buy credits</h2>
+		<h2 class="section-title">Buy credits</h2>
 		<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 			Credit usage varies by model and benchmark settings. Choose a pack to add to your balance.
 		</p>
@@ -89,7 +89,7 @@
 		</div>
 
 		<button aria-busy={submitting} type="button" class="btn--primary" disabled={submitting} onclick={purchase}>
-			{submitting ? "Processing…" : `Purchase ${selectedPack?.label ?? "pack"}`}
+			{submitting ? "Processing…" : `Purchase ${creditPackLabel(selectedPack)}`}
 		</button>
 	</div>
 </section>

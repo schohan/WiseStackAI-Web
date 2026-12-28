@@ -107,6 +107,8 @@ export interface CommerceEventListFilters {
   offset?: number;
   kind?: CommerceEventKind;
   paymentStatus?: CommercePaymentStatus;
+  /** Leaves out purchases that were started but never paid, such as an abandoned checkout. */
+  settledOnly?: boolean;
 }
 
 export function isCommerceEventKind(value: string): value is CommerceEventKind {

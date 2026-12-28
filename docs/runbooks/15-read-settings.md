@@ -66,7 +66,7 @@ A setting that isn't set still has a value. These are the ones that most often s
 | Setting | Unset means |
 | --- | --- |
 | `INFERENCE_MODE` | `live` in a built image (every container); `mock` under `pnpm dev`, unless `LLM_OVERRIDE_URL` is set |
-| `BILLING_MOCK_PAYMENTS` | Off in a built image, on under `pnpm dev` |
+| `BILLING_MOCK_PAYMENTS` | Off in a built image, on under `pnpm dev` unless `STRIPE_SECRET_KEY` is set |
 | `USE_REAL_EMAIL_SERVICE` | Off: emails are written to the log, not sent |
 | `LOG_SINK` / `LOG_LEVEL` | `stdout` / `info` in a built image (`debug` under `pnpm dev`) |
 | `WORKER_CONCURRENCY` | 4 jobs per worker |

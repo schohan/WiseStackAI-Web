@@ -24,6 +24,7 @@ import { ensureCommerceEventIndexes, recordCommerceEvent } from "./commerce-even
 import type { RecordCommerceEventInput } from "./commerce-event.schema";
 import { planForStripeProduct } from "./catalog";
 import { getMonthlyCreditAllowance } from "./plan-config";
+import { getScheduledPlan, isCancelScheduled } from "./stripe";
 import { getStripe } from "./stripe-client";
 import { processStripeEventOnce } from "./stripe-event.repository";
 
@@ -43,6 +44,9 @@ async function applyEvent(event: Stripe.Event, db: Db): Promise<void> {
     case "customer.subscription.updated":
     case "customer.subscription.deleted":
       return syncSubscription(db, event.data.object.id);
+    case "subscription_schedule.updated":
+    case "subscription_schedule.released":
+      return onScheduleChanged(db, event.data.object);
     case "invoice.paid":
       return onInvoicePaid(db, event.data.object.id);
     case "invoice.payment_failed":
@@ -155,6 +159,12 @@ function accountStatusFor(status: Stripe.Subscription.Status): BillingAccountSta
   }
 }
 
+/** A move to a lower plan was planned or dropped, here or in the Stripe Dashboard. */
+async function onScheduleChanged(db: Db, schedule: Stripe.SubscriptionSchedule): Promise<void> {
+  const subscriptionId = idOf(schedule.subscription) ?? schedule.released_subscription;
+  if (subscriptionId) await syncSubscription(db, subscriptionId);
+}
+
 /** Makes the organization's plan match what Stripe says about this subscription now. */
 async function syncSubscription(db: Db, subscriptionId: string): Promise<void> {
   const sub = await getStripe().subscriptions.retrieve(subscriptionId);
@@ -197,7 +207,8 @@ async function syncSubscription(db: Db, subscriptionId: string): Promise<void> {
   await new BillingRepository(db, account.organizationId).updateStripeFields({
     stripeSubscriptionId: sub.id,
     currentPeriodEndsAt: new Date(item.current_period_end * 1000),
-    cancelAtPeriodEnd: sub.cancel_at_period_end,
+    cancelAtPeriodEnd: isCancelScheduled(sub),
+    scheduledPlan: await getScheduledPlan(sub),
     status: status ?? "past_due",
   });
   if (planFrom === plan) return;
@@ -249,6 +260,7 @@ async function endSubscription(
     stripeSubscriptionId: null,
     currentPeriodEndsAt: null,
     cancelAtPeriodEnd: false,
+    scheduledPlan: null,
     status: "cancelled",
   });
 }

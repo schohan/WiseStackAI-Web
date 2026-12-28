@@ -131,6 +131,7 @@ export class BillingRepository {
     stripeSubscriptionId?: string | null;
     currentPeriodEndsAt?: Date | null;
     cancelAtPeriodEnd?: boolean;
+    scheduledPlan?: OrganizationPlan | null;
     status?: BillingAccountDocument["status"];
   }): Promise<BillingAccountDocument | null> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
@@ -142,6 +143,8 @@ export class BillingRepository {
       set.currentPeriodEndsAt = fields.currentPeriodEndsAt ?? null;
     if (fields.cancelAtPeriodEnd !== undefined)
       set.cancelAtPeriodEnd = fields.cancelAtPeriodEnd;
+    if (fields.scheduledPlan !== undefined)
+      set.scheduledPlan = fields.scheduledPlan;
     if (fields.status !== undefined) set.status = fields.status;
 
     return this.db

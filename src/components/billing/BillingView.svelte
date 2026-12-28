@@ -2,9 +2,14 @@
 	import { untrack } from "svelte";
 	import MockCreditPurchaseForm from "./MockCreditPurchaseForm.svelte";
 	import MockPlanChangeForm from "./MockPlanChangeForm.svelte";
+	import CreditPackPicker from "./CreditPackPicker.svelte";
+	import PlanPicker from "./PlanPicker.svelte";
+	import PurchaseHistory from "./PurchaseHistory.svelte";
 	import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
 	import { getPlanDisplayName } from "../../lib/features/billing/workflows/accounts/plan-config";
 	import { formatBillingApiError } from "../../lib/features/billing/workflows/accounts/api-errors";
+	import { billingRequest, openPortal } from "../../lib/features/billing/workflows/accounts/billing-client";
+	import type { PlanAccountView } from "../../lib/features/billing/workflows/accounts/plan-actions";
 	import { publishCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { CREDIT_PACKS, creditPackLabel, getCreditPack } from "../../lib/features/billing/workflows/accounts/catalog";
 
@@ -14,6 +19,8 @@
 		canManageBilling?: boolean;
 		/** Simulated purchases, plan changes and auto top-off are allowed on this deployment. */
 		mockPayments?: boolean;
+		/** Stripe is set up, so customers can pay here. */
+		stripePayments?: boolean;
 	}
 
 	let {
@@ -21,10 +28,11 @@
 		canPurchaseCredits = false,
 		canManageBilling = false,
 		mockPayments = false,
+		stripePayments = false,
 	}: Props = $props();
 
-	interface BillingSnapshot {
-		plan: string;
+	interface BillingSnapshot extends PlanAccountView {
+		hasStripeCustomer: boolean;
 		creditBalance: number;
 		autoTopOff: {
 			enabled: boolean;
@@ -48,6 +56,20 @@
 	let autoTopOffPackId = $state<string>(CREDIT_PACKS[0].id);
 	let savingAutoTopOff = $state(false);
 	let autoTopOffMessage = $state<string | null>(null);
+
+	/** Counts loads, so the purchase history follows the balance. */
+	let loads = $state(0);
+	/** A payment Stripe took that the app hasn't recorded yet. */
+	let payment = $state<"confirming" | "slow" | "done" | "failed" | null>(null);
+	let creditsBought = $state(0);
+	let openingPortal = $state(false);
+	let portalError = $state<string | null>(null);
+
+	const periodEnd = $derived(
+		billing?.subscription?.currentPeriodEndsAt
+			? new Date(billing.subscription.currentPeriodEndsAt).toLocaleDateString(undefined, { dateStyle: "long" })
+			: "the end of the month you paid for",
+	);
 
 	const planName = $derived(
 		billing ? getPlanDisplayName(billing.plan) : "Free",
@@ -93,6 +115,67 @@
 		autoTopOffPackId = (getCreditPack(topOff?.packId ?? "") ?? CREDIT_PACKS[0]).id;
 	}
 
+	/** Waits for Stripe's message that the payment went through, which usually takes a few seconds. */
+	async function confirmPayment(purchaseKey: string) {
+		payment = "confirming";
+		// The message is at the top; an upgrade starts further down.
+		window.scrollTo({ top: 0 });
+		for (let attempt = 0; attempt < 30; attempt++) {
+			try {
+				const purchase = await billingRequest<{ paymentStatus: string; creditsAdded: number; planTo: string | null }>(
+					orgId,
+					`/purchases?key=${encodeURIComponent(purchaseKey)}`,
+					"Could not check the payment",
+				);
+				if (purchase.paymentStatus === "failed") {
+					payment = "failed";
+					return;
+				}
+				if (purchase.paymentStatus !== "pending") {
+					await loadAll();
+					// The plan is saved just after the payment.
+					if (!purchase.planTo || billing?.plan === purchase.planTo) {
+						creditsBought = purchase.creditsAdded;
+						payment = "done";
+						return;
+					}
+				}
+			} catch {
+				// Try again; the payment itself is safe with Stripe.
+			}
+			await new Promise((resolve) => setTimeout(resolve, 2000));
+		}
+		payment = "slow";
+	}
+
+	async function managePayment() {
+		if (openingPortal) return;
+		openingPortal = true;
+		portalError = null;
+		try {
+			await openPortal(orgId);
+		} catch (e) {
+			portalError = e instanceof Error ? e.message : "Could not open the payment settings";
+			openingPortal = false;
+		}
+	}
+
+	/** Reads why the browser came back from Stripe, then cleans the address so a refresh doesn't repeat it. */
+	async function start() {
+		const url = new URL(window.location.href);
+		const purchaseKey = url.searchParams.get("purchase");
+		const fromPortal = url.searchParams.get("from") === "portal";
+		if (purchaseKey || fromPortal) {
+			url.searchParams.delete("purchase");
+			url.searchParams.delete("from");
+			window.history.replaceState(window.history.state, "", url);
+		}
+		await loadAll();
+		if (purchaseKey) await confirmPayment(purchaseKey);
+		// A cancellation made on Stripe's page reaches the app a moment later.
+		if (fromPortal) setTimeout(() => void loadAll(), 3000);
+	}
+
 	async function loadAll() {
 		const initialLoad = billing === null;
 		if (initialLoad) loading = true;
@@ -100,6 +183,7 @@
 		errorCode = null;
 		try {
 			await fetchBilling();
+			loads += 1;
 		} catch (e) {
 			error = e instanceof Error ? e.message : "Failed to load billing";
 			errorCode =
@@ -172,10 +256,12 @@
 	$effect(() => {
 		if (!orgId) return;
 		untrack(() => {
-			void loadAll();
+			void start();
 		});
 	});
 </script>
+
+<svelte:window onpageshow={(e) => e.persisted && (openingPortal = false)} />
 
 <div class="max-w-2xl space-y-6">
 	{#if loading}
@@ -217,10 +303,39 @@
 			</button>
 		</div>
 	{:else if billing}
+		{#if payment === "confirming"}
+			<p class="notice notice--info" role="status">Confirming your payment. This usually takes a few seconds…</p>
+		{:else if payment === "done"}
+			<p class="notice notice--success" role="status">
+				Payment received. {creditsBought.toLocaleString()} credits were added to your balance.
+			</p>
+		{:else if payment === "slow"}
+			<p class="notice notice--info" role="status">
+				Your payment is still being processed. Your credits appear here as soon as it clears, which can take a few
+				days for a bank payment. You don't need to pay again.
+			</p>
+		{:else if payment === "failed"}
+			<p class="notice notice--danger" role="alert">The payment didn't go through, and nothing was added.</p>
+		{/if}
+		{#if stripePayments && billing.pastDue}
+			<div class="notice notice--warning flex flex-wrap items-center justify-between gap-3" role="alert">
+				<p>
+					Your last plan payment didn't go through.
+					{canManageBilling
+						? "Update your card or pay the open invoice to keep your plan."
+						: "Ask an organization admin to update the card."}
+				</p>
+				{#if canManageBilling}
+					<button type="button" class="btn btn--secondary btn--sm" aria-busy={openingPortal} disabled={openingPortal} onclick={managePayment}>
+						Update payment
+					</button>
+				{/if}
+			</div>
+		{/if}
 		<section class="card">
 			<div class="card-header flex items-start justify-between gap-4">
 				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Overview</h2>
+					<h2 class="section-title">Overview</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 						{#if orgName}
 							{orgName} ·
@@ -238,13 +353,22 @@
 					Usage depends on models and benchmark settings — there is no fixed credits-per-run
 					rate.
 				</p>
+				{#if billing.subscription && !billing.pastDue && !billing.subscription.cancelAtPeriodEnd && !billing.subscription.scheduledPlan}
+					<p class="mt-4 text-sm text-ink-muted">Your plan renews on {periodEnd}.</p>
+				{/if}
+				{#if stripePayments && canManageBilling && billing.hasStripeCustomer}
+					<button type="button" class="btn btn--secondary btn--sm mt-4" aria-busy={openingPortal} disabled={openingPortal} onclick={managePayment}>
+						Payment method and invoices
+					</button>
+					{#if portalError}<p class="text-error mt-2" role="alert">{portalError}</p>{/if}
+				{/if}
 			</div>
 		</section>
 
 		<section class="card">
 			<div class="card-body flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Credit spend</h2>
+					<h2 class="section-title">Credit spend</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 						See who spent credits, and how much each benchmark, Quick Compare, and prompt cost.
 					</p>
@@ -256,7 +380,7 @@
 		{#if canManageBilling && mockPayments}
 			<section class="card">
 				<div class="card-header">
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Auto top-off</h2>
+					<h2 class="section-title">Auto top-off</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 						Automatically buy a credit pack when your balance falls below a threshold.
 					</p>
@@ -318,6 +442,15 @@
 		{#if canPurchaseCredits && mockPayments}
 			<MockCreditPurchaseForm {orgId} onPurchased={loadAll} />
 			<MockPlanChangeForm {orgId} currentPlan={billing.plan} onPlanChanged={loadAll} />
+		{:else if canPurchaseCredits && stripePayments}
+			<CreditPackPicker {orgId} />
+			<PlanPicker
+				{orgId}
+				account={billing}
+				{periodEnd}
+				onpaid={(purchaseKey) => void confirmPayment(purchaseKey)}
+				onchanged={loadAll}
+			/>
 		{:else if canPurchaseCredits}
 			<section class="card">
 				<div class="card-body">
@@ -335,5 +468,6 @@
 				</div>
 			</section>
 		{/if}
+		<PurchaseHistory {orgId} version={loads} />
 	{/if}
 </div>

@@ -190,9 +190,12 @@ function jsonRequest(method: string, body: unknown) {
 }
 
 describe("simulated payments switch (BILLING_MOCK_PAYMENTS)", () => {
-  it("is on outside production and off in production unless set", () => {
+  it("is on outside production until Stripe is set up, and off in production unless set", () => {
     vi.stubEnv("MODE", "development");
     expect(mockPayments.enabled).toBe(true);
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+    expect(mockPayments.enabled).toBe(false);
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
     vi.stubEnv("MODE", "production");
     expect(mockPayments.enabled).toBe(false);
     vi.stubEnv("BILLING_MOCK_PAYMENTS", "true");

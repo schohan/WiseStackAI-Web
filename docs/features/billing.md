@@ -21,24 +21,33 @@ limits are in `plan-config.ts` (`PLAN_TIER_CONFIG`, `PLAN_PROJECT_LIMITS`). They
 
 Trigger: a member with `billing.view` opens Settings → Billing.
 
-- `GET billing` returns plan, limits, project count, balance and auto top-off settings.
+- `GET billing` returns plan, limits, project count, balance, auto top-off settings and the subscription's renewal date and
+  planned changes.
 - `GET billing/credits` returns the balance and, optionally, paginated ledger history.
 - `GET billing/plans` and `GET billing/credit-packs` list what can be bought.
+- `GET billing/purchases` lists purchases, plan payments and changes for customers, without the notes superadmins
+  see. Checkouts that were never paid are left out. With `?key=` it returns the state of one purchase.
 - `POST billing` (`billing.manage`) creates the billing account if it is missing (`ensureBillingAccount`).
 
-### Upgrade, cancel, reactivate
+### Buy, change plan, cancel
 
-Trigger: a member with `billing.manage`.
+Trigger: a member with `billing.manage`, on the billing page (`CreditPackPicker.svelte`, `PlanPicker.svelte`). Any
+plan can buy packs. `plan-actions.ts` decides which button each plan gets.
 
 1. `POST billing/checkout` opens a Stripe Checkout session: `subscription` mode for a plan, one-time for a
    credit pack. The browser sends only a `plan` or `packId`; the server looks up the price and credits. An
    organization that already has a subscription gets 409 `SUBSCRIPTION_EXISTS`.
-2. `POST billing/subscription/change-plan` moves an existing subscription to a higher plan. The full new price
-   is charged now and the billing month restarts today, with no proration, because a full month of credits
+   Stripe sends the buyer back with `?purchase=<key>`; the page asks `GET billing/purchases` until the webhook
+   has recorded the payment, then shows the new balance.
+2. `POST billing/subscription/change-plan` moves an existing subscription to another paid plan. For a higher one
+   the full new price is charged now and the billing month restarts today, with no proration, because a full month of credits
    follows. The plan changes only once that payment succeeds; if the card is declined the route returns
-   `payment_required` with a link to pay the invoice. It refuses downgrades (cancel, then subscribe again), an
-   overdue subscription, and one set to cancel.
-3. `POST billing/subscription/cancel` sets cancel at period end; `POST billing/subscription/reactivate` clears it.
+   `payment_required` with a link to pay the invoice. A lower plan starts at the
+   next renewal, through a Stripe subscription schedule (`scheduleDowngrade`); `scheduledPlan` on the billing
+   account shows it. Both are refused while a payment is overdue or a cancellation is planned.
+3. `POST billing/subscription/cancel` sets cancel at period end; `POST billing/subscription/reactivate` drops a
+   planned cancellation or move to a lower plan. Any other change also takes the subscription off its schedule
+   first, or the schedule would undo it later.
 4. `POST billing/portal` opens the Stripe customer portal (payment method, invoices).
 5. Enterprise has no price id; the plans list marks it "contact sales". A superadmin sets it with
    `PUT /api/admin/billing/[orgId]`.
@@ -53,6 +62,7 @@ Trigger: Stripe posts to `/api/webhooks/stripe`. The signature is checked with `
 | `checkout.session.completed` / `async_payment_succeeded` | Adds a paid credit pack's credits (`top_up`). An unpaid bank debit waits |
 | `checkout.session.async_payment_failed` | Marks the pack purchase failed |
 | `customer.subscription.created` / `updated` / `deleted` | Makes plan, status, period end and cancellation match Stripe. Adds no credits. Ended means `free` and `cancelled`; out of retries means `free` and `past_due` until paid |
+| `subscription_schedule.updated` / `released` | Syncs the subscription, so a planned lower plan shows or clears |
 | `invoice.paid` | First month, renewal or upgrade: adds that month's credits (`monthly_allowance`), then syncs the subscription. A prorated line adds none |
 | `invoice.payment_failed` | Records the failed payment and syncs the subscription (`past_due` while Stripe retries) |
 
@@ -88,8 +98,8 @@ Trigger: another feature calls `BillingRepository.deductCredits` / `addCredits`.
 - `POST billing/mock-purchase` and `POST billing/mock-change-plan` (org admin) simulate a pack purchase or plan
   change without payment, for development and demos. They run only when simulated payments are on
   (`BILLING_MOCK_PAYMENTS`, see Config); otherwise they return 403 `MOCK_PAYMENTS_DISABLED` and the billing page
-  (`pages/app/settings/billing.astro`) hides the mock forms and auto top-off. There is no Stripe checkout page
-  yet, so with simulated payments off, plans and credits change only through a superadmin.
+  (`pages/app/settings/billing.astro`) hides the mock forms and auto top-off. With Stripe
+  set up the page sells through Stripe instead; with neither, plans and credits change only through a superadmin.
 
 ### Limit enforcement
 
@@ -106,7 +116,7 @@ the billing account):
 
 | Check | Routes | Enforced by |
 | --- | --- | --- |
-| `billing.view` | `GET billing`, `credits`, `plans`, `credit-packs`, `spend` | `requirePermission` in `pages/api/orgs/[orgId]/billing/` |
+| `billing.view` | `GET billing`, `credits`, `plans`, `credit-packs`, `purchases`, `spend` | `requirePermission` in `pages/api/orgs/[orgId]/billing/` |
 | `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*` | same |
 | Org admin | `mock-purchase`, `mock-change-plan`, `auto-top-off` | `requireOrgAdmin` |
 | Stripe signature | `/api/webhooks/stripe` | `constructWebhookEvent` in `stripe.ts` |
@@ -130,7 +140,7 @@ Env vars, read in `src/lib/config.ts`:
 | --- | --- |
 | `STRIPE_SECRET_KEY` | Stripe calls fail |
 | `STRIPE_WEBHOOK_SECRET` | Webhooks are rejected |
-| `BILLING_MOCK_PAYMENTS` | Simulated purchases, plan changes and auto top-off are on outside production and off in production (`mockPayments` in `lib/config.ts`, checked by `lib/features/billing/workflows/accounts/mock-payments.ts`). `true` turns them on in production; use it only on a demo deployment |
+| `BILLING_MOCK_PAYMENTS` | Simulated purchases, plan changes and auto top-off are on outside production unless `STRIPE_SECRET_KEY` is set, and off in production (`mockPayments` in `lib/config.ts`, checked by `lib/features/billing/workflows/accounts/mock-payments.ts`). `true` turns them on in production; use it only on a demo deployment |
 
 ### Products and prices in Stripe
 
@@ -162,6 +172,8 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 | `lib/features/billing/workflows/accounts/stripe.ts` | Checkout, portal, plan changes |
 | `lib/features/billing/workflows/accounts/stripe-webhooks.ts` | What each Stripe event does |
 | `lib/features/billing/workflows/accounts/stripe-event.repository.ts` | `stripeEvents`, the webhook log |
+| `lib/features/billing/workflows/accounts/plan-actions.ts` | What the billing page offers for each plan |
+| `lib/features/billing/workflows/accounts/billing-client.ts` | Billing calls made by the browser |
 | `lib/features/billing/workflows/accounts/plan-config.ts` | Plan limits |
 | `lib/features/billing/workflows/accounts/org-limits.ts` | `effectiveOrgLimits` |
 | `lib/features/billing/workflows/accounts/credit-costs.ts` | Credit prices |

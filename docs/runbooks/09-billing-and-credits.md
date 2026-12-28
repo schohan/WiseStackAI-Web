@@ -15,9 +15,9 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 2. Costs: `src/lib/features/billing/workflows/accounts/credit-costs.ts`. Plans and limits: `src/lib/features/billing/workflows/accounts/plan-config.ts` and `src/lib/features/billing/workflows/accounts/plan-tiers.ts`.
 3. Effective limits are plan defaults plus any per-org override on the billing account: `effectiveOrgLimits` in `src/lib/features/billing/workflows/accounts/org-limits.ts`. Projects and datasets check these.
 4. Org UI: `src/pages/app/settings/billing.astro` → `src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
-5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe-webhooks.ts` handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Select exactly these on the webhook endpoint. Plan credits come only from `invoice.paid`, once per invoice.
+5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe-webhooks.ts` handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `subscription_schedule.updated`, `subscription_schedule.released`, `invoice.paid` and `invoice.payment_failed`. Select exactly these on the webhook endpoint. Plan credits come only from `invoice.paid`, once per invoice.
 6. Superadmin grant: `src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount, note}`; ledger reason `admin_grant`). Plan change: `PUT src/pages/api/admin/billing/[orgId].ts` (`{plan}`). Both are on the tenant page in Platform Ops.
-7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a mock pack. All three run only when `BILLING_MOCK_PAYMENTS` allows it (on outside production, off in production unless set to `true`; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
+7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a mock pack. All three run only when `BILLING_MOCK_PAYMENTS` allows it (when unset: on outside production unless `STRIPE_SECRET_KEY` is set, off in production; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
 8. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
 
 ## Data
@@ -45,7 +45,8 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 
 1. In Stripe, create a sandbox and copy its secret key (`sk_test_…`) to `STRIPE_SECRET_KEY` in `.env`.
 2. Run `pnpm stripe:sync`.
-3. Run `stripe listen --forward-to localhost:4321/api/webhooks/stripe` (Stripe CLI), and put the `whsec_…` it prints in `STRIPE_WEBHOOK_SECRET`. Leave it running while you test.
+3. Run `stripe listen --all-snapshot --forward-to localhost:4321/api/webhooks/stripe` (Stripe CLI), and put the `whsec_…` it prints in `STRIPE_WEBHOOK_SECRET`. Leave it running while you test, and restart `pnpm dev`.
+4. Make sure `BILLING_MOCK_PAYMENTS` isn't `true` in `.env`; that setting wins over the key. Settings → Billing then sells through Stripe. Pay with card `4242 4242 4242 4242`, any future date and any CVC.
 
 **Staging or production**
 
@@ -61,7 +62,7 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 
 - Unit: `npx vitest run src/test/modules/billing src/lib/features/billing`.
 - E2E: `pnpm test:e2e purchase-upgrade.spec.ts finance-user.spec.ts`.
-- Manual: as an org admin, buy a pack with mock purchase, then check that `creditUsageRecords` has a `top_up` row and the balance went up by the same amount.
+- Manual: as an org admin, buy a pack (simulated or in a sandbox), then check that `creditUsageRecords` has a `top_up` row and the balance went up by the same amount.
 
 ## Debug it
 
@@ -89,8 +90,9 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | Log says "two live Stripe subscriptions" | The customer finished two checkouts | Cancel and refund one in Stripe |
 | Upgrade says the payment didn't go through | Card declined, or the bank wants approval | The customer pays the linked invoice; the plan changes then |
 | Checkout fails; the log says "Run `pnpm stripe:sync`" | Stripe's price is missing or differs from the catalog | Run it for that account |
+| Billing says the payment is still being processed | The webhook hasn't arrived: on a laptop `stripe listen` isn't running, or it was sent to the wrong address | Start it, then resend the event from Stripe |
 | "Stripe is not configured" | No `STRIPE_SECRET_KEY` | Set it, or use the mock purchase in development |
-| 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off (the default in production) | Expected in production. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
+| 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off and Stripe isn't set up | Set up Stripe. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
 | Auto top-off never fires | Simulated payments are off | As above |
 | A member gets 403 on the balance | Lacks `billing.view` | Expected; dataset creators see it in the drafting panel |
 | Need a custom limit for one org | There is no UI or API for overrides | Set `billingAccounts.limits.<key>` in the database (gap) |
@@ -104,7 +106,7 @@ Which way to invoice depends on how the customer pays:
 | Customer | Who makes the invoice | What you do |
 | --- | --- | --- |
 | Self-serve card subscription (starter, growth) | Stripe, every month, automatically | Turn on emailed invoices and receipts in Stripe once. Nothing per customer |
-| Self-serve credit pack | Stripe, at checkout | Nothing |
+| Self-serve credit pack | Nobody; Stripe emails a receipt if you turn that on | Nothing |
 | Enterprise, or anyone paying by bank transfer or on terms | **You**, in the Stripe Dashboard | Steps below |
 
 Needs: access to the Stripe account (test mode for staging, live mode for production), and a superadmin account in the app.
@@ -162,7 +164,7 @@ More on Stripe, plans and price ids: [billing feature doc](../features/billing.m
 
 - **No in-app invoices or receipts.** Organization admins see their plan, balance and ledger, and reach Stripe's portal for invoices.
 - **Manual invoices aren't linked to the app.** Paying a Dashboard invoice doesn't add credits.
-- **No self-serve checkout page:** the APIs exist, but with simulated payments off, plan changes go through a superadmin.
+- **Credit packs have a receipt, not an invoice,** so they aren't in the invoice list on Stripe's portal page.
 
 These are recorded in `docs/plans/todo.md`.
 

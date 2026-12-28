@@ -54,6 +54,16 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         creditBalance: billing.creditBalance,
         limits: billing.limits,
         autoTopOff: billing.autoTopOff ?? null,
+        pastDue: billing.status === "past_due",
+        /** Whether Stripe has invoices or a card to show. */
+        hasStripeCustomer: Boolean(billing.stripeCustomerId),
+        subscription: billing.stripeSubscriptionId
+          ? {
+              currentPeriodEndsAt: billing.currentPeriodEndsAt ?? null,
+              cancelAtPeriodEnd: billing.cancelAtPeriodEnd ?? false,
+              scheduledPlan: billing.scheduledPlan ?? null,
+            }
+          : null,
       },
       projectCount: projectUsage?.current ?? 0,
       projectLimit: projectUsage?.limit ?? billing.limits.maxProjects,

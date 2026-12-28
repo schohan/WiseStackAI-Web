@@ -1,4 +1,4 @@
-import { type ClientSession, type Db, MongoServerError, ObjectId } from "mongodb";
+import { type ClientSession, type Db, type Filter, MongoServerError, ObjectId } from "mongodb";
 import type { UserDocument } from "../../../../modules/auth/auth.schema";
 import {
   BILLING_COMMERCE_EVENTS_COLLECTION,
@@ -193,6 +193,17 @@ export function toCommerceEventView(
   };
 }
 
+/** One purchase by the key it was recorded with, if it belongs to this organization. */
+export function findCommerceEventByKey(
+  db: Db,
+  organizationId: ObjectId,
+  idempotencyKey: string,
+): Promise<BillingCommerceEventDocument | null> {
+  return db
+    .collection<BillingCommerceEventDocument>(BILLING_COMMERCE_EVENTS_COLLECTION)
+    .findOne({ organizationId, idempotencyKey });
+}
+
 export async function listCommerceEvents(
   db: Db,
   organizationId: ObjectId,
@@ -205,11 +216,8 @@ export async function listCommerceEvents(
     Math.max(1, filters.limit ?? 25),
   );
   const offset = Math.max(0, filters.offset ?? 0);
-  const query: {
-    organizationId: ObjectId;
-    kind?: CommerceEventKind;
-    paymentStatus?: CommerceEventListFilters["paymentStatus"];
-  } = { organizationId };
+  const query: Filter<BillingCommerceEventDocument> = { organizationId };
+  if (filters.settledOnly) query.paymentStatus = { $ne: "pending" };
   if (filters.kind) query.kind = filters.kind;
   if (filters.paymentStatus) query.paymentStatus = filters.paymentStatus;
 

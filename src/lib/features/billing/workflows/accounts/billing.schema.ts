@@ -147,6 +147,8 @@ export interface BillingAccountDocument {
   stripeSubscriptionId?: string;
   /** When true, subscription will not renew; access until currentPeriodEndsAt. */
   cancelAtPeriodEnd?: boolean;
+  /** The lower plan this subscription moves to at its next renewal. */
+  scheduledPlan?: OrganizationPlan | null;
   /** Auto top-up when credit balance falls at or below threshold (demo / Stripe). */
   autoTopOff?: {
     enabled: boolean;

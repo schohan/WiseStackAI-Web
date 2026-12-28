@@ -6,6 +6,7 @@ import {
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
 import {
+  scheduleDowngrade,
   upgradeSubscription,
   isUpgrade,
 } from "../../../../../../lib/features/billing/workflows/accounts/stripe";
@@ -44,9 +45,11 @@ const BLOCKED = {
   },
 } as const;
 
+const ALREADY_ON_PLAN = { status: "already_on_plan", message: "You are already on this plan." };
+
 /**
- * Upgrade to a higher paid plan (e.g. Starter → Growth). Charges the full new price now and
- * restarts the billing month; the plan changes only once that payment succeeds.
+ * Move to another paid plan. A higher one charges the full new price now and restarts the billing
+ * month, and starts only once that payment succeeds. A lower one starts at the next renewal.
  * Use checkout session for free → paid; use this endpoint when org already has a subscription.
  */
 export async function POST({ params, request }: APIContext): Promise<Response> {
@@ -110,19 +113,39 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       );
     }
 
-    if (!isUpgrade(account.plan, targetPlan)) {
-      return jsonResponse(
-        {
-          error:
-            "Use cancel endpoint to downgrade. This endpoint is for upgrades only.",
-          code: "NOT_AN_UPGRADE",
-        },
-        400,
-      );
-    }
-
     const actorId = parseObjectId(session.user.id, "userId");
     if (actorId instanceof Response) return actorId;
+    const audit = (after: Record<string, unknown>) =>
+      logAudit(
+        db,
+        createAuditEntry({
+          organizationId: orgId,
+          actor: { userId: actorId, type: "user" },
+          action: "billing.tier_change",
+          resourceType: "billingAccount",
+          resourceId: account._id,
+          before: { plan: account.plan },
+          after,
+          headers: request.headers,
+        }),
+      );
+
+    if (!isUpgrade(account.plan, targetPlan)) {
+      const change = await scheduleDowngrade({
+        subscriptionId: account.stripeSubscriptionId,
+        newPriceId: await getStripePriceId(target),
+        plan: targetPlan,
+      });
+      if (change.status === "blocked") return jsonResponse(BLOCKED[change.reason], 409);
+      if (change.status === "already_on_plan") return jsonResponse(ALREADY_ON_PLAN);
+      await repo.updateStripeFields({ scheduledPlan: targetPlan });
+      await audit({ plan: account.plan, scheduledPlan: targetPlan });
+      return jsonResponse({
+        status: change.status,
+        effectiveAt: change.effectiveAt,
+        message: "Your plan changes at the next renewal. Until then nothing changes.",
+      });
+    }
 
     const { result, commerceEventKey } = await upgradeSubscription({
       subscriptionId: account.stripeSubscriptionId,
@@ -134,7 +157,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       return jsonResponse(BLOCKED[result.reason], 409);
     }
     if (result.status === "already_on_plan") {
-      return jsonResponse({ status: result.status, message: "You are already on this plan." });
+      return jsonResponse(ALREADY_ON_PLAN);
     }
 
     await new BillingService(db, orgId).recordCommerceEvent({
@@ -150,19 +173,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       note: "Plan change requested",
     });
 
-    await logAudit(
-      db,
-      createAuditEntry({
-        organizationId: orgId,
-        actor: { userId: actorId, type: "user" },
-        action: "billing.tier_change",
-        resourceType: "billingAccount",
-        resourceId: account._id,
-        before: { plan: account.plan },
-        after: { plan: targetPlan, status: result.status },
-        headers: request.headers,
-      }),
-    );
+    await repo.updateStripeFields({ scheduledPlan: null });
+    await audit({ plan: targetPlan, status: result.status });
 
     if (result.status === "payment_required") {
       return jsonResponse({
@@ -173,6 +185,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     }
     return jsonResponse({
       status: result.status,
+      purchaseKey: commerceEventKey,
       message:
         "Plan upgraded. You paid the full monthly price and your billing date is now today. Credits arrive shortly.",
     });

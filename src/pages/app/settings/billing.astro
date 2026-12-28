@@ -6,6 +6,7 @@ import { getAuth } from "../../../lib/auth";
 import { getMongoDb } from "../../../lib/db-config";
 import BillingView from "../../../components/billing/BillingView.svelte";
 import { mockPaymentsEnabled } from "../../../lib/features/billing/workflows/accounts/mock-payments";
+import { isStripeConfigured } from "../../../lib/features/billing/workflows/accounts/stripe-client";
 
 export const prerender = false;
 
@@ -25,6 +26,7 @@ const canManageBilling =
 	ctx.isSuperadmin || (ctx.permissionKeys?.includes("billing.manage") ?? false);
 const canPurchaseCredits = canManageBilling;
 const mockPayments = mockPaymentsEnabled();
+const stripePayments = isStripeConfigured();
 ---
 <SettingsLayout title="Billing — WiseStackAI" activeTab="billing" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -35,6 +37,7 @@ const mockPayments = mockPaymentsEnabled();
 				canPurchaseCredits={canPurchaseCredits}
 				canManageBilling={canManageBilling}
 				mockPayments={mockPayments}
+				stripePayments={stripePayments}
 			/>
 		) : (
 			<section class="notice notice--warning max-w-3xl p-6">

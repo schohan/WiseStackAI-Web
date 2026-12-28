@@ -138,6 +138,9 @@ export async function createCheckoutSession(
   });
 
   const commerceEventKey = `stripe:checkout:${input.orgId.toString()}:${crypto.randomUUID()}`;
+  // The page the buyer comes back to asks about this purchase until its payment is recorded.
+  const successUrl = new URL(input.successUrl);
+  successUrl.searchParams.set("purchase", commerceEventKey);
   const metadata: Record<string, string> = {
     organizationId: input.orgId.toString(),
     commerceEventKey,
@@ -153,7 +156,7 @@ export async function createCheckoutSession(
     customer: customerId,
     mode: input.mode === "one_time" ? "payment" : "subscription",
     line_items: [{ price: input.priceId, quantity: 1 }],
-    success_url: input.successUrl,
+    success_url: successUrl.toString(),
     cancel_url: input.cancelUrl,
     metadata,
     subscription_data:
@@ -187,14 +190,48 @@ export async function createPortalSession(
   return { url: session.url };
 }
 
-// ── Subscription: upgrade (change plan) and cancel ────────────────────────
+// ── Subscription: change plan and cancel ─────────────────────────────────
+
+/** Why a subscription can't change plan now. */
+type PlanChangeBlock = "payment_overdue" | "cancel_scheduled" | "not_active";
 
 export type PlanUpgradeResult =
   | { status: "updated" }
   | { status: "already_on_plan" }
   /** The change waits until this invoice is paid; Stripe drops it if it never is. */
   | { status: "payment_required"; paymentUrl: string | null }
-  | { status: "blocked"; reason: "payment_overdue" | "cancel_scheduled" | "not_active" };
+  | { status: "blocked"; reason: PlanChangeBlock };
+
+export type PlanDowngradeResult =
+  | { status: "scheduled"; effectiveAt: Date }
+  | { status: "already_on_plan" }
+  | { status: "blocked"; reason: PlanChangeBlock };
+
+/** Whether it ends instead of renewing. Stripe's own portal sets a date rather than the flag. */
+export function isCancelScheduled(sub: Stripe.Subscription): boolean {
+  return sub.cancel_at_period_end || Boolean(sub.cancel_at);
+}
+
+function planChangeBlock(sub: Stripe.Subscription): PlanChangeBlock | null {
+  if (sub.status === "past_due" || sub.status === "unpaid") return "payment_overdue";
+  if (sub.status !== "active") return "not_active";
+  return isCancelScheduled(sub) ? "cancel_scheduled" : null;
+}
+
+function planOfItem(item: Stripe.SubscriptionItem): OrganizationPlan | undefined {
+  const { product } = item.price;
+  return planForStripeProduct(typeof product === "string" ? product : product.id);
+}
+
+/**
+ * Takes a subscription off its schedule, so what Stripe has now carries on. A schedule left attached
+ * would undo later changes when its next phase starts.
+ */
+async function releaseSchedule(sub: Stripe.Subscription): Promise<void> {
+  if (!sub.schedule) return;
+  const id = typeof sub.schedule === "string" ? sub.schedule : sub.schedule.id;
+  await getStripe().subscriptionSchedules.release(id);
+}
 
 /** One key per subscription, price and billing month, so a double click can't charge twice. */
 function upgradeKey(subscriptionId: string, priceId: string, periodStart: number): string {
@@ -228,8 +265,7 @@ export async function upgradeSubscription(input: {
   }
   const commerceEventKey = upgradeKey(subscriptionId, newPriceId, item.current_period_start);
 
-  const { product } = item.price;
-  if (planForStripeProduct(typeof product === "string" ? product : product.id) === plan) {
+  if (planOfItem(item) === plan) {
     return { result: { status: "already_on_plan" }, commerceEventKey };
   }
   if (sub.pending_update) {
@@ -238,15 +274,10 @@ export async function upgradeSubscription(input: {
       commerceEventKey,
     };
   }
-  if (sub.status === "past_due" || sub.status === "unpaid") {
-    return { result: { status: "blocked", reason: "payment_overdue" }, commerceEventKey };
-  }
-  if (sub.status !== "active") {
-    return { result: { status: "blocked", reason: "not_active" }, commerceEventKey };
-  }
-  if (sub.cancel_at_period_end) {
-    return { result: { status: "blocked", reason: "cancel_scheduled" }, commerceEventKey };
-  }
+  const blocked = planChangeBlock(sub);
+  if (blocked) return { result: { status: "blocked", reason: blocked }, commerceEventKey };
+
+  await releaseSchedule(sub);
 
   // Metadata goes first and alone: Stripe refuses it in an update that waits for payment.
   await client.subscriptions.update(subscriptionId, {
@@ -272,6 +303,60 @@ export async function upgradeSubscription(input: {
 }
 
 /**
+ * Moves a subscription to a lower plan when the paid month ends. The customer keeps the current plan
+ * until then, and the renewal charges the lower price and adds its credits.
+ */
+export async function scheduleDowngrade(input: {
+  subscriptionId: string;
+  newPriceId: string;
+  plan: OrganizationPlan;
+}): Promise<PlanDowngradeResult> {
+  const client = getStripe();
+  const sub = await client.subscriptions.retrieve(input.subscriptionId);
+  const item = sub.items.data[0];
+  if (!item) throw new Error("Subscription has no items");
+  if (planOfItem(item) === input.plan) return { status: "already_on_plan" };
+  const blocked = planChangeBlock(sub);
+  if (blocked) return { status: "blocked", reason: blocked };
+
+  await releaseSchedule(sub);
+  const schedule = await client.subscriptionSchedules.create({ from_subscription: sub.id });
+  const now = schedule.phases[0];
+  await client.subscriptionSchedules.update(schedule.id, {
+    end_behavior: "release",
+    phases: [
+      {
+        items: [{ price: item.price.id, quantity: 1 }],
+        start_date: now.start_date,
+        end_date: item.current_period_end,
+      },
+      {
+        items: [{ price: input.newPriceId, quantity: 1 }],
+        duration: { interval: "month" },
+        proration_behavior: "none",
+        // These name the change that led to the current plan. Empty values remove them.
+        metadata: { plan: "", commerceEventKey: "", actorUserId: "" },
+      },
+    ],
+  });
+  return { status: "scheduled", effectiveAt: new Date(item.current_period_end * 1000) };
+}
+
+/** The plan a schedule moves this subscription to later, or null when nothing is planned. */
+export async function getScheduledPlan(sub: Stripe.Subscription): Promise<OrganizationPlan | null> {
+  if (!sub.schedule) return null;
+  const id = typeof sub.schedule === "string" ? sub.schedule : sub.schedule.id;
+  const schedule = await getStripe().subscriptionSchedules.retrieve(id, {
+    expand: ["phases.items.price"],
+  });
+  const started = sub.items.data[0]?.current_period_start ?? 0;
+  const next = schedule.phases.find((phase) => phase.start_date > started);
+  const price = next?.items[0]?.price;
+  if (!price || typeof price === "string" || price.deleted) return null;
+  return planForStripeProduct(typeof price.product === "string" ? price.product : price.product.id) ?? null;
+}
+
+/**
  * Sets the subscription to cancel at the end of the current billing period.
  * Access continues until currentPeriodEndsAt; then customer.subscription.deleted fires.
  */
@@ -279,21 +364,26 @@ export async function cancelSubscriptionAtPeriodEnd(
   subscriptionId: string,
 ): Promise<void> {
   const client = getStripe();
+  await releaseSchedule(await client.subscriptions.retrieve(subscriptionId));
   await client.subscriptions.update(subscriptionId, {
     cancel_at_period_end: true,
   });
 }
 
-/**
- * Clears cancel_at_period_end so the subscription renews normally.
- */
+/** Drops a planned cancellation or move to a lower plan, so the subscription renews as it is. */
 export async function reactivateSubscription(
   subscriptionId: string,
 ): Promise<void> {
   const client = getStripe();
-  await client.subscriptions.update(subscriptionId, {
-    cancel_at_period_end: false,
-  });
+  const sub = await client.subscriptions.retrieve(subscriptionId);
+  await releaseSchedule(sub);
+  if (!isCancelScheduled(sub)) return;
+  await client.subscriptions.update(
+    subscriptionId,
+    sub.cancel_at_period_end
+      ? { cancel_at_period_end: false }
+      : { cancel_at: "", proration_behavior: "none" },
+  );
 }
 
 // ── Webhook ────────────────────────────────────────────────────────────
