@@ -1,6 +1,7 @@
 import type { ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
 import { normalizeOrganizationPlan } from "../../../../modules/organization/organization.schema";
+import type { AutoTopOffPause } from "./auto-top-off-settings";
 import {
   getPlanTierConfig,
 } from "./plan-config";
@@ -149,11 +150,21 @@ export interface BillingAccountDocument {
   cancelAtPeriodEnd?: boolean;
   /** The lower plan this subscription moves to at its next renewal. */
   scheduledPlan?: OrganizationPlan | null;
-  /** Auto top-up when credit balance falls at or below threshold (demo / Stripe). */
+  /** Buys a pack when the credit balance is at or below `threshold`. */
   autoTopOff?: {
     enabled: boolean;
     threshold: number;
     packId: string;
+    /** Missing on settings saved while payments were simulated. */
+    monthlyLimitUsd?: number;
+    /** Who agreed to be charged, when, and to which words. Nothing is charged without it. */
+    consent?: { userId: ObjectId; at: Date; text: string };
+    /** Turns on once the customer has saved a card on Stripe's page. */
+    awaitingCard?: boolean;
+    /** Set when a charge failed; nothing more is charged until someone turns it on again. */
+    paused?: { reason: AutoTopOffPause; at: Date };
+    /** The month people were told the limit was reached. */
+    limitReportedFor?: Date;
   };
   status: BillingAccountStatus;
   trialEndsAt?: Date;

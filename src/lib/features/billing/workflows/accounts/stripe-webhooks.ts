@@ -15,14 +15,12 @@ import {
   type OrganizationPlan,
 } from "../../../../modules/organization/organization.schema";
 import { BillingRepository } from "./billing.repository";
-import type {
-  BillingAccountDocument,
-  BillingAccountStatus,
-  CreditUsageReason,
-} from "./billing.schema";
-import { ensureCommerceEventIndexes, recordCommerceEvent } from "./commerce-event.repository";
+import type { BillingAccountDocument, BillingAccountStatus } from "./billing.schema";
+import { onCardSaved, onTopOffPaid } from "./auto-top-off";
+import { recordCommerceEvent } from "./commerce-event.repository";
 import type { RecordCommerceEventInput } from "./commerce-event.schema";
 import { planForStripeProduct } from "./catalog";
+import { recordPaidCredits } from "./paid-credits";
 import { getMonthlyCreditAllowance } from "./plan-config";
 import { getScheduledPlan, isCancelScheduled } from "./stripe";
 import { getStripe } from "./stripe-client";
@@ -37,6 +35,7 @@ async function applyEvent(event: Stripe.Event, db: Db): Promise<void> {
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded":
+      await onCardSaved(db, event.data.object);
       return onPackCheckout(db, event.data.object);
     case "checkout.session.async_payment_failed":
       return onPackPaymentFailed(db, event.data.object);
@@ -49,6 +48,8 @@ async function applyEvent(event: Stripe.Event, db: Db): Promise<void> {
       return onScheduleChanged(db, event.data.object);
     case "invoice.paid":
       return onInvoicePaid(db, event.data.object.id);
+    case "payment_intent.succeeded":
+      return onTopOffPaid(db, event.data.object);
     case "invoice.payment_failed":
       return onInvoicePaymentFailed(db, event.data.object.id);
     default:
@@ -76,28 +77,6 @@ async function accountForCustomer(
   const account = await BillingRepository.findByStripeCustomerId(db, customerId);
   if (account) bindRequestIdentity({ orgId: account.organizationId.toString() });
   return account;
-}
-
-/** Saves the credits a payment bought together with its purchase record, once per `grantKey`. */
-async function recordPaidCredits(
-  db: Db,
-  grantKey: string,
-  reason: CreditUsageReason,
-  event: RecordCommerceEventInput,
-): Promise<void> {
-  await ensureCommerceEventIndexes(db);
-  const repo = new BillingRepository(db, event.organizationId);
-  await db.client.withSession((session) =>
-    session.withTransaction(async () => {
-      await repo.grantOnce(
-        event.creditsAdded,
-        reason,
-        { grantKey, referenceId: event.referenceId ?? undefined },
-        session,
-      );
-      await recordCommerceEvent(db, event, session);
-    }),
-  );
 }
 
 // ── Credit packs ───────────────────────────────────────────────────────

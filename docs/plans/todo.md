@@ -14,7 +14,7 @@ Next, each on its own:
 
 - [x] Step 2. One catalog of plans and packs (1 credit = 1¢), and `pnpm stripe:sync` to create them in Stripe. `STRIPE_PRICE_*` settings, the drift add-on and the old Business price are gone. Not yet run against a sandbox.
 - [x] Step 3. Packs, plans, moving down a plan, cancelling and purchase history on the billing page. Simulated payments switch off when a Stripe key is set. Clicked through with a stand-in for Stripe, not yet in a sandbox.
-- [ ] Step 4. Auto top-up that charges the saved card. Today it is a simulation, off in production.
+- [x] Step 4. Auto top-off charges the saved card: agreement, monthly limit, one charge at a time, pause and email when a payment fails. Clicked through with a stand-in for Stripe, not yet in a sandbox.
 - [ ] Step 5. Refunds and disputes take back credits. Unused pack credits are refundable for 14 days; plan months aren't.
 - [ ] Step 6. Go live: key checks at startup, pricing and terms pages.
 

@@ -16,7 +16,9 @@ import {
   type CreditUsageHistoryFilters,
 } from "./billing.schema";
 import { FREE_SEED_CREDITS } from "./plan-config";
+import { queueAutoTopOff } from "./auto-top-off-queue";
 import { mockPaymentsEnabled } from "./mock-payments";
+import { isStripeConfigured } from "./stripe-client";
 import { getCreditPack } from "./catalog";
 
 function normalizeBillingLimits(
@@ -365,13 +367,15 @@ export class BillingRepository {
       );
   }
 
-  /** Trigger configured credit pack when balance is at or below threshold. */
+  /** Buys the configured credit pack when the balance is at or below the threshold. */
   private async tryAutoTopOff(currentBalance: number): Promise<void> {
     const account = await this.findByOrg();
     const topOff = account?.autoTopOff;
     if (!topOff?.enabled || currentBalance > topOff.threshold) return;
-    // Auto top-off adds a mock pack with no payment, so it runs only where mock payments are on.
-    if (!mockPaymentsEnabled()) return;
+    if (!mockPaymentsEnabled()) {
+      if (isStripeConfigured() && !topOff.paused) await queueAutoTopOff(this.db, this.orgId);
+      return;
+    }
 
     const pack = getCreditPack(topOff.packId);
     if (!pack) return;

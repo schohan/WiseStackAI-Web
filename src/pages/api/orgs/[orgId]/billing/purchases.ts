@@ -64,6 +64,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       id: event.id,
       kind: event.kind,
       paymentStatus: event.paymentStatus,
+      automatic: event.automatic,
       creditsAdded: event.creditsAdded,
       amountCents: event.amountCents,
       currency: event.currency,

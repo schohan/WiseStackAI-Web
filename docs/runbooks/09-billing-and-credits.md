@@ -15,10 +15,11 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 2. Costs: `src/lib/features/billing/workflows/accounts/credit-costs.ts`. Plans and limits: `src/lib/features/billing/workflows/accounts/plan-config.ts` and `src/lib/features/billing/workflows/accounts/plan-tiers.ts`.
 3. Effective limits are plan defaults plus any per-org override on the billing account: `effectiveOrgLimits` in `src/lib/features/billing/workflows/accounts/org-limits.ts`. Projects and datasets check these.
 4. Org UI: `src/pages/app/settings/billing.astro` → `src/pages/api/orgs/[orgId]/billing/index.ts`, `checkout.ts`, `credit-packs.ts`, `auto-top-off.ts` and `portal.ts` in the same folder.
-5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe-webhooks.ts` handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `subscription_schedule.updated`, `subscription_schedule.released`, `invoice.paid` and `invoice.payment_failed`. Select exactly these on the webhook endpoint. Plan credits come only from `invoice.paid`, once per invoice.
+5. Stripe: checkout or the portal sends the user to Stripe. Stripe calls `src/pages/api/webhooks/stripe.ts`, and `src/lib/features/billing/workflows/accounts/stripe-webhooks.ts` handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `subscription_schedule.updated`, `subscription_schedule.released`, `invoice.paid`, `invoice.payment_failed` and `payment_intent.succeeded`. Select exactly these on the webhook endpoint. Plan credits come only from `invoice.paid`, once per invoice.
 6. Superadmin grant: `src/pages/api/admin/billing/[orgId]/credits.ts` (POST `{amount, note}`; ledger reason `admin_grant`). Plan change: `PUT src/pages/api/admin/billing/[orgId].ts` (`{plan}`). Both are on the tenant page in Platform Ops.
-7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a mock pack. All three run only when `BILLING_MOCK_PAYMENTS` allows it (when unset: on outside production unless `STRIPE_SECRET_KEY` is set, off in production; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
-8. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
+7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a pack with no payment. All three run only when `BILLING_MOCK_PAYMENTS` allows it (when unset: on outside production unless `STRIPE_SECRET_KEY` is set, off in production; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
+8. Auto top-off with Stripe: a deduct queues an `auto_top_off` job, and the **worker** charges the saved card (`src/lib/features/billing/workflows/accounts/auto-top-off.ts`). Without a running worker nothing is charged.
+9. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
 
 ## Data
 
@@ -47,11 +48,13 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 2. Run `pnpm stripe:sync`.
 3. Run `stripe listen --all-snapshot --forward-to localhost:4321/api/webhooks/stripe` (Stripe CLI), and put the `whsec_…` it prints in `STRIPE_WEBHOOK_SECRET`. Leave it running while you test, and restart `pnpm dev`.
 4. Make sure `BILLING_MOCK_PAYMENTS` isn't `true` in `.env`; that setting wins over the key. Settings → Billing then sells through Stripe. Pay with card `4242 4242 4242 4242`, any future date and any CVC.
+5. To try auto top-off, also run `pnpm dev:worker`. Card `4000 0000 0000 0341` saves but is declined when charged, which shows the pause.
 
 **Staging or production**
 
 1. Run it from a shell that has that environment's key: `pnpm stripe:sync --url https://<domain>`. For a live key add `--live`; it lists the changes and asks you to type `live`.
 2. Set the `STRIPE_WEBHOOK_SECRET` it prints, and restart.
+3. Run it again after an update that adds webhook events, or Stripe won't send them.
 
 **Change a price or credit amount**
 
@@ -78,7 +81,7 @@ db.creditUsageRecords.aggregate([{$match: {organizationId: O}}, {$group: {_id: n
 db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 ```
 
-- Did a payment add its credits? `db.creditUsageRecords.findOne({ grantKey: "stripe:invoice:<in_…>" })`, or `"stripe:checkout:<cs_…>"` for a pack.
+- Did a payment add its credits? `db.creditUsageRecords.findOne({ grantKey: "stripe:invoice:<in_…>" })`, `"stripe:checkout:<cs_…>"` for a pack, or `"stripe:auto-top-off:<job id>"`.
 
 ## Failure modes
 
@@ -93,7 +96,8 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | Billing says the payment is still being processed | The webhook hasn't arrived: on a laptop `stripe listen` isn't running, or it was sent to the wrong address | Start it, then resend the event from Stripe |
 | "Stripe is not configured" | No `STRIPE_SECRET_KEY` | Set it, or use the mock purchase in development |
 | 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off and Stripe isn't set up | Set up Stripe. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
-| Auto top-off never fires | Simulated payments are off | As above |
+| Auto top-off never fires | No worker is running, or Billing shows it paused or at its monthly limit | Start the worker; or turn it on again or raise the limit on Billing |
+| Auto top-off paused | The card was declined, the bank wants approval, or the card was removed | A billing admin turns it on again on Billing, with that card or another |
 | A member gets 403 on the balance | Lacks `billing.view` | Expected; dataset creators see it in the drafting panel |
 | Need a custom limit for one org | There is no UI or API for overrides | Set `billingAccounts.limits.<key>` in the database (gap) |
 

@@ -79,6 +79,7 @@ const BY_JOB: Record<string, RequestType> = {
   golden_synthesis: "datasets",
   drift_prompt_check: "watches",
   registry_refresh: "admin",
+  auto_top_off: "payments",
 };
 
 /** Requests worth a name of their own: method, then the path with `*` for each id. First match wins. */

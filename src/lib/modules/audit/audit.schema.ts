@@ -165,6 +165,7 @@ export const AUDIT_ACTIONS = [
   "billing.payment",
   "billing.credit_add",
   "billing.credit_deduct",
+  "billing.auto_top_off_update",
   "billing.addon_enable",
   "billing.addon_cancel",
 

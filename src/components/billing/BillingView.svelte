@@ -2,6 +2,7 @@
 	import { untrack } from "svelte";
 	import MockCreditPurchaseForm from "./MockCreditPurchaseForm.svelte";
 	import MockPlanChangeForm from "./MockPlanChangeForm.svelte";
+	import AutoTopOff from "./AutoTopOff.svelte";
 	import CreditPackPicker from "./CreditPackPicker.svelte";
 	import PlanPicker from "./PlanPicker.svelte";
 	import PurchaseHistory from "./PurchaseHistory.svelte";
@@ -444,6 +445,7 @@
 			<MockPlanChangeForm {orgId} currentPlan={billing.plan} onPlanChanged={loadAll} />
 		{:else if canPurchaseCredits && stripePayments}
 			<CreditPackPicker {orgId} />
+			<AutoTopOff {orgId} balance={billing.creditBalance} onchanged={loadAll} />
 			<PlanPicker
 				{orgId}
 				account={billing}

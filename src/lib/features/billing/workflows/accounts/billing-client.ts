@@ -1,7 +1,7 @@
 /** Calls the organization's billing routes from the browser. */
 import { formatBillingApiError } from "./api-errors";
 
-const BILLING_PAGE = "/app/settings/billing";
+export const BILLING_PAGE = "/app/settings/billing";
 
 /** Throws an Error with a message fit to show. */
 export async function billingRequest<T>(
@@ -9,10 +9,11 @@ export async function billingRequest<T>(
   path: string,
   fallback: string,
   body?: Record<string, unknown>,
+  method: "POST" | "PUT" = "POST",
 ): Promise<T> {
   const res = await fetch(`/api/orgs/${orgId}/billing${path}`, {
     ...(body && {
-      method: "POST",
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),

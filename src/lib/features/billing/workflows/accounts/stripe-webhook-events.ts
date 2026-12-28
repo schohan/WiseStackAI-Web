@@ -10,4 +10,5 @@ export const STRIPE_WEBHOOK_EVENTS = [
   "subscription_schedule.released",
   "invoice.paid",
   "invoice.payment_failed",
+  "payment_intent.succeeded",
 ] as const;

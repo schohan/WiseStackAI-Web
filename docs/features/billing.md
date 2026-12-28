@@ -61,6 +61,8 @@ Trigger: Stripe posts to `/api/webhooks/stripe`. The signature is checked with `
 | --- | --- |
 | `checkout.session.completed` / `async_payment_succeeded` | Adds a paid credit pack's credits (`top_up`). An unpaid bank debit waits |
 | `checkout.session.async_payment_failed` | Marks the pack purchase failed |
+| `checkout.session.completed` for a saved card | Makes it the default card and turns on the auto top-off that was waiting for it |
+| `payment_intent.succeeded` | Adds an auto top-off's credits if the worker stopped before it could. Other payments are ignored |
 | `customer.subscription.created` / `updated` / `deleted` | Makes plan, status, period end and cancellation match Stripe. Adds no credits. Ended means `free` and `cancelled`; out of retries means `free` and `past_due` until paid |
 | `subscription_schedule.updated` / `released` | Syncs the subscription, so a planned lower plan shows or clears |
 | `invoice.paid` | First month, renewal or upgrade: adds that month's credits (`monthly_allowance`), then syncs the subscription. A prorated line adds none |
@@ -68,8 +70,8 @@ Trigger: Stripe posts to `/api/webhooks/stripe`. The signature is checked with `
 
 Rules the handlers keep:
 
-- **Credits once per payment.** Each paid grant has a unique `grantKey` (`stripe:checkout:<id>` or
-  `stripe:invoice:<id>`). The ledger row, balance and purchase record are saved in one transaction.
+- **Credits once per payment.** Each paid grant has a unique `grantKey` (`stripe:checkout:<id>`,
+  `stripe:invoice:<id>` or `stripe:auto-top-off:<job id>`). The ledger row, balance and purchase record are saved in one transaction.
 - **Order doesn't matter.** Subscriptions and invoices are read fresh from Stripe, not from the event's copy.
 - **Repeats are skipped.** `stripeEvents` has one row per event; one that failed runs again when Stripe retries.
 - **Unknown product.** On a subscription bought in the app the webhook fails, so Stripe retries until the catalog
@@ -86,10 +88,25 @@ Trigger: another feature calls `BillingRepository.deductCredits` / `addCredits`.
   `InsufficientCreditsError`.
 - Credit prices are in `credit-costs.ts`. Storage over the plan allowance is charged by
   `tryChargeStorageOverage` (`storage-overage.ts`), called from golden datasets.
-- Auto top-off: when a deduct leaves the balance at or below the configured threshold, the repository adds the
-  configured pack's credits (`tryAutoTopOff`). Settings are saved with `PUT billing/auto-top-off`. The pack is
-  added with no payment, so top-off runs (and can be turned on) only where simulated payments are on; turning it
-  off always works.
+- A deduct that leaves the balance at or below the auto top-off threshold starts a top-off (`tryAutoTopOff`, below).
+
+### Auto top-off
+
+Trigger: a deduct leaves the balance at or below the threshold, or auto top-off is turned on with a low balance.
+
+1. A billing admin picks a pack, a threshold and a monthly limit, and ticks an agreement that names the amounts.
+   `PUT billing/auto-top-off` saves the settings with who agreed, when and to what words. The threshold must be below
+   the pack's credits, so one pack is always enough.
+2. With no saved card, Stripe's page collects one first; top-off turns on when Stripe confirms it. The card used is
+   the customer's default, then the subscription's.
+3. A low balance queues an `auto_top_off` job, at most one waiting or running per organization. The worker reads the
+   balance, settings, suspension and month's spending again, then charges the card. The job id is Stripe's
+   idempotency key and the `grantKey`, so a retried job neither charges nor adds credits twice.
+4. A declined card, a bank that wants approval or a missing card **pauses** top-off until someone turns it on again.
+   A charge that would pass the monthly limit (UTC calendar month) is skipped. Both send
+   `credits.auto_top_off_stopped` to people with `billing.manage`, the limit once a month.
+
+Where simulated payments are on, the pack is added at once with no payment, card or job.
 
 ### Admin grant and mock purchases
 
@@ -98,7 +115,7 @@ Trigger: another feature calls `BillingRepository.deductCredits` / `addCredits`.
 - `POST billing/mock-purchase` and `POST billing/mock-change-plan` (org admin) simulate a pack purchase or plan
   change without payment, for development and demos. They run only when simulated payments are on
   (`BILLING_MOCK_PAYMENTS`, see Config); otherwise they return 403 `MOCK_PAYMENTS_DISABLED` and the billing page
-  (`pages/app/settings/billing.astro`) hides the mock forms and auto top-off. With Stripe
+  (`pages/app/settings/billing.astro`) hides the mock forms. With Stripe
   set up the page sells through Stripe instead; with neither, plans and credits change only through a superadmin.
 
 ### Limit enforcement
@@ -117,8 +134,8 @@ the billing account):
 | Check | Routes | Enforced by |
 | --- | --- | --- |
 | `billing.view` | `GET billing`, `credits`, `plans`, `credit-packs`, `purchases`, `spend` | `requirePermission` in `pages/api/orgs/[orgId]/billing/` |
-| `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*` | same |
-| Org admin | `mock-purchase`, `mock-change-plan`, `auto-top-off` | `requireOrgAdmin` |
+| `billing.manage` | `POST billing`, `checkout`, `portal`, `subscription/*`, `auto-top-off` | same |
+| Org admin | `mock-purchase`, `mock-change-plan` | `requireOrgAdmin` |
 | Stripe signature | `/api/webhooks/stripe` | `constructWebhookEvent` in `stripe.ts` |
 | Superadmin | `pages/api/admin/billing/` | `requireSuperadmin` |
 
@@ -164,7 +181,11 @@ when Stripe's price is missing or differs from the catalog. Steps: [runbook 09](
 | Path | Role |
 | --- | --- |
 | `lib/features/billing/workflows/accounts/billing.service.ts` | Account, plan change, credits |
-| `lib/features/billing/workflows/accounts/billing.repository.ts` | Balance, ledger, auto top-off |
+| `lib/features/billing/workflows/accounts/billing.repository.ts` | Balance, ledger, starts an auto top-off |
+| `lib/features/billing/workflows/accounts/auto-top-off.ts` | Auto top-off: settings, card, charge, pause |
+| `lib/features/billing/workflows/accounts/auto-top-off-settings.ts` | Its checks and agreement text, shared with the browser |
+| `lib/features/billing/workflows/accounts/auto-top-off-queue.ts` / `auto-top-off-job.ts` | Its job |
+| `lib/features/billing/workflows/accounts/paid-credits.ts` | Adds a payment's credits once |
 | `lib/features/billing/workflows/accounts/billing.schema.ts` | Account and ledger types, reasons |
 | `lib/features/billing/workflows/accounts/catalog.ts` | Plans and packs: names, prices, credits |
 | `lib/features/billing/workflows/accounts/stripe-sync.ts` | What `pnpm stripe:sync` changes in Stripe |

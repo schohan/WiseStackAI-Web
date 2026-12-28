@@ -172,6 +172,31 @@ export async function createCheckoutSession(
   };
 }
 
+/** Opens Stripe's page to save a card without paying. The webhook does the rest, by `purpose`. */
+export async function createCardSetupSession(input: {
+  db: Db;
+  orgId: ObjectId;
+  returnUrl: string;
+  purpose: string;
+  customerEmail?: string;
+}): Promise<string> {
+  const { db, orgId, returnUrl, purpose } = input;
+  const successUrl = new URL(returnUrl);
+  successUrl.searchParams.set("card", "saved");
+  const session = await getStripe().checkout.sessions.create({
+    mode: "setup",
+    currency: "usd",
+    // A card says at once whether it was charged; a bank debit takes days.
+    payment_method_types: ["card"],
+    customer: await getOrCreateStripeCustomer({ orgId, db, email: input.customerEmail }),
+    success_url: successUrl.toString(),
+    cancel_url: returnUrl,
+    metadata: { purpose, organizationId: orgId.toString() },
+  });
+  if (!session.url) throw new Error("Stripe returned no page to save a card");
+  return session.url;
+}
+
 // ── Customer portal ────────────────────────────────────────────────────
 
 /**

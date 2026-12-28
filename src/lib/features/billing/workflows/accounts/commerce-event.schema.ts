@@ -56,6 +56,8 @@ export interface BillingCommerceEventDocument {
   actorUserId: ObjectId | null;
   /** Stable key so webhook retries update one row instead of inserting another. */
   idempotencyKey: string | null;
+  /** Bought by auto top-off, not by a person. */
+  automatic?: boolean;
   referenceId: string | null;
   note: string | null;
   createdAt: Date;
@@ -76,6 +78,7 @@ export interface RecordCommerceEventInput {
   planTo?: string | null;
   actorUserId?: ObjectId | null;
   idempotencyKey?: string | null;
+  automatic?: boolean;
   referenceId?: string | null;
   note?: string | null;
 }
@@ -96,6 +99,7 @@ export interface CommerceEventView {
   actorUserId: string | null;
   actorEmail: string | null;
   actorName: string | null;
+  automatic: boolean;
   referenceId: string | null;
   note: string | null;
   createdAt: string;

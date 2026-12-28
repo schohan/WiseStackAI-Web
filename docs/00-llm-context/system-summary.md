@@ -25,7 +25,7 @@ One TypeScript app (source in `src/`, at the repository root), built into one im
 - **all**: both in one process (local development, CI).
 - **scheduler**: runs `main.mjs maintenance` every few minutes (`lib/modules/maintenance/maintenance.ts`): drift scans, webhook retries, due platform jobs (registry refreshes are queued for a worker), stale-job reconcile, file and audit retention, example auto-fill. A lease in `maintenanceLease` stops passes from overlapping.
 
-Job types (`lib/modules/job-queue/job-handlers.ts`): `quick_compare`, `quick_prompt`, `golden_synthesis`, `benchmark_run`, `registry_refresh`. A job holds ids only. The worker resolves provider credentials per call (`lib/features/model-ingestion/workflows/source-management/resolve-credentials.ts`) from the platform provider connections, or `OPENROUTER_API_KEY` for OpenRouter models.
+Job types (`lib/modules/job-queue/job-handlers.ts`): `quick_compare`, `quick_prompt`, `golden_synthesis`, `benchmark_run`, `registry_refresh`, `auto_top_off`. A job holds ids only. The worker resolves provider credentials per call (`lib/features/model-ingestion/workflows/source-management/resolve-credentials.ts`) from the platform provider connections, or `OPENROUTER_API_KEY` for OpenRouter models.
 
 Live updates: only Quick Compare streams events to the page, over server-sent events (`pages/api/orgs/[orgId]/quick-compare/[matchId]/events.ts`). Other pages poll. Everything web replicas share (sessions, sign-in rate limits, live updates, cancel) is in MongoDB, so any replica can serve any request.
 

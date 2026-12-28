@@ -149,6 +149,7 @@ export async function recordCommerceEvent(
     idempotencyKey,
     referenceId,
     note: cleanText(input.note, NOTE_MAX),
+    ...(input.automatic && { automatic: true }),
     createdAt: now,
     settledAt: input.paymentStatus === "pending" ? null : now,
   };
@@ -186,6 +187,7 @@ export function toCommerceEventView(
     actorUserId: doc.actorUserId ? doc.actorUserId.toString() : null,
     actorEmail: actor?.email ?? null,
     actorName: actor?.name ?? null,
+    automatic: doc.automatic ?? false,
     referenceId: doc.referenceId,
     note: doc.note,
     createdAt: doc.createdAt.toISOString(),

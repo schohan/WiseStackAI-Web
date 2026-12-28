@@ -31,7 +31,7 @@ From `WEBHOOK_EVENT_TYPES` in `lib/modules/webhook/webhook.schema.ts`:
   `benchmark.cancelled`, `benchmark.gate_failed`
 - Decisions: `benchmark.decision.proposed`, `.approved`, `.rejected`, `.changes_requested`,
   `.withdrawn`, `decision.comment.mentioned`
-- Other: `project.owner_changed`, `credits.generation_budget_warning`
+- Other: `project.owner_changed`, `credits.generation_budget_warning`, `credits.auto_top_off_stopped`
 
 ### Payload and signing
 

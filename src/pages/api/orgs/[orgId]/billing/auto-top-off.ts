@@ -1,28 +1,101 @@
 /**
- * PUT /api/orgs/[orgId]/billing/auto-top-off
- * Configure automatic credit top-up when balance falls at or below a threshold.
+ * GET and PUT /api/orgs/[orgId]/billing/auto-top-off
+ * Buys a credit pack when the balance is at or below a threshold: with the saved card through Stripe,
+ * or with no payment where payments are simulated.
  */
 import type { APIContext } from "astro";
-import { ObjectId } from "mongodb";
+import type { Db, ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
+  logAudit,
+  parseObjectId,
   requireAuth,
-  requireOrgAdmin,
+  requirePermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
+import {
+  getAutoTopOff,
+  turnOffAutoTopOff,
+  turnOnAutoTopOff,
+} from "../../../../../lib/features/billing/workflows/accounts/auto-top-off";
+import { autoTopOffProblem } from "../../../../../lib/features/billing/workflows/accounts/auto-top-off-settings";
 import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
-import { CREDIT_PACKS, getCreditPack } from "../../../../../lib/features/billing/workflows/accounts/catalog";
-
-import { mockPaymentsDisabledResponse } from "../../../../../lib/features/billing/workflows/accounts/mock-payments";
+import { getCreditPack } from "../../../../../lib/features/billing/workflows/accounts/catalog";
+import {
+  mockPaymentsDisabledResponse,
+  mockPaymentsEnabled,
+} from "../../../../../lib/features/billing/workflows/accounts/mock-payments";
+import { isStripeConfigured } from "../../../../../lib/features/billing/workflows/accounts/stripe-client";
+import { createAuditEntry } from "../../../../../lib/modules/audit/audit.helper";
 import { logger } from "../../../../../lib/shared/logger";
 
 export const prerender = false;
+
+interface AutoTopOffBody {
+  enabled?: boolean;
+  threshold?: number;
+  packId?: string;
+  monthlyLimitUsd?: number;
+  /** The customer ticked the agreement. */
+  agreed?: boolean;
+  /** Add another card instead of charging the saved one. */
+  newCard?: boolean;
+  returnUrl?: string;
+}
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: { "Content-Type": "application/json" },
+  });
+}
+
+function errorResponse(err: unknown): Response {
+  if (err instanceof BillingAccountNotFoundError) {
+    return jsonResponse({ error: err.message, code: "BILLING_NOT_FOUND" }, 404);
+  }
+  logger.error({ err }, "request failed");
+  return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
+}
+
+export async function GET({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+
+  const permCheck = await requirePermission(db, session.user.id, orgId, "billing.manage");
+  if (permCheck instanceof Response) return permCheck;
+
+  if (!isStripeConfigured()) {
+    return jsonResponse({ error: "Billing is not configured", code: "STRIPE_NOT_CONFIGURED" }, 503);
+  }
+  try {
+    return jsonResponse(await getAutoTopOff(db, orgId));
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
+/** Adds the pack with no payment, on a demo or development deployment. */
+async function saveSimulated(db: Db, orgId: ObjectId, body: AutoTopOffBody): Promise<Response> {
+  const packId = typeof body.packId === "string" ? body.packId.trim() : "";
+  if (!getCreditPack(packId)) {
+    return jsonResponse({ error: "Select a valid credit pack", code: "INVALID_PACK" }, 400);
+  }
+  const threshold =
+    typeof body.threshold === "number" && body.threshold >= 0 ? Math.floor(body.threshold) : 0;
+  const updated = await new BillingService(db, orgId).updateAutoTopOff({
+    enabled: true,
+    threshold,
+    packId,
+  });
+  return jsonResponse({
+    autoTopOff: updated.autoTopOff ?? null,
+    creditBalance: updated.creditBalance ?? 0,
   });
 }
 
@@ -34,60 +107,78 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   const orgId = await resolveTenantContext(db, params, session);
   if (orgId instanceof Response) return orgId;
 
-  const adminCheck = await requireOrgAdmin(db, session.user.id, orgId);
-  if (adminCheck instanceof Response) return adminCheck;
+  const permCheck = await requirePermission(db, session.user.id, orgId, "billing.manage");
+  if (permCheck instanceof Response) return permCheck;
 
-  let body: { enabled?: boolean; threshold?: number; packId?: string };
+  let body: AutoTopOffBody;
   try {
-    body = (await request.json()) as typeof body;
+    body = (await request.json()) as AutoTopOffBody;
   } catch {
-    return jsonResponse(
-      { error: "Invalid JSON body", code: "INVALID_BODY" },
-      400,
-    );
+    return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
   }
 
-  const enabled = body.enabled === true;
-  const threshold =
-    typeof body.threshold === "number" && body.threshold >= 0
-      ? Math.floor(body.threshold)
-      : 0;
-  const packId = typeof body.packId === "string" ? body.packId.trim() : "";
+  const userId = parseObjectId(session.user.id, "userId");
+  if (userId instanceof Response) return userId;
+  const audit = (after: Record<string, unknown>) =>
+    logAudit(
+      db,
+      createAuditEntry({
+        organizationId: orgId,
+        actor: { userId, type: "user" },
+        action: "billing.auto_top_off_update",
+        resourceType: "billingAccount",
+        resourceId: null,
+        before: null,
+        after,
+        headers: request.headers,
+      }),
+    );
 
-  if (enabled) {
-    // Top-off adds a mock pack with no payment; turning it off is always allowed.
-    const mockOff = mockPaymentsDisabledResponse();
-    if (mockOff) return mockOff;
-    if (!packId || !getCreditPack(packId)) {
+  try {
+    // Turning it off is always allowed, whatever the deployment's payment settings.
+    if (body.enabled !== true) {
+      await turnOffAutoTopOff(db, orgId);
+      await audit({ enabled: false });
+      return jsonResponse({ status: "off" });
+    }
+    if (mockPaymentsEnabled()) return await saveSimulated(db, orgId, body);
+    if (!isStripeConfigured()) {
+      return (
+        mockPaymentsDisabledResponse() ??
+        jsonResponse({ error: "Billing is not configured", code: "STRIPE_NOT_CONFIGURED" }, 503)
+      );
+    }
+
+    const choice = {
+      threshold: Number(body.threshold),
+      packId: String(body.packId ?? ""),
+      monthlyLimitUsd: Number(body.monthlyLimitUsd),
+    };
+    const pack = getCreditPack(choice.packId);
+    const problem = autoTopOffProblem(choice);
+    if (problem || !pack) {
+      return jsonResponse({ error: problem ?? "Choose a credit pack.", code: "INVALID_SETTINGS" }, 400);
+    }
+    if (body.agreed !== true) {
       return jsonResponse(
-        { error: "Select a valid credit pack", code: "INVALID_PACK" },
+        { error: "Tick the box to agree to the charges.", code: "CONSENT_REQUIRED" },
         400,
       );
     }
-  }
-
-  try {
-    const service = new BillingService(db, orgId);
-    const updated = await service.updateAutoTopOff({
-      enabled,
-      threshold,
-      packId: packId || CREDIT_PACKS[0].id,
-    });
-    return jsonResponse({
-      autoTopOff: updated.autoTopOff ?? null,
-      creditBalance: updated.creditBalance ?? 0,
-    });
-  } catch (err) {
-    if (err instanceof BillingAccountNotFoundError) {
-      return jsonResponse(
-        { error: err.message, code: "BILLING_NOT_FOUND" },
-        404,
-      );
+    if (typeof body.returnUrl !== "string" || !body.returnUrl) {
+      return jsonResponse({ error: "returnUrl is required", code: "MISSING_RETURN_URL" }, 400);
     }
-    logger.error({ err }, "request failed");
-    return jsonResponse(
-      { error: "Internal server error", code: "INTERNAL_ERROR" },
-      500,
-    );
+    const result = await turnOnAutoTopOff(db, orgId, {
+      choice,
+      pack,
+      userId,
+      newCard: body.newCard === true,
+      returnUrl: body.returnUrl,
+      customerEmail: (session.user as { email?: string }).email,
+    });
+    await audit({ enabled: true, ...choice, status: result.status });
+    return jsonResponse(result);
+  } catch (err) {
+    return errorResponse(err);
   }
 }

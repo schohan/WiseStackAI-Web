@@ -11,6 +11,7 @@
 		id: string;
 		kind: CommerceEventKind;
 		paymentStatus: CommercePaymentStatus;
+		automatic: boolean;
 		creditsAdded: number;
 		amountCents: number | null;
 		currency: string | null;
@@ -41,11 +42,11 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	function describe({ kind, planFrom, planTo, creditsAdded }: Purchase): string {
+	function describe({ kind, automatic, planFrom, planTo, creditsAdded }: Purchase): string {
 		const plan = getPlanDisplayName(planTo ?? "free");
 		switch (kind) {
 			case "credit_purchase":
-				return "Credit pack";
+				return automatic ? "Credit pack, auto top-off" : "Credit pack";
 			case "subscription_renewal":
 				return `${plan} plan, monthly renewal`;
 			case "admin_grant":

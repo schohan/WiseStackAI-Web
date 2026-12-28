@@ -124,7 +124,7 @@
 	];
 	const TRIAL_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
 	const QUEUE_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
-	const QUEUE_TYPES = ["benchmark_run", "golden_synthesis", "quick_compare", "quick_prompt", "registry_refresh"];
+	const QUEUE_TYPES = ["auto_top_off", "benchmark_run", "golden_synthesis", "quick_compare", "quick_prompt", "registry_refresh"];
 	/** A queued job older than this means no worker is taking jobs. */
 	const STALE_QUEUE_MS = 5 * 60 * 1000;
 

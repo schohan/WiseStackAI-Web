@@ -16,7 +16,7 @@ Every background job runs in the worker from the MongoDB job queue. Each tab sho
 | **Eval runs** | Benchmark runs across tenants, filtered by tenant and status. **View** shows the run's config, results and trace, and its queue job. An in-flight run can be cancelled; the worker stops within seconds. |
 | **Synthesis** | Golden synthesis jobs across tenants: tenant, status, mode, draft count, credits. **View** shows options, contexts, a preview of the first drafts and the queue job. An in-flight job can be cancelled. Jobs are started by engineers in a project, never here ([golden-synthesis.md](golden-synthesis.md)). |
 | **Quick Compare** | Quick Compare jobs across tenants with status, progress, model count and credits. **View** shows the comparison and its queue job; an in-flight one can be cancelled. |
-| **Job queue** | The raw queue, newest first, filtered by type (`benchmark_run`, `golden_synthesis`, `quick_compare`, `quick_prompt`, `registry_refresh`) and status: attempts, the worker holding the lease, the payload (ids only, never provider keys) and the last error. Finished jobs are kept 7 days. For customer-facing status use the other tabs. |
+| **Job queue** | The raw queue, newest first, filtered by type (`auto_top_off`, `benchmark_run`, `golden_synthesis`, `quick_compare`, `quick_prompt`, `registry_refresh`) and status: attempts, the worker holding the lease, the payload (ids only, never provider keys) and the last error. Finished jobs are kept 7 days. For customer-facing status use the other tabs. |
 
 Registry refresh runs are summarized on Overview. They are created and scheduled on the superadmin **Jobs** page (`/app/admin/jobs`), and keep the global model catalog current (UC-0.2).
 

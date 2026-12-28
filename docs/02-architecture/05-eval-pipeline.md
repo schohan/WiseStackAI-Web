@@ -9,6 +9,7 @@ Long-running work runs in worker processes, not in the web request. The web proc
 | `golden_synthesis` | Drafting cases or criteria | `src/lib/features/golden-synthesis/workflows/synthesis/` |
 | `benchmark_run` | Starting a benchmark, drift re-checks | [benchmark-job.ts](../../src/lib/features/benchmarks/workflows/runs/benchmark-job.ts) |
 | `registry_refresh` | A superadmin refresh (`pages/api/admin/ops/registry-refresh-jobs/`) or a due schedule in the maintenance pass | `src/lib/features/model-ingestion/workflows/job-management/registry-refresh-job.ts` |
+| `auto_top_off` | Credits fall to an organization's auto top-off threshold | `src/lib/features/billing/workflows/accounts/auto-top-off-job.ts` |
 
 Jobs that can't run twice at once (a benchmark run, a registry refresh) carry an `activeKey`; a unique index stops a second active job for the same thing. Only one registry refresh runs at a time, with a single attempt. Failed jobs are retried with backoff up to `maxAttempts` (3 by default). Finished jobs are deleted after 7 days.
 

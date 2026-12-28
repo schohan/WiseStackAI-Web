@@ -36,6 +36,7 @@ vi.mock("../../../lib/middleware", async (importOriginal) => {
     requireAuth: () => ({ user: { id: testUserId }, session: {} }),
     resolveTenantContext: async () => testOrgId,
     requireOrgAdmin: async () => orgAdminCheckRef.result,
+    requirePermission: async () => orgAdminCheckRef.result,
   };
 });
 
