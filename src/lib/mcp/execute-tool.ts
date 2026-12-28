@@ -1,6 +1,6 @@
+import { creditRefusal } from "../features/billing/workflows/accounts/credit-refusal";
 import { ObjectId, type Db } from "mongodb";
 import { AnalysisService } from "../modules/analysis/analysis.service";
-import { InsufficientCreditsError } from "../features/billing/workflows/accounts/billing.schema";
 import { BillingService } from "../features/billing/workflows/accounts/billing.service";
 import { CreditSpendService } from "../features/spend/workflows/reporting/credit-spend.service";
 import type { CreditSpendQuery } from "../features/spend/workflows/reporting/credit-spend.service";
@@ -119,9 +119,8 @@ export function defaultToolServices(db: Db, actor: ToolActor): ToolServices {
 }
 
 export function mapToolError(err: unknown): ToolFailure {
-  if (err instanceof InsufficientCreditsError) {
-    return fail("INSUFFICIENT_CREDITS", err.message);
-  }
+  const noCredits = creditRefusal(err);
+  if (noCredits) return fail(noCredits.code, noCredits.error);
   if (err instanceof QuickCompareFeatureDisabledError) {
     return fail("FEATURE_DISABLED", err.message);
   }
@@ -187,7 +186,7 @@ export async function executeTool(
           categoryId,
           providerSlugs: asStringArray(args.providerSlugs),
           topN: asNumber(args.topN),
-        });
+        }, { userId: actor.userId });
         return { ok: true, data };
       }
       case "run_quick_compare": {
@@ -247,7 +246,7 @@ export async function executeTool(
         if (!benchmarkId) return fail("VALIDATION_ERROR", "benchmarkId is required");
         const id = oid(benchmarkId, "benchmarkId");
         if (!(id instanceof ObjectId)) return id;
-        const data = await services.benchmarks.getEstimatedCreditCost(id);
+        const data = await services.benchmarks.getEstimatedCreditCost(id, actor.userId);
         return { ok: true, data };
       }
       case "create_benchmark": {

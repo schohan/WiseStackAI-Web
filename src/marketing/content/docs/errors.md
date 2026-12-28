@@ -22,6 +22,18 @@ A matcher or evaluation run that the balance cannot cover:
 
 REST status is `402`. Call the estimate operation before a run.
 
+## Credit limit reached
+
+An organization admin can set how many credits a person or project may use each month. A run that doesn't fit is refused
+with `402` and nothing is charged:
+
+```json
+{
+  "error": "Monthly credit limit reached: this needs 12 and 5 of your 500 are left this month. Ask an organization admin for more.",
+  "code": "CREDIT_LIMIT_REACHED"
+}
+```
+
 ## Validation
 
 A missing field or an unknown category:

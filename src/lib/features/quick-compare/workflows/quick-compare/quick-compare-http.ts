@@ -7,7 +7,7 @@ import {
   requireSuperadmin,
   resolveTenantContext,
 } from "../../../../middleware";
-import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
+import { creditRefusal } from "../../../billing/workflows/accounts/credit-refusal";
 import { ScoringProfileValidationError } from "../../../model-scoring/workflows/scoring/model-scoring.schema";
 import { WorkloadProfileValidationError } from "../../../finops/workflows/portfolio/cost-projection.schema";
 import { PromptNotFoundError } from "../../../../modules/prompts/prompt.schema";
@@ -55,17 +55,8 @@ export function trialErrorResponse(err: unknown): Response {
   ) {
     return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
   }
-  if (err instanceof InsufficientCreditsError) {
-    return jsonResponse(
-      {
-        error: err.message,
-        code: "INSUFFICIENT_CREDITS",
-        balance: err.balance,
-        required: err.required,
-      },
-      402,
-    );
-  }
+  const noCredits = creditRefusal(err);
+  if (noCredits) return jsonResponse(noCredits, 402);
   logger.error({ err }, "[quick-compare] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }

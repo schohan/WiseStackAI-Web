@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
+	import CreditAction from "../../shared/CreditAction.svelte";
 	import { refreshCreditBalance, watchCreditBalance } from "../../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { projectTabNarrowPageClass } from "../../../lib/find/project-tab-layout";
 	import DatasetMetadataForm from "./DatasetMetadataForm.svelte";
@@ -143,13 +144,13 @@
 		}),
 	);
 	/** What generating may spend now; null until loaded or when it can't be read. */
-	let allowance = $state<{ balance: number; available: number } | null>(null);
+	let allowance = $state<{ balance: number; left: number; available: number } | null>(null);
 	const cannotAfford = $derived(allowance !== null && creditsEstimated > allowance.available);
 
 	async function loadAllowance() {
 		try {
-			const res = await fetch(`/api/orgs/${orgId}/datasets/generation-credits`);
-			if (res.ok) allowance = (await res.json()) as { balance: number; available: number };
+			const res = await fetch(`/api/orgs/${orgId}/datasets/generation-credits?projectId=${projectId}`);
+			if (res.ok) allowance = (await res.json()) as { balance: number; left: number; available: number };
 		} catch {
 			// Starting a generation still refuses with a clear message.
 		}
@@ -160,9 +161,9 @@
 	$effect(() => {
 		if (initialMode === "import") return;
 		void loadAllowance();
-		return watchCreditBalance(orgId, ({ balance }) => {
-			if (balance !== allowance?.balance) void loadAllowance();
-		});
+		return watchCreditBalance(orgId, ({ available }) => {
+			if (available !== allowance?.left) void loadAllowance();
+		}, projectId);
 	});
 
 	function suggestName(fileName: string) {
@@ -547,11 +548,11 @@
 			{#if creditsEstimated > 0}
 				{#if cannotAfford}
 					<p class="notice notice--warning" role="status">
-						This needs up to {creditsEstimated.toLocaleString()} credits and your organization can spend {allowance?.available.toLocaleString()} right now. Use fewer {mode === "documents" ? "documents" : "topics"} or questions, or ask an admin to top up or raise the limit.
+						This needs up to {creditsEstimated.toLocaleString()} credits and you can spend {allowance?.available.toLocaleString()} right now. Use fewer {mode === "documents" ? "documents" : "topics"} or questions. <CreditAction {orgId} {projectId} needed={creditsEstimated} newTab />
 					</p>
 				{:else}
 					<p class="text-sm text-ink-muted">
-						Up to {creditsEstimated.toLocaleString()} credits, charged when you save{allowance ? ` · ${allowance.balance.toLocaleString()} left` : ""}
+						Up to {creditsEstimated.toLocaleString()} credits, charged when you save{allowance ? ` · ${allowance.left.toLocaleString()} left` : ""}
 					</p>
 				{/if}
 			{/if}
@@ -596,7 +597,7 @@
 			{review}
 			datasetName={name}
 			modelLabel={synthesisModelLabel}
-			balance={allowance?.balance ?? null}
+			balance={allowance?.left ?? null}
 			bind:unsaved={reviewUnsaved}
 			{onsave}
 			onclose={oncancel}

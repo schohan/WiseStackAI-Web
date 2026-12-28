@@ -1,3 +1,4 @@
+import { creditRefusal } from "../../../../../../../lib/features/billing/workflows/accounts/credit-refusal";
 import type { APIContext } from "astro";
 import { requireSynthesisJobAccess } from "../../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-access";
 import { ObjectId } from "mongodb";
@@ -14,7 +15,6 @@ import {
   DatasetStorageLimitError,
 } from "../../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import { GoldenDatasetService } from "../../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
-import { InsufficientCreditsError } from "../../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import {
   SynthesisJobInvalidStateError,
   SynthesisJobNotFoundError,
@@ -93,9 +93,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof SynthesisJobInvalidStateError || err instanceof DatasetFormatError) {
       return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
     }
-    if (err instanceof InsufficientCreditsError) {
-      return jsonResponse({ error: err.message, code: "INSUFFICIENT_CREDITS" }, 402);
-    }
+    const noCredits = creditRefusal(err);
+    if (noCredits) return jsonResponse(noCredits, 402);
     if (err instanceof DatasetNameConflictError) {
       return jsonResponse({ error: err.message, code: "DATASET_NAME_CONFLICT" }, 409);
     }

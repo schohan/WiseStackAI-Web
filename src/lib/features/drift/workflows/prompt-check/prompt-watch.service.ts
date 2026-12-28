@@ -1,3 +1,4 @@
+import { chargedTo } from "../../../billing/workflows/accounts/credit-limits";
 import { pausedProjectIds } from "../../../../modules/projects/project-activity";
 import { type Db, type Filter, ObjectId } from "mongodb";
 import { getRunLimit, requireAllowedFrequency, RunLimitError } from "../../../../modules/run-limits/run-limits";
@@ -8,7 +9,7 @@ import { JobQueueRepository } from "../../../../modules/job-queue/job-queue.repo
 import { DEFAULT_MOCK_SCENARIO } from "../../../../modules/model-run/mock-caller";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
 import { estimateQuickCompareCredits } from "../../../billing/workflows/accounts/credit-costs";
-import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
+import { CreditLimitReachedError, InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
 import {
   QUICK_COMPARES_COLLECTION,
   type QuickCompareDocument,
@@ -430,7 +431,9 @@ export class PromptWatchService {
         },
       });
     } catch (err) {
-      const message = err instanceof InsufficientCreditsError
+      const message = err instanceof CreditLimitReachedError
+        ? `${err.usage.scope === "person" ? "The monthly credit limit of the person this watch counts toward" : `The monthly credit limit of the project "${err.usage.projectName}"`} is reached. The next scheduled check tries again.`
+        : err instanceof InsufficientCreditsError
         ? "Not enough credits for this check. Top up to keep watching."
         : err instanceof Error ? err.message : "Could not charge for the check";
       await this.updateCheck(watch._id, checkId, { status: "failed", finishedAt: new Date(), errorMessage: message });
@@ -531,6 +534,7 @@ export class PromptWatchService {
         activityId: failed.quickCompareId.toString(),
         projectId: failed.projectId,
         teamId: failed.teamId ?? null,
+        createdBy: await chargedTo(this.db, this.orgId, checkId),
         spendReason: "drift_monitor",
       },
     });

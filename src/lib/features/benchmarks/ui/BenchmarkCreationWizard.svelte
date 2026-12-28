@@ -4,7 +4,10 @@
 	import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
 	import { fetchModelAccess } from "../../../find/model-access-api";
 	import { onMount, tick, untrack } from "svelte";
-	import { watchCreditBalance } from "../../billing/workflows/accounts/credit-balance-events";
+	import { isInsufficientCreditsFailure } from "../workflows/runs/benchmark-failure-message";
+	import CreditAction from "../../../../components/shared/CreditAction.svelte";
+	import { creditShortfallText } from "../../billing/workflows/accounts/credit-limit-view";
+	import { watchCreditBalance, type LiveCredits } from "../../billing/workflows/accounts/credit-balance-events";
 	import BenchmarkCreationStepper from "./BenchmarkCreationStepper.svelte";
 	import BenchmarkModelShortlistEditor from "../../../../components/find/BenchmarkModelShortlistEditor.svelte";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
@@ -23,7 +26,6 @@
 	import {
 		createDraftBenchmark,
 		createBenchmarkRun,
-		fetchBenchmarksAccess,
 		discardBenchmarkDraft,
 		updateBenchmarkDraft,
 		updateBenchmarkModelSelection,
@@ -214,8 +216,7 @@
 	let controlProblems = $state<Partial<Record<RunControlId, string>>>({});
 	/** Why the judge was picked, until the person picks one. */
 	let judgeReason = $state<string | null>(null);
-	let creditBalance = $state<number | null>(null);
-	let canAddCredits = $state(false);
+	let credits = $state<LiveCredits | null>(null);
 	/** The person pressed Run while something stopped it. */
 	let showBlocker = $state(false);
 
@@ -308,7 +309,7 @@
 	const runProfile = $derived(detectRunProfile(runConfig));
 	/** The facts for the cases this run sends. */
 	const facts = $derived(runFacts ? (isQuickCheck ? runFacts.quick : runFacts.all) : null);
-	const shortOfCredits = $derived(estimate !== null && creditBalance !== null && estimate > creditBalance);
+	const shortOfCredits = $derived(estimate !== null && credits !== null ? creditShortfallText(credits, estimate) : null);
 
 	/** What a choice would cost, with everything else as it is. */
 	function creditsFor(change: { cases?: number; runs?: number }): string {
@@ -346,10 +347,6 @@
 		element?.focus({ preventScroll: true });
 	}
 
-	async function loadCreditAccess() {
-		const access = await fetchBenchmarksAccess(orgId).catch(() => null);
-		canAddCredits = access?.canAddCredits ?? false;
-	}
 	const railModels = $derived(
 		[...selectedModelIds].map((id) => ({
 			id,
@@ -998,8 +995,7 @@
 
 	$effect(() => {
 		if (currentStep !== "run") return;
-		void loadCreditAccess();
-		return watchCreditBalance(orgId, ({ balance }) => (creditBalance = balance));
+		return watchCreditBalance(orgId, (next) => (credits = next), projectId);
 	});
 
 	$effect(() => {
@@ -1025,7 +1021,7 @@
 		scoredMetrics={metricsReady ? selectedMetrics : undefined}
 		{estimate}
 		estimateNote={!hasReadyDataset ? undefined : factsState === "failed" ? "Not known yet" : "Working it out…"}
-		balance={currentStep === "run" ? creditBalance : null}
+		balance={currentStep === "run" ? (credits?.available ?? null) : null}
 		{plain}
 		disabled={wizardBusy}
 	/>
@@ -1334,7 +1330,7 @@
 	{#if error}
 		<div class="notice notice--danger mt-3" role="alert">
 			{error}
-			{#if error.toLowerCase().includes("credit") && canAddCredits}<a href="/app/settings/billing" class="link ml-1">Add credits</a>{/if}
+			{#if isInsufficientCreditsFailure(error)}<CreditAction {orgId} {projectId} needed={estimate ?? undefined} newTab />{/if}
 		</div>
 	{:else if currentStep === "run" && modelsFailed}
 		<div class="notice notice--danger mt-3 flex flex-wrap items-center justify-between gap-3" role="alert">
@@ -1348,8 +1344,7 @@
 		</div>
 	{:else if currentStep === "run" && shortOfCredits}
 		<div class="notice notice--warning mt-3" role="status">
-			This run needs {estimate?.toLocaleString()} credits and you have {creditBalance?.toLocaleString()}.
-			{#if canAddCredits}<a href="/app/settings/billing" target="_blank" class="link ml-1">Add credits</a>{:else}Ask an organization admin to add some.{/if}
+			{shortOfCredits} <CreditAction {orgId} {projectId} needed={estimate ?? undefined} newTab />
 		</div>
 	{/if}
 	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
@@ -1435,7 +1430,7 @@
 				<button aria-busy={submitting}
 					type="button"
 					class="btn btn--primary"
-					disabled={wizardBusy || !modelsLoaded || !metricsReady || factsState !== "ready" || shortOfCredits}
+					disabled={wizardBusy || !modelsLoaded || !metricsReady || factsState !== "ready" || shortOfCredits !== null}
 					onclick={startRun}
 				>
 					{#if submitting}Starting…{:else}<span>Run benchmark{#if estimate !== null}<span class="max-sm:sr-only">{` · ${estimate.toLocaleString()} credits`}</span>{/if}</span>{/if}

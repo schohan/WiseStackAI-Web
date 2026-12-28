@@ -1,3 +1,4 @@
+import { spendableCredits } from "../../../billing/workflows/accounts/credit-limits";
 import { assertModelsMeetOrgAccess, hostPricesFor, hostRoutingFor, modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
 import { CaseFileService } from "../../../golden-datasets/workflows/case-files/case-files";
 import { caseFileIds, caseFileRunProblem } from "./case-file-run";
@@ -648,6 +649,8 @@ export class BenchmarkService {
    */
   async getEstimatedCreditCost(
     benchmarkId: ObjectId,
+    /** Whose monthly limit counts, besides the project's. */
+    userId?: ObjectId,
   ): Promise<{
     estimatedCredits: number;
     economics: ReturnType<typeof platformCredits>;
@@ -672,9 +675,10 @@ export class BenchmarkService {
     const sampleCount = casesToRun(versionDoc?.samples?.length ?? 0, benchmark.config.caseLimit);
     const modelCount = benchmark.modelIds.length;
     const estimatedCredits = await this.estimateCreditCostForBenchmark(benchmark);
-    const creditBalance = await this.billingRepoForOrganization(
-      benchmark.organizationId,
-    ).getBalance();
+    const { balance: creditBalance, available } = await spendableCredits(this.db, benchmark.organizationId, {
+      userId,
+      projectId: benchmark.projectId,
+    });
     const outcomes = formatCreditOutcomes(estimatedCredits, {
       samplesPerRun: sampleCount,
       modelsPerRun: modelCount,
@@ -685,7 +689,7 @@ export class BenchmarkService {
       modelCount,
       sampleCount,
       creditBalance,
-      sufficient: creditBalance >= estimatedCredits,
+      sufficient: available >= estimatedCredits,
       outcomes,
     };
   }
@@ -3156,10 +3160,6 @@ export class BenchmarkService {
     actorId: ObjectId,
   ): Promise<void> {
     if (creditCost <= 0) return;
-    const balance = await billingRepo.getBalance();
-    if (balance < creditCost) {
-      await this.throwInsufficientCredits(benchmark.organizationId, balance, creditCost);
-    }
     const models = await this.loadModels(benchmark.modelIds);
     const providers = await this.loadProviders(models);
     const runs = benchmark.config?.runsPerSample ?? 1;
@@ -3194,7 +3194,7 @@ export class BenchmarkService {
       },
     });
     if (newBalance === null) {
-      await this.throwInsufficientCredits(benchmark.organizationId, balance, creditCost);
+      await this.throwInsufficientCredits(benchmark.organizationId, await billingRepo.getBalance(), creditCost);
     }
   }
 

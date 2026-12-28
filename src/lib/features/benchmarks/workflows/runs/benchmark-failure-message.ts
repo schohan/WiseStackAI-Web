@@ -8,8 +8,8 @@ export const BENCHMARK_INSUFFICIENT_CREDITS_MESSAGE =
 export const BENCHMARK_INTERNAL_FAILURE_MESSAGE =
 	"Internal error. Try again later. Contact customer service if the issue persists.";
 
-const CREDIT_PATTERN = /insufficient[_\s-]*credits?|not enough credits/i;
-const ORG_CREDIT_MESSAGE = /^insufficient credits\b/i;
+const CREDIT_PATTERN = /insufficient[_\s-]*credits?|not enough credits|monthly credit limit reached/i;
+const ORG_CREDIT_MESSAGE = /^(insufficient credits|monthly credit limit reached)\b/i;
 const JOB_MISSING_PATTERN =
 	/backend job not found|execution job (?:not found|missing)|job not found|\bnot_found\b/i;
 const PROVIDER_DATA_POLICY_PATTERN = /guardrail restrictions and data policy|ZDR violation \(guardrail\)/i;

@@ -1,4 +1,4 @@
-import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
+import { creditRefusal } from "../../../billing/workflows/accounts/credit-refusal";
 import { userFacingBenchmarkFailure } from "./benchmark-failure-message";
 
 export interface BenchmarkRunClientError {
@@ -13,17 +13,8 @@ export interface BenchmarkRunClientError {
 
 /** Response body for a run that failed. Credit errors stay specific. */
 export function benchmarkRunClientError(err: unknown): BenchmarkRunClientError {
-	if (err instanceof InsufficientCreditsError) {
-		return {
-			status: 402,
-			body: {
-				error: err.message,
-				code: "INSUFFICIENT_CREDITS",
-				balance: err.balance,
-				required: err.required,
-			},
-		};
-	}
+	const noCredits = creditRefusal(err);
+	if (noCredits) return { status: 402, body: noCredits };
 	const raw = err instanceof Error ? err.message : String(err);
 	const failure = userFacingBenchmarkFailure(raw);
 	if (failure.code === "insufficient_credits") {

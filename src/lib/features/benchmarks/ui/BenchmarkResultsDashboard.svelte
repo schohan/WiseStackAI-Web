@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CreditAction from "../../../../components/shared/CreditAction.svelte";
 	import { sumCosts } from "../../model-registry/workflows/catalog/model-pricing";
 import "../../../../styles/features/benchmarks.css";
 	import type { Snippet } from "svelte";
@@ -1196,7 +1197,7 @@ import "../../../../styles/features/benchmarks.css";
 						</button>
 					{/if}
 					{#if isInsufficientCreditsFailure(failureMessage)}
-						<a href="/app/settings/billing" class="btn btn--secondary">Add credits</a>
+						<CreditAction {orgId} projectId={linkedProjectId} class="btn btn--secondary" />
 					{/if}
 				</div>
 				{#if rerunError}<p class="text-error mt-2" role="alert">{rerunError}</p>{/if}

@@ -4,6 +4,7 @@
 	 * On benchmark pages it is a panel; on the Watches page (`collapsible`) it is a row like a model
 	 * choice's (ChoiceWatchPanel), and the page hands it its alerts.
 	 */
+	import CreditAction from "../shared/CreditAction.svelte";
 	import { onMount } from "svelte";
 	import DriftAlertNotice from "../drift/DriftAlertNotice.svelte";
 	import DriftOrgSettings from "../drift/DriftOrgSettings.svelte";
@@ -111,7 +112,6 @@
 	const needsCredits = $derived(hasSavedModel && access !== null && !access.creditsSufficient);
 	/** Turning it on needs credits; turning it off never does. */
 	const canToggle = $derived(hasSavedModel && canConfigure && access !== null && (enabled || access.canConfigureWatch));
-	const billingHref = "/app/settings/billing#buy-credits";
 	const headingId = $props.id();
 	const title = $derived(savedModel?.modelName ?? "Model name unavailable");
 
@@ -204,7 +204,7 @@
 		{#if !enabled}
 			<p class="text-sm text-ink-muted">
 				{#if needsCredits}
-					Add credits to watch this model for price, availability and workload changes.
+					Watching this model needs credits. It checks price, availability and workload changes.
 				{:else}
 					Get an alert when the approved model's price, availability or terms change, or a cheaper or newer model meets
 					this benchmark's limits.
@@ -250,13 +250,7 @@
 		{/if}
 
 		{#if needsCredits}
-			{#if access?.canManageBilling}
-				<a href={billingHref} class="btn btn--secondary btn--sm inline-flex">Add credits</a>
-			{:else if access?.canViewBilling}
-				<p class="text-xs text-ink-subtle">Only org admins can buy credits. <a href={billingHref} class="link">View billing settings</a></p>
-			{:else}
-				<p class="text-xs text-ink-subtle">Ask your org admin to add credits in billing.</p>
-			{/if}
+			<p class="text-sm"><CreditAction {orgId} /></p>
 		{/if}
 
 		{#if !enabled && canToggle && !collapsible}

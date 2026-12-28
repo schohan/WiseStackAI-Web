@@ -1,3 +1,4 @@
+import { creditRefusal } from "../../../../../../lib/features/billing/workflows/accounts/credit-refusal";
 import type { APIContext } from "astro";
 import { describePiiTotals } from "../../../../../../lib/features/golden-datasets/workflows/datasets/pii-scan";
 import { ObjectId } from "mongodb";
@@ -136,6 +137,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       201,
     );
   } catch (err) {
+    const noCredits = creditRefusal(err);
+    if (noCredits) return jsonResponse(noCredits, 402);
     if (err instanceof SynthesisJobInvalidStateError) {
       return jsonResponse({ error: err.message, code: "SYNTHESIS_INVALID" }, 400);
     }

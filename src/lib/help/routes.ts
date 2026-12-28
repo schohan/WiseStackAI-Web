@@ -46,6 +46,7 @@ export const HELP_BY_PAGE: Record<string, Topic> = {
 	"/app/settings/model-access": "settings-model-access",
 	"/app/settings/ai-defaults": "settings-ai-defaults",
 	"/app/settings/billing": "settings-billing",
+	"/app/settings/credit-limits": "settings-credit-limits",
 	"/app/settings/governance": "settings-governance",
 	"/app/settings/integrations": "settings-integrations",
 	"/app/settings/reports": "settings-reports",

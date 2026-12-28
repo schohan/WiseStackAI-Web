@@ -1,3 +1,4 @@
+import { creditRefusal } from "../../../../../../../lib/features/billing/workflows/accounts/credit-refusal";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../../lib/db-config";
@@ -39,6 +40,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof SourceDocumentNotFoundError) {
       return json({ error: "A document is gone. Upload it again in a new generation.", code: "NOT_FOUND" }, 400);
     }
+    const noCredits = creditRefusal(err);
+    if (noCredits) return json(noCredits, 402);
     if (err instanceof SynthesisJobInvalidStateError) return json({ error: err.message, code: "SYNTHESIS_INVALID" }, 400);
     logger.error({ err }, "request failed");
     return json({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);

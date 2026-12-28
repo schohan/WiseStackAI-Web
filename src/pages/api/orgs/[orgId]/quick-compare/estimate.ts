@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import type { APIContext } from "astro";
 import {
   jsonResponse,
@@ -12,6 +13,12 @@ export async function GET(context: APIContext): Promise<Response> {
   const auth = await withQuickCompareAuth(context, "quickCompare.read");
   if (auth instanceof Response) return auth;
 
+  const projectId = context.url.searchParams.get("projectId") ?? "";
+  const spender = {
+    userId: new ObjectId(auth.session.user.id),
+    projectId: ObjectId.isValid(projectId) ? new ObjectId(projectId) : null,
+  };
+
   const countRaw = context.url.searchParams.get("count");
   if (countRaw !== null) {
     const modelCount = Number(countRaw);
@@ -23,7 +30,7 @@ export async function GET(context: APIContext): Promise<Response> {
     }
     try {
       const service = trialService(auth.db, auth.orgId, auth);
-      const estimate = await service.estimateForCount(modelCount);
+      const estimate = await service.estimateForCount(modelCount, spender);
       return jsonResponse(estimate);
     } catch (err) {
       return trialErrorResponse(err);
@@ -54,7 +61,7 @@ export async function GET(context: APIContext): Promise<Response> {
       categoryId,
       providerSlugs: providers.length ? providers : undefined,
       topN: topN && Number.isFinite(topN) ? topN : undefined,
-    });
+    }, spender);
     return jsonResponse(estimate);
   } catch (err) {
     return trialErrorResponse(err);

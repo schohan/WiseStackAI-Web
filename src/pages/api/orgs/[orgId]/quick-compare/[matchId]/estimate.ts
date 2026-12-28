@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import type { APIContext } from "astro";
 import {
   parseObjectId,
@@ -17,7 +18,7 @@ export async function GET(context: APIContext): Promise<Response> {
 
   try {
     const service = trialService(auth.db, auth.orgId, auth);
-    const estimate = await service.estimateForQuickCompare(trialId);
+    const estimate = await service.estimateForQuickCompare(trialId, new ObjectId(auth.session.user.id));
     return new Response(JSON.stringify(estimate), {
       status: 200,
       headers: { "Content-Type": "application/json" },

@@ -18,6 +18,7 @@ export const IN_APP_EVENT_TYPES = [
   { type: "credits.auto_top_off_stopped", label: "Auto top-off stops, because a payment failed or the monthly limit is reached (billing admins)" },
   { type: "credits.auto_top_off_added", label: "Auto top-off buys credits (billing admins)" },
   { type: "credits.low", label: "Credits are running low (billing admins)" },
+  { type: "credits.limit", label: "You near or reach your monthly credit limit, or a project does (billing admins)" },
 ] as const satisfies ReadonlyArray<{ type: WebhookEventType; label: string }>;
 
 /** Events that are also emailed to their recipients. Only what waits for someone to act, so inboxes stay quiet. */

@@ -1,4 +1,4 @@
-import { InsufficientCreditsError } from "../billing/workflows/accounts/billing.schema";
+import { creditRefusal } from "../billing/workflows/accounts/credit-refusal";
 import { DatasetLimitError } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { QuickCompareFeatureDisabledError } from "../quick-compare/workflows/quick-compare/quick-compare.schema";
 import {
@@ -28,9 +28,8 @@ export function exampleErrorResponse(err: unknown): Response {
   if (err instanceof ExampleModelMissingError) {
     return exampleJson({ error: err.message, code: "MODEL_MISSING" }, 409);
   }
-  if (err instanceof InsufficientCreditsError) {
-    return exampleJson({ error: err.message, code: "INSUFFICIENT_CREDITS" }, 402);
-  }
+  const noCredits = creditRefusal(err);
+  if (noCredits) return exampleJson(noCredits, 402);
   if (err instanceof DatasetLimitError) {
     return exampleJson({ error: err.message, code: "DATASET_LIMIT" }, 409);
   }

@@ -92,7 +92,9 @@ describe("reading the balance", () => {
     const res = await read(getBalance, userId);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ balance: 200, level: "low" });
+    expect(await res.json()).toEqual({
+      balance: 200, level: "low", available: 200, person: null, project: null, canManage: role === "org_admin",
+    });
   });
 
   it("is refused to people outside the organization", async () => {

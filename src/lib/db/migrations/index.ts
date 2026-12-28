@@ -54,6 +54,7 @@ import { migration048DatasetVersionNumbers } from "./048-dataset-version-numbers
 import { migration049UnknownCosts } from "./049-unknown-costs.js";
 import { migration050BenchmarkSchedules } from "./050-benchmark-schedules.js";
 import { migration051PaymentSafety } from "./051-payment-safety.js";
+import { migration052CreditLimits } from "./052-credit-limits.js";
 
 export const ALL_MIGRATIONS: Migration[] = [
   migration001InitSchema,
@@ -107,4 +108,5 @@ export const ALL_MIGRATIONS: Migration[] = [
   migration049UnknownCosts,
   migration050BenchmarkSchedules,
   migration051PaymentSafety,
+  migration052CreditLimits,
 ];

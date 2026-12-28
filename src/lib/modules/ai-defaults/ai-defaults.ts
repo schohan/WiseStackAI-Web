@@ -8,6 +8,7 @@ import { SystemConfigService } from "../system-config/system-config.service";
 import { ConfigValidationError } from "../system-config/system-config.schema";
 import { listPlatformModelUseCases, type PlatformModelRow } from "../platform-models/platform-models";
 import { CREDIT_USAGE_RECORDS_COLLECTION } from "../../features/billing/workflows/accounts/billing.schema";
+import { assertWithinCreditLimits, spendableCredits, type CreditSpender } from "../../features/billing/workflows/accounts/credit-limits";
 import { BillingService } from "../../features/billing/workflows/accounts/billing.service";
 import { NotificationService } from "../notification/notification.service";
 import { orgMembersWithPermission } from "../notification/notification-recipients";
@@ -148,25 +149,27 @@ export class GenerationCreditsError extends Error {
 
 export interface GenerationAllowance {
 	balance: number;
-	/** The most one generation may use now: the smallest of the per-generation cap, the budget left and the balance. */
+	/** Credits this person can still use here: the balance, or less when a credit limit is tighter. */
+	left: number;
+	/** The most one generation may use now: the smallest of the per-generation cap, the budget left, the balance and the credit limits. */
 	available: number;
 }
 
-export async function generationAllowance(db: Db, orgId: ObjectId): Promise<GenerationAllowance> {
-	const [limits, balance, spent] = await Promise.all([
+export async function generationAllowance(db: Db, orgId: ObjectId, spender: CreditSpender): Promise<GenerationAllowance> {
+	const [limits, { balance, available }, spent] = await Promise.all([
 		getGenerationLimits(db, orgId),
-		new BillingService(db, orgId).getBalance().catch(() => 0),
+		spendableCredits(db, orgId, spender),
 		generationSpentThisMonth(db, orgId),
 	]);
 	const budgetLeft = limits.monthlyGenerationBudget === null ? Infinity : Math.max(0, limits.monthlyGenerationBudget - spent);
-	return { balance, available: Math.max(0, Math.min(limits.maxCreditsPerGeneration, budgetLeft, balance)) };
+	return { balance, left: available, available: Math.max(0, Math.min(limits.maxCreditsPerGeneration, budgetLeft, available)) };
 }
 
 /**
  * Refuses a generation before any work when it would exceed the org's per-generation cap, its
- * monthly budget, or its balance. The message says what to do, for the person who started it.
+ * monthly budget, a credit limit (`CreditLimitReachedError`), or its balance. The message says what to do, for the person who started it.
  */
-export async function assertGenerationAffordable(db: Db, orgId: ObjectId, estimate: number): Promise<void> {
+export async function assertGenerationAffordable(db: Db, orgId: ObjectId, estimate: number, spender: CreditSpender): Promise<void> {
 	if (estimate <= 0) return;
 	const [limits, balance, spent] = await Promise.all([
 		getGenerationLimits(db, orgId),
@@ -183,6 +186,7 @@ export async function assertGenerationAffordable(db: Db, orgId: ObjectId, estima
 			`This needs about ${estimate.toLocaleString()} credits, and ${spent.toLocaleString()} of this month's ${limits.monthlyGenerationBudget.toLocaleString()}-credit generation budget is used. Ask an org admin to raise it in Settings → AI defaults.`,
 		);
 	}
+	await assertWithinCreditLimits(db, orgId, spender, estimate);
 	if (estimate > balance) {
 		throw new GenerationCreditsError(
 			`This needs about ${estimate.toLocaleString()} credits and your organization has ${balance.toLocaleString()}. Top up in Settings → Billing, or ask an admin to.`,

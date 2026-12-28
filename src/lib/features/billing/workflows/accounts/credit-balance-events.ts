@@ -3,11 +3,11 @@
  * It is read again every minute while the tab is visible, when someone returns to the tab, and when
  * a page calls `refreshCreditBalance` because credits were spent or added.
  */
-import type { CreditLevel } from "./credit-level";
+import type { SpendableCredits } from "./credit-limit-view";
 
-export interface LiveCredits {
-	balance: number;
-	level: CreditLevel;
+export interface LiveCredits extends SpendableCredits {
+	/** May add credits and change limits. */
+	canManage: boolean;
 }
 
 export const CREDIT_REFRESH_MS = 60_000;
@@ -22,7 +22,7 @@ class CreditFeed {
 	private running: Promise<void> | null = null;
 	private again = false;
 
-	constructor(private orgId: string) {}
+	constructor(private url: string) {}
 
 	start() {
 		this.timer = setInterval(this.whenVisible, CREDIT_REFRESH_MS);
@@ -57,12 +57,12 @@ class CreditFeed {
 
 	private async read() {
 		try {
-			const res = await fetch(`/api/orgs/${this.orgId}/billing/balance`, {
+			const res = await fetch(this.url, {
 				signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 			});
 			if (!res.ok) return;
 			const next = (await res.json()) as LiveCredits;
-			if (next.balance === this.current?.balance && next.level === this.current.level) return;
+			if (JSON.stringify(next) === JSON.stringify(this.current)) return;
 			this.current = next;
 			for (const listener of this.listeners) listener(next);
 		} catch {
@@ -73,12 +73,16 @@ class CreditFeed {
 
 const feeds = new Map<string, CreditFeed>();
 
-/** Calls `listener` with the balance now and whenever it changes. Returns the stop function. */
-export function watchCreditBalance(orgId: string, listener: Listener): () => void {
-	let feed = feeds.get(orgId);
+/**
+ * Calls `listener` with the balance and limits now and whenever they change. Name the project a page
+ * spends in, so its limit counts too. Returns the stop function.
+ */
+export function watchCreditBalance(orgId: string, listener: Listener, projectId?: string | null): () => void {
+	const url = `/api/orgs/${orgId}/billing/balance${projectId ? `?projectId=${projectId}` : ""}`;
+	let feed = feeds.get(url);
 	if (!feed) {
-		feed = new CreditFeed(orgId);
-		feeds.set(orgId, feed);
+		feed = new CreditFeed(url);
+		feeds.set(url, feed);
 		feed.start();
 	}
 	const watched = feed;
@@ -89,9 +93,9 @@ export function watchCreditBalance(orgId: string, listener: Listener): () => voi
 	});
 	return () => {
 		watched.listeners.delete(listener);
-		if (watched.listeners.size > 0 || feeds.get(orgId) !== watched) return;
+		if (watched.listeners.size > 0 || feeds.get(url) !== watched) return;
 		watched.stop();
-		feeds.delete(orgId);
+		feeds.delete(url);
 	};
 }
 

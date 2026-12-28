@@ -5,7 +5,7 @@ import { pausedProjectIds } from "../../../../modules/projects/project-activity"
 import { getRunLimit } from "../../../../modules/run-limits/run-limits";
 import { frequencyMs, RUN_FREQUENCIES, strictest, type RunFrequency } from "../../../../run-frequency";
 import { logger } from "../../../../shared/logger";
-import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
+import { CreditLimitReachedError, InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
 import { isBenchmarksEnabled } from "./benchmark-access";
 import { benchmarkRunClientError } from "./benchmark-run-error";
 import {
@@ -127,6 +127,11 @@ export async function startDueBenchmarks(db: Db, organizationId: ObjectId, now =
 
 /** Why a run couldn't start, in words its owner can act on. */
 function startProblem(err: unknown): string {
+  if (err instanceof CreditLimitReachedError) {
+    const { usage, required } = err;
+    const whose = usage.scope === "person" ? "the person who set this schedule" : `the project "${usage.projectName}"`;
+    return `Monthly credit limit reached: a run needs ${required.toLocaleString("en")} and ${whose} has ${usage.left.toLocaleString("en")} of ${usage.limit.toLocaleString("en")} left. The next scheduled run tries again.`;
+  }
   if (err instanceof InsufficientCreditsError) {
     return `Not enough credits: a run needs ${err.required.toLocaleString("en")} and there were ${err.balance.toLocaleString("en")}.`;
   }

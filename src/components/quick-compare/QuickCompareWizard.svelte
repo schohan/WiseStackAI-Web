@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount, untrack } from "svelte";
-	import { watchCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
+	import CreditAction from "../shared/CreditAction.svelte";
+	import { creditShortfallText, tightestLimitText } from "../../lib/features/billing/workflows/accounts/credit-limit-view";
+	import { watchCreditBalance, type LiveCredits } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { z } from "zod";
 	import FindModelsProjectLayout from "../find/FindModelsProjectLayout.svelte";
 	import ProjectTabPanel from "../find/ProjectTabPanel.svelte";
@@ -85,9 +87,8 @@
 	let estimate = $state<{
 		modelCount: number;
 		creditsEstimated: number;
-		balance: number;
-		sufficient: boolean;
 	} | null>(null);
+	let credits = $state<LiveCredits | null>(null);
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
 	let examplesOpen = $state(false);
@@ -230,10 +231,9 @@
 		}
 	}
 
-	$effect(() =>
-		watchCreditBalance(orgId, ({ balance }) => {
-			if (estimate) estimate = { ...estimate, balance, sufficient: balance >= estimate.creditsEstimated };
-		}),
+	$effect(() => watchCreditBalance(orgId, (next) => (credits = next), projectId));
+	const shortOfCredits = $derived(
+		credits && estimate?.modelCount === selectedModelIds.size ? creditShortfallText(credits, estimate.creditsEstimated) : null,
 	);
 
 	onMount(() => {
@@ -439,7 +439,7 @@
 			return `${notImageModels.map((model) => model.displayName).join(", ")} can't make images. Remove ${notImageModels.length === 1 ? "it" : "them"} or choose another scenario.`;
 		}
 		if (!liveAllowed) return "Choose a capability supported by live runs, such as Chat or Text-to-text.";
-		if (estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) return "This comparison needs more credits than are available.";
+		if (shortOfCredits) return shortOfCredits;
 		return null;
 	});
 
@@ -700,14 +700,14 @@
 							{selectedModelIds.size} {selectedModelIds.size === 1 ? "model" : "models"} <span class="max-sm:sr-only">selected</span>
 							{#if selectedModelIds.size > 0 && estimate?.modelCount === selectedModelIds.size}
 								<span class="font-normal text-ink-muted">
-									· {estimate.creditsEstimated} {estimate.creditsEstimated === 1 ? "credit" : "credits"} · balance {estimate.balance}
+									· {estimate.creditsEstimated} {estimate.creditsEstimated === 1 ? "credit" : "credits"} {#if credits}· {tightestLimitText(credits) ?? `balance ${credits.balance.toLocaleString()}`}{/if}
 								</span>
 							{/if}
 						</p>
 						{#if error}
 							<p class="text-sm text-danger" role="alert">{error}</p>
 						{:else if runBlocker && (matchDrafted || runTried || !canRunQuickCompare)}
-							<p class="text-sm text-ink-muted" role="status">{runBlocker}</p>
+							<p class="text-sm text-ink-muted" role="status">{runBlocker} {#if runBlocker === shortOfCredits}<CreditAction {orgId} {projectId} needed={estimate?.creditsEstimated} newTab />{/if}</p>
 						{:else if draftSaved !== null}
 							<p class="text-xs text-ink-subtle" role="status">
 								{draftSaved ? "Draft saved in this browser" : "Draft could not be saved in this browser"}

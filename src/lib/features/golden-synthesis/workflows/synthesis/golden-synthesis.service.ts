@@ -1,3 +1,4 @@
+import { chargedTo } from "../../../billing/workflows/accounts/credit-limits";
 import { safeFileName } from "../../../../modules/file-storage/safe-file-name";
 import { describePiiTotals, scanTexts, type PiiType } from "../../../golden-datasets/workflows/datasets/pii-scan";
 import { getPiiPolicy } from "../../../golden-datasets/workflows/datasets/pii-policy";
@@ -9,7 +10,7 @@ import type { RunModelSnapshot } from "../../../../modules/platform-models/run-m
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
-import { CREDIT_USAGE_RECORDS_COLLECTION, InsufficientCreditsError, type CreditUsageRecordDocument } from "../../../billing/workflows/accounts/billing.schema";
+import { CREDIT_USAGE_RECORDS_COLLECTION, CreditLimitReachedError, InsufficientCreditsError, type CreditUsageRecordDocument } from "../../../billing/workflows/accounts/billing.schema";
 import {
   assertGenerationAffordable,
   GENERATION_CREDIT_REASON,
@@ -216,7 +217,10 @@ export class GoldenSynthesisService {
             maxGoldensPerContext: images ? 1 : options.maxGoldensPerContext,
           });
     try {
-      await assertGenerationAffordable(this.db, this.orgId, creditsEstimated);
+      await assertGenerationAffordable(this.db, this.orgId, creditsEstimated, {
+        userId: ctx.actorId,
+        projectId: input.projectId ? new ObjectId(input.projectId) : null,
+      });
     } catch (err) {
       if (err instanceof GenerationCreditsError) throw new SynthesisJobInvalidStateError(err.message);
       throw err;
@@ -403,7 +407,9 @@ export class GoldenSynthesisService {
           await this.jobRepo.setStatus(jobId, "failed", {
             draftSamples: [],
             creditsCharged: 0,
-            errorMessage: "Your organization ran out of credits while drafting. Top up in Settings → Billing, or write the cases yourself.",
+            errorMessage: err instanceof CreditLimitReachedError
+              ? err.message
+              : "Your organization ran out of credits while drafting. Top up in Settings → Billing, or write the cases yourself.",
           });
         }
       }
@@ -661,7 +667,7 @@ export class GoldenSynthesisService {
         activityId: job._id.toString(),
         teamId: job.teamId,
         projectId: job.projectId ?? null,
-        createdBy: job.createdBy,
+        createdBy: (await chargedTo(this.db, this.orgId, job._id.toString())) ?? job.createdBy,
         spendReason: GENERATION_CREDIT_REASON,
       },
     });

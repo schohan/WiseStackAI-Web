@@ -110,7 +110,7 @@ In Platform Ops → Tenants, **Assume** (on the organization's row or its tenant
 | 503 `DB_UNAVAILABLE`, or the page "We'll be right back" | Web can't reach MongoDB (public pages still load, as if signed out). It recovers by itself once the database answers: `deploy/ops status`, then the database ([database runbook](00-new-database.md#failure-modes)) |
 | 403 `ORG_SUSPENDED` | The organization is suspended ([runbook 12](12-org-suspension-and-deletion.md)) |
 | 403 with a permission name | The user's role lacks it ([runbook 05](05-roles-and-access.md)) |
-| 402, or `INSUFFICIENT_CREDITS` | Out of credits ([billing runbook](09-billing-and-credits.md)) |
+| 402, `INSUFFICIENT_CREDITS` or `CREDIT_LIMIT_REACHED` | Out of credits, or a monthly limit ([billing runbook](09-billing-and-credits.md)) |
 | Job `failed`, `lastError` names a provider | The provider refused or timed out: check the provider connection in Platform Ops → Providers |
 | Job never leaves `queued` | No worker is running, or none takes that job type: `deploy/ops status`, `deploy/ops logs <env> worker` |
 

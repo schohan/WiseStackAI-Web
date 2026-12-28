@@ -1,3 +1,16 @@
+# Monthly credit limits, and members asking for more (2026-12-28)
+
+One person or project could use the whole organization's credits, and a member who ran out had no way to ask for more.
+
+- [x] 1. Organization admins set monthly limits by role, project and person in Settings → Credit limits. Without any, nothing changes.
+- [x] 2. Every charge checks them, scheduled work and API keys too, and charges at the same moment can't pass a limit together.
+- [x] 3. A charge and its ledger row are saved together.
+- [x] 4. Pages that spend show what the person can still use. Members are told at 80% and when a run is stopped, admins about projects.
+- [ ] 5. Members ask for more in one step, and an admin approves for the month.
+- [ ] 6. Checked in the browser with an admin and a member.
+
+---
+
 # Live credit balances and low-credit alerts (2026-12-28, built)
 
 An open tab kept the balance it loaded with, most members never saw it, and nobody was told as credits ran low.

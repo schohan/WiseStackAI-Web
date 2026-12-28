@@ -1,4 +1,6 @@
+import { requireProjectAccess } from "../../../../../lib/modules/projects/project-access";
 import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../lib/middleware";
 import { generationAllowance } from "../../../../../lib/modules/ai-defaults/ai-defaults";
@@ -22,8 +24,10 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   if (orgId instanceof Response) return orgId;
   const permCheck = await requirePermission(db, session.user.id, orgId, "dataset.create");
   if (permCheck instanceof Response) return permCheck;
+  // A project the caller can't open is left out, and so is its limit.
+  const project = await requireProjectAccess(db, orgId, session.user.id, new URL(request.url).searchParams.get("projectId"));
   try {
-    return json(await generationAllowance(db, orgId));
+    return json(await generationAllowance(db, orgId, { userId: new ObjectId(session.user.id), projectId: project instanceof Response ? null : project._id }));
   } catch (err) {
     logger.error({ err }, "request failed");
     return json({ error: "Could not load credits", code: "INTERNAL_ERROR" }, 500);

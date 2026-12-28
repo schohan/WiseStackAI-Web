@@ -40,6 +40,11 @@
 		<span class="mt-0.5 block text-xs text-slate-600 dark:text-slate-400" title={outcomes?.shortSummary}>
 			{credits.balance.toLocaleString()} credits remaining
 		</span>
+		{#if credits.person}
+			<span class="mt-0.5 block text-xs {credits.person.left === 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400'}">
+				{credits.person.left.toLocaleString()} of your {credits.person.limit.toLocaleString()} left this month
+			</span>
+		{/if}
 		{#if askAdmin}
 			<span class="mt-0.5 block text-xs text-amber-700 dark:text-amber-300">
 				{credits.level === "out" ? "Used up" : "Running low"}. Ask an organization admin to add more.

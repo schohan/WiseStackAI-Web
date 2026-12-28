@@ -1,5 +1,5 @@
 import type { Db, ObjectId } from "mongodb";
-import { BILLING_ACCOUNTS_COLLECTION } from "../../../billing/workflows/accounts/billing.schema";
+import { spendableCredits } from "../../../billing/workflows/accounts/credit-limits";
 import { estimateDriftMonitorCredits } from "../../../billing/workflows/accounts/credit-costs";
 import { SystemConfigService } from "../../../../modules/system-config/system-config.service";
 import {
@@ -27,7 +27,7 @@ export interface DriftAccessStatus {
 export async function getDriftAccess(
 	db: Db,
 	orgId: ObjectId,
-	options?: { permissionKeys?: readonly string[] },
+	options?: { permissionKeys?: readonly string[]; userId?: ObjectId },
 ): Promise<DriftAccessStatus> {
 	const org = await db
 		.collection<{ plan: OrganizationPlan }>(ORGANIZATIONS_COLLECTION)
@@ -39,12 +39,8 @@ export async function getDriftAccess(
 		"enableDriftMonitoring",
 	);
 
-	const billing = await db
-		.collection<{ creditBalance?: number }>(BILLING_ACCOUNTS_COLLECTION)
-		.findOne({ organizationId: orgId });
-
-	const creditBalance = billing?.creditBalance ?? 0;
-	const creditsSufficient = creditBalance >= DRIFT_MONITOR_MIN_CREDITS;
+	const { balance: creditBalance, available } = await spendableCredits(db, orgId, { userId: options?.userId });
+	const creditsSufficient = available >= DRIFT_MONITOR_MIN_CREDITS;
 	const billingEnabled = featureEnabled;
 
 	const permissionKeys = new Set(options?.permissionKeys ?? []);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CreditAction from "../../../../components/shared/CreditAction.svelte";
 	import { refreshCreditBalance } from "../../billing/workflows/accounts/credit-balance-events";
 	import { tick } from "svelte";
 	import FindModelsProjectLayout from "../../../../components/find/FindModelsProjectLayout.svelte";
@@ -631,7 +632,7 @@
 						</button>
 					{/if}
 					{#if failed?.failureNeedsCredits}
-						<a href="/app/settings/billing" class="link text-sm">Add credits</a>
+						<span class="text-sm"><CreditAction {orgId} {projectId} /></span>
 					{/if}
 				</div>
 			{:else if standing.kind === "awaiting" || standing.kind === "changes"}

@@ -1,3 +1,4 @@
+import type { CreditSpender } from "./credit-limits";
 import type { Db, ObjectId } from "mongodb";
 import { BillingRepository } from "./billing.repository";
 import { TIER_LIMITS } from "./billing.schema";
@@ -14,6 +15,8 @@ export async function tryChargeStorageOverage(
   orgId: ObjectId,
   currentMb: number,
   additionalMb: number,
+  /** Whose monthly limit it counts toward. A limit that doesn't cover it throws `CreditLimitReachedError`. */
+  spender: CreditSpender,
 ): Promise<{ allowed: boolean; creditsCharged: number; limitMb: number }> {
   const org = await db
     .collection<{ plan: string }>(ORGANIZATIONS_COLLECTION)
@@ -43,7 +46,9 @@ export async function tryChargeStorageOverage(
     return { allowed: false, creditsCharged: 0, limitMb };
   }
 
-  const newBalance = await repo.deductCredits(creditsRequired, "storage_overage");
+  const newBalance = await repo.deductCredits(creditsRequired, "storage_overage", {
+    attribution: { projectId: spender.projectId ?? null, ...(spender.userId ? { createdBy: spender.userId } : {}) },
+  });
   if (newBalance === null) {
     return { allowed: false, creditsCharged: 0, limitMb };
   }

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
-	import { refreshCreditBalance, watchCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
+	import CreditAction from "../shared/CreditAction.svelte";
+	import { creditShortfallText, tightestLimitText } from "../../lib/features/billing/workflows/accounts/credit-limit-view";
+	import { refreshCreditBalance, watchCreditBalance, type LiveCredits } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { promptPlaceholder, promptWaitingLabel } from "../../lib/generated-output";
 	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
@@ -41,7 +43,7 @@
 	let templateId = $state<string | null>(null);
 	let templateName = $state<string | null>(null);
 	let baseline = $state<string | null>(null);
-	let balance = $state<number | null>(null);
+	let credits = $state<LiveCredits | null>(null);
 	let balanceLoading = $state(true);
 	let running = $state(false);
 	let error = $state<string | null>(null);
@@ -50,7 +52,8 @@
 
 	const placeholder = $derived(promptPlaceholder(outputModalities));
 	const waitingLabel = $derived(promptWaitingLabel(outputModalities));
-	const insufficient = $derived(balance != null && balance < creditCost);
+	const shortfall = $derived(credits ? creditShortfallText(credits, creditCost) : null);
+	const insufficient = $derived(shortfall !== null);
 	const canSubmit = $derived(
 		canPrompt && !running && prompt.trim().length > 0 && !insufficient,
 	);
@@ -60,7 +63,6 @@
 		try {
 			const estimate = await fetchQuickPromptEstimate(orgId);
 			creditCost = estimate.creditsEstimated;
-			balance = estimate.balance;
 		} catch {
 			balance = null;
 		} finally {
@@ -73,7 +75,7 @@
 		void loadBalance();
 	});
 
-	$effect(() => watchCreditBalance(orgId, (credits) => (balance = credits.balance)));
+	$effect(() => watchCreditBalance(orgId, (next) => (credits = next), projectId));
 
 	onDestroy(() => {
 		pollGeneration += 1;
@@ -167,14 +169,12 @@
 				<p class="text-xs text-slate-500 dark:text-slate-400">
 					{#if balanceLoading}
 						Checking credit balance…
-					{:else if balance == null}
+					{:else if !credits}
 						Credit balance unavailable.
-						<a href="/app/settings/billing" class="text-brand-600 hover:text-brand-500 font-medium">Billing</a>
-					{:else if insufficient}
-						Not enough credits ({balance.toLocaleString()} remaining, {creditCost} required).
-						<a href="/app/settings/billing" class="text-brand-600 hover:text-brand-500 font-medium">Add credits</a>
+					{:else if shortfall}
+						{shortfall} <CreditAction {orgId} {projectId} needed={creditCost} />
 					{:else}
-						{balance.toLocaleString()} credits remaining · {creditCost} per run
+						{tightestLimitText(credits) ?? `${credits.balance.toLocaleString()} credits remaining`} · {creditCost} per run
 					{/if}
 				</p>
 				<button aria-busy={running} type="button" class="btn btn--primary text-sm" disabled={!canSubmit} onclick={runPrompt}>

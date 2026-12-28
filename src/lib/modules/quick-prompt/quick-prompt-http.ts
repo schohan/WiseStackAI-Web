@@ -1,7 +1,7 @@
+import { creditRefusal } from "../../features/billing/workflows/accounts/credit-refusal";
 import { modelRefusal } from "../model-access/model-refusal";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
-import { InsufficientCreditsError } from "../../features/billing/workflows/accounts/billing.schema";
 import { PromptNotFoundError } from "../prompts/prompt.schema";
 import {
   jsonResponse,
@@ -26,17 +26,8 @@ export function quickPromptErrorResponse(err: unknown): Response {
   if (err instanceof QuickPromptInvalidStateError) {
     return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
   }
-  if (err instanceof InsufficientCreditsError) {
-    return jsonResponse(
-      {
-        error: err.message,
-        code: "INSUFFICIENT_CREDITS",
-        balance: err.balance,
-        required: err.required,
-      },
-      402,
-    );
-  }
+  const noCredits = creditRefusal(err);
+  if (noCredits) return jsonResponse(noCredits, 402);
   logger.error({ err }, "[quick-prompt] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }

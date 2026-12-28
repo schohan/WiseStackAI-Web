@@ -94,6 +94,36 @@ export const settingsTopics = {
 			{ title: "Good to know", items: [{ text: "These limits don't affect benchmarks or comparisons." }] },
 		],
 	},
+	"settings-credit-limits": {
+		title: "How credit limits work",
+		subtitle: "Decide how many credits people and projects can use each month.",
+		purpose: "Everyone spends from one balance. Limits stop one person or project from using all of it.",
+		sections: [
+			{
+				title: "Kinds of limit",
+				items: [
+					{ term: "Role", text: "gives each person with that role this much. Someone with several roles gets the highest, and no limit when one of those roles has none." },
+					{ term: "Project", text: "is shared by everyone working in the project, admins too." },
+					{ term: "Person", text: "replaces what their role gives. It can also be no limit." },
+				],
+			},
+			{
+				title: "What counts",
+				items: [
+					{ text: "Everything that costs credits, from the first of the month, UTC. Credits returned for a failed run come back." },
+					{ term: "Scheduled runs and watches", text: "count toward the person who set them up. At the limit they stop, and try again at their next time." },
+					{ term: "API keys", text: "count toward the person who created them." },
+					{ term: "Organization admins", text: "have no personal limit." },
+				],
+			},
+			{
+				title: "At the limit",
+				items: [
+					{ text: "A run that doesn't fit is refused before it starts, and nothing is charged. People are told in the app at 80% and when a run is stopped; admins are told about projects." },
+				],
+			},
+		],
+	},
 	"settings-billing": {
 		title: "How billing works",
 		subtitle: "Plans set limits; credits pay for runs.",

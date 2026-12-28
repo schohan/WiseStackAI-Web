@@ -239,6 +239,8 @@ describe("model choice watch", () => {
     expect(await balance()).toBe(10);
     const refunds = await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).find({ organizationId: orgId, reason: "refund" }).toArray();
     expect(refunds).toHaveLength(1);
+    const charge = await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).findOne({ organizationId: orgId, reason: "drift_monitor" });
+    expect(refunds[0].createdBy).toEqual(charge?.createdBy);
   });
 
   it("records a check it can't pay for without queuing it", async () => {
@@ -251,6 +253,17 @@ describe("model choice watch", () => {
     expect(after?.lastCheck).toMatchObject({ status: "failed", creditsCharged: 0 });
     expect(after?.lastCheck?.errorMessage).toMatch(/Not enough credits/);
     expect(await db.collection(JOB_QUEUE_COLLECTION).countDocuments({})).toBe(0);
+  });
+
+  it("stops at a project's monthly credit limit", async () => {
+    await db.collection("creditLimits").insertOne({ organizationId: orgId, scope: "project", targetId: projectId, monthlyCredits: 0 });
+    const service = new PromptWatchService(db, orgId);
+    const watch = await service.enable(await comparison(), {}, ctx);
+    await expect(service.queueCheck(watch._id, { trigger: "manual" })).rejects.toThrow(/Monthly credit limit reached/);
+    expect((await service.findById(watch._id))?.lastCheck).toMatchObject({
+      status: "failed", errorMessage: expect.stringMatching(/monthly credit limit of the project .* is reached/),
+    });
+    expect(await balance()).toBe(10);
   });
 
   it("keeps the baseline when turned on again, and re-bases when the choice moves to another model", async () => {

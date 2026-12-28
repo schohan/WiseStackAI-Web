@@ -53,7 +53,7 @@ export async function GET({
 
   try {
     const service = new BenchmarkService(db, orgId);
-    const estimate = await service.getEstimatedCreditCost(new ObjectId(evalId));
+    const estimate = await service.getEstimatedCreditCost(new ObjectId(evalId), new ObjectId(session.user.id));
     return jsonResponse(estimate);
   } catch (err) {
     if (err instanceof BenchmarkNotFoundError) {

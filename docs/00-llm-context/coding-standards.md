@@ -227,7 +227,7 @@ Each route file defines its own small `jsonResponse` (or `json`) helper; some fe
 | 204 | Deleted, no body |
 | 400 | Bad input (`VALIDATION_ERROR`, `INVALID_BODY`) |
 | 401 | No session or key (`AUTH_REQUIRED`) |
-| 402 | Not enough credits (`INSUFFICIENT_CREDITS`) |
+| 402 | Not enough credits (`INSUFFICIENT_CREDITS`) or a monthly limit (`CREDIT_LIMIT_REACHED`); use `creditRefusal(err)` |
 | 403 | No membership, permission, plan limit or feature flag |
 | 404 | Not found inside this org |
 | 409 | Conflict (duplicate name, a run already active) |

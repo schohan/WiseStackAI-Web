@@ -1,3 +1,4 @@
+import { spendableCredits, type CreditSpender } from "../../../billing/workflows/accounts/credit-limits";
 import { hasAnswer } from "../../../../quick-compare-rules";
 import { isSamePair } from "./quick-compare-preference-ranking";
 import { assertModelsMeetOrgAccess, hostRoutingFor, modelsOutsideOrgAccess } from "../../../../modules/model-access/model-access";
@@ -251,21 +252,21 @@ export class QuickCompareService {
     categoryId: string;
     providerSlugs?: string[];
     topN?: number;
-  }): Promise<QuickCompareCreditEstimate> {
+  }, spender: CreditSpender = {}): Promise<QuickCompareCreditEstimate> {
     await this.assertEnabled();
     const preview = await this.scoring.previewTopN(options);
     const modelCount = preview.models.length;
     const creditsEstimated = estimateQuickCompareCredits(modelCount);
-    const balance = await this.billingRepo.getBalance();
+    const { balance, available } = await spendableCredits(this.db, this.orgId, spender);
     return {
       modelCount,
       creditsEstimated,
       balance,
-      sufficient: balance >= creditsEstimated,
+      sufficient: available >= creditsEstimated,
     };
   }
 
-  async estimateForCount(modelCount: number): Promise<QuickCompareCreditEstimate> {
+  async estimateForCount(modelCount: number, spender: CreditSpender = {}): Promise<QuickCompareCreditEstimate> {
     await this.assertEnabled();
     if (!Number.isInteger(modelCount) || modelCount < 0 || modelCount > QUICK_COMPARE_MAX_MODELS) {
       throw new QuickCompareInvalidStateError(
@@ -273,26 +274,26 @@ export class QuickCompareService {
       );
     }
     const creditsEstimated = estimateQuickCompareCredits(modelCount);
-    const balance = await this.billingRepo.getBalance();
+    const { balance, available } = await spendableCredits(this.db, this.orgId, spender);
     return {
       modelCount,
       creditsEstimated,
       balance,
-      sufficient: balance >= creditsEstimated,
+      sufficient: available >= creditsEstimated,
     };
   }
 
-  async estimateForQuickCompare(trialId: ObjectId): Promise<QuickCompareCreditEstimate> {
+  async estimateForQuickCompare(trialId: ObjectId, userId?: ObjectId): Promise<QuickCompareCreditEstimate> {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);
     if (!trial) throw new QuickCompareNotFoundError(trialId.toString());
     const creditsEstimated = trial.creditsEstimated;
-    const balance = await this.billingRepo.getBalance();
+    const { balance, available } = await spendableCredits(this.db, this.orgId, { userId, projectId: trial.projectId });
     return {
       modelCount: trial.models.length,
       creditsEstimated,
       balance,
-      sufficient: balance >= creditsEstimated,
+      sufficient: available >= creditsEstimated,
     };
   }
 

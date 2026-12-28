@@ -59,7 +59,10 @@
 		winnerChoiceKey,
 		winnerKeyFrom,
 	} from "../../lib/quick-compare-runs";
-	import { refreshCreditBalance, watchCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
+	import CreditAction from "../shared/CreditAction.svelte";
+	import { isInsufficientCreditsFailure } from "../../lib/features/benchmarks/workflows/runs/benchmark-failure-message";
+	import { creditShortfallText, tightestLimitText } from "../../lib/features/billing/workflows/accounts/credit-limit-view";
+	import { refreshCreditBalance, watchCreditBalance, type LiveCredits } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { watchQuickCompare } from "../../lib/quick-compare-poll";
 	import {
 		addModelsToCollection,
@@ -143,9 +146,8 @@
 	let resultsHeader = $state<HTMLElement | null>(null);
 	let rerunEstimate = $state<{
 		creditsEstimated: number;
-		balance: number;
-		sufficient: boolean;
 	} | null>(null);
+	let credits = $state<LiveCredits | null>(null);
 	let collections = $state<ModelCollectionSummary[]>([]);
 	let collectionId = $state("");
 	let newCollectionName = $state("");
@@ -521,11 +523,7 @@
 		void fetchQuickCompareEstimateByCount(orgId, count)
 			.then((estimate) => {
 				if (!cancelled && count === runModelIds.length) {
-					rerunEstimate = {
-						creditsEstimated: estimate.creditsEstimated,
-						balance: estimate.balance,
-						sufficient: estimate.sufficient,
-					};
+					rerunEstimate = { creditsEstimated: estimate.creditsEstimated };
 				}
 			})
 			.catch(() => {
@@ -536,12 +534,9 @@
 		};
 	});
 
-	$effect(() =>
-		watchCreditBalance(orgId, ({ balance }) => {
-			if (rerunEstimate) {
-				rerunEstimate = { ...rerunEstimate, balance, sufficient: balance >= rerunEstimate.creditsEstimated };
-			}
-		}),
+	$effect(() => watchCreditBalance(orgId, (next) => (credits = next), projectId));
+	const shortOfCredits = $derived(
+		credits && rerunEstimate ? creditShortfallText(credits, rerunEstimate.creditsEstimated) : null,
 	);
 
 	$effect(() => {
@@ -1040,11 +1035,11 @@
 							{:else if rerunEstimate}
 								<p class="text-xs text-ink-subtle">
 									{rerunEstimate.creditsEstimated}
-									{rerunEstimate.creditsEstimated === 1 ? "credit" : "credits"} · balance {rerunEstimate.balance}
-									{#if !rerunEstimate.sufficient}
-										<span class="text-red-600 dark:text-red-400"> · not enough credits</span>
-									{/if}
+									{rerunEstimate.creditsEstimated === 1 ? "credit" : "credits"} {#if credits}· {tightestLimitText(credits) ?? `balance ${credits.balance.toLocaleString()}`}{/if}
 								</p>
+								{#if shortOfCredits}
+									<p class="text-xs text-danger" role="status">{shortOfCredits} <CreditAction {orgId} {projectId} needed={rerunEstimate.creditsEstimated} /></p>
+								{/if}
 							{/if}
 							{#if judgments.length > 0}
 								<p class="text-xs text-ink-subtle">Voting starts fresh on the new run. This run's votes stay in History.</p>
@@ -1065,20 +1060,12 @@
 			{#if error}
 				<p class="mb-3 text-sm text-red-600 dark:text-red-400" role="alert">
 					{error}
-					{#if error.includes("Insufficient credits")}
-						<a href="/app/settings/billing" class="ml-1 font-medium link">
-							Add credits
-						</a>
-					{/if}
+					{#if isInsufficientCreditsFailure(error)}<CreditAction {orgId} {projectId} needed={rerunEstimate?.creditsEstimated} />{/if}
 				</p>
 			{:else if trial.errorMessage && !(hasResponses && unansweredModels.length > 0)}
 				<p class="mb-3 text-sm text-amber-700 dark:text-amber-300">
 					{trial.errorMessage}
-					{#if trial.errorMessage.includes("Insufficient credits")}
-						<a href="/app/settings/billing" class="ml-1 font-medium link">
-							Add credits
-						</a>
-					{/if}
+					{#if isInsufficientCreditsFailure(trial.errorMessage)}<CreditAction {orgId} {projectId} needed={rerunEstimate?.creditsEstimated} />{/if}
 				</p>
 			{/if}
 

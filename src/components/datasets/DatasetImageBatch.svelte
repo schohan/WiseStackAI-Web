@@ -3,6 +3,7 @@
 	 * Adds document images to a field extraction dataset. The images are uploaded here; a worker then
 	 * has a model fill in each record's fields and adds the records, to be checked on the review screen.
 	 */
+	import CreditAction from "../shared/CreditAction.svelte";
 	import { onDestroy, onMount, type Snippet } from "svelte";
 	import GuideSlideOver from "../shared/GuideSlideOver.svelte";
 	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
@@ -38,7 +39,7 @@
 	let batches = $state<string[]>([]);
 	let batchesError = $state(false);
 	/** What a new batch may do; null until loaded. */
-	let limits = $state<{ allowance: { balance: number; available: number }; maxFileSizeBytes: number; blocked: string | null } | null>(null);
+	let limits = $state<{ allowance: { balance: number; left: number; available: number }; maxFileSizeBytes: number; blocked: string | null } | null>(null);
 
 	let open = $state(false);
 	let items = $state<Item[]>([]);
@@ -272,10 +273,10 @@
 			{#if error}<p class="notice notice--danger" role="alert">{error}</p>{/if}
 			{#if cannotAfford}
 				<p class="notice notice--warning" role="status">
-					This needs up to {credits.toLocaleString()} credits and your organization can spend {limits.allowance.available.toLocaleString()} right now{affordable > 0 ? `, enough for ${plural(affordable)}` : ""}. {affordable > 0 ? "Remove some images, or ask" : "Ask"} an admin to top up or raise the limit.
+					This needs up to {credits.toLocaleString()} credits and you can spend {limits.allowance.available.toLocaleString()} right now{affordable > 0 ? `, enough for ${plural(affordable)}` : ""}. {affordable > 0 ? "Remove some images to go on. " : ""}<CreditAction {orgId} {projectId} needed={credits} newTab />
 				</p>
 			{:else if items.length > 0}
-				<p>Up to {credits.toLocaleString()} credits, charged when the records are added · {limits.allowance.balance.toLocaleString()} left</p>
+				<p>Up to {credits.toLocaleString()} credits, charged when the records are added · {limits.allowance.left.toLocaleString()} left</p>
 			{/if}
 			<div class="flex flex-wrap items-center justify-end gap-3">
 				<p class="mr-auto" role="status">

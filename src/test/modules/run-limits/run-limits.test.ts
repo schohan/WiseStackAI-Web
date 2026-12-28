@@ -395,6 +395,20 @@ describe("due benchmarks", () => {
     expect((await readBenchmark(id))?.schedule.problem).toBeUndefined();
   });
 
+  it("stop at the monthly credit limit of the person who set them, and go on after a raise", async () => {
+    const id = await benchmark(scheduled("weekly"));
+    const limits = db.collection("creditLimits");
+    await limits.insertOne({ organizationId: orgId, scope: "user", targetId: users.org_member, monthlyCredits: 1 });
+    expect(await startDueBenchmarks(db, orgId, after(7 * DAY))).toEqual({ started: 0, failed: 1 });
+    expect(await balance()).toBe(100);
+    expect((await readBenchmark(id))?.schedule.problem).toBe(
+      "Monthly credit limit reached: a run needs 2 and the person who set this schedule has 1 of 1 left. The next scheduled run tries again.",
+    );
+    await limits.updateOne({ organizationId: orgId }, { $set: { monthlyCredits: 2 } });
+    expect((await startDueBenchmarks(db, orgId, after(14 * DAY))).started).toBe(1);
+    expect((await readBenchmark(id))?.schedule.problem).toBeUndefined();
+  });
+
   it("skip archived benchmarks, archived projects and suspended organizations", async () => {
     await benchmark({ ...scheduled("weekly"), status: "archived" });
     const now = after(7 * DAY);

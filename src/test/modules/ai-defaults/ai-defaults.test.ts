@@ -50,9 +50,9 @@ describe("AI defaults", () => {
     await setGenerationLimits(db, orgId, { monthlyGenerationBudget: 100 }, ctx);
     await spend(500, new Date(Date.UTC(2000, 0, 15)));
     await spend(90);
-    await expect(assertGenerationAffordable(db, orgId, 10)).resolves.toBeUndefined();
-    await expect(assertGenerationAffordable(db, orgId, 11)).rejects.toThrow(/90 of this month's 100-credit/);
-    expect(await generationAllowance(db, orgId)).toEqual({ balance: 1000, available: 10 });
+    await expect(assertGenerationAffordable(db, orgId, 10, {})).resolves.toBeUndefined();
+    await expect(assertGenerationAffordable(db, orgId, 11, {})).rejects.toThrow(/90 of this month's 100-credit/);
+    expect(await generationAllowance(db, orgId, {})).toEqual({ balance: 1000, left: 1000, available: 10 });
   });
 
   it("rejects limits that are not whole positive numbers", async () => {

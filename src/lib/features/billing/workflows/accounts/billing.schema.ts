@@ -1,3 +1,4 @@
+import type { CreditLimitUsage } from "./credit-limit-view";
 import type { ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
 import { normalizeOrganizationPlan } from "../../../../modules/organization/organization.schema";
@@ -283,6 +284,20 @@ export class InsufficientCreditsError extends Error {
       `Insufficient credits${orgHint}: balance ${balance.toLocaleString()}, required ${required.toLocaleString()}. Please top up or upgrade your plan.`,
     );
     this.name = "InsufficientCreditsError";
+  }
+}
+
+/** A monthly limit stopped the charge. `balance` is what is left of the limit. */
+export class CreditLimitReachedError extends InsufficientCreditsError {
+  constructor(
+    public readonly usage: CreditLimitUsage,
+    required: number,
+  ) {
+    super(usage.left, required);
+    const personal = usage.scope === "person";
+    const left = `${usage.left.toLocaleString("en-US")} of ${personal ? "your" : "its"} ${usage.limit.toLocaleString("en-US")}`;
+    this.message = `Monthly credit limit reached${personal ? "" : ` for the project "${usage.projectName}"`}: this needs ${required.toLocaleString("en-US")} and ${left} are left this month. Ask an organization admin for more.`;
+    this.name = "CreditLimitReachedError";
   }
 }
 

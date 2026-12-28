@@ -9,7 +9,7 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 ## Code path
 
 1. One ledger: `BillingService` in `src/lib/features/billing/workflows/accounts/billing.service.ts`.
-   - `deductCredits` lowers the balance atomically, only if enough is left; otherwise it throws `InsufficientCreditsError`.
+   - `deductCredits` lowers the balance and writes the ledger row in one transaction, only if enough is left; otherwise it throws `InsufficientCreditsError`. A monthly limit that doesn't cover the charge throws `CreditLimitReachedError`.
    - `addCredits` adds credits.
    - Every change writes one `creditUsageRecords` row.
 2. Costs: `src/lib/features/billing/workflows/accounts/credit-costs.ts`. Plans and limits: `src/lib/features/billing/workflows/accounts/plan-config.ts` and `src/lib/features/billing/workflows/accounts/plan-tiers.ts`.
@@ -20,13 +20,15 @@ Open **Account → Billing & credits** in the top-right header to check the curr
 7. Simulated payments: `src/pages/api/orgs/[orgId]/billing/mock-purchase.ts` and `mock-change-plan.ts` add credits or change the plan with no payment, and auto top-off adds a pack with no payment. All three run only when `BILLING_MOCK_PAYMENTS` allows it (when unset: on outside production unless `STRIPE_SECRET_KEY` is set, off in production; `src/lib/features/billing/workflows/accounts/mock-payments.ts`).
 8. Auto top-off with Stripe: a deduct or a member signing in with a low balance queues an `auto_top_off` job, one at a time per organization, and the **worker** charges the saved card (`src/lib/features/billing/workflows/accounts/auto-top-off.ts`). Without a running worker nothing is charged.
 9. Low credits: the deduct that takes the balance to 25% or 10% of the plan's monthly credits (of 1,000 on Free and Enterprise) notifies people with `billing.manage`, at most once a day for each level, unless auto top-off will add credits (`src/lib/features/billing/workflows/accounts/low-credit-alert.ts`).
-10. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
+10. Monthly credit limits: organization admins set them by role, project and person in **Settings → Credit limits** (`src/pages/api/orgs/[orgId]/billing/limits.ts`). Each charge checks them against this month's ledger rows (`src/lib/features/billing/workflows/accounts/credit-limits.ts`). Months are UTC.
+11. AI generation limits (per-generation cap, monthly budget) sit on top of the balance; see 07.
 
 ## Data
 
 | Collection | Notes |
 | --- | --- |
 | `billingAccounts` | `plan`, `creditBalance`, `limits` (per-org overrides), Stripe ids, `creditAlerts` (when each low-credit notice was last sent) |
+| `creditLimits` | One row for each limit: `scope` (`role`, `project`, `user`), `targetId`, `monthlyCredits` (null: no limit for that person) |
 | `creditUsageRecords` | `amount` (negative = spend), `reason`, `createdAt`; the source of truth |
 | `billingCommerceEvents` | Purchases, plan changes, failed payments and superadmin adjustments (`creditsAdded` is negative when credits were taken away) |
 | `stripeEvents` | Every webhook event received: `status` (`processed` or `failed`), `attempts`, `error` |
@@ -107,6 +109,9 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | "Insufficient credits…" | Balance below the cost | Top up, or a superadmin adds credits |
+| "Monthly credit limit reached…", or `CREDIT_LIMIT_REACHED` | The person or project used their month's credits, or the run needs more than is left | An organization admin raises the limit in **Settings → Credit limits**, or wait for the first of the month (UTC) |
+| A scheduled benchmark or watch stopped at a limit | It counts toward the person who set it up | Raise that person's limit. It runs again at its next time |
+| Someone with a role limit isn't limited | They are an organization admin, have another role with no limit, or have their own limit | **Settings → Credit limits → By person** shows what applies and why |
 | Paid, but the plan didn't change | Webhook rejected (wrong `STRIPE_WEBHOOK_SECRET`) | Fix the secret; resend the event from Stripe |
 | Paid, but no credits; `stripeEvents` says "No plan matches the Stripe product" | The plan was removed from `catalog.ts` while people subscribe to it | Put it back and deploy; Stripe retries by itself for up to 3 days, or resend the event |
 | Log says "two live Stripe subscriptions" | The customer finished two checkouts | Cancel and refund one in Stripe |

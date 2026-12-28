@@ -186,7 +186,7 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "matchId", type: "string", required: true, description: "Id to pass to get_quick_compare." },
       { name: "status", type: "string", required: true, description: "queued or running when the call returns." },
     ],
-    errors: ["INSUFFICIENT_CREDITS", "FEATURE_DISABLED", "VALIDATION_ERROR"],
+    errors: ["INSUFFICIENT_CREDITS", "CREDIT_LIMIT_REACHED", "FEATURE_DISABLED", "VALIDATION_ERROR"],
     exampleArgs: { projectId: "project_123", categoryId: "text-generation", prompt: "Summarize this invoice." },
     curlBody: { projectId: "project_123", categoryId: "text-generation", prompt: "Summarize this invoice." },
   }),
@@ -303,7 +303,7 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "runId", type: "string", required: true, description: "Run id for this execution." },
       { name: "status", type: "string", required: true, description: "queued or running when the call returns." },
     ],
-    errors: ["INSUFFICIENT_CREDITS", "VALIDATION_ERROR"],
+    errors: ["INSUFFICIENT_CREDITS", "CREDIT_LIMIT_REACHED", "VALIDATION_ERROR"],
     exampleArgs: { benchmarkId: "eval_123" },
   }),
   entry({

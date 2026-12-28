@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CreditAction from "../../../../components/shared/CreditAction.svelte";
 	import { sumCosts } from "../../model-registry/workflows/catalog/model-pricing";
 import ExportMenu from "./ExportMenu.svelte";
 	import ShareModal from "./ShareModal.svelte";
@@ -361,9 +362,7 @@ import ExportMenu from "./ExportMenu.svelte";
 				<h3 class="text-base font-medium text-danger mb-1">Benchmark Failed</h3>
 				<p class="text-sm text-danger">{failureMessage}</p>
 				{#if isInsufficientCreditsFailure(failureMessage)}
-					<a href="/app/settings/billing" class="mt-3 inline-block text-sm font-medium text-primary hover:underline">
-						Add credits
-					</a>
+					<p class="mt-3 text-sm"><CreditAction {orgId} projectId={benchmark.projectId} /></p>
 				{/if}
 				{#if benchmark.definitionId}
 					<div class="mt-4">

@@ -1,3 +1,4 @@
+import { creditRefusal } from "../../../../../lib/features/billing/workflows/accounts/credit-refusal";
 import type { APIContext } from "astro";
 import { readTaskFields } from "../../../../../lib/dataset-task-types";
 import { ObjectId } from "mongodb";
@@ -165,6 +166,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         403,
       );
     }
+    const noCredits = creditRefusal(err);
+    if (noCredits) return jsonResponse(noCredits, 402);
     if (err instanceof DatasetStorageLimitError) {
       return jsonResponse(
         { error: err.message, code: "DATASET_STORAGE_LIMIT" },

@@ -4,6 +4,7 @@
 	 * few more like it when asked. The person checks the expected answers, then saves.
 	 */
 	import { onDestroy, onMount, tick } from "svelte";
+	import CreditAction from "../../shared/CreditAction.svelte";
 	import { refreshCreditBalance, watchCreditBalance } from "../../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { autogrow } from "../../../lib/autogrow";
 	import { DraftWaitError, cancelDraftJob, caseExpectedMissing, caseInputMissing, expectedAnswerRequired, runDraftJob } from "../../../lib/datasets/case-authoring";
@@ -44,7 +45,7 @@
 	let changed = $state(false);
 
 	/** What drafting may spend now; null until loaded or when it can't be read. */
-	let allowance = $state<{ balance: number; available: number } | null>(null);
+	let allowance = $state<{ balance: number; left: number; available: number } | null>(null);
 	/** A draft that is taking long. Checking it again costs nothing more. */
 	let waitingJobId = $state<string | null>(null);
 	let draftError = $state<string | null>(null);
@@ -77,17 +78,17 @@
 
 	async function loadAllowance() {
 		try {
-			const res = await fetch(`/api/orgs/${orgId}/datasets/generation-credits`, { credentials: "include" });
-			if (res.ok) allowance = (await res.json()) as { balance: number; available: number };
+			const res = await fetch(`/api/orgs/${orgId}/datasets/generation-credits?projectId=${projectId}`, { credentials: "include" });
+			if (res.ok) allowance = (await res.json()) as { balance: number; left: number; available: number };
 		} catch {
 			// The draft request itself still refuses with a clear message.
 		}
 	}
 	onMount(() => {
 		void loadAllowance();
-		return watchCreditBalance(orgId, ({ balance }) => {
-			if (balance !== allowance?.balance) void loadAllowance();
-		});
+		return watchCreditBalance(orgId, ({ available }) => {
+			if (available !== allowance?.left) void loadAllowance();
+		}, projectId);
 	});
 	onDestroy(() => {
 		if (run) run.stopped = true;
@@ -336,11 +337,11 @@
 			</div>
 			<p class="text-sm text-ink-subtle">
 				{#if cannotAfford}
-					Drafting needs {cost} credits and your organization can spend {allowance?.available.toLocaleString()} right now. Ask an admin to top up or raise the limit.
+					Drafting needs {cost} credits and you can spend {allowance?.available.toLocaleString()} right now. <CreditAction {orgId} {projectId} needed={cost} newTab />
 				{:else if kept.length >= MAX_CASES}
 					A dataset made here can have {MAX_CASES} cases.
 				{:else}
-					A model writes cases like your first one.{files.length > 0 ? ` They won't have ${files.length === 1 ? "its file" : "its files"}, so check that they make sense without ${files.length === 1 ? "it" : "them"}.` : ""}{allowance ? ` ${allowance.balance.toLocaleString()} credits left.` : ""}
+					A model writes cases like your first one.{files.length > 0 ? ` They won't have ${files.length === 1 ? "its file" : "its files"}, so check that they make sense without ${files.length === 1 ? "it" : "them"}.` : ""}{allowance ? ` ${allowance.left.toLocaleString()} credits left.` : ""}
 				{/if}
 			</p>
 			<p class="text-sm text-ink-muted" role="status">{drafting ? "Writing cases. You're charged when they're ready." : draftNote}</p>

@@ -1,9 +1,9 @@
+import { creditRefusal } from "../../../billing/workflows/accounts/credit-refusal";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../db-config";
 import { requireAuth, resolveTenantContext } from "../../../../middleware";
 import { permissionKeysForUser, requirePermission } from "../../../../middleware/rbac";
-import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
 import { findAccessibleProject } from "../../../../modules/projects/project-access";
 import {
   QUICK_COMPARES_COLLECTION,
@@ -162,9 +162,8 @@ export function promptWatchErrorResponse(err: unknown): Response {
     const status = err.code === "NOT_FOUND" ? 404 : err.code === "CONFLICT" ? 409 : err.code === "FEATURE_DISABLED" ? 403 : 400;
     return jsonResponse({ error: err.message, code: err.code }, status);
   }
-  if (err instanceof InsufficientCreditsError) {
-    return jsonResponse({ error: "Not enough credits for this check.", code: "INSUFFICIENT_CREDITS" }, 402);
-  }
+  const noCredits = creditRefusal(err);
+  if (noCredits) return jsonResponse(noCredits, 402);
   logger.error({ err }, "[prompt-watch] request failed");
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }

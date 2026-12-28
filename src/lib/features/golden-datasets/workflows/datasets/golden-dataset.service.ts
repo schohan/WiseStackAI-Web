@@ -1,3 +1,4 @@
+import type { CreditSpender } from "../../../billing/workflows/accounts/credit-limits";
 import { type Db, ObjectId } from "mongodb";
 import { PROJECTS_COLLECTION, type ProjectDocument } from "../../../../modules/projects/project.schema";
 import { taskTypeForFamily } from "../../../../dataset-task-types";
@@ -109,6 +110,7 @@ export class GoldenDatasetService {
     const storageSizeMb = this.estimateStorageMb(samples);
     await this.checkStorageLimit(storageSizeMb, {
       isSampleDataset: Boolean(input.isSample),
+      spender: { userId: ctx.actorId, projectId },
     });
 
     const dataset = await this.repo.create(input, input.format, ctx.actorId);
@@ -552,6 +554,7 @@ export class GoldenDatasetService {
     if (!options.storageChecked) {
       await this.checkStorageLimit(storageSizeMb, {
         isSampleDataset: Boolean(dataset.isSample),
+        spender: { userId: ctx.actorId, projectId: dataset.projectId },
       });
     }
 
@@ -810,7 +813,7 @@ export class GoldenDatasetService {
 
   private async checkStorageLimit(
     additionalMb: number,
-    opts?: { isSampleDataset?: boolean },
+    opts: { isSampleDataset?: boolean; spender: CreditSpender },
   ): Promise<void> {
     const org = await this.db
       .collection("organizations")
@@ -823,7 +826,7 @@ export class GoldenDatasetService {
 
     if (
       limitMb === 0 &&
-      opts?.isSampleDataset === true &&
+      opts.isSampleDataset === true &&
       plan === "free" &&
       additionalMb <= 2
     ) {
@@ -840,6 +843,7 @@ export class GoldenDatasetService {
       this.orgId,
       currentMb,
       additionalMb,
+      opts.spender,
     );
     if (!overageResult.allowed) {
       throw new DatasetStorageLimitError(limitMb);

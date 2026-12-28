@@ -1,3 +1,4 @@
+import { GoldenDatasetRepository } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.repository";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { fileStorage } from "../../../../../../lib/config";
@@ -31,9 +32,10 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   const denied = await requireDatasetAccess(db, orgId, session.user.id, params.datasetId);
   if (denied) return denied;
   try {
+    const dataset = await new GoldenDatasetRepository(db, orgId).findById(new ObjectId(params.datasetId));
     const [jobIds, allowance, policy] = await Promise.all([
       new GoldenSynthesisJobRepository(db, orgId).listImageBatches(new ObjectId(params.datasetId), new ObjectId(session.user.id)),
-      generationAllowance(db, orgId),
+      generationAllowance(db, orgId, { userId: new ObjectId(session.user.id), projectId: dataset?.projectId }),
       getPiiPolicy(db, orgId),
     ]);
     return json({

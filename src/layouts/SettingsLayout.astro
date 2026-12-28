@@ -7,7 +7,7 @@ import { ObjectId } from "mongodb";
 
 interface Props {
 	title: string;
-	activeTab: "profile" | "organization" | "model-access" | "ai-defaults" | "billing" | "governance" | "integrations" | "reports";
+	activeTab: "profile" | "organization" | "model-access" | "ai-defaults" | "billing" | "credit-limits" | "governance" | "integrations" | "reports";
 	userEmail?: string;
 	orgName?: string;
 	orgId?: string;
@@ -74,6 +74,7 @@ const tabs = [
 	{ id: "model-access", label: "Model access", href: "/app/settings/model-access", visible: showModelAccess },
 	{ id: "ai-defaults", label: "AI defaults", href: "/app/settings/ai-defaults", visible: isOrgAdmin },
 	{ id: "billing", label: "Billing", href: "/app/settings/billing", visible: showBilling },
+	{ id: "credit-limits", label: "Credit limits", href: "/app/settings/credit-limits", visible: isSuperadmin || permissionKeys.includes("billing.manage") },
 	{ id: "governance", label: "Governance", href: "/app/settings/governance", visible: showGovernance },
 	{ id: "integrations", label: "Integrations", href: "/app/settings/integrations", visible: showIntegrations },
 	{ id: "reports", label: "Reports", href: "/app/settings/reports", visible: showReports },

@@ -7,17 +7,15 @@ import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
   type BillingAccountDocument,
-  type CreditUsageReason,
   type CreditUsageRecordDocument,
 } from "./billing.schema";
 import { creditLevel } from "./credit-level";
+import { SPENDING } from "./credit-limits";
 import { mockPaymentsEnabled } from "./mock-payments";
 import { isSellingEnabled, isStripeConfigured } from "./stripe-client";
 
 const DAY_MS = 24 * 60 * 60_000;
 const PACE_DAYS = 7;
-/** Credits that left without being used by a run. */
-const NOT_USAGE: CreditUsageReason[] = ["adjustment", "payment_refund", "payment_dispute"];
 
 type AlertLevel = "low" | "very_low";
 
@@ -50,7 +48,7 @@ async function daysLeft(db: Db, account: BillingAccountDocument, balance: number
         $match: {
           organizationId: account.organizationId,
           createdAt: { $gte: new Date(now - PACE_DAYS * DAY_MS) },
-          $or: [{ amount: { $lt: 0 }, reason: { $nin: NOT_USAGE } }, { reason: "refund" }],
+          ...SPENDING,
         },
       },
       { $group: { _id: null, used: { $sum: { $multiply: ["$amount", -1] } } } },

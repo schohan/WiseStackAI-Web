@@ -6,6 +6,7 @@ import {
   CREDIT_USAGE_RECORDS_COLLECTION,
   BillingAccountNotFoundError,
   CreditBalanceUnchangedError,
+  CreditLimitReachedError,
   InsufficientCreditsError,
   resolveEffectiveLimits,
   TIER_LIMITS,
@@ -24,6 +25,8 @@ import {
   type CreditAdjustmentResult,
 } from "./credit-adjustment";
 import { FREE_SEED_CREDITS } from "./plan-config";
+import { alertCreditLimit } from "./credit-limit-alert";
+import { creditCapsFor, creditCapUsage } from "./credit-limits";
 import { alertIfCreditsLow } from "./low-credit-alert";
 import { queueAutoTopOff } from "./auto-top-off-queue";
 import { mockPaymentsEnabled } from "./mock-payments";
@@ -257,8 +260,10 @@ export class BillingRepository {
   }
 
   /**
-   * Deduct credits atomically. Fails if balance would go negative.
-   * Returns new balance, or null if insufficient credits.
+   * Takes credits for a run. Returns the new balance, or null when the balance is too low, and throws
+   * `CreditLimitReachedError` when a monthly limit doesn't cover it. The balance and the ledger row are
+   * saved together. Every charge writes the same account, so of two at once MongoDB retries one, which
+   * then sees what the other spent: together they can't pass a limit.
    */
   async deductCredits(
     amount: number,
@@ -267,32 +272,50 @@ export class BillingRepository {
   ): Promise<number | null> {
     if (amount <= 0) throw new Error("deductCredits amount must be positive");
 
-    const result = await this.db
-      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
-      .findOneAndUpdate(
-        {
-          organizationId: this.orgId,
-          $expr: { $gte: [{ $ifNull: ["$creditBalance", 0] }, amount] },
-        },
-        {
-          $inc: { creditBalance: -amount },
-          $set: { updatedAt: new Date() },
-        },
-        { returnDocument: "after", projection: { creditBalance: 1, plan: 1 } },
-      );
+    const caps = await creditCapsFor(this.db, this.orgId, {
+      userId: options.attribution?.createdBy,
+      projectId: options.attribution?.projectId,
+    });
+    const charge = await this.db.client.withSession((session) =>
+      session.withTransaction(async () => {
+        const usage = [];
+        for (const cap of caps) usage.push(await creditCapUsage(this.db, this.orgId, cap, session));
+        const refused = usage.findIndex((row) => row.left < amount);
+        if (refused >= 0) return { refused, usage };
 
-    if (!result) return null;
+        const account = await this.db
+          .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+          .findOneAndUpdate(
+            {
+              organizationId: this.orgId,
+              $expr: { $gte: [{ $ifNull: ["$creditBalance", 0] }, amount] },
+            },
+            { $inc: { creditBalance: -amount }, $set: { updatedAt: new Date() } },
+            { returnDocument: "after", projection: { creditBalance: 1, plan: 1 }, session },
+          );
+        if (!account) return null;
+        await this.db
+          .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
+          .insertOne(ledgerRecord(this.orgId, -amount, reason, options), { session });
+        return { account, usage };
+      }),
+    );
+    if (!charge) return null;
+    if (!charge.account) {
+      const usage = charge.usage[charge.refused]!;
+      await alertCreditLimit(this.db, this.orgId, caps[charge.refused]!, usage, true);
+      throw new CreditLimitReachedError(usage, amount);
+    }
 
-    await this.db
-      .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
-      .insertOne(ledgerRecord(this.orgId, -amount, reason, options));
-
-    const newBalance = result.creditBalance ?? 0;
+    const newBalance = charge.account.creditBalance ?? 0;
+    for (const [i, { used, left, ...rest }] of charge.usage.entries()) {
+      await alertCreditLimit(this.db, this.orgId, caps[i]!, { ...rest, used: used + amount, left: left - amount });
+    }
     await this.topOffIfLow();
     await alertIfCreditsLow(this.db, this.orgId, {
       before: newBalance + amount,
       after: newBalance,
-      plan: result.plan ?? "free",
+      plan: charge.account.plan ?? "free",
     });
     return newBalance;
   }

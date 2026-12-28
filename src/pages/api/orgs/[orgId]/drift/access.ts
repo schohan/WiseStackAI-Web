@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
 	requireAuth,
@@ -38,6 +39,6 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 		session.user.id,
 		orgId,
 	);
-	const access = await getDriftAccess(db, orgId, { permissionKeys });
+	const access = await getDriftAccess(db, orgId, { permissionKeys, userId: new ObjectId(session.user.id) });
 	return jsonResponse(access);
 }
