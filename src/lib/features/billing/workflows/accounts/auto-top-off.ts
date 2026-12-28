@@ -228,6 +228,7 @@ const PAUSED_BECAUSE: Record<AutoTopOffPause, string> = {
   needs_approval: "Your bank wants you to approve the payment",
   no_card: "There is no saved card to charge",
   disputed: "A payment was disputed with your bank",
+  refunded: "A purchase was refunded",
 };
 
 /** Stops charging until someone turns auto top-off on again, and tells billing admins. */
@@ -374,9 +375,9 @@ export async function runAutoTopOff(db: Db, orgId: ObjectId, attempt: string): P
     logger.warn({ orgId: orgId.toString() }, "auto top-off waits: an earlier charge isn't settled yet");
     return;
   }
-  // An earlier charge may have just added its credits.
+  // An earlier charge may have just added its credits, or a refund paused this.
   account = await accounts(db).findOne({ organizationId: orgId });
-  if (!account || !isLow(account, settings.threshold)) return;
+  if (!account || !active(account) || !isLow(account, settings.threshold)) return;
 
   const spent = await spentThisMonthCents(db, orgId, purchase.idempotencyKey);
   if (spent + pack.priceUsd * 100 > settings.monthlyLimitUsd * 100) {

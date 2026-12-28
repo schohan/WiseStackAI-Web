@@ -9,6 +9,8 @@ import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
 } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
+import { BillingRepository } from "../../../lib/features/billing/workflows/accounts/billing.repository.js";
+import { quoteRefund } from "../../../lib/features/billing/workflows/accounts/stripe-reversals.js";
 import { recordPaidCredits } from "../../../lib/features/billing/workflows/accounts/paid-credits.js";
 import { listCommerceEvents } from "../../../lib/features/billing/workflows/accounts/commerce-event.repository.js";
 import { handleStripeWebhookEvent } from "../../../lib/features/billing/workflows/accounts/stripe-webhooks.js";
@@ -114,6 +116,31 @@ describe("a refund reported by Stripe", () => {
     await send("refund.created");
     expect(await balance()).toBe(0);
     expect(await ledgerSum()).toBe(0);
+  });
+
+  it("pauses auto top-off before the balance drops, and only for a new refund", async () => {
+    const id = await buy();
+    const set = (autoTopOff: object) => db.collection(BILLING_ACCOUNTS_COLLECTION).updateOne({ organizationId: orgId }, { $set: { autoTopOff } });
+    const on = { enabled: true, threshold: 500, packId: "small", monthlyLimitUsd: 50 };
+    await set(on);
+    expect((await quoteRefund(db, orgId, new ObjectId(id))).pausesAutoTopOff).toBe(true);
+    let balanceWhenPaused: number | undefined;
+    const take = vi.spyOn(BillingRepository.prototype, "reversePaidCredits").mockImplementationOnce(async () => {
+      expect((await account())?.autoTopOff.paused.reason).toBe("refunded");
+      balanceWhenPaused = await balance();
+      throw new Error("stop here");
+    });
+    stripe.refunds = [refund(10_000)];
+    await expect(send("refund.created")).rejects.toThrow("stop here");
+    take.mockRestore();
+    expect(balanceWhenPaused).toBe(10_000);
+
+    // Stripe sends the event again, the customer turns it back on, and a repeat leaves it on.
+    await send("refund.created");
+    expect(await balance()).toBe(0);
+    await set(on);
+    await send("refund.updated");
+    expect((await account())?.autoTopOff).not.toHaveProperty("paused");
   });
 
   it("gives the credits back when the refund fails", async () => {

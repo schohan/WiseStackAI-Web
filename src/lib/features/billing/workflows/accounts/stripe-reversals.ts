@@ -99,6 +99,11 @@ export async function applyReversals(db: Db, paymentId: string): Promise<void> {
     const now = await readReversal(purchase, paymentId);
     if ((Object.keys(now) as Array<keyof typeof now>).every((key) => now[key] === before[key])) return;
 
+    // Before the credits go: the lower balance would otherwise charge the customer's card again.
+    const newDispute = now.dispute === "open" && before.dispute !== "open";
+    if (newDispute) await pauseAutoTopOff(db, orgId, "disputed");
+    else if (now.refundedCents > before.refundedCents) await pauseAutoTopOff(db, orgId, "refunded");
+
     const refundDelta = before.refundedCredits - now.refundedCredits;
     const disputeDelta = before.disputedCredits - now.disputedCredits;
     const repo = new BillingRepository(db, orgId);
@@ -122,10 +127,7 @@ export async function applyReversals(db: Db, paymentId: string): Promise<void> {
       { orgId: orgId.toString(), stripePaymentId: paymentId, credits: refundDelta + disputeDelta, ...now },
       "Credits changed for a refund or dispute",
     );
-    if (now.dispute === "open" && before.dispute !== "open") {
-      await pauseAutoTopOff(db, orgId, "disputed");
-      await alertDispute(db, orgId, now.disputedCents, now.disputedCredits);
-    }
+    if (newDispute) await alertDispute(db, orgId, now.disputedCents, now.disputedCredits);
     return;
   }
   throw new Error(`Refunds and disputes on ${paymentId} kept changing; try again`);
@@ -158,6 +160,8 @@ export interface RefundQuote {
   purchasedAt: string;
   /** The plan month's subscription is running, so it can be ended with the refund. */
   canEndPlan: boolean;
+  /** Auto top-off is on, and the refund will pause it. */
+  pausesAutoTopOff: boolean;
 }
 
 async function refundable(db: Db, orgId: ObjectId, purchaseId: ObjectId) {
@@ -195,6 +199,7 @@ export async function quoteRefund(db: Db, orgId: ObjectId, purchaseId: ObjectId)
     balance,
     purchasedAt: (purchase.settledAt ?? purchase.createdAt).toISOString(),
     canEndPlan: purchase.kind !== "credit_purchase" && Boolean(account?.stripeSubscriptionId),
+    pausesAutoTopOff: Boolean(account?.autoTopOff?.enabled && !account.autoTopOff.paused),
   };
 }
 

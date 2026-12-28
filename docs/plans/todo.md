@@ -6,6 +6,7 @@ Auto top-off ran only after a paid run. An organization already at or below its 
 - [x] 2. Many people signing in at once buy one pack: one job per organization, and the worker reads the balance again.
 - [x] 3. An earlier charge whose outcome wasn't saved is settled with Stripe before charging again. Simulated top-offs add credits only while the balance is low.
 - [x] 4. Tests, billing doc, runbook 09, help.
+- [x] 5. A refund pauses auto top-off, so the next sign-in doesn't charge the customer again. The refund dialog says so.
 
 ---
 

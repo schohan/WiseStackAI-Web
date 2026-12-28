@@ -86,7 +86,8 @@ Rules the handlers keep:
 Trigger: a superadmin's **Refund** button, the Stripe Dashboard, or a customer's bank. `stripe-reversals.ts` reads
 the payment's refunds and disputes from Stripe and makes the purchase's credits match, so order and repeats don't matter.
 
-- A refund takes back the same share of the credits (`payment_refund`). One that fails gives them back.
+- A refund takes back the same share of the credits (`payment_refund`) and pauses auto top-off first, so the lower
+  balance can't charge the card again. One that fails gives the credits back; auto top-off stays paused.
 - An open or lost dispute holds the credits (`payment_dispute`), pauses auto top-off and emails superadmins once. A won
   dispute returns the credits. Early warnings from the bank change nothing.
 - The balance can go below zero when the credits were already used. Runs then wait until more are bought.
@@ -122,7 +123,8 @@ Trigger: the balance is at or below the threshold after a deduct, when a member 
    idempotency key and credits are added once per payment, so a retried job neither charges nor adds credits twice.
    If an earlier automatic charge has no saved outcome, the worker asks Stripe first: it adds the credits if that
    charge went through, and waits while it still might.
-4. A declined card, a bank that wants approval or a missing card **pauses** top-off until someone turns it on again.
+4. A declined card, a bank that wants approval, a missing card, a refund or a dispute **pauses** top-off until
+   someone turns it on again.
    A charge that would pass the monthly limit (UTC calendar month) is skipped. Both send
    `credits.auto_top_off_stopped` to people with `billing.manage`, the limit once a month.
 

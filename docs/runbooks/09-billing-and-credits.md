@@ -121,7 +121,7 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off and Stripe isn't set up | Set up Stripe. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
 | Auto top-off never fires | No worker is running, or Billing shows it paused or at its monthly limit | Start the worker; or turn it on again or raise the limit on Billing |
 | The log says "auto top-off waits: an earlier charge isn't settled yet" | A charge has no outcome yet, so another could buy the pack twice | Expected. The next paid run or sign-in checks again |
-| Auto top-off paused | The card was declined, the bank wants approval, or the card was removed | A billing admin turns it on again on Billing, with that card or another |
+| Auto top-off paused | The card was declined, the bank wants approval, the card was removed, or a purchase was refunded or disputed | A billing admin turns it on again on Billing, with that card or another |
 | A member gets 403 on the balance | Lacks `billing.view` | Expected; dataset creators see it in the drafting panel |
 | Need a custom limit for one org | There is no UI or API for overrides | Set `billingAccounts.limits.<key>` in the database (gap) |
 
@@ -173,7 +173,7 @@ In the Stripe Dashboard:
 
 ### Resend, correct or refund
 
-- **Refund a card purchase:** Platform Ops → Tenants → the organization → Billing → Purchase history → **Refund**. It suggests the unused part, takes back that share of the credits, and can end a plan at the same time. Policy: unused pack credits for 14 days; plan months only at your discretion. A refund made in the Stripe Dashboard takes back credits too.
+- **Refund a card purchase:** Platform Ops → Tenants → the organization → Billing → Purchase history → **Refund**. It suggests the unused part, takes back that share of the credits, pauses auto top-off, and can end a plan at the same time. Policy: unused pack credits for 14 days; plan months only at your discretion. A refund made in the Stripe Dashboard takes back credits too.
 - **Dispute:** the credits are held and superadmins get an email. Answer it in the Stripe Dashboard before its deadline. If you win, the credits return. A disputed payment can't be refunded.
 
 Invoices, in the Stripe Dashboard:

@@ -107,6 +107,9 @@
 				{balanceAfter.toLocaleString()}.
 				{#if balanceAfter < 0}New runs wait until they buy more.{/if}
 			</p>
+			{#if quote.pausesAutoTopOff}
+				<p>Pauses their auto top-off, so this doesn't charge their card again. They can turn it back on in Billing.</p>
+			{/if}
 			{#if ageDays > POLICY_DAYS}
 				<p>Bought {ageDays} days ago. The policy covers unused pack credits for {POLICY_DAYS} days.</p>
 			{/if}

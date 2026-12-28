@@ -24,6 +24,7 @@
 		needs_approval: "your bank wants you to approve the payment",
 		no_card: "there is no saved card",
 		disputed: "a payment was disputed with your bank",
+		refunded: "a purchase was refunded",
 	};
 
 	let view = $state<AutoTopOffView | null>(null);
