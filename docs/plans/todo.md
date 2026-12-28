@@ -7,6 +7,7 @@ Auto top-off ran only after a paid run. An organization already at or below its 
 - [x] 3. An earlier charge whose outcome wasn't saved is settled with Stripe before charging again. Simulated top-offs add credits only while the balance is low.
 - [x] 4. Tests, billing doc, runbook 09, help.
 - [x] 5. A refund pauses auto top-off, so the next sign-in doesn't charge the customer again. The refund dialog says so.
+- [x] 6. Found in the sandbox: Stripe refuses automatic charges to cards issued in India, and the app kept retrying without saying so. It now pauses and gives the reason on Billing, for these cards and for any other charge Stripe won't accept.
 
 ---
 

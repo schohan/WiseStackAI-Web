@@ -25,6 +25,8 @@
 		no_card: "there is no saved card",
 		disputed: "a payment was disputed with your bank",
 		refunded: "a purchase was refunded",
+		unsupported_card: "cards issued in India can't be charged automatically. Use a card from another country, or buy credits yourself",
+		refused: "the payment service refused the charge. Try another card, or contact support",
 	};
 
 	let view = $state<AutoTopOffView | null>(null);

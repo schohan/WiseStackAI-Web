@@ -48,7 +48,7 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 2. Run `pnpm stripe:sync`.
 3. Run `stripe listen --all-snapshot --forward-to localhost:4321/api/webhooks/stripe` (Stripe CLI), and put the `whsec_…` it prints in `STRIPE_WEBHOOK_SECRET`. Leave it running while you test, and restart `pnpm dev`.
 4. Make sure `BILLING_MOCK_PAYMENTS` isn't `true` in `.env`; that setting wins over the key. Settings → Billing then sells through Stripe. Pay with card `4242 4242 4242 4242`, any future date and any CVC.
-5. To try auto top-off, also run `pnpm dev:worker`. Card `4000 0000 0000 0341` saves but is declined when charged, which shows the pause.
+5. To try auto top-off, also run `pnpm dev:worker`. Card `4000 0000 0000 0341` saves but is declined when charged, which shows the pause. Cards issued in India, such as `4000 0035 6000 0008`, can buy packs but not auto top-off.
 
 **Staging or production**
 
@@ -121,6 +121,7 @@ db.stripeEvents.find({ status: "failed" }).sort({ updatedAt: -1 })
 | 403 `MOCK_PAYMENTS_DISABLED`; no buy or plan forms on Billing | Simulated payments are off and Stripe isn't set up | Set up Stripe. On a demo deployment, set `BILLING_MOCK_PAYMENTS=true` |
 | Auto top-off never fires | No worker is running, or Billing shows it paused or at its monthly limit | Start the worker; or turn it on again or raise the limit on Billing |
 | The log says "auto top-off waits: an earlier charge isn't settled yet" | A charge has no outcome yet, so another could buy the pack twice | Expected. The next paid run or sign-in checks again |
+| Auto top-off paused because the payment service refused the charge | Stripe rejected the request, not the card | Read "Stripe refused an auto top-off" in the worker's log for Stripe's reason |
 | Auto top-off paused | The card was declined, the bank wants approval, the card was removed, or a purchase was refunded or disputed | A billing admin turns it on again on Billing, with that card or another |
 | A member gets 403 on the balance | Lacks `billing.view` | Expected; dataset creators see it in the drafting panel |
 | Need a custom limit for one org | There is no UI or API for overrides | Set `billingAccounts.limits.<key>` in the database (gap) |

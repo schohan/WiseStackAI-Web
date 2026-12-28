@@ -124,7 +124,8 @@ Trigger: the balance is at or below the threshold after a deduct, when a member 
    If an earlier automatic charge has no saved outcome, the worker asks Stripe first: it adds the credits if that
    charge went through, and waits while it still might.
 4. A declined card, a bank that wants approval, a missing card, a refund or a dispute **pauses** top-off until
-   someone turns it on again.
+   someone turns it on again. So does a card issued in India, whose rules need a mandate and a day's notice for every
+   automatic charge, and any charge Stripe won't accept. Billing shows the reason. Network trouble is retried.
    A charge that would pass the monthly limit (UTC calendar month) is skipped. Both send
    `credits.auto_top_off_stopped` to people with `billing.manage`, the limit once a month.
 

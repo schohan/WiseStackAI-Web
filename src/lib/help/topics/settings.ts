@@ -122,7 +122,7 @@ export const settingsTopics = {
 				items: [
 					{ term: "Credit pack", text: "adds to your balance as soon as the payment is confirmed. Credits from a pack that you haven't used can be refunded for 14 days: contact support." },
 					{ term: "Auto top-off", text: "charges your saved card for a pack when your balance is at or below the threshold after a paid run, or when a member signs in, up to your monthly limit. Set the threshold above your largest usual run, so one never stops for lack of credits." },
-					{ term: "Paused", text: "means a payment failed, was refunded or was disputed. Nothing more is charged until you turn auto top-off on again. Billing admins are told by email." },
+					{ term: "Paused", text: "means a payment failed, was refunded or was disputed, or the card can't be charged automatically. Cards issued in India can't. Nothing more is charged until you turn auto top-off on again. Billing admins are told by email." },
 				],
 			},
 			{ title: "Card and invoices", items: [{ text: "Payment method and invoices opens Stripe, which handles our payments. It appears after your first purchase." }] },

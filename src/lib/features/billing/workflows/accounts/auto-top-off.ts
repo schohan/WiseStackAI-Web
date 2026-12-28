@@ -61,6 +61,15 @@ async function savedCard(account: BillingAccountDocument): Promise<Stripe.Paymen
   return usable(subscription.default_payment_method);
 }
 
+/**
+ * India's rules need a mandate that Stripe's card page can't set up, and a day's notice before each
+ * charge, so a card issued there can't top off a balance that is running out.
+ * https://docs.stripe.com/india-recurring-payments
+ */
+function chargeable(card: Stripe.PaymentMethod | null): card is Stripe.PaymentMethod {
+  return card !== null && card.card?.country !== "IN";
+}
+
 // ── Settings ───────────────────────────────────────────────────────────
 
 /** What auto top-off has charged this month, and what it is charging now. */
@@ -100,7 +109,7 @@ export async function getAutoTopOff(db: Db, orgId: ObjectId): Promise<AutoTopOff
       : null,
     paused: saved?.paused?.reason ?? null,
     awaitingCard: Boolean(saved?.awaitingCard),
-    card: card?.card ? { brand: card.card.brand, last4: card.card.last4 } : null,
+    card: chargeable(card) && card.card ? { brand: card.card.brand, last4: card.card.last4 } : null,
     spentThisMonthUsd: spent / 100,
   };
 }
@@ -125,7 +134,7 @@ export async function turnOnAutoTopOff(
   if (!account) throw new BillingAccountNotFoundError(orgId.toString());
 
   const page =
-    input.newCard || !(await savedCard(account))
+    input.newCard || !chargeable(await savedCard(account))
       ? await createCardSetupSession({
           db,
           orgId,
@@ -175,11 +184,27 @@ export async function onCardSaved(db: Db, session: Stripe.Checkout.Session): Pro
   const setupId = typeof session.setup_intent === "string" ? session.setup_intent : session.setup_intent?.id;
   if (!customerId || !setupId) return false;
 
-  const { payment_method: method } = await getStripe().setupIntents.retrieve(setupId);
-  const methodId = typeof method === "string" ? method : method?.id;
-  if (!methodId) return false;
+  const { payment_method: method } = await getStripe().setupIntents.retrieve(setupId, {
+    expand: ["payment_method"],
+  });
+  if (!method || typeof method === "string") return false;
+  if (!chargeable(method)) {
+    // Their default stays as it was, because a plan may renew with it.
+    await accounts(db).updateOne(
+      { stripeCustomerId: customerId, "autoTopOff.awaitingCard": { $type: "string" } },
+      {
+        $set: {
+          "autoTopOff.enabled": true,
+          "autoTopOff.paused": { reason: "unsupported_card", at: new Date() },
+          updatedAt: new Date(),
+        },
+        $unset: { "autoTopOff.awaitingCard": "" },
+      },
+    );
+    return true;
+  }
   await getStripe().customers.update(customerId, {
-    invoice_settings: { default_payment_method: methodId },
+    invoice_settings: { default_payment_method: method.id },
   });
   const account = await accounts(db).findOneAndUpdate(
     { stripeCustomerId: customerId, "autoTopOff.awaitingCard": { $type: "string" } },
@@ -229,6 +254,8 @@ const PAUSED_BECAUSE: Record<AutoTopOffPause, string> = {
   no_card: "There is no saved card to charge",
   disputed: "A payment was disputed with your bank",
   refunded: "A purchase was refunded",
+  unsupported_card: "Cards issued in India can't be charged automatically",
+  refused: "The payment service refused the charge",
 };
 
 /** Stops charging until someone turns auto top-off on again, and tells billing admins. */
@@ -386,6 +413,7 @@ export async function runAutoTopOff(db: Db, orgId: ObjectId, attempt: string): P
 
   const card = await savedCard(account);
   if (!card || !account.stripeCustomerId) return pauseAutoTopOff(db, orgId, "no_card");
+  if (!chargeable(card)) return pauseAutoTopOff(db, orgId, "unsupported_card");
 
   await recordCommerceEvent(db, purchase);
   let payment: Stripe.PaymentIntent;
@@ -411,8 +439,16 @@ export async function runAutoTopOff(db: Db, orgId: ObjectId, attempt: string): P
       { idempotencyKey: chargeKey(attempt) },
     );
   } catch (err) {
-    if (!(err instanceof Stripe.errors.StripeCardError)) throw err;
-    await recordCommerceEvent(db, { ...purchase, paymentStatus: "failed", note: `Auto top-off: ${err.code}` });
+    const declined = err instanceof Stripe.errors.StripeCardError;
+    // Asking again gets the same answer to a request Stripe won't accept. Anything else may pass.
+    if (!declined && !(err instanceof Stripe.errors.StripeInvalidRequestError)) throw err;
+    if (!declined) logger.error({ err, orgId: orgId.toString() }, "Stripe refused an auto top-off");
+    await recordCommerceEvent(db, {
+      ...purchase,
+      paymentStatus: "failed",
+      note: `Auto top-off: ${err.code ?? "refused by Stripe"}`,
+    });
+    if (!declined) return pauseAutoTopOff(db, orgId, "refused");
     return pauseAutoTopOff(db, orgId, err.code === "authentication_required" ? "needs_approval" : "declined");
   }
   // One still processing is added by the webhook when it clears.

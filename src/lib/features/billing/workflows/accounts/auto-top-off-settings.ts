@@ -10,7 +10,7 @@ export interface AutoTopOffChoice {
 }
 
 /** Why charging has stopped until someone acts. */
-export type AutoTopOffPause = "declined" | "needs_approval" | "no_card" | "disputed" | "refunded";
+export type AutoTopOffPause = "declined" | "needs_approval" | "no_card" | "disputed" | "refunded" | "unsupported_card" | "refused";
 
 /** What `GET billing/auto-top-off` returns. */
 export interface AutoTopOffView {

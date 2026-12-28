@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import { type Db, ObjectId } from "mongodb";
 import Stripe from "stripe";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
-import { runAutoTopOff } from "../../../lib/features/billing/workflows/accounts/auto-top-off.js";
+import { getAutoTopOff, runAutoTopOff } from "../../../lib/features/billing/workflows/accounts/auto-top-off.js";
 import { topOffAtLogin } from "../../../lib/features/billing/workflows/accounts/auto-top-off-login.js";
 import { autoTopOffJobHandler } from "../../../lib/features/billing/workflows/accounts/auto-top-off-job.js";
 import { AUTO_TOP_OFF_JOB } from "../../../lib/features/billing/workflows/accounts/auto-top-off-queue.js";
@@ -156,7 +156,7 @@ describe("turning auto top-off on", () => {
     expect(await jobs()).toEqual([]);
 
     const [{ metadata }] = api.checkout.mock.calls[0];
-    api.setupIntent.mockResolvedValue({ payment_method: "pm_new" });
+    api.setupIntent.mockResolvedValue({ payment_method: { id: "pm_new", card: { country: "US" } } });
     const session = { id: "cs_1", mode: "setup", status: "complete", customer: "cus_1", setup_intent: "seti_1", metadata };
     await handleStripeWebhookEvent({ id: "evt_1", type: "checkout.session.completed", data: { object: session } } as never, db);
     expect(api.updateCustomer).toHaveBeenCalledWith("cus_1", { invoice_settings: { default_payment_method: "pm_new" } });
@@ -164,6 +164,21 @@ describe("turning auto top-off on", () => {
     expect(saved.enabled).toBe(true);
     expect(saved).not.toHaveProperty("awaitingCard");
     expect(await jobs()).toHaveLength(1);
+  });
+
+  it("doesn't take a card issued in India, and says why", async () => {
+    await seed(10, null);
+    const indian = { id: "pm_in", card: { brand: "visa", last4: "0008", country: "IN" } };
+    api.customer.mockResolvedValue({ invoice_settings: { default_payment_method: indian } });
+    expect((await (await put(settings)).json()).status).toBe("card_required");
+
+    const [{ metadata }] = api.checkout.mock.calls[0];
+    api.setupIntent.mockResolvedValue({ payment_method: indian });
+    const session = { id: "cs_1", mode: "setup", status: "complete", customer: "cus_1", setup_intent: "seti_1", metadata };
+    await handleStripeWebhookEvent({ id: "evt_1", type: "checkout.session.completed", data: { object: session } } as never, db);
+    expect(api.updateCustomer).not.toHaveBeenCalled();
+    expect(await jobs()).toEqual([]);
+    expect(await getAutoTopOff(db, orgId)).toMatchObject({ paused: "unsupported_card", awaitingCard: false, card: null });
   });
 
   it("can always be turned off", async () => {
@@ -258,6 +273,23 @@ describe("charging", () => {
     api.customer.mockResolvedValue({ invoice_settings: { default_payment_method: null } });
     await runAutoTopOff(db, orgId, "a1");
     expect((await account())?.autoTopOff.paused.reason).toBe("no_card");
+  });
+
+  it("pauses instead of trying a card issued in India", async () => {
+    await seed(100);
+    api.customer.mockResolvedValue({ invoice_settings: { default_payment_method: { ...CARD, card: { ...CARD.card, country: "IN" } } } });
+    await runAutoTopOff(db, orgId, "a1");
+    expect(api.pay).not.toHaveBeenCalled();
+    expect((await account())?.autoTopOff.paused.reason).toBe("unsupported_card");
+    expect(await notices()).toMatchObject([{ title: "Auto top-off is paused" }]);
+  });
+
+  it("pauses instead of retrying a charge Stripe won't accept", async () => {
+    await seed(100);
+    api.pay.mockRejectedValue(new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error", message: "You must provide a mandate" } as never));
+    await runAutoTopOff(db, orgId, "a1");
+    expect((await account())?.autoTopOff.paused.reason).toBe("refused");
+    expect(await purchases()).toMatchObject([{ paymentStatus: "failed", note: "Auto top-off: refused by Stripe" }]);
   });
 
   it("stops at the monthly limit and says so once", async () => {
