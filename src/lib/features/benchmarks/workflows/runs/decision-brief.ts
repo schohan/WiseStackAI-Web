@@ -1,3 +1,4 @@
+import { shownRecordName } from "../../../../decision-name";
 import type { Db, ObjectId } from "mongodb";
 import { AUTH_COLLECTIONS } from "../../../../modules/auth/auth.schema";
 import {
@@ -101,7 +102,7 @@ export async function buildDecisionBrief(
     generatedAt: now.toISOString(),
     decision: {
       id: benchmark._id.toString(),
-      name: benchmark.name,
+      name: shownRecordName(benchmark.name),
       project: detail.projectName,
       status: decisionStatusOf(benchmark),
       withoutBenchmark: benchmark.kind === "decision",
@@ -223,14 +224,14 @@ export function decisionBriefToMarkdown(brief: DecisionBrief): string {
 
   out.push("## Decision", "");
   out.push(`- **Status:** ${STATUS_TEXT[brief.decision.status]}`);
-  if (brief.model) out.push(`- **Model:** ${brief.model.name} (${brief.model.tier === "manual" ? "picked without a benchmark" : `${brief.model.tier} tier`})`);
+  if (brief.model) out.push(`- **Model:** ${brief.model.name} (${brief.model.tier === "manual" ? "chosen without a dataset test" : `${brief.model.tier} tier`})`);
   if (brief.decision.project) out.push(`- **Project:** ${brief.decision.project}`);
   if (brief.decision.scenario) out.push(`- **Scenario:** ${brief.decision.scenario}`);
-  if (!brief.decision.withoutBenchmark) out.push(`- **Benchmark:** ${brief.decision.name}`);
+  if (!brief.decision.withoutBenchmark) out.push(`- **Dataset test:** ${brief.decision.name}`);
   if (brief.prompt) out.push(`- **Prompt:** ${brief.prompt.name}, version ${brief.prompt.version}`);
   out.push(`- **Drift watch:** ${brief.drift.watching ? `on${brief.drift.since ? ` since ${brief.drift.since}` : ""}` : "off"}`);
   if (brief.proposal) {
-    out.push(`- **Proposed by:** ${brief.proposal.proposedBy ?? "Unknown"} on ${brief.proposal.proposedAt}`);
+    out.push(`- **Submitted by:** ${brief.proposal.proposedBy ?? "Unknown"} on ${brief.proposal.proposedAt}`);
     if (brief.proposal.reviewedAt) {
       out.push(`- **Reviewed by:** ${brief.proposal.reviewedBy ?? "Unknown"} on ${brief.proposal.reviewedAt}`);
     }
@@ -245,7 +246,7 @@ export function decisionBriefToMarkdown(brief: DecisionBrief): string {
 
   out.push("## Evidence", "");
   if (brief.evidence.noBenchmarkReason) {
-    out.push("No benchmark was run. The proposer's reason:", "", quote(brief.evidence.noBenchmarkReason), "");
+    out.push("No dataset test was run. The reason given:", "", quote(brief.evidence.noBenchmarkReason), "");
   } else {
     if (brief.evidence.dataset) {
       out.push(`Test set: ${brief.evidence.dataset}${brief.evidence.datasetVersion ? ` (version ${brief.evidence.datasetVersion})` : ""}.`);
@@ -259,7 +260,7 @@ export function decisionBriefToMarkdown(brief: DecisionBrief): string {
         `${details.cases} cases${details.taskType ? `, ${details.taskType.replace(/_/g, " ")}` : ""}, ${Math.round(details.reviewedShare * 100)}% reviewed by a person. Personal data scan: ${pii}.`,
       );
     }
-    if (brief.evidence.completedAt) out.push(`Benchmark completed ${brief.evidence.completedAt}.`);
+    if (brief.evidence.completedAt) out.push(`Dataset test completed ${brief.evidence.completedAt}.`);
     if (brief.candidates.length > 0) out.push(`Candidates: ${brief.candidates.join(", ")}.`);
     out.push("");
     if (brief.evidence.results.length > 0) {

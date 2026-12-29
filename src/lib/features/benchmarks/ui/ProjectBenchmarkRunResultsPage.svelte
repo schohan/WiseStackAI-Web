@@ -38,7 +38,7 @@
 			label: definitionName,
 			href: FIND_ROUTES.projectBenchmarkDetail(projectId, definitionId),
 		},
-		{ label: runNumber ? `Run #${runNumber}` : "Run results" },
+		{ label: runNumber ? `Dataset test ${runNumber}` : "Test results" },
 	]);
 
 	function goBack() {

@@ -93,7 +93,7 @@
 			return { label, detail: `${label} on ${formatProjectHomeDate(decision.approvedModel.acceptedAt)}.`, tone: "good" };
 		}
 		if (review === "rejected") return { label: "Rejected", detail: "An approver rejected it. Choose again from the comparison to submit another.", tone: "neutral" };
-		if (review === "withdrawn") return { label: "Withdrawn", detail: "The proposer withdrew it.", tone: "neutral" };
+		if (review === "withdrawn") return { label: "Withdrawn", detail: "The person who submitted it withdrew it.", tone: "neutral" };
 		return { label: "Not submitted", detail: "", tone: "neutral" };
 	});
 
@@ -108,7 +108,7 @@
 	const savedModel = $derived(
 		decision.approvedModel
 			? {
-					tierLabel: "No benchmark",
+					tierLabel: "No dataset test",
 					modelName: pick?.modelName ?? null,
 					savedAtLabel: formatProjectHomeDate(decision.approvedModel.acceptedAt),
 				}
@@ -122,7 +122,7 @@
 	{:else if comparison === undefined}
 		<p class="text-sm text-ink-subtle" role="status">Loading the evidence…</p>
 	{:else}
-		<p class="text-sm text-ink-muted">The comparison it was picked in is gone or changed, so its evidence can't be shown.</p>
+		<p class="text-sm text-ink-muted">The comparison it was chosen in is gone or changed, so its evidence can't be shown.</p>
 	{/if}
 {/snippet}
 
@@ -150,7 +150,7 @@
 			<dt class="text-slate-500 dark:text-slate-400">Model</dt>
 			<dd class="wrap-anywhere">{pick?.modelName ?? decision.recommendation?.modelId ?? "Unknown model"} · {approvedModelTierLabel("manual")}</dd>
 			{#if comparisonHref}
-				<dt class="text-slate-500 dark:text-slate-400">Picked in</dt>
+				<dt class="text-slate-500 dark:text-slate-400">Chosen in</dt>
 				<dd><a class="link" href={comparisonHref}>The comparison it came from</a></dd>
 			{/if}
 			{#if decision.recommendation?.proposedAt}

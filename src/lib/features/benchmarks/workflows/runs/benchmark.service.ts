@@ -1200,7 +1200,7 @@ export class BenchmarkService {
     }
     if (!finalizing && pending.proposedBy.equals(ctx.actorId) && !settings.allowSelfApproval) {
       throw new BenchmarkRecommendationReviewError(
-        "You proposed this model, so someone else must approve or reject it.",
+        "You submitted this model, so someone else must approve or reject it.",
         "SELF_APPROVAL",
       );
     }
@@ -1366,7 +1366,7 @@ export class BenchmarkService {
       );
     }
     if (!pending.proposedBy.equals(ctx.actorId)) {
-      throw new BenchmarkRecommendationReviewError("Only the person who proposed this decision can do that.", "NOT_PROPOSER");
+      throw new BenchmarkRecommendationReviewError("Only the person who submitted this decision can do that.", "NOT_PROPOSER");
     }
     return { benchmark, pending };
   }
@@ -1503,7 +1503,7 @@ export class BenchmarkService {
     if (!project) throw new DecisionWithoutBenchmarkError("The project was not found.");
     const match = await new QuickCompareRepository(this.db, this.orgId).findById(input.quickCompareId);
     if (!match || !match.projectId.equals(project._id)) {
-      throw new DecisionWithoutBenchmarkError("Pick a Quick Compare from this project.");
+      throw new DecisionWithoutBenchmarkError("Choose a comparison from this project.");
     }
     const picked = shortlistedModel(match, input.inferenceId.trim());
     const resolved = await new InferenceRegistryService(this.db).resolveCatalogModelIds([input.inferenceId.trim()]);
@@ -1591,12 +1591,12 @@ export class BenchmarkService {
     const model = modelName ?? proposal.modelId;
     const noBenchmark = benchmark.kind === "decision";
     const target = noBenchmark
-      ? `${benchmark.recommendations?.projectName ?? "a project"}, without a benchmark`
+      ? `${benchmark.recommendations?.projectName ?? "a project"}, without a dataset test`
       : benchmark.name;
     const copy = {
       proposed: {
         title: "Model decision awaiting approval",
-        message: `${model} was proposed for ${target}. Review it to promote it.`,
+        message: `${model} was submitted for approval for ${target}. Review it to approve or reject it.`,
         severity: "warning" as const,
       },
       approved: {
@@ -1616,7 +1616,7 @@ export class BenchmarkService {
       },
       withdrawn: {
         title: "Model decision withdrawn",
-        message: `The proposal of ${model} for ${target} was withdrawn.`,
+        message: `${model} for ${target} is no longer waiting for approval.`,
         severity: "info" as const,
       },
     }[status];

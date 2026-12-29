@@ -214,7 +214,7 @@ export const projectTopics = {
 					{ term: "Test on a dataset", text: "opens the Dataset test tab, to score the model on many cases for stronger evidence." },
 					{ term: "Submit without a dataset test", text: "asks for approval, also with a written reason, when your organization requires approvals. Approvers see it in place of results." },
 					{ term: "Watch", text: "tells you when the model's answer changes, or a new model that costs the same or less arrives." },
-					{ term: "Edit and rerun", text: "starts a new run with fresh voting. Earlier runs stay under History." },
+					{ term: "Edit and rerun", text: "starts a new prompt run with fresh voting. Earlier prompt runs stay under History." },
 				],
 			},
 		],

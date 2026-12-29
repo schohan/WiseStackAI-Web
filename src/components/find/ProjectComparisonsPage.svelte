@@ -369,7 +369,7 @@
 				title: test.name,
 				subtitle: line(["Dataset test", scenarioLabel(test.scenarioId), models > 0 && plural(models, "model"), runs > 1 && plural(runs, "run"), row.watched && "Watched"]),
 				model: proposed || approved,
-				modelDetail: proposed ? "Proposed" : null,
+				modelDetail: proposed ? "Submitted" : null,
 			};
 		}
 		const prompt = trial.prompt.trim() || "Untitled comparison";

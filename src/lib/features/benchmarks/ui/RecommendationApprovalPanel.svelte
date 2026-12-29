@@ -137,7 +137,7 @@
 	{#if proposal.withoutBenchmark}
 		<p class="mt-3 whitespace-pre-wrap wrap-anywhere text-sm"><span class="font-medium">Reason:</span> {proposal.withoutBenchmark.reason}</p>
 		{#if quickCompareHref}
-			<p class="mt-1 text-sm"><a class="link" href={quickCompareHref}>See the comparison it was picked from</a></p>
+			<p class="mt-1 text-sm"><a class="link" href={quickCompareHref}>See the comparison it was chosen in</a></p>
 		{/if}
 	{:else if proposal.reason}
 		<p class="mt-3 text-sm wrap-anywhere"><span class="font-medium">Reason:</span> {proposal.reason}</p>
@@ -161,7 +161,7 @@
 	<section class="card border-amber-300 p-4 sm:p-5 dark:border-amber-700" aria-labelledby="{panelId}-approval-heading">
 		{@render heading("Awaiting approval", "badge--warning", `${panelId}-approval-heading`)}
 		<p class="mt-1 text-sm text-ink-muted">
-			Proposed {formatProjectHomeDate(proposal.proposedAt)}. It becomes the monitoring baseline once approved.
+			Submitted {formatProjectHomeDate(proposal.proposedAt)}. Once approved, it is the model watched for changes.
 		</p>
 		{@render evidence()}
 		{#if replaces.length > 0}
@@ -252,7 +252,7 @@
 			</div>
 		{:else}
 			{@render evidence()}
-			<p class="mt-3 text-sm text-ink-muted">Waiting for the proposer to update and resubmit it.</p>
+			<p class="mt-3 text-sm text-ink-muted">Waiting for the person who submitted it to update it and send it again.</p>
 		{/if}
 		{#if error}
 			<p role="alert" class="mt-2 text-sm text-danger">{error}</p>

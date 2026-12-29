@@ -48,7 +48,7 @@ export const benchmarkTopics = {
 					{ term: "Setup isn't finished", text: "the page lists what is missing." },
 					{ term: "Choose a model", text: "a run is done. Review the results and choose a model." },
 					{ term: "Waiting for approval", text: "someone with approval rights reviews it. Once approved, it becomes the model you watch." },
-					{ term: "Changes requested", text: "read the reviewer's note, then change the pick or your reason and send it again." },
+					{ term: "Changes requested", text: "read the reviewer's note, then change the model or your reason and send it again." },
 				],
 			},
 			{
@@ -108,7 +108,8 @@ export const benchmarkTopics = {
 					{ term: "Cost per passed case", text: "what the model's answers cost, shared over the ones that passed. An answer passes when the call worked and no score is under the project's pass mark, 65% unless someone set another. A cheap model that often fails can cost more than it looks." },
 					{ term: "Must-haves", text: "the limits this run was started with. Models over one are marked, and you can show only those that meet them." },
 					{ term: "Current model", text: "the one approved for this scenario now. The others are compared with it unless you choose another." },
-					{ term: "Columns", text: "shows or hides run cost and extra scores." },
+					{ term: "Columns", text: "shows or hides run cost, failed answers and extra scores." },
+					{ term: "Failed answers", text: "how many calls ended in an error or gave an answer that couldn't be scored. Open them under Records." },
 					{ term: "Run cost", text: "what this model cost at the provider for the whole run." },
 					{ term: "Mean latency", text: "its average response time." },
 					{ term: "Projected monthly", text: "the cost at the request volume in the project's workload plan. It is only as good as that plan." },
@@ -130,7 +131,7 @@ export const benchmarkTopics = {
 					{ term: "Highest score", text: "the best quality in this run." },
 					{ term: "Lowest cost", text: "the cheapest total run." },
 					{ term: "Best value", text: "the most quality for each dollar." },
-					{ term: "Choose this model, or Submit for approval", text: "makes it the approved model, or proposes it when your organization requires approvals. Only the models best on score, cost or value have the button. The approved model is the one watched for changes." },
+					{ term: "Choose this model, or Submit for approval", text: "makes it the approved model, or sends it to an approver when your organization requires approvals. Only the models best on score, cost or value have the button. The approved model is the one watched for changes." },
 				],
 			},
 			{

@@ -1,3 +1,4 @@
+import { shownRecordName } from "../../../../decision-name";
 import type { Db, Filter, ObjectId } from "mongodb";
 import { GENERAL_SCENARIO_KEY, scenarioKey } from "../../../../find/approval-scope";
 import { BENCHMARKS_COLLECTION, type BenchmarkDocument } from "./benchmark.schema";
@@ -177,7 +178,7 @@ export function describeReplacedApprovals(records: readonly BenchmarkDocument[])
     }
     views.set(key, {
       benchmarkId: record._id.toString(),
-      name: record.name,
+      name: shownRecordName(record.name),
       modelName: known ?? UNKNOWN_MODEL,
       approvedAt: at?.toISOString() ?? null,
       watched: Boolean(record.driftWatch?.enabled),

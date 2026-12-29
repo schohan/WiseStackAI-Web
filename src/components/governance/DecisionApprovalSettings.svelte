@@ -135,7 +135,7 @@
 			<label class="mt-4 flex items-start gap-2 text-sm">
 				<input type="checkbox" bind:checked={allowSelfApproval} disabled={!canManage || saving} class="mt-0.5" />
 				<span>
-					Let approvers approve their own proposals
+					Let approvers approve models they submitted
 					<span class="block text-xs text-slate-500 dark:text-slate-400">The approval is logged as self-approved.</span>
 				</span>
 			</label>

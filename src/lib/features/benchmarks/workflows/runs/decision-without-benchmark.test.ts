@@ -123,7 +123,7 @@ describe("approving a model without a benchmark", () => {
     const service = new BenchmarkService(db, orgId);
     await expect(
       service.proposeWithoutBenchmark({ projectId, quickCompareId: matchId, inferenceId: "other/model", reason: REASON }, proposer),
-    ).rejects.toThrow("Pick a model this Quick Compare ran.");
+    ).rejects.toThrow("Choose a model this comparison ran.");
     await expect(
       service.proposeWithoutBenchmark({ projectId, quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: "because" }, proposer),
     ).rejects.toThrow(/at least 20/);
@@ -186,6 +186,6 @@ describe("approving a model without a benchmark", () => {
     });
     const detail = await new DecisionHistoryService(db, orgId).getDecisionDetail(record._id);
     expect(detail?.datasetName).toBeNull();
-    expect(detail?.timeline[0].label).toBe("Model picked without a benchmark");
+    expect(detail?.timeline[0].label).toBe("Model chosen without a dataset test");
   });
 });

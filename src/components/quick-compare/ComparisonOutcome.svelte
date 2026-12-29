@@ -137,7 +137,7 @@
 			trial.choice ? `For ${trial.choice.name}` : null,
 			chosenRow && chosenRow.compared > 0 ? `preferred in ${chosenRow.wins} of ${chosenRow.compared} ${chosenRow.compared === 1 ? "vote" : "votes"}` : null,
 			scoreText(savedWinner.model.inferenceId),
-			`run ${savedWinner.run.number}`,
+			`prompt run ${savedWinner.run.number}`,
 		].filter(Boolean).join(" · "),
 	);
 

@@ -326,7 +326,7 @@
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
 					{hasFilters
 						? "Try adjusting your search or filters."
-						: "Decisions are recorded when a team member selects a recommendation tier after running a benchmark, or approves a model without one."}
+						: "Decisions are recorded when a team member chooses a model after a dataset test, or without one."}
 				</p>
 				{#if hasFilters}
 					<button class="btn btn--secondary text-sm" onclick={clearFilters}>Clear filters</button>

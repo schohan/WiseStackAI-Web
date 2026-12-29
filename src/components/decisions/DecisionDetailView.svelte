@@ -108,7 +108,7 @@
 			ringClass: "ring-emerald-400 dark:ring-emerald-500",
 		},
 		manual: {
-			label: "No benchmark",
+			label: "No dataset test",
 			badgeClass: "badge--neutral",
 			ringClass: "ring-slate-400 dark:ring-slate-500",
 		},
@@ -247,7 +247,7 @@
 
 			{#if selectedTier === "manual"}
 				<div class="notice notice--warning mt-4 p-3">
-					<p class="text-sm font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
+					<p class="text-sm font-medium text-amber-900 dark:text-amber-100">No dataset test was run. The reason given:</p>
 					<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-sm text-slate-800 dark:text-slate-100">{recs?.recommendations[0]?.rationale ?? "—"}</p>
 				</div>
 			{/if}
@@ -353,14 +353,14 @@
 			{@const noBenchmark = ev.recommendation?.withoutBenchmark ?? ev.approvedModel?.withoutBenchmark}
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-3">Evidence</h2>
 			<div class="card p-5 text-sm">
-				<p class="font-medium text-slate-900 dark:text-white">No benchmark was run.</p>
+				<p class="font-medium text-slate-900 dark:text-white">No dataset test was run.</p>
 				{#if noBenchmark?.reason}
 					<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-slate-700 dark:text-slate-300">{noBenchmark.reason}</p>
 				{/if}
 			</div>
 		{:else}
 		<!-- Benchmark context -->
-		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-3">Benchmark Context</h2>
+		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-3">Dataset test</h2>
 		<div class="card p-5">
 			<div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
 				<div>

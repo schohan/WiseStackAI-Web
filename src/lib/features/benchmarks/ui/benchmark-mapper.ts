@@ -1,3 +1,4 @@
+import { shownRecordName } from "../../../decision-name";
 import { readBenchmarkJudgeConfig } from "../workflows/runs/benchmark.schema";
 import type { ProjectBenchmark, ProjectBenchmarkRun, ProjectDecisionWithoutBenchmark } from "../../../find/types";
 
@@ -170,7 +171,7 @@ export function benchmarkRecordToProjectBenchmark(
 	return {
 		_id: String(raw._id),
 		projectId: raw.projectId ? String(raw.projectId) : undefined,
-		name: String(raw.name),
+		name: shownRecordName(String(raw.name)),
 		sourceMatch: raw.sourceMatch as ProjectBenchmark["sourceMatch"],
 		description: raw.description ? String(raw.description) : undefined,
 		kind: raw.kind === "definition" || raw.kind === "run" || raw.kind === "decision" ? raw.kind : undefined,

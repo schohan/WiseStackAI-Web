@@ -24,14 +24,14 @@
 </script>
 
 <section aria-labelledby="comparison-history-title">
-	<h2 id="comparison-history-title" class="mb-3 text-base font-semibold">Earlier runs</h2>
+	<h2 id="comparison-history-title" class="mb-3 text-base font-semibold">Earlier prompt runs</h2>
 	<ol class="space-y-3">
 		{#each runs as run (run.id)}
 			{@const ranked = ranking(run)}
 			<li class="rounded-card border border-line bg-surface p-4 shadow-card">
 				<header class="flex flex-wrap items-baseline justify-between gap-2">
 					<h3 class="text-sm font-semibold text-ink">
-						Run {run.number}
+						Prompt run {run.number}
 						<span class="font-normal text-ink-muted">· {run.status}</span>
 					</h3>
 					{#if formatRunWhen(run.completedAt ?? run.createdAt)}

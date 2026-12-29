@@ -1,3 +1,4 @@
+import { decisionName } from "../../../../decision-name";
 import { ObjectId } from "mongodb";
 import type { Recommendation } from "../../../../modules/recommendation-engine/recommendation.schema";
 import type { QuickCompareDocument } from "../../../quick-compare/workflows/quick-compare/quick-compare.schema";
@@ -29,7 +30,7 @@ export function checkNoBenchmarkReason(reason: string): string {
   const trimmed = reason.trim();
   if (trimmed.length < NO_BENCHMARK_REASON_MIN) {
     throw new DecisionWithoutBenchmarkError(
-      `Write your reason in at least ${NO_BENCHMARK_REASON_MIN} characters. It is kept in place of benchmark results.`,
+      `Write your reason in at least ${NO_BENCHMARK_REASON_MIN} characters. It is kept in place of test results.`,
     );
   }
   return trimmed;
@@ -46,7 +47,7 @@ export function shortlistedModel(
   const runs = [{ models: match.models, outputs: match.outputs }, ...[...(match.runs ?? [])].reverse()];
   const model = runs.flatMap((run) => run.models).find((entry) => entry.inferenceId === inferenceId);
   if (!model) {
-    throw new DecisionWithoutBenchmarkError("Pick a model this Quick Compare ran.");
+    throw new DecisionWithoutBenchmarkError("Choose a model this comparison ran.");
   }
   const projection = runs
     .flatMap((run) => run.outputs ?? [])
@@ -110,7 +111,7 @@ export function decisionRecord(input: DecisionRecordInput): BenchmarkDocument {
     organizationId: input.organizationId,
     teamId: input.teamId,
     kind: "decision",
-    name: `${input.model.displayName}, picked without a benchmark`,
+    name: decisionName(input.model.displayName),
     projectId: input.project._id,
     ...(input.match.scenarioId ? { scenarioId: input.match.scenarioId } : {}),
     sourceMatch: {

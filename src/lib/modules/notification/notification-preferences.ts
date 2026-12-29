@@ -6,9 +6,9 @@ export const NOTIFICATION_PREFERENCES_COLLECTION = "notificationPreferences";
 /** Events a person sees in the app, grouped for the settings page. Lifecycle-only events stay webhook-only. */
 export const IN_APP_EVENT_TYPES = [
   { type: "benchmark.decision.proposed", label: "A model decision needs approval" },
-  { type: "benchmark.decision.approved", label: "A decision you proposed or own is approved" },
-  { type: "benchmark.decision.rejected", label: "A decision you proposed or own is rejected" },
-  { type: "benchmark.decision.changes_requested", label: "An approver asks for changes to a decision you proposed or own" },
+  { type: "benchmark.decision.approved", label: "A decision you submitted or own is approved" },
+  { type: "benchmark.decision.rejected", label: "A decision you submitted or own is rejected" },
+  { type: "benchmark.decision.changes_requested", label: "An approver asks for changes to a decision you submitted or own" },
   { type: "benchmark.decision.withdrawn", label: "A decision awaiting your approval is withdrawn" },
   { type: "decision.comment.mentioned", label: "Someone mentions you in a decision comment" },
   { type: "drift.alert.created", label: "Drift detected on a project you own or watch" },

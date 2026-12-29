@@ -51,7 +51,7 @@
 		[
 			scenarioLabel(trial.scenarioId),
 			`${modelCount} ${modelCount === 1 ? "model" : "models"}`,
-			`Run ${runNumber}`,
+			`Prompt run ${runNumber}`,
 			when ? formatProjectRelativeTime(when) : "",
 		].filter(Boolean),
 	);

@@ -1,3 +1,4 @@
+import { shownRecordName } from "../../../../decision-name";
 import { type Db, type Filter, ObjectId } from "mongodb";
 import {
   BENCHMARKS_COLLECTION,
@@ -175,7 +176,7 @@ export class DecisionHistoryService {
 
       return {
         benchmarkId: ev._id.toString(),
-        benchmarkName: ev.name,
+        benchmarkName: shownRecordName(ev.name),
         projectName: recs?.projectName ?? null,
         scenarioId: ev.scenarioId || null,
         datasetId: ev.datasetId?.toString() ?? "",
@@ -316,14 +317,14 @@ export class DecisionHistoryService {
     events.push({
       type: "created",
       timestamp: benchmark.createdAt.toISOString(),
-      label: benchmark.kind === "decision" ? "Model picked without a benchmark" : "Benchmark created",
+      label: benchmark.kind === "decision" ? "Model chosen without a dataset test" : "Dataset test created",
     });
 
     if (benchmark.startedAt) {
       events.push({
         type: "started",
         timestamp: benchmark.startedAt.toISOString(),
-        label: "Benchmark run started",
+        label: "Dataset test started",
       });
     }
 
@@ -331,7 +332,7 @@ export class DecisionHistoryService {
       events.push({
         type: "completed",
         timestamp: benchmark.completedAt.toISOString(),
-        label: "Benchmark completed",
+        label: "Dataset test completed",
       });
     }
 
@@ -447,8 +448,8 @@ export class DecisionHistoryService {
 function governanceLabel(action: string): string {
   const labels: Record<string, string> = {
     "recommendation.select": "Model recommendation selected",
-    "quickcompare.winner": "Quick Compare winner selected",
-    "benchmark.recommendation.accept": "ApprovedModel model accepted",
+    "quickcompare.winner": "Model chosen in a comparison",
+    "benchmark.recommendation.accept": "Model approved",
     "benchmark.recommendation.submit": "Model submitted for approval",
     "benchmark.recommendation.approve": "Model decision approved",
     "benchmark.recommendation.reject": "Model decision rejected",

@@ -1,3 +1,14 @@
+# Model Comparison, clean-up: words, run names and failed answers (2026-12-29, built)
+
+Three things in the plan that the six phases left behind.
+
+- [x] 1. One set of words for decisions, on screens, in emails and in the decision brief: a model is chosen, submitted and approved, with or without a dataset test. "Picked", "proposed", "benchmark" and "monitoring baseline" are gone there. Older records show the new wording too; their stored name doesn't change (`src/lib/decision-name.ts`).
+- [x] 2. A comparison's runs are "Prompt run 1" and a test's runs "Dataset test 1".
+- [x] 3. "Failed answers" is a column in a test's results, off at first.
+- [x] 4. Tests, help, runbook 08. Checked in the browser on desktop, and on a phone width in dark mode.
+
+---
+
 # Model Comparison, phase 6: a pass mark each team can set (2026-12-29, built)
 
 Cost per passed case and low scores used a fixed 65% for everyone. How good is good enough depends on the work.

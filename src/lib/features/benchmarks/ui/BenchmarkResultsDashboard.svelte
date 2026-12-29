@@ -524,6 +524,8 @@ import "../../../../styles/features/benchmarks.css";
 		...(comparisonMetrics.length > SCORES_SHOWN ? comparisonMetrics.slice(1).map((metric) => ({ key: metric, label: comparisonMetricLabel(metric), on: comparisonMetrics.indexOf(metric) < SCORES_SHOWN })) : []),
 		{ key: "passed", label: "Cost per passed case", on: true },
 		{ key: "cost", label: "Run cost", on: false },
+		// A routing run always shows its failed calls.
+		...(routingRun ? [] : [{ key: "failed", label: "Failed answers", on: false }]),
 	]);
 	const columnOn = (key: string) => columnChoice[key] ?? optionalColumns.find((column) => column.key === key)?.on ?? true;
 	const shownMetrics = $derived(comparisonMetrics.filter((metric) => columnOn(metric)));
@@ -618,6 +620,15 @@ import "../../../../styles/features/benchmarks.css";
 	});
 
 	const passedByModel = $derived(new Map(comparisonRows.map((row) => [row.modelId, exampleRun ? null : passedAnswers(results, row.modelId, passMark)] as const)));
+	/** Answers with an error, or that couldn't be scored, per model. */
+	const failedByModel = $derived.by(() => {
+		const counts = new Map<string, { failed: number; total: number }>();
+		for (const result of exampleRun ? [] : results) {
+			const row = counts.get(result.modelId) ?? { failed: 0, total: 0 };
+			counts.set(result.modelId, { failed: row.failed + (isFailedResult(result) ? 1 : 0), total: row.total + 1 });
+		}
+		return counts;
+	});
 	const mustHaves = $derived(mustHavesOf(benchmark?.requirements));
 
 	/** What the run measured for a model, as the limits check it. */
@@ -934,6 +945,7 @@ import "../../../../styles/features/benchmarks.css";
 		if (key === "cost") return exampleRun ? null : (modelRollups[row.modelId]?.totalCost ?? null);
 		if (key === "monthly") return monthlyCost(pickFor(row.modelId));
 		if (key === "latency") return exampleRun ? null : (modelRollups[row.modelId]?.avgLatency ?? null);
+		if (key === "failed" && !routingRun) return failedByModel.get(row.modelId)?.failed ?? null;
 		if (key === "failed") return plannedRoutingCalls === null ? null : Math.max(0, plannedRoutingCalls - (routing?.scored ?? 0));
 		const metric = key.slice("metric:".length);
 		if (routingRun && metric === "routing_valid_output") return resultsComplete ? (routing?.invalid ?? 0) : null;
@@ -1267,7 +1279,7 @@ import "../../../../styles/features/benchmarks.css";
 			<div class="min-w-0">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 					<h1 class="page-title wrap-anywhere">
-						{runNumber ? `Run #${runNumber} · ` : ""}{benchmark?.name ?? (embedded ? "Run results" : "Benchmark Results")}
+						{runNumber ? `Dataset test ${runNumber} · ` : ""}{benchmark?.name ?? "Test results"}
 					</h1>
 					{#if benchmark}
 						<span class="badge {RUN_STATUS[benchmark.status]?.badge ?? 'badge--neutral'}">{RUN_STATUS[benchmark.status]?.label ?? benchmark.status}</span>
@@ -1494,6 +1506,7 @@ import "../../../../styles/features/benchmarks.css";
 									{/if}
 									{#if columnOn("passed")}<SortHeader key="passed" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Cost per passed case</SortHeader>{/if}
 									{#if columnOn("cost")}<SortHeader key="cost" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Run cost</SortHeader>{/if}
+									{#if !routingRun && columnOn("failed")}<SortHeader key="failed" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Failed answers</SortHeader>{/if}
 									<SortHeader key="latency" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Mean latency</SortHeader>
 									{#if showMonthly}<SortHeader key="monthly" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Projected monthly</SortHeader>{/if}
 									{#if showChoose}<th scope="col" class="max-sm:hidden"><span class="sr-only">Actions</span></th>{/if}
@@ -1566,6 +1579,10 @@ import "../../../../styles/features/benchmarks.css";
 											</td>
 										{/if}
 										{#if columnOn("cost")}<td class="text-right">{exampleRun || rollup.totalCost === null ? "—" : `$${rollup.totalCost.toFixed(4)}`}</td>{/if}
+										{#if !routingRun && columnOn("failed")}
+											{@const answers = failedByModel.get(result.modelId)}
+											<td class="text-right">{answers ? `${answers.failed} of ${answers.total}` : "—"}</td>
+										{/if}
 										<td class="text-right">{exampleRun || !modelRollups[result.modelId] ? "—" : `${rollup.avgLatency}ms`}{#if overLimit(result.modelId, "latency")}<span class="block text-xs text-danger">Over the limit</span>{/if}</td>
 										{#if showMonthly}
 											{@const monthly = monthlyCost(pick)}

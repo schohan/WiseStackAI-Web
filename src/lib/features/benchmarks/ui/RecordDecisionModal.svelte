@@ -63,7 +63,7 @@
 		<p class="wrap-anywhere font-medium">{modelName}</p>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			{#if waits}
-				A reviewer with approval rights must approve this choice. Once approved, it becomes the monitoring baseline for drift alerts. Your choice will be saved in decision history.
+				A reviewer with approval rights must approve this choice. Once approved, it is the model watched for changes. Your choice will be saved in decision history.
 			{:else if linkedProjectId}
 				This becomes the project's approved model for its scenario, and the one you can watch for changes. Your name and reason are kept in decision history.
 			{:else}

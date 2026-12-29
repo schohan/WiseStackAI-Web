@@ -295,7 +295,7 @@
 			<h1 class="page-title wrap-anywhere">{draft?.name || "Start with a dataset"}</h1>
 			<p class="page-lede">Send every case to several models and score each answer. No comparison needed first.</p>
 			{#if draft?.copiedFrom}
-				<p class="mt-1 text-sm text-ink-muted">Copied from {draft.copiedFrom.name}{draft.copiedFrom.runNumber ? `, run ${draft.copiedFrom.runNumber}` : ""}. The original stays as it is.</p>
+				<p class="mt-1 text-sm text-ink-muted">Copied from {draft.copiedFrom.name}{draft.copiedFrom.runNumber ? `, dataset test ${draft.copiedFrom.runNumber}` : ""}. The original stays as it is.</p>
 			{/if}
 		</div>
 		{#if canRun}

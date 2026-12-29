@@ -105,7 +105,7 @@ describe("decision approval workflow", () => {
     expect(await notified("benchmark.decision.changes_requested")).toEqual([proposer.actorId.toString()]);
 
     // Only the proposer may resubmit, and only with a reason long enough for a no-benchmark decision.
-    await expect(service.resubmitRecommendation(record._id, { reason: "x".repeat(30) }, approver)).rejects.toThrow(/Only the person who proposed/);
+    await expect(service.resubmitRecommendation(record._id, { reason: "x".repeat(30) }, approver)).rejects.toThrow(/Only the person who submitted/);
     await expect(service.resubmitRecommendation(record._id, { reason: "tried more" }, proposer)).rejects.toThrow(/at least 20/);
     const updatedReason = `${REASON} Tried on the 40 tickets from last week's queue.`;
     const resubmitted = await service.resubmitRecommendation(record._id, { reason: updatedReason }, proposer);
@@ -146,7 +146,7 @@ describe("decision approval workflow", () => {
   it("lets only the proposer withdraw an open decision, and tells the approvers", async () => {
     const service = new BenchmarkService(db, orgId);
     const record = await propose();
-    await expect(service.withdrawRecommendation(record._id, {}, approver)).rejects.toThrow(/Only the person who proposed/);
+    await expect(service.withdrawRecommendation(record._id, {}, approver)).rejects.toThrow(/Only the person who submitted/);
     const withdrawn = await service.withdrawRecommendation(record._id, { note: "Going with a benchmark instead" }, proposer);
     expect(withdrawn.recommendation).toMatchObject({ status: "withdrawn" });
     expect(await notified("benchmark.decision.withdrawn")).toEqual([approver.actorId.toString(), secondApprover.actorId.toString()].sort());
@@ -277,7 +277,7 @@ describe("decision approval workflow", () => {
     expect(md).toContain("# Model decision brief: Support bot");
     expect(md).toContain("Generated 2026-12-01T10:00:00.000Z");
     expect(md).toContain("- **Status:** Approved");
-    expect(md).toContain("- **Model:** GPT X (picked without a benchmark)");
+    expect(md).toContain("- **Model:** GPT X (chosen without a dataset test)");
     expect(md).toContain(`> ${REASON}`);
     expect(md).toContain("Approved (Avery Approver)");
     expect(md).toContain("1 of 1 comment thread is unresolved.");

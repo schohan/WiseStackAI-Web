@@ -711,7 +711,7 @@
 
 	/** Why the choice can't be saved yet, or null. */
 	const choiceBlocker = $derived(
-		!bestMatchChoice ? "Pick the model you chose." : (choiceNameProblem(choiceName) ?? choiceNoteProblem(choiceNote)),
+		!bestMatchChoice ? "Choose a model." : (choiceNameProblem(choiceName) ?? choiceNoteProblem(choiceNote)),
 	);
 
 	async function saveBestMatchChoice() {
@@ -1175,7 +1175,7 @@
 						<select id="best-match-choice" class="form-input" bind:value={bestMatchChoice} required>
 							<option value="">Choose a model</option>
 							{#each selectableRuns as run (run.id)}
-								<optgroup label={`Run ${run.number}${run.isCurrent ? " (current)" : ""}`}>
+								<optgroup label={`Prompt run ${run.number}${run.isCurrent ? " (current)" : ""}`}>
 									{#each run.eligibleModels as model (model.inferenceId)}
 										<option value={winnerChoiceKey(run.id, model.inferenceId)}>{model.displayName}</option>
 									{/each}

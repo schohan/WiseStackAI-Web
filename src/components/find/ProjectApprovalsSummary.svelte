@@ -130,7 +130,7 @@
 						{@const evidence = approvalEvidence(benchmark, benchmarks, proposal.modelId)}
 						<li class="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2.5">
 							<span class="min-w-0">
-								<span class="block wrap-anywhere text-sm font-medium text-ink">{decision ? modelLabel(benchmark, proposal.modelId) : `${approvedModelTierLabel(proposal.tier)} pick from ${benchmark.name}`}</span>
+								<span class="block wrap-anywhere text-sm font-medium text-ink">{decision ? modelLabel(benchmark, proposal.modelId) : `${approvedModelTierLabel(proposal.tier)} choice from ${benchmark.name}`}</span>
 								<span class="block text-xs text-ink-subtle">{[evidence.text, scenarioLabel(benchmark.scenarioId)].filter(Boolean).join(" · ")} · {changes ? "changes requested" : "submitted"} {formatProjectHomeDate(proposal.reviewedAt ?? proposal.proposedAt)}</span>
 							</span>
 							<a

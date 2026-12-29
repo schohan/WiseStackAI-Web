@@ -143,7 +143,7 @@
 			modelName: source?.run.modelSnapshots?.find(({ modelId }) => modelId === selection.modelId)?.displayName
 				?? approvedModelModelLabel(definition) ?? lookupModelName(selection.modelId),
 			savedAtLabel: savedOn || null,
-			sourceRun: source ? { label: `Run #${source.runNumber}`, href: source.primaryActionHref } : undefined,
+			sourceRun: source ? { label: `Dataset test ${source.runNumber}`, href: source.primaryActionHref } : undefined,
 		};
 	});
 
@@ -589,13 +589,13 @@
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="min-w-0">
 									<div class="flex flex-wrap items-center gap-2">
-										<h3 class="text-sm font-semibold text-ink">Run #{runNumber}</h3>
+										<h3 class="text-sm font-semibold text-ink">Dataset test {runNumber}</h3>
 										<span class="badge {statusClass}" role="status">{statusLabel}</span>
 									</div>
 									<p class="mt-1 text-xs text-ink-subtle">{triggerLabel} · {dateLabel}</p>
 								</div>
 								{#if canRun}
-									<button type="button" class="btn btn--secondary btn--sm" aria-label={`Cancel run #${runNumber}`} disabled={actionLoading} onclick={() => handleCancelRun(run._id)}>
+									<button type="button" class="btn btn--secondary btn--sm" aria-label={`Cancel dataset test ${runNumber}`} disabled={actionLoading} onclick={() => handleCancelRun(run._id)}>
 										Cancel run
 									</button>
 								{/if}
@@ -605,7 +605,7 @@
 									<p>{run.progress.completed} of {run.progress.total} executions processed</p>
 									<p class="font-medium tabular-nums">{percent}%</p>
 								</div>
-								<div class="meter mt-1.5" role="progressbar" aria-label={`Run #${runNumber} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+								<div class="meter mt-1.5" role="progressbar" aria-label={`Dataset test ${runNumber} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
 									<span class="meter-fill" style="width: {Math.max(percent, 0)}%"></span>
 								</div>
 							{:else}
@@ -622,7 +622,7 @@
 				</ul>
 			{:else if standing.kind === "failed"}
 				{@const failed = runViews.find(({ run }) => run._id === standing.run._id)}
-				<h2 id="standing-title" class="section-title">Run #{failed?.runNumber} failed</h2>
+				<h2 id="standing-title" class="section-title">Dataset test {failed?.runNumber} failed</h2>
 				<p class="mt-1 break-words text-sm text-ink-muted">{failed?.failureMessage}</p>
 				<div class="mt-3 flex flex-wrap items-center gap-3">
 					{#if canStartRun}
@@ -642,17 +642,17 @@
 					<span class="font-normal text-ink-muted">· {approvedModelTierLabel(standing.proposal.tier)}</span>
 				</h2>
 				<p class="mt-1 text-sm text-ink-muted">
-					Proposed {formatProjectHomeDate(standing.proposal.proposedAt)}{number ? ` from run #${number}` : ""}.
+					Submitted {formatProjectHomeDate(standing.proposal.proposedAt)}{number ? ` from dataset test ${number}` : ""}.
 					{standing.kind === "awaiting"
 						? "Someone with approval rights reviews it on the run's results; once approved it becomes the model you watch."
-						: "Read the reviewer's note, then change the pick or the reason on the run's results."}
+						: "Read the reviewer's note, then change the model or the reason on the run's results."}
 				</p>
 				{#if standing.kind === "changes" && standing.proposal.reviewNote}
 					<blockquote class="mt-2 border-l-2 border-line pl-3 text-sm text-ink">{standing.proposal.reviewNote}</blockquote>
 				{/if}
 				{#if standing.runId}
 					<a href={runResultsHref(standing.runId)} class="btn {standing.kind === 'changes' ? 'btn--primary' : 'btn--secondary'} mt-3">
-						{standing.kind === "changes" ? "Open results" : "Open the proposal"}
+						{standing.kind === "changes" ? "Open results" : "Open the approval"}
 					</a>
 				{/if}
 			{:else if standing.kind === "approved" || standing.kind === "watching"}
@@ -666,7 +666,7 @@
 				</p>
 			{:else if standing.kind === "results"}
 				{@const number = runNumberOf(standing.run._id)}
-				<h2 id="standing-title" class="section-title">Run #{number} is done: choose a model</h2>
+				<h2 id="standing-title" class="section-title">Dataset test {number} is done: choose a model</h2>
 				<p class="mt-1 text-sm text-ink-muted">
 					{#if standing.leader}
 						{lookupModelName(standing.leader.modelId) ?? "The top model"} leads{#if leaderScore(standing.leader.scores)} ({leaderScore(standing.leader.scores)}){/if}
@@ -719,7 +719,7 @@
 								<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 									<div class="min-w-0">
 										<div class="flex flex-wrap items-center gap-2">
-											<h3 class="text-sm font-semibold text-ink">Run #{runView.runNumber}</h3>
+											<h3 class="text-sm font-semibold text-ink">Dataset test {runView.runNumber}</h3>
 											<span class="badge {runView.statusClass}">{isLatestCompleted ? "Latest completed" : runView.statusLabel}</span>
 										</div>
 										<p class="mt-1 text-xs text-ink-subtle">
@@ -737,7 +737,7 @@
 										</p>
 									</div>
 									{#if runView.run.status === "completed"}
-										<a href={runView.primaryActionHref} class="link text-sm" aria-label={`View results for run #${runView.runNumber}`}>View results</a>
+										<a href={runView.primaryActionHref} class="link text-sm" aria-label={`View results for dataset test ${runView.runNumber}`}>View results</a>
 									{/if}
 								</div>
 								{#if runView.failureMessage && standing.kind !== "failed"}
