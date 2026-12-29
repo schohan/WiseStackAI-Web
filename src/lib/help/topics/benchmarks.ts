@@ -105,7 +105,7 @@ export const benchmarkTopics = {
 				title: "Comparing, cost and speed",
 				items: [
 					{ term: "Compare against", text: "shows the others as a difference from the model you choose. +2 pp means 2 percentage points better. It changes only what you see here." },
-					{ term: "Cost per passed case", text: "what the model's answers cost, shared over the ones that passed. An answer passes when the call worked and no score is under 65%. A cheap model that often fails can cost more than it looks." },
+					{ term: "Cost per passed case", text: "what the model's answers cost, shared over the ones that passed. An answer passes when the call worked and no score is under the project's pass mark, 65% unless someone set another. A cheap model that often fails can cost more than it looks." },
 					{ term: "Must-haves", text: "the limits this run was started with. Models over one are marked, and you can show only those that meet them." },
 					{ term: "Current model", text: "the one approved for this scenario now. The others are compared with it unless you choose another." },
 					{ term: "Columns", text: "shows or hides run cost and extra scores." },

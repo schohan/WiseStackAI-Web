@@ -138,6 +138,8 @@ export interface ProjectDocument {
   createdAt: Date;
   updatedAt: Date;
   pinnedPrompt?: ProjectPinnedPrompt;
+  /** Lowest passing score in percent, when the project has its own; see `src/lib/pass-mark.ts`. */
+  passMark?: number;
 }
 
 // ── Input types ──────────────────────────────────────────────────────
@@ -150,6 +152,7 @@ export interface CreateProjectInput {
   /** Limits; defaults to a general task type. */
   requirements?: ProjectRequirements;
   visibility?: ProjectVisibility;
+  passMark?: number;
 }
 
 export interface UpdateProjectInput {

@@ -198,6 +198,13 @@ export const settingsTopics = {
 				],
 			},
 			{
+				title: "Pass mark",
+				items: [
+					{ term: "Pass mark", text: "the lowest score an answer may have and still pass a dataset test. It is 65% unless you change it, and every project follows it unless it sets its own." },
+					{ text: "Changing it also changes the cost per passed case and the low scores of tests that already finished. The scores and approvals themselves stay as they are." },
+				],
+			},
+			{
 				title: "Personal data in test data",
 				items: [{ term: "Require a clean scan", text: "a benchmark won't run while its dataset has personal data nobody has dealt with. No credits are charged." }],
 			},

@@ -4,6 +4,7 @@
 	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
 	import ProjectTabPanel from "./ProjectTabPanel.svelte";
 	import ProjectTabs from "./ProjectTabs.svelte";
+	import PassMarkForm from "../governance/PassMarkForm.svelte";
 	import WorkloadProfileEditor from "../finops/WorkloadProfileEditor.svelte";
 	import SectionNav from "../ui/SectionNav.svelte";
 	import SettingsSection from "../ui/SettingsSection.svelte";
@@ -67,6 +68,7 @@
 
 	// Each section keeps its own edits; leaving the page with any of them asks first.
 	let workloadDirty = $state(false);
+	let passMarkDirty = $state(false);
 	let deleted = $state(false);
 
 	const isArchived = $derived(project?.status === "archived");
@@ -79,11 +81,12 @@
 		canAdminister ||
 			(project !== null && currentUserId !== "" && project.ownerId === currentUserId),
 	);
-	const unsaved = $derived(!deleted && ((canManage && detailsDirty) || workloadDirty));
+	const unsaved = $derived(!deleted && ((canManage && detailsDirty) || workloadDirty || passMarkDirty));
 
 	const sections = $derived([
 		{ id: "general", label: "General", unsaved: canManage && detailsDirty },
 		...(planningEnabled ? [{ id: "workload-planning", label: "Workload planning", unsaved: workloadDirty }] : []),
+		...(showBenchmarks ? [{ id: "pass-mark", label: "Pass mark", unsaved: passMarkDirty }] : []),
 		{ id: "owner", label: "Owner and team" },
 		...(canManage ? [{ id: "danger-zone", label: "Danger zone" }] : []),
 	]);
@@ -240,6 +243,12 @@
 				</SettingsSection>
 
 				{#if planningEnabled}<WorkloadProfileEditor {orgId} {projectId} readOnly={!canUpdate} bind:dirty={workloadDirty} />{/if}
+
+				{#if showBenchmarks}
+					<SettingsSection id="pass-mark" title="Pass mark" description="In a dataset test, an answer passes when none of its scores is under this. It decides the cost per passed case and which scores are marked low, in finished tests too.">
+						<PassMarkForm {orgId} {projectId} bind:dirty={passMarkDirty} />
+					</SettingsSection>
+				{/if}
 
 				<SettingsSection id="owner" title="Owner and team" description="Decisions, drift alerts and approval requests go to the owner. Members come from the owning team.">
 					<ProjectOwnerSection

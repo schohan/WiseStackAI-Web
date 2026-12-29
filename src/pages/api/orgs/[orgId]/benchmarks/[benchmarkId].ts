@@ -15,6 +15,7 @@ import {
   BenchmarkInvalidStateError,
 } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
+import { getPassMark } from "../../../../../lib/modules/projects/project-pass-mark";
 import { DatasetNotInProjectError } from "../../../../../lib/modules/projects/project.schema";
 import { normalizeCaseLimit, readRunProfile } from "../../../../../lib/features/benchmarks/workflows/runs/run-profile";
 import { BenchmarkPromptChoiceError, readPromptChoice } from "../../../../../lib/features/benchmarks/workflows/runs/prompt-choice";
@@ -71,7 +72,11 @@ export async function GET({
       );
     }
 
-    return jsonResponse(toCustomerBenchmark({ ...benchmark, driftWatch: await service.approvalWatch(benchmark) }));
+    const [driftWatch, passMark] = await Promise.all([
+      service.approvalWatch(benchmark),
+      getPassMark(db, orgId, benchmark.projectId),
+    ]);
+    return jsonResponse(toCustomerBenchmark({ ...benchmark, driftWatch, passMark }));
   } catch (err) {
     logger.error({ err }, "[benchmarks.GET] request failed");
     return jsonResponse(

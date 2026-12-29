@@ -153,6 +153,9 @@ export class ProjectRepository {
     if (input.description) {
       doc.description = input.description;
     }
+    if (input.passMark !== undefined) {
+      doc.passMark = input.passMark;
+    }
 
     const result = await this.db
       .collection(PROJECTS_COLLECTION)

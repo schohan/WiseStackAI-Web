@@ -47,6 +47,7 @@ const BY_RESOURCE: Record<string, RequestType> = {
   benchmarks: "benchmarks",
   "benchmark-scenarios": "benchmarks",
   decisions: "benchmarks",
+  "pass-mark": "benchmarks",
   datasets: "datasets",
   "sample-datasets": "datasets",
   drift: "watches",

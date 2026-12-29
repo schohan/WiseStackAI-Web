@@ -256,6 +256,7 @@ export class ProjectService {
         ? `Cloned from "${source.name}". ${source.description}`
         : `Cloned from "${source.name}"`,
       requirements: { ...source.requirements },
+      passMark: source.passMark,
       visibility: source.visibility,
     };
 

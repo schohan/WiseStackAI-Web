@@ -352,6 +352,14 @@ export const projectTopics = {
 				],
 			},
 			{
+				title: "Pass mark",
+				items: [
+					{ term: "Use the organization's pass mark", text: "the lowest score an answer may have and still pass a dataset test, as set for the whole organization." },
+					{ term: "Set one for this project", text: "replaces it here. Go higher where a weak answer does harm. The owner, an organization admin or an admin of the project's team can change it." },
+					{ text: "Changing it also changes the cost per passed case and the low scores of tests that already finished. The scores themselves stay as they are." },
+				],
+			},
+			{
 				title: "Owner and team",
 				items: [
 					{ term: "Owner", text: "gets the project's decisions, drift alerts and approval requests." },

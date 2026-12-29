@@ -50,6 +50,8 @@ export interface ApprovalFacts {
 	/** Votes on one prompt, when it was compared. */
 	votes?: { won: number; counted: number };
 	passed?: { passed: number; total: number; costUsd: number | null };
+	/** The lowest score that passed, in percent. */
+	passMark?: number;
 	/** A model that did better in the same evidence. */
 	better?: { name: string; score: string } | null;
 	selfJudged?: boolean;
@@ -85,7 +87,7 @@ export function approvalSummary(facts: ApprovalFacts): ApprovalSummary {
 			limited,
 			lines: [
 				facts.cases === null ? "No dataset test" : [evidenceText({ cases: facts.cases }), facts.score].filter(Boolean).join(": "),
-				facts.passed ? `${facts.passed.passed.toLocaleString("en-US")} of ${facts.passed.total.toLocaleString("en-US")} answers passed` : null,
+				facts.passed ? `${facts.passed.passed.toLocaleString("en-US")} of ${facts.passed.total.toLocaleString("en-US")} answers passed${facts.passMark === undefined ? "" : `, with no score under ${facts.passMark}%`}` : null,
 				facts.votes ? (facts.votes.counted > 0 ? `${evidenceText({ votes: facts.votes.counted })}: preferred in ${facts.votes.won}` : "1 prompt, not voted on") : null,
 			].filter((line): line is string => line !== null),
 		},

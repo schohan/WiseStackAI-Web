@@ -57,8 +57,8 @@ async function roleNames(db: Db, memberships: MembershipDocument[]): Promise<Map
   return new Map(roles.map((role) => [role._id.toString(), role.name]));
 }
 
-/** Org admins, and team admins of the project's team, can move ownership; so can the owner. */
-async function canTransfer(db: Db, orgId: ObjectId, project: ProjectDocument, actorId: ObjectId): Promise<boolean> {
+/** The owner, org admins, and team admins of the project's team: who may transfer the project or set its pass mark. */
+export async function canAdministerProject(db: Db, orgId: ObjectId, project: ProjectDocument, actorId: ObjectId): Promise<boolean> {
   if (projectOwnerId(project).equals(actorId)) return true;
   const memberships = await activeMemberships(db, orgId, actorId);
   const names = await roleNames(db, memberships);
@@ -126,7 +126,7 @@ export async function transferProjectOwner(
   ctx: OwnerContext,
 ): Promise<ObjectId> {
   const project = await findProject(db, orgId, projectId);
-  if (!(await canTransfer(db, orgId, project, ctx.actorId))) {
+  if (!(await canAdministerProject(db, orgId, project, ctx.actorId))) {
     throw new ProjectOwnerError("Only the owner or an admin can transfer this project.", "FORBIDDEN");
   }
   if (projectOwnerId(project).equals(newOwnerId)) return newOwnerId;
@@ -175,7 +175,7 @@ export async function projectOwnership(
   actorId?: ObjectId,
 ): Promise<{ owner: OwnerProfile; candidates: OwnerProfile[]; canTransfer: boolean }> {
   const project = await findProject(db, orgId, projectId);
-  const actorCanTransfer = actorId ? await canTransfer(db, orgId, project, actorId) : false;
+  const actorCanTransfer = actorId ? await canAdministerProject(db, orgId, project, actorId) : false;
   const ownerId = projectOwnerId(project);
   const memberships = await db
     .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)

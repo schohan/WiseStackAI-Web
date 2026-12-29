@@ -1,6 +1,17 @@
+# Model Comparison, phase 6: a pass mark each team can set (2026-12-29, built)
+
+Cost per passed case and low scores used a fixed 65% for everyone. How good is good enough depends on the work.
+
+- [x] 1. An organization's pass mark in Settings → Governance, for organization admins. 65% until it is changed.
+- [x] 2. A project follows it, or sets its own in its Settings: the owner, organization admins and admins of the project's team.
+- [x] 3. Cost per passed case, low scores and the approval summary follow the mark that applies, and say which it is. Finished runs are read again with it; scores and approvals don't change.
+- [x] 4. Tests, help, runbooks 06 and 08. Checked in the browser on desktop, and on a phone width in dark mode.
+
+---
+
 # Model Comparison, phase 5: must-haves, current model and evidence (2026-12-29, built)
 
-An approver had to piece a decision together from several places, and nothing said how much evidence it rested on. Last of five phases.
+An approver had to piece a decision together from several places, and nothing said how much evidence it rested on. Fifth of six phases.
 
 - [x] 1. A must-haves line above the models: limits on average latency and cost per request. Suggestions stay under the cost limit, results mark what is over, and a filter shows only the models that meet them. Dataset tests start with the same limits.
 - [x] 2. The model approved for the scenario is added to new comparisons as "Current model", and results say how the chosen or leading model compares with it on score, cost and speed.

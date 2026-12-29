@@ -68,19 +68,20 @@ export function effectiveScore(metric: string, value: number): number {
 	return metric === "hallucinationRate" ? 1 - value : value;
 }
 
-/** Below this a score is marked low, in the record list and the Low scores view. */
-export const LOW_SCORE = 0.65;
+/** The score is under the pass mark (whole percent, see `src/lib/pass-mark.ts`), so it is marked low. */
+export function isLowScore(metric: string, value: number, passMark: number): boolean {
+	// Rounded, so 1 - 0.07 counts as 93%.
+	return Number.isFinite(value) && Math.round(effectiveScore(metric, value) * 1e6) < passMark * 1e4;
+}
 
 /** The record failed: the call errored or its output could not be scored. */
 export function isFailedResult(result: ProductionBenchmarkResult): boolean {
 	return resultStatus(result) !== "completed";
 }
 
-/** Any of the record's scores is below `LOW_SCORE`. */
-export function isLowScoreResult(result: ProductionBenchmarkResult): boolean {
-	return Object.entries(result.scores).some(
-		([metric, value]) => Number.isFinite(value) && effectiveScore(metric, value) < LOW_SCORE,
-	);
+/** Any of the record's scores is under the pass mark. */
+export function isLowScoreResult(result: ProductionBenchmarkResult, passMark: number): boolean {
+	return Object.entries(result.scores).some(([metric, value]) => isLowScore(metric, value, passMark));
 }
 
 export interface PassedAnswers {
@@ -91,10 +92,10 @@ export interface PassedAnswers {
 }
 
 /** Answers that were scored with nothing low, and the cost of getting one. Every answer is paid for, passed or not. */
-export function passedAnswers(results: readonly ProductionBenchmarkResult[], modelId: string): PassedAnswers | null {
+export function passedAnswers(results: readonly ProductionBenchmarkResult[], modelId: string, passMark: number): PassedAnswers | null {
 	const own = results.filter((result) => result.modelId === modelId);
 	if (own.length === 0) return null;
-	const passed = own.filter((result) => Object.values(result.scores).some(Number.isFinite) && !isFailedResult(result) && !isLowScoreResult(result)).length;
+	const passed = own.filter((result) => Object.values(result.scores).some(Number.isFinite) && !isFailedResult(result) && !isLowScoreResult(result, passMark)).length;
 	const costs = own.map((result) => result.metadata.cost);
 	const known = costs.every((cost): cost is number => typeof cost === "number" && Number.isFinite(cost));
 	return { passed, total: own.length, costUsd: known && passed > 0 ? costs.reduce<number>((sum, cost) => sum + (cost as number), 0) / passed : null };
@@ -129,7 +130,7 @@ export interface ModelScoreChip {
 }
 
 /** One summary per model for an example's row: its mean score over attempts, and whether any was low or failed. */
-export function modelScoreChips(executions: ProductionBenchmarkResult[]): ModelScoreChip[] {
+export function modelScoreChips(executions: ProductionBenchmarkResult[], passMark: number): ModelScoreChip[] {
 	const byModel = new Map<string, ProductionBenchmarkResult[]>();
 	for (const result of executions) {
 		const list = byModel.get(result.modelId);
@@ -138,7 +139,7 @@ export function modelScoreChips(executions: ProductionBenchmarkResult[]): ModelS
 	}
 	return [...byModel].map(([modelId, list]) => {
 		const scores = list.map(averageScore).filter((value): value is number => value != null);
-		const low = list.some(isLowScoreResult);
+		const low = list.some((result) => isLowScoreResult(result, passMark));
 		const weakest = low
 			? list
 				.map(weakestScore)
@@ -184,6 +185,7 @@ export function scoreFor(result: ProductionBenchmarkResult): number | null {
 export function filterResults(
 	results: ProductionBenchmarkResult[],
 	filters: CaseFilters,
+	passMark: number,
 ): ProductionBenchmarkResult[] {
 	const kept = results.filter((result) => {
 		if (filters.modelId !== "all" && result.modelId !== filters.modelId) return false;
@@ -198,15 +200,15 @@ export function filterResults(
 		filters.show === "failed"
 			? isFailedResult(result)
 			: filters.lowMetric
-				? isLowOn(result, filters.lowMetric)
-				: isLowScoreResult(result);
+				? isLowOn(result, filters.lowMetric, passMark)
+				: isLowScoreResult(result, passMark);
 	const samples = new Set(kept.filter(matches).map((result) => result.sampleIndex));
 	return kept.filter((result) => samples.has(result.sampleIndex));
 }
 
-function isLowOn(result: ProductionBenchmarkResult, metric: string): boolean {
+function isLowOn(result: ProductionBenchmarkResult, metric: string, passMark: number): boolean {
 	const value = result.scores[metric];
-	return Number.isFinite(value) && effectiveScore(metric, value!) < LOW_SCORE;
+	return value !== undefined && isLowScore(metric, value, passMark);
 }
 
 export interface LowScoreSummary {
@@ -219,14 +221,14 @@ export interface LowScoreSummary {
 }
 
 /** Where a run's low answers are: how many, on which scores, from which models. */
-export function lowScoreSummary(results: ProductionBenchmarkResult[]): LowScoreSummary {
-	const low = results.filter(isLowScoreResult);
+export function lowScoreSummary(results: ProductionBenchmarkResult[], passMark: number): LowScoreSummary {
+	const low = results.filter((result) => isLowScoreResult(result, passMark));
 	const metrics = new Map<string, number>();
 	const models = new Map<string, number>();
 	for (const result of low) {
 		models.set(result.modelId, (models.get(result.modelId) ?? 0) + 1);
 		for (const metric of Object.keys(result.scores)) {
-			if (isLowOn(result, metric)) metrics.set(metric, (metrics.get(metric) ?? 0) + 1);
+			if (isLowOn(result, metric, passMark)) metrics.set(metric, (metrics.get(metric) ?? 0) + 1);
 		}
 	}
 	const sorted = <K extends string>(map: Map<string, number>, key: K) =>

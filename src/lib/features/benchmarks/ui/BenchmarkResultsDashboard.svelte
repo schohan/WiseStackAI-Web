@@ -30,6 +30,7 @@ import "../../../../styles/features/benchmarks.css";
 		listBenchmarkRuns,
 		listProjectBenchmarks,
 	} from "./benchmark-api";
+	import { DEFAULT_PASS_MARK, type PassMark } from "../../../pass-mark";
 	import { approvalSummary, type ApprovalSummary } from "../../../approval-evidence";
 	import { currentApprovalFor, switchingText, type ModelFacts } from "../../../find/current-model";
 	import { checkMustHaves, meetsMustHaves, mustHavesOf, mustHavesText, requestCost, type MustHaveCheck } from "../../../must-haves";
@@ -73,8 +74,8 @@ import "../../../../styles/features/benchmarks.css";
 		filterResults,
 		groupResultsBySample,
 		isFailedResult,
+		isLowScore,
 		isLowScoreResult,
-		LOW_SCORE,
 		lowScoreSummary,
 		modelScoreChips,
 		sortSampleGroups,
@@ -253,6 +254,8 @@ import "../../../../styles/features/benchmarks.css";
 	let projectHasSavedModel = $state(false);
 
 	let benchmark = $state<Benchmark | null>(null);
+	/** The lowest passing score for this project, in percent. */
+	let passMark = $state(DEFAULT_PASS_MARK);
 	let results = $state<BenchmarkResult[]>([]);
 	let modelNames = $state<Record<string, string>>({});
 	let modelProviders = $state<Record<string, string>>({});
@@ -421,7 +424,7 @@ import "../../../../styles/features/benchmarks.css";
 		(rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost) == null));
 
 	/** Counted in examples, like the list they filter. */
-	const lowScoreCount = $derived(new Set(results.filter(isLowScoreResult).map((result) => result.sampleIndex)).size);
+	const lowScoreCount = $derived(new Set(results.filter((result) => isLowScoreResult(result, passMark)).map((result) => result.sampleIndex)).size);
 	const failedCount = $derived(new Set(results.filter(isFailedResult).map((result) => result.sampleIndex)).size);
 	const showOptions = $derived([
 		{ id: "all" as const, label: "All" },
@@ -439,7 +442,7 @@ import "../../../../styles/features/benchmarks.css";
 		recordOrder = "dataset";
 		writeHash();
 	}
-	const lowSummary = $derived(lowScoreSummary(results));
+	const lowSummary = $derived(lowScoreSummary(results, passMark));
 	/** A score as shown to people: a hallucination rate reads as the rate, not its complement. */
 	function displayedScore(metric: string, effective: number): number {
 		return metric === "hallucinationRate" ? 1 - effective : effective;
@@ -451,7 +454,7 @@ import "../../../../styles/features/benchmarks.css";
 	const resultStatuses = $derived(
 		[...new Set(results.map((result) => resultStatus(result)))].sort(),
 	);
-	const filteredCases = $derived(filterResults(results, caseFilters));
+	const filteredCases = $derived(filterResults(results, caseFilters, passMark));
 	const recordGroups = $derived(sortSampleGroups(groupResultsBySample(filteredCases), recordOrder));
 	const casePageSize = 20;
 	const totalCasePages = $derived(Math.max(1, Math.ceil(recordGroups.length / casePageSize)));
@@ -614,7 +617,7 @@ import "../../../../styles/features/benchmarks.css";
 		return rollups;
 	});
 
-	const passedByModel = $derived(new Map(comparisonRows.map((row) => [row.modelId, exampleRun ? null : passedAnswers(results, row.modelId)] as const)));
+	const passedByModel = $derived(new Map(comparisonRows.map((row) => [row.modelId, exampleRun ? null : passedAnswers(results, row.modelId, passMark)] as const)));
 	const mustHaves = $derived(mustHavesOf(benchmark?.requirements));
 
 	/** What the run measured for a model, as the limits check it. */
@@ -647,6 +650,7 @@ import "../../../../styles/features/benchmarks.css";
 			cases: uniqueInputCount,
 			score: facts.score === null ? null : `${label} ${formatScore(displayedScore(primaryMetric, facts.score))}`,
 			passed: passedByModel.get(modelId) ?? undefined,
+			passMark,
 			better: better && better.score !== null && facts.score !== null && better.score > facts.score
 				? { name: better.name, score: `${label} ${formatScore(displayedScore(primaryMetric, better.score))}` } : null,
 			selfJudged: sortedModelResults.find((row) => row.modelId === modelId)?.selfJudged,
@@ -695,7 +699,9 @@ import "../../../../styles/features/benchmarks.css";
 				throw new Error(data.error ?? "Failed to load benchmark");
 			}
 
-			benchmark = (await evalRes.json()) as Benchmark;
+			const loaded = (await evalRes.json()) as Benchmark & { passMark: PassMark };
+			benchmark = loaded;
+			passMark = loaded.passMark.percent;
 
 			if (firstResultsRes.ok) {
 				const firstPage = (await firstResultsRes.json()) as {
@@ -784,13 +790,6 @@ import "../../../../styles/features/benchmarks.css";
 
 	function formatScore(value: number): string {
 		return `${(value * 100).toFixed(1)}%`;
-	}
-
-	function scoreClass(value: number, metric: string): string {
-		const effective = effectiveScore(metric, value);
-		if (effective >= 0.8) return "text-emerald-600 dark:text-emerald-400";
-		if (effective >= 0.65) return "text-amber-600 dark:text-amber-400";
-		return "text-red-600 dark:text-red-400";
 	}
 
 	function snapshotFor(modelId: string) {
@@ -1588,7 +1587,7 @@ import "../../../../styles/features/benchmarks.css";
 				{/if}
 				{#if lowScoreCount > 0}
 					<p class="text-sm text-ink-muted">
-						{lowScoreCount} {lowScoreCount === 1 ? "example" : "examples"} scored low on at least one measure.
+						{lowScoreCount} {lowScoreCount === 1 ? "example" : "examples"} scored under {passMark}% on at least one measure.
 						<button type="button" class="link" onclick={() => { setShow("low"); selectTab("records"); }}>Review low scores →</button>
 					</p>
 				{/if}
@@ -1778,7 +1777,7 @@ import "../../../../styles/features/benchmarks.css";
 					<div class="panel panel--muted text-sm text-ink-muted">
 						<p>
 							<strong class="text-ink">{lowSummary.answers} low {lowSummary.answers === 1 ? "answer" : "answers"}</strong>
-							in {lowSummary.examples} {lowSummary.examples === 1 ? "example" : "examples"}: a score under {Math.round(LOW_SCORE * 100)}%.
+							in {lowSummary.examples} {lowSummary.examples === 1 ? "example" : "examples"}: a score under {passMark}%.
 							Each example shows every model's answer.
 						</p>
 						<p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -1810,7 +1809,7 @@ import "../../../../styles/features/benchmarks.css";
 				<p class="text-sm text-ink-muted">
 					{recordGroups.length} {recordGroups.length === 1 ? "example" : "examples"} ·
 					{filteredCases.length} {filteredCases.length === 1 ? "answer" : "answers"}
-					{#if caseFilters.show !== "low"}· Scores under {Math.round(LOW_SCORE * 100)}% are marked low.{/if}
+					{#if caseFilters.show !== "low"}· Scores under {passMark}% are marked low.{/if}
 					{#if filtersSet}<button type="button" class="link ml-1" onclick={clearFilters}>Clear filters</button>{/if}
 				</p>
 				{#if visibleCases.length > 0}
@@ -1829,7 +1828,7 @@ import "../../../../styles/features/benchmarks.css";
 										<span class="card-meta block font-medium">Example {sampleIndex + 1}</span>
 										<span class="mt-1 block wrap-anywhere text-ink {expanded ? 'whitespace-pre-wrap' : 'line-clamp-2'}">{inputPreview(sample.input)}</span>
 										<span class="mt-2 flex flex-wrap gap-1.5">
-											{#each modelScoreChips(executions) as chip (chip.modelId)}
+											{#each modelScoreChips(executions, passMark) as chip (chip.modelId)}
 												<span class="badge {chip.failed || chip.low ? 'badge--danger' : 'badge--neutral'}">
 													{#if chip.failed}
 														{modelName(chip.modelId)} · Failed
@@ -1879,7 +1878,7 @@ import "../../../../styles/features/benchmarks.css";
 												<ul class="mt-1 space-y-1.5 text-sm">
 													{#each Object.entries(item.scores) as [metric, score] (metric)}
 														{#if !routingRun || !Object.hasOwn(TICKET_ROUTING_METRICS, metric)}
-															{@const low = effectiveScore(metric, score) < LOW_SCORE}
+															{@const low = isLowScore(metric, score, passMark)}
 															{@const reason = scoreReason(metric, item)}
 															<li>
 																<span class="text-ink-muted" title={benchmarkMetricDescription(metric) || undefined}>{comparisonMetricLabel(metric)}</span>

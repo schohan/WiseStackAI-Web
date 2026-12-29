@@ -74,6 +74,8 @@ export const AUDIT_ACTIONS = [
   "org.pii_policy_update",
   "org.model_access_update",
   "org.run_limits_update",
+  "org.pass_mark_update",
+  "project.pass_mark_update",
 
   // Benchmark
   "benchmark.create",

@@ -37,12 +37,13 @@ describe("approvalSummary", () => {
 	const facts: ApprovalFacts = {
 		mustHaves: { maxAvgLatencyMs: 2000, perRequestUsd: 0.01 }, latencyMs: 1500, costUsd: 0.004, monthlyUsd: 40, cases: 200, score: "Accuracy 91.0%",
 		passed: { passed: 200, total: 200, costUsd: 0.004 },
+		passMark: 80,
 	};
 
 	it("finds no risk in a model that passes everything", () => {
 		const summary = approvalSummary(facts);
 		expect(summary.risks).toEqual([]);
-		expect(summary.evidence).toEqual({ limited: false, lines: ["200 cases: Accuracy 91.0%", "200 of 200 answers passed"] });
+		expect(summary.evidence).toEqual({ limited: false, lines: ["200 cases: Accuracy 91.0%", "200 of 200 answers passed, with no score under 80%"] });
 		expect(summary.cost).toEqual(["$40.00 a month, projected", "$0.004 a request", "$0.004 per passed case"]);
 		expect(summary.mustHaves.checks.map((check) => check.state)).toEqual(["met", "met"]);
 	});
