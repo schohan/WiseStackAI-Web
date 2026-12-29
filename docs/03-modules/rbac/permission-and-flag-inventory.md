@@ -37,8 +37,6 @@ Generated from `rbac.schema.ts` and `system-config.schema.ts` by `pnpm docs:inve
 | `quickCompare.read` | View Quick Compare previews and results | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `model.browse` | Browse the global model registry | ✓ |  | ✓ |  |  |  |
 | `model.manage` | Manage the global model registry | ✓ |  |  |  |  |  |
-| `compliance.configure` | Configure compliance policies | ✓ | ✓ |  |  |  |  |
-| `compliance.view` | View compliance status and policies | ✓ | ✓ | ✓ |  |  | ✓ |
 | `billing.manage` | Manage billing and subscriptions | ✓ | ✓ |  |  |  |  |
 | `billing.view` | View billing and usage information | ✓ | ✓ |  |  |  | ✓ |
 | `audit.read` | View audit logs | ✓ | ✓ | ✓ |  |  | ✓ |
@@ -74,8 +72,6 @@ Release flags are canaries: off for every plan until a superadmin opens them to 
 | `enableThreeTierRecommendations` | Three-tier Recommendations | plan | on | on | on | on |
 | `enableTcoDashboard` | Planning | plan | on | on | on | on |
 | `enableCostGuardrails` | Cost Guardrails | plan | on | on | on | on |
-| `enableCompliancePolicies` | Compliance Policies | plan | on | on | on | on |
-| `enableComplianceDashboard` | Compliance Dashboard | plan | on | on | on | on |
 | `enableAuditExport` | Audit Export | plan | on | on | on | on |
 | `enableEnterpriseReports` | Enterprise Reports | plan | on | on | on | on |
 | `enableWebhooks` | Webhooks | plan | on | on | on | on |

@@ -55,7 +55,7 @@ export function scoresForModel(
 /**
  * ApprovedModel plus up to `maxChallengers` eligible models that project cheaper
  * on the workload profile. Similarity is project and policy eligibility, not
- * embedding distance. Callers filter compliance before this.
+ * embedding distance. Callers apply the org's model access before this.
  */
 export function selectSimilarChallengers(input: {
 	approvedModel: ModelDocument;

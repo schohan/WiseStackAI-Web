@@ -603,7 +603,6 @@
 			onExtraRowsChange={handleCollectionRowsChange}
 			{capabilitySeed}
 			initialDiscovery={scenario?.discovery ?? null}
-			projectCompliance={project?.compliance ?? null}
 			onCapabilityFiltersChange={(filters) => {
 				capabilityFilters = filters;
 			}}

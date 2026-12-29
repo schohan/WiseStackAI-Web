@@ -38,7 +38,7 @@ Who feels this, and how they use the product: [personas.md](personas.md).
 - **Golden datasets.** Upload labeled rows, copy a sample, or draft cases from documents or pasted text ([golden-synthesis.md](golden-synthesis.md)). Datasets are scanned for personal data.
 - **Benchmarks and recommendations.** Run the shortlist on a golden dataset in the background, then get Performance, Budget and Balanced recommendations.
 - **Decisions.** A recommended model is proposed, reviewed (with comments) and approved; approval sets the project's approved model for that scenario. Decisions can be exported as a brief.
-- **Governance.** Compliance policies filter models; an append-only audit log can be searched and exported.
+- **Governance.** Model access lists limit which creators and hosts can be used; an append-only audit log can be searched and exported.
 - **Cost.** Planning (projected cost from estimates or real usage, cheaper alternatives, guardrails) and spend views.
 - **Drift watch.** Scheduled checks on approved models for price changes, deprecations and new matching models, and on a comparison's chosen model for changed answers. It ships behind a release flag that is off by default.
 
@@ -52,7 +52,7 @@ Feature detail lives in [`docs/features/`](../features/README.md) and the module
 | --- | --- |
 | Time to decision | A use case goes from first compare to approved model in one place, instead of weeks of research. |
 | Cost | Budget recommendations and planning views show cheaper models that meet the bar. |
-| Risk | Compliance policies remove non-compliant models before testing. |
+| Risk | Model access removes creators and hosts the organization doesn't allow before testing. |
 | Continuity | Drift watch flags price changes and better new models for approved choices. |
 | Auditability | Decisions, approvers, comments and changes are recorded and exportable. |
 

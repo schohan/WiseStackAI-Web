@@ -15,7 +15,6 @@
 		projectedAnnualCostUsd?: number;
 		observedTestRunCostUsd?: number;
 		performanceScores: Record<string, number>;
-		complianceStatus: Record<string, boolean>;
 		latencyEstimates: { p50: number | null; p95: number | null; p99: number | null };
 		rationale: string;
 	}
@@ -320,17 +319,6 @@
 						{#if rec.rationale}
 							<div class="mt-3 pt-3 border-t border-slate-100 dark:border-gray-700">
 								<p class="text-xs text-slate-600 dark:text-slate-400 italic">{rec.rationale}</p>
-							</div>
-						{/if}
-
-						<!-- Compliance badges -->
-						{#if Object.keys(rec.complianceStatus).length > 0}
-							<div class="mt-3 pt-3 border-t border-slate-100 dark:border-gray-700 flex flex-wrap gap-1.5">
-								{#each Object.entries(rec.complianceStatus) as [cert, passed] (cert)}
-									<span class="badge text-[10px] {passed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'}">
-										{cert}
-									</span>
-								{/each}
 							</div>
 						{/if}
 					</div>

@@ -1,6 +1,4 @@
 import type { Db, ObjectId } from "mongodb";
-import { COMPLIANCE_POLICIES_COLLECTION } from "../../modules/compliance/compliance.schema.js";
-import { getComplianceAccess } from "../../modules/compliance/compliance-access.js";
 import { ORGANIZATIONS_COLLECTION } from "../../modules/organization/organization.schema.js";
 import { resolveOpenRouterProviderSlug } from "../../features/model-registry/workflows/catalog/staged-to-inference.js";
 import { PROVIDERS_COLLECTION, type ProviderDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
@@ -46,6 +44,24 @@ export function creatorSlugResolver(providers: readonly ProviderDocument[]): (va
 }
 
 /**
+ * Lists only applied while the policies feature was on for the org. The flag has since been removed
+ * from the app, so this reads the stored rows: the org's own, else its plan's, else on (every plan's default).
+ */
+async function policiesWereEnabled(db: Db, orgId: ObjectId): Promise<boolean> {
+  const org = await db.collection<{ _id: ObjectId; plan?: string }>(ORGANIZATIONS_COLLECTION).findOne({ _id: orgId }, { projection: { plan: 1 } });
+  if (!org) return false;
+  const rows = await db
+    .collection<{ scope: string; value: unknown }>("systemConfig")
+    .find({
+      key: "enableCompliancePolicies",
+      $or: [{ scope: "org", scopeId: orgId.toString() }, { scope: "tier", scopeId: org.plan ?? "free" }],
+    })
+    .toArray();
+  const row = rows.find((entry) => entry.scope === "org") ?? rows[0];
+  return row ? row.value === true : true;
+}
+
+/**
  * Compliance policies no longer hold provider lists: org model access does. Orgs whose active
  * policies applied provider lists get the same creator list (unless they already set one), then
  * the fields are removed from every policy.
@@ -54,7 +70,7 @@ export const migration039ModelAccessFromPolicies: Migration = {
   name: "model-access-from-policies",
   version: 39,
   async up(db: Db): Promise<void> {
-    const policies = db.collection<PolicyLists & { organizationId: ObjectId; status: string }>(COMPLIANCE_POLICIES_COLLECTION);
+    const policies = db.collection<PolicyLists & { organizationId: ObjectId; status: string }>("compliancePolicies");
     const withLists = await policies
       .find({ status: "active", $or: [{ "allowedProviders.0": { $exists: true } }, { "deniedProviders.0": { $exists: true } }] })
       .toArray();
@@ -69,9 +85,7 @@ export const migration039ModelAccessFromPolicies: Migration = {
     if (byOrg.size > 0) {
       const toCreatorSlug = creatorSlugResolver(await db.collection<ProviderDocument>(PROVIDERS_COLLECTION).find({}).toArray());
       for (const { orgId, policies: orgPolicies } of byOrg.values()) {
-        // Lists only applied while the policies feature was on for the org.
-        const enabled = await getComplianceAccess(db, orgId).then((access) => access.policiesEnabled, () => false);
-        if (!enabled) continue;
+        if (!(await policiesWereEnabled(db, orgId))) continue;
         const org = await db
           .collection<{ _id: ObjectId; settings?: { modelAccess?: { creators?: ModelAccessList } } }>(ORGANIZATIONS_COLLECTION)
           .findOne({ _id: orgId }, { projection: { "settings.modelAccess": 1 } });

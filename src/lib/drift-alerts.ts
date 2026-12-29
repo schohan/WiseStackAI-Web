@@ -20,7 +20,6 @@ const ALERT_HEADINGS: Record<DriftAlertType, string> = {
 	pricing: "Price changed",
 	capability: "Capabilities or scores changed",
 	deprecation: "Model being retired",
-	terms: "Compliance terms changed",
 	new_model: "New models found",
 	output_changed: "Answer changed",
 };

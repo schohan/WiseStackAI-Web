@@ -5,7 +5,6 @@ import type {
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import { projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
 import { blendedPrice } from "../../features/model-registry/workflows/catalog/model-pricing";
-import { complianceGaps } from "../../find/model-filter";
 import type {
   ProjectedCost,
   WorkloadProfileDocument,
@@ -103,9 +102,6 @@ function filterHardConstraints(
 ): ModelDocument[] {
   return models.filter((model) => {
     const req = project.requirements;
-
-    // Model filter layer 2: the same rule the pickers and run checks use.
-    if (complianceGaps(model.compliance, req.compliance).length > 0) return false;
 
     if (req.minContextWindow != null) {
       if (model.contextWindow < req.minContextWindow) return false;
@@ -225,12 +221,6 @@ function buildRecommendation(
     if (value != null) performanceScores[key] = value;
   }
 
-  const complianceStatus: Record<string, boolean> = {
-    hipaa: model.compliance.hipaa,
-    gdpr: model.compliance.gdpr,
-    soc2: model.compliance.soc2,
-  };
-
   const latencyEstimates: LatencyEstimates = {
     p50: latencyP50Ms(model),
     p95: model.latency?.p95 ?? null,
@@ -259,7 +249,6 @@ function buildRecommendation(
       : { projectedAnnualCostUsd: projection.projectedAnnualCostUsd }),
     costProjection: projection,
     performanceScores,
-    complianceStatus,
     latencyEstimates,
     rationale,
   };
@@ -339,18 +328,6 @@ function describeUnsatisfiedConstraints(
 ): string[] {
   const constraints: string[] = [];
   const req = project.requirements;
-
-  if (req.compliance) {
-    const failedCompliance = models.filter((m) => {
-      if (req.compliance!.hipaa && !m.compliance.hipaa) return true;
-      if (req.compliance!.gdpr && !m.compliance.gdpr) return true;
-      if (req.compliance!.soc2 && !m.compliance.soc2) return true;
-      return false;
-    });
-    if (failedCompliance.length === models.length) {
-      constraints.push("Compliance requirements (HIPAA/GDPR/SOC2)");
-    }
-  }
 
   if (req.minContextWindow != null) {
     const failedCtx = models.filter(

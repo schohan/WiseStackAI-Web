@@ -1,12 +1,11 @@
 import type { Db } from "mongodb";
 import type { Migration } from "../migration-runner.js";
-import { COMPLIANCE_POLICIES_COLLECTION } from "../../modules/compliance/compliance.schema.js";
 
 export const migration022GovernanceFoundation: Migration = {
   name: "governance-foundation",
   version: 22,
   async up(db: Db): Promise<void> {
-    const policies = db.collection(COMPLIANCE_POLICIES_COLLECTION);
+    const policies = db.collection("compliancePolicies");
     await policies.createIndex(
       { organizationId: 1, name: 1 },
       { unique: true, name: "compliancePolicies_org_name" },

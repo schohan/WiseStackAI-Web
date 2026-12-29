@@ -54,11 +54,6 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
       (x): x is string => typeof x === "string",
     );
   }
-  if (Array.isArray(body.complianceCertifications)) {
-    input.complianceCertifications = body.complianceCertifications.filter(
-      (x): x is string => typeof x === "string",
-    );
-  }
   if (body.termsUrl === null || typeof body.termsUrl === "string") {
     input.termsUrl = body.termsUrl as string | null;
   }

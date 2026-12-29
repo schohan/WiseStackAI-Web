@@ -1,4 +1,3 @@
-import { complianceGaps } from "../../../../find/model-filter";
 import { filterByOrgAccess } from "../../../../modules/model-access/model-access";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
@@ -12,7 +11,6 @@ import {
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { uniqueIds, projectOwnerFor } from "../../../../modules/notification/notification-recipients";
 import { NotificationService } from "../../../../modules/notification/notification.service";
-import { ComplianceService } from "../../../../modules/compliance/compliance.service";
 import { isFunctionalRecheckEnabled } from "../../../benchmarks/workflows/runs/benchmark-governance.schema";
 import { getDriftAccess } from "./drift-access";
 import {
@@ -94,7 +92,6 @@ export async function scanWatchedApprovedModels(
 					current: priceSnapshot(model),
 				},
 				eligibilityEvidence: [],
-				compliance: { before: previous.compliance, current: model.compliance },
 			}, config.notifyInApp);
 		}
 
@@ -107,7 +104,6 @@ export async function scanWatchedApprovedModels(
 				dedupeKey: `deprecation:${watch._id}:${model._id}`,
 				priceSnapshots: { current: priceSnapshot(model) },
 				eligibilityEvidence: [],
-				compliance: { before: previous?.compliance, current: model.compliance },
 			}, config.notifyInApp);
 		}
 
@@ -120,20 +116,6 @@ export async function scanWatchedApprovedModels(
 				dedupeKey: `capability:${watch._id}:${model.updatedAt.toISOString()}`,
 				priceSnapshots: { current: priceSnapshot(model) },
 				eligibilityEvidence: [],
-				compliance: { before: previous.compliance, current: model.compliance },
-			}, config.notifyInApp);
-		}
-
-		if (previous && types.has("terms") && JSON.stringify(previous.compliance) !== JSON.stringify(model.compliance)) {
-			alertsCreated += await createAlert(db, repo, {
-				...common,
-				type: "terms",
-				severity: "critical",
-				message: `Compliance or residency data changed for ${model.displayName}.`,
-				dedupeKey: `terms:${watch._id}:${model.updatedAt.toISOString()}`,
-				priceSnapshots: { current: priceSnapshot(model) },
-				eligibilityEvidence: complianceEvidence(project?.requirements, model),
-				compliance: { before: previous.compliance, current: model.compliance },
 			}, config.notifyInApp);
 		}
 
@@ -142,9 +124,7 @@ export async function scanWatchedApprovedModels(
 				.find({ _id: { $ne: model._id }, status: "active" })
 				.limit(500)
 				.toArray();
-			const policyAllowed = await new ComplianceService(db, watch.organizationId)
-				.filterModels(alternatives);
-			const orgAllowed = await filterByOrgAccess(db, watch.organizationId, policyAllowed.allowed);
+			const orgAllowed = await filterByOrgAccess(db, watch.organizationId, alternatives);
 			const eligible = orgAllowed
 				.map((candidate) => ({
 					candidate,
@@ -168,7 +148,6 @@ export async function scanWatchedApprovedModels(
 							alternative: priceSnapshot(newest.candidate),
 						},
 						eligibilityEvidence: newest.evidence,
-						compliance: { current: model.compliance, alternative: newest.candidate.compliance },
 					}, config.notifyInApp);
 				}
 			}
@@ -193,7 +172,6 @@ export async function scanWatchedApprovedModels(
 							priceSnapshots: { current: priceSnapshot(model), alternative: priceSnapshot(best.candidate) },
 							projectedSavings: savings,
 							eligibilityEvidence: best.evidence,
-							compliance: { current: model.compliance, alternative: best.candidate.compliance },
 						}, config.notifyInApp);
 					}
 				}
@@ -207,7 +185,6 @@ export async function scanWatchedApprovedModels(
 				pricing: model.pricing,
 				status: model.status,
 				capabilities: model.capabilities,
-				compliance: model.compliance,
 				dataQuality: model.dataQuality,
 				capturedAt: new Date(),
 			}, $setOnInsert: { organizationId: watch.organizationId, benchmarkId: watch._id } },
@@ -266,28 +243,11 @@ export function eligibilityEvidence(requirements: ProjectRequirements | undefine
 		actual: model.contextWindow,
 		expected: requirements.minContextWindow,
 	});
-	evidence.push(...complianceEvidence(requirements, model));
 	if (requirements.providers?.excluded?.length) evidence.push({
 		requirement: "provider_not_excluded",
 		eligible: !requirements.providers.excluded.includes(model.providerId.toString()),
 		actual: model.providerId.toString(),
 		expected: requirements.providers.excluded,
-	});
-	return evidence;
-}
-
-function complianceEvidence(requirements: ProjectRequirements | undefined, model: ModelDocument): DriftEligibilityEvidence[] {
-	const c = requirements?.compliance;
-	if (!c) return [];
-	const evidence: DriftEligibilityEvidence[] = [];
-	for (const key of ["hipaa", "gdpr", "soc2"] as const) {
-		if (c[key]) evidence.push({ requirement: key, eligible: model.compliance[key], actual: model.compliance[key], expected: true });
-	}
-	if (c.dataResidency?.length) evidence.push({
-		requirement: "data_residency",
-		eligible: complianceGaps(model.compliance, { dataResidency: c.dataResidency }).length === 0,
-		actual: model.compliance.dataResidency,
-		expected: c.dataResidency,
 	});
 	return evidence;
 }

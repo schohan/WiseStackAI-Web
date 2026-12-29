@@ -16,7 +16,6 @@
 		projectedMonthlyCost?: number;
 		projectedMonthlyCostUsd?: number;
 		performanceScores: Record<string, number>;
-		complianceStatus: Record<string, boolean>;
 		latencyEstimates: LatencyEstimates;
 		rationale: string;
 	}

@@ -9,7 +9,7 @@ Superadmin tools for running the platform: tenants, the model registry and its s
 - Lists, provisions, edits, suspends and activates organizations. Provisioning goes through `OrganizationService` (org, billing account, default team, owner membership or invite).
 - Per-tenant operational overrides: audit-log retention, legal hold, file retention, per-org feature flag overrides, API rate limit, maintenance window.
 - Billing per tenant: plan change, credit grants, purchase history, credit spend. Cross-org spend ranking and provider cost totals on `/app/admin/spend`.
-- Registry: staged models (promote, demote, compliance), inference models, discovery categories, provenance, provider connections (catalog sources), scoring profile and recompute, platform models (which model the platform itself uses per use case).
+- Registry: staged models (promote, demote), inference models, discovery categories, provenance, provider connections (catalog sources), scoring profile and recompute, platform models (which model the platform itself uses per use case).
 - Platform jobs (`/app/admin/jobs`): scheduled jobs such as registry refresh, with run-now and run history.
 - Platform Ops (`/app/admin/ops`): eval runs, synthesis jobs, Quick Compare jobs and the worker `jobQueue`. See [platform-ops.md](../00-product/platform-ops.md); this page does not repeat it.
 - Feature releases (`/app/admin/features`): global release mode per flag, with tenant allow-lists.

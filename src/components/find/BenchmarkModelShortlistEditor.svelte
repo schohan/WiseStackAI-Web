@@ -24,7 +24,7 @@
 	import type { ProjectMatchResult } from "../../lib/find";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "../registry/FilterSlider.svelte";
-	import { complianceGaps, filterModels, type ComplianceRequirementsInput } from "../../lib/find/model-filter";
+	import { filterModels } from "../../lib/find/model-filter";
 	import { resolveScenarioDiscovery } from "../../lib/find/scenario-discovery";
 	import { modelAccessGap, pricedHost, type ModelAccess } from "../../lib/find/model-access";
 	import { fetchModelAccess, modelAccessGapLabel } from "../../lib/find/model-access-api";
@@ -82,8 +82,6 @@
 		requireImageInput?: boolean;
 		/** The scenario's task (filter layer 3). It starts the task filter, and the person can show all. */
 		initialDiscovery?: { categoryId: string; taskId?: string } | null;
-		/** The project's compliance requirements (filter layer 2). Models that miss them are never offered. */
-		projectCompliance?: ComplianceRequirementsInput | null;
 	}
 
 	let {
@@ -113,7 +111,6 @@
 		promptPreview = "",
 		requireImageInput = false,
 		initialDiscovery = null,
-		projectCompliance = null,
 	}: Props = $props();
 
 	/** The org's model access lists (filter layer 1). Null until loaded. */
@@ -142,21 +139,17 @@
 		}),
 	);
 
-	// Layers 1 and 2 are hard: models that fail them are never listed. Layer 3 (the scenario) is the task filter below.
+	// Layer 1 is hard: models that fail it are never listed. Layer 2 (the scenario) is the task filter below.
 	const layered = $derived(filterModels(pricedModels, {
 		orgGap: (model) => modelAccessGap(accessFacts(model), orgAccess),
-		compliance: projectCompliance,
-		complianceOf: (model) => model.compliance,
 		discoveryCapabilitiesOf: (model) => model.discoveryCapabilities ?? [],
 	}));
-	/** Shortlisted models the org's lists or the project's compliance requirements rule out, and why. */
+	/** Shortlisted models the org's lists rule out, and why. */
 	const blockedShortlist = $derived(
 		allModels.flatMap((model) => {
 			if (!shortlistedIds.has(model._id)) return [];
 			const orgReason = modelAccessGapLabel(accessFacts(model), orgAccess);
-			if (orgReason) return [{ model, reason: orgReason }];
-			const gaps = complianceGaps(model.compliance, projectCompliance);
-			return gaps.length ? [{ model, reason: `doesn't meet this project's requirements: ${gaps.join(", ")}` }] : [];
+			return orgReason ? [{ model, reason: orgReason }] : [];
 		}),
 	);
 
@@ -285,7 +278,7 @@
 	/** The task filter still shows the scenario's task, so the list is narrowed to the scenario. */
 	const scenarioFilterOn = $derived(Boolean(scenarioDiscovery && categoryId === scenarioDiscovery.categoryId && taskId === scenarioDiscovery.taskId));
 	const outsideScenario = $derived(scenarioDiscovery
-		? filterModels(rangeModels, { complianceOf: () => undefined, discoveryCapabilitiesOf: discoveryCapabilities, scenarioTasks: scenarioDiscovery.tasks }).outsideScenario
+		? filterModels(rangeModels, { discoveryCapabilitiesOf: discoveryCapabilities, scenarioTasks: scenarioDiscovery.tasks }).outsideScenario
 		: 0);
 
 	function showScenarioFit(on: boolean) {
@@ -543,11 +536,6 @@
 				layered.hiddenByOrgList.creator ? `${layered.hiddenByOrgList.creator} by the creator list` : "",
 				layered.hiddenByOrgList.host ? `${layered.hiddenByOrgList.host} by the hosting provider list` : "",
 			].filter(Boolean).join(", ")}.
-		</p>
-	{/if}
-	{#if layered.hiddenByProject > 0}
-		<p class="text-xs text-ink-muted" role="note">
-			{layered.hiddenByProject} {layered.hiddenByProject === 1 ? "model is" : "models are"} hidden because {layered.hiddenByProject === 1 ? "it doesn't" : "they don't"} meet this project's compliance requirements.
 		</p>
 	{/if}
 	{#if scenarioDiscovery && !loading}

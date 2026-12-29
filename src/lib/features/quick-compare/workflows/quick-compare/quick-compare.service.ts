@@ -33,15 +33,11 @@ import { WorkloadProfileService } from "../../../finops/workflows/portfolio/work
 import { ModelScoringService } from "../../../model-scoring/workflows/scoring/model-scoring.service";
 import { ScoringProfileValidationError } from "../../../model-scoring/workflows/scoring/model-scoring.schema";
 import { SystemConfigService } from "../../../../modules/system-config/system-config.service";
-import { ComplianceService } from "../../../../modules/compliance/compliance.service";
-import { getComplianceAccess } from "../../../../modules/compliance/compliance-access";
-import { CompliancePolicyRepository } from "../../../../modules/compliance/compliance.repository";
 import { recordProviderCosts } from "../../../spend/workflows/provider-cost/provider-cost.service";
 import { resolveInferenceCredentials } from "../../../model-ingestion/workflows/source-management/resolve-credentials";
 import { PromptNotFoundError } from "../../../../modules/prompts/prompt.schema";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { BenchmarkScenarioService } from "../../../../modules/benchmark-scenarios/benchmark-scenario.service";
-import { assertModelsMeetProjectCompliance } from "../../../../modules/projects/project-model-filter";
 import { JobQueueRepository } from "../../../../modules/job-queue/job-queue.repository";
 import { JobConflictError } from "../../../../modules/job-queue/job-queue.schema";
 import { DEFAULT_MOCK_SCENARIO } from "../../../../modules/model-run/mock-caller";
@@ -359,10 +355,6 @@ export class QuickCompareService {
     if (scenarioId) await new BenchmarkScenarioService(this.db).getScenario(scenarioId);
 
     const resolvedModels = await this.resolveSnapshotModels(input);
-    await assertModelsMeetProjectCompliance(this.db, this.orgId, input.projectId, {
-      by: "inferenceId",
-      ids: resolvedModels.map((model) => model.inferenceId),
-    });
     const attachments = await this.resolveAttachments(input.attachmentFileIds, resolvedModels);
     const creditsEstimated = estimateQuickCompareCredits(resolvedModels.length);
     const now = new Date();
@@ -574,11 +566,6 @@ export class QuickCompareService {
           inferenceIds: input.inferenceIds,
         })
       : trial.models;
-    // The project's requirements may have changed since the last run, so check every rerun.
-    await assertModelsMeetProjectCompliance(this.db, this.orgId, trial.projectId, {
-      by: "inferenceId",
-      ids: nextModels.map((model) => model.inferenceId),
-    });
     const previousAttachments = trial.attachments ?? [];
     const nextAttachments = await this.resolveAttachments(
       input.attachmentFileIds === undefined
@@ -730,35 +717,6 @@ export class QuickCompareService {
           : new QuickCompareInvalidStateError(err.message);
       }
       throw err;
-    }
-
-    const activePolicies = await new CompliancePolicyRepository(
-      this.db,
-      this.orgId,
-    ).list(true);
-    const hasActivePolicies = activePolicies.length > 0 &&
-      (await getComplianceAccess(this.db, this.orgId)).policiesEnabled;
-    if (hasActivePolicies) {
-      const resolvedCatalog = await this.registry.resolveCatalogModelIds(
-        resolvedModels.map((model) => model.inferenceId),
-      );
-      const catalogModels = await this.modelRepo.findModelsByIds(
-        resolvedCatalog.modelIds.map((id) => new ObjectId(id)),
-      );
-      const compliant = await new ComplianceService(
-        this.db,
-        this.orgId,
-      ).filterModels(catalogModels);
-      const allowedIds = new Set(compliant.allowed.map((model) => model._id.toString()));
-      resolvedModels = resolvedModels.filter((model) => {
-        const id = resolvedCatalog.byInferenceId[model.inferenceId];
-        return id != null && allowedIds.has(id);
-      });
-      if (resolvedModels.length === 0) {
-        throw new QuickCompareInvalidStateError(
-          "No models satisfy the organization compliance policy",
-        );
-      }
     }
 
     // Org model access (filter layer 1): chosen models are refused by name; top-N picks skip them.

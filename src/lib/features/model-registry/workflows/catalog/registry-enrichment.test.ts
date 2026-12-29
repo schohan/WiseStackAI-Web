@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveRegistryEnrichment } from "./registry-enrichment";
 import type { InferenceModelDocument } from "./inference-model.schema";
-import type { ModelDocument, ProviderDocument } from "./model-registry.schema";
+import type { ModelDocument } from "./model-registry.schema";
 import { ObjectId } from "mongodb";
 
 describe("resolveRegistryEnrichment", () => {
@@ -178,18 +178,4 @@ describe("resolveRegistryEnrichment", () => {
     expect(enrichment.hostingEndpoints?.[0]?.maxCompletionTokens).toBe(115200);
   });
 
-  it("derives compliance hints from provider certifications", () => {
-    const doc = { _id: new ObjectId(), id: "openai/gpt-4o" } as InferenceModelDocument;
-    const provider = {
-      _id: new ObjectId(),
-      complianceCertifications: ["HIPAA BAA", "SOC 2 Type II"],
-      dataProcessingLocations: ["US"],
-      regions: ["us-east-1"],
-    } as ProviderDocument;
-
-    const enrichment = resolveRegistryEnrichment(doc, undefined, provider);
-    expect(enrichment.complianceHints?.hipaa).toBe(true);
-    expect(enrichment.complianceHints?.soc2).toBe(true);
-    expect(enrichment.providerComplianceCertifications).toContain("HIPAA BAA");
-  });
 });

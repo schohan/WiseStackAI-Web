@@ -93,7 +93,6 @@ export function decisionRecord(input: DecisionRecordInput): BenchmarkDocument {
     providerName: input.model.providerSlug,
     ...input.model.costs,
     performanceScores: {},
-    complianceStatus: {},
     latencyEstimates: { p50: null, p95: null, p99: null },
     rationale: input.reason,
   };

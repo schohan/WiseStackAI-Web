@@ -24,12 +24,6 @@ export interface ListedProviderModel {
   displayName: string;
 }
 
-const DEFAULT_COMPLIANCE = {
-  hipaa: false,
-  gdpr: false,
-  soc2: false,
-  dataResidency: [] as string[],
-};
 
 export function stagedExternalId(catalogSlug: string, modelId: string): string {
   if (modelId.startsWith(`${catalogSlug}/`)) return modelId;
@@ -158,7 +152,6 @@ async function ensureCatalogProvider(
     authMethod: connection.adapter === "anthropic" ? "x-api-key" : "bearer",
     regions: [],
     dataProcessingLocations: [],
-    complianceCertifications: [],
     termsUrl: connection.termsUrl ?? null,
     sourceKeys: { direct: slug },
     crawlStatus: "approved",
@@ -277,7 +270,6 @@ export async function ingestDirectProviderModels(
           pricing: { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
           leaderboardScores: {},
           deploymentOptions: ["api"],
-          compliance: DEFAULT_COMPLIANCE,
           status: "active",
           dataQuality: "partial",
           primarySource: "direct",

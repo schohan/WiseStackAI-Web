@@ -1,7 +1,6 @@
 import { modelCreatorLabel } from "../../../model-registry/workflows/catalog/model-creator-label";
 import type {
   ModelLeaderboardScores,
-  ModelCompliance,
   ModelDocument,
   ModelPricing,
   OpenRouterEndpoint,
@@ -16,12 +15,6 @@ import { isOpenRouterNonProviderId } from "../../../model-registry/workflows/cat
 import type { OpenRouterModel } from "./openrouter-client";
 import type { OpenRouterPublicEndpoint } from "./openrouter-endpoints-client";
 
-const DEFAULT_COMPLIANCE: ModelCompliance = {
-  hipaa: false,
-  gdpr: false,
-  soc2: false,
-  dataResidency: [],
-};
 
 function parsePerTokenPrice(value: string | undefined): number {
   if (!value) return 0;
@@ -203,7 +196,6 @@ export interface StagedModelUpsertFromOpenRouter {
   contextWindow: number;
   pricing: ModelPricing;
   deploymentOptions: string[];
-  compliance: ModelCompliance;
   leaderboardScores: ModelLeaderboardScores;
   artificialAnalysis: {
     modelSlug: string;
@@ -244,7 +236,6 @@ export function buildStagedModelUpsertFromOpenRouter(
     contextWindow: model.context_length ?? 0,
     pricing: pricingFromOpenRouterModel(model),
     deploymentOptions: ["api"],
-    compliance: DEFAULT_COMPLIANCE,
     leaderboardScores,
     artificialAnalysis: {
       modelSlug: model.id,

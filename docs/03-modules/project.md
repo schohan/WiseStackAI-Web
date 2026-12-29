@@ -21,7 +21,7 @@ Quick Compare picks one.
 - In a team context the list shows that team's non-private projects plus the caller's private ones;
   in org context it shows org-wide projects plus the caller's own.
 - Permissions: `project.read`, `project.create` (create, clone), `project.update`, `project.delete`.
-- Renaming, editing description or compliance requirements, archiving and deleting also need the
+- Renaming, editing the description, archiving and deleting also need the
   caller to be the owner, an org admin or a superadmin.
 - Datasets, synthesis jobs and prompts require a `projectId` and follow that project's access.
   Benchmarks and runs refuse a dataset or prompt from another project.
@@ -49,7 +49,7 @@ drift watch on (`ProjectDeleteBlockedError`).
 
 ```
 { _id, organizationId, teamId | null, name, description?,
-  requirements: { taskType, minPerformance?, compliance?, providers?, deployment?, minContextWindow? },
+  requirements: { taskType, minPerformance?, providers?, deployment?, minContextWindow? },
   visibility: "private" | "team" | "org", status?: "active" | "archived",
   createdBy, ownerId?, pinnedPrompt?: { templateId, version, pinnedAt, pinnedBy },
   createdAt, updatedAt }
@@ -85,7 +85,6 @@ Folder: `pages/api/orgs/[orgId]/projects/`.
 | `lib/modules/projects/project.service.ts` | Create/update/delete/clone, limits, delete rules, registry match |
 | `lib/modules/projects/project-access.ts` | Visibility checks for routes and child resources |
 | `lib/modules/projects/project-owner.ts` | Ownership, transfer, reassignment on departure |
-| `lib/modules/projects/project-model-filter.ts` | Refuses models outside the project's compliance requirements |
 
 ## Not built
 

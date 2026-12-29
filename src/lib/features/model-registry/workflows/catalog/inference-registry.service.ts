@@ -10,7 +10,6 @@ import { InferenceModelRepository } from "./inference-model.repository";
 import { modelReadsImages } from "../../../../model-image-input";
 import type {
   ModelLeaderboardScores,
-  ModelCompliance,
   ModelDocument,
   ModelPricing,
   ModalityPricing,
@@ -42,7 +41,6 @@ import {
   registryCapabilityMatchesFilter,
   REGISTRY_CAPABILITY_FILTER_OPTIONS,
 } from "./registry-capabilities";
-import { complianceGaps } from "../../../../find/model-filter";
 import { hasKnownPrice } from "./model-pricing";
 
 function jsonPlain(v: unknown): unknown {
@@ -527,27 +525,6 @@ function normalizeRegistryStatus(raw: string | undefined): string {
   return s;
 }
 
-function complianceFromInferenceDoc(
-  doc: InferenceModelDocument,
-): ModelCompliance | undefined {
-  const d = doc as Record<string, unknown>;
-  const c = d.compliance;
-  if (c && typeof c === "object" && !Array.isArray(c)) {
-    const r = c as Record<string, unknown>;
-    const dr = r.dataResidency ?? r.data_residency;
-    const dataResidency = Array.isArray(dr)
-      ? dr.filter((x): x is string => typeof x === "string")
-      : [];
-    return {
-      hipaa: Boolean(r.hipaa),
-      gdpr: Boolean(r.gdpr),
-      soc2: Boolean(r.soc2 ?? r.soc_2),
-      dataResidency,
-    };
-  }
-  return undefined;
-}
-
 function deploymentOptionsFromInferenceDoc(
   doc: InferenceModelDocument,
 ): string[] | undefined {
@@ -749,14 +726,6 @@ function rowPassesCapabilityFilters(
   return registryCapabilityMatchesFilter(row.outputModalities, caps ?? []);
 }
 
-function rowPassesCompliance(
-  row: RegistryInferenceListRow,
-  compliance: InferenceRegistryFilters["compliance"],
-): boolean {
-  // Same rule as the benchmark and Quick Compare pickers (filter layer 2).
-  return complianceGaps(row.compliance, compliance).length === 0;
-}
-
 function rowPassesLeaderboardScoreThresholds(
   row: RegistryInferenceListRow,
   thresholds: Record<string, number> | undefined,
@@ -942,7 +911,6 @@ export class InferenceRegistryService {
         contextTokens,
         pricing,
         leaderboardScores,
-        compliance: complianceFromInferenceDoc(doc),
         deploymentOptions: deploymentOptionsFromInferenceDoc(doc),
         catalogModelId: catalogModelIdFromInferenceDoc(doc, catalog),
         status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),
@@ -952,7 +920,6 @@ export class InferenceRegistryService {
         ...listFieldsFromEnrichment(enrichment),
       };
 
-      if (!rowPassesCompliance(row, filters.compliance)) continue;
       if (filters.modelAccess && modelAccessGap(row, filters.modelAccess)) continue;
       if (!rowPassesLeaderboardScoreThresholds(row, filters.leaderboardScores)) continue;
 
@@ -1160,7 +1127,6 @@ export class InferenceRegistryService {
       contextTokens,
       pricing,
       leaderboardScores,
-      compliance: complianceFromInferenceDoc(doc),
       deploymentOptions: deploymentOptionsFromInferenceDoc(doc),
       catalogModelId: catalogModelIdFromInferenceDoc(doc, catalog),
       status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),

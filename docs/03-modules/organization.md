@@ -37,6 +37,21 @@ Status is `active`, `suspended` or `deactivated`; `deactivated` is treated like 
 
 Data is kept. Steps and checks: [runbook 12](../runbooks/12-org-suspension-and-deletion.md).
 
+### Model access
+
+Which model creators and hosting providers an org may use (`lib/modules/model-access/`), stored at
+`organizations.settings.modelAccess` and edited at **Settings → Model access**
+(`pages/app/settings/model-access.astro`, `PUT /api/orgs/[orgId]/model-access`, `org.manage`).
+The model filter (`lib/find/model-filter.ts`) applies two layers:
+
+1. Org model access (creators and hosts). Hard; the server refuses runs with 400
+   `MODELS_OUTSIDE_ORG_ACCESS` (`lib/modules/model-access/model-refusal.ts`).
+2. The scenario's discovery task. Soft; pickers only.
+
+There are no compliance filters. HIPAA, GDPR and SOC 2 depend on the host, the contract and how data is
+handled, not on the model. The `compliancePolicies` collection, the projects' `requirements.compliance`
+and the catalog's compliance fields may still hold old values; nothing reads them, apart from migrations.
+
 ## Data
 
 `organizations` (`lib/modules/organization/organization.schema.ts`):

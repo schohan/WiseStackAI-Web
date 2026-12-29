@@ -60,7 +60,6 @@ import { findApprovalWatches, findApprovalsToReplace, supersedePreviousApprovals
 import { isSupersededApproval } from "../../../../find/approval-scope";
 import { BenchmarkPromptChoiceError } from "./prompt-choice";
 import { ProjectRepository } from "../../../../modules/projects/project.repository";
-import { assertModelsMeetProjectCompliance } from "../../../../modules/projects/project-model-filter";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { describeMissingSlots, missingTemplateSlots } from "../../../../prompt-template-render";
 import { criteriaDatasetProblem, extractionDatasetProblem, FIELD_METRIC_IDS, type DatasetField } from "../../../../dataset-task-types";
@@ -129,7 +128,6 @@ import {
   DecisionWithoutBenchmarkError,
   shortlistedModel,
 } from "./decision-without-benchmark";
-import { ComplianceService } from "../../../../modules/compliance/compliance.service";
 import { NotificationService } from "../../../../modules/notification/notification.service";
 import { WebhookService } from "../../../../modules/webhook/webhook.service";
 import type {
@@ -284,7 +282,7 @@ export class BenchmarkService {
       }
 
       await this.validateModelsExist(input.modelIds ?? []);
-      await this.assertJudgeAllowed(input.config?.judge?.modelId, input.projectId);
+      await this.assertJudgeAllowed(input.config?.judge?.modelId);
       await this.checkBenchmarkLimit();
     } else if (input.modelIds?.length) {
       await this.validateModelsExist(input.modelIds);
@@ -1931,11 +1929,7 @@ export class BenchmarkService {
     }
 
     await this.validateModelsExist(modelIds);
-    await assertModelsMeetProjectCompliance(this.db, this.orgId, definition.projectId, {
-      by: "catalogModelId",
-      ids: modelIds,
-    });
-    await this.assertJudgeAllowed(config.judge?.modelId, definition.projectId);
+    await this.assertJudgeAllowed(config.judge?.modelId);
     await this.checkBenchmarkLimit();
     const refused = refusedRunControl(config);
     if (refused) throw new BenchmarkInvalidStateError(definition.status, "run", refused);
@@ -2905,17 +2899,13 @@ export class BenchmarkService {
     results: Omit<BenchmarkResultDocument, "_id">[],
     models: ModelDocument[],
   ): Promise<NonNullable<BenchmarkDocument["recommendations"]>> {
-    const compliant = await new ComplianceService(
-      this.db,
-      this.orgId,
-    ).filterModels(models);
     const outsideOrgAccess = new Set(
       (await modelsOutsideOrgAccess(this.db, this.orgId, {
         by: "catalogModelId",
-        ids: compliant.allowed.map((model) => model._id.toString()),
+        ids: models.map((model) => model._id.toString()),
       })).map((model) => model.id),
     );
-    models = compliant.allowed.filter((model) => !outsideOrgAccess.has(model._id.toString()));
+    models = models.filter((model) => !outsideOrgAccess.has(model._id.toString()));
     // Under a hosting list, cost is projected at the cheapest allowed host, not the model's list price.
     const hostPrices = await hostPricesFor(this.db, this.orgId, {
       by: "catalogModelId",
@@ -3077,7 +3067,6 @@ export class BenchmarkService {
         : {}),
       ...(projection ? projectionFields(projection) : {}),
       performanceScores: entry.modelResult.scores,
-      complianceStatus: modelComplianceStatus(entry.model),
       latencyEstimates: {
         p50: entry.avgLatency,
         p95: entry.model.latency?.p95 ?? null,
@@ -3337,18 +3326,13 @@ export class BenchmarkService {
         `One or more model IDs are invalid or inactive`,
       );
     }
-    await new ComplianceService(this.db, this.orgId).assertModelsAllowed(modelIds);
     await assertModelsMeetOrgAccess(this.db, this.orgId, { by: "catalogModelId", ids: modelIds });
   }
 
-  /** The judge reads every case and answer, so it must pass the same org and project checks as a candidate. */
-  private async assertJudgeAllowed(
-    judgeModelId: string | undefined,
-    projectId: ObjectId | string | null | undefined,
-  ): Promise<void> {
+  /** The judge reads every case and answer, so it must pass the same org check as a candidate. */
+  private async assertJudgeAllowed(judgeModelId: string | undefined): Promise<void> {
     if (!judgeModelId) return;
     await assertModelsMeetOrgAccess(this.db, this.orgId, { by: "catalogModelId", ids: [judgeModelId] });
-    await assertModelsMeetProjectCompliance(this.db, this.orgId, projectId, { by: "catalogModelId", ids: [judgeModelId] });
   }
 
   private async loadJudgeModel(modelId: string): Promise<ModelDocument | null> {
@@ -3416,19 +3400,6 @@ export class BenchmarkService {
       throw new BenchmarkLimitError(limit);
     }
   }
-}
-
-function modelComplianceStatus(model: ModelDocument): {
-  hipaa: boolean;
-  gdpr: boolean;
-  soc2: boolean;
-} {
-  const c = model.compliance;
-  return {
-    hipaa: c?.hipaa ?? false,
-    gdpr: c?.gdpr ?? false,
-    soc2: c?.soc2 ?? false,
-  };
 }
 
 function latencyP50Ms(model: ModelDocument): number | null {

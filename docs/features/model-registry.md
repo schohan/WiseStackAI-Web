@@ -24,7 +24,7 @@ Compare at `/app/compare`.
 Steps:
 
 1. `RegistryBrowser.svelte` calls `GET /api/registry/inference-models` (filters: provider, capability, context,
-   price, compliance, leaderboard score, status, multi-host) and `GET /api/registry/inference-models/by-ref` for
+   price, leaderboard score, status, multi-host) and `GET /api/registry/inference-models/by-ref` for
    detail. Both read `inferenceModels` through `InferenceRegistryService`.
 2. `GET /api/registry/discovery-categories` returns the task categories used by the filters.
 3. The older `GET /api/models`, `GET /api/models/[modelId]`, `GET /api/models/compare` (2–10 ids) and
@@ -58,13 +58,12 @@ Invariants:
 
 ### Edit catalog records
 
-Trigger: a superadmin edits a model, provider, discovery category or staged compliance data.
+Trigger: a superadmin edits a model, provider or discovery category.
 
 - `POST /api/admin/models`, `PUT` / `DELETE /api/admin/models/[modelId]` create, update and deprecate staged catalog
   models (deprecate sets `status: deprecated` and `deprecatedAt`). Audited as `model.create|update|deprecate`.
 - `PUT /api/admin/providers/[providerId]` updates provider metadata (name, website, regions, data locations,
-  certifications, terms URL).
-- `PATCH /api/admin/registry/staged-models/[stagedModelId]/compliance` patches staged compliance fields.
+  terms URL).
 - `/api/admin/registry/discovery-categories` (GET, POST, PUT) edits task categories
   (`/app/admin/discovery-categories`).
 - `GET /api/admin/registry/inference-models` and `by-ref` list and open live rows on the **Inference** tab.
@@ -74,8 +73,8 @@ Trigger: a superadmin edits a model, provider, discovery category or staged comp
 | Check | Routes |
 | --- | --- |
 | Session only (`requireAuth`) | `pages/api/models/`, `pages/api/providers/`, `pages/api/registry/` |
-| `requireSuperadmin` | `pages/api/admin/models/`, `pages/api/admin/providers/`, `discovery-categories.ts`, staged `compliance.ts` |
-| `requireSuperadminOrNotFound` | `pages/api/admin/registry/staged-models/` (except compliance), `pages/api/admin/registry/inference-models/` |
+| `requireSuperadmin` | `pages/api/admin/models/`, `pages/api/admin/providers/`, `discovery-categories.ts` |
+| `requireSuperadminOrNotFound` | `pages/api/admin/registry/staged-models/`, `pages/api/admin/registry/inference-models/` |
 
 The RBAC catalog defines `model.browse` and `model.manage`, but no registry route checks either. `/app/admin/registry`
 redirects non-superadmins to 404.

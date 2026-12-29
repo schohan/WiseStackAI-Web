@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoClient, ObjectId } from "mongodb";
 import { startTestMongo, testDbName, type TestMongo } from "../../helpers/mongodb";
 import { ReportService } from "../../../lib/modules/report/report.service.js";
-import { REPORT_SNAPSHOTS_COLLECTION } from "../../../lib/modules/report/report.schema.js";
+import { REPORT_SNAPSHOTS_COLLECTION, type ReportSnapshotDocument } from "../../../lib/modules/report/report.schema.js";
 import { PROJECTS_COLLECTION } from "../../../lib/modules/projects/project.schema.js";
 
 describe("Audit-Ready Reports", () => {
@@ -55,22 +55,12 @@ describe("Audit-Ready Reports", () => {
     expect(await new ReportService(db, secondOrg).list()).toEqual([]);
   });
 
-  it("exports conformity findings when an approved model is missing from the registry", async () => {
-    const db = client.db(testDbName("conformity-report"));
-    const orgId = new ObjectId();
-    const modelId = String(new ObjectId());
-    await db.collection("benchmarks").insertOne({
-      organizationId: orgId, updatedAt: new Date(), approvedModel: { modelId },
-    });
-    const service = new ReportService(db, orgId);
-    const report = await service.generate("compliance_conformity", new ObjectId());
-
-    expect(JSON.parse(service.serialize(report, "json")).payload.posture).toMatchObject({
-      counts: { compliant: 0, noncompliant: 0, manualReview: 1 },
-      approvedModels: [{ modelId, policyEvaluation: { decision: "manual_review" } }],
-    });
-    expect(service.serialize(report, "csv")).toContain(modelId);
-    expect(service.serialize(report, "csv")).toContain("manual_review");
+  it("still downloads a compliance report saved before those reports were removed", () => {
+    const saved = {
+      _id: new ObjectId(), organizationId: new ObjectId(), type: "compliance_conformity", schemaVersion: 1,
+      generatedAt: new Date(), generatedBy: new ObjectId(), payload: { posture: { approvedModels: [{ modelId: "model-a" }] } },
+    } as unknown as ReportSnapshotDocument;
+    expect(new ReportService(client.db(testDbName("old-report")), saved.organizationId).serialize(saved, "csv")).toContain("model-a");
   });
 
   it("exports cost planning for an unpriced project and excludes archived projects", async () => {

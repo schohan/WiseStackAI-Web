@@ -269,10 +269,6 @@ export function resolveRegistryEnrichment(
     or?.expirationDate ??
     toIsoDate(catalog?.deprecatedAt ?? d.expiration_date ?? d.expirationDate);
 
-  const complianceFromProvider = catalogProvider
-    ? deriveComplianceHints(catalogProvider)
-    : undefined;
-
   return {
     description,
     inputModalities,
@@ -300,9 +296,6 @@ export function resolveRegistryEnrichment(
         (d.pricing as Record<string, unknown> | undefined),
     ),
     reasoning: or?.reasoning ?? undefined,
-    providerRegions: catalogProvider?.regions,
-    providerComplianceCertifications: catalogProvider?.complianceCertifications,
-    complianceHints: complianceFromProvider,
     medianTimeToFirstTokenSeconds:
       catalog?.latency?.medianTimeToFirstTokenSeconds ??
       catalog?.artificialAnalysis?.medianTimeToFirstTokenSeconds ??
@@ -311,25 +304,6 @@ export function resolveRegistryEnrichment(
       catalog?.latency?.medianOutputTokensPerSecond ??
       catalog?.artificialAnalysis?.medianOutputTokensPerSecond ??
       undefined,
-  };
-}
-
-function deriveComplianceHints(provider: ProviderDocument): {
-  hipaa?: boolean;
-  gdpr?: boolean;
-  soc2?: boolean;
-  dataResidency?: string[];
-} {
-  const certs = provider.complianceCertifications.map((c) => c.toLowerCase());
-  const regions = provider.dataProcessingLocations.length
-    ? provider.dataProcessingLocations
-    : provider.regions;
-
-  return {
-    hipaa: certs.some((c) => c.includes("hipaa")),
-    gdpr: certs.some((c) => c.includes("gdpr")),
-    soc2: certs.some((c) => c.includes("soc2") || c.includes("soc 2")),
-    dataResidency: regions.length > 0 ? regions : undefined,
   };
 }
 

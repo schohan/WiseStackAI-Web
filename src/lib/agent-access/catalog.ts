@@ -125,7 +125,7 @@ export const CAPABILITIES: readonly Capability[] = [
   entry({
     id: "compare-models",
     group: "Models",
-    summary: "Compare selected models on cost, latency, and compliance.",
+    summary: "Compare selected models on cost and latency.",
     permission: "model.browse",
     completion: "sync",
     mcpTool: "compare_models",
@@ -136,7 +136,7 @@ export const CAPABILITIES: readonly Capability[] = [
     ],
     resultFields: [
       { name: "models", type: "string[]", required: true, description: "Models included in the comparison." },
-      { name: "dimensions", type: "string", required: true, description: "Cost, latency, and compliance dimensions." },
+      { name: "dimensions", type: "string", required: true, description: "Performance, cost and latency dimensions." },
     ],
     errors: ["VALIDATION_ERROR"],
     exampleArgs: { modelIds: ["model_a", "model_b"] },

@@ -93,9 +93,6 @@
 		add("minContextTokens", `Context ${formatContextFilterValue(filters.minContextTokens)}`);
 		add("maxPriceInput", `Input ${formatPriceFilterMax(filters.maxPriceInput, REGISTRY_PRICE_INPUT_MAX)}`);
 		add("maxPriceOutput", `Output ${formatPriceFilterMax(filters.maxPriceOutput, REGISTRY_PRICE_OUTPUT_MAX)}`);
-		add("hipaa", "HIPAA");
-		add("gdpr", "GDPR");
-		add("soc2", "SOC 2");
 		add("multiHostOnly", "Multi-host only");
 		add("minUptimePercent", `Uptime ≥ ${filters.minUptimePercent}%`);
 		add("minMmluPercent", `MMLU ${formatLeaderboardScoreFilterMin(filters.minMmluPercent)}`);
@@ -162,9 +159,6 @@
 			params.set("maxPriceOutput", String(filters.maxPriceOutput));
 		}
 		if (filters.status) params.set("status", filters.status);
-		if (filters.hipaa) params.set("hipaa", "true");
-		if (filters.gdpr) params.set("gdpr", "true");
-		if (filters.soc2) params.set("soc2", "true");
 		if (filters.multiHostOnly) params.set("multiHost", "true");
 		if (filters.minUptimePercent > 0) {
 			params.set("minUptime", String(filters.minUptimePercent));

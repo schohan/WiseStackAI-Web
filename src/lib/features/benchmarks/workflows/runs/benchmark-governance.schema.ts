@@ -134,7 +134,6 @@ export const DRIFT_WATCH_TYPES = [
   "pricing",
   "capability",
   "deprecation",
-  "terms",
   "new_model",
 ] as const;
 

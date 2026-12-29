@@ -1951,11 +1951,6 @@
 				<AdminRegistryModelDetailPanel
 						data={detailData}
 						onOpenJson={openJsonModal}
-						onComplianceSaved={() => {
-							if (detailData?.kind === "staged" && detailData.id) {
-								void openStagedDetail(detailData.id);
-							}
-						}}
 					/>
 				{/if}
 			</div>

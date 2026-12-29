@@ -44,7 +44,6 @@ export interface Recommendation {
   costProjection?: ProjectedCost;
   observedTestRunEconomics?: ObservedTestRunCost;
   performanceScores: Record<string, number>;
-  complianceStatus: Record<string, boolean>;
   latencyEstimates: LatencyEstimates;
   rationale: string;
 }

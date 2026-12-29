@@ -22,7 +22,6 @@ import {
 	STAGED_MODELS_COLLECTION,
 	type ModelDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
-import { ComplianceService } from "../../../../modules/compliance/compliance.service";
 import { PROJECTS_COLLECTION, type ProjectDocument } from "../../../../modules/projects/project.schema";
 import { getDriftAccess } from "./drift-access";
 import {
@@ -235,10 +234,9 @@ async function runOneWatch(
 		.find({ _id: { $ne: approvedModel._id }, status: "active" })
 		.limit(500)
 		.toArray();
-	const allowed = await new ComplianceService(db, organizationId).filterModels(alternatives);
 	const challengers = selectSimilarChallengers({
 		approvedModel,
-		candidates: await filterByOrgAccess(db, organizationId, allowed.allowed),
+		candidates: await filterByOrgAccess(db, organizationId, alternatives),
 		requirements: project?.requirements,
 		workload: profile.scenarios.base,
 		maxChallengers: resolveMaxChallengers(watch.driftWatch),
@@ -353,7 +351,6 @@ async function applyOutcome(
 				challengerRunCost: outcome.runCosts[challengerId] ?? null,
 			},
 			reBenchmarkId: new ObjectId(outcome.benchmarkId),
-			compliance: { current: approvedModel.compliance, alternative: challenger.compliance },
 			confidence: approvedModel.dataQuality === "complete" ? 0.95 : approvedModel.dataQuality === "partial" ? 0.75 : 0.5,
 			dataQuality: approvedModel.dataQuality,
 			severity: savings.percent >= 30 ? "warning" : "info",

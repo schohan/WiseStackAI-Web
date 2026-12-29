@@ -14,7 +14,6 @@ const ALERT_TYPE_LABELS: Record<string, string> = {
 	pricing: "Pricing changed on a watched model",
 	capability: "Capability or benchmark shift detected",
 	deprecation: "A watched model is being deprecated",
-	terms: "Terms or compliance posture changed",
 	workload: "Scores declined on your canonical dataset",
 	new_model: "A new model may fit this scenario",
 };

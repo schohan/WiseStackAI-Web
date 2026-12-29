@@ -2,15 +2,14 @@
 
 ## Purpose
 
-Side-by-side comparison of 2 to 10 registry models on performance, cost, compliance and latency, computed from registry data on each request.
+Side-by-side comparison of 2 to 10 registry models on performance, cost and latency, computed from registry data on each request.
 
 ## What it does
 
-`AnalysisService.compareModels(modelIds, projectId?, planning?)` returns the models and four dimensions:
+`AnalysisService.compareModels(modelIds, projectId?, planning?)` returns the models and three dimensions:
 
 - **Performance**: the models' `leaderboardScores`, normalized per score key so the best model gets 100. Missing values are `null`.
 - **Cost**: input and output pricing with per-request, monthly and annual projections. The scenario is an inline one (`inlineScenario`), or the effective workload profile of the project or org (`workloadProfile.scenario`: `low`, `base` or `high`). With neither, it falls back to fixed daily token volumes (`COST_VOLUME_LEVELS`).
-- **Compliance**: HIPAA, GDPR, SOC 2 and data residency from the model record.
 - **Latency**: P50, P95, P99 from the model record.
 
 With a `projectId`, the project's matched models are merged into the list. The route rejects more than 10 ids; after the merge the service silently keeps the first 10.

@@ -94,7 +94,6 @@
 		{ id: "pricing", label: "Price changes" },
 		{ id: "capability", label: "Capabilities and scores" },
 		{ id: "deprecation", label: "Retirement" },
-		{ id: "terms", label: "Compliance and data residency" },
 		{ id: "new_model", label: "New models" },
 	] as const;
 
@@ -119,7 +118,8 @@
 		if (saving) return;
 		enabled = driftWatch?.enabled ?? false;
 		selectedTypes = new Set(
-			driftWatch?.types?.length ? driftWatch.types : ["economic", "pricing", "capability", "deprecation", "new_model"],
+			// A saved watch may list a type that is no longer offered.
+			driftWatch?.types?.length ? driftWatch.types.filter((type) => watchTypes.some((offered) => offered.id === type)) : ["economic", "pricing", "capability", "deprecation", "new_model"],
 		);
 	});
 

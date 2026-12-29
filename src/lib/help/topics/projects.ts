@@ -125,7 +125,7 @@ export const projectTopics = {
 					{ term: "Suggested models", text: "the highest rated in WiseStack's registry for this kind of work, one from another creator, and a cheaper one when a highly rated one exists." },
 					{ term: "Change models", text: "opens the full catalog and your collections." },
 					{ term: "Filters", text: "narrow by creator, capability, context window or price. A price slider at its right end means no limit." },
-					{ term: "Hidden models", text: "models your organization or this project's compliance rules don't allow are left out. A note says how many." },
+					{ term: "Hidden models", text: "models your organization doesn't allow are left out. A note says how many." },
 					{ term: "How many", text: "two or more to have something to compare, up to 25. Three to five is usually enough to read properly." },
 				],
 			},
@@ -285,7 +285,7 @@ export const projectTopics = {
 	},
 	"project-settings": {
 		title: "Project settings",
-		subtitle: "What the project is, what its models must meet, and who owns it.",
+		subtitle: "What the project is, its expected volume, and who owns it.",
 		purpose: "These settings apply to the whole project. The owner and organization admins can change them; other members can read them.",
 		sections: [
 			{
@@ -293,17 +293,6 @@ export const projectTopics = {
 				items: [
 					{ term: "Name", text: "what the AI does, in a few words." },
 					{ term: "Description", text: "optional. Shown under the project's name." },
-				],
-			},
-			{
-				title: "Compliance",
-				note: "Models that don't meet these rules aren't offered in this project, and a run with one is refused.",
-				items: [
-					{ term: "HIPAA", text: "tick it if prompts can hold health data from the US." },
-					{ term: "GDPR", text: "tick it if prompts can hold personal data of people in the EU." },
-					{ term: "SOC 2", text: "tick it if your organization needs suppliers with audited security controls." },
-					{ term: "Data residency", text: "regions the model must serve, separated by commas, such as EU, US. A model must serve every one, so list only what you need." },
-					{ term: "Active models that meet these requirements", text: "a count that updates as you change the rules. If it reaches 0, no model can be used. A model that lists nothing counts as not meeting a rule." },
 				],
 			},
 			{

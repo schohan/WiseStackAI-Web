@@ -15,7 +15,6 @@ export interface InferenceSelectionApiRow {
 	catalogModelId?: string;
 	providerLabel: string;
 	status?: string;
-	compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean; dataResidency?: string[] };
 	creatorSlug?: string;
 	hosts?: ModelHost[];
 }
@@ -40,7 +39,6 @@ export function inferenceRowToRegistryModel(
 		...(row.readsImages !== undefined && { readsImages: row.readsImages }),
 		...(row.discoveryCapabilities && { discoveryCapabilities: row.discoveryCapabilities }),
 		contextWindow: row.contextTokens,
-		...(row.compliance && { compliance: row.compliance }),
 		creatorSlug: row.creatorSlug ?? row.inferenceId.split("/")[0].toLowerCase(),
 		...(row.hosts && { hosts: row.hosts }),
 		pricing: {

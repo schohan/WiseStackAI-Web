@@ -8,8 +8,6 @@ import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
 import { getMongoDb } from "../../../lib/db-config";
-import { getComplianceAccess } from "../../../lib/modules/compliance/compliance-access";
-import { ObjectId } from "mongodb";
 
 export const prerender = false;
 
@@ -20,18 +18,10 @@ const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId) return Astro.redirect("/app/no-access");
 const isOrgAdmin = ctx.isSuperadmin || (ctx.permissionKeys?.includes("org.manage") ?? false);
 if (!isOrgAdmin) return Astro.redirect("/app/settings");
-const canConfigure = ctx.isSuperadmin ||
-  (ctx.permissionKeys?.includes("compliance.configure") ?? false);
-const canViewCompliance = ctx.isSuperadmin ||
-  (ctx.permissionKeys?.includes("compliance.view") ?? false);
 const canViewAudit = ctx.isSuperadmin ||
   (ctx.permissionKeys?.includes("audit.read") ?? false);
 const canExportAudit = ctx.isSuperadmin ||
   (ctx.permissionKeys?.includes("audit.export") ?? false);
-const access = await getComplianceAccess(db, new ObjectId(ctx.orgId));
-if (!canViewAudit && !access.policiesEnabled && !access.dashboardEnabled) {
-  return Astro.redirect("/app");
-}
 const canReadDecisions = ctx.isSuperadmin ||
   (ctx.permissionKeys?.includes("benchmark.read") ?? false);
 const canReadDatasets = ctx.isSuperadmin ||
@@ -53,13 +43,5 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
   {canReadDecisions && <DecisionApprovalSettings client:load orgId={ctx.orgId} />}
   {canReadDatasets && <PiiPolicySettings client:load orgId={ctx.orgId} />}
   <RunLimitsForm client:load orgId={ctx.orgId} />
-  <GovernanceDashboard
-    client:load
-    orgId={ctx.orgId}
-    {canConfigure}
-    {canViewAudit}
-    {canExportAudit}
-    policiesEnabled={canViewCompliance && access.policiesEnabled}
-    dashboardEnabled={canViewCompliance && access.dashboardEnabled}
-  />
+  {canViewAudit && <GovernanceDashboard client:load orgId={ctx.orgId} {canExportAudit} />}
 </SettingsLayout>

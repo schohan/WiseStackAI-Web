@@ -6,7 +6,7 @@ Watches two things and raises alerts:
 
 - **A comparison's model choice.** Asks the chosen model the same prompt again and alerts when the answer changes, or
   when a new matching model arrives.
-- **A project's approved model.** Alerts on catalog changes (price, status, capabilities, compliance terms, newly
+- **A project's approved model.** Alerts on catalog changes (price, status, capabilities, newly
   released or cheaper models), and can re-run the watched benchmark's canonical dataset to check whether a cheaper
   model keeps the scores.
 
@@ -60,7 +60,7 @@ Steps:
 1. Find benchmarks with `driftWatch.enabled`, a current approval, and not archived. Skip orgs with the flag off or
    `driftConfigs.enabled` false.
 2. Compare the approved model's catalog row with the last `driftWatchSnapshots` entry: price → `pricing`,
-   status deprecated → `deprecation`, capabilities → `capability`, compliance → `terms`.
+   status deprecated → `deprecation`, capabilities → `capability`.
 3. Look for eligible newer or cheaper models → `new_model`, and, with a workload profile and functional publishing
    off, a list-price `economic` alert above `economicSavingsThresholdPercent`.
 4. Upsert alerts by dedupe key into `driftAlerts`, notify, audit, and save the new snapshot.
@@ -78,7 +78,7 @@ Invariants:
 Trigger: the scheduled scan, when the org config has `publishFunctionalAlerts: true` (default off).
 
 1. For each watch with a canonical dataset, pick the approved model plus up to `maxChallengers` similar models
-   that pass project compliance and are projected cheaper (`drift-functional.ts`).
+   that org model access allows and are projected cheaper (`drift-functional.ts`).
 2. Estimate credits; skip the watch if above `maxCreditsPerRun`, or if its last re-check was sooner than the benchmark
    run limit allows.
 3. Create and submit an ordinary benchmark run (`runTrigger: "drift"`). It is charged as a `benchmark_run` job,
@@ -124,7 +124,7 @@ no Slack channel.
 | `driftConfigs` | write | Org config: `enabled`, `schedule`, `economicSavingsThresholdPercent` (default 15), `scoreTolerance`, `maxCreditsPerRun`, `publishFunctionalAlerts`, `notifyInApp`, scheduler lease |
 | `driftWatchSnapshots` | write | Last compared catalog snapshot per watched benchmark |
 | `benchmarks` | read/write `driftWatch` | Watches, approvals, re-benchmark runs |
-| `projects`, workload profiles, model registry | read | Compliance, savings projection, catalog rows |
+| `projects`, workload profiles, model registry | read | Savings projection, catalog rows |
 
 ## Config and flags
 

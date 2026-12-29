@@ -145,8 +145,7 @@ async function benchmark(overrides: Record<string, unknown> = {}) {
   });
   await db.collection(STAGED_MODELS_COLLECTION).insertOne({
     _id: modelId, providerId: new ObjectId(), identifier: `m-${modelId}`, displayName: "M", capabilities: [], contextWindow: 4096,
-    pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" }, leaderboardScores: {}, deploymentOptions: [],
-    compliance: { hipaa: false, gdpr: false, soc2: false, dataResidency: [] }, status: "active", dataQuality: "complete", ...common,
+    pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" }, leaderboardScores: {}, deploymentOptions: [], status: "active", dataQuality: "complete", ...common,
   });
   const config = { metrics: ["accuracy"], runsPerSample: 1 };
   await db.collection("benchmarks").insertOne({

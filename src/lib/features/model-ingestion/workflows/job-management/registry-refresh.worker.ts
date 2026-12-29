@@ -89,7 +89,6 @@ async function ensureProviderForPrefix(
     authMethod: "bearer",
     regions: [],
     dataProcessingLocations: [],
-    complianceCertifications: [],
     termsUrl: "https://openrouter.ai/terms",
     sourceKeys: { openrouter: providerPrefix },
     crawlStatus: "review_ready",

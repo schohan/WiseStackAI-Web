@@ -79,7 +79,7 @@ Collection names come from the `*_COLLECTION` constants in each `*.schema.ts`.
 
 **Global:** Better Auth's `users`, `sessions`, `accounts`, `verifications` (plural, `usePlural: true`) and `rateLimits`; `roles`, `permissions`, `rolePermissions`; `systemConfig`; catalog: `providers`, `stagedModels`, `inferenceModels` (with stored `scoring`), `providerConnections`, `providerSourcePresets`, `benchmarkScenarios`; platform work: `stripeEvents` (webhook log), `jobQueue`, `platformJobs`, `registryRefreshJobs`, `registryRefreshOutcomes`, `maintenanceLease`, `exampleShowcases`; `_migrations`, `_seeds`.
 
-**Tenant-scoped (carry `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `promptTemplates`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `benchmarks`, `benchmarkResults`, `benchmarkTraces`, `benchmarkArtifacts`, `benchmarkUnitCheckpoints`, `decisionComments`, `quickCompares`, `quickPrompts`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `creditLimits`, `creditRequests`, `billingCommerceEvents`, `providerCostRecords`, `workloadProfiles`, `costGuardrailPolicies`, `costGuardrailOverrides`, `compliancePolicies`, `driftConfigs`, `driftAlerts`, `driftPromptWatches`, `driftWatchSnapshots`, `reportSnapshots`, `auditLogs`, `apiKeys`, `webhooks`, `webhookDeliveries`, `notifications`, `notificationPreferences`, `a2aTasks`.
+**Tenant-scoped (carry `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `promptTemplates`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `benchmarks`, `benchmarkResults`, `benchmarkTraces`, `benchmarkArtifacts`, `benchmarkUnitCheckpoints`, `decisionComments`, `quickCompares`, `quickPrompts`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `creditLimits`, `creditRequests`, `billingCommerceEvents`, `providerCostRecords`, `workloadProfiles`, `costGuardrailPolicies`, `costGuardrailOverrides`, `driftConfigs`, `driftAlerts`, `driftPromptWatches`, `driftWatchSnapshots`, `reportSnapshots`, `auditLogs`, `apiKeys`, `webhooks`, `webhookDeliveries`, `notifications`, `notificationPreferences`, `a2aTasks`.
 
 ## Plans and feature flags
 
@@ -112,7 +112,7 @@ Permission keys are `area.action` (`project.create`, `benchmark.run`, `quickComp
 | Org admin | Members, teams, billing, model access, governance settings |
 | AI/ML engineer | Projects, catalog, collections, datasets, Quick Compare, benchmarks |
 | Engineering leader | Reviews results, approves decisions, exports reports |
-| Platform lead | Compliance policies, cost guardrails, drift watch |
+| Platform lead | Model access, cost guardrails, drift watch |
 | Finance user | Credit spend, cost planning |
 
 Full detail: [personas](../00-product/personas.md).

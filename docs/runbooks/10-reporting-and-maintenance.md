@@ -2,7 +2,7 @@
 
 ## What and when
 
-Org admins generate reports (cost planning, decision audit, compliance conformity) and download them as JSON or CSV. Spend pages show where credits went. A maintenance pass, run on a schedule by the `scheduler` container, does the periodic work. Reports need `report.generate` and `report.export`.
+Org admins generate reports (cost planning, decision audit) and download them as JSON or CSV. Spend pages show where credits went. A maintenance pass, run on a schedule by the `scheduler` container, does the periodic work. Reports need `report.generate` and `report.export`.
 
 ## Code path
 

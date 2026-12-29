@@ -54,7 +54,6 @@ describe("drift functionality gate", () => {
 			pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
 			leaderboardScores: {},
 			deploymentOptions: ["api"],
-			compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
 			status: "active",
 			dataQuality: "complete",
 			createdAt: now,
@@ -67,7 +66,7 @@ describe("drift functionality gate", () => {
 		const picked = selectSimilarChallengers({
 			approvedModel,
 			candidates: [pricey, mid, cheap],
-			requirements: { taskType: "chat", compliance: { gdpr: true } },
+			requirements: { taskType: "chat" },
 			workload: {
 				requestsPerPeriod: 1000,
 				requestPeriod: "month",
@@ -207,7 +206,6 @@ async function seedWatch(db: ReturnType<typeof getTestDb>) {
 		pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
 		leaderboardScores: {},
 		deploymentOptions: ["api"],
-		compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
 		status: "active",
 		dataQuality: "complete",
 		createdAt: now,
@@ -222,7 +220,7 @@ async function seedWatch(db: ReturnType<typeof getTestDb>) {
 		organizationId,
 		teamId,
 		name: "Support",
-		requirements: { taskType: "chat", compliance: { gdpr: true } },
+		requirements: { taskType: "chat" },
 		visibility: "team",
 		createdBy: new ObjectId(),
 		createdAt: now,

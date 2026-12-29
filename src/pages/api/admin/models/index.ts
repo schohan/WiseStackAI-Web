@@ -38,7 +38,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
   }
 
   const { providerId, identifier, displayName, capabilities, contextWindow,
-    pricing, pricingByModality, leaderboardScores, latency, deploymentOptions, compliance,
+    pricing, pricingByModality, leaderboardScores, latency, deploymentOptions,
     modelCategory, artificialAnalysis, status, dataQuality, releasedAt } = body;
 
   if (!providerId || typeof providerId !== "string") {
@@ -62,9 +62,6 @@ export async function POST({ request }: APIContext): Promise<Response> {
   if (!pricing || typeof pricing !== "object") {
     return jsonResponse({ error: "pricing is required", code: "VALIDATION_ERROR" }, 400);
   }
-  if (!compliance || typeof compliance !== "object") {
-    return jsonResponse({ error: "compliance is required", code: "VALIDATION_ERROR" }, 400);
-  }
 
   const input: CreateModelInput = {
     providerId: providerId as string,
@@ -77,7 +74,6 @@ export async function POST({ request }: APIContext): Promise<Response> {
     leaderboardScores: (leaderboardScores ?? {}) as CreateModelInput["leaderboardScores"],
     latency: latency as CreateModelInput["latency"],
     deploymentOptions: (deploymentOptions ?? []) as string[],
-    compliance: compliance as CreateModelInput["compliance"],
     modelCategory: modelCategory as string | undefined,
     artificialAnalysis: artificialAnalysis as CreateModelInput["artificialAnalysis"],
     status: status as CreateModelInput["status"],

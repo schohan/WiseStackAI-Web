@@ -11,12 +11,8 @@ import type {
   ProviderDocument,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import { PERF_LEADERBOARD_KEY } from "../../features/model-scoring/workflows/scoring/model-scoring.schema";
-import { complianceGaps } from "../../find/model-filter";
 import type { WorkloadScenario } from "../../features/finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
-import { CompliancePolicyRepository } from "../compliance/compliance.repository";
-import { evaluateModelCompliance } from "../compliance/policy-evaluator";
-import { getComplianceAccess } from "../compliance/compliance-access";
 import { ProjectRepository } from "./project.repository";
 import {
   type CreateProjectInput,
@@ -25,7 +21,6 @@ import {
   type ProjectMatchResult,
   type ProjectMatchCriteria,
   type ProjectRequirements,
-  type ComplianceRequirements,
   ProjectNameConflictError,
   ProjectNotFoundError,
   ProjectLimitError,
@@ -313,14 +308,6 @@ export class ProjectService {
       teamId: project.teamId?.toString(),
       projectId: project._id.toString(),
     });
-    const activePolicies = await new CompliancePolicyRepository(
-      this.db,
-      this.orgId,
-    ).list(true);
-    const policies = activePolicies.length > 0 &&
-      (await getComplianceAccess(this.db, this.orgId)).policiesEnabled
-      ? activePolicies
-      : [];
 
     const results: ProjectMatchResult[] = [];
 
@@ -336,15 +323,10 @@ export class ProjectService {
         providerMap.get(model.providerId.toString()),
         project.requirements,
         workloadProfile?.scenarios.base,
-        evaluateModelCompliance(
-          model,
-          providerMap.get(model.providerId.toString()),
-          policies,
-        ).decision === "compliant",
       );
       const fitScore = this.calculateFitScore(criteria);
 
-      if (criteria.compliance && fitScore > 0) {
+      if (fitScore > 0) {
         const provider = providerMap.get(model.providerId.toString());
         const pricing = row.pricing ?? model.pricing ?? {
           input1kTokens: 0,
@@ -377,7 +359,6 @@ export class ProjectService {
     provider: ProviderDocument | undefined,
     req: ProjectRequirements,
     workload?: WorkloadScenario,
-    policyCompliant = true,
   ): ProjectMatchCriteria {
     return {
       taskType: this.matchesTaskType(model, req.taskType),
@@ -385,7 +366,6 @@ export class ProjectService {
       latency: true, // Latency data requires runtime benchmarks; always passes for registry matching
       // Budget limits live on each benchmark, not on the project.
       budget: true,
-      compliance: policyCompliant && this.matchesCompliance(model, req.compliance),
       providers: this.matchesProviderPrefs(model, provider, req.providers),
       deployment: this.matchesDeployment(model, provider, req.deployment),
       contextWindow: this.matchesContextWindow(model, req.minContextWindow),
@@ -413,10 +393,6 @@ export class ProjectService {
       if (modelScore == null || modelScore < threshold) return false;
     }
     return true;
-  }
-
-  private matchesCompliance(model: ModelDocument, compliance?: ComplianceRequirements): boolean {
-    return complianceGaps(model.compliance, compliance).length === 0;
   }
 
   private matchesProviderPrefs(
@@ -485,7 +461,6 @@ export class ProjectService {
       taskType: 25,
       performance: 20,
       budget: 15,
-      compliance: 15,
       contextWindow: 10,
       providers: 5,
       deployment: 5,

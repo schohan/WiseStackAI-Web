@@ -8,11 +8,10 @@
 		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
 		leaderboardScores: Record<string, number | undefined>;
 		deploymentOptions: string[];
-		compliance: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency: string[] };
 		status: string;
 		dataQuality: string;
 		releasedAt?: string;
-		provider: { name: string; slug: string; regions: string[]; complianceCertifications: string[] };
+		provider: { name: string; slug: string; regions: string[] };
 	}
 
 	let {
@@ -28,16 +27,9 @@
 	const pricing = $derived(
 		model.pricing ?? { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
 	);
-	const compliance = $derived({
-		hipaa: model.compliance?.hipaa ?? false,
-		gdpr: model.compliance?.gdpr ?? false,
-		soc2: model.compliance?.soc2 ?? false,
-		dataResidency: model.compliance?.dataResidency ?? [],
-	});
 	const capabilities = $derived(model.capabilities ?? []);
 	const deploymentOptions = $derived(model.deploymentOptions ?? []);
 	const providerRegions = $derived(model.provider?.regions ?? []);
-	const providerCerts = $derived(model.provider?.complianceCertifications ?? []);
 
 	function formatPrice(price: number): string {
 		if (price < 0) return "Varies";
@@ -216,37 +208,6 @@
 				</div>
 			{/if}
 
-			<!-- Compliance -->
-			<div class="card">
-				<div class="card-header">
-					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Compliance</h3>
-				</div>
-				<div class="card-body">
-					<div class="grid grid-cols-3 gap-3 mb-3">
-						<div class="text-center">
-							<div class="badge {compliance.hipaa ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
-								HIPAA
-							</div>
-						</div>
-						<div class="text-center">
-							<div class="badge {compliance.gdpr ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
-								GDPR
-							</div>
-						</div>
-						<div class="text-center">
-							<div class="badge {compliance.soc2 ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
-								SOC 2
-							</div>
-						</div>
-					</div>
-					{#if compliance.dataResidency?.length > 0}
-						<p class="text-xs text-slate-500 dark:text-slate-400">
-							Data residency: {compliance.dataResidency.join(", ")}
-						</p>
-					{/if}
-				</div>
-			</div>
-
 			<!-- Provider info -->
 			<div>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Provider Details</p>
@@ -254,9 +215,6 @@
 					<p><span class="font-medium">Name:</span> {model.provider?.name ?? "—"}</p>
 					{#if providerRegions.length > 0}
 						<p><span class="font-medium">Regions:</span> {providerRegions.join(", ")}</p>
-					{/if}
-					{#if providerCerts.length > 0}
-						<p><span class="font-medium">Certifications:</span> {providerCerts.join(", ")}</p>
 					{/if}
 				</div>
 			</div>

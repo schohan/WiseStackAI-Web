@@ -1,7 +1,7 @@
 <script lang="ts">
   interface ReportRow {
     _id: string;
-    type: "cost_planning" | "decision_audit" | "compliance_conformity";
+    type: "cost_planning" | "decision_audit";
     generatedAt: string;
     schemaVersion: number;
   }
@@ -20,7 +20,6 @@
   const labels: Record<ReportRow["type"], string> = {
     cost_planning: "Cost planning",
     decision_audit: "Decision audit",
-    compliance_conformity: "Compliance conformity",
   };
 
   async function load() {
@@ -93,7 +92,7 @@
         {#each reports as report}
           <li class="flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
-              <p class="font-medium text-slate-900 dark:text-white">{labels[report.type]}</p>
+              <p class="font-medium text-slate-900 dark:text-white">{labels[report.type] ?? "Report no longer offered"}</p>
               <p class="text-xs text-slate-500">{new Date(report.generatedAt).toLocaleString()} · schema v{report.schemaVersion}</p>
             </div>
             <div class="flex gap-2">

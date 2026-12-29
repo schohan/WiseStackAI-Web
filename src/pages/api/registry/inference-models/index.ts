@@ -40,16 +40,6 @@ export async function GET({ request }: APIContext): Promise<Response> {
   const maxPriceOutput = url.searchParams.get("maxPriceOutput");
   if (maxPriceOutput) filters.maxPriceOutput = Number(maxPriceOutput);
 
-  const hipaa = url.searchParams.get("hipaa");
-  const gdpr = url.searchParams.get("gdpr");
-  const soc2 = url.searchParams.get("soc2");
-  if (hipaa || gdpr || soc2) {
-    filters.compliance = {};
-    if (hipaa === "true") filters.compliance.hipaa = true;
-    if (gdpr === "true") filters.compliance.gdpr = true;
-    if (soc2 === "true") filters.compliance.soc2 = true;
-  }
-
   const leaderboardScore = url.searchParams.get("leaderboardScore");
   if (leaderboardScore) {
     try {

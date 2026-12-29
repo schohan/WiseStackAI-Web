@@ -150,40 +150,6 @@
 	</section>
 </div>
 <div class="grid gap-5 border-t border-slate-200 pt-4 sm:grid-cols-2 xl:grid-cols-3 dark:border-gray-700">
-	<!-- Compliance -->
-	<section class="space-y-2">
-		<p class="form-label mb-0">Compliance</p>
-		<div class="flex flex-wrap gap-3 text-sm">
-			<label class="flex items-center gap-2 cursor-pointer">
-				<input
-					type="checkbox"
-					class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-					bind:checked={filters.hipaa}
-					onchange={() => onchange?.()}
-				/>
-				HIPAA
-			</label>
-			<label class="flex items-center gap-2 cursor-pointer">
-				<input
-					type="checkbox"
-					class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-					bind:checked={filters.gdpr}
-					onchange={() => onchange?.()}
-				/>
-				GDPR
-			</label>
-			<label class="flex items-center gap-2 cursor-pointer">
-				<input
-					type="checkbox"
-					class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-					bind:checked={filters.soc2}
-					onchange={() => onchange?.()}
-				/>
-				SOC 2
-			</label>
-		</div>
-	</section>
-
 	<!-- Hosting -->
 	<section class="space-y-3">
 		<p class="text-sm font-semibold text-slate-900 dark:text-white">

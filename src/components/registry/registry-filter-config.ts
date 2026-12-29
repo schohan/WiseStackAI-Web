@@ -20,9 +20,6 @@ export interface RegistryFilters {
 	minMmluPercent: number;
 	minHumanEvalPercent: number;
 	status: string;
-	hipaa: boolean;
-	gdpr: boolean;
-	soc2: boolean;
 	multiHostOnly: boolean;
 	minUptimePercent: number;
 }
@@ -37,9 +34,6 @@ export function defaultRegistryFilters(): RegistryFilters {
 		minMmluPercent: 0,
 		minHumanEvalPercent: 0,
 		status: "",
-		hipaa: false,
-		gdpr: false,
-		soc2: false,
 		multiHostOnly: false,
 		minUptimePercent: 0,
 	};
@@ -74,9 +68,6 @@ export function countActiveRegistryFilters(filters: RegistryFilters): number {
 	if (filters.minMmluPercent > 0) n++;
 	if (filters.minHumanEvalPercent > 0) n++;
 	if (filters.status) n++;
-	if (filters.hipaa) n++;
-	if (filters.gdpr) n++;
-	if (filters.soc2) n++;
 	if (filters.multiHostOnly) n++;
 	if (filters.minUptimePercent > 0) n++;
 	return n;

@@ -55,20 +55,6 @@ export interface CostDimension {
   costs: CostBreakdown[];
 }
 
-// ── Compliance dimension ─────────────────────────────────────────────
-
-export interface ComplianceEntry {
-  modelId: string;
-  hipaa: boolean;
-  gdpr: boolean;
-  soc2: boolean;
-  dataResidency: string[];
-}
-
-export interface ComplianceDimension {
-  entries: ComplianceEntry[];
-}
-
 // ── Latency dimension ────────────────────────────────────────────────
 
 export interface LatencyEntry {
@@ -91,7 +77,6 @@ export interface ComparisonResult {
   dimensions: {
     performance: PerformanceDimension[];
     cost: CostDimension[];
-    compliance: ComplianceDimension;
     latency: LatencyDimension[];
   };
 }

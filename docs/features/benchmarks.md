@@ -27,7 +27,7 @@ Trigger: a member with `benchmark.run` creates a definition (`POST benchmarks`),
 Steps:
 
 1. Validate the project, scenario, dataset version (field schema for extraction, criteria for `rubric_score`),
-   prompt, case files, models (exist and meet project compliance), judge model access and the monthly benchmark
+   prompt, case files, models (exist and are allowed by org model access), judge model access and the monthly benchmark
    limit (`checkBenchmarkLimit`). A dataset or prompt from another project is rejected.
 2. If the org policy requires a clean PII scan, the dataset version must pass it.
 3. Estimate the credit cost and deduct it (`benchmark_run` ledger entry). Not enough credits returns an error

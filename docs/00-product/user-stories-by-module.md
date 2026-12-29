@@ -46,7 +46,7 @@ Stories marked *(v3)* came from PRD v3 and are listed here once built or partly 
 
 | ID | Story | Status |
 | --- | --- | --- |
-| SYS-8 / UC-1.3 | As **Engineer**, I create a project for a use case and set its compliance requirements. Each Quick Compare and benchmark picks its own scenario; the project keeps one approved model per scenario. | Built |
+| SYS-8 / UC-1.3 | As **Engineer**, I create a project for a use case. Each Quick Compare and benchmark picks its own scenario; the project keeps one approved model per scenario. | Built |
 | UC-1.14 | As **Engineer**, I keep prompts in the project, set a default, and use them in Quick Compare, single-model tries and benchmarks ([`docs/03-modules/prompts.md`](../03-modules/prompts.md)). | Built |
 | UC-1.15 *(v3)* | As **Engineer**, the project overview shows the next step and a checklist of done and remaining steps. | Built |
 | UC-2.7 | As **Platform Lead**, I see projects across teams with projected cost and cheaper alternatives. | Built (Planning) |
@@ -96,18 +96,18 @@ All drift stories sit behind the `enableDriftMonitoring` release flag, which is 
 | ID | Story | Status |
 | --- | --- | --- |
 | UC-2.4 | As **Platform Lead**, I turn on a scheduled watch for a project's approved models with a canonical dataset. | Built |
-| UC-2.10 *(v3)* | The scanner finds price, capability, terms and deprecation changes and new matching models, and respects compliance policy. | Built; no quality-regression signal |
+| UC-2.10 *(v3)* | The scanner finds price, capability and deprecation changes and new matching models, and respects org model access. | Built; no quality-regression signal |
 | — | As **Engineer**, I watch a comparison's chosen model and hear when its answer to my prompt changes. | Built |
 | UC-2.5 | As **Engineer / Finance / Platform Lead**, I acknowledge, dismiss or re-evaluate an alert, or add a new model as a challenger. | Built |
 | UC-2.12 *(v3)* | The stored golden dataset is re-run on a schedule against the approved model and challengers. | Partial: functional re-check with challengers; no regression thresholds |
 
-## 10. Compliance
+## 10. Model access
 
 | ID | Story | Status |
 | --- | --- | --- |
-| UC-3.1 / UC-3.10 *(v3)* | As **Platform Lead**, I set org compliance policies (HIPAA, GDPR, SOC 2) that filter models in projects, Quick Compare, benchmarks and drift. | Built; no team or template scope |
-| UC-3.5 | As **Platform Lead**, I restrict models by allowed and denied regions. | Built |
-| UC-3.2 | As **Platform Lead / Leader**, I see org compliance posture. | Built (Governance settings, compliance report) |
+| UC-3.1 / UC-3.10 *(v3)* | As **Platform Lead**, I set org compliance policies (HIPAA, GDPR, SOC 2) that filter models in projects, Quick Compare, benchmarks and drift. | Removed 2026-12-29: a model isn't compliant by itself |
+| UC-3.5 | As **Platform Lead**, I restrict models by allowed and denied regions. | Removed 2026-12-29, with the policies |
+| UC-3.2 | As **Platform Lead / Leader**, I see org compliance posture. | Removed 2026-12-29, with the policies |
 | — | As **Org Admin**, I limit which model creators and hosts the org may use. | Built (Model access) |
 
 ## 11. Audit and reports
@@ -116,7 +116,7 @@ All drift stories sit behind the `enableDriftMonitoring` release flag, which is 
 | --- | --- | --- |
 | UC-3.4 / UC-3.12 *(v3)* | As **Leader / Platform Lead / Org Admin**, I search the org's append-only audit log and export it as CSV or JSON. | Built |
 | — | As **Superadmin**, I read audit entries across tenants. | Built |
-| UC-3.3 / UC-3.13 *(v3)* | As **Leader / Compliance Reviewer**, I generate cost-planning, decision-audit and compliance reports. | Partial: JSON/CSV snapshots; no PDF, no schedule |
+| UC-3.3 / UC-3.13 *(v3)* | As **Leader / Compliance Reviewer**, I generate cost-planning and decision-audit reports. | Partial: JSON/CSV snapshots; no PDF, no schedule |
 
 ## 12. API keys and integrations
 

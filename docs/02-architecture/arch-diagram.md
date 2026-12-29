@@ -6,7 +6,7 @@ WiseStackAI helps teams choose and monitor LLMs for a specific application. The 
 
 ```mermaid
 flowchart LR
-    Project["Create a project"] --> Shortlist["Shortlist models<br/>(org access → project compliance → scenario)"]
+    Project["Create a project"] --> Shortlist["Shortlist models<br/>(org access → scenario)"]
     Shortlist --> QC["Optional Quick Compare<br/>on one prompt"]
     Shortlist --> Evaluate["Run a benchmark<br/>(scenario, prompt version, metrics)"]
     QC -- "save as test case" --> Dataset

@@ -23,7 +23,7 @@ Checked against the code on 2026-12-13. The original 2026-11-28 table is kept, w
 | # | Gap | Status | What is left |
 | --- | --- | --- | --- |
 | G1 | Decision approval | Built | Approval of benchmark baselines and of decisions are still two concepts |
-| G2 | Compliance policies | Built | Policy exceptions (UC-3.11); team or template scope |
+| G2 | Compliance policies | Removed | Removed 2026-12-29: compliance depends on the host, contract and data handling, not on the model |
 | G3 | Reports and exports | Partial | PDF, scheduled reports, exception and financial registers |
 | G4 | Org audit list and export | Built | — |
 | G5 | Notifications and webhooks | Built (in-app, email, signed webhooks with retries) | Microsoft Teams, Slack app |
@@ -64,7 +64,7 @@ Each workflow lists its steps and the stories that deliver it. Status per story:
 
 ### WF-2 — Governed model approval
 
-1. A Platform Lead sets compliance policies (frameworks, regions).
+1. A Platform Lead sets model access (creators and hosts).
 2. Projects, Quick Compare, benchmarks and drift filter to allowed models.
 3. A user who needs a blocked model files an exception; an approver grants (time-boxed) or denies it.
 4. Every decision and exception can be exported for auditors.
@@ -140,7 +140,7 @@ Left: one-click add from Compare and collections to a project shortlist; a journ
 
 ### UC-1.17 — Project templates (Not built)
 **As an** Engineering Leader or Platform Lead, **I want** templates by department, **so that** teams start from proven setups.
-- A template bundles scenario, starter prompts, dataset format, compliance defaults, benchmark thresholds and optional collections.
+- A template bundles scenario, starter prompts, dataset format, benchmark thresholds and optional collections.
 - Starter templates ship; admins create, version and share their own (`private` | `team` | `org`).
 - Creating a project from a template copies values; templates can require policies (for example a clean scan before benchmark).
 
@@ -168,7 +168,7 @@ Left: owner-set cadence; runs flagged "scheduled" on the pinned dataset, saved p
 
 ### UC-2.13 — Delta report and response (Not built)
 **As an** owner, **I want** a delta report and a clear choice when something changes.
-- Compares approved model and candidates on quality by metric, cost, latency, capabilities and compliance.
+- Compares approved model and candidates on quality by metric, cost, latency and capabilities.
 - Switch (through approval when required), Keep (with reason) or Snooze (until a date); each updates the alert and is logged; the report is exportable.
 
 ### UC-2.14 — Customer pricing (Partial)
@@ -188,8 +188,8 @@ Planning shows projected cost and cheaper alternatives. Left: one row per approv
 - Start a run with a candidate prompt or model config, poll it, and get an optional callback.
 - Project gate thresholds (per metric, dataset quality, cost per request, latency); pass/fail with detail; runs count against credits and caps; a documented CI example.
 
-### UC-3.10 — Compliance policies (Partial)
-Left: team and template scope (most restrictive wins); enforcement in Compare and collections; "blocked by policy" shown on already-selected items; versioned policy history; an alert when an approved model becomes non-compliant.
+### UC-3.10 — Compliance policies (Removed)
+Removed 2026-12-29: compliance depends on the host, contract and data handling, not on the model. Org model access (creators and hosts) stays. A later "data handling" setting could cover what can be checked per host.
 
 ### UC-3.11 — Policy exceptions (Not built)
 **As an** AI/ML Engineer, **I want** to request an exception for a blocked model.
@@ -213,7 +213,7 @@ Admins build roles from the permission set; system roles stay fixed; roles assig
 ## 7. Data, permissions and flags
 
 - **New collections** these requirements would need: org provider connections, project templates, policy exceptions, price overrides, credit caps, savings proposals, report schedules.
-- **Permissions:** reuse existing keys where possible (`benchmark.run` to propose, `benchmark.approve` to approve, `compliance.*`, `audit.*`, `report.*`, `apikey.*`, `webhook.*`). Add new ones only for new resources (for example provider connections, templates, exceptions, pricing). Current inventory: [`docs/03-modules/rbac/permission-and-flag-inventory.md`](../03-modules/rbac/permission-and-flag-inventory.md).
+- **Permissions:** reuse existing keys where possible (`benchmark.run` to propose, `benchmark.approve` to approve, `audit.*`, `report.*`, `apikey.*`, `webhook.*`). Add new ones only for new resources (for example provider connections, templates, exceptions, pricing). Current inventory: [`docs/03-modules/rbac/permission-and-flag-inventory.md`](../03-modules/rbac/permission-and-flag-inventory.md).
 - **Flags:** every plan gets every feature; the only release flag held off is `enableDriftMonitoring`. New capabilities may ship behind a release flag but should not be tied to plans. Plan ids are `free | starter | growth | business | enterprise` (`business` is a legacy id read as `growth`); limits and prices are in `lib/features/billing/workflows/accounts/plan-config.ts`, default flags in `lib/modules/organization/organization.schema.ts`.
 
 ---

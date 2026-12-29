@@ -1,6 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { WorkloadScenario } from "../../../finops/workflows/portfolio/cost-projection.schema";
-import type { ModelCompliance, ModelPricing } from "../../../model-registry/workflows/catalog/model-registry.schema";
+import type { ModelPricing } from "../../../model-registry/workflows/catalog/model-registry.schema";
 
 export const DRIFT_ALERTS_COLLECTION = "driftAlerts";
 export const DRIFT_CONFIGS_COLLECTION = "driftConfigs";
@@ -13,7 +13,6 @@ export type DriftAlertType =
 	| "pricing"
 	| "capability"
 	| "deprecation"
-	| "terms"
 	| "new_model"
 	/** A comparison's chosen model answered its prompt differently from the baseline. */
 	| "output_changed";
@@ -92,11 +91,6 @@ export interface DriftAlertDocument {
 		percent: number;
 	};
 	eligibilityEvidence: DriftEligibilityEvidence[];
-	compliance?: {
-		before?: ModelCompliance;
-		current?: ModelCompliance;
-		alternative?: ModelCompliance;
-	};
 	confidence: number;
 	dataQuality: "complete" | "partial" | "unverified";
 	severity: DriftAlertSeverity;
@@ -157,7 +151,6 @@ export interface DriftWatchSnapshotDocument {
 	pricing: ModelPricing;
 	status: string;
 	capabilities: string[];
-	compliance: ModelCompliance;
 	dataQuality: "complete" | "partial" | "unverified";
 	capturedAt: Date;
 	/** Eval run submitted for this watch that is not terminal yet. */

@@ -55,11 +55,6 @@ export class ModelRegistryRepository {
       }
     }
 
-    if (filters.compliance) {
-      if (filters.compliance.hipaa) query["compliance.hipaa"] = true;
-      if (filters.compliance.gdpr) query["compliance.gdpr"] = true;
-      if (filters.compliance.soc2) query["compliance.soc2"] = true;
-    }
 
     if (filters.status) {
       query.status = filters.status;
@@ -122,11 +117,6 @@ export class ModelRegistryRepository {
       }
     }
 
-    if (filters.compliance) {
-      if (filters.compliance.hipaa) query["compliance.hipaa"] = true;
-      if (filters.compliance.gdpr) query["compliance.gdpr"] = true;
-      if (filters.compliance.soc2) query["compliance.soc2"] = true;
-    }
 
     if (filters.status) {
       query.status = filters.status;
@@ -233,7 +223,6 @@ export class ModelRegistryRepository {
       leaderboardScores: input.leaderboardScores,
       latency: input.latency,
       deploymentOptions: input.deploymentOptions,
-      compliance: input.compliance,
       modelCategory: input.modelCategory ?? "llm_text",
       artificialAnalysis: input.artificialAnalysis,
       status: input.status ?? "active",
@@ -265,7 +254,6 @@ export class ModelRegistryRepository {
     if (input.leaderboardScores !== undefined) updates.leaderboardScores = input.leaderboardScores;
     if (input.latency !== undefined) updates.latency = input.latency;
     if (input.deploymentOptions !== undefined) updates.deploymentOptions = input.deploymentOptions;
-    if (input.compliance !== undefined) updates.compliance = input.compliance;
     if (input.modelCategory !== undefined) updates.modelCategory = input.modelCategory;
     if (input.artificialAnalysis !== undefined) updates.artificialAnalysis = input.artificialAnalysis;
     if (input.openRouter !== undefined) updates.openRouter = input.openRouter;
@@ -301,9 +289,6 @@ export class ModelRegistryRepository {
     if (input.regions !== undefined) updates.regions = input.regions;
     if (input.dataProcessingLocations !== undefined) {
       updates.dataProcessingLocations = input.dataProcessingLocations;
-    }
-    if (input.complianceCertifications !== undefined) {
-      updates.complianceCertifications = input.complianceCertifications;
     }
     if (input.termsUrl !== undefined) updates.termsUrl = input.termsUrl;
 

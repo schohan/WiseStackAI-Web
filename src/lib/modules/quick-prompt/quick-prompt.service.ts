@@ -19,11 +19,7 @@ import {
 import { recordProviderCosts } from "../../features/spend/workflows/provider-cost/provider-cost.service";
 import { resolveInferenceCredentials } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 import { PromptTemplateService } from "../prompts/prompt.service";
-import { getComplianceAccess } from "../compliance/compliance-access";
-import { CompliancePolicyRepository } from "../compliance/compliance.repository";
-import { ComplianceService } from "../compliance/compliance.service";
 import { InferenceRegistryService } from "../../features/model-registry/workflows/catalog/inference-registry.service";
-import { ModelRegistryRepository } from "../../features/model-registry/workflows/catalog/model-registry.repository";
 import { inference } from "../../config";
 import { JobQueueRepository } from "../job-queue/job-queue.repository";
 import { DEFAULT_MOCK_SCENARIO } from "../model-run/mock-caller";
@@ -120,7 +116,6 @@ export class QuickPromptService {
   private billingRepo: BillingRepository;
   private auditRepo: AuditLogRepository;
   private registry: InferenceRegistryService;
-  private modelRepo: ModelRegistryRepository;
   private queueRepo?: JobQueueRepository;
 
   /** Built on first use, so a service that never queues doesn't touch the collection. */
@@ -138,7 +133,6 @@ export class QuickPromptService {
     this.billingRepo = new BillingRepository(db, orgId);
     this.auditRepo = new AuditLogRepository(db);
     this.registry = new InferenceRegistryService(db);
-    this.modelRepo = new ModelRegistryRepository(db);
   }
 
   async createAndRun(
@@ -180,7 +174,6 @@ export class QuickPromptService {
       );
     }
 
-    await this.assertCompliance(detail.catalogModelId);
     await assertModelsMeetOrgAccess(this.db, this.orgId, { by: "inferenceId", ids: [detail.inferenceId] });
 
     const teamId = optionalObjectId(input.teamId, "teamId");
@@ -398,27 +391,6 @@ export class QuickPromptService {
       ]);
     }
 }
-
-  private async assertCompliance(catalogModelId: string | undefined): Promise<void> {
-    const activePolicies = await new CompliancePolicyRepository(this.db, this.orgId).list(true);
-    const hasActivePolicies =
-      activePolicies.length > 0 &&
-      (await getComplianceAccess(this.db, this.orgId)).policiesEnabled;
-    if (!hasActivePolicies) return;
-
-    if (!catalogModelId || !ObjectId.isValid(catalogModelId)) {
-      throw new QuickPromptInvalidStateError(
-        "This model does not satisfy the organization compliance policy",
-      );
-    }
-    const models = await this.modelRepo.findModelsByIds([new ObjectId(catalogModelId)]);
-    const compliant = await new ComplianceService(this.db, this.orgId).filterModels(models);
-    if (compliant.allowed.length === 0) {
-      throw new QuickPromptInvalidStateError(
-        "This model does not satisfy the organization compliance policy",
-      );
-    }
-  }
 
   private async refundCreditsIfNeeded(runId: ObjectId, amount: number): Promise<void> {
     if (amount <= 0) return;

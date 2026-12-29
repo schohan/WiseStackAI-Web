@@ -15,12 +15,6 @@ import { buildStagedModelUpsertFromOpenRouter } from "./openrouter-ingest";
 import { emptyRegistryRefreshStats } from "./registry-refresh.schema";
 import { upsertStagedModel } from "./registry-refresh.worker";
 
-const compliance = {
-  hipaa: false,
-  gdpr: false,
-  soc2: false,
-  dataResidency: [] as string[],
-};
 
 function providerDoc(now: Date): ProviderDocument {
   return {
@@ -29,7 +23,6 @@ function providerDoc(now: Date): ProviderDocument {
     slug: "anthropic",
     regions: [],
     dataProcessingLocations: [],
-    complianceCertifications: [],
     sourceKeys: { openrouter: "anthropic" },
     status: "active",
     createdAt: now,
@@ -54,7 +47,6 @@ function stagedDoc(
     pricing: { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
     leaderboardScores: {},
     deploymentOptions: ["api"],
-    compliance,
     status: "active",
     dataQuality: "partial",
     createdAt: now,

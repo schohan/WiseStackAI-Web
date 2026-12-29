@@ -21,7 +21,6 @@ import {
 } from "../../golden-datasets/workflows/datasets/golden-dataset.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../model-registry/workflows/catalog/model-registry.schema.js";
 import { logger } from "../../../shared/logger.js";
-import { ComplianceService } from "../../../modules/compliance/compliance.service.js";
 
 let db: Db;
 let orgId: ObjectId;
@@ -59,7 +58,6 @@ async function seedEvalFixtures() {
     pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
     leaderboardScores: {},
     deploymentOptions: [],
-    compliance: { hipaa: false, gdpr: false, soc2: false, dataResidency: [] },
     status: "active",
     dataQuality: "complete",
     organizationId: orgId,
@@ -133,14 +131,11 @@ async function seedEvalFixtures() {
 
 describe("benchmark async flow", () => {
   it.each([
-    { policy: "without a residency restriction", excludeRecommendation: false },
-    { policy: "with a region denied after submission", excludeRecommendation: true },
+    { policy: "with no model access list", excludeRecommendation: false },
+    { policy: "with its creator denied after submission", excludeRecommendation: true },
   ])("persists results and applies recommendation eligibility $policy", async ({ excludeRecommendation }) => {
     const { evalId, modelId } = await seedEvalFixtures();
     await db.collection("organizations").insertOne({ _id: orgId, plan: "enterprise" });
-    await db.collection(STAGED_MODELS_COLLECTION).updateOne({ _id: modelId }, {
-      $set: { "compliance.dataResidency": ["us-east-1"] },
-    });
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: orgId,
       plan: "starter",
@@ -164,7 +159,13 @@ describe("benchmark async flow", () => {
     const afterSubmit = await service.runBenchmark(evalId, ctx);
     expect(afterSubmit.status).toBe("queued");
     if (excludeRecommendation) {
-      await new ComplianceService(db, orgId).createPolicy({ name: "Blocked region", deniedRegions: ["us-east-1"] }, ctx);
+      await db.collection("inferenceModels").insertOne({
+        id: "acme/gpt-test", name: "GPT Test", stagedModelId: String(modelId), status: "active", capabilities: ["Chat"], context_length: 8192,
+      });
+      await db.collection("organizations").updateOne(
+        { _id: orgId },
+        { $set: { "settings.modelAccess": { creators: { mode: "deny", ids: ["acme"] }, hosts: { mode: "deny", ids: [] } } } },
+      );
     }
 
     const job = await db.collection(JOB_QUEUE_COLLECTION).findOne({ type: BENCHMARK_RUN_JOB });

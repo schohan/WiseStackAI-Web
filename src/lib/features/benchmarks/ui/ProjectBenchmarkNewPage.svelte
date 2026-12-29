@@ -4,7 +4,6 @@
 	import BenchmarkCreationWizard from "./BenchmarkCreationWizard.svelte";
 	import { FIND_ROUTES } from "../../../find";
 	import { fetchProject } from "../../../find/project-api";
-	import type { ProjectCompliance } from "../../../find/types";
 	import { defaultBenchmarkName } from "./benchmark-creation-steps";
 
 	interface Team {
@@ -48,7 +47,6 @@
 	let examplesOpen = $state(false);
 
 	let projectName = $state("");
-	let projectCompliance = $state<ProjectCompliance | null>(null);
 	let projectDefaultPrompt = $state<{ templateId: string; version: number } | null>(null);
 	let benchmarkName = $state("");
 
@@ -63,7 +61,6 @@
 		try {
 			const { project } = await fetchProject(orgId, projectId);
 			projectName = project.name;
-			projectCompliance = project.compliance ?? null;
 			projectDefaultPrompt = project.pinnedPrompt
 				? { templateId: project.pinnedPrompt.templateId, version: project.pinnedPrompt.version }
 				: null;
@@ -127,7 +124,6 @@
 		{projectName}
 		{initialScenarioId}
 		{lastJudgeModelId}
-		{projectCompliance}
 		{projectDefaultPrompt}
 		{collectionId}
 		bind:benchmarkName

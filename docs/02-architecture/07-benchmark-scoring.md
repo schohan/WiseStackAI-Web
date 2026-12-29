@@ -47,7 +47,7 @@ flowchart LR
   Q -- "claim" --> JOB
 ```
 
-Ranking happens in one place, `model-ranking.ts`: `assignModelRanks` sets each model's stored `rank` when results are saved, and `generateBenchmarkRecommendations` uses the same `rankingQuality` when it filters by compliance, org model access and benchmark limits (section 6).
+Ranking happens in one place, `model-ranking.ts`: `assignModelRanks` sets each model's stored `rank` when results are saved, and `generateBenchmarkRecommendations` uses the same `rankingQuality` when it filters by org model access and benchmark limits (section 6).
 
 ## 2. Run sequence
 
@@ -97,7 +97,7 @@ All of these look only at the cases the run sends, so a quick check isn't refuse
 | Field schema | `datasetScoringForRun` → `criteriaDatasetProblem` and the extraction check | Extraction dataset has no field schema |
 | Criteria | same | A research or custom dataset has no criteria while `rubric_score` is selected |
 | Case files | `caseFileRunProblem` (`case-file-run.ts`) | A case references a file that is missing, or cases have images and a chosen model cannot read them |
-| Judge | `assertJudgeAllowed` | The chosen judge model is outside the org's model access list or the project's compliance rules |
+| Judge | `assertJudgeAllowed` | The chosen judge model is outside the org's model access list |
 | Settings | `refusedRunControl` (`run-controls.ts`) | A run setting is out of range, such as temperature 9 |
 | Credits | `deductRunCredits` | Not enough credits: 1 per answer (cases × models × answers per case), plus 0.5 when any score uses the judge |
 
@@ -194,7 +194,7 @@ Faithfulness, relevancy and retriever scores are diagnostics: they appear in the
 
 ```mermaid
 flowchart LR
-  M[models in the run] --> C[compliance filter] --> O[org model access] --> P[host prices applied]
+  M[models in the run] --> O[org model access] --> P[host prices applied]
   P --> S["score each: rankingQuality,<br/>total cost, mean latency"]
   S --> X["drop self-judged,<br/>drop models outside benchmark limits / workload profile"]
   X --> R1["performance = highest quality"]

@@ -34,14 +34,6 @@
 		costs: CostBreakdown[];
 	}
 
-	interface ComplianceEntry {
-		modelId: string;
-		hipaa: boolean;
-		gdpr: boolean;
-		soc2: boolean;
-		dataResidency: string[];
-	}
-
 	interface LatencyEntry {
 		modelId: string;
 		p50: number | null;
@@ -59,7 +51,6 @@
 		dimensions: {
 			performance: PerformanceDimension[];
 			cost: CostDimension[];
-			compliance: { entries: ComplianceEntry[] };
 			latency: LatencyDimension[];
 		};
 	}
@@ -69,7 +60,6 @@
 		visibleDimensions: {
 			performance: boolean;
 			cost: boolean;
-			compliance: boolean;
 			latency: boolean;
 		};
 		sortKey: string | null;
@@ -277,78 +267,6 @@
 								{/each}
 							</tr>
 						{/each}
-					{/if}
-				{/if}
-
-				<!-- Compliance section -->
-				{#if visibleDimensions.compliance && result.dimensions.compliance.entries.length > 0}
-					<tr class="bg-slate-50/70 dark:bg-gray-800/40">
-						<td
-							class="sticky left-0 z-10 bg-slate-50/70 dark:bg-gray-800/40 px-4 py-2 cursor-pointer"
-							colspan={result.models.length + 1}
-						>
-							<button class="flex items-center gap-1.5 w-full text-left" onclick={() => toggleSection("compliance")}>
-								<svg
-									class="w-3.5 h-3.5 text-slate-400 transition-transform {collapsedSections['compliance'] ? '' : 'rotate-90'}"
-									fill="none" stroke="currentColor" viewBox="0 0 24 24"
-								>
-									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-								</svg>
-								<span class="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Compliance</span>
-							</button>
-						</td>
-					</tr>
-					{#if !collapsedSections["compliance"]}
-						{#each ["hipaa", "gdpr", "soc2"] as standard (standard)}
-							<tr class="hover:bg-slate-50/50 dark:hover:bg-gray-800/30">
-								<td class="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2.5 pl-8">
-									<span class="text-xs font-medium text-slate-700 dark:text-slate-300 uppercase">
-										{standard === "hipaa" ? "HIPAA" : standard === "gdpr" ? "GDPR" : "SOC 2"}
-									</span>
-								</td>
-								{#each result.models as model (model.modelId)}
-									{@const entry = result.dimensions.compliance.entries.find((e) => e.modelId === model.modelId)}
-									{@const compliant = entry?.[standard as "hipaa" | "gdpr" | "soc2"] ?? false}
-									<td class="px-4 py-2.5 text-center">
-										{#if compliant}
-											<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/40">
-												<svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-													<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-												</svg>
-											</span>
-										{:else}
-											<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-100 dark:bg-red-900/40">
-												<svg class="w-4 h-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-													<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-												</svg>
-											</span>
-										{/if}
-									</td>
-								{/each}
-							</tr>
-						{/each}
-						<!-- Data residency row -->
-						<tr class="hover:bg-slate-50/50 dark:hover:bg-gray-800/30">
-							<td class="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2.5 pl-8">
-								<span class="text-xs font-medium text-slate-700 dark:text-slate-300">Data Residency</span>
-							</td>
-							{#each result.models as model (model.modelId)}
-								{@const entry = result.dimensions.compliance.entries.find((e) => e.modelId === model.modelId)}
-								<td class="px-4 py-2.5 text-center">
-									{#if entry?.dataResidency?.length}
-										<div class="flex flex-wrap gap-1 justify-center">
-											{#each entry.dataResidency as region (region)}
-												<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">
-													{region}
-												</span>
-											{/each}
-										</div>
-									{:else}
-										<span class="text-xs text-slate-400 dark:text-slate-500">None</span>
-									{/if}
-								</td>
-							{/each}
-						</tr>
 					{/if}
 				{/if}
 

@@ -16,7 +16,6 @@
 		projectedCostPerRequestUsd?: number;
 		projectedAnnualCostUsd?: number;
 		performanceScores: Record<string, number>;
-		complianceStatus: Record<string, boolean>;
 		latencyEstimates: LatencyEstimates;
 		rationale: string;
 	}
@@ -64,10 +63,6 @@
 
 	const leaderboardScoreEntries = $derived(
 		Object.entries(recommendation.performanceScores).slice(0, 5),
-	);
-
-	const complianceEntries = $derived(
-		Object.entries(recommendation.complianceStatus),
 	);
 
 	function formatCost(cost: number): string {
@@ -157,20 +152,6 @@
 				</div>
 			</div>
 		{/if}
-
-		<!-- Compliance -->
-		<div>
-			<h4 class="eyebrow mb-2">
-				Compliance
-			</h4>
-			<div class="flex flex-wrap gap-1.5">
-				{#each complianceEntries as [name, status] (name)}
-					<span class="badge {status ? 'badge--success' : 'badge--danger'}">
-						{name.toUpperCase()} {status ? "✓" : "✗"}
-					</span>
-				{/each}
-			</div>
-		</div>
 
 		<!-- Latency -->
 		<div>

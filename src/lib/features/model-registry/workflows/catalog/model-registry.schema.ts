@@ -26,7 +26,6 @@ export interface ProviderDocument {
   authMethod?: string;
   regions: string[];
   dataProcessingLocations: string[];
-  complianceCertifications: string[];
   termsUrl?: string | null;
   sourceKeys?: Record<string, string>;
   aaProviderDetailUrl?: string | null;
@@ -54,13 +53,6 @@ export interface ModelPricing {
   input1kTokens: number;
   output1kTokens: number;
   currency: string;
-}
-
-export interface ModelCompliance {
-  hipaa: boolean;
-  gdpr: boolean;
-  soc2: boolean;
-  dataResidency: string[];
 }
 
 export interface ModelLeaderboardScores {
@@ -217,7 +209,6 @@ export interface ModelDocument {
   leaderboardScores: ModelLeaderboardScores;
   latency?: ModelLatency;
   deploymentOptions: string[];
-  compliance: ModelCompliance;
   modelCategory?: string;
   artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   openRouter?: OpenRouterModelMeta | null;
@@ -243,7 +234,6 @@ export interface ModelWithProvider extends ModelDocument {
     name: string;
     slug: string;
     regions: string[];
-    complianceCertifications: string[];
   };
 }
 
@@ -260,7 +250,6 @@ export interface ModelFilters {
   maxPriceInput?: number;
   maxPriceOutput?: number;
   leaderboardScores?: Record<string, number>;
-  compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
   status?: ModelStatus;
   search?: string;
   /** Inclusive UTC day (`YYYY-MM-DD`) or ISO timestamp. Compared to staged `updatedAt`. */
@@ -292,7 +281,6 @@ export interface CreateModelInput {
   leaderboardScores: ModelLeaderboardScores;
   latency?: ModelLatency;
   deploymentOptions: string[];
-  compliance: ModelCompliance;
   modelCategory?: string;
   artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   status?: ModelStatus;
@@ -310,7 +298,6 @@ export interface UpdateModelInput {
   leaderboardScores?: ModelLeaderboardScores;
   latency?: ModelLatency;
   deploymentOptions?: string[];
-  compliance?: ModelCompliance;
   modelCategory?: string;
   artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   openRouter?: OpenRouterModelMeta | null;
@@ -323,7 +310,6 @@ export interface UpdateProviderInput {
   website?: string | null;
   regions?: string[];
   dataProcessingLocations?: string[];
-  complianceCertifications?: string[];
   termsUrl?: string | null;
 }
 

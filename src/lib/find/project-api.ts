@@ -1,10 +1,8 @@
 import type { ProjectActivity, ProjectContents } from "../modules/projects/project-activity";
-import type { ComplianceOptions } from "./model-filter";
 import type {
 	BenchmarkScenarioSummary,
 	ProjectMatchResult,
 	Project,
-	ProjectCompliance,
 } from "./types";
 
 export async function fetchScenarios(orgId: string): Promise<BenchmarkScenarioSummary[]> {
@@ -40,19 +38,6 @@ function parsePinnedPrompt(raw: unknown): Project["pinnedPrompt"] {
 	};
 }
 
-function parseCompliance(raw: unknown): ProjectCompliance | undefined {
-	const requirements = raw && typeof raw === "object" ? (raw as Record<string, unknown>).compliance : undefined;
-	if (!requirements || typeof requirements !== "object") return undefined;
-	const c = requirements as Record<string, unknown>;
-	const regions = Array.isArray(c.dataResidency) ? c.dataResidency.filter((r): r is string => typeof r === "string") : [];
-	return {
-		hipaa: c.hipaa === true,
-		gdpr: c.gdpr === true,
-		soc2: c.soc2 === true,
-		dataResidency: regions,
-	};
-}
-
 function parseProject(raw: Record<string, unknown>): Project {
 	return {
 		_id: String(raw._id),
@@ -72,7 +57,6 @@ function parseProject(raw: Record<string, unknown>): Project {
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
 		pinnedPrompt: parsePinnedPrompt(raw.pinnedPrompt),
-		compliance: parseCompliance(raw.requirements),
 	};
 }
 
@@ -205,16 +189,12 @@ export async function updateProject(
 		description?: string;
 		visibility?: "private" | "team" | "org";
 		teamId?: string | null;
-		/** Replaces the project's compliance requirements. */
-		compliance?: ProjectCompliance;
 	},
 ): Promise<Project> {
-	const { compliance, ...rest } = payload;
-	const body = compliance ? { ...rest, requirements: { compliance } } : rest;
 	const res = await fetch(`/api/orgs/${orgId}/projects/${projectId}`, {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(body),
+		body: JSON.stringify(payload),
 	});
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -257,10 +237,6 @@ export interface ProjectActivityView {
 /** What archiving pauses, what blocks deleting, and what deleting would put out of reach. */
 export const fetchProjectActivity = (orgId: string, projectId: string) =>
 	getProjectPart<ProjectActivityView>(orgId, projectId, "activity", "Could not check what is running in this project");
-
-/** Registry facts for showing a compliance requirement's effect before it is saved. */
-export const fetchComplianceOptions = (orgId: string, projectId: string) =>
-	getProjectPart<ComplianceOptions>(orgId, projectId, "compliance-options", "Could not check how many models meet this");
 
 export async function deleteProject(orgId: string, projectId: string): Promise<void> {
 	const res = await fetch(`/api/orgs/${orgId}/projects/${projectId}`, {

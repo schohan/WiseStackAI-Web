@@ -36,13 +36,6 @@ export interface BudgetThresholds {
   perRequestUsd?: number;
 }
 
-export interface ComplianceRequirements {
-  hipaa?: boolean;
-  gdpr?: boolean;
-  soc2?: boolean;
-  dataResidency?: string[];
-}
-
 export interface ProviderPreferences {
   preferred?: string[];
   excluded?: string[];
@@ -56,7 +49,6 @@ export interface DeploymentConstraints {
 export interface ProjectRequirements {
   taskType: string;
   minPerformance?: PerformanceThresholds;
-  compliance?: ComplianceRequirements;
   providers?: ProviderPreferences;
   deployment?: DeploymentConstraints;
   minContextWindow?: number;
@@ -97,7 +89,6 @@ export const DRIFT_WATCH_TYPES = [
   "pricing",
   "capability",
   "deprecation",
-  "terms",
   "new_model",
 ] as const;
 
@@ -156,7 +147,7 @@ export interface CreateProjectInput {
   teamId?: string | null;
   name: string;
   description?: string;
-  /** Compliance and limits; defaults to a general task type. */
+  /** Limits; defaults to a general task type. */
   requirements?: ProjectRequirements;
   visibility?: ProjectVisibility;
 }
@@ -179,7 +170,6 @@ export interface ProjectMatchCriteria {
   performance: boolean;
   latency: boolean;
   budget: boolean;
-  compliance: boolean;
   providers: boolean;
   deployment: boolean;
   contextWindow: boolean;

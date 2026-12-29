@@ -47,14 +47,6 @@
 			defaultEffort?: string;
 			supportedEfforts?: string[];
 		};
-		providerRegions?: string[];
-		providerComplianceCertifications?: string[];
-		complianceHints?: {
-			hipaa?: boolean;
-			gdpr?: boolean;
-			soc2?: boolean;
-			dataResidency?: string[];
-		};
 		medianTimeToFirstTokenSeconds?: number | null;
 		medianOutputTokensPerSecond?: number | null;
 	}
@@ -66,7 +58,6 @@
 		contextTokens: number;
 		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
 		leaderboardScores: Record<string, number | undefined>;
-		compliance?: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency?: string[] };
 		deploymentOptions?: string[];
 		status?: string;
 		dataQuality?: string;
@@ -106,15 +97,6 @@
 	const pricing = $derived(
 		model?.pricing ?? { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
 	);
-	const compliance = $derived({
-		hipaa: model?.compliance?.hipaa ?? enrichment.complianceHints?.hipaa ?? false,
-		gdpr: model?.compliance?.gdpr ?? enrichment.complianceHints?.gdpr ?? false,
-		soc2: model?.compliance?.soc2 ?? enrichment.complianceHints?.soc2 ?? false,
-		dataResidency:
-			model?.compliance?.dataResidency?.length
-				? model.compliance.dataResidency
-				: (enrichment.complianceHints?.dataResidency ?? []),
-	});
 	const modalities = $derived(model?.outputModalities ?? []);
 	const inputModalities = $derived(enrichment.inputModalities ?? []);
 	const deploymentOptions = $derived(model?.deploymentOptions ?? []);
@@ -545,34 +527,6 @@
 				projectId={projectIdFromUrl}
 			/>
 
-			<div class="card">
-				<div class="card-header">
-					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Compliance</h2>
-					{#if enrichment.providerComplianceCertifications?.length}
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-							Provider certs: {enrichment.providerComplianceCertifications.join(", ")}
-						</p>
-					{/if}
-				</div>
-				<div class="card-body">
-					<div class="grid grid-cols-3 gap-3 mb-3">
-						<div class="text-center">
-							<div class="badge {compliance.hipaa ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">HIPAA</div>
-						</div>
-						<div class="text-center">
-							<div class="badge {compliance.gdpr ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">GDPR</div>
-						</div>
-						<div class="text-center">
-							<div class="badge {compliance.soc2 ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">SOC 2</div>
-						</div>
-					</div>
-					{#if compliance.dataResidency?.length}
-						<p class="text-xs text-slate-500 dark:text-slate-400">Data residency: {compliance.dataResidency.join(", ")}</p>
-					{:else if enrichment.providerRegions?.length}
-						<p class="text-xs text-slate-500 dark:text-slate-400">Provider regions: {enrichment.providerRegions.join(", ")}</p>
-					{/if}
-				</div>
-			</div>
 		</div>
 
 		<SaveToCollectionModal

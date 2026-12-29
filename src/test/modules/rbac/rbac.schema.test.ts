@@ -19,7 +19,6 @@ const EXPECTED_PERMISSION_KEYS: readonly string[] = [
   "benchmark.run", "benchmark.read", "benchmark.export", "benchmark.approve",
   "quickCompare.run", "quickCompare.read",
   "model.browse", "model.manage",
-  "compliance.configure", "compliance.view",
   "billing.manage", "billing.view",
   "audit.read", "audit.export",
   "system.configure",
@@ -65,8 +64,6 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "benchmark.approve",
     "quickCompare.run",
     "quickCompare.read",
-    "compliance.configure",
-    "compliance.view",
     "audit.read",
     "audit.export",
     "apikey.create",
@@ -99,7 +96,6 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "quickCompare.run",
     "quickCompare.read",
     "model.browse",
-    "compliance.view",
     "audit.read",
     "report.generate",
     "report.export",
@@ -126,7 +122,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   viewer: [
     "project.read", "collection.read", "dataset.read", "benchmark.read",
     "quickCompare.read",
-    "compliance.view", "billing.view", "audit.read", "report.export",
+    "billing.view", "audit.read", "report.export",
     "drift.view",
     "prompt.read",
   ],
@@ -156,8 +152,8 @@ describe("PERMISSION_KEYS", () => {
     }
   });
 
-  it("should have exactly 50 permissions", () => {
-    expect(PERMISSION_KEYS).toHaveLength(50);
+  it("should have exactly 48 permissions", () => {
+    expect(PERMISSION_KEYS).toHaveLength(48);
   });
 
   it("should have no duplicate keys", () => {

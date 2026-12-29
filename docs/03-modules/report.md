@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Point-in-time report snapshots an org can keep and download as evidence: cost planning, decision
-audit and compliance conformity.
+Point-in-time report snapshots an org can keep and download as evidence: cost planning and
+decision audit.
 
 ## What it does
 
@@ -20,9 +20,11 @@ audit and compliance conformity.
 | --- | --- |
 | `cost_planning` | Portfolio planning dashboard: per-project assumptions and workload profile (with where each number came from), projected economics, observed test-run costs, alternatives, and platform credits. Credits stay a separate category and are never netted against projected or observed costs. |
 | `decision_audit` | The org's audit log entries (up to 10,000). |
-| `compliance_conformity` | Current approved-model compliance posture and the org's policies. |
 
-CSV rows are audit entries, approved models, or project projections, by type.
+Older snapshots may have the type `compliance_conformity`, which can no longer be generated. They still
+list and download.
+
+CSV rows are audit entries or project projections, by type.
 
 ## Access
 
@@ -41,7 +43,7 @@ UI: **Settings → Reports** (`pages/app/settings/reports.astro`).
 `reportSnapshots` (`lib/modules/report/report.schema.ts`):
 
 ```
-{ _id, organizationId, type: "cost_planning" | "decision_audit" | "compliance_conformity",
+{ _id, organizationId, type: "cost_planning" | "decision_audit",
   schemaVersion: 1, generatedAt, generatedBy, payload }
 ```
 

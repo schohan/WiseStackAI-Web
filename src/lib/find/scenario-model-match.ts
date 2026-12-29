@@ -4,7 +4,6 @@ import {
 	capabilityFitScoreForScenario,
 } from "../modules/benchmark-scenarios/scenario-capability-match";
 import type { BenchmarkScenarioSummary, ProjectMatchResult } from "./types";
-import type { ModelComplianceFacts } from "./model-filter";
 
 export { requiredCapabilitiesForScenario } from "../modules/benchmark-scenarios/scenario-capability-match";
 
@@ -18,8 +17,6 @@ export interface RegistryModelForMatch {
 	discoveryCapabilities?: string[];
 	contextWindow?: number;
 	pricing?: { input1kTokens: number; output1kTokens: number; currency?: string };
-	/** Certifications and regions from the catalog; feeds the project compliance filter. */
-	compliance?: ModelComplianceFacts;
 	/** Creator slug and hosts, for the org's model access lists (filter layer 1). */
 	creatorSlug?: string;
 	hosts?: ModelHost[];

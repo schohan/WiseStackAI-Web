@@ -11,7 +11,6 @@ import {
 } from "../../../../../lib/middleware";
 import { userIsOrgAdmin } from "../../../../../lib/team-context";
 import { ProjectService } from "../../../../../lib/modules/projects/project.service";
-import type { ComplianceRequirements } from "../../../../../lib/modules/projects/project.schema";
 import { TEAMS_COLLECTION, type TeamDocument } from "../../../../../lib/modules/teams/team.schema";
 import { findAccessibleProject } from "../../../../../lib/modules/projects/project-access";
 import {
@@ -209,12 +208,6 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   const input: Record<string, unknown> = {};
   if (body.name !== undefined) input.name = (body.name as string).trim();
   if (body.description !== undefined) input.description = body.description;
-  if (body.requirements !== undefined) {
-    // Only compliance is edited here; it decides which models the project may use (filter layer 2).
-    const compliance = readComplianceRequirements(body.requirements);
-    if (compliance instanceof Response) return compliance;
-    input.requirements = { compliance };
-  }
   if (body.visibility !== undefined) input.visibility = body.visibility;
   if (body.teamId !== undefined) {
     input.teamId =
@@ -394,26 +387,3 @@ export async function DELETE({
   }
 }
 
-/** `{ compliance: { hipaa, gdpr, soc2, dataResidency } }` from a request body, or a 400. */
-function readComplianceRequirements(raw: unknown): ComplianceRequirements | Response {
-  const compliance = raw && typeof raw === "object" ? (raw as Record<string, unknown>).compliance : undefined;
-  if (!compliance || typeof compliance !== "object" || Array.isArray(compliance)) {
-    return jsonResponse({ error: "requirements.compliance must be an object", code: "VALIDATION_ERROR" }, 400);
-  }
-  const c = compliance as Record<string, unknown>;
-  for (const key of ["hipaa", "gdpr", "soc2"] as const) {
-    if (c[key] !== undefined && typeof c[key] !== "boolean") {
-      return jsonResponse({ error: `requirements.compliance.${key} must be true or false`, code: "VALIDATION_ERROR" }, 400);
-    }
-  }
-  const regions = c.dataResidency ?? [];
-  if (!Array.isArray(regions) || regions.some((region) => typeof region !== "string" || !region.trim() || region.length > 40)) {
-    return jsonResponse({ error: "requirements.compliance.dataResidency must be a list of region names", code: "VALIDATION_ERROR" }, 400);
-  }
-  return {
-    hipaa: c.hipaa === true,
-    gdpr: c.gdpr === true,
-    soc2: c.soc2 === true,
-    dataResidency: [...new Set((regions as string[]).map((region) => region.trim()))].slice(0, 20),
-  };
-}

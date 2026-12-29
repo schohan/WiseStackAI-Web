@@ -66,7 +66,6 @@ export const settingsTopics = {
 				title: "Good to know",
 				items: [
 					{ text: "While a hosting list is set, models with no hosting data are hidden, because their hosts can't be checked." },
-					{ text: "Rules for one project, such as HIPAA, are in that project's settings." },
 				],
 			},
 		],
@@ -203,23 +202,6 @@ export const settingsTopics = {
 				items: [{ term: "Require a clean scan", text: "a benchmark won't run while its dataset has personal data nobody has dealt with. No credits are charged." }],
 			},
 			{
-				title: "Compliance posture",
-				items: [
-					{ term: "Compliant", text: "the approved model meets every active policy." },
-					{ term: "Noncompliant", text: "it breaks at least one. The reason is under its name." },
-					{ term: "Manual review", text: "the registry doesn't say, so someone has to check with the provider." },
-				],
-			},
-			{
-				title: "Compliance policies",
-				items: [
-					{ term: "Status", text: "only Active policies are checked." },
-					{ term: "Frameworks", text: "HIPAA for US health data, GDPR for personal data of people in the EU, SOC2 for audited security controls." },
-					{ term: "Allowed regions", text: "separated by commas, such as eu-west-1, eu-central-1. If you fill this in, any other region breaks the policy. Leave it blank for no limit." },
-					{ term: "Denied regions", text: "a model that uses any of these breaks the policy." },
-				],
-			},
-			{
 				title: "Audit trail",
 				items: [
 					{ term: "Action", text: "the name of what happened, such as recommendation.select." },
@@ -265,7 +247,7 @@ export const settingsTopics = {
 	},
 	"settings-reports": {
 		title: "Enterprise reports",
-		subtitle: "Snapshots for finance, audit and compliance.",
+		subtitle: "Snapshots for finance and audit.",
 		purpose: "A report records the figures at the moment you generate it. It never changes afterwards, so you can point to what was known on that date.",
 		sections: [
 			{
@@ -273,7 +255,6 @@ export const settingsTopics = {
 				items: [
 					{ term: "Cost planning", text: "projected production costs, from the projects' workload plans." },
 					{ term: "Decision audit", text: "which models were chosen and approved." },
-					{ term: "Compliance conformity", text: "how approved models stand against your policies." },
 				],
 			},
 			{

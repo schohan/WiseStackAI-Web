@@ -1,3 +1,19 @@
+# Remove compliance options from projects and model filters (2026-12-29, built)
+
+A project could require HIPAA, GDPR, SOC 2 or a data region, and models were hidden by it. A model isn't compliant by itself: that depends on the host, the contract and how data is handled. No model in the development catalog had any of these values either, so ticking a box hid every model.
+
+- [x] 1. Removed the project's Compliance section, the picker and registry filters, and the badges.
+- [x] 2. Removed the organization's compliance policies and posture in Settings → Governance, with their permissions, flags and routes.
+- [x] 3. Removed what depended on them: the compliance report type, the drift "terms" alert, the comparison dimension and the admin compliance editor.
+- [x] 4. Settings → Model access (creators and hosts) stays, and is now the only hard model filter.
+- [x] 5. Tests, help, docs, runbooks 06, 10 and 13, and the public site's claims.
+
+Stored policies, project values and catalog fields were left in the database; nothing reads them. Old compliance reports still download, and old policy actions still show in the audit log.
+
+Next, if wanted: a "Data handling" setting per host, for what can be checked (such as zero data retention).
+
+---
+
 # Table first, and optional approvals (2026-12-29, built)
 
 Comparison results opened as cards for a few models, and every member's model choice waited for an approver.

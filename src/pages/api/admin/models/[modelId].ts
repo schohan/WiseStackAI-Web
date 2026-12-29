@@ -48,7 +48,6 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   if (body.leaderboardScores !== undefined) input.leaderboardScores = body.leaderboardScores as UpdateModelInput["leaderboardScores"];
   if (body.latency !== undefined) input.latency = body.latency as UpdateModelInput["latency"];
   if (body.deploymentOptions !== undefined) input.deploymentOptions = body.deploymentOptions as string[];
-  if (body.compliance !== undefined) input.compliance = body.compliance as UpdateModelInput["compliance"];
   if (body.modelCategory !== undefined) input.modelCategory = body.modelCategory as string;
   if (body.artificialAnalysis !== undefined) input.artificialAnalysis = body.artificialAnalysis as UpdateModelInput["artificialAnalysis"];
   if (body.status !== undefined) input.status = body.status as UpdateModelInput["status"];

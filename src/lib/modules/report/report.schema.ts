@@ -4,7 +4,6 @@ export const REPORT_SNAPSHOTS_COLLECTION = "reportSnapshots";
 export const REPORT_TYPES = [
   "cost_planning",
   "decision_audit",
-  "compliance_conformity",
 ] as const;
 
 export type ReportType = (typeof REPORT_TYPES)[number];

@@ -35,7 +35,6 @@ import { SYSTEM_CONFIG_COLLECTION } from "../../../lib/modules/system-config/sys
 import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
 import { BENCHMARKS_COLLECTION } from "../../../lib/features/benchmarks/workflows/runs/benchmark.schema.js";
-import { ComplianceService } from "../../../lib/modules/compliance/compliance.service.js";
 import { CaseFileService } from "../../../lib/features/golden-datasets/workflows/case-files/case-files.js";
 import { DATASET_SOURCE_DOCUMENTS_COLLECTION } from "../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.js";
 import { BenchmarkScenarioNotFoundError } from "../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
@@ -238,10 +237,9 @@ describe("model trial async flow", () => {
     );
   });
 
-  it("refuses models that miss the project's compliance requirements, as the picker hides them", async () => {
+  it("ignores compliance requirements a project saved before they were removed", async () => {
     await seedOrgAndBilling(100);
     await seedChatModels();
-    await db.collection(INFERENCE_MODELS_COLLECTION).updateOne({ id: "acme/alpha" }, { $set: { compliance: { hipaa: true } } });
     await db.collection("projects").insertOne({
       _id: projectId,
       organizationId: orgId,
@@ -260,11 +258,8 @@ describe("model trial async flow", () => {
       categoryId: "text-generation",
       prompt: "Summarise this visit.",
     };
-    await expect(svc.createAndRun({ ...base, inferenceIds: ["acme/alpha", "acme/beta"] }, ctx)).rejects.toThrow(
-      "Beta (HIPAA) doesn't meet this project's compliance requirements.",
-    );
-    const allowed = await svc.createAndRun({ ...base, inferenceIds: ["acme/alpha"] }, ctx);
-    expect(allowed.models.map((model) => model.inferenceId)).toEqual(["acme/alpha"]);
+    const run = await svc.createAndRun({ ...base, inferenceIds: ["acme/alpha", "acme/beta"] }, ctx);
+    expect(run.models.map((model) => model.inferenceId)).toEqual(["acme/alpha", "acme/beta"]);
   });
 
   it("refuses models the org's creator or hosting provider list excludes, and skips them in top-N picks", async () => {
@@ -440,39 +435,6 @@ describe("model trial async flow", () => {
     expect(created.attachments?.map((file) => file.name)).toEqual(["page-0.png", "page-2.png"]);
     expect(created.attachments?.[0]?.sizeBytes).toBe(700_000);
     vi.restoreAllMocks();
-  });
-
-  it("applies Data Residency Filtering before a trial charges for or runs selected models", async () => {
-    await seedOrgAndBilling(100);
-    await seedChatModels();
-    await db.collection(STAGED_MODELS_COLLECTION).insertMany([
-      {
-        providerId: new ObjectId(), identifier: "alpha", displayName: "Alpha", status: "active",
-        artificialAnalysis: { modelSlug: "alpha" }, compliance: { dataResidency: ["us-east-1"] },
-      },
-      {
-        providerId: new ObjectId(), identifier: "beta", displayName: "Beta", status: "active",
-        artificialAnalysis: { modelSlug: "beta" }, compliance: { dataResidency: ["eu-west-1"] },
-      },
-    ]);
-    await new ComplianceService(db, orgId).createPolicy({
-      name: "EU only", allowedRegions: ["eu-west-1"], deniedRegions: ["us-east-1"],
-    }, ctx);
-    const svc = service();
-    const input = {
-      projectId: String(projectId), teamId: String(teamId), categoryId: "text-generation",
-      prompt: "Explain gravity in one sentence.",
-    };
-
-    await expect(svc.createAndRun({ ...input, inferenceIds: ["acme/alpha"] }, ctx))
-      .rejects.toThrow("No models satisfy the organization compliance policy");
-    expect(await db.collection(QUICK_COMPARES_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
-
-    const created = await svc.createAndRun({ ...input, inferenceIds: ["acme/alpha", "acme/beta"] }, ctx);
-    expect(created.models.map((model) => model.inferenceId)).toEqual(["acme/beta"]);
-    expect(created.creditsCharged).toBe(1);
-    const billing = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
-    expect(billing?.creditBalance).toBe(99);
   });
 
   it("snapshots a named inline planning scenario as decision evidence", async () => {

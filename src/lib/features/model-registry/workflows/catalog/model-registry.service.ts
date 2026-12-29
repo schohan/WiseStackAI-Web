@@ -11,7 +11,6 @@ import {
   type UpdateModelInput,
   ModelNotFoundError,
   ProviderNotFoundError,
-  type ModelCompliance,
   type UpdateProviderInput,
 } from "./model-registry.schema";
 
@@ -230,14 +229,6 @@ export class ModelRegistryService {
     return after;
   }
 
-  async updateStagedModelCompliance(
-    modelId: string,
-    compliance: ModelCompliance,
-    ctx: AdminContext,
-  ): Promise<ModelWithProvider> {
-    return this.updateModel(modelId, { compliance }, ctx);
-  }
-
   // ── Private helpers ───────────────────────────────────────────────
 
   private async attachProviders(models: ModelDocument[]): Promise<ModelWithProvider[]> {
@@ -257,7 +248,6 @@ export class ModelRegistryService {
           name: provider?.name ?? "Unknown",
           slug: provider?.slug ?? "unknown",
           regions: provider?.regions ?? [],
-          complianceCertifications: provider?.complianceCertifications ?? [],
         },
       };
     });

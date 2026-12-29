@@ -32,7 +32,6 @@ Feature doc template and list: [features/README.md](../features/README.md).
 | API key | `wsk_` keys bound to one org with their own permissions | [api-key](../03-modules/api-key.md) | `lib/modules/api-key/`, `lib/middleware/api-key-access.ts` |
 | Audit | Append-only audit log, org list and export, retention | [audit](../03-modules/audit.md) | `lib/modules/audit/` |
 | Auth | Better Auth setup, passwords, account delete and restore | [auth](../03-modules/auth.md) | `lib/auth.ts`, `lib/modules/auth/`, `lib/middleware/auth.ts` |
-| Compliance | Org compliance policies and project compliance filters | [compliance](../03-modules/compliance.md) | `lib/modules/compliance/` |
 | Invite | Invites, invite email and resend, accept | [invite](../03-modules/invite.md) | `lib/modules/invites/` |
 | Membership | User-to-org and user-to-team roles, seat limits | [membership](../03-modules/membership.md) | `lib/modules/membership/` |
 | Notification | In-app and email notifications, preferences | [notification](../03-modules/notification.md) | `lib/modules/notification/` |

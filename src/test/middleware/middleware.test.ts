@@ -35,8 +35,6 @@ import {
 import { resolveTenantContext } from "../../lib/middleware/tenant-context.js";
 import { logAudit } from "../../lib/middleware/audit.js";
 import { GET as listAudit } from "../../pages/api/orgs/[orgId]/audit/index";
-import { GET as getCompliancePosture } from "../../pages/api/orgs/[orgId]/compliance/index";
-import { POST as createCompliancePolicy } from "../../pages/api/orgs/[orgId]/compliance/policies/index";
 import { GET as downloadReport } from "../../pages/api/orgs/[orgId]/reports/[reportId]/download";
 import { POST as generateReport } from "../../pages/api/orgs/[orgId]/reports/index";
 
@@ -559,37 +557,19 @@ describe("Enterprise Access Controls › Governance routes", () => {
     return { params: { orgId, ...params }, url, request: new Request(url, options) } as unknown as APIContext;
   }
 
-  it("allows a member to read compliance posture while denying policy edits and cross-tenant reads", async () => {
+  it("allows a member to read the audit log while denying cross-tenant reads", async () => {
     mockGetSession.mockResolvedValue(FAKE_SESSION);
     const orgId = await seedOrg("enterprise", "org_member");
     const otherOrg = await seedOrg("enterprise");
-    const read = await getCompliancePosture(apiContext(orgId, "compliance"));
-    expect(read.status).toBe(200);
-    await expect(read.json()).resolves.toMatchObject({ approvedModels: [] });
+    expect((await listAudit(apiContext(orgId, "audit"))).status).toBe(200);
 
-    const write = await createCompliancePolicy(apiContext(orgId, "compliance/policies", {
-      method: "POST", body: JSON.stringify({ name: "New policy" }),
-    }));
-    expect(write.status).toBe(403);
-    await expect(write.json()).resolves.toMatchObject({ code: "INSUFFICIENT_PERMISSION" });
-
-    const otherRead = await getCompliancePosture(apiContext(otherOrg, "compliance"));
+    const otherRead = await listAudit(apiContext(otherOrg, "audit"));
     expect(otherRead.status).toBe(403);
     await expect(otherRead.json()).resolves.toMatchObject({ code: "NO_ORG_MEMBERSHIP" });
   });
 
-  it("checks the feature flag after role authorization and denies audit access to a team member", async () => {
+  it("denies audit access to a team member", async () => {
     mockGetSession.mockResolvedValue(FAKE_SESSION);
-    // Every plan has the dashboard; a superadmin force-off for one org still blocks it.
-    const freeOrg = await seedOrg("free", "org_member");
-    expect((await getCompliancePosture(apiContext(freeOrg, "compliance"))).status).toBe(200);
-    await db.collection("systemConfig").insertOne({
-      key: "enableComplianceDashboard", value: false, valueType: "boolean", scope: "org", scopeId: freeOrg,
-    });
-    const dashboard = await getCompliancePosture(apiContext(freeOrg, "compliance"));
-    expect(dashboard.status).toBe(403);
-    await expect(dashboard.json()).resolves.toMatchObject({ code: "FEATURE_DISABLED" });
-
     const teamOrg = await seedOrg("enterprise", "team_member");
     const audit = await listAudit(apiContext(teamOrg, "audit"));
     expect(audit.status).toBe(403);

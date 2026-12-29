@@ -88,7 +88,7 @@ function match(modelId: string, input1kTokens: number, publishedScore: number | 
     modelId, modelName: modelId, providerName: "Provider", fitScore: 100, contextWindow: 8_000, publishedScore, variant: null,
     criteriaMet: {
       taskType: true, performance: true, budget: true, latency: true,
-      compliance: true, providers: true, deployment: true, contextWindow: meets,
+      providers: true, deployment: true, contextWindow: meets,
     },
     pricing: { input1kTokens, output1kTokens: input1kTokens, currency: "USD" },
   };

@@ -136,15 +136,6 @@ export interface Project {
 		pinnedAt: string;
 		pinnedBy: string;
 	};
-	/** Compliance the project's models must meet (model filter layer 2). Absent means none. */
-	compliance?: ProjectCompliance;
-}
-
-export interface ProjectCompliance {
-	hipaa?: boolean;
-	gdpr?: boolean;
-	soc2?: boolean;
-	dataResidency?: string[];
 }
 
 /** Benchmark summary for project overview / lists. */

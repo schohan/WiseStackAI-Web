@@ -48,14 +48,6 @@
 		costs: CostBreakdown[];
 	}
 
-	interface ComplianceEntry {
-		modelId: string;
-		hipaa: boolean;
-		gdpr: boolean;
-		soc2: boolean;
-		dataResidency: string[];
-	}
-
 	interface LatencyEntry {
 		modelId: string;
 		p50: number | null;
@@ -74,7 +66,6 @@
 		dimensions: {
 			performance: PerformanceDimension[];
 			cost: CostDimension[];
-			compliance: { entries: ComplianceEntry[] };
 			latency: LatencyDimension[];
 		};
 	}
@@ -105,7 +96,6 @@
 	let visibleDimensions = $state({
 		performance: true,
 		cost: true,
-		compliance: true,
 		latency: true,
 	});
 
@@ -307,7 +297,7 @@
 	<div class="mb-6">
 		<h1 class="page-title">Compare Models</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-			Select 2–10 models for multi-dimensional analysis across performance, cost, compliance, and latency.
+			Select 2–10 models for multi-dimensional analysis across performance, cost and latency.
 		</p>
 	</div>
 
@@ -492,7 +482,7 @@
 
 			<div class="flex items-center gap-2">
 				<!-- Dimension toggles -->
-				{#each (["performance", "cost", "compliance", "latency"] as const) as dim}
+				{#each (["performance", "cost", "latency"] as const) as dim}
 					<button
 						class="text-xs px-2.5 py-1 rounded-full border transition-colors
 							{visibleDimensions[dim]

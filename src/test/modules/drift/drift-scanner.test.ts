@@ -44,7 +44,6 @@ describe("registry-driven drift scanner", () => {
 			pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
 			leaderboardScores: {},
 			deploymentOptions: ["api"],
-			compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
 			status: "active",
 			dataQuality: "complete",
 			createdAt: now,
@@ -59,7 +58,7 @@ describe("registry-driven drift scanner", () => {
 			organizationId,
 			teamId,
 			name: "Support",
-			requirements: { taskType: "chat", compliance: { gdpr: true } },
+			requirements: { taskType: "chat" },
 			visibility: "team",
 			createdBy: new ObjectId(),
 			createdAt: now,
@@ -103,7 +102,7 @@ describe("registry-driven drift scanner", () => {
 		const alert = await db.collection(DRIFT_ALERTS_COLLECTION).findOne({ organizationId });
 		expect(alert?.alternativeModelId).toBe(challengerId.toString());
 		expect(alert?.eligibilityEvidence).toEqual(expect.arrayContaining([
-			expect.objectContaining({ requirement: "gdpr", eligible: true }),
+			expect.objectContaining({ requirement: "registry_active", eligible: true }),
 		]));
 		expect((await db.collection("billingAccounts").findOne({ organizationId }))?.creditBalance).toBe(99);
 	});

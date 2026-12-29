@@ -173,8 +173,6 @@ const ALL_FEATURES_ON: Record<string, boolean> = {
   enableTcoDashboard: true,
   enableCostGuardrails: true,
   enableDriftMonitoring: false,
-  enableCompliancePolicies: true,
-  enableComplianceDashboard: true,
   enableAuditExport: true,
   enableEnterpriseReports: true,
   enableWebhooks: true,

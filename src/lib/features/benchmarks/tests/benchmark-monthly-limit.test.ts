@@ -120,12 +120,6 @@ async function insertDatasetAndModel(orgId: ObjectId) {
     pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
     leaderboardScores: {},
     deploymentOptions: [],
-    compliance: {
-      hipaa: false,
-      gdpr: false,
-      soc2: false,
-      dataResidency: [],
-    },
     status: "active",
     dataQuality: "complete",
     organizationId: orgId,

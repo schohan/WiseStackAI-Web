@@ -89,6 +89,6 @@ Folder: `pages/api/orgs/[orgId]/webhooks/`.
 ## Not built
 
 - Turning an endpoint off automatically after repeated failures.
-- Events for compliance exceptions and budgets other than the generation budget warning.
+- Events for budgets other than the generation budget warning.
 - Manual redelivery of a failed delivery.
 - Pruning old delivery rows.

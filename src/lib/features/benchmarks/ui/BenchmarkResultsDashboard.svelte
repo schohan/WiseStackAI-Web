@@ -104,7 +104,6 @@ import "../../../../styles/features/benchmarks.css";
 		observedTestRunCostUsd?: number;
 		performanceScores: Record<string, number>;
 		latencyEstimates: { p50: number | null; p95: number | null; p99: number | null };
-		complianceStatus: Record<string, boolean>;
 		rationale: string;
 	}
 

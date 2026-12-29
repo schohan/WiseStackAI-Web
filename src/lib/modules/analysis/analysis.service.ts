@@ -23,8 +23,6 @@ import {
   type PerformanceScore,
   type CostDimension,
   type CostBreakdown,
-  type ComplianceDimension,
-  type ComplianceEntry,
   type LatencyDimension,
   type LatencyEntry,
   type CostVolumeLevel,
@@ -112,7 +110,6 @@ export class AnalysisService {
       dimensions: {
         performance: this.computePerformance(models),
         cost: this.computeCost(models, planningScenario),
-        compliance: this.computeCompliance(models),
         latency: this.computeLatency(models),
       },
     };
@@ -284,18 +281,6 @@ export class AnalysisService {
       source: "workload_profile",
       workloadProfileId: profile._id.toString(),
     };
-  }
-
-  private computeCompliance(models: ModelDocument[]): ComplianceDimension {
-    const entries: ComplianceEntry[] = models.map((m) => ({
-      modelId: m._id.toString(),
-      hipaa: m.compliance.hipaa,
-      gdpr: m.compliance.gdpr,
-      soc2: m.compliance.soc2,
-      dataResidency: m.compliance.dataResidency,
-    }));
-
-    return { entries };
   }
 
   private computeLatency(models: ModelDocument[]): LatencyDimension[] {

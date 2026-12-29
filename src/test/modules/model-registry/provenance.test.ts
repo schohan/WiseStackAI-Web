@@ -163,7 +163,6 @@ describe("provenance service", () => {
       slug: "anthropic",
       regions: [],
       dataProcessingLocations: [],
-      complianceCertifications: [],
       status: "active",
       createdAt: hourAgo,
       updatedAt: hourAgo,

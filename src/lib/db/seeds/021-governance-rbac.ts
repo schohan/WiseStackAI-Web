@@ -10,7 +10,7 @@ export const seed021GovernanceRbac: Seed = {
       const role = await db.collection("roles").findOne({ name: roleDef.name });
       if (!role) continue;
       for (const key of roleDef.permissions) {
-        if (!key.startsWith("compliance.") && key !== "audit.read") continue;
+        if (key !== "audit.read") continue;
         const permission = await db.collection("permissions").findOne({ key });
         if (!permission) continue;
         await db.collection("rolePermissions").updateOne(

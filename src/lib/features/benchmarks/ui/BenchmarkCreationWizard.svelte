@@ -59,7 +59,7 @@
 	import BenchmarkDatasetChecks from "./BenchmarkDatasetChecks.svelte";
 	import { metricChoices, scoresForDataset } from "./dataset-scores";
 	import { benchmarkMetricLabel } from "./metric-labels";
-	import type { BenchmarkScenarioSummary, ProjectCompliance } from "../../../find/types";
+	import type { BenchmarkScenarioSummary } from "../../../find/types";
 	import { fetchCollectionEvalModels } from "../../../registry/model-collection-api";
 	import {
 		QUICK_CHECK_CASES,
@@ -89,8 +89,6 @@
 		initialScenarioId?: string;
 		/** `?collectionId=`: a new benchmark starts with that collection's models. */
 		collectionId?: string;
-		/** The project's compliance requirements; models that miss them are not offered. */
-		projectCompliance?: ProjectCompliance | null;
 		/** The project's default prompt, labelled in the prompt list. */
 		projectDefaultPrompt?: { templateId: string; version: number } | null;
 		/** The judge this project's latest benchmark used. */
@@ -109,7 +107,6 @@
 		projectName = "",
 		initialScenarioId,
 		collectionId,
-		projectCompliance = null,
 		projectDefaultPrompt = null,
 		lastJudgeModelId = null,
 	}: Props = $props();
@@ -233,8 +230,6 @@
 	const judgeChoices = $derived(
 		filterModels(allModels.filter(canJudge), {
 			orgGap: (model) => modelAccessGap({ creatorSlug: model.creatorSlug ?? model.identifier.split("/")[0].toLowerCase(), hosts: model.hosts }, orgAccess),
-			compliance: projectCompliance,
-			complianceOf: (model) => model.compliance,
 			discoveryCapabilitiesOf: () => [],
 		}).allowed.sort((left, right) => {
 			const leftCandidate = selectedModelIds.has(left._id) ? 1 : 0;
@@ -1121,7 +1116,6 @@
 			onExtraRowsChange={handleCollectionRowsChange}
 			requireImageInput={needsImageInput}
 			initialDiscovery={scenario?.discovery ?? null}
-			{projectCompliance}
 		/>
 	{:else}
 	<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">

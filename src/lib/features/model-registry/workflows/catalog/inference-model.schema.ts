@@ -1,7 +1,7 @@
 import type { ModelAccess, ModelHost } from "../../../../find/model-access";
 import type { DiscoveryTask } from "./discovery-categories";
 import type { ObjectId } from "mongodb";
-import type { ModelLeaderboardScores, ModelCompliance } from "./model-registry.schema";
+import type { ModelLeaderboardScores } from "./model-registry.schema";
 
 /** Mongo collection for inference catalog documents (pricing uses `ModelPricing` per 1K tokens). */
 export const INFERENCE_MODELS_COLLECTION = "inferenceModels";
@@ -23,7 +23,6 @@ export interface InferenceRegistryFilters {
   minContextWindow?: number;
   maxPriceInput?: number;
   maxPriceOutput?: number;
-  compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
   multiHostOnly?: boolean;
   minHostingProviders?: number;
   minUptimePercent?: number;
@@ -119,14 +118,6 @@ export interface RegistryModelEnrichment {
     defaultEffort?: string;
     supportedEfforts?: string[];
   };
-  providerRegions?: string[];
-  providerComplianceCertifications?: string[];
-  complianceHints?: {
-    hipaa?: boolean;
-    gdpr?: boolean;
-    soc2?: boolean;
-    dataResidency?: string[];
-  };
   medianTimeToFirstTokenSeconds?: number | null;
   medianOutputTokensPerSecond?: number | null;
 }
@@ -140,7 +131,6 @@ export interface RegistryInferenceListRow {
   contextTokens: number;
   pricing: { input1kTokens: number; output1kTokens: number; currency: string };
   leaderboardScores: ModelLeaderboardScores;
-  compliance?: ModelCompliance;
   deploymentOptions?: string[];
   catalogModelId?: string;
   status?: string;

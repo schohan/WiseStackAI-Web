@@ -1,7 +1,6 @@
 <script lang="ts">
 	import DetailFieldTable, { type DetailField } from "./ops/DetailFieldTable.svelte";
 	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
-	import AdminComplianceEditor from "./AdminComplianceEditor.svelte";
 	import ProvenanceFields from "./ProvenanceFields.svelte";
 	import { refreshOutcomeLabel } from "../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
 	import type {
@@ -13,10 +12,9 @@
 	interface Props {
 		data: AdminStagedModelDetail | AdminInferenceModelDetail;
 		onOpenJson: (title: string, data: unknown) => void;
-		onComplianceSaved?: () => void;
 	}
 
-	let { data, onOpenJson, onComplianceSaved }: Props = $props();
+	let { data, onOpenJson }: Props = $props();
 
 	function fmtTime(value: string | undefined): string | null {
 		if (!value) return null;
@@ -150,31 +148,6 @@
 		];
 	});
 
-	const complianceFields = $derived.by((): DetailField[] => {
-		const compliance =
-			data.kind === "staged"
-				? data.compliance
-				: {
-						hipaa: data.compliance?.hipaa ?? false,
-						gdpr: data.compliance?.gdpr ?? false,
-						soc2: data.compliance?.soc2 ?? false,
-						dataResidency: data.compliance?.dataResidency ?? [],
-					};
-		return [
-			{ kind: "text", label: "HIPAA", value: compliance.hipaa ? "Yes" : "No" },
-			{ kind: "text", label: "GDPR", value: compliance.gdpr ? "Yes" : "No" },
-			{ kind: "text", label: "SOC 2", value: compliance.soc2 ? "Yes" : "No" },
-			{
-				kind: "text",
-				label: "Data residency",
-				value:
-					compliance.dataResidency.length > 0
-						? compliance.dataResidency.join(", ")
-						: "—",
-			},
-		];
-	});
-
 	const leaderboardScoreEntries = $derived(
 		Object.entries(data.leaderboardScores ?? {})
 			.filter(([, v]) => v != null)
@@ -281,17 +254,4 @@
 			/>
 		</div>
 	{/if}
-
-	<div class="space-y-3">
-		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Compliance</h3>
-		<DetailFieldTable fields={complianceFields} />
-		{#if data.kind === "staged"}
-			<AdminComplianceEditor
-				stagedModelId={data.id}
-				providerId={data.providerId}
-				compliance={data.compliance}
-				onSaved={onComplianceSaved}
-			/>
-		{/if}
-	</div>
 </section>

@@ -12,7 +12,6 @@ const model = (displayName: string, price: number, mmlu: number) =>
     pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
     contextWindow: 8_000,
     leaderboardScores: { mmlu },
-    compliance: { hipaa: false, gdpr: false, soc2: false, dataResidency: [] },
   }) as unknown as ModelDocument;
 const project = { requirements: {} } as ProjectDocument;
 

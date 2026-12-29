@@ -1,8 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
-import { ComplianceService } from "../compliance/compliance.service";
 import { PortfolioPlanningService } from "../../features/finops/workflows/portfolio/portfolio-planning.service";
-import type { CompliancePolicyDocument } from "../compliance/compliance.schema";
 import {
   REPORT_SNAPSHOTS_COLLECTION,
   type ReportFormat,
@@ -94,43 +92,17 @@ export class ReportService {
           "Platform credits are separate from projected inference costs and observed test-run costs.",
       };
     }
-    if (type === "decision_audit") {
-      const entries = await new AuditLogRepository(this.db).findByOrg(this.orgId, {
-        limit: 10_000,
-        offset: 0,
-      });
-      return {
-        reportBasis: "Append-only organization decision and governance audit history",
-        generatedAt,
-        entryCount: entries.length,
-        entries,
-      };
-    }
-    const compliance = new ComplianceService(this.db, this.orgId);
-    const [posture, policies] = await Promise.all([
-      compliance.getPosture(),
-      compliance.listPolicies(),
-    ]);
+    const entries = await new AuditLogRepository(this.db).findByOrg(this.orgId, {
+      limit: 10_000,
+      offset: 0,
+    });
     return {
-      reportBasis: "Current registry metadata evaluated against current active policies",
+      reportBasis: "Append-only organization decision and governance audit history",
       generatedAt,
-      posture,
-      policies: policies.map(serializePolicy),
+      entryCount: entries.length,
+      entries,
     };
   }
-}
-
-function serializePolicy(policy: CompliancePolicyDocument): Record<string, unknown> {
-  return {
-    id: policy._id.toString(),
-    name: policy.name,
-    description: policy.description ?? null,
-    frameworks: policy.frameworks,
-    allowedRegions: policy.allowedRegions,
-    deniedRegions: policy.deniedRegions,
-    status: policy.status,
-    updatedAt: policy.updatedAt,
-  };
 }
 
 function csvRows(snapshot: ReportSnapshotDocument): Array<Record<string, unknown>> {
@@ -145,7 +117,8 @@ function csvRows(snapshot: ReportSnapshotDocument): Array<Record<string, unknown
     const entries = Array.isArray(payload.entries) ? payload.entries : [];
     return entries.map((entry) => ({ ...base, ...(entry as Record<string, unknown>) }));
   }
-  if (snapshot.type === "compliance_conformity") {
+  // Saved before compliance policies were removed; its download still works.
+  if ((snapshot.type as string) === "compliance_conformity") {
     const posture = payload.posture as { approvedModels?: unknown[] } | undefined;
     return (posture?.approvedModels ?? []).map((approvedModel) => ({
       ...base,

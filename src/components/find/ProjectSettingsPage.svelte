@@ -1,7 +1,6 @@
 <script lang="ts">
 	import ProjectDangerZone from "./ProjectDangerZone.svelte";
 	import ProjectOwnerSection from "./ProjectOwnerSection.svelte";
-	import ProjectComplianceSection from "./ProjectComplianceSection.svelte";
 	import FindModelsProjectLayout from "./FindModelsProjectLayout.svelte";
 	import ProjectTabPanel from "./ProjectTabPanel.svelte";
 	import ProjectTabs from "./ProjectTabs.svelte";
@@ -67,7 +66,6 @@
 	let statusError = $state<string | null>(null);
 
 	// Each section keeps its own edits; leaving the page with any of them asks first.
-	let complianceDirty = $state(false);
 	let workloadDirty = $state(false);
 	let deleted = $state(false);
 
@@ -81,11 +79,10 @@
 		canAdminister ||
 			(project !== null && currentUserId !== "" && project.ownerId === currentUserId),
 	);
-	const unsaved = $derived(!deleted && ((canManage && (detailsDirty || complianceDirty)) || workloadDirty));
+	const unsaved = $derived(!deleted && ((canManage && detailsDirty) || workloadDirty));
 
 	const sections = $derived([
 		{ id: "general", label: "General", unsaved: canManage && detailsDirty },
-		{ id: "compliance", label: "Compliance", unsaved: canManage && complianceDirty },
 		...(planningEnabled ? [{ id: "workload-planning", label: "Workload planning", unsaved: workloadDirty }] : []),
 		{ id: "owner", label: "Owner and team" },
 		...(canManage ? [{ id: "danger-zone", label: "Danger zone" }] : []),
@@ -241,15 +238,6 @@
 						{/if}
 					</form>
 				</SettingsSection>
-
-				<ProjectComplianceSection
-					{orgId}
-					{projectId}
-					compliance={project.compliance}
-					{canManage}
-					bind:dirty={complianceDirty}
-					onsaved={(updated) => (project = keepNames(updated))}
-				/>
 
 				{#if planningEnabled}<WorkloadProfileEditor {orgId} {projectId} readOnly={!canUpdate} bind:dirty={workloadDirty} />{/if}
 

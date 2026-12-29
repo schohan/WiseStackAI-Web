@@ -148,12 +148,6 @@ const minimalModelPricing = {
   output1kTokens: 0.02,
   currency: "USD",
 };
-const minimalCompliance = {
-  hipaa: false,
-  gdpr: false,
-  soc2: false,
-  dataResidency: [] as string[],
-};
 const minimalLeaderboardScores = {};
 
 function insertModels(orgId: ObjectId) {
@@ -170,7 +164,6 @@ function insertModels(orgId: ObjectId) {
       pricing: minimalModelPricing,
       leaderboardScores: minimalLeaderboardScores,
       deploymentOptions: [],
-      compliance: minimalCompliance,
       status: "active",
       dataQuality: "complete",
       organizationId: orgId,
@@ -187,7 +180,6 @@ function insertModels(orgId: ObjectId) {
       pricing: minimalModelPricing,
       leaderboardScores: minimalLeaderboardScores,
       deploymentOptions: [],
-      compliance: minimalCompliance,
       status: "active",
       dataQuality: "complete",
       organizationId: orgId,

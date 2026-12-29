@@ -97,7 +97,6 @@ export interface AdminStagedModelDetail {
   pricing: ModelDocument["pricing"];
   leaderboardScores: ModelDocument["leaderboardScores"];
   deploymentOptions: string[];
-  compliance: ModelDocument["compliance"];
   fetchedAt?: string;
   releasedAt?: string;
   createdAt?: string;
@@ -129,7 +128,6 @@ export interface AdminInferenceModelDetail {
   pricing: { input1kTokens: number; output1kTokens: number; currency: string };
   leaderboardScores: ModelDocument["leaderboardScores"];
   deploymentOptions?: string[];
-  compliance?: ModelDocument["compliance"];
   stagedModelId?: string;
   firstPromotedAt?: string;
   updatedAt?: string;
@@ -472,7 +470,6 @@ export class AdminRegistryService {
       pricing: staged.pricing,
       leaderboardScores: staged.leaderboardScores,
       deploymentOptions: staged.deploymentOptions,
-      compliance: staged.compliance,
       fetchedAt: toIsoString(staged.updatedAt) ?? toIsoString(staged.createdAt),
       releasedAt: toIsoString(staged.releasedAt),
       createdAt: toIsoString(staged.createdAt),
@@ -535,7 +532,6 @@ export class AdminRegistryService {
       pricing: detail.pricing,
       leaderboardScores: detail.leaderboardScores,
       deploymentOptions: detail.deploymentOptions,
-      compliance: detail.compliance,
       stagedModelId: detail.catalogModelId,
       firstPromotedAt:
         toIsoString(root?.promotedAt) ?? toIsoString(root?.createdAt),
@@ -638,7 +634,6 @@ export class AdminRegistryService {
         name: provider.name,
         slug: provider.slug,
         regions: provider.regions,
-        complianceCertifications: provider.complianceCertifications,
       },
     };
   }

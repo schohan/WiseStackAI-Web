@@ -33,7 +33,7 @@ Practitioners drive bottom-up adoption; the largest deals need the Technologist,
 | **Superadmin** | `superadmin` | Runs the platform for all tenants |
 | **Org Admin** | `org_admin` | Runs one organization: members, billing, settings |
 | **AI/ML Engineer** | `team_admin` or `team_member` | Builds projects, datasets and benchmarks; proposes decisions |
-| **Platform Lead** | `org_admin` | Sets governance: compliance, approvals, guardrails, drift watch |
+| **Platform Lead** | `org_admin` | Sets governance: model access, approvals, guardrails, drift watch |
 | **Engineering Leader** | `org_admin` or `team_admin` (both can approve) | Reviews and approves decisions; reads dashboards and reports |
 | **Finance User** | `viewer` | Reads cost, spend and reports |
 | **Security / Compliance Reviewer** | `viewer` to read; `org_admin` to export the audit log | Checks data handling and exports audit evidence |
@@ -73,7 +73,6 @@ The main hands-on user.
 
 Sets the rules others work within.
 
-- Creates compliance policies (frameworks, allowed and denied regions).
 - Sets who approves decisions, whether approval is required, and whether self-approval is allowed.
 - Sets the personal-data policy for datasets, cost guardrails and model access.
 - Configures drift watch on approved models (when the drift release flag is on).
@@ -96,7 +95,7 @@ Uses the product to decide, not to build.
 
 The in-product face of the Risk Officer buyer.
 
-- Reads compliance posture and the org audit log, and exports it.
+- Reads the org audit log and exports it.
 - Checks dataset personal-data scan status and decision briefs.
 
 ---
@@ -105,7 +104,7 @@ The in-product face of the Risk Officer buyer.
 
 1. **Superadmin** provisions the organization and keeps the registry current.
 2. **Org Admin** onboards members and sets billing.
-3. **Platform Lead** sets compliance, approval and data policies.
+3. **Platform Lead** sets model access, approval and data policies.
 4. **AI/ML Engineer** creates a project, compares models, adds a golden dataset, runs a benchmark and proposes a model.
 5. **Engineering Leader** reviews and approves; the model becomes the project's approved model.
 6. **Finance User** watches cost and spend.
