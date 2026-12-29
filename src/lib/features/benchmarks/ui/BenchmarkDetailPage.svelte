@@ -1,6 +1,6 @@
 <script lang="ts">
 	import BenchmarkResultsDashboard from "./BenchmarkResultsDashboard.svelte";
-	import { FIND_ROUTES, benchmarksHref } from "../../../find";
+	import { FIND_ROUTES } from "../../../find";
 
 	interface Props {
 		orgId: string;
@@ -22,7 +22,7 @@
 
 	function goToList() {
 		window.location.href = projectId
-			? benchmarksHref(projectId)
+			? FIND_ROUTES.project(projectId)
 			: FIND_ROUTES.hubWithFilter("all");
 	}
 </script>

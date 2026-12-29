@@ -6,8 +6,8 @@ A member builds a test dataset ("golden dataset") for benchmarks. They can uploa
 
 ## Code path
 
-1. Entry points: the benchmark wizard's dataset step (`src/lib/features/benchmarks/ui/BenchmarkDatasetPicker.svelte`) or the project's Datasets page (`src/pages/app/projects/[projectId]/datasets.astro`).
-   - **What fits a scenario** (the wizard's "Fits …" group): `src/lib/find/scenario-fit.ts`, from `datasetTaskTypes` in `src/lib/modules/benchmark-scenarios/benchmark-scenario.catalog.ts`. The scenario API always takes `datasetTaskTypes` from the code, so a change needs no seed run.
+1. Entry points: the dataset test form's dataset step (`src/lib/features/benchmarks/ui/BenchmarkDatasetPicker.svelte`) or the project's Datasets page (`src/pages/app/projects/[projectId]/datasets.astro`).
+   - **What fits a scenario** (the picker's "Fits …" group): `src/lib/find/scenario-fit.ts`, from `datasetTaskTypes` in `src/lib/modules/benchmark-scenarios/benchmark-scenario.catalog.ts`. The scenario API always takes `datasetTaskTypes` from the code, so a change needs no seed run.
    - Both open `src/components/datasets/DatasetImportSlideOver.svelte`: upload and generate in `src/components/datasets/intake/DatasetIntakeShell.svelte`, templates in `src/components/datasets/SampleDatasetGallery.svelte`.
    - **Reading a file:** `src/lib/features/golden-datasets/workflows/datasets/dataset-rows.ts` is the only file parser. The form uses it for the preview and the API uses it to save, so keep it free of database and Node imports. It reads `input` + `expectedOutput`, DeepEval, Ragas, the typed shape and logged requests. A row with no expected answer expects nothing; scores that compare with one skip it.
 2. Draft from a prompt: `src/components/datasets/intake/PromptCaseBuilder.svelte`.

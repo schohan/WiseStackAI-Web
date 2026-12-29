@@ -6,13 +6,14 @@ import { csvCell } from "./csv";
 import { sortRows, type SortDirection, type TableSort } from "./table-sort";
 import type { ModelRankRow } from "./features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
 
-export type ComparisonTab = "results" | "review" | "watch" | "history";
+export type ComparisonTab = "results" | "review" | "dataset" | "watch" | "history";
 
-export const COMPARISON_TABS: readonly ComparisonTab[] = ["results", "review", "watch", "history"];
+export const COMPARISON_TABS: readonly ComparisonTab[] = ["results", "review", "dataset", "watch", "history"];
 
 export const COMPARISON_TAB_LABELS: Record<ComparisonTab, string> = {
 	results: "Results",
 	review: "Answers",
+	dataset: "Dataset test",
 	watch: "Watch",
 	history: "History",
 };
@@ -22,13 +23,15 @@ export interface TabContext {
 	hasResponses: boolean;
 	/** Answers that can be ranked against each other. */
 	successfulCount: number;
+	/** Dataset tests are on for the organization. */
+	datasetTests: boolean;
 	/** A named model choice exists, and the viewer may see its watches. */
 	canWatch: boolean;
 	earlierRunCount: number;
 }
 
 /**
- * Results needs two answers to rank; Answers needs one; Watch needs a model choice; History needs an
+ * Results needs two answers to rank; Answers and Dataset test need one; Watch needs a model choice; History needs an
  * earlier run. Blind review doesn't change the tabs, so the page doesn't move: the ones that name
  * models are covered instead.
  */
@@ -36,6 +39,7 @@ export function availableTabs(context: TabContext): ComparisonTab[] {
 	const tabs: ComparisonTab[] = [];
 	if (context.hasResponses && context.successfulCount > 1) tabs.push("results");
 	if (context.hasResponses) tabs.push("review");
+	if (context.hasResponses && context.datasetTests) tabs.push("dataset");
 	if (context.canWatch) tabs.push("watch");
 	if (context.earlierRunCount > 0) tabs.push("history");
 	return tabs;

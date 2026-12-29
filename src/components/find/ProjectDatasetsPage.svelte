@@ -18,7 +18,7 @@
 		canCreate: boolean;
 		canEdit: boolean;
 		canDelete: boolean;
-		returnTo?: string | null;
+		canTest: boolean;
 		initialView?: "upload" | "samples" | null;
 	}
 
@@ -34,7 +34,7 @@
 		canCreate,
 		canEdit,
 		canDelete,
-		returnTo = null,
+		canTest,
 		initialView = null,
 	}: Props = $props();
 </script>
@@ -51,6 +51,6 @@
 >
 	<ProjectTabs {projectId} {initialCounts} current="datasets" {showQuickCompare} {showBenchmarks} />
 	<ProjectTabPanel>
-		<DatasetManager {orgId} {projectId} {canCreate} {canEdit} {canDelete} {returnTo} {initialView} />
+		<DatasetManager {orgId} {projectId} {canCreate} {canEdit} {canDelete} {canTest} {initialView} />
 	</ProjectTabPanel>
 </FindModelsProjectLayout>

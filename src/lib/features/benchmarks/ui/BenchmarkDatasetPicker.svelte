@@ -23,8 +23,9 @@
 		scenarioId?: string;
 		/** Lists datasets that fit this scenario first and says what a good dataset holds. */
 		scenario?: BenchmarkScenarioSummary | null;
-		libraryHref?: string;
 		matchPrompt?: BenchmarkSourceMatch;
+		/** The page already shows the prompt, so its box starts closed. */
+		promptOnPage?: boolean;
 		/** The name a dataset built from `matchPrompt` starts with. */
 		promptDatasetName?: string;
 		datasets: DatasetDisplay[];
@@ -46,8 +47,8 @@
 		projectId,
 		scenarioId,
 		scenario = null,
-		libraryHref,
 		matchPrompt,
+		promptOnPage = false,
 		promptDatasetName,
 		datasets,
 		loading,
@@ -169,7 +170,7 @@
 
 <div class="min-w-0 space-y-4">
 	{#if matchPrompt}
-		<details class="card p-4" open={!selectedDatasetId}>
+		<details class="card p-4" open={!selectedDatasetId && !promptOnPage}>
 			<summary class="cursor-pointer font-semibold">Prompt from the comparison</summary>
 			<p class="mt-2 text-sm text-ink-muted">Choose a dataset below{canCreate ? ", or turn this prompt into test cases" : ""}.</p>
 			<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-surface-muted p-3 text-sm">{matchPrompt.prompt}</pre>
@@ -187,13 +188,11 @@
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h2 class="section-title">Choose a dataset</h2>
 		<div class="flex flex-wrap items-center gap-2">
-			{#if libraryHref}<a class="btn btn--ghost btn--sm" href={libraryHref}>Open library</a>{/if}
 			{#if canCreate}<DatasetAddButton onadd={openCreate} />{/if}
 		</div>
 	</div>
 	{#if scenario?.goldenDatasetRequirements}
-		<!-- From lg the summary beside the list says this. -->
-		<p class="text-sm text-ink-muted lg:hidden">{scenario.goldenDatasetRequirements}</p>
+		<p class="text-sm text-ink-muted">{scenario.goldenDatasetRequirements}</p>
 	{/if}
 
 	{#if loadError}

@@ -1,3 +1,35 @@
+# Model Comparison, phase 3: one tab and one list (2026-12-29, built)
+
+Comparisons and Benchmarks were two tabs with two lists, and a dataset test had two different setups. Third of five phases.
+
+- [x] 1. The tabs are Model Comparison, Watches, Datasets and Settings.
+- [x] 2. One list holds every comparison and dataset test, with a stage and a next step on each row. Tests started from a comparison share its row; older benchmarks have their own.
+- [x] 3. Filters for what needs a choice, waits for approval, is watched or is a dataset test. One line on top when approvals wait. Approved models and decision history open on request.
+- [x] 4. "Start with a dataset" is one form, shared with the comparison's Dataset test tab. The four-step wizard is removed. "Save for later" replaces the draft that was kept only in the browser.
+- [x] 5. The old Benchmarks list and setup addresses redirect. A test's own page and results keep their address, so emails and notifications still open them.
+- [x] 6. The screens say dataset test. API routes, permissions, tool names and stored data are unchanged.
+- [x] 7. Tests, help, runbooks 06 and 08. Checked in the browser on desktop, and on a phone width in dark mode.
+
+Next: 4. one results and decision view; 5. must-haves on cost and latency, current model and evidence labels.
+
+---
+
+# Model Comparison, phase 2: test finalists on a dataset (2026-12-29, built)
+
+Testing a comparison's models on a dataset meant leaving for a four-step wizard, which took every model along. Second of five phases.
+
+- [x] 1. Models can be kept as finalists in Results and Answers. They are saved on the comparison and survive a rerun.
+- [x] 2. A Dataset test tab on the comparison: finalists ticked, one dataset, credits, Run. Only ticked models run.
+- [x] 3. The comparison's saved prompt version goes with every case when it has a blank to fill. The page says what is sent.
+- [x] 4. Defaults are said in words. Scores, judge, repeats, prompt and limits are under "Change scoring".
+- [x] 5. Progress and each model's score show in the tab, with a link to the full results.
+- [x] 6. The wizard and the tab share one settings component (`BenchmarkRunSettings.svelte`) and the same checks.
+- [x] 7. Tests, help, runbooks 06 and 08. Checked in the browser on desktop, and on a phone width in dark mode.
+
+Next: 3. one tab and list, which retires the wizard; 4. one results and decision view; 5. must-haves on cost and latency, current model and evidence labels.
+
+---
+
 # Remove compliance options from projects and model filters (2026-12-29, built)
 
 A project could require HIPAA, GDPR, SOC 2 or a data region, and models were hidden by it. A model isn't compliant by itself: that depends on the host, the contract and how data is handled. No model in the development catalog had any of these values either, so ticking a box hid every model.

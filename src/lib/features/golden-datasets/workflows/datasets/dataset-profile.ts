@@ -140,7 +140,7 @@ export function datasetQualityWarnings(
     const caseCount = samples.length === 1 ? "1 case" : `${samples.length} cases`;
     const limit = samples.length < FEW_CASES ? ` Results from ${caseCount} can't tell models apart.` : "";
     warnings.push(
-      `This dataset has ${caseCount}.${limit} You can run the benchmark for a quick check. For a more reliable model comparison, aim for about 100 examples across the kinds of cases you expect, or a few hundred for a release decision.`,
+      `This dataset has ${caseCount}.${limit} You can run the test for a quick check. For a more reliable model comparison, aim for about 100 examples across the kinds of cases you expect, or a few hundred for a release decision.`,
     );
   }
   const tagged = samples.filter((sample) => sample.questionType);

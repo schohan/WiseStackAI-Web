@@ -11,7 +11,7 @@ Core workflow: create a project → browse and compare the catalog → shortlist
 Three ways to compare models, each answering a different question:
 
 - **Catalog Compare** (`/app/compare`): published registry scores side by side. No model calls.
-- **Quick Compare** (project Comparisons tab, `/app/projects/:id/compare`): one prompt (plus optional context or image) sent to the top N scored models in a category. A `quick_compare` worker job.
+- **Quick Compare** (project Model Comparison tab, `/app/projects/:id/compare`): one prompt (plus optional context or image) sent to the top N scored models in a category. A `quick_compare` worker job.
 - **Benchmarks** (`/app/projects/:id/benchmark`): a versioned golden dataset scored with deterministic and judge metrics. A `benchmark_run` worker job.
 
 **Prompts** belong to one project (`/app/projects/:id/prompt`) and are reused by Try this model, Quick Compare and benchmarks (each run records the version it sent).

@@ -54,7 +54,7 @@ export function buildDashboardNotifications(
 	for (const benchmark of recentBenchmarks) {
 		const benchmarkId = benchmark._id.toString();
 		const projectId = benchmark.projectId?.toString();
-		const name = benchmark.name ?? "Benchmark";
+		const name = benchmark.name ?? "Dataset test";
 		const occurredAt =
 			benchmark.completedAt?.toISOString() ??
 			benchmark.createdAt?.toISOString() ??
@@ -65,10 +65,13 @@ export function buildDashboardNotifications(
 				id: `eval-running:${benchmarkId}`,
 				type: "benchmark_running",
 				title: name,
-				message: "Benchmark is running",
-				href: projectId
-					? FIND_ROUTES.projectBenchmarks(projectId)
-					: FIND_ROUTES.hub,
+				message: "Dataset test is running",
+				// A run record names its test, whose page shows how far it is.
+				href: !projectId
+					? FIND_ROUTES.hub
+					: benchmark.definitionId
+						? FIND_ROUTES.projectBenchmarkDetail(projectId, benchmark.definitionId.toString())
+						: FIND_ROUTES.projectComparisons(projectId, "tests"),
 				severity: "info",
 				occurredAt,
 			});
@@ -80,7 +83,7 @@ export function buildDashboardNotifications(
 		const modelName = benchmark.recommendations?.selectedModel?.modelName;
 		const providerName = benchmark.recommendations?.selectedModel?.providerName;
 		const tier = benchmark.recommendations?.selectedTier;
-		let message = "Benchmark completed";
+		let message = "Dataset test completed";
 		if (modelName) {
 			message = providerName ? `${modelName} via ${providerName}` : modelName;
 		}

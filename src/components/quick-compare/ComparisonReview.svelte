@@ -28,6 +28,12 @@
 		busy: boolean;
 		/** The Review tab is showing, so its keyboard shortcuts apply. */
 		visible: boolean;
+		/** Models kept to test on a dataset. */
+		finalistIds: readonly string[];
+		/** A finalist is being saved. */
+		savingFinalist: boolean;
+		/** True when it saved. */
+		onFinalist: (inferenceId: string, finalist: boolean) => Promise<boolean>;
 		leftId: string;
 		rightId: string;
 		viewMode: "compare" | "gallery";
@@ -53,6 +59,9 @@
 		canVote,
 		busy,
 		visible,
+		finalistIds,
+		savingFinalist,
+		onFinalist,
 		leftId = $bindable(),
 		rightId = $bindable(),
 		viewMode = $bindable(),
@@ -223,6 +232,27 @@
 	</div>
 {/snippet}
 
+{#snippet finalist(model: QuickCompareSnapshotModel)}
+	{#if canVote}
+		<label class="inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted {savingFinalist ? 'cursor-wait' : 'cursor-pointer'}">
+			<input
+				type="checkbox"
+				class="rounded border-line"
+				checked={finalistIds.includes(model.inferenceId)}
+				disabled={savingFinalist}
+				aria-label="Keep {model.displayName} as a finalist"
+				onchange={async (event) => {
+					const box = event.currentTarget;
+					if (!(await onFinalist(model.inferenceId, box.checked))) box.checked = !box.checked;
+				}}
+			/>
+			Keep as finalist
+		</label>
+	{:else if finalistIds.includes(model.inferenceId)}
+		<span class="badge badge--info">Finalist</span>
+	{/if}
+{/snippet}
+
 {#snippet pane(side: "A" | "B", model: QuickCompareSnapshotModel | null, out: QuickCompareOutput | undefined)}
 	{@const key = side === "A" ? "left" : "right"}
 	<section
@@ -265,7 +295,8 @@
 			{#if out?.assets?.length}<GeneratedOutput assets={out.assets} />{/if}
 			{#if out?.text?.trim()}<p class="whitespace-pre-wrap">{out.text.trim()}</p>{:else if !out?.assets?.length}<p>No output</p>{/if}
 		</div>
-		<footer class="flex justify-end border-t border-line px-3 py-1.5">
+		<footer class="flex flex-wrap items-center justify-between gap-x-3 border-t border-line px-3 py-1.5">
+			<div class="pl-1">{#if showNames && model}{@render finalist(model)}{/if}</div>
 			{@render paneActions(key, out?.text)}
 		</footer>
 	</section>
@@ -334,7 +365,10 @@
 							{#if out.tokenCostAssumption}<p>{out.tokenCostAssumption}</p>{/if}
 						</div>
 					{/if}
-					<button type="button" class="btn btn--secondary btn--sm mt-3 self-start" aria-label={`Compare ${model.displayName} side by side`} onclick={() => openInCompare(model.inferenceId)}>Compare side by side</button>
+					<div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+						<button type="button" class="btn btn--secondary btn--sm" aria-label={`Compare ${model.displayName} side by side`} onclick={() => openInCompare(model.inferenceId)}>Compare side by side</button>
+						{@render finalist(model)}
+					</div>
 				</article>
 			{/each}
 		</div>

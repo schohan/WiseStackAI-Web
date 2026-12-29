@@ -88,7 +88,7 @@
 		performance: { label: "Performance", class: "badge--info" },
 		budget: { label: "Budget", class: "badge--success" },
 		balanced: { label: "Balanced", class: "badge--warning" },
-		manual: { label: "No benchmark", class: "badge--neutral" },
+		manual: { label: "No dataset test", class: "badge--neutral" },
 	};
 
 	async function fetchDecisions() {
@@ -231,7 +231,7 @@
 					<input
 						id="decision-search"
 						type="text"
-						placeholder="Model, project, benchmark..."
+						placeholder="Model, project, test..."
 						class="w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
 						value={searchText}
 						oninput={handleSearchInput}
@@ -388,7 +388,7 @@
 									{/if}
 									{#if decision.withoutBenchmark}
 										<span>&middot;</span>
-										<span class="wrap-anywhere">Why no benchmark: {decision.withoutBenchmark.reason}</span>
+										<span class="wrap-anywhere">Why no dataset test: {decision.withoutBenchmark.reason}</span>
 									{/if}
 								</div>
 							</div>

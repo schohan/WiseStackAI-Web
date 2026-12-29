@@ -166,7 +166,7 @@ function getPrimaryAction(
 		}
 		return {
 			label: "Continue setup",
-			href: FIND_ROUTES.projectBenchmarkNew(projectId, {
+			href: FIND_ROUTES.projectDatasetTestNew(projectId, {
 				benchmarkId: benchmark._id,
 			}),
 		};
@@ -212,7 +212,7 @@ function getSecondaryAction(
 		if (activeRun || !latestCompletedRun(benchmark.runs)) return null;
 		return {
 			label: "Edit setup",
-			href: FIND_ROUTES.projectBenchmarkNew(projectId, {
+			href: FIND_ROUTES.projectDatasetTestNew(projectId, {
 				benchmarkId: benchmark._id,
 			}),
 		};

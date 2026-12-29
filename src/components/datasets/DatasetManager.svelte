@@ -6,10 +6,8 @@
 	import DatasetListRow from "./DatasetListRow.svelte";
 	import { DATASET_ADD_OPTIONS, selectReadyDatasetVersion, type DatasetAddIntent, type DatasetDisplay } from "./dataset-display";
 	import DatasetViewer from "./DatasetViewer.svelte";
-	import FlowReturnBanner from "../shared/FlowReturnBanner.svelte";
 	import { FIND_ROUTES } from "../../lib/find/routes";
 	import { matchesSearch, SEARCH_THRESHOLD } from "../../lib/find/project-tab-views";
-	import { appendQueryParam } from "../../lib/navigation/return-to";
 
 	/** The dataset as the API returns it: what the viewer and the list rows read. */
 	type Dataset = ComponentProps<typeof DatasetViewer>["dataset"] & DatasetDisplay;
@@ -21,8 +19,8 @@
 		canDelete: boolean;
 		/** Datasets shown and created here belong to this project. */
 		projectId: string;
-		/** When set, user came from benchmark/find flow and can return to continue. */
-		returnTo?: string | null;
+		/** The viewer can start a dataset test, so a dataset offers one. */
+		canTest?: boolean;
 		initialView?: "upload" | "samples" | null;
 	}
 
@@ -32,7 +30,7 @@
 		canEdit,
 		canDelete,
 		projectId,
-		returnTo = null,
+		canTest = false,
 		initialView = null,
 	}: Props = $props();
 
@@ -52,14 +50,6 @@
 		matchesSearch(searchQuery, [dataset.name, dataset.description]),
 	));
 	let selectedDataset = $state<Dataset | null>(null);
-	function benchmarkDatasetHref(returnHref: string, datasetId: string, version: number) {
-		return appendQueryParam(
-			appendQueryParam(returnHref, "datasetId", datasetId),
-			"datasetVersion",
-			String(version),
-		);
-	}
-
 	let actionError = $state<string | null>(null);
 	/** True while the dataset in the address loads. */
 	let opening = $state(false);
@@ -95,11 +85,10 @@
 		resumeJobId = undefined;
 	}
 
-	/** This page's address with a dataset opened, or the list. Keeps `returnTo`. */
+	/** This page's address with a dataset opened, or the list.  */
 	function pageHref(datasetId?: string): string {
 		return FIND_ROUTES.projectDatasets(projectId, {
 			...(datasetId ? { dataset: datasetId } : {}),
-			...(returnTo ? { returnTo } : {}),
 		});
 	}
 
@@ -175,11 +164,6 @@
 	}
 
 	async function handleImported(dataset: DatasetDisplay) {
-		const version = selectReadyDatasetVersion(dataset);
-		if (returnTo && version) {
-			window.location.href = benchmarkDatasetHref(returnTo, dataset._id, version.version);
-			return;
-		}
 		await openSaved(dataset._id);
 	}
 
@@ -210,13 +194,9 @@
 {/snippet}
 
 <div class="w-full min-w-0">
-	{#if returnTo}
-		<FlowReturnBanner returnHref={returnTo} />
-	{/if}
 	{@render problem()}
 	{#if view === "detail" && selectedDataset}
 		{@const datasetId = selectedDataset._id}
-		{@const returnHref = returnTo}
 		{#key `${selectedDataset._id}:${selectedDataset.currentVersion}`}
 			<DatasetViewer
 				{orgId}
@@ -224,7 +204,7 @@
 				{canEdit}
 				{canDelete}
 				onback={backToList}
-				useHref={returnHref ? (version) => benchmarkDatasetHref(returnHref, datasetId, version) : undefined}
+				testHref={canTest ? (version) => FIND_ROUTES.projectDatasetTestNew(projectId, { datasetId, datasetVersion: String(version) }) : undefined}
 				onversionuploaded={() => refreshDetail(datasetId)}
 				onchanged={(changes) => {
 					if (selectedDataset?._id === datasetId) selectedDataset = { ...selectedDataset, ...changes };
@@ -236,7 +216,7 @@
 		<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
 			<div>
 				<h2 class="section-title">Datasets</h2>
-				<p class="text-sm text-ink-muted">Questions with expected answers that this project's benchmarks test models on.</p>
+				<p class="text-sm text-ink-muted">Questions with expected answers that this project tests models on.</p>
 			</div>
 			{#if canCreate && (datasets.length > 0 || loading)}<DatasetAddButton onadd={openCreate} />{/if}
 		</div>
@@ -266,7 +246,7 @@
 			<div class="panel text-center">
 				<h3 class="section-title">No datasets yet</h3>
 				{#if canCreate}
-					<p class="mt-1 text-sm text-ink-muted">A benchmark needs one. Choose how to start:</p>
+					<p class="mt-1 text-sm text-ink-muted">A dataset test needs one. Choose how to start:</p>
 					<div class="mt-4 grid gap-3 text-left sm:grid-cols-3">
 						{#each DATASET_ADD_OPTIONS as option (option.intent)}
 							<button type="button" class="panel text-left hover:border-line-accent hover:bg-surface-accent" onclick={() => openCreate(option.intent)}>

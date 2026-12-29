@@ -1,59 +1,9 @@
 ---
-import ProjectNotFound from "../../../../../components/find/ProjectNotFound.astro";
-import { loadProjectHeading } from "../../../../../lib/find/project-page-guard";
-import { loadProjectTabCounts } from "../../../../../lib/find/project-tab-counts";
-import AppLayout from "../../../../../layouts/AppLayout.astro";
-import ProjectLibraryPage from "../../../../../components/find/ProjectLibraryPage.svelte";
-import { getAppUserContext } from "../../../../../lib/app-user-context";
-import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
-import { getAuth } from "../../../../../lib/auth";
-import { getMongoDb } from "../../../../../lib/db-config";
-import { isBenchmarksEnabled } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark-access";
-import { quickCompareOpenForViewer } from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-access";
-import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
-import { canReadQuickCompare, canRunBenchmarks, hasPermission } from "../../../../../lib/permissions";
+/** Retired URL: benchmarks are dataset tests in Model Comparison's list now. Redirects (301) there. */
+import { legacyBenchmarkHref } from "../../../../../lib/find/routes";
 
 export const prerender = false;
 
-const session = await getAuth().api.getSession({ headers: Astro.request.headers });
-if (!session) return Astro.redirect("/login");
-
-const db = getMongoDb();
-const ctx = await getAppUserContext(db, session, { request: Astro.request });
-if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
-const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
-
-const projectId = Astro.params.projectId;
-if (!projectId) return Astro.redirect("/app/projects");
-const heading = await loadProjectHeading(db, ctx.membership.organizationId, session.user.id, projectId);
-if (!heading) Astro.response.status = 404;
-const orgId = ctx.membership.organizationId;
-const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
-if (!(await isBenchmarksEnabled(db, orgId)) || !hasPermission(permCtx, "benchmark.read")) {
-	return Astro.redirect(`/app/projects/${projectId}`);
-}
-const showQuickCompare = canReadQuickCompare(permCtx) && quickCompareOpenForViewer(
-	await new SystemConfigService(db).isFeatureEnabled(orgId, "enableQuickCompare"),
-);
-const initialCounts = heading
-	? await loadProjectTabCounts(db, ctx.membership.organizationId, projectId, permCtx, { showQuickCompare, showBenchmarks: true })
-	: {};
+const { projectId = "" } = Astro.params;
+return Astro.redirect(legacyBenchmarkHref(projectId, "list", Astro.url.search), 301);
 ---
-<AppLayout title="Benchmarks — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
-	{...teamLayout}>
-	{heading ? (
-		<ProjectLibraryPage
-			client:load
-			orgId={ctx.orgId}
-			{projectId}
-			{initialCounts}
-			{heading}
-			activeTeamId={ctx.activeTeamId}
-			activeTeamName={ctx.activeTeamName}
-			{showQuickCompare}
-			canRunBenchmarks={canRunBenchmarks(permCtx)}
-			teams={(ctx.accessibleTeams ?? []).map((team) => ({ _id: team.id, name: team.name }))}
-			canExportBrief={ctx.isSuperadmin || (ctx.permissionKeys?.includes("benchmark.export") ?? false)}
-		/>
-	) : <ProjectNotFound />}
-</AppLayout>

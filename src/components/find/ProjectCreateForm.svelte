@@ -36,7 +36,7 @@
 				visibility,
 			});
 			window.location.href = collectionId
-				? FIND_ROUTES.projectBenchmarkNew(project._id, { collectionId })
+				? FIND_ROUTES.projectDatasetTestNew(project._id, { collectionId })
 				: FIND_ROUTES.project(project._id);
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "Failed to create project";
@@ -117,7 +117,7 @@
 			<p class="text-sm text-amber-900 dark:text-amber-100">{error}</p>
 			{#if projectLimitReached}
 				<p class="text-sm text-amber-800/90 dark:text-amber-200/90 mt-2">
-					Project limits come from your organization plan, not benchmark credits.
+					Project limits come from your organization plan, not credits.
 					Org admins can review usage and upgrade on the
 					<a href="/app/settings/billing" class="font-medium text-brand-600 hover:text-brand-500">
 						Billing
@@ -139,7 +139,7 @@
 
 	<p class="text-xs text-slate-500 dark:text-slate-400">
 		{collectionId
-			? "After you create it, a new benchmark opens with the collection's models."
+			? "After you create it, a new dataset test opens with the collection's models."
 			: "After you create it, compare models on your prompt from the project home."}
 	</p>
 </form>

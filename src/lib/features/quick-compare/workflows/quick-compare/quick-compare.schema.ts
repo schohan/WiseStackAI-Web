@@ -166,6 +166,8 @@ export interface QuickCompareDocument {
   choice?: QuickCompareChoice;
   /** Earlier choices, oldest first. */
   choiceHistory?: QuickCompareChoiceRecord[];
+  /** Models kept to test on a dataset, in the order they were kept. They stay across reruns. */
+  finalistInferenceIds?: string[];
   creditsEstimated: number;
   creditsCharged: number;
   /** Upstream connection used for each model when this match was dispatched. */

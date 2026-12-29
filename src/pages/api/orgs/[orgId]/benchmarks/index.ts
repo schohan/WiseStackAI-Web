@@ -315,14 +315,25 @@ export async function POST({
       if (match.status !== "completed") {
         return jsonResponse({ error: "Wait for the match to finish before creating a benchmark." }, 409);
       }
-      const resolved = await new InferenceRegistryService(db).resolveCatalogModelIds(match.models.map((model) => model.inferenceId));
-      matchedModelIds = [...new Set(match.models.flatMap(({ inferenceId }) =>
+      let models = match.models;
+      if (body.sourceInferenceIds !== undefined) {
+        const wanted = new Set(Array.isArray(body.sourceInferenceIds) ? body.sourceInferenceIds : []);
+        const everyModel = [match, ...(match.runs ?? [])].flatMap((run) => run.models);
+        models = everyModel.filter((model, index) =>
+          wanted.has(model.inferenceId) && everyModel.findIndex((other) => other.inferenceId === model.inferenceId) === index);
+        if (wanted.size === 0 || models.length !== wanted.size) {
+          return jsonResponse({ error: "Choose models from this comparison.", code: "VALIDATION_ERROR" }, 400);
+        }
+      }
+      const resolved = await new InferenceRegistryService(db).resolveCatalogModelIds(models.map((model) => model.inferenceId));
+      // `sourceInferenceIds`: only these models of the comparison, from any of its runs.
+      matchedModelIds = [...new Set(models.flatMap(({ inferenceId }) =>
         resolved.byInferenceId[inferenceId] ? [resolved.byInferenceId[inferenceId]] : []))];
       sourceMatch = {
         matchId: match._id.toString(),
         prompt: match.prompt,
         context: match.context,
-        unavailableModels: match.models.filter((model) => !resolved.byInferenceId[model.inferenceId]).map((model) => model.displayName),
+        unavailableModels: models.filter((model) => !resolved.byInferenceId[model.inferenceId]).map((model) => model.displayName),
         ...(match.attachments?.length
           ? { attachments: match.attachments.map(({ fileId, name, mimeType }) => ({ fileId, name, mimeType })) }
           : {}),

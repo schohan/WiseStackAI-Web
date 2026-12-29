@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { PromptWatchView } from "../prompt-watch-api";
 import type { ProjectBenchmark } from "./types";
 import {
-	benchmarkNeedsAttention,
-	comparisonFilterCounts,
-	comparisonNextStep,
 	matchesSearch,
 	projectTabCounts,
 	watchAttention,
@@ -37,37 +34,7 @@ const check = (status: "same" | "changed" | "failed" | "skipped", finishedAt = "
 
 const found = { inferenceId: "n1", displayName: "New", providerSlug: "z", price: 0.001, chosenPrice: 0.01, foundAt: "2026-12-17T12:00:00Z" };
 
-describe("comparisonNextStep", () => {
-	it("reports progress while running", () => {
-		expect(comparisonNextStep({ _id: "a", status: "running", progress: { completed: 3, total: 21 } }, {}).label).toBe("Running 3 of 21");
-	});
-	it("asks for a choice once finished without one", () => {
-		expect(comparisonNextStep({ _id: "a", status: "completed" }, {}).kind).toBe("choose");
-	});
-	it("puts approval before watching", () => {
-		const done = { _id: "a", status: "completed", winnerInferenceId: "m" };
-		expect(comparisonNextStep(done, { approval: "in_review", watched: true }).label).toBe("Awaiting approval");
-		expect(comparisonNextStep(done, { approval: "approved", watched: true }).label).toBe("Approved · watching");
-		expect(comparisonNextStep(done, { watched: true }).kind).toBe("watching");
-		expect(comparisonNextStep(done, {}).kind).toBe("chosen");
-	});
-	it("names failures", () => {
-		expect(comparisonNextStep({ _id: "a", status: "failed" }, {}).tone).toBe("danger");
-	});
-});
-
-describe("comparison filters", () => {
-	it("offers All plus filters that match something", () => {
-		const items = [
-			{ step: comparisonNextStep({ _id: "a", status: "completed" }, {}), watched: false },
-			{ step: comparisonNextStep({ _id: "b", status: "completed", winnerInferenceId: "m" }, { watched: true }), watched: true },
-		];
-		expect(comparisonFilterCounts(items)).toEqual([
-			{ id: "all", label: "All", count: 2 },
-			{ id: "needs-choice", label: "Needs a choice", count: 1 },
-			{ id: "watched", label: "Watched", count: 1 },
-		]);
-	});
+describe("matchesSearch", () => {
 	it("searches any text, ignoring case", () => {
 		expect(matchesSearch("LUNA", ["tezt chat", "luna"])).toBe(true);
 		expect(matchesSearch("  ", ["x"])).toBe(true);
@@ -109,18 +76,11 @@ describe("tab counts", () => {
 			approvedAlerts: [alert("1", "new"), alert("1", "new"), alert("2", "acknowledged"), alert("3", "new")],
 		})).toMatchObject({ watches: 2, watchAlerts: 1 });
 	});
-	it("counts comparisons, watch alerts and benchmarks needing attention", () => {
-		const benchmarks = [
-			{ _id: "1", status: "draft" },
-			{ _id: "2", status: "active", runs: [{ status: "completed" }], approvedModel: { modelId: "m" } },
-			{ _id: "3", status: "active", kind: "decision" },
-		] as unknown as ProjectBenchmark[];
-		expect(benchmarkNeedsAttention(benchmarks[0])).toBe(true);
-		expect(projectTabCounts({ comparisons: 4, watches: [watch({ enabled: true, lastCheck: check("changed") })], benchmarks })).toEqual({
+	it("counts comparisons and watch alerts", () => {
+		expect(projectTabCounts({ comparisons: 4, watches: [watch({ enabled: true, lastCheck: check("changed") })], benchmarks: [] })).toEqual({
 			comparisons: 4,
 			watches: 1,
 			watchAlerts: 1,
-			benchmarks: 1,
 		});
 	});
 });

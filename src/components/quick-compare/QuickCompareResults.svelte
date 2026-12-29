@@ -12,6 +12,7 @@
 	import ComparisonReview from "./ComparisonReview.svelte";
 	import ComparisonLeaderboard from "./ComparisonLeaderboard.svelte";
 	import ComparisonOutcome from "./ComparisonOutcome.svelte";
+	import ComparisonDatasetTest from "./ComparisonDatasetTest.svelte";
 	import SaveAsTestCase from "./SaveAsTestCase.svelte";
 	import ChoiceWatchPanel from "../drift/ChoiceWatchPanel.svelte";
 	import ScheduleLateNotice from "../drift/ScheduleLateNotice.svelte";
@@ -29,7 +30,6 @@
 	import { choiceNameProblem, choiceNoteProblem, CHOICE_NAME_MAX, CHOICE_NOTE_MAX, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from "../../lib/quick-compare-rules";
 	import { watchOverdue } from "../../lib/comparison-outcome";
 	import type { DriftScheduleView } from "../../lib/drift-schedule";
-	import { createDraftBenchmark } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { watchAttention } from "../../lib/find/project-tab-views";
 	import { fetchComparisonWatch, PromptWatchUnavailableError, type PromptWatchAccess, type PromptWatchView } from "../../lib/prompt-watch-api";
 	import { modelReadsImages } from "../../lib/model-image-input";
@@ -46,6 +46,7 @@
 		rerunQuickCompare,
 		setQuickCompareArchived,
 		fetchQuickCompareEstimateByCount,
+		setQuickCompareFinalist,
 		setQuickCompareWinner,
 		type QuickCompareJudgment,
 		type QuickCompareRecord,
@@ -91,6 +92,12 @@
 		activeTeamName?: string;
 		canRunQuickCompare?: boolean;
 		canCreateBenchmark?: boolean;
+		/** Benchmarks are on for the organization: the page has a Dataset test tab. */
+		datasetTests?: boolean;
+		canReadBenchmarks?: boolean;
+		canCreateDataset?: boolean;
+		/** The judge this project's latest benchmark used. */
+		lastJudgeModelId?: string | null;
 		/** Most files, and total size, one comparison may attach (system configuration). */
 		attachmentLimits?: AttachmentLimits;
 	}
@@ -104,6 +111,10 @@
 		activeTeamName,
 		canRunQuickCompare = false,
 		canCreateBenchmark = false,
+		datasetTests = false,
+		canReadBenchmarks = false,
+		canCreateDataset = false,
+		lastJudgeModelId = null,
 		attachmentLimits = DEFAULT_ATTACHMENT_LIMITS,
 	}: Props = $props();
 
@@ -123,7 +134,11 @@
 	let collectionDialog = $state<HTMLDialogElement | null>(null);
 	let saveCaseDialog = $state<HTMLDialogElement | null>(null);
 	let savingCase = $state(false);
-	let creatingBenchmark = $state(false);
+	let savingFinalist = $state(false);
+	/** Counts dataset tests started or finished here, so the outcome card reads them again. */
+	let testsChanged = $state(0);
+	/** The Dataset test tab was opened; it then stays mounted, so a half-filled form survives a look at another tab. */
+	let datasetOpened = $state(false);
 	/** The watches on the model choice; null until read, or when the viewer can't see drift data. */
 	let watching = $state<{ watch: PromptWatchView | null; access: PromptWatchAccess; schedule: DriftScheduleView | null } | null>(null);
 	/** "hidden": the viewer may not see drift data. "unavailable": the Watch tab says why. */
@@ -137,7 +152,8 @@
 	/** A tab named in the URL when the page opened, e.g. a shared link to #results. */
 	const hashTab = typeof window === "undefined" ? null : parseTabHash(window.location.hash);
 	let allModels = $state<RegistryModelForMatch[]>([]);
-	let modelsLoading = $state(false);
+	// svelte-ignore state_referenced_locally
+	let modelsLoading = $state(canRunQuickCompare || canCreateBenchmark);
 	let selectedModelIds = $state<Set<string>>(new Set());
 	let extraInferenceByCatalogId = $state<Map<string, string>>(new Map());
 	let retainedInferenceIds = $state<string[]>([]);
@@ -476,7 +492,7 @@
 	});
 
 	$effect(() => {
-		if (!canRunQuickCompare) return;
+		if (!canRunQuickCompare && !canCreateBenchmark) return;
 		let cancelled = false;
 		modelsLoading = true;
 		void fetchActiveInferenceModelsForSelection()
@@ -769,7 +785,7 @@
 		}
 	}
 
-	const matchesLink = $derived({ label: "Comparisons", href: FIND_ROUTES.projectQuickCompare(projectId) });
+	const matchesLink = $derived({ label: "Model Comparison", href: FIND_ROUTES.projectQuickCompare(projectId) });
 	const breadcrumbTrail = $derived([
 		matchesLink,
 		{ label: "Comparison" },
@@ -790,7 +806,6 @@
 	const watchCount = $derived(watching?.watch ? watchAttention(watching.watch).length : 0);
 	const hasResponses = $derived(trial?.status === "completed" && successfulModels.length > 0);
 	const reuseActions = $derived([
-		...(canCreateBenchmarkDraft && !savedWinner ? [{ label: "Create benchmark", onclick: () => void createBenchmark() }] : []),
 		...(canSaveCase ? [{ label: "Save as test case", onclick: openSaveCase }] : []),
 		...(hasResponses && showModelNames ? [{ label: "Download results (CSV)", onclick: downloadResults }] : []),
 		...(canRunQuickCompare && savedWinner && showModelNames ? [{ label: "Add model to collection", onclick: openCollectionDialog }] : []),
@@ -800,11 +815,15 @@
 		availableTabs({
 			hasResponses,
 			successfulCount: successfulModels.length,
+			datasetTests,
 			canWatch: hasNamedChoice && watchState !== "hidden",
 			earlierRunCount: earlierRuns.length,
 		}),
 	);
 	const currentTab = $derived(selectedTab && tabs.includes(selectedTab) ? selectedTab : (tabs[0] ?? null));
+	$effect(() => {
+		if (currentTab === "dataset") datasetOpened = true;
+	});
 	const leaderboard = $derived(trial ? leaderboardRows(rankRows, trial.outputs) : []);
 	/** The leader and the chosen model as the ranking has them, for the outcome card. */
 	const leaderRow = $derived(topRanked ? (leaderboard.find((row) => row.inferenceId === topRanked.inferenceId) ?? null) : null);
@@ -839,24 +858,19 @@
 		else document.getElementById("comparison-watch")?.scrollIntoView({ block: "start", behavior: "smooth" });
 	}
 
-	async function createBenchmark() {
-		if (!trial || !activeTeamId || !canCreateBenchmarkDraft || creatingBenchmark) return;
-		creatingBenchmark = true;
+	/** Keeps a model to test on a dataset, or drops it. */
+	async function onFinalist(inferenceId: string, finalist: boolean): Promise<boolean> {
+		if (!canRunQuickCompare || !trial || savingFinalist) return false;
+		savingFinalist = true;
 		error = null;
 		try {
-			const draft = await createDraftBenchmark(orgId, {
-				projectId,
-				teamId: activeTeamId,
-				// Named after what the model is for, when the comparison has a named choice.
-				name: trial.choice?.name.trim() || matchTitle,
-				// A comparison on General leaves the scenario for the wizard's first step.
-				scenarioId: trial.scenarioId ?? undefined,
-				sourceMatchId: trial._id,
-			});
-			window.location.href = FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: draft._id });
+			trial = await setQuickCompareFinalist(orgId, trialId, inferenceId, finalist);
+			return true;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not create the benchmark draft";
-			creatingBenchmark = false;
+			error = err instanceof Error ? err.message : "Could not save the finalist";
+			return false;
+		} finally {
+			savingFinalist = false;
 		}
 	}
 
@@ -1163,9 +1177,9 @@
 						{watching}
 						concealed={!showModelNames}
 						busy={busy || winnerBusy || collectionBusy}
-						{creatingBenchmark}
+						{testsChanged}
 						onChoose={() => openBestMatchPicker()}
-						onBenchmark={createBenchmark}
+						onBenchmark={() => selectTab("dataset", true)}
 						onShowWatch={showWatch}
 						onReveal={() => (namesRevealed = true)}
 					/>
@@ -1227,6 +1241,9 @@
 							canVote={canRunQuickCompare && trial.status === "completed"}
 							busy={busy || winnerBusy}
 							visible={currentTab === "review" && flowStep === "results"}
+							finalistIds={trial.finalistInferenceIds ?? []}
+							{savingFinalist}
+							{onFinalist}
 							bind:leftId
 							bind:rightId
 							bind:viewMode
@@ -1248,6 +1265,33 @@
 							{@render watchPanel()}
 						</div>
 					{/if}
+					{#if datasetOpened && tabs.includes("dataset")}
+						<!-- During blind review it is only hidden, so a half-filled form and a running test's progress stay. -->
+						<div
+							id={showModelNames || currentTab !== "dataset" ? "comparison-panel-dataset" : undefined}
+							role="tabpanel"
+							aria-labelledby="comparison-tab-dataset"
+							hidden={currentTab !== "dataset" || !showModelNames}
+						>
+							<ComparisonDatasetTest
+								{orgId}
+								{projectId}
+								teamId={trial.teamId || activeTeamId || ""}
+								{trial}
+								title={trial.choice?.name.trim() || matchTitle}
+								{allModels}
+								{modelsLoading}
+								chosenId={savedWinner?.model.inferenceId}
+								leaderId={leaderRow?.inferenceId}
+								canRun={canCreateBenchmark && !!activeTeamId}
+								canReadTests={canReadBenchmarks || canCreateBenchmark}
+								{canCreateDataset}
+								projectDefaultPrompt={project?.pinnedPrompt ?? null}
+								{lastJudgeModelId}
+								onchange={() => (testsChanged += 1)}
+							/>
+						</div>
+					{/if}
 					{#if !showModelNames && currentTab && currentTab !== "review"}
 						<div id="comparison-panel-{currentTab}" role="tabpanel" aria-labelledby="comparison-tab-{currentTab}" class="panel border-dashed p-8 text-center">
 							<p class="text-sm font-semibold">Hidden during blind review</p>
@@ -1267,6 +1311,10 @@
 								showScore={hasRepeatedComparisons}
 								chosenInferenceId={savedWinner?.run.isCurrent ? savedWinner.model.inferenceId : null}
 								canChoose={canRunQuickCompare && trial.status === "completed"}
+								finalistIds={trial.finalistInferenceIds ?? []}
+								{savingFinalist}
+								{onFinalist}
+								onTestFinalists={canCreateBenchmarkDraft && datasetTests ? () => selectTab("dataset", true) : undefined}
 								onSourceChange={(next) => (selectedScoreSource = next)}
 								onCompare={(id) => { selectTab("review"); void reviewRef?.openInCompare(id); }}
 								onChoose={(id) => openBestMatchPicker(id)}

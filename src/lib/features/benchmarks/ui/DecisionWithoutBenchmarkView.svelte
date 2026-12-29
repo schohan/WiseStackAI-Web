@@ -72,7 +72,7 @@
 	{:else}
 	<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="decision-title">
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<h2 id="decision-title" class="text-base font-semibold">Model decision without a benchmark</h2>
+			<h2 id="decision-title" class="text-base font-semibold">Model decision without a dataset test</h2>
 			<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {chipClass}" role="status">{status.label}</span>
 		</div>
 		<dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -98,7 +98,7 @@
 		{#if status.detail}<p class="text-sm text-slate-600 dark:text-slate-400">{status.detail}</p>{/if}
 		{#if comparisonHref}
 			<p class="text-sm text-slate-600 dark:text-slate-400">
-				To test this model on a labeled dataset, use <a class="link" href={comparisonHref}>Benchmark this choice</a> on its comparison.
+				To test this model on many cases, open <a class="link" href="{comparisonHref}#dataset">Dataset test</a> on its comparison.
 			</p>
 		{/if}
 	</section>

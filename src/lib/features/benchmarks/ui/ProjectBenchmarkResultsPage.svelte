@@ -1,7 +1,7 @@
 <script lang="ts">
 	import FindModelsProjectLayout from "../../../../components/find/FindModelsProjectLayout.svelte";
 	import BenchmarkResultsDashboard from "./BenchmarkResultsDashboard.svelte";
-	import { benchmarksHref } from "../../../find";
+	import { FIND_ROUTES } from "../../../find";
 	import { fetchProject } from "../../../find/project-api";
 
 	interface Props {
@@ -26,7 +26,7 @@
 	}
 
 	function goBack() {
-		window.location.href = benchmarksHref(projectId);
+		window.location.href = FIND_ROUTES.project(projectId);
 	}
 
 	$effect(() => {

@@ -44,7 +44,8 @@
 		/** Blind review: keep the card's place, but don't name the model. */
 		concealed: boolean;
 		busy: boolean;
-		creatingBenchmark: boolean;
+		/** Goes up when a dataset test starts or finishes, to read its state again. */
+		testsChanged: number;
 		onChoose: () => void;
 		onBenchmark: () => void;
 		onShowWatch: () => void;
@@ -63,7 +64,7 @@
 		watching,
 		concealed,
 		busy,
-		creatingBenchmark,
+		testsChanged,
 		onChoose,
 		onBenchmark,
 		onShowWatch,
@@ -127,7 +128,7 @@
 
 	const benchmarkHref = $derived(
 		!benchmark ? null
-		: benchmark.state === "draft" ? FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: benchmark.id })
+		: benchmark.state === "draft" ? FIND_ROUTES.projectDatasetTestNew(projectId, { benchmarkId: benchmark.id })
 		: FIND_ROUTES.projectBenchmarkDetail(projectId, benchmark.id),
 	);
 	const approvalHref = $derived(
@@ -139,6 +140,7 @@
 	$effect(() => {
 		comparisonId;
 		reload;
+		testsChanged;
 		let cancelled = false;
 		benchmarksFailed = false;
 		void Promise.all([listProjectBenchmarks(orgId, projectId), fetchApprovalRequired(orgId)])
@@ -172,8 +174,8 @@
 	{#if href}
 		<a class="btn btn--primary btn--sm" {href}>{OUTCOME_ACTION_LABELS[next]}</a>
 	{:else}
-		<button type="button" class="btn btn--primary btn--sm" disabled={busy || creatingBenchmark} aria-busy={next === "benchmark" && creatingBenchmark} onclick={() => run(next)}>
-			{next === "benchmark" && creatingBenchmark ? "Creating draft…" : OUTCOME_ACTION_LABELS[next]}
+		<button type="button" class="btn btn--primary btn--sm" disabled={busy} onclick={() => run(next)}>
+			{OUTCOME_ACTION_LABELS[next]}
 		</button>
 	{/if}
 {/snippet}
@@ -207,17 +209,17 @@
 
 		{#if savedWinner}
 			{#if benchmarksFailed}
-				<p class="mt-4 border-t border-line-accent pt-3 text-sm text-ink-muted" role="status">Couldn't load this choice's benchmark and approval. Reload the page to try again.</p>
+				<p class="mt-4 border-t border-line-accent pt-3 text-sm text-ink-muted" role="status">Couldn't load this choice's dataset test and approval. Reload the page to try again.</p>
 			{/if}
 			{#if benchmark || approval || otherApproval || watchTiles.length > 0}
 				<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line-accent pt-4 lg:grid-cols-4">
 					{#if benchmark}
 						<div class="min-w-0">
-							<dt class="text-xs text-ink-muted">Benchmark</dt>
+							<dt class="text-xs text-ink-muted">Dataset test</dt>
 							<dd class="mt-1 space-y-1 text-sm">
 								<span class="badge {TONE_BADGE[benchmark.tone]}">{benchmark.label}</span>
 								{#if action !== "open-benchmark" && action !== "continue-benchmark"}
-									<a class="link block text-xs" href={benchmarkHref}>{benchmark.state === "draft" ? "Continue setup" : "Open benchmark"}</a>
+									<a class="link block text-xs" href={benchmarkHref}>{benchmark.state === "draft" ? "Continue setup" : "Open results"}</a>
 								{/if}
 							</dd>
 						</div>
@@ -255,9 +257,9 @@
 					<span class="text-ink-muted">You can also</span>
 					{#each options as option (option)}
 						{#if option === "benchmark"}
-							<button type="button" class="link" disabled={creatingBenchmark} onclick={onBenchmark}>{creatingBenchmark ? "Creating draft…" : "Benchmark this choice"}</button>
+							<button type="button" class="link" onclick={onBenchmark}>{OUTCOME_ACTION_LABELS.benchmark}</button>
 						{:else if option === "submit"}
-							<button type="button" class="link" onclick={() => (submitting = true)}>{approvalRequired ? "Submit without a benchmark" : "Finalize without a benchmark"}</button>
+							<button type="button" class="link" onclick={() => (submitting = true)}>{approvalRequired ? "Submit without a dataset test" : "Finalize without a dataset test"}</button>
 						{:else}
 							<button type="button" class="link" onclick={onShowWatch}>Watch for changes</button>
 						{/if}

@@ -667,6 +667,28 @@ describe("model trial async flow", () => {
     expect(evalDoc?.shortlistedModelIds).toContain(catalogId.toString());
   });
 
+  it("keeps and drops finalists, refuses a model that didn't answer, and keeps them on a rerun", async () => {
+    await seedOrgAndBilling(80);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      { projectId: projectId.toString(), categoryId: "text-generation", prompt: "pick finalists" },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+    const keep = (inferenceId: string, finalist: boolean) => svc.setFinalist(created._id, { inferenceId, finalist }, ctx);
+
+    await Promise.all([keep("acme/alpha", true), keep("acme/beta", true)]);
+    expect((await keep("acme/alpha", true)).finalistInferenceIds?.toSorted()).toEqual(["acme/alpha", "acme/beta"]);
+    await expect(keep("acme/unknown", true)).rejects.toThrow(/answered in this comparison/);
+    expect((await keep("acme/beta", false)).finalistInferenceIds).toEqual(["acme/alpha"]);
+    expect(await db.collection("auditLogs").countDocuments({ action: "quickcompare.finalist" })).toBe(4);
+
+    await svc.rerun(created._id, { prompt: "again", inferenceIds: ["acme/beta"] }, ctx);
+    await waitForStatus(svc, created._id, "completed");
+    expect((await svc.setFinalist(created._id, { inferenceId: "acme/alpha", finalist: true }, ctx)).finalistInferenceIds).toEqual(["acme/alpha"]);
+  });
+
   it("records an unresolved winner without a catalog model", async () => {
     await seedOrgAndBilling(80);
     await seedChatModels();

@@ -22,7 +22,7 @@
 		mode?: ProjectsShellMode;
 		/** Overrides auto-detected step label in project breadcrumb (e.g. benchmark name). */
 		breadcrumbLabel?: string;
-		/** Extra segments after project name (e.g. Benchmarks → definition → Run results). */
+		/** Extra segments after project name (e.g. Model Comparison → dataset test → Run results). */
 		breadcrumbTrail?: BreadcrumbItem[];
 		mobileBackLink?: Required<BreadcrumbItem>;
 		/** Hide project title block — use on nested pages that provide their own heading. */
@@ -70,9 +70,8 @@
 		if (!projectId || !pathname) return null;
 		const base = `/app/projects/${projectId}`;
 		if (pathname === base || pathname === `${base}/`) return null;
-		if (pathname.endsWith("/benchmark/new")) return "New benchmark";
+		if (pathname.endsWith("/compare/dataset")) return "Start with a dataset";
 		if (pathname.includes("/benchmark/")) return "Results";
-		if (pathname.endsWith("/benchmark")) return "Benchmarks";
 		if (pathname.endsWith("/compare/new")) return "Compare models";
 		if (pathname.includes("/compare/")) return "Comparison";
 		if (pathname.endsWith("/prompts")) return "Prompts";
@@ -108,7 +107,7 @@
 
 	const pageSubtitle = $derived(
 		mode === "new"
-			? "A project is one use case. Compare models on your prompts here, choose one, then watch it or benchmark it."
+			? "A project is one use case. Compare models on your prompts here, choose one, then test it on a dataset or watch it."
 			: mode === "project"
 				? (projectDescription?.trim() ||
 					"Compare models on your prompts, choose one, and watch it for changes.")

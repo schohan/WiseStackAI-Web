@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	countDriftMonitoredBenchmarks,
-	formatBenchmarkCount,
 	isArchivedProject,
 	normalizeProjectListFilter,
 	sortProjectsForList,
@@ -104,12 +103,4 @@ describe("sortProjectsForList", () => {
 			]);
 		},
 	);
-});
-
-describe("formatBenchmarkCount", () => {
-	it("formats zero, one, and many", () => {
-		expect(formatBenchmarkCount(0)).toBe("No benchmarks yet");
-		expect(formatBenchmarkCount(1)).toBe("1 benchmark");
-		expect(formatBenchmarkCount(3)).toBe("3 benchmarks");
-	});
 });

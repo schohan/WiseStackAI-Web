@@ -62,6 +62,13 @@ export class QuickCompareRepository {
       .toArray();
   }
 
+  async listIds(projectId: ObjectId): Promise<Pick<QuickCompareDocument, "_id" | "archivedAt">[]> {
+    return this.col()
+      .find({ organizationId: this.orgId, projectId })
+      .project<Pick<QuickCompareDocument, "_id" | "archivedAt">>({ _id: 1, archivedAt: 1 })
+      .toArray();
+  }
+
   /** Non-archived Quick Compares per project: how many, how many completed, and when one last changed. */
   async summarizeByProjects(
     projectIds: ObjectId[],
@@ -180,6 +187,18 @@ export class QuickCompareRepository {
     );
     if (updated) publishJobUpdate("quick_compare", id.toString());
     return updated;
+  }
+
+  /** Adds or removes one finalist, so two people keeping different models at once both count. */
+  async setFinalist(id: ObjectId, inferenceId: string, finalist: boolean): Promise<QuickCompareDocument | null> {
+    const $set = { updatedAt: new Date() };
+    return this.col().findOneAndUpdate(
+      { _id: id, organizationId: this.orgId },
+      finalist
+        ? { $set, $addToSet: { finalistInferenceIds: inferenceId } }
+        : { $set, $pull: { finalistInferenceIds: inferenceId } },
+      { returnDocument: "after" },
+    );
   }
 
   /** Records the winner under its name; the choice it replaces goes to `choiceHistory`. */

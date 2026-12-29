@@ -16,7 +16,7 @@
 	>
 		<a href={FIND_ROUTES.hub} class="hover:text-primary">Projects</a>
 		<span aria-hidden="true">/</span>
-		<a href={FIND_ROUTES.projectBenchmarkNew(projectId)} class="hover:text-primary truncate max-w-[12rem]">
+		<a href={FIND_ROUTES.project(projectId)} class="hover:text-primary truncate max-w-[12rem]">
 			{projectName ?? "Scenario"}
 		</a>
 		<span aria-hidden="true">/</span>

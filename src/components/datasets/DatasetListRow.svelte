@@ -26,7 +26,7 @@
 			: "No ready version",
 		dataset.hasImages ? "Images" : null,
 		dataset.isSample ? "From template" : null,
-		dataset.usedBy ? `Used by ${dataset.usedBy} ${dataset.usedBy === 1 ? "benchmark" : "benchmarks"}` : null,
+		dataset.usedBy ? `Used by ${dataset.usedBy} ${dataset.usedBy === 1 ? "dataset test" : "dataset tests"}` : null,
 		details?.createdAt ? `Updated ${formatProjectHomeDate(details.createdAt)}` : null,
 	].filter((fact) => fact !== null));
 

@@ -68,7 +68,7 @@ export function approvedModelTierLabel(tier: string | undefined): string {
 		case "balanced":
 			return "Balanced";
 		case "manual":
-			return "No benchmark";
+			return "No dataset test";
 		default:
 			return tier?.trim() || "Approved model";
 	}

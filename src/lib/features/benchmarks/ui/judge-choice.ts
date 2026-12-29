@@ -1,4 +1,6 @@
 /** Which model a new benchmark starts with as its judge. Pure. */
+import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
+import { filterModels } from "../../../find/model-filter";
 import type { RegistryModelForMatch } from "../../../find/scenario-model-match";
 
 /**
@@ -12,6 +14,15 @@ type JudgeModel = Pick<RegistryModelForMatch, "_id" | "displayName" | "identifie
 /** Judges answer in text; image, speech and embedding models can't. The labels are the catalog's. */
 export function canJudge(model: Pick<JudgeModel, "capabilities">): boolean {
 	return !model.capabilities?.length || model.capabilities.some((label) => label === "Text-to-text" || label === "Chat");
+}
+
+/** Models that can judge and pass the organization's model access lists (a judge sees the dataset), the ones being compared last. */
+export function allowedJudges(models: readonly RegistryModelForMatch[], access: ModelAccess | null, candidateIds: ReadonlySet<string>): RegistryModelForMatch[] {
+	return filterModels(models.filter(canJudge), {
+		orgGap: (model) => modelAccessGap({ creatorSlug: model.creatorSlug ?? model.identifier.split("/")[0].toLowerCase(), hosts: model.hosts }, access),
+		discoveryCapabilitiesOf: () => [],
+	}).allowed.sort((left, right) =>
+		Number(candidateIds.has(left._id)) - Number(candidateIds.has(right._id)) || left.displayName.localeCompare(right.displayName));
 }
 
 export function suggestedJudges<M extends JudgeModel>(choices: readonly M[]): M[] {

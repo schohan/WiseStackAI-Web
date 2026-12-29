@@ -25,7 +25,7 @@ export const projectTopics = {
 	projects: {
 		title: "Projects",
 		subtitle: "One project for each use of AI.",
-		purpose: "A project holds the work for one use of AI in your product, such as support replies: its prompts, comparisons, datasets, benchmarks and watches.",
+		purpose: "A project holds the work for one use of AI in your product, such as support replies: its prompts, comparisons, datasets and watches.",
 		sections: [
 			{
 				title: "How to read a project",
@@ -72,28 +72,40 @@ export const projectTopics = {
 		],
 	},
 	"project-overview": {
-		title: "Project comparisons",
-		subtitle: "Compare models on your prompt, then choose one.",
-		purpose: "A comparison sends one prompt to several models and puts their answers side by side. This list holds every comparison in the project.",
+		title: "Model Comparison",
+		subtitle: "Compare models, test the best ones, choose one.",
+		purpose: "This list holds every comparison and dataset test in the project, and the stage each has reached.",
 		sections: [
 			{
-				title: "How to read a comparison",
+				title: "Stages",
 				items: [
-					{ term: "Status", text: "whether it is running, waiting for your votes, or has a chosen model." },
-					{ term: "Failed", text: "the latest run didn't finish. The reason is under the title, and you can open it to run again." },
-					{ term: "Menu (⋯)", text: "archive hides a comparison and keeps it. Delete removes its prompt, answers, votes and model choice for good." },
+					{ term: "Comparing", text: "the answers are in. Read them, vote, then keep finalists or choose a model." },
+					{ term: "Finalists chosen", text: "a few models are kept for a closer look, and no model is chosen yet." },
+					{ term: "Tested", text: "models were scored on a dataset. Review the results and choose one." },
+					{ term: "Awaiting approval, Changes requested", text: "shown when your organization requires approvals. An approver reviews the model, or has sent it back with a note." },
+					{ term: "Approved", text: "the project uses this model. You can still compare again." },
+					{ term: "Setup started", text: "a dataset test was saved before it ran. Nothing was charged." },
 				],
 			},
 			{
-				title: "Comparison or benchmark?",
+				title: "Two ways to start",
 				items: [
-					{ term: "Comparison", text: "one prompt, and you judge the answers. Fast, and good for a first choice." },
-					{ term: "Benchmark", text: "many test cases with expected answers, scored for you. Use one when you need evidence for an approval." },
+					{ term: "Compare models", text: "one prompt, and you judge the answers. Fast, and you can test the finalists on a dataset afterwards." },
+					{ term: "Start with a dataset", text: "many test cases with expected answers, scored for you. Use it when you already have test cases." },
+				],
+			},
+			{
+				title: "Finding and tidying up",
+				items: [
+					{ term: "Filters", text: "only those that match something are shown." },
+					{ term: "Approved models and decision history", text: "at the bottom of the page. Open it to see what was approved, by whom and why." },
+					{ term: "Archive", text: "in the menu (⋯). Hides an item and keeps it." },
+					{ term: "Delete", text: "removes an item and its results for good." },
 				],
 			},
 			{
 				title: "If this is a new project",
-				items: [{ text: "With no comparisons yet, this page opens the form to start one. It works the same as Compare models." }],
+				items: [{ text: "With nothing in the list yet, this page opens the form to start a comparison. It works the same as Compare models." }],
 			},
 		],
 	},
@@ -165,6 +177,16 @@ export const projectTopics = {
 				],
 			},
 			{
+				title: "Testing finalists on a dataset",
+				items: [
+					{ term: "Finalist", text: "tick the models worth a closer look, in Results or Answers. Everyone who can open the comparison sees them, and they stay after a rerun." },
+					{ term: "Models to test", text: "your finalists start ticked. Only ticked models run and cost credits." },
+					{ term: "The comparison's prompt", text: "goes with every case when it is a saved prompt with a blank, such as {{input}}, and you didn't edit it. Otherwise each case is sent as it is." },
+					{ term: "Change scoring", text: "scores, judge, number of cases, answers per case, prompt and limits. The defaults suit a first test." },
+					{ term: "See full results", text: "every case and answer, and where you approve a model with these results." },
+				],
+			},
+			{
 				title: "Choosing a model",
 				items: [
 					{ term: "Name", text: "what you will use the model for, such as Support apology emails. Watches and alerts show this name." },
@@ -176,8 +198,8 @@ export const projectTopics = {
 				title: "After you choose",
 				items: [
 					{ term: "Finalize this choice", text: "makes it the project's approved model, with a written reason of at least 20 characters. Shown when your organization doesn't require approvals." },
-					{ term: "Benchmark this choice", text: "tests the model on many cases, for stronger evidence." },
-					{ term: "Submit without a benchmark", text: "asks for approval, also with a written reason, when your organization requires approvals. Approvers see it in place of results." },
+					{ term: "Test on a dataset", text: "opens the Dataset test tab, to score the model on many cases for stronger evidence." },
+					{ term: "Submit without a dataset test", text: "asks for approval, also with a written reason, when your organization requires approvals. Approvers see it in place of results." },
 					{ term: "Watch", text: "tells you when the model's answer changes, or a new model that costs the same or less arrives." },
 					{ term: "Edit and rerun", text: "starts a new run with fresh voting. Earlier runs stay under History." },
 				],
@@ -187,20 +209,20 @@ export const projectTopics = {
 	prompts: {
 		title: "Prompts",
 		subtitle: "The prompts this project sends.",
-		purpose: "Keep the prompts your product sends here, so comparisons, benchmarks and approvals all name the exact version they tested.",
+		purpose: "Keep the prompts your product sends here, so comparisons, dataset tests and approvals all name the exact version they tested.",
 		sections: [
 			{
 				title: "How prompts are used",
 				items: [
-					{ term: "Default", text: "where new comparisons and benchmarks start. Each can still pick another prompt or version." },
+					{ term: "Default", text: "where new comparisons and dataset tests start. Each can still pick another prompt or version." },
 					{ term: "Version (v1, v2…)", text: "every change to the text makes a new one, and earlier ones are kept." },
 					{ term: "A newer version than the default", text: "saving a change doesn't move the default. Use Make default when you are ready." },
-					{ term: "Existing benchmarks", text: "keep the version they were set up with, whatever the default is." },
+					{ term: "Existing dataset tests", text: "keep the version they were set up with, whatever the default is." },
 				],
 			},
 			{
 				title: "Slots",
-				items: [{ text: "A slot such as {{question}} marks text that changes each time. You fill it in for a comparison; in a benchmark each case fills it." }],
+				items: [{ text: "A slot such as {{question}} marks text that changes each time. You fill it in for a comparison; in a dataset test each case fills it." }],
 			},
 		],
 	},
@@ -221,7 +243,7 @@ export const projectTopics = {
 				title: "Slots",
 				items: [
 					{ text: "Put two braces on each side of one word for text that changes each time: {{customer_name}}. Letters, numbers and underscores are safe; spaces are not." },
-					{ text: "Without a slot, the prompt is sent as written, and a benchmark sends each case after it." },
+					{ text: "Without a slot, the prompt is sent as written, and a dataset test sends each case after it." },
 				],
 			},
 			{
@@ -234,7 +256,7 @@ export const projectTopics = {
 			},
 			{
 				title: "Deleting",
-				items: [{ text: "A prompt that is a project's default, or that a benchmark sends, can't be deleted. The page lists what still uses it." }],
+				items: [{ text: "A prompt that is a project's default, or that a dataset test sends, can't be deleted. The page lists what still uses it." }],
 			},
 		],
 	},
@@ -274,7 +296,7 @@ export const projectTopics = {
 				items: [
 					{ term: "Acknowledge", text: "you have seen it and it stays open." },
 					{ term: "Dismiss", text: "nothing to do. Give a short reason for the record." },
-					{ term: "Benchmark both models", text: "tests the cheaper or newer model against yours on your own cases." },
+					{ term: "Test both models", text: "tests the cheaper or newer model against yours on your own cases." },
 				],
 			},
 			{

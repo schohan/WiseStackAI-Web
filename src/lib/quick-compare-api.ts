@@ -79,6 +79,7 @@ export interface QuickCompareRun {
 export interface QuickCompareRecord {
   _id: string;
   projectId: string;
+  teamId?: string | null;
   /** Benchmark scenario this compare tests; null or absent means General. */
   scenarioId?: string | null;
   categoryId: string;
@@ -90,6 +91,8 @@ export interface QuickCompareRecord {
   promptTemplateId?: string;
   /** Prompt version the text came from. */
   promptTemplateVersion?: number;
+  /** The text was changed after it was filled in from the saved prompt. */
+  promptTemplateEdited?: boolean;
   promptProvenance?: string | null;
   currentRunId?: string;
   runs?: QuickCompareRun[];
@@ -107,6 +110,8 @@ export interface QuickCompareRecord {
   winnerInferenceId?: string;
   winnerRunId?: string;
   winnerModelId?: string;
+  /** Models kept to test on a dataset. */
+  finalistInferenceIds?: string[];
   choice?: QuickCompareChoice;
   choiceHistory?: Array<QuickCompareChoice & { inferenceId: string; runId?: string; replacedAt: string }>;
   creditsEstimated: number;
@@ -346,6 +351,23 @@ export async function setQuickCompareWinner(
     benchmarkId: data.benchmarkId ?? null,
     winnerModelId: data.winnerModelId ?? null,
   };
+}
+
+/** Keeps a model as a finalist, or drops it. */
+export async function setQuickCompareFinalist(
+  orgId: string,
+  trialId: string,
+  inferenceId: string,
+  finalist: boolean,
+): Promise<QuickCompareRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/quick-compare/${trialId}/finalist`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ inferenceId, finalist }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { trial?: QuickCompareRecord; error?: string };
+  if (!res.ok || !data.trial) throw new Error(data.error ?? "Could not save the finalist");
+  return data.trial;
 }
 
 export async function addQuickCompareJudgment(

@@ -9,13 +9,12 @@ import {
 export type FindHubTab = "projects" | "catalog";
 
 /**
- * Pages inside a project. Overview is the project's comparisons. Benchmark (with approvals) and
- * datasets make up the advanced Benchmarks section; prompts sit under Settings.
+ * Pages inside a project. Overview is Model Comparison: the project's comparisons, dataset tests
+ * and approvals. Prompts sit under Settings.
  */
 export const PROJECT_PAGES = [
 	"overview",
 	"watches",
-	"benchmark",
 	"datasets",
 	"settings",
 	"prompts",
@@ -23,7 +22,7 @@ export const PROJECT_PAGES = [
 export type ProjectDetailTab = (typeof PROJECT_PAGES)[number];
 
 /** The project's top-level tabs, simplest first. */
-export const PROJECT_SECTIONS = ["comparisons", "watches", "benchmarks", "settings"] as const;
+export const PROJECT_SECTIONS = ["comparisons", "watches", "datasets", "settings"] as const;
 export type ProjectSection = (typeof PROJECT_SECTIONS)[number];
 
 /** Retired stage URLs (`/app/projects/<id>/<segment>`) and the page each one moved to. */
@@ -31,8 +30,12 @@ const LEGACY_PROJECT_SEGMENTS: Record<string, ProjectDetailTab> = {
 	shortlist: "overview",
 	prompt: "prompts",
 	monitor: "watches",
-	decide: "benchmark",
+	decide: "overview",
+	benchmark: "overview",
 };
+
+/** Rows of Model Comparison a link can ask for: `?show=`. */
+export type ProjectListView = "tests" | "awaiting";
 
 export const FIND_ROUTES = {
 	hub: "/app/projects",
@@ -54,16 +57,14 @@ export const FIND_ROUTES = {
 	},
 	project: (projectId: string) => `/app/projects/${projectId}`,
 	projectOverview: (projectId: string) => `/app/projects/${projectId}`,
-	/** A page inside a project. Overview is the project home: its comparisons. */
+	/** A page inside a project. Overview is the project home: Model Comparison. */
 	projectDetailTab: (projectId: string, tab: ProjectDetailTab) =>
 		tab === "overview" ? `/app/projects/${projectId}` : `/app/projects/${projectId}/${tab}`,
 	/** The project's prompt library (Settings → Prompts). */
 	projectPrompts: (projectId: string) => `/app/projects/${projectId}/prompts`,
-	/** Benchmarks → Approvals. */
 	projectWatches: (projectId: string) => `/app/projects/${projectId}/watches`,
-	/** Benchmarks: the project's benchmark list. */
-	projectBenchmarks: (projectId: string) =>
-		`/app/projects/${projectId}/benchmark`,
+	/** Model Comparison, with only some of its rows shown. */
+	projectComparisons: (projectId: string, show: ProjectListView) => `/app/projects/${projectId}?show=${show}`,
 	/** The project's model comparisons (Quick Compares): the project home. */
 	projectQuickCompare: (projectId: string) => `/app/projects/${projectId}`,
 	projectQuickCompareNew: (projectId: string, query?: Record<string, string>) => {
@@ -86,8 +87,9 @@ export const FIND_ROUTES = {
 		return `${base}?${new URLSearchParams(query).toString()}`;
 	},
 	prompt: (projectId: string, promptId: string) => `/app/projects/${projectId}/prompts/${promptId}`,
-	projectBenchmarkNew: (projectId: string, query?: Record<string, string>) => {
-		const base = `/app/projects/${projectId}/benchmark/new`;
+	/** "Start with a dataset": a dataset test with no comparison before it. `benchmarkId` opens one whose setup was started. */
+	projectDatasetTestNew: (projectId: string, query?: Record<string, string>) => {
+		const base = `/app/projects/${projectId}/compare/dataset`;
 		if (!query || Object.keys(query).length === 0) return base;
 		return `${base}?${new URLSearchParams(query).toString()}`;
 	},
@@ -137,15 +139,14 @@ export function projectSectionFromPath(pathname: string): ProjectSection {
 	const segment = path.match(/^\/app\/projects\/[^/]+\/([^/]+)/)?.[1];
 	if (segment === "settings" || segment === "prompts") return "settings";
 	if (segment === "watches") return "watches";
-	if (segment === "benchmark" || segment === "datasets") return "benchmarks";
+	if (segment === "datasets") return "datasets";
 	return "comparisons";
 }
 
-/** Open benchmark, open comparison, or the benchmark list inside a project path. */
+/** The dataset test or comparison open at a project path. */
 export function projectTargetFromPath(pathname: string): {
 	benchmarkId?: string;
 	matchId?: string;
-	library?: "benchmark";
 } {
 	const path = pathname.split("?")[0].replace(/\/+$/, "") || "/";
 	const benchmark = path.match(/\/benchmark\/([^/]+)/);
@@ -153,36 +154,13 @@ export function projectTargetFromPath(pathname: string): {
 		if (benchmark[1] === "new") return {};
 		return { benchmarkId: benchmark[1] };
 	}
-	if (/\/benchmark$/.test(path)) return { library: "benchmark" };
 
 	const match = path.match(/\/compare\/([^/]+)/);
 	if (match) {
-		if (match[1] === "new") return {};
+		if (match[1] === "new" || match[1] === "dataset") return {};
 		return { matchId: match[1] };
 	}
 	return {};
-}
-
-/**
- * Benchmarks always live inside a project. With a project id this points at
- * the project's benchmarks tab; without one it falls back to the project hub.
- */
-export function benchmarksHref(projectId?: string): string {
-	if (projectId) return FIND_ROUTES.projectBenchmarks(projectId);
-	return FIND_ROUTES.hub;
-}
-
-/** Start a new benchmark (details → scenario → models → dataset → run). */
-export function startBenchmarkHref(projectId: string, query?: Record<string, string>): string {
-	return FIND_ROUTES.projectBenchmarkNew(projectId, query);
-}
-
-/** Resume draft/in-progress benchmark in the step-by-step wizard. */
-export function resumeBenchmarkCandidatesHref(
-	projectId: string,
-	benchmarkId: string,
-): string {
-	return FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId });
 }
 
 /** Map legacy `/app/find` URLs to `/app/projects`. */
@@ -226,7 +204,7 @@ export function legacyProjectPreviewHref(search: URLSearchParams): string | null
 
 /**
  * Where a retired stage URL now lives: `/shortlist` → the project home, `/shortlist/<id|new>` →
- * `/compare/<id|new>`, `/prompt` → `/prompts`, `/monitor` → `/watches`. `rest` is what followed the
+ * `/compare/<id|new>`, `/prompt` → `/prompts`, `/monitor` → `/watches`, `/decide` → the project home. `rest` is what followed the
  * segment; `search` is kept. Null for any other segment.
  */
 export function legacyProjectStageHref(
@@ -246,22 +224,32 @@ export function legacyProjectStageHref(
 	return `${base}${search}`;
 }
 
+/**
+ * Where the retired Benchmarks list and its setup wizard now live. `/benchmark` was a list of
+ * benchmarks, so it opens Model Comparison on its dataset tests; `/benchmark/new` keeps its query.
+ */
+export function legacyBenchmarkHref(projectId: string, page: "list" | "new", search = ""): string {
+	const id = encodeURIComponent(projectId);
+	if (page === "new") return `${FIND_ROUTES.projectDatasetTestNew(id)}${search}`;
+	return new URLSearchParams(search).get("view") === "archived"
+		? `${FIND_ROUTES.project(id)}?view=archived`
+		: FIND_ROUTES.projectComparisons(id, "tests");
+}
+
 /** Project sections a page can belong to, by their first path segment after the project id. */
 const SECTION_OF: Record<string, string> = {
 	watches: "watches",
-	benchmark: "benchmark",
 	datasets: "datasets",
 	settings: "settings",
 	prompts: "prompts",
 	// Retired stage URLs, redirected by legacyProjectStageHref.
 	monitor: "watches",
-	decide: "benchmark",
 	prompt: "prompts",
 };
 
 /**
  * The same section of another project: from `/app/projects/a/watches` to `/app/projects/b/watches`.
- * A page inside a section (a comparison, a benchmark, a prompt) maps to its list; anything else to
+ * A page inside a section (a comparison, a dataset test, a prompt) maps to its list; anything else to
  * the project home.
  */
 export function projectSectionHref(pathname: string, projectId: string): string {

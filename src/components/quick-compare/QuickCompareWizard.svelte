@@ -649,7 +649,7 @@
 									<div>
 										<h3 id="prompt-slots-title" class="text-sm font-semibold text-ink">Fill the prompt's slots</h3>
 										<p class="text-xs text-ink-subtle">
-											Benchmarks fill these from each dataset case. For this comparison, enter one example.
+											A dataset test fills these from each case. For this comparison, enter one example.
 										</p>
 									</div>
 									{#each slots as slot (slot)}

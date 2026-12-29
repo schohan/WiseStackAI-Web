@@ -68,6 +68,8 @@
 		asideFooter?: Snippet;
 		/** The new comparison screen: the selected models as a short list, and the catalog in a panel. */
 		quickCompareCreation?: boolean;
+		/** What the short list is for. A dataset test takes one model or more, and scores them for you. */
+		purpose?: "compare" | "test";
 		/** Inference ids, best rated first, to suggest models from. Null until loaded. */
 		ranking?: readonly string[] | null;
 		/** The models to start from, each time what is on offer changes. Empty when there is nothing to suggest. */
@@ -98,11 +100,12 @@
 		onCapabilityFiltersChange,
 		capabilitySeed = null,
 		showRangeFilters = false,
-		selectionHint = "Click a model to add or remove it from your benchmark.",
+		selectionHint = "Click a model to add or remove it.",
 		layout = "split",
 		leading,
 		asideFooter,
 		quickCompareCreation = false,
+		purpose = "compare",
 		ranking = null,
 		onSuggest,
 		onUseSuggested,
@@ -184,6 +187,7 @@
 		if (models) untrack(() => onSuggest?.(models));
 	});
 	const suggestedReasons = $derived(new Map((suggested ?? []).map((model) => [model.modelId, model.reason])));
+	const imageReason = $derived(purpose === "test" ? "the dataset sends images" : "files are attached");
 	const onlySuggested = $derived(suggestedReasons.size > 0 && shortlistedIds.size === suggestedReasons.size
 		&& [...shortlistedIds].every((id) => suggestedReasons.has(id)));
 
@@ -864,9 +868,9 @@
 					<h3 id="quick-compare-models-title" class="card-title">Models</h3>
 					<p class="mt-0.5 text-sm text-ink-muted">
 						{#if onlySuggested}
-							{requireImageInput ? "Suggested models that read images, since files are attached." : "Suggested to start with. Keep them, or pick your own."}
+							{requireImageInput ? `Suggested models that read images, since ${imageReason}.` : "Suggested to start with. Keep them, or pick your own."}
 						{:else}
-							{requireImageInput ? "Files are attached, so only models that read images are offered." : "Pick two or more to compare."}
+							{requireImageInput ? `Only models that read images are offered, since ${imageReason}.` : purpose === "test" ? "Each one answers every case." : "Pick two or more to compare."}
 							{#if suggestedReasons.size > 0}<button type="button" class="link" onclick={() => onUseSuggested?.()}>Use suggested models</button>{/if}
 						{/if}
 					</p>
@@ -888,7 +892,7 @@
 						</li>
 					{/each}
 				</ul>
-				{#if cardRows.length > COMFORTABLE_MODELS_MAX}
+				{#if purpose === "compare" && cardRows.length > COMFORTABLE_MODELS_MAX}
 					<p class="border-t border-line px-4 py-3 text-xs text-ink-muted" role="note">
 						{cardRows.length} models is a lot to read and vote on. Three to five is usually enough; you can still run them all.
 					</p>

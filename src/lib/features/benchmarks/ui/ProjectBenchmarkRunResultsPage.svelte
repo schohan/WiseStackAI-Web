@@ -2,7 +2,7 @@
 	import CopyBenchmarkButton from "./CopyBenchmarkButton.svelte";
 	import FindModelsProjectLayout from "../../../../components/find/FindModelsProjectLayout.svelte";
 	import BenchmarkResultsDashboard from "./BenchmarkResultsDashboard.svelte";
-	import { benchmarksHref, FIND_ROUTES } from "../../../find";
+	import { FIND_ROUTES } from "../../../find";
 	import { fetchBenchmarkDefinition } from "./benchmark-api";
 	import { fetchProject } from "../../../find/project-api";
 
@@ -29,11 +29,11 @@
 	}: Props = $props();
 
 	let projectName = $state<string | undefined>(undefined);
-	let definitionName = $state<string>("Benchmark");
+	let definitionName = $state<string>("Dataset test");
 	let runNumber = $state<number | null>(null);
 
 	const breadcrumbTrail = $derived([
-		{ label: "Benchmarks", href: benchmarksHref(projectId) },
+		{ label: "Model Comparison", href: FIND_ROUTES.project(projectId) },
 		{
 			label: definitionName,
 			href: FIND_ROUTES.projectBenchmarkDetail(projectId, definitionId),
@@ -61,7 +61,7 @@
 				definitionName = def.name;
 			})
 			.catch(() => {
-				definitionName = "Benchmark";
+				definitionName = "Dataset test";
 			});
 	});
 

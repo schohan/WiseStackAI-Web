@@ -134,15 +134,16 @@ export function buildProjectCardView(
 
 	const attention: AttentionItem[] = [];
 	if (!archived) {
-		const benchmarksHref = FIND_ROUTES.projectBenchmarks(id);
+		const testsHref = FIND_ROUTES.projectComparisons(id, "tests");
+		const awaitingHref = FIND_ROUTES.projectComparisons(id, "awaiting");
 		const watchesHref = FIND_ROUTES.projectWatches(id);
-		if (changesRequested) attention.push({ kind: "changes-requested", label: changesRequested === 1 ? "Changes requested" : `${changesRequested} with changes requested`, tone: "danger", href: benchmarksHref });
-		if (awaiting) attention.push({ kind: "awaiting-approval", label: `${awaiting} awaiting approval`, tone: "warning", href: benchmarksHref });
+		if (changesRequested) attention.push({ kind: "changes-requested", label: changesRequested === 1 ? "Changes requested" : `${changesRequested} with changes requested`, tone: "danger", href: awaitingHref });
+		if (awaiting) attention.push({ kind: "awaiting-approval", label: `${awaiting} awaiting approval`, tone: "warning", href: awaitingHref });
 		if (watches?.answerChanges) attention.push({ kind: "answer-changed", label: `${plural(watches.answerChanges, "answer change")} to review`, tone: "warning", href: watchesHref });
-		if (failed) attention.push({ kind: "run-failed", label: failed === 1 ? "Benchmark run failed" : `${failed} benchmark runs failed`, tone: "danger", href: benchmarksHref });
+		if (failed) attention.push({ kind: "run-failed", label: failed === 1 ? "Dataset test failed" : `${failed} dataset tests failed`, tone: "danger", href: testsHref });
 		if (noChoice) attention.push({ kind: "choose-model", label: noChoice === 1 ? "Choose a model" : `Choose a model in ${noChoice} comparisons`, tone: "warning", href: FIND_ROUTES.project(id) });
 		if (watches?.newModels) attention.push({ kind: "new-models", label: `${plural(watches.newModels, "new model")} to compare`, tone: "info", href: watchesHref });
-		if (drafts) attention.push({ kind: "draft", label: drafts === 1 ? "Finish the benchmark draft" : `Finish ${drafts} benchmark drafts`, tone: "info", href: benchmarksHref });
+		if (drafts) attention.push({ kind: "draft", label: drafts === 1 ? "Finish the dataset test setup" : `Finish ${drafts} dataset test setups`, tone: "info", href: testsHref });
 		attention.sort((a, b) => ATTENTION_ORDER.indexOf(a.kind) - ATTENTION_ORDER.indexOf(b.kind));
 	}
 
@@ -164,7 +165,7 @@ export function buildProjectCardView(
 	const facts = [
 		comparisonCount ? plural(comparisonCount, "comparison") : null,
 		watchCount ? `${watchCount} watched` : null,
-		realBenchmarks.length ? plural(realBenchmarks.length, "benchmark") : null,
+		realBenchmarks.length ? plural(realBenchmarks.length, "dataset test") : null,
 	].filter((fact): fact is string => fact !== null);
 
 	return {

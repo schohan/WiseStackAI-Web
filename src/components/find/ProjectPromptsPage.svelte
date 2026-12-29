@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** A project's prompts: the default new comparisons and benchmarks start from, then the rest. */
+	/** A project's prompts: the default new comparisons and dataset tests start from, then the rest. */
 	import { onMount } from "svelte";
 	import OutputDiff from "../drift/OutputDiff.svelte";
 	import ConfirmDialog from "../ui/ConfirmDialog.svelte";
@@ -201,7 +201,7 @@
 		const same = prompt.id === pin.templateId;
 		ask({
 			title: same ? `Make v${prompt.version} the default?` : `Make "${prompt.name}" the default?`,
-			text: `New comparisons and benchmarks will start with it. Existing ones keep ${same ? "their version" : "their prompt"}.`,
+			text: `New comparisons and dataset tests will start with it. Existing ones keep ${same ? "their version" : "their prompt"}.`,
 			label: "Make default",
 			run: () => setDefault(prompt.id, prompt.version),
 		});
@@ -210,7 +210,7 @@
 	function askClear() {
 		ask({
 			title: "Clear the default prompt?",
-			text: "New comparisons and benchmarks will start without a prompt. Existing ones keep theirs, and the prompt itself stays here.",
+			text: "New comparisons and dataset tests will start without a prompt. Existing ones keep theirs, and the prompt itself stays here.",
 			label: "Clear default",
 			run: clearDefault,
 		});
@@ -281,7 +281,7 @@
 			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div>
 					<h2 id="prompt-stage-title" class="section-title">Prompts</h2>
-					<p class="mt-1 max-w-2xl text-sm text-ink-muted">The prompts this project sends. The default is where new comparisons and benchmarks start.</p>
+					<p class="mt-1 max-w-2xl text-sm text-ink-muted">The prompts this project sends. The default is where new comparisons and dataset tests start.</p>
 				</div>
 				{@render actions()}
 			</div>
@@ -324,7 +324,7 @@
 					/>
 				{/if}
 				{#if !pin}
-					<p class="notice notice--info">No default prompt yet. New comparisons and benchmarks start empty until you choose one{canPinPrompt ? " with " : "."}{#if canPinPrompt}<strong>Make default</strong>.{/if}</p>
+					<p class="notice notice--info">No default prompt yet. New comparisons and dataset tests start empty until you choose one{canPinPrompt ? " with " : "."}{#if canPinPrompt}<strong>Make default</strong>.{/if}</p>
 				{/if}
 
 				<ul aria-label="Prompts in this project" aria-busy={searching} class="card divide-y divide-line overflow-hidden">
@@ -334,7 +334,7 @@
 								{@render row(defaultPrompt, pin.version, pinned.body)}
 								{#if defaultPrompt.version > pin.version}
 									<div class="notice notice--warning mt-3 space-y-3 text-sm">
-										<p>v{defaultPrompt.version} is newer. New comparisons and benchmarks still start with v{pin.version}.</p>
+										<p>v{defaultPrompt.version} is newer. New comparisons and dataset tests still start with v{pin.version}.</p>
 										{#if comparing}
 											<OutputDiff baseline={pinned.body} latest={defaultPrompt.body} baselineLabel="v{pin.version} (default)" latestLabel="v{defaultPrompt.version}" />
 										{/if}
@@ -356,7 +356,7 @@
 									{@render clearButton()}
 								</div>
 								<p class="mt-1 text-sm text-ink-muted" role="alert">
-									{pinnedError ?? "Its details can't be loaded."} New comparisons and benchmarks may start without a prompt.
+									{pinnedError ?? "Its details can't be loaded."} New comparisons and dataset tests may start without a prompt.
 									<button type="button" class="link" onclick={() => loadDefault(project)}>Retry</button>
 								</p>
 							{/if}

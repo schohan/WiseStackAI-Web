@@ -27,7 +27,7 @@
 	);
 
 	function benchmarkHref(projectId: string): string {
-		return FIND_ROUTES.projectBenchmarkNew(projectId, { collectionId });
+		return FIND_ROUTES.projectDatasetTestNew(projectId, { collectionId });
 	}
 
 	const newProjectHref = $derived(`/app/projects/new?${new URLSearchParams({ collectionId })}`);
@@ -72,7 +72,7 @@
 		</h2>
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
 			Benchmarks live in a project, which keeps the prompt, results and approval together. Pick one and the
-			collection's models are added to a new benchmark there.
+			collection's models are added to a new dataset test there.
 		</p>
 
 		<div class="mt-4 max-h-80 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-700">

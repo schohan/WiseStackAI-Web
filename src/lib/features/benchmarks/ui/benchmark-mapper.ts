@@ -169,6 +169,7 @@ export function benchmarkRecordToProjectBenchmark(
 
 	return {
 		_id: String(raw._id),
+		projectId: raw.projectId ? String(raw.projectId) : undefined,
 		name: String(raw.name),
 		sourceMatch: raw.sourceMatch as ProjectBenchmark["sourceMatch"],
 		description: raw.description ? String(raw.description) : undefined,

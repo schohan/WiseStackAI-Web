@@ -62,7 +62,7 @@ Background jobs (benchmarks, Quick Compare, synthesis) need a running worker; us
 | E2E-F13-004 | UC-1.12 | same | From contexts: paste a group, keep defaults (2 per context, expected outputs on), generate, wait for review, edit a row, save. The job is `committed` and the dataset appears. Cancelling before save creates nothing and charges no credits. | none |
 | E2E-F13-005 | UC-1.12 | same | From documents: upload a `.txt` or `.md` file and go through the same flow. An unsupported type is rejected. | none |
 | E2E-F13-PII | UC-1.22 | same | A dataset with an email address shows findings; mask, exclude or acknowledge them. With "require clean scan" on (`/app/settings/governance`), a benchmark refuses the dataset until it is clean. | none |
-| E2E-F14-001 | UC-1.7 | `/app/projects/[projectId]/benchmark/new`, `.../benchmark/[benchmarkId]/runs/[runId]` | Pick scenario, models, dataset and prompt version; see a credit estimate; start. Status goes queued → running → completed (or failed or cancelled). Results show per-model scores. | `test/e2e/aiml-engineer.spec.ts` |
+| E2E-F14-001 | UC-1.7 | `/app/projects/[projectId]/compare/dataset`, `.../benchmark/[benchmarkId]/runs/[runId]` | Pick scenario, models, dataset and prompt version; see a credit estimate; start. Status goes queued → running → completed (or failed or cancelled). Results show per-model scores. | `test/e2e/aiml-engineer.spec.ts` |
 | E2E-F15-001 | UC-1.8 | `/app/projects/[projectId]/benchmark/[benchmarkId]` | Share the benchmark; export results as CSV or JSON. There is no PDF export. | `test/e2e/aiml-engineer.spec.ts` |
 | E2E-F16-001 | UC-1.9 | `/app/projects/[projectId]/benchmark` | Decision history (under the benchmark list) lists decisions with model, scenario, who decided and why; filters narrow it; an entry opens its detail. | `test/e2e/aiml-engineer.spec.ts` |
 
@@ -89,7 +89,7 @@ Background jobs (benchmarks, Quick Compare, synthesis) need a running worker; us
 | ID | Story | Page | Scenario | Spec |
 | --- | --- | --- | --- | --- |
 | E2E-F19-001 | UC-P.1, P.2, P.3, P.5 | `/app/settings/billing` | See plan and usage; upgrade (Stripe test mode or the mock checkout); see the credit balance; buy credits; open payment method and invoices; cancel or downgrade (effective at period end). | `test/e2e/purchase-upgrade.spec.ts` |
-| E2E-F21-001 | UC-P.2 | `/app/settings/billing`, benchmark wizard | The balance shows; a benchmark shows its estimate; after it completes the balance and history reflect the charge. | `test/e2e/purchase-upgrade.spec.ts` |
+| E2E-F21-001 | UC-P.2 | `/app/settings/billing`, Start with a dataset | The balance shows; a benchmark shows its estimate; after it completes the balance and history reflect the charge. | `test/e2e/purchase-upgrade.spec.ts` |
 
 ---
 

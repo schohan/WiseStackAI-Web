@@ -1,8 +1,7 @@
 /**
- * What each project tab shows first: the next step on each comparison, the comparison and
- * watch filters, what needs a look, and the counts beside the project's tabs.
+ * What the project tabs share: badge tones, search, which watches need a look, and the counts
+ * beside the tabs. The rows of Model Comparison are in comparison-list.ts.
  */
-import type { ApprovalStatus } from "../comparison-outcome";
 import type { DriftAlertView } from "../drift-alerts";
 import type { PromptWatchView } from "../prompt-watch-api";
 import { isCurrentApproval } from "./approval-scope";
@@ -19,76 +18,9 @@ export const TONE_BADGE: Record<Tone, string> = {
 	neutral: "badge--neutral",
 };
 
-/** The fields of a comparison these views read. */
-export interface ComparisonLike {
-	_id: string;
-	status: string;
-	winnerInferenceId?: string;
-	progress?: { completed: number; total: number };
-}
-
 /** Comparisons whose model choice has a watch on: its answer, or new models. */
 export function watchedComparisons(watches: readonly PromptWatchView[]): Set<string> {
 	return new Set(watches.filter((watch) => watch.enabled || watch.newModels?.enabled).map((watch) => watch.quickCompareId));
-}
-
-export type NextStepKind = "running" | "failed" | "cancelled" | "choose" | "awaiting" | "changes" | "approved" | "watching" | "chosen";
-
-export interface NextStep {
-	kind: NextStepKind;
-	label: string;
-	tone: Tone;
-}
-
-/** What a comparison needs next, or where it stands once nothing is needed. */
-export function comparisonNextStep(
-	trial: ComparisonLike,
-	context: { approval?: ApprovalStatus; watched?: boolean },
-): NextStep {
-	if (trial.status === "queued" || trial.status === "running") {
-		const total = trial.progress?.total ?? 0;
-		return { kind: "running", label: total ? `Running ${trial.progress?.completed ?? 0} of ${total}` : "Running", tone: "info" };
-	}
-	if (trial.status === "failed") return { kind: "failed", label: "Run failed", tone: "danger" };
-	if (trial.status === "cancelled") return { kind: "cancelled", label: "Cancelled", tone: "neutral" };
-	if (!trial.winnerInferenceId) return { kind: "choose", label: "Choose a model", tone: "warning" };
-	if (context.approval === "in_review") return { kind: "awaiting", label: "Awaiting approval", tone: "warning" };
-	if (context.approval === "changes_requested") return { kind: "changes", label: "Changes requested", tone: "danger" };
-	if (context.approval === "approved") return { kind: "approved", label: context.watched ? "Approved · watching" : "Approved", tone: "success" };
-	if (context.watched) return { kind: "watching", label: "Watching", tone: "info" };
-	return { kind: "chosen", label: "Model chosen", tone: "neutral" };
-}
-
-export type ComparisonFilter = "all" | "needs-choice" | "awaiting" | "watched";
-
-export const COMPARISON_FILTER_LABELS: Record<ComparisonFilter, string> = {
-	all: "All",
-	"needs-choice": "Needs a choice",
-	awaiting: "Awaiting approval",
-	watched: "Watched",
-};
-
-export function matchesComparisonFilter(filter: ComparisonFilter, step: NextStep, watched: boolean): boolean {
-	switch (filter) {
-		case "all":
-			return true;
-		case "needs-choice":
-			return step.kind === "choose";
-		case "awaiting":
-			return step.kind === "awaiting" || step.kind === "changes";
-		case "watched":
-			return watched;
-	}
-}
-
-/** Filters worth offering, with their counts: "All" plus any filter that matches something. */
-export function comparisonFilterCounts(
-	items: readonly { step: NextStep; watched: boolean }[],
-): { id: ComparisonFilter; label: string; count: number }[] {
-	const filters: ComparisonFilter[] = ["all", "needs-choice", "awaiting", "watched"];
-	return filters
-		.map((id) => ({ id, label: COMPARISON_FILTER_LABELS[id], count: items.filter((item) => matchesComparisonFilter(id, item.step, item.watched)).length }))
-		.filter((option) => option.id === "all" || option.count > 0);
 }
 
 /** A case-insensitive match on any of the given texts. */
@@ -165,24 +97,15 @@ export function approvalNeedsLook(benchmark: ProjectBenchmark, alerts: readonly 
 	return alerts.some((alert) => alert.status === "new" && isApprovalAlert(benchmark, alert));
 }
 
-// ---- Benchmarks ----------------------------------------------------------------------------
-
-/** A draft to finish, a failed latest run, or results with no approved model yet. */
-export function benchmarkNeedsAttention(benchmark: ProjectBenchmark): boolean {
-	const latestStatus = benchmark.runs?.[0]?.status;
-	return benchmark.status === "draft" || latestStatus === "failed" || (!benchmark.approvedModel && latestStatus === "completed");
-}
-
 // ---- Tab counts ----------------------------------------------------------------------------
 
 export interface ProjectTabCounts {
+	/** Rows on Model Comparison: comparisons, and dataset tests with none. */
 	comparisons?: number;
 	/** Watches that need a look; shown as an alert. */
 	watchAlerts?: number;
 	/** Watches with something on, shown when none needs a look. */
 	watches?: number;
-	/** Benchmarks that need attention. */
-	benchmarks?: number;
 }
 
 export function projectTabCounts(input: {
@@ -200,9 +123,6 @@ export function projectTabCounts(input: {
 		counts.watches = watchSummary(watches).watching + approved.filter((benchmark) => benchmark.driftWatch?.enabled).length;
 		counts.watchAlerts = watches.filter((watch) => watchAttention(watch).length > 0).length
 			+ approved.filter((benchmark) => approvalNeedsLook(benchmark, input.approvedAlerts ?? [])).length;
-	}
-	if (input.benchmarks) {
-		counts.benchmarks = input.benchmarks.filter((benchmark) => benchmark.kind !== "decision" && benchmarkNeedsAttention(benchmark)).length;
 	}
 	return counts;
 }

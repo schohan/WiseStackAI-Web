@@ -111,7 +111,7 @@ export const workspaceTopics = {
 					{ term: "Sample output", text: "made-up answers. No model was called, so don't choose a model from them." },
 				],
 			},
-			{ title: "To run your own", items: [{ text: "Open a project, go to Benchmarks and start a new one with your own dataset." }] },
+			{ title: "To run your own", items: [{ text: "Open a project, select Start with a dataset, and use your own." }] },
 		],
 	},
 	planning: {
