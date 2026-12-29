@@ -120,7 +120,7 @@ import type { RunModelRunner } from "../../../../modules/platform-models/run-mod
 import { uniqueIds, projectOwnerFor } from "../../../../modules/notification/notification-recipients";
 import { describePiiTotals, piiScanIsSettled, scanSamples } from "../../../golden-datasets/workflows/datasets/pii-scan";
 import { getPiiPolicy } from "../../../golden-datasets/workflows/datasets/pii-policy";
-import { decisionApprovers, getApprovalSettings, settingsAllowApprover } from "./approval-settings";
+import { decisionApprovers, getApprovalSettings, proposerMayFinalize, settingsAllowApprover } from "./approval-settings";
 import { QuickCompareRepository } from "../../../quick-compare/workflows/quick-compare/quick-compare.repository";
 import { InferenceRegistryService } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import {
@@ -1055,8 +1055,8 @@ export class BenchmarkService {
 
   /**
    * Submit a recommendation tier as the proposed approved model. It is not promoted
-   * (no `approved model`, no drift watch) until a different user approves
-   * it via `reviewRecommendation`. Cost guardrails run here, at proposal time.
+   * (no `approved model`, no drift watch) until it is approved via `reviewRecommendation`, or at
+   * once, with a reason, when the organization doesn't require approvals. Cost guardrails run here, at proposal time.
    */
   async submitRecommendation(
     benchmarkId: ObjectId,
@@ -1085,6 +1085,10 @@ export class BenchmarkService {
       throw new BenchmarkApproveModelError(
         `Recommendation tier "${input.tier}" is not available for this benchmark`,
       );
+    }
+
+    if (!input.reason?.trim() && !(await getApprovalSettings(this.db, this.orgId)).requireApproval) {
+      throw new BenchmarkApproveModelError("Write why you chose this model.");
     }
 
     await new CostGuardrailService(this.db, this.orgId).enforceSelection({
@@ -1162,7 +1166,7 @@ export class BenchmarkService {
   /**
    * Approve, reject or send back the pending proposal. Approval promotes it to `approved model`
    * (also on the parent definition). The route checks `benchmark.approve`; the org's approval
-   * settings decide whether the proposer may review their own, and who else may.
+   * settings decide whether the proposer may review or finalize their own, and who else may.
    */
   async reviewRecommendation(
     benchmarkId: ObjectId,
@@ -1186,13 +1190,17 @@ export class BenchmarkService {
       );
     }
     const settings = await getApprovalSettings(this.db, this.orgId);
-    if (!settingsAllowApprover(settings, ctx.actorId)) {
+    const finalizing = input.decision === "approve" && proposerMayFinalize(settings, pending, ctx.actorId);
+    if (finalizing && !pending.reason?.trim() && !input.note?.trim()) {
+      throw new BenchmarkRecommendationReviewError("Write why you chose this model.", "INVALID_STATE");
+    }
+    if (!finalizing && !settingsAllowApprover(settings, ctx.actorId)) {
       throw new BenchmarkRecommendationReviewError(
         "Only the approvers your organization named can review model decisions.",
         "NOT_APPROVER",
       );
     }
-    if (pending.proposedBy.equals(ctx.actorId) && !settings.allowSelfApproval) {
+    if (!finalizing && pending.proposedBy.equals(ctx.actorId) && !settings.allowSelfApproval) {
       throw new BenchmarkRecommendationReviewError(
         "You proposed this model, so someone else must approve or reject it.",
         "SELF_APPROVAL",
@@ -1429,8 +1437,8 @@ export class BenchmarkService {
   }
 
   /**
-   * When the organization doesn't require a second approver and the proposer can approve, the
-   * proposal is approved straight away and logged as self-approved. Returns null otherwise.
+   * When the organization doesn't require approvals, the proposal is approved straight away and
+   * logged as self-approved. Returns null otherwise.
    */
   private async approveOnSubmitIfAllowed(
     benchmark: BenchmarkDocument,
@@ -1439,10 +1447,8 @@ export class BenchmarkService {
   ): Promise<BenchmarkDocument | null> {
     const settings = await getApprovalSettings(this.db, this.orgId);
     if (settings.requireApproval) return null;
-    const approvers = await decisionApprovers(this.db, this.orgId, benchmark.teamId, settings);
-    if (!approvers.some((id) => id.equals(ctx.actorId))) return null;
     const now = new Date();
-    const note = "Approved on submission: this organization doesn't require a second approver.";
+    const note = "Finalized by the person who chose it. This organization doesn't require a separate approval.";
     const approved: BenchmarkRecommendation = {
       ...proposal,
       status: "approved",
@@ -1481,7 +1487,8 @@ export class BenchmarkService {
   /**
    * Submits a model for approval without running a benchmark. The model must come from one of
    * this project's Quick Compares, and the proposer must write why no benchmark ran; approvers
-   * see that reason in place of results. Approval goes through `reviewRecommendation` as usual.
+   * see that reason in place of results. Approval goes through `reviewRecommendation`, unless the
+   * organization doesn't require it.
    */
   async proposeWithoutBenchmark(
     input: {

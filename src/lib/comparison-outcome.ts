@@ -6,7 +6,7 @@ import type { DriftScheduleView } from "./drift-schedule";
 import { scheduleOverdue } from "./drift-schedule";
 import { isCurrentApproval } from "./find/approval-scope";
 import { pendingProposal } from "./find/pending-proposal";
-import type { ProjectBenchmark } from "./find/types";
+import { isSelfApproved, type ProjectBenchmark } from "./find/types";
 import { checkInFlight, lastCheckLabel, lastCheckTone, newModelsLabel, type PromptWatchView } from "./prompt-watch-api";
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
@@ -24,6 +24,8 @@ export interface ComparisonApproval {
 	/** The run it was submitted from, when it still waits there. */
 	runId?: string;
 	approvedAt?: string;
+	/** The person who chose it also approved it. */
+	selfApproved?: boolean;
 }
 
 /** The comparison a record came from: named on a decision without a benchmark, or the benchmark's source. */
@@ -60,6 +62,9 @@ export function comparisonApprovals(benchmarks: readonly ProjectBenchmark[]): Ma
 				modelName: approved.withoutBenchmark?.modelName || modelNameOn(record, approved.modelId),
 				recordId: record._id,
 				approvedAt: approved.approvedAt ?? approved.acceptedAt,
+				...([record, ...(record.runs ?? [])].some((item) => item.recommendation?.modelId === approved.modelId && isSelfApproved(item.recommendation))
+					? { selfApproved: true }
+					: {}),
 			});
 		}
 		const pending = pendingProposal(record);
@@ -155,6 +160,7 @@ export type OutcomeAction =
 	| "see-new-models"
 	| "see-failed-check"
 	| "see-requested-changes"
+	| "finalize"
 	| "benchmark"
 	| "continue-benchmark"
 	| "open-benchmark"
@@ -166,6 +172,7 @@ export const OUTCOME_ACTION_LABELS: Record<OutcomeAction, string> = {
 	"see-new-models": "See new models",
 	"see-failed-check": "See failed check",
 	"see-requested-changes": "See requested changes",
+	finalize: "Finalize this choice",
 	benchmark: "Benchmark this choice",
 	"continue-benchmark": "Continue benchmark setup",
 	"open-benchmark": "Open benchmark",
@@ -178,6 +185,8 @@ export function outcomeNextAction(input: {
 	canChoose: boolean;
 	/** May create and open benchmarks, and their state has loaded. */
 	canBenchmark: boolean;
+	/** The viewer can finalize the choice without an approver. */
+	canFinalize: boolean;
 	approval: ApprovalStatus | null;
 	benchmark: ComparisonBenchmark["state"] | null;
 	/** From `watchAttention`. */
@@ -191,7 +200,7 @@ export function outcomeNextAction(input: {
 	if (input.attention.includes("new-models")) return "see-new-models";
 	if (input.approval === "changes_requested") return "see-requested-changes";
 	if (!input.approval && input.canBenchmark) {
-		if (!input.benchmark) return "benchmark";
+		if (!input.benchmark) return input.canFinalize ? "finalize" : "benchmark";
 		return input.benchmark === "draft" ? "continue-benchmark" : "open-benchmark";
 	}
 	return input.canStartWatch ? "watch" : null;
@@ -204,13 +213,13 @@ export function outcomeOptions(input: {
 	action: OutcomeAction | null;
 	/** May create benchmarks, their state has loaded, and there is none. */
 	canStartBenchmark: boolean;
-	/** The choice can go to approval, and hasn't. */
+	/** The choice can be finalized or sent for approval, and hasn't been. */
 	canSubmit: boolean;
 	canStartWatch: boolean;
 }): OutcomeOption[] {
 	return [
 		...(input.canStartBenchmark && input.action !== "benchmark" ? (["benchmark"] as const) : []),
-		...(input.canSubmit ? (["submit"] as const) : []),
+		...(input.canSubmit && input.action !== "finalize" ? (["submit"] as const) : []),
 		...(input.canStartWatch && input.action !== "watch" ? (["watch"] as const) : []),
 	];
 }

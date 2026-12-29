@@ -7,6 +7,7 @@
 	import RecommendationApprovalPanel from "./RecommendationApprovalPanel.svelte";
 	import BenchmarkDecisionRecord from "./BenchmarkDecisionRecord.svelte";
 	import { FIND_ROUTES, type ProjectBenchmark } from "../../../find";
+	import { isSelfApproved } from "../../../find/types";
 	import { approvedModelTierLabel, formatProjectHomeDate } from "../../../find/project-home";
 
 	interface Props {
@@ -29,7 +30,8 @@
 			return { label: "Replaced", detail: `Replaced by a later approval on ${formatProjectHomeDate(decision.approvedModel.supersededAt)}.`, tone: "neutral" };
 		}
 		if (decision.approvedModel) {
-			return { label: "Approved", detail: `Approved on ${formatProjectHomeDate(decision.approvedModel.acceptedAt)}.`, tone: "good" };
+			const label = isSelfApproved(decision.recommendation) ? "Self-approved" : "Approved";
+			return { label, detail: `${label} on ${formatProjectHomeDate(decision.approvedModel.acceptedAt)}.`, tone: "good" };
 		}
 		if (review === "rejected") return { label: "Rejected", detail: "An approver rejected it. Choose again from the comparison to submit another.", tone: "neutral" };
 		if (review === "withdrawn") return { label: "Withdrawn", detail: "The proposer withdrew it.", tone: "neutral" };
@@ -70,7 +72,7 @@
 	{:else}
 	<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="decision-title">
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<h2 id="decision-title" class="text-base font-semibold">Approval without a benchmark</h2>
+			<h2 id="decision-title" class="text-base font-semibold">Model decision without a benchmark</h2>
 			<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {chipClass}" role="status">{status.label}</span>
 		</div>
 		<dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -85,7 +87,7 @@
 				<dd>{formatProjectHomeDate(decision.recommendation.proposedAt)}</dd>
 			{/if}
 			{#if pick?.reason}
-				<dt class="text-slate-500 dark:text-slate-400">Why no benchmark</dt>
+				<dt class="text-slate-500 dark:text-slate-400">Reason</dt>
 				<dd class="whitespace-pre-wrap wrap-anywhere">{pick.reason}</dd>
 			{/if}
 			{#if decision.recommendation?.reviewNote}

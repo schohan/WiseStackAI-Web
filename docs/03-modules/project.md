@@ -72,7 +72,7 @@ Folder: `pages/api/orgs/[orgId]/projects/`.
 | PUT | `/projects/[projectId]/drift-watch` | `project.update` and `drift.configure` |
 | GET | `/projects/[projectId]/match` | `project.read` |
 | GET, POST | `/projects/[projectId]/recommendations` | `project.read`; POST `benchmark.run` |
-| POST | `/projects/[projectId]/accept-benchmark` | `project.update` |
+| POST | `/projects/[projectId]/accept-benchmark` | `benchmark.run` |
 | POST | `/projects/[projectId]/decision-without-benchmark` | `benchmark.run` |
 | POST | `/projects/[projectId]/examples/run` | `benchmark.run` (`quickCompare.run` for a model-match example) |
 

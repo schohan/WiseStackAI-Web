@@ -79,8 +79,11 @@ Trigger: a completed run.
   guardrails from [FinOps](finops.md) run here, against the current workload plan and registry price; the pick's stored
   projection is replaced with the same figures.
   `POST projects/[projectId]/decision-without-benchmark` does the same for a comparison's choice. `POST recommendation` (`benchmark.run`) resubmits or withdraws it.
+  By default the pick is approved at once, with a written reason, and logged as self-approved. When an organization
+  admin requires approvals (`organizations.settings.governance.approval.requireApproval`), it waits.
 - `GET/POST review-recommendation` (`benchmark.approve` to decide) lets a different user approve or reject it.
-  Approval sets `approvedModel`; `POST projects/[projectId]/accept-benchmark` (`project.update`) also sets it.
+  A proposer with `benchmark.run` can finalize their own waiting pick when approvals aren't required.
+  Approval sets `approvedModel`; `POST projects/[projectId]/accept-benchmark` (`benchmark.run`) does the same.
   A project has one current approved model per scenario; a later approval sets `supersededAt` / `supersededBy` on
   the earlier one.
 - Decision history, comments and the decision brief live under `pages/api/orgs/[orgId]/decisions/`.

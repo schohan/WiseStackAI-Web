@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { onMount } from "svelte";
+	import { onMount, untrack } from "svelte";
 	/**
-	 * The form that submits a comparison's chosen model for approval without running a benchmark.
+	 * The form that finalizes a comparison's chosen model without running a benchmark, or submits it for
+	 * approval where the organization requires that.
 	 * Opened from the model choice on the comparison's results page.
 	 */
 	import { decisionCandidates, reasonProblem, NO_BENCHMARK_REASON_MIN } from "./decide-without-benchmark";
@@ -13,11 +14,13 @@
 		projectId: string;
 		/** The comparison whose model choice is submitted. */
 		quickCompare: QuickCompareRecord;
+		/** Someone else approves it. When not, submitting is final. */
+		approvalRequired: boolean;
 		oncancel: () => void;
 		onsubmitted: () => void;
 	}
 
-	let { orgId, projectId, quickCompare, oncancel, onsubmitted }: Props = $props();
+	let { orgId, projectId, quickCompare, approvalRequired, oncancel, onsubmitted }: Props = $props();
 	const formId = $props.id();
 
 	/** The chosen model of this comparison, when it has one and finished. */
@@ -27,7 +30,8 @@
 			.find((model) => model.inferenceId === candidate?.inferenceId)?.displayName ?? "",
 	);
 
-	let reason = $state("");
+	// The note written with the choice is often the reason already.
+	let reason = $state(untrack(() => (approvalRequired ? "" : (quickCompare.choice?.note ?? ""))));
 	let reasonField = $state<HTMLTextAreaElement | null>(null);
 	onMount(() => reasonField?.focus());
 	let overrideReason = $state("");
@@ -68,7 +72,7 @@
 			};
 			if (res.status === 409 && data.code === "COST_GUARDRAIL_WARNING") {
 				guardrailWarnings = (data.warnings ?? []).map((warning) => warning.message ?? "Over the cost guardrail.");
-				error = "This model is over a cost guardrail. Say why you are overriding it to submit anyway.";
+				error = "This model is over a cost guardrail. Say why you are overriding it to continue.";
 				return;
 			}
 			if (!res.ok) throw new Error(data.error ?? "Could not submit the decision");
@@ -85,12 +89,14 @@
 </script>
 
 <section class="card space-y-4 p-4" aria-labelledby="{formId}-title">
-	<h3 id="{formId}-title" class="card-title">Submit for approval without a benchmark</h3>
+	<h3 id="{formId}-title" class="card-title">{approvalRequired ? "Submit for approval without a benchmark" : "Finalize this choice"}</h3>
 	<p class="wrap-anywhere text-sm text-ink-muted">{modelName}{quickCompare.choice ? ` · ${quickCompare.choice.name}` : ""}</p>
 	<div>
-		<label class="form-label" for="{formId}-reason">Why no benchmark?</label>
+		<label class="form-label" for="{formId}-reason">{approvalRequired ? "Why no benchmark?" : "Why this model?"}</label>
 		<p class="text-xs text-ink-subtle">
-			Approvers see this in place of results. For example: a low-risk internal tool, or a deadline before a dataset exists. At least {NO_BENCHMARK_REASON_MIN} characters.
+			{approvalRequired
+				? "Approvers see this in place of results. For example: a low-risk internal tool, or a deadline before a dataset exists."
+				: "Kept with your name in the decision history. For example: best answers in the comparison, at half the cost."} At least {NO_BENCHMARK_REASON_MIN} characters.
 		</p>
 		<textarea id="{formId}-reason" class="form-input mt-1 w-full" rows="3" bind:this={reasonField} bind:value={reason} disabled={busy}></textarea>
 	</div>
@@ -112,7 +118,7 @@
 			disabled={busy || (guardrailWarnings !== null && !overrideReason.trim())}
 			onclick={submit}
 		>
-			{busy ? "Submitting…" : "Submit for approval"}
+			{#if approvalRequired}{busy ? "Submitting…" : "Submit for approval"}{:else}{busy ? "Saving…" : "Finalize choice"}{/if}
 		</button>
 		<button type="button" class="btn btn--ghost text-sm" disabled={busy} onclick={oncancel}>Cancel</button>
 	</div>

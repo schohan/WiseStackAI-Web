@@ -175,8 +175,9 @@ export const projectTopics = {
 			{
 				title: "After you choose",
 				items: [
+					{ term: "Finalize this choice", text: "makes it the project's approved model, with a written reason of at least 20 characters. Shown when your organization doesn't require approvals." },
 					{ term: "Benchmark this choice", text: "tests the model on many cases, for stronger evidence." },
-					{ term: "Submit without a benchmark", text: "asks for approval with a written reason of at least 20 characters. Approvers see it in place of results." },
+					{ term: "Submit without a benchmark", text: "asks for approval, also with a written reason, when your organization requires approvals. Approvers see it in place of results." },
 					{ term: "Watch", text: "tells you when the model's answer changes, or a new model that costs the same or less arrives." },
 					{ term: "Edit and rerun", text: "starts a new run with fresh voting. Earlier runs stay under History." },
 				],

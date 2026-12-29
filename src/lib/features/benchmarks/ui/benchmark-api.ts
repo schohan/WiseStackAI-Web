@@ -304,6 +304,17 @@ export async function updateBenchmarkModelSelection(
 	return benchmarkRecordToProjectBenchmark(raw);
 }
 
+/** Whether a chosen model waits for an approver. Assumes it does when the setting can't be read; the server decides either way. */
+export async function fetchApprovalRequired(orgId: string): Promise<boolean> {
+	try {
+		const res = await fetch(`/api/orgs/${orgId}/decisions/approval-settings`);
+		const data = (await res.json()) as { settings?: { requireApproval?: boolean } };
+		return data.settings?.requireApproval !== false;
+	} catch {
+		return true;
+	}
+}
+
 export async function acceptBenchmarkApprovedModel(
 	orgId: string,
 	benchmarkId: string,

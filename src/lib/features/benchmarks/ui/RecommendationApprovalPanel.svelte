@@ -30,7 +30,7 @@
 	const panelId = $props.id();
 
 	type Busy = "approve" | "reject" | "request_changes" | "resubmit" | "withdraw";
-	let access = $state({ canReview: false, isProposer: false, canResubmit: false, canWithdraw: false });
+	let access = $state({ canReview: false, canFinalize: false, isProposer: false, canResubmit: false, canWithdraw: false });
 	interface ReplacedApproval {
 		benchmarkId: string;
 		name: string;
@@ -59,13 +59,14 @@
 				replaces = Array.isArray(data?.replaces) ? data.replaces : [];
 				access = {
 					canReview: Boolean(data?.canReview),
+					canFinalize: Boolean(data?.canFinalize),
 					isProposer: Boolean(data?.isProposer),
 					canResubmit: Boolean(data?.canResubmit),
 					canWithdraw: Boolean(data?.canWithdraw),
 				};
 			})
 			.catch(() => {
-				access = { canReview: false, isProposer: false, canResubmit: false, canWithdraw: false };
+				access = { canReview: false, canFinalize: false, isProposer: false, canResubmit: false, canWithdraw: false };
 			});
 	});
 
@@ -175,7 +176,21 @@
 			</div>
 		{/if}
 
-		{#if access.canReview}
+		{#if access.canFinalize && !access.canReview}
+			<p class="mt-3 text-sm text-ink-muted">Your organization doesn't require a separate approval, so you can finalize this yourself.</p>
+			{#if !currentReason}
+				<label class="mt-3 block text-sm font-medium">
+					Why this model?
+					<textarea class="form-input mt-1 w-full" rows="2" bind:value={note} disabled={busy !== null}></textarea>
+				</label>
+			{/if}
+			<div class="mt-3 flex flex-wrap gap-2">
+				<button aria-busy={busy === "approve"} type="button" class="btn btn--primary" disabled={busy !== null} onclick={() => review("approve")}>
+					{busy === "approve" ? "Saving…" : "Finalize choice"}
+				</button>
+				{@render withdrawButton()}
+			</div>
+		{:else if access.canReview}
 			<label class="mt-3 block text-sm font-medium">
 				Review note <span class="font-normal text-ink-subtle">(required to reject or request changes)</span>
 				<textarea class="form-input mt-1 w-full" rows="2" bind:value={note} disabled={busy !== null}></textarea>
@@ -223,7 +238,7 @@
 			</label>
 			<div class="mt-3 flex flex-wrap gap-2">
 				<button aria-busy={busy === "resubmit"} type="button" class="btn btn--primary" disabled={busy !== null} onclick={resubmit}>
-					{busy === "resubmit" ? "Resubmitting…" : "Resubmit for approval"}
+					{#if access.canFinalize}{busy === "resubmit" ? "Saving…" : "Save and finalize"}{:else}{busy === "resubmit" ? "Resubmitting…" : "Resubmit for approval"}{/if}
 				</button>
 				{@render withdrawButton()}
 			</div>

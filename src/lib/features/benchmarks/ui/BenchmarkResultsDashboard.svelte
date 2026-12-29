@@ -23,6 +23,7 @@ import "../../../../styles/features/benchmarks.css";
 	import { criteriaChecklist } from "./criteria-checklist";
 	import {
 		createBenchmarkRun,
+		fetchApprovalRequired,
 		fetchBenchmarkDefinition,
 		listBenchmarkRuns,
 	} from "./benchmark-api";
@@ -412,9 +413,9 @@ import "../../../../styles/features/benchmarks.css";
 		if (approvedName) {
 			return { accent: false, title: `Approved: ${approvedName}`, lead: "This is the model you use for this scenario. Watch it below to hear when it changes." };
 		}
-		return linkedProjectId
+		return linkedProjectId && approvalRequired
 			? { accent: true, title: "Choose a model to approve", lead: "Each pick is the best model on one measure. Submit one for approval; once approved it becomes the model you watch." }
-			: { accent: true, title: "Choose a model", lead: "Each pick is the best model on one measure. Select one to record your decision." };
+			: { accent: true, title: "Choose a model", lead: "Each pick is the best model on one measure. Choose one and write why. Your decision is kept in the history." };
 	});
 	const missingProjections = $derived(recommendations.some((rec) =>
 		(rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost) == null));
@@ -930,6 +931,12 @@ import "../../../../styles/features/benchmarks.css";
 		projectHasSavedModel = Boolean(benchmark.approvedModel);
 	});
 
+	/** The organization has someone approve each choice; when not, choosing is final. */
+	let approvalRequired = $state(true);
+	$effect(() => {
+		void fetchApprovalRequired(orgId).then((required) => (approvalRequired = required));
+	});
+
 	async function selectRecommendation(tier: Recommendation["tier"], reason: string) {
 		if (linkedProjectId) {
 			const res = await fetch(
@@ -948,10 +955,10 @@ import "../../../../styles/features/benchmarks.css";
 			};
 			if (!res.ok) {
 				throw new Error(
-					selectionError(data, "Failed to submit decision for approval"),
+					selectionError(data, approvalRequired ? "Failed to submit decision for approval" : "Failed to save decision"),
 				);
 			}
-			// Submitting proposes the model; it is promoted only after approval.
+			// Where approvals are required this only proposes the model.
 			if (data.benchmark) {
 				benchmark = data.benchmark as Benchmark;
 			}
@@ -1359,10 +1366,10 @@ import "../../../../styles/features/benchmarks.css";
 									<button
 										type="button"
 										class="btn btn--secondary mt-auto self-start"
-										aria-label={`${modelId === selectedModelId ? "Update reason for" : (linkedProjectId ? "Submit for approval:" : "Select this model:")} ${rec.modelName}`}
+										aria-label={`${modelId === selectedModelId ? "Update reason for" : (linkedProjectId && approvalRequired ? "Submit for approval:" : "Choose this model:")} ${rec.modelName}`}
 										onclick={() => (selectingTier = rec.tier)}
 									>
-										{modelId === selectedModelId ? "Update reason" : linkedProjectId ? "Submit for approval" : "Select this model"}
+										{modelId === selectedModelId ? "Update reason" : linkedProjectId && approvalRequired ? "Submit for approval" : "Choose this model"}
 									</button>
 								</div>
 							{/each}
@@ -1904,6 +1911,7 @@ import "../../../../styles/features/benchmarks.css";
 		{orgId}
 		modelName={selection.modelName}
 		{linkedProjectId}
+		{approvalRequired}
 		onclose={() => (selectingTier = null)}
 		onconfirm={(reason) => selectRecommendation(selection.tier, reason)}
 	/>

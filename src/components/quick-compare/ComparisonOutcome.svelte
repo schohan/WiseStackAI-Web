@@ -16,7 +16,7 @@
 	import type { DriftScheduleView } from "../../lib/drift-schedule";
 	import { FIND_ROUTES, type ProjectBenchmark } from "../../lib/find";
 	import { TONE_BADGE, watchAttention } from "../../lib/find/project-tab-views";
-	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { fetchApprovalRequired, listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import type { PromptWatchAccess, PromptWatchView } from "../../lib/prompt-watch-api";
 	import type { QuickCompareRecord, QuickCompareSnapshotModel } from "../../lib/quick-compare-api";
 	import type { QuickCompareRunView } from "../../lib/quick-compare-runs";
@@ -33,7 +33,7 @@
 		savedWinner: { run: QuickCompareRunView; model: QuickCompareSnapshotModel } | null;
 		/** The viewer can run comparisons and there is an answer to choose. */
 		canChoose: boolean;
-		/** The viewer can benchmark and submit for approval. */
+		/** The viewer can benchmark, and finalize or submit a choice. */
 		canBenchmark: boolean;
 		/** The model ahead in the votes. */
 		leader?: LeaderboardRow | null;
@@ -71,6 +71,8 @@
 	}: Props = $props();
 
 	let benchmarks = $state<ProjectBenchmark[] | null>(null);
+	/** The organization has someone approve each choice; when not, the viewer finalizes it. */
+	let approvalRequired = $state(true);
 	let benchmarksFailed = $state(false);
 	/** Bumped after a choice is submitted, to read its approval again. */
 	let reload = $state(0);
@@ -100,6 +102,7 @@
 			hasChoice: Boolean(savedWinner),
 			canChoose,
 			canBenchmark: canBenchmark && benchmarks !== null,
+			canFinalize: canSubmit && !approvalRequired,
 			approval: approval?.status ?? null,
 			benchmark: benchmark?.state ?? null,
 			attention: watch ? watchAttention(watch) : [],
@@ -138,8 +141,12 @@
 		reload;
 		let cancelled = false;
 		benchmarksFailed = false;
-		void listProjectBenchmarks(orgId, projectId)
-			.then((list) => { if (!cancelled) benchmarks = list; })
+		void Promise.all([listProjectBenchmarks(orgId, projectId), fetchApprovalRequired(orgId)])
+			.then(([list, required]) => {
+				if (cancelled) return;
+				approvalRequired = required;
+				benchmarks = list;
+			})
 			.catch(() => { if (!cancelled) benchmarksFailed = true; });
 		return () => { cancelled = true; };
 	});
@@ -153,6 +160,7 @@
 	function run(next: OutcomeAction) {
 		if (next === "choose") onChoose();
 		else if (next === "benchmark") onBenchmark();
+		else if (next === "finalize") submitting = true;
 		else onShowWatch();
 	}
 
@@ -193,7 +201,7 @@
 				{#if savedWinner && canChoose}
 					<button type="button" class="btn btn--secondary btn--sm" disabled={busy} onclick={onChoose}>Change model choice</button>
 				{/if}
-				{#if action}{@render mainButton(action)}{/if}
+				{#if action && !(action === "finalize" && submitting)}{@render mainButton(action)}{/if}
 			</div>
 		</div>
 
@@ -219,9 +227,9 @@
 							<dt class="text-xs text-ink-muted">Approval</dt>
 							<dd class="mt-1 space-y-1 text-sm">
 								{#if approval}
-									<span class="badge {APPROVAL_BADGE[approval.status].tone}">{APPROVAL_BADGE[approval.status].label}</span>
+									<span class="badge {APPROVAL_BADGE[approval.status].tone}">{approval.selfApproved ? "Self-approved" : APPROVAL_BADGE[approval.status].label}</span>
 									<p class="text-xs text-ink-muted">
-										{#if approval.approvedAt}{formatDay(approval.approvedAt)}{" · "}{/if}<a class="link" href={approvalHref}>See approval</a>
+										{#if approval.approvedAt}{formatDay(approval.approvedAt)}{" · "}{/if}<a class="link" href={approvalHref}>{approval.selfApproved ? "See decision" : "See approval"}</a>
 									</p>
 								{:else if otherApproval}
 									<span class="badge badge--neutral">Not submitted</span>
@@ -249,7 +257,7 @@
 						{#if option === "benchmark"}
 							<button type="button" class="link" disabled={creatingBenchmark} onclick={onBenchmark}>{creatingBenchmark ? "Creating draft…" : "Benchmark this choice"}</button>
 						{:else if option === "submit"}
-							<button type="button" class="link" onclick={() => (submitting = true)}>Submit without a benchmark</button>
+							<button type="button" class="link" onclick={() => (submitting = true)}>{approvalRequired ? "Submit without a benchmark" : "Finalize without a benchmark"}</button>
 						{:else}
 							<button type="button" class="link" onclick={onShowWatch}>Watch for changes</button>
 						{/if}
@@ -262,6 +270,7 @@
 						{orgId}
 						{projectId}
 						quickCompare={trial}
+						{approvalRequired}
 						oncancel={() => (submitting = false)}
 						onsubmitted={() => { submitting = false; reload += 1; }}
 					/>

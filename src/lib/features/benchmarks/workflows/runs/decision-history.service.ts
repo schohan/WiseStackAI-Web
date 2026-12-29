@@ -365,13 +365,19 @@ export class DecisionHistoryService {
     const history = benchmark.recommendation?.history ?? [];
     const names = await this.resolveUserNames(history.map((event) => event.actorId));
     let resubmitted = false;
-    for (const event of history) {
+    for (const [index, event] of history.entries()) {
       const again = event.status === "proposed" && resubmitted;
       if (event.status === "proposed") resubmitted = true;
+      const next = history[index + 1];
+      const previous = history[index - 1];
+      // Finalized without an approver: both steps are saved with one submission.
+      const finalized = event.status === "proposed" && next?.status === "approved" && next.actorId.equals(event.actorId);
+      const ownApproval = event.status === "approved" && previous?.status === "proposed" && previous.actorId.equals(event.actorId);
       events.push({
         type: "decision",
         timestamp: event.at.toISOString(),
-        label: again ? "Resubmitted for approval" : DECISION_EVENT_LABELS[event.status] ?? event.status,
+        label: finalized ? "Chosen" : ownApproval ? "Self-approved"
+          : again ? "Resubmitted for approval" : DECISION_EVENT_LABELS[event.status] ?? event.status,
         action: `decision.${event.status}`,
         actorName: names[event.actorId.toString()] ?? null,
         ...(event.note ? { note: event.note } : {}),

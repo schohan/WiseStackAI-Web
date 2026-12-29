@@ -94,6 +94,7 @@ describe("approving a model without a benchmark", () => {
       createdAt: now,
       updatedAt: now,
     });
+    await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", settings: { governance: { approval: { requireApproval: true } } } });
     await db.collection("quickCompares").insertOne({
       _id: matchId,
       organizationId: orgId,

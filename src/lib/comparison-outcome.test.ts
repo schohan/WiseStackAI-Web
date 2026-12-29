@@ -24,6 +24,16 @@ describe("comparisonApprovals", () => {
 		expect(comparisonApprovals(decision("changes_requested")).get("q1")?.[0]?.status).toBe("changes_requested");
 	});
 
+	it("says when the person who chose the model approved it", () => {
+		const approved = (reviewedBy: string) => records([{
+			_id: "d", kind: "decision",
+			approvedModel: { modelId: "a", tier: "manual", acceptedAt: "2026-12-17T10:00:00Z", withoutBenchmark: pick },
+			recommendation: { status: "approved", modelId: "a", proposedAt: "2026-12-17T10:00:00Z", proposedBy: "u1", reviewedBy, withoutBenchmark: pick },
+		}]);
+		expect(comparisonApprovals(approved("u1")).get("q1")?.[0]?.selfApproved).toBe(true);
+		expect(comparisonApprovals(approved("u2")).get("q1")?.[0]?.selfApproved).toBeUndefined();
+	});
+
 	it("ignores withdrawn and rejected proposals, so the choice can be submitted again", () => {
 		expect(comparisonApprovals(decision("withdrawn")).size).toBe(0);
 		expect(comparisonApprovals(decision("rejected")).size).toBe(0);
@@ -107,7 +117,7 @@ describe("watch status", () => {
 });
 
 describe("outcomeNextAction", () => {
-	const base = { hasChoice: true, canChoose: true, canBenchmark: true, approval: null, benchmark: null, attention: [], canStartWatch: true };
+	const base = { hasChoice: true, canChoose: true, canBenchmark: true, canFinalize: false, approval: null, benchmark: null, attention: [], canStartWatch: true };
 	it("goes from choosing to benchmarking to watching", () => {
 		expect(outcomeNextAction({ ...base, hasChoice: false })).toBe("choose");
 		expect(outcomeNextAction(base)).toBe("benchmark");
@@ -115,6 +125,11 @@ describe("outcomeNextAction", () => {
 		expect(outcomeNextAction({ ...base, benchmark: "completed" })).toBe("open-benchmark");
 		expect(outcomeNextAction({ ...base, approval: "approved" })).toBe("watch");
 		expect(outcomeNextAction({ ...base, approval: "approved", canStartWatch: false })).toBeNull();
+	});
+	it("offers to finalize first where no approval is needed, unless a benchmark was started", () => {
+		expect(outcomeNextAction({ ...base, canFinalize: true })).toBe("finalize");
+		expect(outcomeNextAction({ ...base, canFinalize: true, benchmark: "completed" })).toBe("open-benchmark");
+		expect(outcomeNextAction({ ...base, canFinalize: true, approval: "approved" })).toBe("watch");
 	});
 	it("puts what went wrong first", () => {
 		expect(outcomeNextAction({ ...base, attention: ["new-models", "answer-changed"] })).toBe("review-change");
@@ -132,6 +147,7 @@ describe("outcomeOptions", () => {
 
 	it("offers every open step except the main button's", () => {
 		expect(outcomeOptions({ ...all, action: "benchmark" })).toEqual(["submit", "watch"]);
+		expect(outcomeOptions({ ...all, action: "finalize" })).toEqual(["benchmark", "watch"]);
 		expect(outcomeOptions({ ...all, action: "watch" })).toEqual(["benchmark", "submit"]);
 		expect(outcomeOptions({ ...all, action: "review-change" })).toEqual(["benchmark", "submit", "watch"]);
 	});

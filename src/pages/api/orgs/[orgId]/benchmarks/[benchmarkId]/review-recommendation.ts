@@ -17,6 +17,7 @@ import {
 import { toCustomerBenchmark } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
 import {
   getApprovalSettings,
+  proposerMayFinalize,
   settingsAllowApprover,
 } from "../../../../../../lib/features/benchmarks/workflows/runs/approval-settings";
 import { logger } from "../../../../../../lib/shared/logger";
@@ -32,8 +33,8 @@ function jsonResponse(data: unknown, status = 200): Response {
 
 /**
  * What the current user may do with the decision, so the UI shows the right controls:
- * { pending, replaces, status, isProposer, canReview, canResubmit, canWithdraw }. `replaces` lists the
- * approvals in the same project and scenario that approving would replace.
+ * { pending, replaces, status, isProposer, canReview, canFinalize, canResubmit, canWithdraw }.
+ * `canFinalize`: the proposer needs no approver. `replaces` lists the approvals in the same project and scenario that approving would replace.
  */
 export async function GET({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
@@ -68,6 +69,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     approveCheck !== null && !(approveCheck instanceof Response) && settingsAllowApprover(settings, userId);
   const open = proposal?.status === "proposed" || proposal?.status === "changes_requested";
 
+  const canRun = !((await requirePermission(db, session.user.id, orgId, "benchmark.run")) instanceof Response);
+
   // What approving would replace: the current approval for the same project and scenario.
   const replaces = pending ? describeReplacedApprovals(await findApprovalsToReplace(db, orgId, benchmark)) : [];
 
@@ -77,13 +80,15 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     status: proposal?.status ?? null,
     isProposer,
     canReview: pending && canApprove && (!isProposer || settings.allowSelfApproval),
+    canFinalize: open && proposerMayFinalize(settings, proposal, userId) && canRun,
     canResubmit: isProposer && proposal?.status === "changes_requested",
     canWithdraw: isProposer && open,
   });
 }
 
 /**
- * Review the pending model decision.
+ * Review the pending model decision. Needs `benchmark.approve`, except to finalize your own choice
+ * where the organization doesn't require approvals (`benchmark.run`).
  * Body: { decision: "approve" | "reject" | "request_changes", note?: string } (note required unless approving).
  */
 export async function POST({ params, request }: APIContext): Promise<Response> {
@@ -93,9 +98,6 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   const db = getMongoDb();
   const orgId = await resolveTenantContext(db, params, session);
   if (orgId instanceof Response) return orgId;
-
-  const permCheck = await requirePermission(db, session.user.id, orgId, "benchmark.approve");
-  if (permCheck instanceof Response) return permCheck;
 
   const { benchmarkId } = params;
   if (!benchmarkId || !ObjectId.isValid(benchmarkId)) {
@@ -115,6 +117,14 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       { error: 'decision must be "approve", "reject" or "request_changes"', code: "VALIDATION_ERROR" },
       400,
     );
+  }
+  const approveCheck = await requirePermission(db, session.user.id, orgId, "benchmark.approve");
+  if (approveCheck instanceof Response) {
+    const runCheck = await requirePermission(db, session.user.id, orgId, "benchmark.run");
+    if (decision !== "approve" || runCheck instanceof Response) return approveCheck;
+    const benchmark = await new BenchmarkRepository(db, orgId).findById(new ObjectId(benchmarkId));
+    const settings = await getApprovalSettings(db, orgId);
+    if (!proposerMayFinalize(settings, benchmark?.recommendation, new ObjectId(session.user.id))) return approveCheck;
   }
   const note =
     typeof body.note === "string" && body.note.trim().length > 0

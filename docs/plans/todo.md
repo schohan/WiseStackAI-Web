@@ -1,3 +1,15 @@
+# Table first, and optional approvals (2026-12-29, built)
+
+Comparison results opened as cards for a few models, and every member's model choice waited for an approver.
+
+- [x] 1. Results open as a table. The viewer's switch to cards is remembered.
+- [x] 2. Members finalize their own choice by default, with a written reason, logged as self-approved.
+- [x] 3. Organization admins choose in Settings → Governance whether an approver must approve instead. Organizations that saved approval settings before keep what they saved.
+- [x] 4. The same rule covers picks from benchmark results.
+- [x] 5. Tests, help, runbooks 06 and 08. Checked in the browser as a member and an admin.
+
+---
+
 # Model Comparison, phase 1: a lighter first screen (2026-12-29, built)
 
 Starting a comparison showed every option and the whole catalog at once, and results couldn't be sorted. First of five phases that merge comparisons and benchmarks into one "Model Comparison".

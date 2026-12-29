@@ -63,6 +63,11 @@ export interface ProjectRecommendation {
 	withoutBenchmark?: ProjectDecisionWithoutBenchmark;
 }
 
+/** The person who chose the model also approved it. */
+export function isSelfApproved(decision: ProjectRecommendation | undefined): boolean {
+	return decision?.status === "approved" && decision.reviewedBy === decision.proposedBy;
+}
+
 /** A decision made without a benchmark: the written reason and the Quick Compare it came from. */
 export interface ProjectDecisionWithoutBenchmark {
 	reason: string;

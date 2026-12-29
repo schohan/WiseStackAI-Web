@@ -104,24 +104,17 @@ export function leaderboardRows(rankRows: ModelRankRow[], outputs: OutputFacts[]
 	});
 }
 
-/** Up to this many models are shown as cards with their answer; more read better as a table. */
-export const RESULT_CARDS_MAX = 4;
-
 export type ResultsView = "cards" | "table";
-
-/** Cards or table: the viewer's last pick, else whichever suits the number of models. */
-export function resultsView(picked: ResultsView | null, modelCount: number): ResultsView {
-	return picked ?? (modelCount <= RESULT_CARDS_MAX ? "cards" : "table");
-}
 
 const RESULTS_VIEW_KEY = "ws-comparison-results-view";
 
-export function readResultsView(): ResultsView | null {
+/** The viewer's last pick on this browser, else the table. */
+export function readResultsView(): ResultsView {
 	try {
 		const saved = localStorage.getItem(RESULTS_VIEW_KEY);
-		return saved === "cards" || saved === "table" ? saved : null;
+		return saved === "cards" ? "cards" : "table";
 	} catch {
-		return null;
+		return "table";
 	}
 }
 

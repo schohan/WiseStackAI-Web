@@ -13,7 +13,6 @@
 		costComparison,
 		costPer1000,
 		readResultsView,
-		resultsView,
 		saveResultsView,
 		sortResults,
 		type LeaderboardRow,
@@ -69,8 +68,7 @@
 	const leader = $derived(decisiveVotes > 0 ? ranked[0] : undefined);
 	/** Enough votes to call the model ahead the leader, not just ahead. */
 	const settled = $derived(decisiveVotes >= LEADER_MIN_VOTES);
-	let pickedView = $state<ResultsView | null>(readResultsView());
-	const view = $derived(resultsView(pickedView, rows.length));
+	let view = $state<ResultsView>(readResultsView());
 	let sort = $state<TableSort | null>(null);
 	const sorted = $derived(sortResults(rows, sort));
 	const latencies = $derived(rows.flatMap((row) => (row.latencyMs === null ? [] : [row.latencyMs])));
@@ -90,7 +88,7 @@
 	const sortColumns = $derived<ResultColumn[]>(["model", "preferred", ...(showScore ? (["score"] as const) : []), "latency", ...(showCost ? (["cost"] as const) : [])]);
 
 	function pickView(next: ResultsView) {
-		pickedView = next;
+		view = next;
 		saveResultsView(next);
 	}
 

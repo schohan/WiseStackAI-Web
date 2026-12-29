@@ -49,7 +49,7 @@ describe("decision approval workflow", () => {
   beforeEach(async () => {
     await db.dropDatabase();
     const now = new Date();
-    await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "growth", settings: {} });
+    await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "growth", settings: { governance: { approval: { requireApproval: true } } } });
     await db.collection("projects").insertOne({ _id: projectId, organizationId: orgId, teamId, name: "Support bot", createdBy: proposer.actorId, createdAt: now, updatedAt: now });
     const approve = new ObjectId();
     const adminRole = new ObjectId();
@@ -154,34 +154,53 @@ describe("decision approval workflow", () => {
     await expect(service.withdrawRecommendation(record._id, {}, proposer)).rejects.toThrow(/withdrawn/);
   });
 
-  it("follows the org's approval settings: named approvers, self-approval, and no second approver", async () => {
+  it("follows the org's approval settings: named approvers and self-approval", async () => {
     const service = new BenchmarkService(db, orgId);
-    expect(await getApprovalSettings(db, orgId)).toEqual(DEFAULT_APPROVAL_SETTINGS);
-
     // Named approvers: only Sam may approve, and only Sam is asked to.
-    await saveApprovalSettings(db, orgId, { ...DEFAULT_APPROVAL_SETTINGS, approverMode: "members", approverIds: [secondApprover.actorId] });
+    await saveApprovalSettings(db, orgId, { ...DEFAULT_APPROVAL_SETTINGS, requireApproval: true, approverMode: "members", approverIds: [secondApprover.actorId] });
     const named = await propose();
     expect(await notified("benchmark.decision.proposed")).toEqual([secondApprover.actorId.toString()]);
     await expect(service.reviewRecommendation(named._id, { decision: "approve" }, approver)).rejects.toMatchObject({ code: "NOT_APPROVER" });
     await service.reviewRecommendation(named._id, { decision: "approve" }, secondApprover);
 
     // Self-approval allowed: an approver may approve their own proposal; it's logged as such.
-    await saveApprovalSettings(db, orgId, { ...DEFAULT_APPROVAL_SETTINGS, allowSelfApproval: true });
+    await saveApprovalSettings(db, orgId, { ...DEFAULT_APPROVAL_SETTINGS, requireApproval: true, allowSelfApproval: true });
     const own = await propose(approver);
     expect(own.recommendation?.status).toBe("proposed");
     await service.reviewRecommendation(own._id, { decision: "approve" }, approver);
     const selfAudit = await db.collection("auditLogs").findOne({ resourceId: own._id, action: "benchmark.recommendation.approve" });
     expect(selfAudit?.after).toMatchObject({ selfApproved: true });
+  });
 
-    // No second approver: an approver's proposal is approved at once; anyone else's still waits.
-    await saveApprovalSettings(db, orgId, { ...DEFAULT_APPROVAL_SETTINGS, requireApproval: false });
-    const instant = await propose(approver);
-    expect(instant.recommendation).toMatchObject({ status: "approved" });
-    expect(instant.approvedModel?.approvedBy?.toString()).toBe(approver.actorId.toString());
-    expect(instant.recommendation?.history?.map((event) => event.status)).toEqual(["proposed", "approved"]);
-    const instantAudit = await db.collection("auditLogs").findOne({ resourceId: instant._id, action: "benchmark.recommendation.approve" });
-    expect(instantAudit?.after).toMatchObject({ selfApproved: true });
-    expect((await propose()).recommendation?.status).toBe("proposed");
+  it("lets members finalize their own choice unless the org requires approvals", async () => {
+    const service = new BenchmarkService(db, orgId);
+    // An organization that turned approvals on keeps them.
+    expect((await getApprovalSettings(db, orgId)).requireApproval).toBe(true);
+    const waiting = await propose();
+    expect(waiting.recommendation?.status).toBe("proposed");
+
+    // Nothing saved: approvals are off, and a member without approval rights finalizes at once.
+    await db.collection("organizations").updateOne({ _id: orgId }, { $set: { settings: {} } });
+    expect(await getApprovalSettings(db, orgId)).toEqual(DEFAULT_APPROVAL_SETTINGS);
+    const before = (await notified("benchmark.decision.proposed")).length;
+    const own = await propose();
+    expect(own.recommendation).toMatchObject({ status: "approved", reason: REASON });
+    expect(own.approvedModel?.approvedBy?.toString()).toBe(proposer.actorId.toString());
+    expect(await notified("benchmark.decision.proposed")).toHaveLength(before);
+    const audit = await db.collection("auditLogs").findOne({ resourceId: own._id, action: "benchmark.recommendation.approve" });
+    expect(audit?.after).toMatchObject({ selfApproved: true });
+    const detail = await new DecisionHistoryService(db, orgId).getDecisionDetail(own._id);
+    expect(detail!.timeline.filter((event) => event.type === "decision").map((event) => event.label)).toEqual(["Chosen", "Self-approved"]);
+
+    // The written reason stays required.
+    await expect(
+      service.proposeWithoutBenchmark({ projectId, quickCompareId: matchId, inferenceId: "openai/gpt-x", reason: "" }, proposer),
+    ).rejects.toThrow(/at least 20/);
+
+    // A choice still waiting from before can be finalized by its proposer only.
+    await expect(service.reviewRecommendation(waiting._id, { decision: "reject", note: "no" }, proposer)).rejects.toMatchObject({ code: "SELF_APPROVAL" });
+    const { benchmark } = await service.reviewRecommendation(waiting._id, { decision: "approve" }, proposer);
+    expect(benchmark.recommendation?.status).toBe("approved");
   });
 
   it("validates approval settings", async () => {

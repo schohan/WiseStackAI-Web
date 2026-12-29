@@ -6,13 +6,18 @@
 		orgId: string;
 		modelName: string;
 		linkedProjectId: string;
+		/** Someone else approves it. When not, a project's choice is final and needs a reason. */
+		approvalRequired: boolean;
 		onconfirm: (reason: string) => Promise<void>;
 		onclose: () => void;
 	}
 
-	let { orgId, modelName, linkedProjectId, onconfirm, onclose }: Props = $props();
+	let { orgId, modelName, linkedProjectId, approvalRequired, onconfirm, onclose }: Props = $props();
 	const dialogId = $props.id();
 	let dialog: HTMLDialogElement;
+
+	const waits = $derived(Boolean(linkedProjectId) && approvalRequired);
+	const needsReason = $derived(Boolean(linkedProjectId) && !approvalRequired);
 
 	let reason = $state("");
 	let error = $state<string | null>(null);
@@ -26,6 +31,10 @@
 
 	async function handleConfirm() {
 		if (submitting) return;
+		if (needsReason && !reason.trim()) {
+			error = "Write why you chose this model.";
+			return;
+		}
 		submitting = true;
 		error = null;
 		try {
@@ -48,19 +57,21 @@
 	{onclose}
 >
 	<div class="modal-header">
-		<h2 id={`${dialogId}-title`} class="text-lg font-semibold">{linkedProjectId ? "Submit model for approval" : "Record model decision"}</h2>
+		<h2 id={`${dialogId}-title`} class="text-lg font-semibold">{waits ? "Submit model for approval" : "Record model decision"}</h2>
 	</div>
 	<div class="modal-body space-y-4">
 		<p class="wrap-anywhere font-medium">{modelName}</p>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
-			{#if linkedProjectId}
+			{#if waits}
 				A reviewer with approval rights must approve this choice. Once approved, it becomes the monitoring baseline for drift alerts. Your choice will be saved in decision history.
+			{:else if linkedProjectId}
+				This becomes the project's approved model for its scenario, and the one you can watch for changes. Your name and reason are kept in decision history.
 			{:else}
 				Your choice will be saved in decision history.
 			{/if}
 		</p>
 		<label class="block text-sm font-medium">
-			Reason (optional)
+			{needsReason ? "Why this model?" : "Reason (optional)"}
 			<textarea class="form-input mt-1 w-full" rows="3" bind:value={reason} disabled={submitting}></textarea>
 		</label>
 		{#if linkedProjectId}
@@ -80,7 +91,7 @@
 			onclick={handleConfirm}
 			disabled={submitting}
 		>
-			{#if linkedProjectId}{submitting ? "Submitting…" : "Submit for approval"}{:else}{submitting ? "Saving…" : "Save decision"}{/if}
+			{#if waits}{submitting ? "Submitting…" : "Submit for approval"}{:else}{submitting ? "Saving…" : "Save decision"}{/if}
 		</button>
 	</div>
 </dialog>

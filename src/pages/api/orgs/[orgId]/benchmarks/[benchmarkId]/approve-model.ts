@@ -28,7 +28,7 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-/** Submits a recommendation tier for approval (does not promote it). */
+/** Submits a recommendation tier for approval ; it is approved at once where the organization doesn't require approvals. */
 export async function POST({
   params,
   request,

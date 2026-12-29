@@ -21,7 +21,7 @@ describe("decisionCandidates", () => {
 	});
 
 	it("asks for a real reason", () => {
-		expect(reasonProblem("  ")).toBe("Explain why no benchmark was run.");
+		expect(reasonProblem("  ")).toBe("Write a reason first.");
 		expect(reasonProblem("too short")).toMatch(/at least 20/);
 		expect(reasonProblem("Internal tool, low risk, deadline Friday")).toBeNull();
 	});

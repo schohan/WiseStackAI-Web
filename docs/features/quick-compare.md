@@ -62,7 +62,7 @@ Invariants:
 ### After a choice
 
 The results page opens with an outcome card: the chosen model, its benchmark, approval and watches, and one button for
-the next step. From there a member can benchmark the choice, submit it for approval without a benchmark (with a reason
+the next step. From there a member can benchmark the choice, finalize it without a benchmark, or submit it for approval where the organization requires that (with a reason
 and a workload estimate; see [FinOps](finops.md)), or watch it (see [drift](drift.md)). Details:
 `docs/runbooks/06-projects-and-quick-compare.md`.
 

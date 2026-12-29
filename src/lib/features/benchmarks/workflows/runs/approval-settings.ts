@@ -5,8 +5,7 @@ import { approversFor } from "../../../../modules/notification/notification-reci
 /**
  * Who approves model decisions in an organization, stored at
  * `organizations.settings.governance.approval`. Permissions still gate everything: submitting
- * needs `benchmark.run` and approving needs `benchmark.approve`; these settings only narrow or
- * relax that.
+ * needs `benchmark.run`, and reviewing someone else's choice needs `benchmark.approve`.
  */
 export interface DecisionApprovalSettings {
   /** "role": anyone whose role grants benchmark.approve. "members": only the named members (who must also hold it). */
@@ -15,8 +14,8 @@ export interface DecisionApprovalSettings {
   /** Whether the proposer may approve their own decision. Off by default. */
   allowSelfApproval: boolean;
   /**
-   * Off: a decision proposed by someone who can approve is approved at once and logged as
-   * self-approved. A proposal from anyone else still waits for an approver.
+   * Off (the default): whoever may submit a decision finalizes it themselves, with a written reason,
+   * and it is logged as self-approved. On: it waits for an approver, and the settings above apply.
    */
   requireApproval: boolean;
 }
@@ -25,7 +24,7 @@ export const DEFAULT_APPROVAL_SETTINGS: DecisionApprovalSettings = {
   approverMode: "role",
   approverIds: [],
   allowSelfApproval: false,
-  requireApproval: true,
+  requireApproval: false,
 };
 
 const MAX_NAMED_APPROVERS = 50;
@@ -41,7 +40,7 @@ export async function getApprovalSettings(db: Db, orgId: ObjectId): Promise<Deci
     approverMode: stored.approverMode === "members" ? "members" : "role",
     approverIds: Array.isArray(stored.approverIds) ? stored.approverIds.map((id) => new ObjectId(id)) : [],
     allowSelfApproval: stored.allowSelfApproval === true,
-    requireApproval: stored.requireApproval !== false,
+    requireApproval: stored.requireApproval ?? DEFAULT_APPROVAL_SETTINGS.requireApproval,
   };
 }
 
@@ -72,6 +71,7 @@ export async function parseApprovalSettings(
     approverMode: mode,
     approverIds: mode === "members" ? ids : [],
     allowSelfApproval: body.allowSelfApproval === true,
+    // Left out, it stays on: naming approvers must not turn approvals off by accident.
     requireApproval: body.requireApproval !== false,
   };
 }
@@ -80,6 +80,15 @@ export async function saveApprovalSettings(db: Db, orgId: ObjectId, settings: De
   await db
     .collection(ORGANIZATIONS_COLLECTION)
     .updateOne({ _id: orgId }, { $set: { "settings.governance.approval": settings, updatedAt: new Date() } });
+}
+
+/** Whether this person may finalize the open decision they proposed, without an approver. */
+export function proposerMayFinalize(
+  settings: DecisionApprovalSettings,
+  proposal: { proposedBy: ObjectId } | undefined,
+  userId: ObjectId,
+): boolean {
+  return !settings.requireApproval && Boolean(proposal?.proposedBy.equals(userId));
 }
 
 /** Who can approve decisions for a project's team under these settings. */

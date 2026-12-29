@@ -69,9 +69,9 @@ export function decisionCandidates(matches: MatchForCandidates[]): DecisionCandi
 
 export function reasonProblem(reason: string): string | null {
 	const length = reason.trim().length;
-	if (length === 0) return "Explain why no benchmark was run.";
+	if (length === 0) return "Write a reason first.";
 	if (length < NO_BENCHMARK_REASON_MIN) {
-		return `Write at least ${NO_BENCHMARK_REASON_MIN} characters. Approvers read this in place of benchmark results.`;
+		return `Write at least ${NO_BENCHMARK_REASON_MIN} characters. It is kept in place of benchmark results.`;
 	}
 	return null;
 }

@@ -192,8 +192,9 @@ export const settingsTopics = {
 			{
 				title: "Decision approvals",
 				items: [
+					{ term: "Members finalize their own choice", text: "the default. A member writes a reason and the model is approved straight away, logged as self-approved." },
+					{ term: "An approver must approve it", text: "the choice waits for someone with approval rights. The settings below appear only then." },
 					{ term: "Approvers", text: "everyone whose role can approve, or only the people you pick. Those you pick still need such a role." },
-					{ term: "Require a second person to approve", text: "the person who proposes a model can't be the only one to agree to it. When off, an approver's own proposal is approved straight away." },
 					{ term: "Let approvers approve their own proposals", text: "each one is logged as self-approved." },
 				],
 			},

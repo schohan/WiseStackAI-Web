@@ -183,7 +183,7 @@ describe("estimates added after a run", () => {
       scenarios: { base: { requestsPerPeriod: 1_000, requestPeriod: "month", inputTokensPerRequest: 1_000, outputTokensPerRequest: 0, daysPerMonth: 30 } },
     }, actorId);
 
-    const { benchmark } = await new BenchmarkService(db, orgId).submitRecommendation(insertedId, { tier: "balanced" }, context);
+    const { benchmark } = await new BenchmarkService(db, orgId).submitRecommendation(insertedId, { tier: "balanced", reason: "Best results" }, context);
     const [picked, other] = benchmark.recommendations!.recommendations;
     expect(picked).toMatchObject({ projectedMonthlyCostUsd: 10, projectedAnnualCostUsd: 120, observedTestRunCostUsd: 0.5 });
     expect(other).not.toHaveProperty("projectedMonthlyCostUsd");
@@ -191,6 +191,18 @@ describe("estimates added after a run", () => {
 });
 
 describe("Decision Governance", () => {
+  it("needs a reason to finalize a benchmark pick where approvals are off", async () => {
+    const modelId = new ObjectId();
+    const { insertedId } = await db.collection(BENCHMARKS_COLLECTION).insertOne({
+      organizationId: orgId, teamId, projectId, modelIds: [modelId], datasetId: new ObjectId(), name: "Run", status: "completed", createdAt: new Date(),
+      recommendations: { recommendations: [{ tier: "balanced", modelId: String(modelId), modelName: "Picked" }] },
+    });
+    const service = new BenchmarkService(db, orgId);
+    await expect(service.submitRecommendation(insertedId, { tier: "balanced", reason: " " }, context)).rejects.toThrow(/Write why/);
+    const { proposal } = await service.submitRecommendation(insertedId, { tier: "balanced", reason: "Best results" }, context);
+    expect(proposal.status).toBe("approved");
+  });
+
   it("requires a nonblank override before submitting, and shows the approved decision's evidence to its tenant only", async () => {
     const guardrails = new CostGuardrailService(db, orgId);
     await guardrails.upsert({
@@ -205,6 +217,7 @@ describe("Decision Governance", () => {
     await db.collection("users").insertOne({ _id: actorId, name: "Decision Owner" });
     const benchmarks = new BenchmarkService(db, orgId);
     const history = new DecisionHistoryService(db, orgId);
+    await db.collection("organizations").updateOne({ _id: orgId }, { $set: { "settings.governance.approval.requireApproval": true } });
 
     // Submitting runs the guardrail; a blank override reason is refused and nothing is saved.
     await expect(benchmarks.submitRecommendation(benchmarkId, {

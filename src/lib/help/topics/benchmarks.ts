@@ -84,7 +84,7 @@ export const benchmarkTopics = {
 				title: "Where it stands",
 				items: [
 					{ term: "Setup isn't finished", text: "the page lists what is missing." },
-					{ term: "Choose a model", text: "a run is done. Review the results and submit a model for approval." },
+					{ term: "Choose a model", text: "a run is done. Review the results and choose a model." },
 					{ term: "Waiting for approval", text: "someone with approval rights reviews it. Once approved, it becomes the model you watch." },
 					{ term: "Changes requested", text: "read the reviewer's note, then change the pick or your reason and send it again." },
 				],
@@ -162,7 +162,7 @@ export const benchmarkTopics = {
 					{ term: "Highest score", text: "the best quality in this run." },
 					{ term: "Lowest cost", text: "the cheapest total run." },
 					{ term: "Best value", text: "the most quality for each dollar." },
-					{ term: "Submit for approval", text: "proposes the model. Once approved, it is the one watched for changes." },
+					{ term: "Choose this model, or Submit for approval", text: "makes it the approved model, or proposes it when your organization requires approvals. The approved model is the one watched for changes." },
 				],
 			},
 			{

@@ -29,7 +29,7 @@ export function checkNoBenchmarkReason(reason: string): string {
   const trimmed = reason.trim();
   if (trimmed.length < NO_BENCHMARK_REASON_MIN) {
     throw new DecisionWithoutBenchmarkError(
-      `Explain why no benchmark ran, in at least ${NO_BENCHMARK_REASON_MIN} characters. Approvers read this in place of results.`,
+      `Write your reason in at least ${NO_BENCHMARK_REASON_MIN} characters. It is kept in place of benchmark results.`,
     );
   }
   return trimmed;

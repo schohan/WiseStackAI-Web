@@ -92,7 +92,7 @@ describe("approval per project and scenario", () => {
   beforeEach(async () => {
     await db.dropDatabase();
     const now = new Date();
-    await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "growth", settings: {} });
+    await db.collection("organizations").insertOne({ _id: orgId, name: "Acme", plan: "growth", settings: { governance: { approval: { requireApproval: true } } } });
     await db.collection("projects").insertMany([
       { _id: projectId, organizationId: orgId, teamId, name: "Support bot", createdBy: proposer.actorId, createdAt: now, updatedAt: now },
       { _id: otherProjectId, organizationId: orgId, teamId, name: "Other", createdBy: proposer.actorId, createdAt: now, updatedAt: now },

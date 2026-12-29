@@ -671,9 +671,9 @@
 				<p class="mt-1 text-sm text-ink-muted">
 					{#if standing.leader}
 						{lookupModelName(standing.leader.modelId) ?? "The top model"} leads{#if leaderScore(standing.leader.scores)} ({leaderScore(standing.leader.scores)}){/if}
-						of {standing.run.summary?.modelResults.length} models. Review the results and submit one for approval.
+						of {standing.run.summary?.modelResults.length} models. Review the results and choose one.
 					{:else}
-						Review the results and submit a model for approval.
+						Review the results and choose a model.
 					{/if}
 				</p>
 				<a href={runResultsHref(standing.run._id)} class="btn btn--primary mt-3">Review results</a>

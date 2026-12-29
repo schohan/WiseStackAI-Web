@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ModelRankRow } from "./features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
 import {
 	availableTabs,
@@ -8,7 +8,8 @@ import {
 	leaderboardRows,
 	parseTabHash,
 	resultsCsv,
-	resultsView,
+	readResultsView,
+	saveResultsView,
 	runStatusBadge,
 	sortResults,
 	voteForKey,
@@ -159,11 +160,13 @@ describe("results table", () => {
 		expect(sortResults(rows, { key: "latency", direction: "asc" }).map((item) => item.rank)).toEqual([2, 1, null]);
 	});
 
-	it("shows cards for a few models and a table for more, until the viewer picks", () => {
-		expect(resultsView(null, 4)).toBe("cards");
-		expect(resultsView(null, 5)).toBe("table");
-		expect(resultsView("table", 2)).toBe("table");
-		expect(resultsView("cards", 20)).toBe("cards");
+	it("opens as a table until the viewer picks cards", () => {
+		const saved = new Map<string, string>();
+		vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) });
+		expect(readResultsView()).toBe("table");
+		saveResultsView("cards");
+		expect(readResultsView()).toBe("cards");
+		vi.unstubAllGlobals();
 	});
 
 	it("exports the ranking and the models that didn't answer, without formulas", () => {
