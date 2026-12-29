@@ -98,7 +98,7 @@
 		{#if status.detail}<p class="text-sm text-slate-600 dark:text-slate-400">{status.detail}</p>{/if}
 		{#if comparisonHref}
 			<p class="text-sm text-slate-600 dark:text-slate-400">
-				To test this model on a labeled dataset, use <a class="link" href={comparisonHref}>Benchmark this choice</a> on its comparison.
+				To test this model on many cases, open <a class="link" href="{comparisonHref}#dataset">Dataset test</a> on its comparison.
 			</p>
 		{/if}
 	</section>

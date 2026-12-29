@@ -54,6 +54,7 @@ Invariants:
   judgments (`quick-compare-preference-ranking.ts`).
 - `POST [matchId]/winner` picks a winner from any successful model in any finished run, and optionally adds it to a
   benchmark shortlist (`benchmarkId`). Live winners become scoring evidence.
+- `POST [matchId]/finalist` with `{ inferenceId, finalist }` keeps a model that answered as a finalist, or drops it.
 - `POST [matchId]/rerun` starts a new run and keeps every finished attempt with its models and outputs.
 - `POST [matchId]/save-case` saves the prompt and answer as a golden dataset case (needs `dataset.create`).
 - `POST [matchId]/lifecycle` with `action` `archive`, `restore` or `delete`.
@@ -62,7 +63,7 @@ Invariants:
 ### After a choice
 
 The results page opens with an outcome card: the chosen model, its benchmark, approval and watches, and one button for
-the next step. From there a member can benchmark the choice, finalize it without a benchmark, or submit it for approval where the organization requires that (with a reason
+the next step. From there a member can test the finalists on a dataset without leaving the page, finalize it without a benchmark, or submit it for approval where the organization requires that (with a reason
 and a workload estimate; see [FinOps](finops.md)), or watch it (see [drift](drift.md)). Details:
 `docs/runbooks/06-projects-and-quick-compare.md`.
 
@@ -122,6 +123,7 @@ it (for example generation), and `lib/legacy-env.ts` refuses the old `FEATURE_OP
 | `pages/api/orgs/[orgId]/quick-compare/` | Tenant routes |
 | `pages/app/projects/[projectId]/compare/` | New and result pages (`shortlist/` redirects old links) |
 | `lib/comparison-outcome.ts` | Rules for the outcome card: approval status, watches, next step |
+| `lib/comparison-dataset-test.ts` | Rules for the Dataset test tab: models offered, prompt carried over, how tests read |
 | `components/quick-compare/` | Wizard, prompt picker, results |
 
 ## Not built

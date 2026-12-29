@@ -165,6 +165,16 @@ export const projectTopics = {
 				],
 			},
 			{
+				title: "Testing finalists on a dataset",
+				items: [
+					{ term: "Finalist", text: "tick the models worth a closer look, in Results or Answers. Everyone who can open the comparison sees them, and they stay after a rerun." },
+					{ term: "Models to test", text: "your finalists start ticked. Only ticked models run and cost credits." },
+					{ term: "The comparison's prompt", text: "goes with every case when it is a saved prompt with a blank, such as {{input}}, and you didn't edit it. Otherwise each case is sent as it is." },
+					{ term: "Change scoring", text: "scores, judge, number of cases, answers per case, prompt and limits. The defaults suit a first test." },
+					{ term: "See full results", text: "every case and answer, and where you approve a model with these results." },
+				],
+			},
+			{
 				title: "Choosing a model",
 				items: [
 					{ term: "Name", text: "what you will use the model for, such as Support apology emails. Watches and alerts show this name." },
@@ -176,7 +186,7 @@ export const projectTopics = {
 				title: "After you choose",
 				items: [
 					{ term: "Finalize this choice", text: "makes it the project's approved model, with a written reason of at least 20 characters. Shown when your organization doesn't require approvals." },
-					{ term: "Benchmark this choice", text: "tests the model on many cases, for stronger evidence." },
+					{ term: "Test on a dataset", text: "opens the Dataset test tab, to score the model on many cases for stronger evidence." },
 					{ term: "Submit without a benchmark", text: "asks for approval, also with a written reason, when your organization requires approvals. Approvers see it in place of results." },
 					{ term: "Watch", text: "tells you when the model's answer changes, or a new model that costs the same or less arrives." },
 					{ term: "Edit and rerun", text: "starts a new run with fresh voting. Earlier runs stay under History." },

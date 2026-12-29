@@ -111,4 +111,27 @@ describe("creating a benchmark draft from a match", () => {
 		expect((await create()).status).toBe(409);
 		expect(createBenchmark).not.toHaveBeenCalled();
 	});
+
+	it("takes only the models asked for, also from an earlier run", async () => {
+		const earlierId = new ObjectId().toString();
+		findMatch.mockResolvedValue({ ...match, runs: [{ models: [{ inferenceId: "provider/earlier", displayName: "Earlier model" }, match.models[0]] }] });
+		resolveModels.mockImplementation(async (ids: string[]) => ({
+			byInferenceId: Object.fromEntries(ids.filter((id) => id !== "provider/retired").map((id) => [id, id === "provider/earlier" ? earlierId : modelId])),
+		}));
+		const response = await create({ sourceInferenceIds: ["provider/earlier"], promptChoice: null });
+		expect(response.status).toBe(201);
+		expect(await response.json()).toMatchObject({ modelIds: [earlierId], sourceMatch: { unavailableModels: [] }, promptChoice: null });
+		expect(resolveModels).toHaveBeenCalledWith(["provider/earlier"]);
+	});
+
+	it.each([[[]], [["provider/other"]], [["provider/current", "provider/other"]], ["provider/current"]])(
+		"refuses models that aren't in the comparison: %j", async (sourceInferenceIds) => {
+			expect((await create({ sourceInferenceIds })).status).toBe(400);
+			expect(createBenchmark).not.toHaveBeenCalled();
+		});
+
+	it("starts from the prompt version it is given", async () => {
+		const promptChoice = { templateId: new ObjectId().toString(), version: 2 };
+		expect((await (await create({ promptChoice })).json()).promptChoice).toEqual(promptChoice);
+	});
 });

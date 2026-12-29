@@ -182,6 +182,18 @@ export class QuickCompareRepository {
     return updated;
   }
 
+  /** Adds or removes one finalist, so two people keeping different models at once both count. */
+  async setFinalist(id: ObjectId, inferenceId: string, finalist: boolean): Promise<QuickCompareDocument | null> {
+    const $set = { updatedAt: new Date() };
+    return this.col().findOneAndUpdate(
+      { _id: id, organizationId: this.orgId },
+      finalist
+        ? { $set, $addToSet: { finalistInferenceIds: inferenceId } }
+        : { $set, $pull: { finalistInferenceIds: inferenceId } },
+      { returnDocument: "after" },
+    );
+  }
+
   /** Records the winner under its name; the choice it replaces goes to `choiceHistory`. */
   async setChoice(
     id: ObjectId,

@@ -111,6 +111,7 @@ export const AUDIT_ACTIONS = [
   "quickcompare.create",
   "quickcompare.cancel",
   "quickcompare.winner",
+  "quickcompare.finalist",
   "quickcompare.judgment",
   "quickcompare.archive",
   "quickcompare.restore",

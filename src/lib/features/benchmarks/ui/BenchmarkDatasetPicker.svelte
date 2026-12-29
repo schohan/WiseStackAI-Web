@@ -25,6 +25,8 @@
 		scenario?: BenchmarkScenarioSummary | null;
 		libraryHref?: string;
 		matchPrompt?: BenchmarkSourceMatch;
+		/** The page already shows the prompt, so its box starts closed. */
+		promptOnPage?: boolean;
 		/** The name a dataset built from `matchPrompt` starts with. */
 		promptDatasetName?: string;
 		datasets: DatasetDisplay[];
@@ -48,6 +50,7 @@
 		scenario = null,
 		libraryHref,
 		matchPrompt,
+		promptOnPage = false,
 		promptDatasetName,
 		datasets,
 		loading,
@@ -169,7 +172,7 @@
 
 <div class="min-w-0 space-y-4">
 	{#if matchPrompt}
-		<details class="card p-4" open={!selectedDatasetId}>
+		<details class="card p-4" open={!selectedDatasetId && !promptOnPage}>
 			<summary class="cursor-pointer font-semibold">Prompt from the comparison</summary>
 			<p class="mt-2 text-sm text-ink-muted">Choose a dataset below{canCreate ? ", or turn this prompt into test cases" : ""}.</p>
 			<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-surface-muted p-3 text-sm">{matchPrompt.prompt}</pre>

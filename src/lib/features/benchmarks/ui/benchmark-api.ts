@@ -152,6 +152,10 @@ export async function createDraftBenchmark(
 		description?: string;
 		scenarioId?: string;
 		sourceMatchId?: string;
+		/** Only these models of the comparison. Left out: all of its current run. */
+		sourceInferenceIds?: string[];
+		/** Null for no prompt; left out, the project's default. */
+		promptChoice?: { templateId: string; version: number } | null;
 	},
 ): Promise<ProjectBenchmark> {
 	const res = await fetch(`/api/orgs/${orgId}/benchmarks`, {
@@ -164,6 +168,8 @@ export async function createDraftBenchmark(
 			description: input.description,
 			scenarioId: input.scenarioId,
 			sourceMatchId: input.sourceMatchId,
+			sourceInferenceIds: input.sourceInferenceIds,
+			promptChoice: input.promptChoice,
 			draft: true,
 			modelIds: [],
 		}),

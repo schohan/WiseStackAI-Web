@@ -33,7 +33,7 @@ function row(inferenceId: string, wins: number, losses: number, ties = 0): Model
 }
 
 describe("availableTabs", () => {
-	const base = { hasResponses: true, successfulCount: 3, canWatch: false, earlierRunCount: 0 };
+	const base = { hasResponses: true, successfulCount: 3, datasetTests: false, canWatch: false, earlierRunCount: 0 };
 
 	it("has Results and Answers for a finished comparison", () => {
 		expect(availableTabs(base)).toEqual(["results", "review"]);
@@ -41,6 +41,11 @@ describe("availableTabs", () => {
 
 	it("adds Watch with a model choice, and History with an earlier run", () => {
 		expect(availableTabs({ ...base, canWatch: true, earlierRunCount: 2 })).toEqual(["results", "review", "watch", "history"]);
+	});
+
+	it("adds Dataset test where benchmarks are on and there is an answer to test", () => {
+		expect(availableTabs({ ...base, datasetTests: true })).toEqual(["results", "review", "dataset"]);
+		expect(availableTabs({ ...base, datasetTests: true, hasResponses: false })).toEqual([]);
 	});
 
 	it("has no Results with a single answer", () => {

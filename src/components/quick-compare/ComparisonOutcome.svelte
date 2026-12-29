@@ -44,7 +44,8 @@
 		/** Blind review: keep the card's place, but don't name the model. */
 		concealed: boolean;
 		busy: boolean;
-		creatingBenchmark: boolean;
+		/** Goes up when a dataset test starts or finishes, to read its state again. */
+		testsChanged: number;
 		onChoose: () => void;
 		onBenchmark: () => void;
 		onShowWatch: () => void;
@@ -63,7 +64,7 @@
 		watching,
 		concealed,
 		busy,
-		creatingBenchmark,
+		testsChanged,
 		onChoose,
 		onBenchmark,
 		onShowWatch,
@@ -139,6 +140,7 @@
 	$effect(() => {
 		comparisonId;
 		reload;
+		testsChanged;
 		let cancelled = false;
 		benchmarksFailed = false;
 		void Promise.all([listProjectBenchmarks(orgId, projectId), fetchApprovalRequired(orgId)])
@@ -172,8 +174,8 @@
 	{#if href}
 		<a class="btn btn--primary btn--sm" {href}>{OUTCOME_ACTION_LABELS[next]}</a>
 	{:else}
-		<button type="button" class="btn btn--primary btn--sm" disabled={busy || creatingBenchmark} aria-busy={next === "benchmark" && creatingBenchmark} onclick={() => run(next)}>
-			{next === "benchmark" && creatingBenchmark ? "Creating draft…" : OUTCOME_ACTION_LABELS[next]}
+		<button type="button" class="btn btn--primary btn--sm" disabled={busy} onclick={() => run(next)}>
+			{OUTCOME_ACTION_LABELS[next]}
 		</button>
 	{/if}
 {/snippet}
@@ -255,7 +257,7 @@
 					<span class="text-ink-muted">You can also</span>
 					{#each options as option (option)}
 						{#if option === "benchmark"}
-							<button type="button" class="link" disabled={creatingBenchmark} onclick={onBenchmark}>{creatingBenchmark ? "Creating draft…" : "Benchmark this choice"}</button>
+							<button type="button" class="link" onclick={onBenchmark}>{OUTCOME_ACTION_LABELS.benchmark}</button>
 						{:else if option === "submit"}
 							<button type="button" class="link" onclick={() => (submitting = true)}>{approvalRequired ? "Submit without a benchmark" : "Finalize without a benchmark"}</button>
 						{:else}

@@ -41,6 +41,14 @@
 		/** The saved choice, when it is from the current run. */
 		chosenInferenceId?: string | null;
 		canChoose: boolean;
+		/** Models kept to test on a dataset. */
+		finalistIds: readonly string[];
+		/** A finalist is being saved. */
+		savingFinalist: boolean;
+		/** True when it saved. */
+		onFinalist: (inferenceId: string, finalist: boolean) => Promise<boolean>;
+		/** Opens the dataset test; absent when the viewer can't run one. */
+		onTestFinalists?: () => void;
 		onSourceChange: (source: LeaderboardSource) => void;
 		onCompare: (inferenceId: string) => void;
 		onChoose: (inferenceId: string) => void;
@@ -58,6 +66,10 @@
 		showScore,
 		chosenInferenceId = null,
 		canChoose,
+		finalistIds,
+		savingFinalist,
+		onFinalist,
+		onTestFinalists,
 		onSourceChange,
 		onCompare,
 		onChoose,
@@ -68,6 +80,9 @@
 	const leader = $derived(decisiveVotes > 0 ? ranked[0] : undefined);
 	/** Enough votes to call the model ahead the leader, not just ahead. */
 	const settled = $derived(decisiveVotes >= LEADER_MIN_VOTES);
+	/** The viewer can keep finalists, or there are some to see. */
+	const showFinalists = $derived(canChoose || finalistIds.length > 0);
+	const finalistCount = $derived(finalistIds.length);
 	let view = $state<ResultsView>(readResultsView());
 	let sort = $state<TableSort | null>(null);
 	const sorted = $derived(sortResults(rows, sort));
@@ -114,6 +129,28 @@
 		</div>
 	{:else}
 		<span class="text-xs">Not compared yet</span>
+	{/if}
+{/snippet}
+
+{#snippet finalist(row: LeaderboardRow, labelled: boolean)}
+	{@const kept = finalistIds.includes(row.inferenceId)}
+	{#if canChoose}
+		<label class="inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted {savingFinalist ? 'cursor-wait' : 'cursor-pointer'}">
+			<input
+				type="checkbox"
+				class="rounded border-line"
+				checked={kept}
+				disabled={savingFinalist}
+				aria-label="Keep {row.displayName} as a finalist"
+				onchange={async (event) => {
+					const box = event.currentTarget;
+					if (!(await onFinalist(row.inferenceId, box.checked))) box.checked = !box.checked;
+				}}
+			/>
+			{#if labelled}<span>Finalist</span>{/if}
+		</label>
+	{:else if kept}
+		<span class="badge badge--info">Finalist</span>
 	{/if}
 {/snippet}
 
@@ -167,7 +204,7 @@
 				{/if}
 			</dl>
 		</div>
-		<div class="flex justify-end gap-1 border-t border-line px-3 py-2">{@render actions(row)}</div>
+		<div class="flex flex-wrap items-center gap-1 border-t border-line px-3 py-2"><span class="mr-auto pl-1">{@render finalist(row, true)}</span>{@render actions(row)}</div>
 	</li>
 {/snippet}
 
@@ -249,7 +286,7 @@
 							showScore && row.compared > 0 ? `Score ${Math.round(row.elo)}` : null,
 						].filter(Boolean).join(" · ")}
 					</p>
-					<div class="flex gap-2">{@render actions(row)}</div>
+					<div class="flex flex-wrap items-center gap-2">{@render finalist(row, true)}<span class="flex-1"></span>{@render actions(row)}</div>
 				</li>
 			{/each}
 			{#each unanswered as model (model.inferenceId)}
@@ -269,6 +306,7 @@
 						{#if showScore}{@render header("score", "Score")}{/if}
 						{@render header("latency", "Latency")}
 						{#if showCost}{@render header("cost", "Cost per 1,000 runs")}{/if}
+						{#if showFinalists}<th scope="col" class="px-4 py-2.5 text-center font-medium">Finalist</th>{/if}
 						<th scope="col" class="px-4 py-2.5"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
@@ -294,6 +332,7 @@
 								{:else}—{/if}
 							</td>
 							{#if showCost}<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">{@render cost(row)}</td>{/if}
+							{#if showFinalists}<td class="px-4 py-2 text-center">{@render finalist(row, false)}</td>{/if}
 							<td class="px-4 py-2 text-right">
 								<div class="flex justify-end gap-1">
 									{@render actions(row)}
@@ -305,11 +344,23 @@
 						<tr class="text-ink-subtle">
 							<td class="px-4 py-3">—</td>
 							<td class="px-4 py-3 font-medium">{model.displayName}</td>
-							<td class="px-4 py-3 text-xs wrap-anywhere" colspan={3 + Number(showScore) + Number(showCost)}>Didn't answer: {model.reason}</td>
+							<td class="px-4 py-3 text-xs wrap-anywhere" colspan={3 + Number(showFinalists) + Number(showScore) + Number(showCost)}>Didn't answer: {model.reason}</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
+		</div>
+	{/if}
+	{#if onTestFinalists}
+		<div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">
+			<p>
+				{finalistCount === 0
+					? "Tick the models worth a closer look as finalists, then test them on many cases."
+					: `${finalistCount} ${finalistCount === 1 ? "finalist" : "finalists"} kept.`}
+			</p>
+			{#if finalistCount > 0}
+				<button type="button" class="btn btn--secondary btn--sm" onclick={onTestFinalists}>Test {finalistCount === 1 ? "it" : "them"} on a dataset</button>
+			{/if}
 		</div>
 	{/if}
 </section>

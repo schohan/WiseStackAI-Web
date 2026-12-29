@@ -1,7 +1,6 @@
 <script lang="ts">
 	import ConfirmDialog from "../../../../components/ui/ConfirmDialog.svelte";
-	import { filterModels } from "../../../find/model-filter";
-	import { modelAccessGap, type ModelAccess } from "../../../find/model-access";
+	import type { ModelAccess } from "../../../find/model-access";
 	import { fetchModelAccess } from "../../../find/model-access-api";
 	import { onMount, tick, untrack } from "svelte";
 	import { isInsufficientCreditsFailure } from "../workflows/runs/benchmark-failure-message";
@@ -13,14 +12,11 @@
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
 	import { buildDatasetsHref, currentReturnPath } from "../../../navigation/return-to";
 	import BenchmarkDatasetPicker from "./BenchmarkDatasetPicker.svelte";
-	import BenchmarkMetricsChecklist from "./BenchmarkMetricsChecklist.svelte";
-	import BenchmarkRunConfig from "./BenchmarkRunConfig.svelte";
-	import BenchmarkJudgePicker from "./BenchmarkJudgePicker.svelte";
-	import ChoiceCard from "../../../../components/ui/ChoiceCard.svelte";
-	import { canJudge, startingJudge } from "./judge-choice";
-	import type { DatasetRunFacts } from "../workflows/runs/dataset-run-facts";
+	import BenchmarkRunSettings from "./BenchmarkRunSettings.svelte";
+	import { NO_DATASET_FACTS, fetchDatasetFacts, saveDatasetReviewed, scorableMetrics, type DatasetFacts } from "./dataset-facts";
+	import { readLimits, runBlocker as firstRunBlocker, type PromptChoice, type RunConfigDraft } from "./run-settings";
+	import { allowedJudges, startingJudge } from "./judge-choice";
 	import type { RunControlId } from "../workflows/runs/run-controls";
-	import BenchmarkPromptPicker from "./BenchmarkPromptPicker.svelte";
 	import { FIND_ROUTES, type ProjectMatchResult } from "../../../find";
 	import { openBenchmarkCreationDraft, type BenchmarkCreationDraft } from "./benchmark-creation-draft";
 	import {
@@ -41,33 +37,24 @@
 		stepIndex,
 		defaultBenchmarkName,
 		preselectedShortlist,
-		casesNeedImages,
 		shortlistWithoutImageInput,
 	} from "./benchmark-creation-steps";
 	import { modelReadsImages } from "../../../model-image-input";
 	import { listProjectQuickCompares } from "../../../quick-compare-api";
 	import { benchmarkRecordToProjectBenchmark } from "./benchmark-mapper";
 	import { fetchActiveInferenceModelsForSelection } from "../../../find/inference-model-selection";
-	import type { GoldenDatasetCaseKind, GoldenDatasetSample } from "../../golden-datasets/workflows/datasets/golden-dataset.schema";
-	import { retrieverMetricsAvailable } from "../../golden-datasets/workflows/datasets/dataset-profile";
-	import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge, type BenchmarkConfig, type BenchmarkJudgeConfig } from "../workflows/runs/benchmark.schema";
+	import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge, type BenchmarkJudgeConfig } from "../workflows/runs/benchmark.schema";
 	import { TICKET_ROUTING_SCENARIO_ID } from "../workflows/runs/ticket-routing";
 	import BenchmarkSummaryRail from "./BenchmarkSummaryRail.svelte";
 	import ScenarioCardGrid from "../../../../components/scenarios/ScenarioCardGrid.svelte";
 	import { listBenchmarkScenarios } from "../../../find/scenario-api";
 	import { datasetFitsScenario } from "../../../find/scenario-fit";
 	import BenchmarkDatasetChecks from "./BenchmarkDatasetChecks.svelte";
-	import { metricChoices, scoresForDataset } from "./dataset-scores";
+	import { scoresForDataset } from "./dataset-scores";
 	import { benchmarkMetricLabel } from "./metric-labels";
 	import type { BenchmarkScenarioSummary } from "../../../find/types";
 	import { fetchCollectionEvalModels } from "../../../registry/model-collection-api";
-	import {
-		QUICK_CHECK_CASES,
-		RUN_PROFILES,
-		applyRunProfile,
-		casesToRun,
-		detectRunProfile,
-	} from "../workflows/runs/run-profile";
+	import { casesToRun } from "../workflows/runs/run-profile";
 
 	interface Team {
 		_id: string;
@@ -129,31 +116,7 @@
 	let maxPerRequestText = $state("");
 	/** Kept as loaded: the wizard has no field for it, and saving must not drop it. */
 	let monthlyBudgetUsd = $state<number | undefined>(undefined);
-	const parsedLimits = $derived.by(() => {
-		const read = (text: string) => {
-			const trimmed = text.trim();
-			if (!trimmed) return { value: null, valid: true };
-			const value = Number(trimmed);
-			return Number.isFinite(value) && value > 0 ? { value, valid: true } : { value: null, valid: false };
-		};
-		const latency = read(maxLatencyText);
-		const perRequest = read(maxPerRequestText);
-		return {
-			latencyValid: latency.valid,
-			perRequestValid: perRequest.valid,
-			requirements: {
-				maxAvgLatencyMs: latency.value,
-				maxBudget: {
-					...(perRequest.value != null ? { perRequestUsd: perRequest.value } : {}),
-					...(monthlyBudgetUsd != null ? { monthlyUsd: monthlyBudgetUsd } : {}),
-				},
-			},
-		};
-	});
-	const limitProblems = $derived({
-		latency: parsedLimits.latencyValid ? null : "Enter milliseconds as a number above 0, or leave it empty.",
-		perRequest: parsedLimits.perRequestValid ? null : "Enter dollars as a number above 0, or leave it empty.",
-	});
+	const limits = $derived(readLimits(maxLatencyText, maxPerRequestText));
 	let draftBenchmarkId = $state<string | null>(null);
 	let draftStatus = $state<string | null>(null);
 	let sourceMatch = $state<ProjectBenchmark["sourceMatch"]>();
@@ -184,7 +147,8 @@
 	let discarding = $state(false);
 	let error = $state<string | null>(null);
 
-	let suggestedMetrics = $state<string[]>([]);
+	/** What the chosen dataset version holds. */
+	let datasetFacts = $state<DatasetFacts>(NO_DATASET_FACTS);
 	let selectedMetrics = $state<string[]>([]);
 	/** The dataset version whose suggestions and cases are loaded, and how that went. */
 	let factsKey = $state<string | null>(null);
@@ -196,19 +160,11 @@
 	let metricsStart: string[] | null = null;
 	/** Metrics left out when the dataset changed, until the next change. */
 	let droppedMetrics = $state<string[]>([]);
-	let taskKinds = $state<GoldenDatasetCaseKind[]>([]);
-	let datasetWarnings = $state<string[]>([]);
-	let datasetReviewed = $state(true);
-	let includeRetrieverMetrics = $state(false);
-	/** The chosen dataset sends images, so every shortlisted model must read them. */
-	let datasetNeedsImages = $state(false);
 	/** The prompt every run sends; the server starts a new draft on the project default. */
-	let promptChoice = $state<{ templateId: string; version: number } | null>(null);
+	let promptChoice = $state<PromptChoice>(null);
 	let promptProblem = $state<string | null>(null);
-	/** What a run of the dataset can score and fill, for all its cases and for a quick check. */
-	let runFacts = $state<DatasetRunFacts | null>(null);
 	let judgeModelId = $state("");
-	let runConfig = $state<Omit<BenchmarkConfig, "metrics" | "judge">>({ runsPerSample: 1 });
+	let runConfig = $state<RunConfigDraft>({ runsPerSample: 1 });
 	/** Advanced settings that can't be used as typed. */
 	let controlProblems = $state<Partial<Record<RunControlId, string>>>({});
 	/** Why the judge was picked, until the person picks one. */
@@ -227,19 +183,10 @@
 	$effect(() => {
 		void fetchModelAccess(orgId).then((access) => (orgAccess = access));
 	});
-	const judgeChoices = $derived(
-		filterModels(allModels.filter(canJudge), {
-			orgGap: (model) => modelAccessGap({ creatorSlug: model.creatorSlug ?? model.identifier.split("/")[0].toLowerCase(), hosts: model.hosts }, orgAccess),
-			discoveryCapabilitiesOf: () => [],
-		}).allowed.sort((left, right) => {
-			const leftCandidate = selectedModelIds.has(left._id) ? 1 : 0;
-			const rightCandidate = selectedModelIds.has(right._id) ? 1 : 0;
-			return leftCandidate - rightCandidate || left.displayName.localeCompare(right.displayName);
-		}),
-	);
+	const judgeChoices = $derived(allowedJudges(allModels, orgAccess, selectedModelIds));
 
 	// Cases that send images, or a dataset marked as having them, need models that read images.
-	const needsImageInput = $derived(datasetNeedsImages || Boolean(selectedDataset?.hasImages));
+	const needsImageInput = $derived(datasetFacts.needsImages || Boolean(selectedDataset?.hasImages));
 	const selectedVersion = $derived(selectedDataset
 		? selectReadyDatasetVersion(selectedDataset, selectedDatasetVersion)
 		: undefined);
@@ -301,34 +248,21 @@
 				})
 			: null,
 	);
-	const runProfile = $derived(detectRunProfile(runConfig));
 	/** The facts for the cases this run sends. */
-	const facts = $derived(runFacts ? (isQuickCheck ? runFacts.quick : runFacts.all) : null);
+	const facts = $derived(datasetFacts.run ? (isQuickCheck ? datasetFacts.run.quick : datasetFacts.run.all) : null);
 	const shortOfCredits = $derived(estimate !== null && credits !== null ? creditShortfallText(credits, estimate) : null);
 
-	/** What a choice would cost, with everything else as it is. */
-	function creditsFor(change: { cases?: number; runs?: number }): string {
-		const credits = estimateBenchmarkCredits(selectedModelIds.size, change.cases ?? runCases, evalChecksFromMetrics(selectedMetrics), {
-			runsPerSample: change.runs ?? Math.max(1, runConfig.runsPerSample || 1),
-		});
-		return `${credits.toLocaleString()} credits`;
-	}
-
-	/** The first thing that stops the run, and where to fix it. */
-	const runBlocker = $derived.by((): { message: string; target?: string } | null => {
-		if (facts?.problem) return { message: facts.problem };
-		if (selectedMetrics.length === 0) return { message: "Choose at least one score.", target: "run-scores" };
-		const blocked = selectedMetrics.find((metric) => facts?.blockedMetrics[metric]);
-		if (blocked) return { message: `${benchmarkMetricLabel(blocked)}: ${facts?.blockedMetrics[blocked]}`, target: "run-scores" };
-		if (modelsWithoutImages.length > 0) return { message: "Remove the models that can't read this dataset's images.", target: "run-images" };
-		if (needsJudge && !judgeChoices.some((model) => model._id === judgeModelId)) return { message: "Choose a judge model.", target: "run-judge" };
-		if (promptProblem) return { message: "This run can't use the prompt yet.", target: "run-prompt" };
-		if (limitProblems.latency) return { message: `Average latency: ${limitProblems.latency}`, target: "limit-latency" };
-		if (limitProblems.perRequest) return { message: `Cost per request: ${limitProblems.perRequest}`, target: "limit-per-request" };
-		const control = (Object.keys(controlProblems) as RunControlId[])[0];
-		if (control) return { message: controlProblems[control] ?? "", target: `run-${control}` };
-		return null;
-	});
+	const runBlocker = $derived(
+		firstRunBlocker({
+			facts,
+			metrics: selectedMetrics,
+			modelsWithoutImages: modelsWithoutImages.length,
+			judgeMissing: needsJudge && !judgeChoices.some((model) => model._id === judgeModelId),
+			promptProblem,
+			limitProblems: limits.problems,
+			controlProblems,
+		}),
+	);
 	$effect(() => {
 		if (!runBlocker) showBlocker = false;
 	});
@@ -352,26 +286,7 @@
 		selectedDataset && hasReadyDataset ? `${selectedDataset.name} · v${selectedDatasetVersion} · ${caseCount(sampleCount)}` : null,
 	);
 	let advancedOpen = $state(false);
-	const advancedSummary = $derived(
-		[
-			runConfig.temperature !== undefined ? `temperature ${runConfig.temperature}` : null,
-			runConfig.seed !== undefined ? `seed ${runConfig.seed}` : null,
-			runConfig.parameters?.max_tokens ? `answers up to ${runConfig.parameters.max_tokens} tokens` : null,
-			runConfig.budget?.maxCostUsd !== undefined ? `$${runConfig.budget.maxCostUsd} per answer` : null,
-		].filter(Boolean).join(", "),
-	);
 	const modelsFailed = $derived(modelLoadAttempted && !modelsLoaded && !modelsLoading);
-
-	function setRunSize(quick: boolean) {
-		markDraftEdited();
-		const { caseLimit: _limit, ...rest } = runConfig;
-		runConfig = quick ? { ...rest, caseLimit: QUICK_CHECK_CASES } : rest;
-	}
-
-	function setRunProfile(profile: (typeof RUN_PROFILES)[number]["id"]) {
-		markDraftEdited();
-		runConfig = applyRunProfile(profile, runConfig);
-	}
 
 	const canDiscardDraft = $derived(draftBenchmarkId ? draftStatus === "draft" : draftStarted);
 	const wizardBusy = $derived(submitting || discarding);
@@ -736,45 +651,17 @@
 	async function loadDatasetFacts(key: string) {
 		factsKey = key;
 		factsState = "loading";
-		suggestedMetrics = [];
-		taskKinds = [];
-		runFacts = null;
-		datasetWarnings = [];
-		datasetReviewed = true;
-		datasetNeedsImages = false;
-		includeRetrieverMetrics = false;
-		const base = `/api/orgs/${orgId}/datasets/${selectedDatasetId}`;
-		const version = selectedDatasetVersion;
+		datasetFacts = NO_DATASET_FACTS;
 		try {
-			const [suggestions, cases] = await Promise.all(
-				[`${base}/suggested-metrics?version=${version}`, `${base}/versions?version=${version}&limit=100`].map(async (url) => {
-					const res = await fetch(url);
-					if (!res.ok) throw new Error();
-					return (await res.json()) as {
-						suggestedMetrics?: string[];
-						run?: DatasetRunFacts;
-						samples?: GoldenDatasetSample[];
-						metadata?: { warnings?: string[]; reviewStatus?: string };
-					};
-				}),
-			);
+			const loaded = await fetchDatasetFacts(orgId, selectedDatasetId, selectedDatasetVersion);
 			if (factsKey !== key) return;
-			const samples = cases.samples ?? [];
-			runFacts = suggestions.run ?? null;
-			taskKinds = [...new Set(samples.map((sample) => sample.kind).filter((kind): kind is GoldenDatasetCaseKind => !!kind))];
-			datasetReviewed = cases.metadata?.reviewStatus !== "unreviewed";
-			datasetWarnings = (cases.metadata?.warnings ?? []).filter((warning) => !warning.includes("has not been reviewed"));
-			includeRetrieverMetrics = retrieverMetricsAvailable(samples);
-			datasetNeedsImages = runFacts ? runFacts.all.withImages > 0 : casesNeedImages(samples);
-			suggestedMetrics = suggestions.suggestedMetrics ?? [];
+			datasetFacts = loaded;
 			// Start only with scores the dataset can give.
-			const scorable = (metric: string) => !runFacts?.all.blockedMetrics[metric];
 			const scores = scoresForDataset({
 				selected: selectedMetrics,
 				previousStart: metricsStart,
-				suggested: suggestedMetrics.filter(scorable),
 				scenarioMetrics: scenario?.evalMetrics,
-				choices: metricChoices(suggestedMetrics, taskKinds, includeRetrieverMetrics).filter(scorable),
+				...scorableMetrics(loaded),
 			});
 			metricsStart = scores.start;
 			if (metricsKey !== key) {
@@ -793,16 +680,12 @@
 	async function markDatasetReviewed() {
 		if (!selectedDatasetId) return;
 		const reviewedId = selectedDatasetId;
-		const res = await fetch(`/api/orgs/${orgId}/datasets/${reviewedId}`, {
-			method: "PUT",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ reviewStatus: "reviewed" }),
-		});
-		if (!res.ok) {
-			error = "Could not mark the dataset reviewed.";
-			return;
+		try {
+			await saveDatasetReviewed(orgId, reviewedId);
+			if (selectedDatasetId === reviewedId) datasetFacts = { ...datasetFacts, reviewed: true };
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Could not mark the dataset reviewed.";
 		}
-		if (selectedDatasetId === reviewedId) datasetReviewed = true;
 	}
 
 	async function startRun() {
@@ -826,7 +709,13 @@
 			await persistDraftAndModels();
 			await persistDataset();
 			await updateBenchmarkDraft(orgId, draftBenchmarkId, {
-				requirements: parsedLimits.requirements,
+				requirements: {
+					maxAvgLatencyMs: limits.maxAvgLatencyMs,
+					maxBudget: {
+						...(limits.perRequestUsd != null ? { perRequestUsd: limits.perRequestUsd } : {}),
+						...(monthlyBudgetUsd != null ? { monthlyUsd: monthlyBudgetUsd } : {}),
+					},
+				},
 				promptChoice,
 				defaultConfig: {
 					metrics: selectedMetrics,
@@ -1022,19 +911,6 @@
 	/>
 {/snippet}
 
-{#snippet limit(id: string, label: string, value: string, problem: string | null, set: (text: string) => void)}
-	<div>
-		<label class="form-label" for={id}>{label}</label>
-		<input {id} type="text" inputmode="decimal" class="form-input mt-1" placeholder="No limit" {value} disabled={wizardBusy}
-			aria-invalid={problem ? "true" : undefined} aria-describedby={problem ? `${id}-error` : undefined}
-			oninput={(event) => {
-				set(event.currentTarget.value);
-				markDraftEdited();
-			}} />
-		{#if problem}<p id="{id}-error" class="text-error mt-1">{problem}</p>{/if}
-	</div>
-{/snippet}
-
 {#if !finishedResume}
 	{#if error}
 		<p role="alert" class="mb-3 text-sm text-danger">{error}</p>
@@ -1157,8 +1033,8 @@
 					error={factsError}
 					mismatch={datasetMismatch ? (scenario?.title ?? null) : null}
 					personalData={selectedVersion?.piiStatus === "findings"}
-					warnings={datasetWarnings}
-					reviewed={datasetReviewed}
+					warnings={datasetFacts.warnings}
+					reviewed={datasetFacts.reviewed}
 					{modelsWithoutImages}
 					disabled={wizardBusy}
 					onretry={() => (factsKey = null)}
@@ -1183,123 +1059,45 @@
 			{:else if !metricsReady || factsState === "loading"}
 				<p class="text-sm text-ink-subtle" role="status">Checking what this dataset can be scored on…</p>
 			{:else}
-				<section class="space-y-5">
-					{#if modelsWithoutImages.length > 0}
-						<div id="run-images" tabindex="-1" class="outline-none">
-							<BenchmarkDatasetChecks {modelsWithoutImages} disabled={wizardBusy} onremovemodels={removeModelsWithoutImages} />
-						</div>
-					{/if}
-					{#if facts?.problem}<p role="alert" class="notice notice--danger">{facts.problem}</p>{/if}
-					{#if droppedMetrics.length > 0}
-						<p role="status" class="notice notice--info">
-							Scores changed to suit {selectedDataset?.name}. Left out: {droppedMetrics.map(benchmarkMetricLabel).join(", ")}.
-						</p>
-					{/if}
-					<BenchmarkMetricsChecklist
-						{suggestedMetrics}
-						{taskKinds}
-						{includeRetrieverMetrics}
-						blocked={facts?.blockedMetrics}
-						bind:selectedMetrics
-						onchange={markDraftEdited}
-						disabled={wizardBusy}
-					/>
-					{#if needsJudge}
-						<BenchmarkJudgePicker
-							models={judgeChoices}
-							loading={!modelsLoaded && !modelsFailed}
-							value={judgeModelId}
-							candidateIds={selectedModelIds}
-							reason={judgeReason}
-							scores={selectedMetrics.filter(metricUsesJudge).map(benchmarkMetricLabel)}
-							copiedUnavailable={Boolean(copiedJudge && modelsLoaded && !judgeChoices.some((model) => model._id === copiedJudge?.modelId))}
-							disabled={wizardBusy}
-							onchange={(id) => {
-								judgeModelId = id;
-								judgeReason = null;
-								markDraftEdited();
-							}}
-						/>
-					{/if}
-				</section>
-
-				<section class="space-y-5">
-					{#if sampleCount <= QUICK_CHECK_CASES}
-						<div>
-							<h3 class="card-title">How many cases</h3>
-							<p class="mt-1 text-sm text-ink-muted">All {caseCount(sampleCount)}.</p>
-						</div>
-					{:else}
-						<fieldset>
-							<legend class="card-title mb-2">How many cases</legend>
-							<div class="grid gap-2 sm:grid-cols-2">
-								<ChoiceCard name="run-size" title="Quick check" fact={creditsFor({ cases: QUICK_CHECK_CASES })}
-									detail="The first {QUICK_CHECK_CASES} cases, for a first look." checked={isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(true)} />
-								<ChoiceCard name="run-size" title="Full run" fact={creditsFor({ cases: sampleCount })}
-									detail="All {caseCount(sampleCount)}. Use this for a decision." checked={!isQuickCheck} disabled={wizardBusy} onchange={() => setRunSize(false)} />
+				<BenchmarkRunSettings
+					{orgId}
+					{projectId}
+					dataset={datasetFacts}
+					{facts}
+					{sampleCount}
+					modelIds={selectedModelIds}
+					bind:selectedMetrics
+					{judgeChoices}
+					judgesLoading={!modelsLoaded && !modelsFailed}
+					bind:judgeModelId
+					bind:judgeReason
+					copiedJudgeUnavailable={Boolean(copiedJudge && modelsLoaded && !judgeChoices.some((model) => model._id === copiedJudge?.modelId))}
+					bind:runConfig
+					bind:promptChoice
+					{projectDefaultPrompt}
+					bind:promptProblem
+					bind:latencyText={maxLatencyText}
+					bind:perRequestText={maxPerRequestText}
+					limitProblems={limits.problems}
+					bind:controlProblems
+					bind:advancedOpen
+					disabled={wizardBusy}
+					onedit={markDraftEdited}
+				>
+					{#snippet notices()}
+						{#if modelsWithoutImages.length > 0}
+							<div id="run-images" tabindex="-1" class="outline-none">
+								<BenchmarkDatasetChecks {modelsWithoutImages} disabled={wizardBusy} onremovemodels={removeModelsWithoutImages} />
 							</div>
-						</fieldset>
-					{/if}
-					<fieldset>
-						<legend class="card-title mb-2">Answers per case</legend>
-						<div class="grid gap-2 sm:grid-cols-2">
-							{#each RUN_PROFILES as profile (profile.id)}
-								<ChoiceCard name="run-profile" title={profile.label} fact={creditsFor({ runs: profile.runs })} detail={profile.detail}
-									checked={runProfile === profile.id} disabled={wizardBusy} onchange={() => setRunProfile(profile.id)} />
-							{/each}
-						</div>
-						{#if runProfile === "custom"}
-							<p class="mt-2 text-xs text-ink-subtle">
-								Your own: {runConfig.runsPerSample || 1} per case{runConfig.temperature !== undefined ? ` at temperature ${runConfig.temperature}` : ""}, set under Advanced.
+						{/if}
+						{#if facts?.problem}<p role="alert" class="notice notice--danger">{facts.problem}</p>{/if}
+						{#if droppedMetrics.length > 0}
+							<p role="status" class="notice notice--info">
+								Scores changed to suit {selectedDataset?.name}. Left out: {droppedMetrics.map(benchmarkMetricLabel).join(", ")}.
 							</p>
 						{/if}
-					</fieldset>
-				</section>
-
-				<section>
-					<BenchmarkPromptPicker
-						{orgId}
-						{projectId}
-						value={promptChoice}
-						projectDefault={projectDefaultPrompt}
-						slots={facts}
-						disabled={wizardBusy}
-						onchange={(choice) => {
-							promptChoice = choice;
-							markDraftEdited();
-						}}
-						onproblem={(problem) => (promptProblem = problem)}
-					/>
-				</section>
-
-				<section>
-					<fieldset>
-						<legend class="card-title">Only recommend models under <span class="font-normal text-ink-subtle">(optional)</span></legend>
-						<p class="mt-1 mb-3 text-xs text-ink-subtle">Models over these still run and get scores. They just aren't recommended.</p>
-						<div class="grid gap-3 sm:grid-cols-2">
-							{@render limit("limit-latency", "Average latency (ms)", maxLatencyText, limitProblems.latency, (text) => (maxLatencyText = text))}
-							{@render limit("limit-per-request", "Cost per request (USD)", maxPerRequestText, limitProblems.perRequest, (text) => (maxPerRequestText = text))}
-						</div>
-					</fieldset>
-				</section>
-
-				<details bind:open={advancedOpen}>
-					<summary class="card-title cursor-pointer">
-						Advanced
-						<span class="text-sm font-normal text-ink-subtle">{advancedSummary}</span>
-					</summary>
-					<div class="mt-4">
-						<BenchmarkRunConfig
-							config={runConfig}
-							disabled={wizardBusy}
-							onproblems={(problems) => (controlProblems = problems)}
-							onchange={(config) => {
-								markDraftEdited();
-								runConfig = { ...config, runProfile: detectRunProfile(config) };
-							}}
-						/>
-					</div>
-				</details>
+					{/snippet}
+				</BenchmarkRunSettings>
 			{/if}
 
 			<section class="space-y-3">

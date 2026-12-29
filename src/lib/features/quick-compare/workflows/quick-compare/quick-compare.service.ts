@@ -1106,6 +1106,37 @@ export class QuickCompareService {
     return updated ?? { ...trial, judgments };
   }
 
+  /** Keeps a model that answered in any finished run as a finalist, or drops it. */
+  async setFinalist(
+    trialId: ObjectId,
+    input: { inferenceId: string; finalist: boolean },
+    ctx: QuickCompareContext,
+  ): Promise<QuickCompareDocument> {
+    await this.assertEnabled();
+    const trial = await this.repo.findById(trialId);
+    if (!trial) throw new QuickCompareNotFoundError(trialId.toString());
+    const answered = [trial, ...(trial.runs ?? [])].some(
+      (run) => run.status === "completed" && hasAnswer(run.outputs.find((row) => row.inferenceId === input.inferenceId)),
+    );
+    if (input.finalist && !answered) {
+      throw new QuickCompareInvalidStateError("Only a model that answered in this comparison can be a finalist.");
+    }
+    const updated = await this.repo.setFinalist(trialId, input.inferenceId, input.finalist);
+    if (!updated) throw new QuickCompareNotFoundError(trialId.toString());
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "quickcompare.finalist",
+        resourceType: "quickCompare",
+        resourceId: trialId,
+        after: { inferenceId: input.inferenceId, finalist: input.finalist },
+        headers: ctx.headers,
+      }),
+    );
+    return updated;
+  }
+
   async setWinner(
     trialId: ObjectId,
     input: SetQuickCompareWinnerInput,
