@@ -4,78 +4,14 @@
 	import AdminComplianceEditor from "./AdminComplianceEditor.svelte";
 	import ProvenanceFields from "./ProvenanceFields.svelte";
 	import { refreshOutcomeLabel } from "../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
-	import {
-		PRIMARY_SOURCE_LABELS,
-		type ModelProvenanceSummary,
-	} from "../../lib/features/model-registry/workflows/catalog/provenance";
-
-	interface StagedDetail {
-		kind: "staged";
-		id: string;
-		providerId: string;
-		displayName: string;
-		identifier: string;
-		providerName: string;
-		sourceName?: string;
-		importRunId?: string;
-		providerSlug: string;
-		status: string;
-		dataQuality: string;
-		inferenceId: string;
-		hasInferenceModel: boolean;
-		capabilities: string[];
-		contextWindow: number;
-		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
-		leaderboardScores: Record<string, number | undefined>;
-		deploymentOptions: string[];
-		compliance: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency: string[] };
-		fetchedAt?: string;
-		releasedAt?: string;
-		createdAt?: string;
-		updatedAt?: string;
-		lastRefresh?: {
-			jobId: string;
-			at: string;
-			outcome: string;
-		};
-		refreshHistory?: Array<{
-			jobId: string;
-			at: string;
-			outcome: string;
-			message?: string;
-		}>;
-		provenance?: ModelProvenanceSummary;
-		raw: Record<string, unknown>;
-	}
-
-	interface InferenceDetail {
-		kind: "inference";
-		mongoId: string;
-		inferenceId: string;
-		name: string;
-		status?: string;
-		dataQuality?: string;
-		providerLabel: string;
-		sourceName?: string;
-		importRunId?: string;
-		hostingProviders?: string[];
-		contextTokens: number;
-		capabilities: string[];
-		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
-		leaderboardScores: Record<string, number | undefined>;
-		deploymentOptions?: string[];
-		compliance?: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency?: string[] };
-		stagedModelId?: string;
-		firstPromotedAt?: string;
-		updatedAt?: string;
-		inferenceRaw: Record<string, unknown>;
-		catalogRaw?: Record<string, unknown>;
-	}
-
-	type ModelDetail = StagedDetail | InferenceDetail;
+	import type {
+		AdminInferenceModelDetail,
+		AdminStagedModelDetail,
+	} from "../../lib/features/model-registry/workflows/catalog/admin-registry.service";
+	import { PRIMARY_SOURCE_LABELS } from "../../lib/features/model-registry/workflows/catalog/provenance";
 
 	interface Props {
-		data: ModelDetail;
+		data: AdminStagedModelDetail | AdminInferenceModelDetail;
 		onOpenJson: (title: string, data: unknown) => void;
 		onComplianceSaved?: () => void;
 	}

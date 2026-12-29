@@ -84,7 +84,6 @@ import ExportMenu from "./ExportMenu.svelte";
 		status: "queued" | "running" | "completed" | "failed" | "cancelled";
 		errorMessage?: string;
 		definitionId?: string;
-		projectId?: string;
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };

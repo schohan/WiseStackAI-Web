@@ -247,7 +247,7 @@
 					<a class="btn btn--ghost w-full justify-start text-sm" href={shareUrl}>Open shared view</a>
 				{/if}
 				<button type="button" class="btn btn--ghost w-full justify-start text-sm" onclick={(event) => {
-					event.currentTarget.closest("[popover]")?.hidePopover();
+					event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
 					settingsDialog.showModal();
 				}}>
 					Collection settings

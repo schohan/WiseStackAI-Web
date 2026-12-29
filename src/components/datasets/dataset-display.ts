@@ -1,3 +1,5 @@
+import type { DatasetTaskType } from "../../lib/dataset-task-types";
+
 export type DatasetAddIntent = "upload" | "generate" | "templates";
 
 /** The ways to add a dataset, in the order offered. */
@@ -24,7 +26,7 @@ export interface DatasetDisplay {
 	/** Catalog sample id; equals the scenario id for scenario samples. */
 	sampleId?: string;
 	/** What the dataset tests (document_qa, classification, …). */
-	taskType?: string;
+	taskType?: DatasetTaskType;
 	/** Cases send images or PDF pages, so only models that read images can run them. */
 	hasImages?: boolean;
 	/** Live benchmarks set to this dataset. Sent with a project's list. */

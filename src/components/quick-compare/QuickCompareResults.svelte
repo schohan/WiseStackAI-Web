@@ -541,8 +541,7 @@
 
 	$effect(() => {
 		if (!active) return;
-		const stop = watchQuickCompare(orgId, trialId, (next) => {
-			const record = next as QuickCompareRecord;
+		const stop = watchQuickCompare(orgId, trialId, (record) => {
 			trial = record;
 			syncPanes(record);
 		});
@@ -1015,13 +1014,13 @@
 										/>
 										{#if attachmentNote}<p role="status" class="mt-2 text-xs text-ink-muted">{attachmentNote}</p>{/if}
 									</div>
-									{#if trial.context}
+									{#if trial?.context}
 										<p class="form-label mt-4">Context</p>
 										<p class="mt-1.5 whitespace-pre-wrap text-sm text-ink-muted">
 											{trial.context}
 										</p>
 									{/if}
-									{#if trial.promptProvenance}
+									{#if trial?.promptProvenance}
 										<p class="mt-2 text-xs text-ink-subtle">{trial.promptProvenance}</p>
 									{/if}
 								</div>

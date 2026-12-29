@@ -7,7 +7,7 @@
 1. `pnpm install`, then create the database with `pnpm initdb dev` (settings in the root `.env`; see [create an environment's database](../runbooks/00-new-database.md) and [sign-in setup](../auth-setup.md)).
 2. Run `pnpm dev:full` for the web app (`http://localhost:4321`), a job worker and the scheduler, with mock inference. `pnpm dev:full:live` calls providers; set `LLM_OVERRIDE_URL` to send every call to a local OpenAI-compatible server instead. `pnpm dev` alone starts only the web app, and queued jobs wait until `pnpm dev:worker` runs.
 
-Useful checks are `pnpm test:run`, `pnpm astro check` and `pnpm build`. See [scripts](../../package.json) and the [web CI workflow](../../.github/workflows/web.yml).
+Useful checks are `pnpm test:run`, `pnpm check` and `pnpm build`. See [scripts](../../package.json) and the [web CI workflow](../../.github/workflows/web.yml).
 
 ## Deployment boundaries
 

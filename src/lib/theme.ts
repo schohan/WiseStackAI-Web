@@ -61,3 +61,10 @@ export const THEME_BOOT_SCRIPT = `(function(){
     if(localStorage.getItem(RAIL_KEY)==="pinned") document.documentElement.classList.add(${JSON.stringify(RAIL_PINNED_CLASS)});
   }catch(e){}
 })();`;
+
+/** Set by the script above, for pages that change the theme. */
+declare global {
+	interface Window {
+		wisestackApplyTheme?: (theme: string) => void;
+	}
+}

@@ -300,7 +300,7 @@ Marketing code may import plain constants and pure helpers (for example plan pri
 - Test names say the behavior: `it("returns 403 when the user lacks team.create")`.
 - For a route, cover the permission denial and tenant isolation (no data from another org).
 - Browser journeys are Playwright specs in `test/e2e/` (`pnpm test:e2e`).
-- Type check with `pnpm astro check`, as CI does.
+- Type check with `pnpm check`, as CI does. It runs `astro check`, which skips code inside `.svelte` files, and then `svelte-check`, which covers it.
 
 ## Do not
 

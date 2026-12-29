@@ -233,8 +233,7 @@
 		const archivedView = view === "archived";
 		const ids = runningIds.split("\n").filter(Boolean);
 		const stops = ids.map((id) =>
-			watchQuickCompare(orgId, id, (next) => {
-				const updated = next as QuickCompareRecord;
+			watchQuickCompare(orgId, id, (updated) => {
 				trials = trials.flatMap((item) => {
 					if (item._id !== id) return [item];
 					if (

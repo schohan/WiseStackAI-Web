@@ -134,7 +134,7 @@
 		cadence = "daily";
 		hourUtc = 2;
 		minuteUtc = 0;
-		weekdayUtc = 1;
+		weekdayUtc = "1";
 		selectedIds = [];
 	}
 

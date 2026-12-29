@@ -77,5 +77,5 @@ The [VPS playbook](deploy/vps/README.md) puts the same environments on a server.
 
 ## 4. Test
 
-- Unit and integration tests: `pnpm test:run`. Type check: `pnpm astro check`.
+- Unit and integration tests: `pnpm test:run`. Type check: `pnpm check` (`astro check`, then `svelte-check` for the code inside `.svelte` files).
 - End-to-end (Playwright): copy `.env.e2e.example` to `.env.e2e` and fill it in, then `pnpm exec playwright install chromium` (once), `pnpm initdb test`, `pnpm dev:e2e`, and in another terminal `pnpm test:e2e`. See [test/e2e/README.md](test/e2e/README.md).

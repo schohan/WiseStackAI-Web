@@ -26,6 +26,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Type check
         run: pnpm astro check
+      - name: Type check Svelte components
+        run: pnpm check:svelte
       - name: Build
         run: pnpm build
       - name: Unit tests

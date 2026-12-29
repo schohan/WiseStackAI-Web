@@ -759,7 +759,9 @@
 									<div>
 										<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Audit legal hold</dt>
 										<dd class="mt-1 text-slate-900 dark:text-white">
-											{org.operational.auditLegalHold
+											{!org.operational
+												? "—"
+												: org.operational.auditLegalHold
 												? `On since ${new Date(org.operational.auditLegalHold.since).toLocaleDateString()}: ${org.operational.auditLegalHold.reason}`
 												: "Off"}
 										</dd>

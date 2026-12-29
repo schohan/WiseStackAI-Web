@@ -1,3 +1,14 @@
+# Type check Svelte components in CI (2026-12-28)
+
+`astro check` skips code inside `.svelte` files, so a removed variable that was still used reached a commit.
+
+- [x] 1. `pnpm check:svelte` runs `svelte-check`, in CI too. `pnpm check` runs it after `astro check`.
+- [x] 2. Its 33 errors are fixed. Two were bugs: a new refresh job had no weekday selected, and the tenant page failed when operational settings were missing.
+- [ ] 3. Its 37 warnings (accessibility, first value of a prop) are not checked.
+- [x] 4. Deleted `_tenant-detail-template.svelte`, which was unused and didn't parse.
+
+---
+
 # Monthly credit limits, and members asking for more (2026-12-28)
 
 One person or project could use the whole organization's credits, and a member who ran out had no way to ask for more.

@@ -21,7 +21,7 @@ export interface CollectionFilterSource {
 		name?: string | null;
 		email?: string | null;
 	};
-	teamName?: string;
+	teamName?: string | null;
 }
 
 export function collectionOwnerLabel(collection: CollectionFilterSource): string {

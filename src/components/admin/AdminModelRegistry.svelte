@@ -6,6 +6,10 @@
 	import AdminProviders from "./AdminProviders.svelte";
 	import AdminScoringPanel from "./AdminScoringPanel.svelte";
 	import AdminRegistryModelDetailPanel from "./AdminRegistryModelDetailPanel.svelte";
+	import type {
+		AdminInferenceModelDetail,
+		AdminStagedModelDetail,
+	} from "../../lib/features/model-registry/workflows/catalog/admin-registry.service";
 	import JsonDetailModal from "./ops/JsonDetailModal.svelte";
 	import { refreshOutcomeLabel } from "../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
 	import {
@@ -228,7 +232,7 @@
 	let detailOpen = $state(false);
 	let detailLoading = $state(false);
 	let detailTitle = $state("");
-	let detailData = $state<Record<string, unknown> | null>(null);
+	let detailData = $state<AdminStagedModelDetail | AdminInferenceModelDetail | { kind: "error"; error: string } | null>(null);
 
 	let jsonModalOpen = $state(false);
 	let jsonModalTitle = $state("");
@@ -371,11 +375,12 @@
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 				throw new Error(data.error ?? `HTTP ${res.status}`);
 			}
-			const data = (await res.json()) as { model: Record<string, unknown> };
+			const data = (await res.json()) as { model: AdminStagedModelDetail };
 			detailData = data.model;
-			detailTitle = String(data.model.displayName ?? "Staged model");
+			detailTitle = data.model.displayName ?? "Staged model";
 		} catch (err) {
 			detailData = {
+				kind: "error",
 				error: err instanceof Error ? err.message : "Failed to load staged model",
 			};
 		} finally {
@@ -398,11 +403,12 @@
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 				throw new Error(data.error ?? `HTTP ${res.status}`);
 			}
-			const data = (await res.json()) as { model: Record<string, unknown> };
+			const data = (await res.json()) as { model: AdminInferenceModelDetail };
 			detailData = data.model;
-			detailTitle = String(data.model.name ?? "Inference model");
+			detailTitle = data.model.name ?? "Inference model";
 		} catch (err) {
 			detailData = {
+				kind: "error",
 				error: err instanceof Error ? err.message : "Failed to load inference model",
 			};
 		} finally {
@@ -1908,8 +1914,8 @@
 			<div class="flex-1 overflow-y-auto p-4">
 				{#if detailLoading}
 					<p class="text-sm text-slate-500">Loading detail…</p>
-				{:else if detailData?.error}
-					<p class="text-sm text-red-600 dark:text-red-400">{String(detailData.error)}</p>
+				{:else if detailData?.kind === "error"}
+					<p class="text-sm text-red-600 dark:text-red-400">{detailData.error}</p>
 				{:else if detailData}
 					{#if detailData.kind === "inference" && typeof detailData.stagedModelId === "string"}
 					<div class="mb-4 flex flex-wrap gap-3">
@@ -1930,10 +1936,8 @@
 						{/if}
 						{#if detailData.reviewState === "new" || detailData.reviewState === "update"}
 							<button type="button" class="text-sm font-medium text-brand-600 hover:underline" onclick={() => {
-								const id = detailData?.id;
-								const displayName = detailData?.displayName;
-								const inferenceId = detailData?.inferenceId;
-								if (typeof id !== "string" || typeof displayName !== "string" || typeof inferenceId !== "string") return;
+								if (detailData?.kind !== "staged") return;
+								const { id, displayName, inferenceId } = detailData;
 								closeDetail();
 								void openPromote({ id, displayName, inferenceId });
 							}}>

@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
-	import {
-		listProjects,
-		type Project,
-	} from "../../lib/find/project-api";
+	import { listProjects } from "../../lib/find/project-api";
+	import type { Project } from "../../lib/find/types";
 	import {
 		listProjectBenchmarks,
 		updateBenchmarkModelSelection,

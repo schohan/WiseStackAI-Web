@@ -251,7 +251,7 @@
 {:else if addingVersion}
 	<DatasetIntakeShell
 		{orgId}
-		projectId={dataset.projectId}
+		projectId={dataset.projectId ?? ""}
 		datasetId={dataset._id}
 		embedded
 		replaces={{ name: dataset.name, version: dataset.currentVersion, records: currentRecords }}

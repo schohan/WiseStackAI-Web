@@ -1,10 +1,11 @@
 import { refreshCreditBalance } from "./features/billing/workflows/accounts/credit-balance-events";
+import type { QuickCompareRecord } from "./quick-compare-api";
 import type { QuickCompareStatus } from "./features/quick-compare/workflows/quick-compare/quick-compare.schema";
 
 /** Used until the server says otherwise (JOB_STATUS_POLL_MS, sent as `pollIntervalMs`). */
 export const DEFAULT_QUICK_COMPARE_POLL_MS = 30_000;
 
-type TrialUpdate = Record<string, unknown> & { status: QuickCompareStatus };
+type TrialUpdate = QuickCompareRecord & { status: QuickCompareStatus };
 
 /**
  * A completed match is still in progress until the worker has

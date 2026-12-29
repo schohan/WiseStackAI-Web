@@ -1,12 +1,6 @@
 <script lang="ts">
 	import { parseTheme, type ThemeChoice } from "../../lib/theme";
 
-	declare global {
-		interface Window {
-			wisestackApplyTheme?: (theme: string) => void;
-		}
-	}
-
 	interface Props {
 		initial?: ThemeChoice;
 	}

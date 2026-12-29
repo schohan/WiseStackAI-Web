@@ -28,7 +28,7 @@ For tests, name the behaviors and edge cases, and ask for a permission-denied ca
 
 ## After the change
 
-- Run `pnpm test:run`, `pnpm astro check` and, for UI or flow changes, the relevant Playwright spec.
+- Run `pnpm test:run`, `pnpm check` and, for UI or flow changes, the relevant Playwright spec.
 - Review the output against the feature doc. LLMs invent APIs, skip edge cases and drop tenant filters.
 - Update docs in the same commit:
 
