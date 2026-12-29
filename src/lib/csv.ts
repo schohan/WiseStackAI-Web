@@ -40,3 +40,10 @@ export function csvRows(text: string): string[][] {
   endRow();
   return rows;
 }
+
+/** One quoted cell. Text a spreadsheet would run as a formula (=, +, -, @) is kept as text. */
+export function csvCell(value: unknown): string {
+  let text = value == null ? "" : typeof value === "string" ? value : value instanceof Date ? value.toISOString() : JSON.stringify(value);
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}

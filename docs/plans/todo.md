@@ -1,3 +1,18 @@
+# Model Comparison, phase 1: a lighter first screen (2026-12-29, built)
+
+Starting a comparison showed every option and the whole catalog at once, and results couldn't be sorted. First of five phases that merge comparisons and benchmarks into one "Model Comparison".
+
+- [x] 1. Three suggested models, each with a reason, are selected to start with. A prompt and Run are enough.
+- [x] 2. The catalog and collections open in a panel from "Change models".
+- [x] 3. Saved prompt, files, scenario, context and name are under "Add details", which says what it holds while closed.
+- [x] 4. The outcome card shows only steps that were taken. The others are links.
+- [x] 5. Results switch between cards and a table that sorts by any column, with a CSV download.
+- [x] 6. Tests, runbook 06, help. Checked in the browser on desktop, and on a phone width in dark mode.
+
+Next: 2. test finalists on a dataset from the comparison page; 3. one tab and list; 4. one results and decision view; 5. must-haves, current model and evidence labels.
+
+---
+
 # Type check Svelte components in CI (2026-12-28)
 
 `astro check` skips code inside `.svelte` files, so a removed variable that was still used reached a commit.

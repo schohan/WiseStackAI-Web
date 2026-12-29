@@ -7,9 +7,14 @@ import {
 	defaultTab,
 	leaderboardRows,
 	parseTabHash,
+	resultsCsv,
+	resultsView,
 	runStatusBadge,
+	sortResults,
 	voteForKey,
+	type LeaderboardRow,
 } from "./quick-compare-page";
+import { csvRows } from "./csv";
 
 function row(inferenceId: string, wins: number, losses: number, ties = 0): ModelRankRow {
 	return {
@@ -130,5 +135,43 @@ describe("voteForKey", () => {
 		expect(voteForKey({ key: "a", metaKey: true })).toBeNull();
 		expect(voteForKey({ key: "a", ctrlKey: true })).toBeNull();
 		expect(voteForKey({ key: "a", inField: true })).toBeNull();
+	});
+});
+
+describe("results table", () => {
+	const row = (name: string, facts: Partial<LeaderboardRow>): LeaderboardRow => ({
+		inferenceId: `lab/${name.toLowerCase()}`, displayName: name, rank: null, wins: 0, ties: 0, compared: 0,
+		preferenceRate: null, elo: 1500, latencyMs: null, costUsd: null, ...facts,
+	});
+	const rows = [
+		row("Beta", { rank: 1, wins: 2, compared: 2, preferenceRate: 1, elo: 1530, latencyMs: 900, costUsd: 0.004 }),
+		row("Alpha", { rank: 2, wins: 0, compared: 2, preferenceRate: 0, elo: 1470, latencyMs: 300, costUsd: 0.001 }),
+		row("Gamma", {}),
+	];
+	const names = (list: LeaderboardRow[]) => list.map((item) => item.displayName);
+
+	it("sorts by any column, keeps each model's rank, and leaves models without a value last", () => {
+		expect(names(sortResults(rows, null))).toEqual(["Beta", "Alpha", "Gamma"]);
+		expect(names(sortResults(rows, { key: "model", direction: "asc" }))).toEqual(["Alpha", "Beta", "Gamma"]);
+		expect(names(sortResults(rows, { key: "latency", direction: "asc" }))).toEqual(["Alpha", "Beta", "Gamma"]);
+		expect(names(sortResults(rows, { key: "cost", direction: "desc" }))).toEqual(["Beta", "Alpha", "Gamma"]);
+		expect(names(sortResults(rows, { key: "score", direction: "asc" }))).toEqual(["Alpha", "Beta", "Gamma"]);
+		expect(sortResults(rows, { key: "latency", direction: "asc" }).map((item) => item.rank)).toEqual([2, 1, null]);
+	});
+
+	it("shows cards for a few models and a table for more, until the viewer picks", () => {
+		expect(resultsView(null, 4)).toBe("cards");
+		expect(resultsView(null, 5)).toBe("table");
+		expect(resultsView("table", 2)).toBe("table");
+		expect(resultsView("cards", 20)).toBe("cards");
+	});
+
+	it("exports the ranking and the models that didn't answer, without formulas", () => {
+		const lines = csvRows(resultsCsv(rows, [{ inferenceId: "lab/delta", displayName: "=Delta", reason: 'Error, "timeout"' }]));
+		expect(lines).toHaveLength(5);
+		expect(lines[1]).toEqual(["1", "Beta", "lab/beta", "2", "0", "2", "100", "1530", "900", "4", ""]);
+		expect(lines[3]?.slice(0, 3)).toEqual(["", "Gamma", "lab/gamma"]);
+		expect(lines[4]?.[1]).toBe("'=Delta");
+		expect(lines[4]?.[10]).toBe('Error, "timeout"');
 	});
 });

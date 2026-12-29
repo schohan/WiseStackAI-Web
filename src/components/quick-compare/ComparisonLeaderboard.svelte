@@ -1,18 +1,32 @@
 <script lang="ts">
 	import SegmentedControl from "../ui/SegmentedControl.svelte";
+	import SortHeader from "../ui/SortHeader.svelte";
+	import type { TableSort } from "../../lib/table-sort";
 	import {
 		QUICK_COMPARE_ELO_MIN_VOTES,
 		type LeaderboardSource,
 	} from "../../lib/features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
 	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
-	import { LEADER_MIN_VOTES, RESULT_CARDS_MAX, costComparison, costPer1000, type LeaderboardRow } from "../../lib/quick-compare-page";
+	import {
+		LEADER_MIN_VOTES,
+		RESULT_COLUMNS,
+		costComparison,
+		costPer1000,
+		readResultsView,
+		resultsView,
+		saveResultsView,
+		sortResults,
+		type LeaderboardRow,
+		type ResultColumn,
+		type ResultsView,
+	} from "../../lib/quick-compare-page";
 	import type { QuickCompareOutput } from "../../lib/quick-compare-api";
 	import type { UnansweredModel } from "../../lib/quick-compare-runs";
 	import { formatLatency } from "../../lib/provider-usage";
 
 	/**
-	 * Results: every model ranked by how often reviewers (or the judge) preferred it. A few models are
-	 * cards with a piece of each answer; more are a table.
+	 * Results: every model ranked by how often reviewers (or the judge) preferred it, as cards with a
+	 * piece of each answer or as a table that sorts. Sorting never changes a model's rank.
 	 */
 	interface Props {
 		rows: LeaderboardRow[];
@@ -55,7 +69,13 @@
 	const leader = $derived(decisiveVotes > 0 ? ranked[0] : undefined);
 	/** Enough votes to call the model ahead the leader, not just ahead. */
 	const settled = $derived(decisiveVotes >= LEADER_MIN_VOTES);
-	const asCards = $derived(rows.length <= RESULT_CARDS_MAX);
+	let pickedView = $state<ResultsView | null>(readResultsView());
+	const view = $derived(resultsView(pickedView, rows.length));
+	let sort = $state<TableSort | null>(null);
+	const sorted = $derived(sortResults(rows, sort));
+	const latencies = $derived(rows.flatMap((row) => (row.latencyMs === null ? [] : [row.latencyMs])));
+	/** Marked only when there is a slower one to tell it from. */
+	const fastest = $derived(latencies.length > 1 && Math.min(...latencies) < Math.max(...latencies) ? Math.min(...latencies) : null);
 	const costs = $derived(rows.map((row) => row.costUsd));
 	const showCost = $derived(rows.some((row) => row.costUsd !== null));
 	const sourceLabel = $derived(source === "llm_judge" ? "Model judge votes" : source === "both" ? "Reviewer and judge votes" : "Reviewer votes");
@@ -66,6 +86,13 @@
 			...(hasHumanVotes ? [{ id: "both" as const, label: "Combined" }] : []),
 		],
 	);
+
+	const sortColumns = $derived<ResultColumn[]>(["model", "preferred", ...(showScore ? (["score"] as const) : []), "latency", ...(showCost ? (["cost"] as const) : [])]);
+
+	function pickView(next: ResultsView) {
+		pickedView = next;
+		saveResultsView(next);
+	}
 
 	function percent(rate: number | null) {
 		return rate === null ? 0 : Math.round(rate * 100);
@@ -93,7 +120,7 @@
 {/snippet}
 
 {#snippet actions(row: LeaderboardRow)}
-	<button type="button" class="btn btn--ghost btn--sm" aria-label="{asCards ? 'Read the answer from' : 'Compare'} {row.displayName}" onclick={() => onCompare(row.inferenceId)}>{asCards ? "Read answer" : "Compare"}</button>
+	<button type="button" class="btn btn--ghost btn--sm" aria-label="Read the answer from {row.displayName}" onclick={() => onCompare(row.inferenceId)}>Read answer</button>
 	{#if canChoose && row.inferenceId !== chosenInferenceId}
 		<button type="button" class="btn btn--secondary btn--sm" aria-label="Choose {row.displayName}" onclick={() => onChoose(row.inferenceId)}>Choose</button>
 	{/if}
@@ -101,8 +128,12 @@
 
 {#snippet cost(row: LeaderboardRow)}
 	{@const compared = costComparison(row.costUsd, costs)}
-	{row.costUsd != null ? costPer1000(row.costUsd) : "—"}
+	<span class={compared === "Lowest" ? "font-semibold text-ink" : ""}>{row.costUsd != null ? costPer1000(row.costUsd) : "—"}</span>
 	{#if compared}<span class="block text-xs text-ink-subtle">{compared}</span>{/if}
+{/snippet}
+
+{#snippet header(column: ResultColumn, label: string, align: "left" | "right" = "right")}
+	<SortHeader key={column} first={RESULT_COLUMNS[column].first} {align} class="px-4 py-2.5 font-medium {align === 'right' ? 'text-right' : ''}" {sort} onSort={(next) => (sort = next)}>{label}</SortHeader>
 {/snippet}
 
 {#snippet card(row: LeaderboardRow)}
@@ -155,9 +186,12 @@
 				{/if}
 			</p>
 		</div>
-		{#if hasJudgeVotes}
-			<SegmentedControl options={sources} value={source} label="Score source" onChange={onSourceChange} />
-		{/if}
+		<div class="flex flex-wrap items-center gap-2">
+			{#if hasJudgeVotes}
+				<SegmentedControl options={sources} value={source} label="Score source" onChange={onSourceChange} />
+			{/if}
+			<SegmentedControl options={[{ id: "cards", label: "Cards" }, { id: "table", label: "Table" }]} value={view} label="Show results as" onChange={pickView} />
+		</div>
 	</div>
 
 	{#if !leader}
@@ -169,7 +203,7 @@
 			<button type="button" class="btn btn--secondary btn--sm" onclick={onStartReview}>Start reviewing</button>
 		</div>
 	{/if}
-	{#if asCards}
+	{#if view === "cards"}
 		<ul class="grid gap-3 md:grid-cols-2 {rows.length === 3 ? 'xl:grid-cols-3' : ''}">
 			{#each rows as row (row.inferenceId)}{@render card(row)}{/each}
 		</ul>
@@ -185,8 +219,23 @@
 		{/if}
 	{:else}
 		<!-- The table needs about 700px; narrower screens get one block per model so nothing is cut off. -->
+		<div class="mb-3 flex items-center gap-2 lg:hidden">
+			<label class="shrink-0 text-sm text-ink-muted" for="results-sort">Sort by</label>
+			<select
+				id="results-sort"
+				class="form-select w-full text-sm sm:w-56"
+				value={sort?.key ?? ""}
+				onchange={(event) => {
+					const key = event.currentTarget.value;
+					sort = key ? { key, direction: RESULT_COLUMNS[key as ResultColumn].first } : null;
+				}}
+			>
+				<option value="">Ranking</option>
+				{#each sortColumns as column (column)}<option value={column}>{RESULT_COLUMNS[column].sortLabel}</option>{/each}
+			</select>
+		</div>
 		<ul class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface lg:hidden">
-			{#each rows as row (row.inferenceId)}
+			{#each sorted as row (row.inferenceId)}
 				{@const isLeader = settled && row.inferenceId === leader?.inferenceId}
 				<li class="space-y-2.5 px-4 py-3 {isLeader ? 'bg-amber-50/60 dark:bg-amber-950/20' : ''}">
 					<div class="flex flex-wrap items-center gap-1.5">
@@ -217,16 +266,16 @@
 				<thead>
 					<tr class="border-b border-line text-xs text-ink-subtle">
 						<th scope="col" class="w-12 px-4 py-2.5 font-medium">#</th>
-						<th scope="col" class="px-4 py-2.5 font-medium">Model</th>
-						<th scope="col" class="min-w-44 px-4 py-2.5 font-medium">Preferred</th>
-						{#if showScore}<th scope="col" class="px-4 py-2.5 text-right font-medium">Score</th>{/if}
-						<th scope="col" class="px-4 py-2.5 text-right font-medium">Latency</th>
-						{#if showCost}<th scope="col" class="px-4 py-2.5 text-right font-medium">Cost per 1,000 runs</th>{/if}
+						{@render header("model", "Model", "left")}
+						{@render header("preferred", "Preferred", "left")}
+						{#if showScore}{@render header("score", "Score")}{/if}
+						{@render header("latency", "Latency")}
+						{#if showCost}{@render header("cost", "Cost per 1,000 runs")}{/if}
 						<th scope="col" class="px-4 py-2.5"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-line">
-					{#each rows as row (row.inferenceId)}
+					{#each sorted as row (row.inferenceId)}
 						{@const isLeader = settled && row.inferenceId === leader?.inferenceId}
 						<tr class={isLeader ? "bg-amber-50/60 dark:bg-amber-950/20" : row.rank === null ? "text-ink-subtle" : ""}>
 							<td class="px-4 py-3 tabular-nums text-ink-subtle">{row.rank ?? "—"}</td>
@@ -240,7 +289,12 @@
 								{@render preferred(row)}
 							</td>
 							{#if showScore}<td class="px-4 py-3 text-right tabular-nums">{row.compared > 0 ? Math.round(row.elo) : "—"}</td>{/if}
-							<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">{row.latencyMs != null ? formatLatency(row.latencyMs) : "—"}</td>
+							<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">
+								{#if row.latencyMs != null}
+									<span class={row.latencyMs === fastest ? "font-semibold text-ink" : ""}>{formatLatency(row.latencyMs)}</span>
+									{#if row.latencyMs === fastest}<span class="block text-xs text-ink-subtle">Fastest</span>{/if}
+								{:else}—{/if}
+							</td>
 							{#if showCost}<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">{@render cost(row)}</td>{/if}
 							<td class="px-4 py-2 text-right">
 								<div class="flex justify-end gap-1">

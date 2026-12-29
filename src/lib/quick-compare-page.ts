@@ -2,6 +2,8 @@
  * Decisions behind the comparison page's layout: which tabs it has, which opens first,
  * how the leaderboard reads, and which keys vote. Kept out of the components so they can be tested.
  */
+import { csvCell } from "./csv";
+import { sortRows, type SortDirection, type TableSort } from "./table-sort";
 import type { ModelRankRow } from "./features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
 
 export type ComparisonTab = "results" | "review" | "watch" | "history";
@@ -104,6 +106,75 @@ export function leaderboardRows(rankRows: ModelRankRow[], outputs: OutputFacts[]
 
 /** Up to this many models are shown as cards with their answer; more read better as a table. */
 export const RESULT_CARDS_MAX = 4;
+
+export type ResultsView = "cards" | "table";
+
+/** Cards or table: the viewer's last pick, else whichever suits the number of models. */
+export function resultsView(picked: ResultsView | null, modelCount: number): ResultsView {
+	return picked ?? (modelCount <= RESULT_CARDS_MAX ? "cards" : "table");
+}
+
+const RESULTS_VIEW_KEY = "ws-comparison-results-view";
+
+export function readResultsView(): ResultsView | null {
+	try {
+		const saved = localStorage.getItem(RESULTS_VIEW_KEY);
+		return saved === "cards" || saved === "table" ? saved : null;
+	} catch {
+		return null;
+	}
+}
+
+export function saveResultsView(view: ResultsView): void {
+	try {
+		localStorage.setItem(RESULTS_VIEW_KEY, view);
+	} catch {
+		/* private browsing */
+	}
+}
+
+export type ResultColumn = "model" | "preferred" | "score" | "latency" | "cost";
+
+/** Which way is best first, and how a phone's "Sort by" list names the column. */
+export const RESULT_COLUMNS: Record<ResultColumn, { first: SortDirection; sortLabel: string }> = {
+	model: { first: "asc", sortLabel: "Model name" },
+	preferred: { first: "desc", sortLabel: "Most preferred" },
+	score: { first: "desc", sortLabel: "Highest score" },
+	latency: { first: "asc", sortLabel: "Fastest" },
+	cost: { first: "asc", sortLabel: "Lowest cost" },
+};
+
+function resultValue(row: LeaderboardRow, column: string): number | string | null {
+	if (column === "model") return row.displayName;
+	if (column === "preferred") return row.preferenceRate;
+	if (column === "score") return row.compared > 0 ? row.elo : null;
+	if (column === "latency") return row.latencyMs;
+	return row.costUsd;
+}
+
+/** The ranking in another order. Ranks stay with their models, and models without a value come last. */
+export function sortResults(rows: LeaderboardRow[], sort: TableSort | null): LeaderboardRow[] {
+	return sort ? sortRows(rows, (row) => resultValue(row, sort.key), sort.direction) : rows;
+}
+
+/** The ranking as a CSV file, in ranking order, then the models that gave no answer. */
+export function resultsCsv(rows: readonly LeaderboardRow[], unanswered: readonly { inferenceId: string; displayName: string; reason: string }[]): string {
+	const header = ["Rank", "Model", "Model ID", "Votes won", "Votes tied", "Votes counted", "Preferred %", "Score", "Latency (ms)", "Cost per 1,000 runs (USD)", "Didn't answer"];
+	const lines = [
+		header,
+		...rows.map((row) => [
+			row.rank, row.displayName, row.inferenceId, row.wins, row.ties, row.compared,
+			row.preferenceRate === null ? null : Math.round(row.preferenceRate * 100),
+			row.compared > 0 ? Math.round(row.elo) : null,
+			row.latencyMs === null ? null : Math.round(row.latencyMs),
+			row.costUsd === null ? null : Number((row.costUsd * 1000).toPrecision(6)),
+			null,
+		]),
+		...unanswered.map((model) => [null, model.displayName, model.inferenceId, null, null, null, null, null, null, null, model.reason]),
+	];
+	return `${lines.map((cells) => cells.map(csvCell).join(",")).join("\r\n")}\r\n`;
+}
+
 /** Fewer votes than this put a model ahead, but don't make it the leader. */
 export const LEADER_MIN_VOTES = 3;
 

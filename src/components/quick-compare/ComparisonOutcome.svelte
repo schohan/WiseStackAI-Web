@@ -8,6 +8,7 @@
 		comparisonBenchmark,
 		newModelWatchStatus,
 		outcomeNextAction,
+		outcomeOptions,
 		watchOverdue,
 		type ComparisonApproval,
 		type OutcomeAction,
@@ -22,8 +23,8 @@
 	import type { LeaderboardRow } from "../../lib/quick-compare-page";
 
 	/**
-	 * The comparison's outcome, above the tabs: the model chosen, whether it is benchmarked, approved
-	 * and still answering the same, and one main button for what to do next.
+	 * The comparison's outcome, above the tabs: the model chosen, one main button for what to do next,
+	 * a status for each step that was taken (benchmark, approval, watches), and links to the others.
 	 */
 	interface Props {
 		orgId: string;
@@ -87,10 +88,12 @@
 
 	const watch = $derived(hasNamedChoice ? (watching?.watch ?? null) : null);
 	const overdue = $derived(watchOverdue(watch, watching?.schedule ?? null));
+	/** Only the watches that are on. */
 	const watchTiles = $derived([
-		{ label: "Answer watch", status: answerWatchStatus(watch, overdue) },
-		{ label: "New model watch", status: newModelWatchStatus(watch, overdue) },
+		...(watch?.enabled ? [{ label: "Answer watch", status: answerWatchStatus(watch, overdue) }] : []),
+		...(watch?.newModels?.enabled ? [{ label: "New model watch", status: newModelWatchStatus(watch, overdue) }] : []),
 	]);
+	const canStartWatch = $derived(hasNamedChoice && Boolean(watching?.access.canConfigure) && watchTiles.length === 0);
 
 	const action = $derived(
 		outcomeNextAction({
@@ -100,9 +103,10 @@
 			approval: approval?.status ?? null,
 			benchmark: benchmark?.state ?? null,
 			attention: watch ? watchAttention(watch) : [],
-			canStartWatch: hasNamedChoice && Boolean(watching?.access.canConfigure) && !watch?.enabled && !watch?.newModels?.enabled,
+			canStartWatch,
 		}),
 	);
+	const options = $derived(outcomeOptions({ action, canStartBenchmark: canBenchmark && benchmarks !== null && !benchmark, canSubmit, canStartWatch }));
 
 	const facts = $derived(
 		!savedWinner ? "" : [
@@ -193,70 +197,65 @@
 			</div>
 		</div>
 
-		{#if savedWinner && (canBenchmark || benchmark || approval || (hasNamedChoice && watching))}
-			<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line-accent pt-4 lg:grid-cols-4">
-				{#if canBenchmark || benchmark}
-					<div class="min-w-0">
-						<dt class="text-xs text-ink-muted">Benchmark</dt>
-						<dd class="mt-1 space-y-1 text-sm">
-							{#if benchmark}
+		{#if savedWinner}
+			{#if benchmarksFailed}
+				<p class="mt-4 border-t border-line-accent pt-3 text-sm text-ink-muted" role="status">Couldn't load this choice's benchmark and approval. Reload the page to try again.</p>
+			{/if}
+			{#if benchmark || approval || otherApproval || watchTiles.length > 0}
+				<dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line-accent pt-4 lg:grid-cols-4">
+					{#if benchmark}
+						<div class="min-w-0">
+							<dt class="text-xs text-ink-muted">Benchmark</dt>
+							<dd class="mt-1 space-y-1 text-sm">
 								<span class="badge {TONE_BADGE[benchmark.tone]}">{benchmark.label}</span>
 								{#if action !== "open-benchmark" && action !== "continue-benchmark"}
 									<a class="link block text-xs" href={benchmarkHref}>{benchmark.state === "draft" ? "Continue setup" : "Open benchmark"}</a>
 								{/if}
-							{:else if benchmarksFailed}
-								<span class="text-ink-muted">Couldn't load</span>
-							{:else if benchmarks === null}
-								<span class="text-ink-subtle">Loading…</span>
-							{:else}
-								<span class="badge badge--neutral">Not benchmarked</span>
-								{#if action !== "benchmark"}
-									<button type="button" class="link block text-xs" disabled={creatingBenchmark} onclick={onBenchmark}>{creatingBenchmark ? "Creating draft…" : "Benchmark this choice"}</button>
-								{/if}
-							{/if}
-						</dd>
-					</div>
-				{/if}
-				{#if canBenchmark || approval}
-					<div class="min-w-0">
-						<dt class="text-xs text-ink-muted">Approval</dt>
-						<dd class="mt-1 space-y-1 text-sm">
-							{#if approval}
-								<span class="badge {APPROVAL_BADGE[approval.status].tone}">{APPROVAL_BADGE[approval.status].label}</span>
-								<p class="text-xs text-ink-muted">
-									{#if approval.approvedAt}{formatDay(approval.approvedAt)}{" · "}{/if}<a class="link" href={approvalHref}>See approval</a>
-								</p>
-							{:else if benchmarksFailed}
-								<span class="text-ink-muted">Couldn't load</span>
-							{:else if benchmarks === null}
-								<span class="text-ink-subtle">Loading…</span>
-							{:else}
-								<span class="badge badge--neutral">Not submitted</span>
-								{#if otherApproval}
+							</dd>
+						</div>
+					{/if}
+					{#if approval || otherApproval}
+						<div class="min-w-0">
+							<dt class="text-xs text-ink-muted">Approval</dt>
+							<dd class="mt-1 space-y-1 text-sm">
+								{#if approval}
+									<span class="badge {APPROVAL_BADGE[approval.status].tone}">{APPROVAL_BADGE[approval.status].label}</span>
+									<p class="text-xs text-ink-muted">
+										{#if approval.approvedAt}{formatDay(approval.approvedAt)}{" · "}{/if}<a class="link" href={approvalHref}>See approval</a>
+									</p>
+								{:else if otherApproval}
+									<span class="badge badge--neutral">Not submitted</span>
 									<p class="wrap-anywhere text-xs text-ink-muted">{otherApproval.modelName ?? "Another model"} is approved, not this one.</p>
 								{/if}
-								{#if canSubmit && !submitting}
-									<button type="button" class="link block text-xs" onclick={() => (submitting = true)}>Submit without a benchmark</button>
-								{/if}
-							{/if}
-						</dd>
-					</div>
-				{/if}
-				{#if hasNamedChoice && watching}
+							</dd>
+						</div>
+					{/if}
 					{#each watchTiles as tile (tile.label)}
 						<div class="min-w-0">
 							<dt class="text-xs text-ink-muted">{tile.label}</dt>
 							<dd class="mt-1 space-y-1 text-sm">
 								<span class="badge {TONE_BADGE[tile.status.tone]}">{tile.status.label}</span>
 								{#if tile.status.note}<p class="text-xs text-ink-muted">{tile.status.note}</p>{/if}
-								<button type="button" class="link block text-xs" onclick={onShowWatch}>
-									{tile.status.label === "Off" && watching.access.canConfigure ? "Turn on" : "See details"}<span class="sr-only">: {tile.label}</span>
-								</button>
+								<button type="button" class="link block text-xs" onclick={onShowWatch}>See details<span class="sr-only">: {tile.label}</span></button>
 							</dd>
 						</div>
 					{/each}
-				{/if}
-			</dl>
+				</dl>
+			{/if}
+			{#if options.length > 0 && !submitting}
+				<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-accent pt-3 text-sm">
+					<span class="text-ink-muted">You can also</span>
+					{#each options as option (option)}
+						{#if option === "benchmark"}
+							<button type="button" class="link" disabled={creatingBenchmark} onclick={onBenchmark}>{creatingBenchmark ? "Creating draft…" : "Benchmark this choice"}</button>
+						{:else if option === "submit"}
+							<button type="button" class="link" onclick={() => (submitting = true)}>Submit without a benchmark</button>
+						{:else}
+							<button type="button" class="link" onclick={onShowWatch}>Watch for changes</button>
+						{/if}
+					{/each}
+				</div>
+			{/if}
 			{#if submitting && canSubmit}
 				<div class="mt-4">
 					<ApproveChoice

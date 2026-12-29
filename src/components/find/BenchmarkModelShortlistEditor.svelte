@@ -11,6 +11,8 @@
 	import SegmentedControl from "../ui/SegmentedControl.svelte";
 	import ModelCollectionAccordion from "./ModelCollectionAccordion.svelte";
 	import ModelPickRow from "./ModelPickRow.svelte";
+	import GuideSlideOver from "../shared/GuideSlideOver.svelte";
+	import { COMFORTABLE_MODELS_MAX, pickSuggestedModels, type SuggestedModel } from "../../lib/find/suggested-models";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
@@ -62,11 +64,16 @@
 		layout?: "split" | "workflow";
 		/** Prompt step, rendered when `layout` is `workflow`. */
 		leading?: Snippet;
-		/** Quick Compare: shown under "Choose models", above the list it narrows. */
-		modelsLeading?: Snippet;
 		/** Run actions, pinned under the selection list. */
 		asideFooter?: Snippet;
+		/** The new comparison screen: the selected models as a short list, and the catalog in a panel. */
 		quickCompareCreation?: boolean;
+		/** Inference ids, best rated first, to suggest models from. Null until loaded. */
+		ranking?: readonly string[] | null;
+		/** The models to start from, each time what is on offer changes. Empty when there is nothing to suggest. */
+		onSuggest?: (models: SuggestedModel[]) => void;
+		/** Selects the suggested models again. */
+		onUseSuggested?: () => void;
 		step?: "prompt" | "models";
 		onStepChange?: (step: "prompt" | "models") => void;
 		/** Shown on the models step so the prompt stays in view while choosing models. */
@@ -96,9 +103,11 @@
 		selectionHint = "Click a model to add or remove it from your benchmark.",
 		layout = "split",
 		leading,
-		modelsLeading,
 		asideFooter,
 		quickCompareCreation = false,
+		ranking = null,
+		onSuggest,
+		onUseSuggested,
 		step = "prompt",
 		onStepChange,
 		promptPreview = "",
@@ -168,6 +177,23 @@
 			.filter((model) => !requireImageInput || imageModelIds.has(model._id))
 			.map((model) => model.discoveryCapabilities ?? []),
 	));
+	/** What to start from, among the models this person, project, scenario and any files allow. Null until known. */
+	const suggested = $derived.by(() => {
+		if (!ranking || loading || !orgAccess || (discoveryCategories.length === 0 && !discoveryError)) return null;
+		const tasks = scenarioDiscovery?.tasks ?? [];
+		return pickSuggestedModels(ranking, layered.allowed
+			.filter((model) => (!requireImageInput || imageModelIds.has(model._id))
+				&& (tasks.length === 0 || matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? [])))
+			.map((model) => ({ modelId: model._id, inferenceId: model.identifier, creator: modelCreator(model), pricing: model.pricing })));
+	});
+	$effect(() => {
+		const models = suggested;
+		if (models) untrack(() => onSuggest?.(models));
+	});
+	const suggestedReasons = $derived(new Map((suggested ?? []).map((model) => [model.modelId, model.reason])));
+	const onlySuggested = $derived(suggestedReasons.size > 0 && shortlistedIds.size === suggestedReasons.size
+		&& [...shortlistedIds].every((id) => suggestedReasons.has(id)));
+
 	/** The scenario filter last applied, so a new scenario re-seeds the filter but a manual change sticks. */
 	let appliedDiscovery = { key: "", categoryId: "", taskId: "" };
 
@@ -200,7 +226,9 @@
 	let searchQuery = $state("");
 	let browseCatalog = $state(false);
 	let showCollections = $state(false);
-	/** Phones: the selected models, opened above the list instead of far below it. */
+	/** The new comparison screen: the catalog panel. */
+	let catalogOpen = $state(false);
+	/** The selected models, opened above the list instead of far below it. */
 	let showSelected = $state(false);
 	let collectionCount = $state<number | null>(null);
 	let providerFilter = $state("");
@@ -327,6 +355,13 @@
 			}
 		}
 		return rows.sort((a, b) => a.modelName.localeCompare(b.modelName));
+	});
+
+	/** Suggested models first, in the order they were suggested, then the ones the person added. */
+	const cardRows = $derived.by(() => {
+		const order = [...suggestedReasons.keys()];
+		const place = (id: string) => (suggestedReasons.has(id) ? order.indexOf(id) : order.length);
+		return [...shortlistedRows].sort((a, b) => place(a.modelId) - place(b.modelId));
 	});
 
 	const matchModelIds = $derived(new Set(catalogRows.map((m) => m.modelId)));
@@ -487,6 +522,19 @@
 	{/if}
 {/snippet}
 
+{#snippet blockedNotes()}
+	{#if blockedShortlist.length > 0}
+		<div class="notice notice--warning px-3 py-2 text-xs" role="alert">
+			{#each blockedShortlist as entry (entry.model._id)}
+				<p>
+					{entry.model.displayName}: {entry.reason}.
+					<button type="button" class="ml-1 font-medium underline" onclick={() => onRemove(entry.model._id)}>Remove</button>
+				</p>
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet filterNotes()}
 	{#if layered.hiddenByOrg > 0}
 		<p class="text-xs text-ink-muted" role="note">
@@ -516,16 +564,7 @@
 			{/if}
 		</p>
 	{/if}
-	{#if blockedShortlist.length > 0}
-		<div class="notice notice--warning px-3 py-2 text-xs" role="alert">
-			{#each blockedShortlist as entry (entry.model._id)}
-				<p>
-					{entry.model.displayName}: {entry.reason}.
-					<button type="button" class="ml-1 font-medium underline" onclick={() => onRemove(entry.model._id)}>Remove</button>
-				</p>
-			{/each}
-		</div>
-	{/if}
+	{@render blockedNotes()}
 {/snippet}
 
 {#snippet catalogBody()}
@@ -644,7 +683,7 @@
 				</div>
 			</div>
 
-			<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain {quickCompareCreation ? 'max-h-[min(44vh,25rem)] lg:max-h-[min(60vh,36rem)]' : 'max-h-[min(60vh,36rem)]'}">
+			<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-h-[min(60vh,36rem)]">
 				{#if loading}
 					<div class="space-y-2 p-4">
 						{#each Array(6) as _}
@@ -750,10 +789,10 @@
 	</ul>
 {/snippet}
 
-<!-- Under `lg` the side panel would sit below the whole list, so the selection opens here instead. -->
-{#snippet phoneSelection()}
+<!-- For the catalog panel, and under `lg`, where the side panel would sit below the whole list. -->
+{#snippet selectionSummary(className = "")}
 	{#if shortlistedRows.length > 0}
-		<div class="card overflow-hidden lg:hidden">
+		<div class="card overflow-hidden {className}">
 			<div class="flex items-center justify-between gap-2 px-4 py-2">
 				<button
 					type="button"
@@ -774,8 +813,8 @@
 
 {#snippet selectionAside()}
 	<aside
-		class="w-full card flex-col min-h-0 overflow-hidden lg:sticky lg:top-4 {layout === 'workflow' && !quickCompareCreation ? 'flex' : 'hidden lg:flex'}
-			{quickCompareCreation ? 'lg:max-h-[28rem]' : layout === 'workflow'
+		class="w-full card flex-col min-h-0 overflow-hidden lg:sticky lg:top-4 {layout === 'workflow' ? 'flex' : 'hidden lg:flex'}
+			{layout === 'workflow'
 			? 'lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100vh-6rem)]'
 			: 'lg:w-72 shrink-0 lg:max-h-[calc(100vh-8rem)]'}"
 		aria-label="Selected models"
@@ -784,7 +823,7 @@
 			class="shrink-0 flex items-center justify-between gap-2 border-b border-line px-4 py-3 bg-surface-muted"
 		>
 			<div>
-				<h2 class="text-sm font-semibold text-ink">{quickCompareCreation ? "Selected models" : "Selected"}</h2>
+				<h2 class="text-sm font-semibold text-ink">Selected</h2>
 				<p class="text-xs text-ink-subtle mt-0.5">
 					{shortlistedRows.length} model{shortlistedRows.length === 1 ? "" : "s"}
 				</p>
@@ -809,7 +848,7 @@
 			{:else if shortlistedRows.length === 0}
 				<div class="p-6 text-center">
 					<p class="text-xs text-ink-subtle">
-						{quickCompareCreation ? "Add models to build your comparison." : "No models selected yet. Choose from the catalog or a collection."}
+						No models selected yet. Choose from the catalog or a collection.
 					</p>
 				</div>
 			{:else}
@@ -817,7 +856,7 @@
 			{/if}
 		</div>
 
-		{#if asideFooter && !quickCompareCreation}
+		{#if asideFooter}
 			<div class="shrink-0 border-t border-line p-4 space-y-3 bg-surface">
 				{@render asideFooter()}
 			</div>
@@ -826,45 +865,78 @@
 {/snippet}
 
 {#if quickCompareCreation}
-	<!-- One screen: the prompt (leading), then the models to send it to. -->
+	<!-- One screen: the prompt (leading), then the models to send it to. The catalog opens in a panel. -->
 	<div class="space-y-6">
 		{#if leading}
 			{@render leading()}
 		{/if}
-		<div class="space-y-4">
-			<div class="min-w-0">
-				<h3 id="quick-compare-models-heading" tabindex="-1" class="section-title">Choose models</h3>
-				<p class="mt-1 text-sm text-ink-muted">
-					{requireImageInput ? "Showing models that read images, since files are attached." : "Pick two or more to compare. Filter by what the models can do."}
-				</p>
+		<section class="card" aria-labelledby="quick-compare-models-title">
+			<div class="card-header flex flex-wrap items-start justify-between gap-3">
+				<div class="min-w-0 flex-1 basis-56">
+					<h3 id="quick-compare-models-title" class="card-title">Models</h3>
+					<p class="mt-0.5 text-sm text-ink-muted">
+						{#if onlySuggested}
+							{requireImageInput ? "Suggested models that read images, since files are attached." : "Suggested to start with. Keep them, or pick your own."}
+						{:else}
+							{requireImageInput ? "Files are attached, so only models that read images are offered." : "Pick two or more to compare."}
+							{#if suggestedReasons.size > 0}<button type="button" class="link" onclick={() => onUseSuggested?.()}>Use suggested models</button>{/if}
+						{/if}
+					</p>
+				</div>
+				<button id="quick-compare-change-models" type="button" class="btn btn--secondary btn--sm" aria-haspopup="dialog" onclick={() => (catalogOpen = true)}>Change models</button>
 			</div>
-			{#if modelsLeading}
-				{@render modelsLeading()}
+			{#if blockedShortlist.length > 0}<div class="border-b border-line p-4">{@render blockedNotes()}</div>{/if}
+			{#if cardRows.length > 0}
+				<ul class="divide-y divide-line">
+					{#each cardRows as match (match.modelId)}
+						{@const reason = suggestedReasons.get(match.modelId)}
+						<li class="flex items-center gap-3 px-[var(--card-inline-padding,1rem)] py-3">
+							<div class="min-w-0 flex-1">
+								<p class="text-sm font-medium wrap-anywhere text-ink">{match.modelName}</p>
+								<p class="text-xs text-ink-subtle">{[match.providerName, formatModelPrice(match.pricing)].join(" · ")}</p>
+								{#if reason}<p class="text-xs text-ink-muted">{reason}</p>{/if}
+							</div>
+							<button type="button" class="btn btn--ghost btn--sm shrink-0" aria-label="Remove {match.modelName}" onclick={() => onRemove(match.modelId)}>Remove</button>
+						</li>
+					{/each}
+				</ul>
+				{#if cardRows.length > COMFORTABLE_MODELS_MAX}
+					<p class="border-t border-line px-4 py-3 text-xs text-ink-muted" role="note">
+						{cardRows.length} models is a lot to read and vote on. Three to five is usually enough; you can still run them all.
+					</p>
+				{/if}
+			{:else if loading || (ranking === null && shortlistedIds.size === 0)}
+				<div class="space-y-2 p-4" role="status" aria-label="Finding models to suggest">
+					{#each Array(3) as _}<div class="h-12 animate-pulse rounded bg-line/60"></div>{/each}
+				</div>
+			{:else}
+				<p class="px-4 py-6 text-center text-sm text-ink-muted">No models selected yet.</p>
 			{/if}
-			<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6">
-				<section aria-label="Find models" class="min-w-0 space-y-3">
-					<div class="segmented" role="group" aria-label="Model source">
-						<button type="button" class="segmented-item"
-							aria-pressed={!showCollections} onclick={() => (showCollections = false)}>Model catalog</button>
-						<button type="button" class="segmented-item"
-							aria-pressed={showCollections} onclick={() => (showCollections = true)}>Collections</button>
-					</div>
-					{@render phoneSelection()}
-					{#if showCollections}
-						{@render collectionsBody()}
-					{:else}
-						{@render catalogBody()}
-					{/if}
-				</section>
-				{@render selectionAside()}
-			</div>
-		</div>
+		</section>
 		{#if asideFooter}
 			<div class="sticky bottom-0 z-10 rounded-card border border-line bg-surface p-3 shadow-sm sm:p-4">
 				{@render asideFooter()}
 			</div>
 		{/if}
 	</div>
+	<GuideSlideOver open={catalogOpen} title="Change models" subtitle="Click a model to add or remove it." wide onclose={() => (catalogOpen = false)}>
+		{@render selectionSummary()}
+		<div class="segmented" role="group" aria-label="Model source">
+			<button type="button" class="segmented-item"
+				aria-pressed={!showCollections} onclick={() => (showCollections = false)}>Model catalog</button>
+			<button type="button" class="segmented-item"
+				aria-pressed={showCollections} onclick={() => (showCollections = true)}>Collections</button>
+		</div>
+		{#if showCollections}
+			{@render collectionsBody()}
+		{:else}
+			{@render catalogBody()}
+		{/if}
+		<div class="drawer-footer flex items-center justify-between gap-3 space-y-0">
+			<p class="text-sm text-ink" role="status">{shortlistedIds.size} {shortlistedIds.size === 1 ? "model" : "models"} selected</p>
+			<button type="button" class="btn btn--primary btn--sm" onclick={() => (catalogOpen = false)}>Done</button>
+		</div>
+	</GuideSlideOver>
 {:else if layout === "workflow"}
 	<div class="space-y-4">
 		<div
@@ -1010,7 +1082,7 @@
 {:else}
 	<div class="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start">
 		<div class="flex-1 min-w-0 space-y-4 w-full">
-			{@render phoneSelection()}
+			{@render selectionSummary("lg:hidden")}
 			{@render catalogBody()}
 			{@render collectionsBody()}
 		</div>

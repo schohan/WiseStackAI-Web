@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** The Prompt label with a "Use a saved prompt" button, and the list that button opens. */
+	/** A "Use a saved prompt" button, and the list it opens. */
 	import { FIND_ROUTES } from "../../lib/find";
 	import { quickComparePromptDraftKey, quickComparePromptReturnPath } from "../../lib/find/quick-compare-prompt-return";
 	import {
@@ -21,9 +21,11 @@
 		templateId?: string | null;
 		onapply: (prompt: { id: string; name: string; body: string; version: number }) => void;
 		ondraft: (body: string) => void;
+		/** The prompt named in the URL couldn't be loaded; the message is shown here. */
+		onproblem?: () => void;
 	}
 
-	let { orgId, projectId, fieldId, disabled = false, text, templateId = null, onapply, ondraft }: Props = $props();
+	let { orgId, projectId, fieldId, disabled = false, text, templateId = null, onapply, ondraft, onproblem }: Props = $props();
 
 	const PAGE_SIZE = 20;
 	const panelId = $props.id();
@@ -86,6 +88,7 @@
 				})
 				.catch(() => {
 					selectError = "That prompt is no longer available.";
+					onproblem?.();
 				});
 			return;
 		}
@@ -172,7 +175,7 @@
 
 <!-- The height is kept for the button, which shows once access is known. -->
 <div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
-	<label class="form-label" for={fieldId}>Prompt</label>
+	<p class="form-label">Saved prompt</p>
 	{#if canRead}
 		<button
 			type="button"

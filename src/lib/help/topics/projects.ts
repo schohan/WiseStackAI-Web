@@ -105,17 +105,25 @@ export const projectTopics = {
 			{
 				title: "Your prompt",
 				items: [
-					{ term: "Prompt", text: "type one, or use a saved prompt. A saved prompt ties the run to that prompt's version, so you know later exactly what was tested." },
+					{ term: "Prompt", text: "all you have to write. Three models are already suggested, so you can run it straight away." },
+				],
+			},
+			{
+				title: "Add details",
+				items: [
+					{ term: "Saved prompt", text: "use one instead of typing. A saved prompt ties the run to that prompt's version, so you know later exactly what was tested." },
 					{ term: "Slots", text: "a saved prompt can have blanks such as {{question}}. Enter one realistic example for each." },
 					{ term: "Attachments", text: "images or PDF pages. Every model gets the files themselves, so only models that read images are then offered." },
 					{ term: "Context", text: "optional. Instructions or reference text to send with the prompt, such as a policy the answer must follow." },
+					{ term: "Scenario", text: "what you are testing. It decides which models are suggested; General covers every task." },
 					{ term: "Comparison name", text: "optional. Without one, the prompt is used as the title." },
 				],
 			},
 			{
 				title: "Models",
 				items: [
-					{ term: "Scenario", text: "what you are testing. It narrows the list to models that fit; General shows every task." },
+					{ term: "Suggested models", text: "the highest rated in WiseStack's registry for this kind of work, one from another creator, and a cheaper one when a highly rated one exists." },
+					{ term: "Change models", text: "opens the full catalog and your collections." },
 					{ term: "Filters", text: "narrow by creator, capability, context window or price. A price slider at its right end means no limit." },
 					{ term: "Hidden models", text: "models your organization or this project's compliance rules don't allow are left out. A note says how many." },
 					{ term: "How many", text: "two or more to have something to compare, up to 25. Three to five is usually enough to read properly." },
@@ -146,11 +154,13 @@ export const projectTopics = {
 			{
 				title: "How to read the ranking",
 				items: [
+					{ term: "Cards or Table", text: "cards show part of each answer. The table sorts by any column: select its heading. Sorting doesn't change the rank." },
 					{ term: "Preferred", text: "how many times this model's answer won, out of the pairs it was in." },
 					{ term: "Score", text: "a rating from the votes. Every model starts at 1,500, and beating a highly rated model earns more. Only the differences between models matter." },
 					{ term: "Preliminary", text: "fewer than 10 votes so far, not counting ties. The order can still change easily." },
 					{ term: "Latency", text: "how long the model took to answer this prompt. One run is a hint, not an average." },
 					{ term: "Cost per 1,000 runs", text: "what this prompt and answer would cost at the provider if you ran it 1,000 times." },
+					{ term: "Download results (CSV)", text: "in the menu (⋯), for a spreadsheet." },
 					{ term: "Didn't answer", text: "the model returned an error. The reason is beside its name." },
 				],
 			},

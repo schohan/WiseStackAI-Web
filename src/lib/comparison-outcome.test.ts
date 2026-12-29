@@ -6,6 +6,7 @@ import {
 	comparisonBenchmark,
 	newModelWatchStatus,
 	outcomeNextAction,
+	outcomeOptions,
 	watchOverdue,
 } from "./comparison-outcome";
 import type { ProjectBenchmark } from "./find/types";
@@ -123,5 +124,19 @@ describe("outcomeNextAction", () => {
 	it("offers nothing a viewer can't do", () => {
 		expect(outcomeNextAction({ ...base, hasChoice: false, canChoose: false })).toBeNull();
 		expect(outcomeNextAction({ ...base, canBenchmark: false, canStartWatch: false })).toBeNull();
+	});
+});
+
+describe("outcomeOptions", () => {
+	const all = { canStartBenchmark: true, canSubmit: true, canStartWatch: true };
+
+	it("offers every open step except the main button's", () => {
+		expect(outcomeOptions({ ...all, action: "benchmark" })).toEqual(["submit", "watch"]);
+		expect(outcomeOptions({ ...all, action: "watch" })).toEqual(["benchmark", "submit"]);
+		expect(outcomeOptions({ ...all, action: "review-change" })).toEqual(["benchmark", "submit", "watch"]);
+	});
+
+	it("offers nothing the viewer can't do or has done", () => {
+		expect(outcomeOptions({ action: null, canStartBenchmark: false, canSubmit: false, canStartWatch: false })).toEqual([]);
 	});
 });

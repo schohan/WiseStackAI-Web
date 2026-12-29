@@ -29,7 +29,7 @@
 
 <fieldset>
 	<legend class="form-label">Scenario</legend>
-	<p class="mb-2 text-xs text-ink-subtle">What this comparison tests. It narrows the list below; General shows every task.</p>
+	<p class="mb-2 text-xs text-ink-subtle">What this comparison tests. It decides which models are suggested; General covers every task.</p>
 	<div class="flex flex-wrap items-center gap-2">
 		<button type="button" class="chip" aria-pressed={selectedId === null} {disabled} onclick={() => onselect(null)}>
 			General

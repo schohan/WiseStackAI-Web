@@ -382,13 +382,14 @@ export interface QuickComparePreviewModel {
   finalScore: number;
 }
 
+/** Active models in one category, best rated first. The composer suggests its first models from it. */
 export async function fetchQuickComparePreview(
   orgId: string,
   categoryId: string,
-  providers?: string[],
+  topN?: number,
 ): Promise<{ models: QuickComparePreviewModel[]; warning: string | null; topN: number }> {
   const params = new URLSearchParams({ category: categoryId });
-  for (const p of providers ?? []) params.append("provider", p);
+  if (topN) params.set("topN", String(topN));
   const res = await fetch(`/api/orgs/${orgId}/quick-compare/preview?${params}`);
   const data = (await res.json().catch(() => ({}))) as {
     models?: QuickComparePreviewModel[];

@@ -22,6 +22,7 @@
 		defaultTab,
 		leaderboardRows,
 		parseTabHash,
+		resultsCsv,
 		type ComparisonTab,
 		type VotePreference,
 	} from "../../lib/quick-compare-page";
@@ -787,13 +788,14 @@
 	/** Changes when the choice does, so its watches are read again. */
 	const choiceKey = $derived(hasNamedChoice ? `${trial?.winnerInferenceId}|${trial?.choice?.chosenAt}` : null);
 	const watchCount = $derived(watching?.watch ? watchAttention(watching.watch).length : 0);
+	const hasResponses = $derived(trial?.status === "completed" && successfulModels.length > 0);
 	const reuseActions = $derived([
 		...(canCreateBenchmarkDraft && !savedWinner ? [{ label: "Create benchmark", onclick: () => void createBenchmark() }] : []),
 		...(canSaveCase ? [{ label: "Save as test case", onclick: openSaveCase }] : []),
+		...(hasResponses && showModelNames ? [{ label: "Download results (CSV)", onclick: downloadResults }] : []),
 		...(canRunQuickCompare && savedWinner && showModelNames ? [{ label: "Add model to collection", onclick: openCollectionDialog }] : []),
 	]);
 
-	const hasResponses = $derived(trial?.status === "completed" && successfulModels.length > 0);
 	const tabs = $derived(
 		availableTabs({
 			hasResponses,
@@ -856,6 +858,15 @@
 			error = err instanceof Error ? err.message : "Could not create the benchmark draft";
 			creatingBenchmark = false;
 		}
+	}
+
+	function downloadResults() {
+		const url = URL.createObjectURL(new Blob([resultsCsv(leaderboard, unansweredModels)], { type: "text/csv;charset=utf-8" }));
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `${matchTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "comparison"}-results.csv`;
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
 
 	function openSaveCase() {

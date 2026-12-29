@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from "svelte";
+	import { onMount, tick, untrack } from "svelte";
 	import CreditAction from "../shared/CreditAction.svelte";
 	import { creditShortfallText, tightestLimitText } from "../../lib/features/billing/workflows/accounts/credit-limit-view";
 	import { watchCreditBalance, type LiveCredits } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
@@ -25,10 +25,12 @@
 	import { createProjectCreationDraft } from "../../lib/find/project-creation-draft";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
+	import type { SuggestedModel } from "../../lib/find/suggested-models";
 	import {
 		createQuickCompare,
 		fetchQuickCompare,
 		fetchQuickCompareEstimateByCount,
+		fetchQuickComparePreview,
 		listProjectQuickCompares,
 	} from "../../lib/quick-compare-api";
 	import { deriveQuickCompareCategory } from "../../lib/features/quick-compare/workflows/quick-compare/quick-compare-category-from-filters";
@@ -82,6 +84,15 @@
 	let baseline = $state<string | null>(null);
 	let allModels = $state<RegistryModelForMatch[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
+	/** The person picked or removed a model, so suggestions no longer replace the selection. */
+	let modelsChosen = $state(false);
+	/** Inference ids, best rated first. Null while loading. */
+	let ranking = $state<string[] | null>(null);
+	let suggestedIds = $state<string[] | null>(null);
+	/** The project, the models and the last scenario have loaded or failed, so suggestions won't jump about. */
+	let inputsReady = $state(false);
+	/** "Add details": saved prompt, files, scenario, context and name. */
+	let detailsOpen = $state(false);
 	let extraInferenceByCatalogId = $state<Map<string, string>>(new Map());
 	let modelsLoading = $state(false);
 	let estimate = $state<{
@@ -140,16 +151,55 @@
 		"quick-compare", { userId, orgId, projectId, teamId: activeTeamId }, draftSchema,
 	));
 
+	/** Enough of the ranking to find three models under strict model access lists. */
+	const RANKING_SIZE = 200;
 	let modelsPromise: Promise<void> | null = null;
 
 	const quickCompareCategory = $derived(deriveQuickCompareCategory(capabilityFilters, quickCompareScenarioCategory(scenarioId)));
 	const liveAllowed = $derived(quickCompareCategory.liveAllowed);
 	const matchDrafted = $derived(
 		hasEditedPrompt || matchName.length > 0 || context.length > 0 || attachments.length > 0 ||
-		Object.values(slotValues).some(Boolean) || selectedModelIds.size > 0 || capabilityFilters.length > 0 || scenarioChosen,
+		Object.values(slotValues).some(Boolean) || modelsChosen || capabilityFilters.length > 0 || scenarioChosen,
 	);
 
 	const scenario = $derived(scenarios.find((item) => item.id === scenarioId) ?? null);
+	/** What "Add details" holds, shown while it is closed. */
+	const detailFacts = $derived([
+		attachments.length > 0 ? `${attachments.length} ${attachments.length === 1 ? "file" : "files"}` : null,
+		scenario ? scenario.title : null,
+		context.trim() ? "Context" : null,
+		matchName.trim() || null,
+	].filter(Boolean).join(" · "));
+
+	/** The scenario's own kind of model. Catalog filters don't change it, or they would swap the suggestions. */
+	const rankingCategory = $derived(quickCompareScenarioCategory(scenarioId) ?? "text-generation");
+	$effect(() => {
+		if (!inputsReady) return;
+		const category = rankingCategory;
+		let cancelled = false;
+		ranking = null;
+		suggestedIds = null;
+		fetchQuickComparePreview(orgId, category, RANKING_SIZE)
+			.then((result) => { if (!cancelled) ranking = result.models.map((model) => model.inferenceId); })
+			.catch(() => { if (!cancelled) ranking = []; });
+		return () => { cancelled = true; };
+	});
+	const suggesting = $derived(!modelsChosen && suggestedIds === null);
+
+	function onSuggest(models: SuggestedModel[]) {
+		suggestedIds = models.map((model) => model.modelId);
+		if (!modelsChosen) selectedModelIds = new Set(suggestedIds);
+	}
+
+	function useSuggested() {
+		modelsChosen = false;
+		selectedModelIds = new Set(suggestedIds ?? []);
+	}
+
+	function chooseModels(ids: Set<string>) {
+		modelsChosen = true;
+		selectedModelIds = ids;
+	}
 
 	function selectScenario(id: string | null) {
 		scenarioId = id;
@@ -175,7 +225,8 @@
 	function setAttachments(files: AttachedFile[]) {
 		attachments = files;
 		attachmentNote = null;
-		if (files.length === 0) return;
+		// Suggested models are picked again for the files; only the person's own choice needs a note.
+		if (files.length === 0 || !modelsChosen) return;
 		const dropped = allModels.filter((model) => selectedModelIds.has(model._id) && !modelReadsImages(model));
 		if (dropped.length === 0) return;
 		const next = new Set(selectedModelIds);
@@ -247,18 +298,17 @@
 				scenarioId = saved.scenarioId ?? null;
 				scenarioChosen = true;
 			}
-			selectedModelIds = new Set(saved.selectedModelIds);
+			if (saved.selectedModelIds.length > 0) chooseModels(new Set(saved.selectedModelIds));
 			extraInferenceByCatalogId = new Map(saved.extraInference);
 			capabilitySeed = { token: ++capabilitySeedToken, filters: saved.capabilityFilters };
 		}
 		draftReady = true;
 		if (prefill) void applyPrefill(prefill, Boolean(saved));
-		void loadProject().catch(() => { /* Keep editing when project details cannot load. */ });
-		void ensureModels().catch(() => { /* ensureModels displays the error. */ });
 		listBenchmarkScenarios(orgId)
 			.then((list) => (scenarios = list))
 			.catch(() => (scenarios = []));
-		void loadRecentScenarios().catch(() => { /* General stays selected. */ });
+		// Each may fail alone: editing goes on without project details, on General, or with ensureModels' error shown.
+		void Promise.allSettled([loadProject(), ensureModels(), loadRecentScenarios()]).then(() => (inputsReady = true));
 	});
 
 	$effect(() => {
@@ -271,7 +321,7 @@
 		draftSaved = draft.save({
 			prompt, hasEditedPrompt, matchName, context, attachments, templateId,
 			templateName, templateVersion, baseline, slotValues, capabilityFilters, scenarioId, scenarioChosen,
-			selectedModelIds: [...selectedModelIds],
+			selectedModelIds: modelsChosen ? [...selectedModelIds] : [],
 			extraInference: [...extraInferenceByCatalogId].filter(([id]) => selectedModelIds.has(id)),
 		});
 	});
@@ -283,25 +333,19 @@
 	});
 
 	function addModel(modelId: string) {
-		const next = new Set(selectedModelIds);
-		next.add(modelId);
-		selectedModelIds = next;
+		chooseModels(new Set([...selectedModelIds, modelId]));
 	}
 
 	function removeModel(modelId: string) {
-		const next = new Set(selectedModelIds);
-		next.delete(modelId);
-		selectedModelIds = next;
+		chooseModels(new Set([...selectedModelIds].filter((id) => id !== modelId)));
 	}
 
 	function clearModelSelection() {
-		selectedModelIds = new Set();
+		chooseModels(new Set());
 	}
 
 	function mergeModelSelection(modelIds: string[]) {
-		const next = new Set(selectedModelIds);
-		for (const id of modelIds) next.add(id);
-		selectedModelIds = next;
+		chooseModels(new Set([...selectedModelIds, ...modelIds]));
 	}
 
 	function handleCollectionRowsChange(rows: ProjectMatchResult[]) {
@@ -376,7 +420,8 @@
 			if (model) ids.add(model._id);
 			else missing += 1;
 		}
-		selectedModelIds = ids;
+		if (ids.size > 0) chooseModels(ids);
+		else useSuggested();
 		if (missing > 0) {
 			error = "Some models from this example are no longer in the registry. Review the selection before running.";
 		}
@@ -445,13 +490,17 @@
 
 	async function onsubmit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!draftReady || submitting || modelsLoading) return;
+		if (!draftReady || submitting || modelsLoading || suggesting) return;
 		if (runBlocker) {
 			runTried = true;
 			// The sentence next to the button names the problem; move focus to the field that fixes it.
 			if (!prompt.trim()) document.getElementById("trial-prompt")?.focus();
 			else if (emptySlot) document.getElementById(`slot-${emptySlot}`)?.focus();
-			else if (selectedModelIds.size < 2 || notImageModels.length > 0 || !canQuickCompareScenario(scenarioId)) document.getElementById("quick-compare-models-heading")?.focus();
+			else if (!canQuickCompareScenario(scenarioId)) {
+				detailsOpen = true;
+				await tick();
+				document.querySelector<HTMLElement>("#quick-compare-scenario .chip")?.focus();
+			} else if (selectedModelIds.size < 2 || notImageModels.length > 0 || !liveAllowed) document.getElementById("quick-compare-change-models")?.focus();
 			return;
 		}
 		const variables = Object.fromEntries(slots.map((slot) => [slot, slotValues[slot]]));
@@ -495,7 +544,7 @@
 	<header class="page-header mb-6">
 		<div class="min-w-0 flex-1">
 			<h2 class={embedded ? "section-title" : "page-title"}>{embedded ? "Compare models on your prompt" : "Compare models"}</h2>
-			<p class="page-lede">Send one prompt, with any files, to several models and read their answers side by side. Then choose the best model.</p>
+			<p class="page-lede">Send one prompt to several models and read their answers side by side.</p>
 		</div>
 		<button type="button" class="btn text-sm shrink-0" onclick={() => (examplesOpen = true)}>Examples</button>
 	</header>
@@ -544,6 +593,9 @@
 			requireImageInput={attachments.length > 0}
 			layout="workflow"
 			quickCompareCreation
+			{ranking}
+			{onSuggest}
+			onUseSuggested={useSuggested}
 			onAdd={addModel}
 			onRemove={removeModel}
 			onClear={clearModelSelection}
@@ -560,26 +612,7 @@
 				<div class="page-stack">
 					<section class="card" aria-label="Prompt">
 						<div class="card-body">
-							<QuickComparePromptSelect
-								{orgId}
-								{projectId}
-								fieldId="trial-prompt"
-								disabled={submitting}
-								text={prompt}
-								{templateId}
-								onapply={(item) => {
-									prompt = item.body;
-									hasEditedPrompt = true;
-									templateId = item.id;
-									templateName = item.name;
-									templateVersion = item.version;
-									baseline = item.body;
-								}}
-								ondraft={(body) => {
-									prompt = body;
-									hasEditedPrompt = true;
-								}}
-							/>
+							<label class="form-label" for="trial-prompt">Prompt</label>
 							<textarea
 								id="trial-prompt"
 								bind:value={prompt}
@@ -611,11 +644,6 @@
 									The project's default prompt couldn't be loaded, so this starts empty.
 									<a class="link" href={FIND_ROUTES.projectPrompts(projectId)}>Check the default</a>
 								</p>
-							{:else if project && !pinned}
-								<p class="mt-2 text-xs text-ink-subtle">
-									This project has no default prompt, so this run won't be tied to a prompt version.
-									<a class="link" href={FIND_ROUTES.projectPrompts(projectId)}>Set a default prompt</a>
-								</p>
 							{/if}
 							{#if slots.length > 0}
 								<section class="mt-4 space-y-3 rounded-card border border-line bg-surface-muted p-4" aria-labelledby="prompt-slots-title">
@@ -639,7 +667,43 @@
 									{/each}
 								</section>
 							{/if}
-							<div class="mt-4">
+						</div>
+					</section>
+					<details class="card px-[var(--card-inline-padding,1rem)] py-4" bind:open={detailsOpen}>
+						<summary class="cursor-pointer text-sm font-medium text-ink-muted hover:text-ink">
+							Add details <span class="font-normal text-ink-subtle">{detailFacts || "Saved prompt, files, scenario, context, name. All optional."}</span>
+						</summary>
+						<div class="mt-4 space-y-5">
+							<div>
+								<QuickComparePromptSelect
+									{orgId}
+									{projectId}
+									fieldId="trial-prompt"
+									disabled={submitting}
+									onproblem={() => (detailsOpen = true)}
+									text={prompt}
+									{templateId}
+									onapply={(item) => {
+										prompt = item.body;
+										hasEditedPrompt = true;
+										templateId = item.id;
+										templateName = item.name;
+										templateVersion = item.version;
+										baseline = item.body;
+									}}
+									ondraft={(body) => {
+										prompt = body;
+										hasEditedPrompt = true;
+									}}
+								/>
+								{#if project && !pinned && !templateId}
+									<p class="mt-1 text-xs text-ink-subtle">
+										This project has no default prompt, so this run won't be tied to a prompt version.
+										<a class="link" href={FIND_ROUTES.projectPrompts(projectId)}>Set a default prompt</a>
+									</p>
+								{/if}
+							</div>
+							<div>
 								<AttachmentsInput
 									{orgId}
 									teamId={activeTeamId}
@@ -651,13 +715,17 @@
 								/>
 								{#if attachmentNote}<p role="status" class="mt-2 text-xs text-ink-muted">{attachmentNote}</p>{/if}
 							</div>
-						</div>
-					</section>
-					<details class="card p-4" open={Boolean(context || matchName)}>
-						<summary class="cursor-pointer text-sm font-medium text-ink-muted hover:text-ink">Optional settings</summary>
-						<div class="mt-3 space-y-4">
+							<div id="quick-compare-scenario">
+								<QuickCompareScenarioChips
+									{scenarios}
+									recentIds={recentScenarioIds}
+									selectedId={scenarioId}
+									onselect={selectScenario}
+									disabled={submitting}
+								/>
+							</div>
 							<div>
-								<label class="form-label" for="trial-context">Context (optional)</label>
+								<label class="form-label" for="trial-context">Context</label>
 								<textarea
 									id="trial-context"
 									bind:value={context}
@@ -667,7 +735,7 @@
 								></textarea>
 							</div>
 							<div>
-								<label class="form-label" for="match-name">Comparison name (optional)</label>
+								<label class="form-label" for="match-name">Comparison name</label>
 								<input id="match-name" class="form-input mt-1 w-full" maxlength="100" bind:value={matchName} placeholder="e.g. Support ticket routing"
 									onkeydown={(event) => {
 										// Enter in a one-line field would submit the form and start a paid run.
@@ -683,21 +751,15 @@
 				</div>
 			{/snippet}
 
-			{#snippet modelsLeading()}
-				<QuickCompareScenarioChips
-					{scenarios}
-					recentIds={recentScenarioIds}
-					selectedId={scenarioId}
-					onselect={selectScenario}
-					disabled={submitting}
-				/>
-			{/snippet}
-
 			{#snippet asideFooter()}
 				<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 					<div class="min-w-0">
 						<p class="text-sm font-medium text-ink" role="status">
-							{selectedModelIds.size} {selectedModelIds.size === 1 ? "model" : "models"} <span class="max-sm:sr-only">selected</span>
+							{#if suggesting && selectedModelIds.size === 0}
+								Finding models to suggest…
+							{:else}
+								{selectedModelIds.size} {selectedModelIds.size === 1 ? "model" : "models"} <span class="max-sm:sr-only">selected</span>
+							{/if}
 							{#if selectedModelIds.size > 0 && estimate?.modelCount === selectedModelIds.size}
 								<span class="font-normal text-ink-muted">
 									· {estimate.creditsEstimated} {estimate.creditsEstimated === 1 ? "credit" : "credits"} {#if credits}· {tightestLimitText(credits) ?? `balance ${credits.balance.toLocaleString()}`}{/if}
@@ -729,7 +791,7 @@
 							<a href={FIND_ROUTES.projectQuickCompare(projectId)} class="btn btn--ghost text-sm">Cancel</a>
 						{/if}
 						<button aria-busy={submitting} type="submit" class="btn btn--primary text-sm"
-							disabled={!draftReady || !canRunQuickCompare || modelsLoading || submitting}>
+							disabled={!draftReady || !canRunQuickCompare || modelsLoading || suggesting || submitting}>
 							{submitting ? "Starting…" : "Run comparison"}
 						</button>
 					</div>

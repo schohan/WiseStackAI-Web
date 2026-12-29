@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { csvCell } from "../../csv";
 import { BENCHMARKS_COLLECTION } from "../../features/benchmarks/workflows/runs/benchmark.schema";
 import { AUDIT_ACTIONS, type AuditAction, type AuditLogEntry, type AuditLogQueryOptions } from "./audit.schema";
 
@@ -85,13 +86,6 @@ export async function parseAuditQuery(
     ...(projectFilter ? { project: projectFilter } : {}),
     ...paging,
   };
-}
-
-/** Quotes a CSV cell and neutralises spreadsheet formulas (=, +, -, @). */
-function csvCell(value: unknown): string {
-  let text = value == null ? "" : typeof value === "string" ? value : value instanceof Date ? value.toISOString() : JSON.stringify(value);
-  if (/^[=+\-@]/.test(text)) text = `'${text}`;
-  return `"${text.replace(/"/g, '""')}"`;
 }
 
 export function auditEntriesToCsv(entries: AuditLogEntry[]): string {

@@ -196,3 +196,21 @@ export function outcomeNextAction(input: {
 	}
 	return input.canStartWatch ? "watch" : null;
 }
+
+export type OutcomeOption = "benchmark" | "submit" | "watch";
+
+/** Steps not taken yet, offered as links instead of empty statuses. The main button's own step is left out. */
+export function outcomeOptions(input: {
+	action: OutcomeAction | null;
+	/** May create benchmarks, their state has loaded, and there is none. */
+	canStartBenchmark: boolean;
+	/** The choice can go to approval, and hasn't. */
+	canSubmit: boolean;
+	canStartWatch: boolean;
+}): OutcomeOption[] {
+	return [
+		...(input.canStartBenchmark && input.action !== "benchmark" ? (["benchmark"] as const) : []),
+		...(input.canSubmit ? (["submit"] as const) : []),
+		...(input.canStartWatch && input.action !== "watch" ? (["watch"] as const) : []),
+	];
+}
