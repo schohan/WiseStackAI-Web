@@ -11,10 +11,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENVIRONMENT="$(normalize_environment "${1:-}")"
 SRC="${2:-}"
 is_environment "$ENVIRONMENT" || { echo "Usage: $0 <env> <backup folder>   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
-[ -f "$SRC/control.archive.gz" ] || { echo "No control.archive.gz in '$SRC'." >&2; exit 1; }
+[ -d "$SRC" ] || { echo "No backup folder '$SRC'." >&2; exit 1; }
 SRC="$(cd "$SRC" && pwd)"
 # shellcheck source=env.sh
 . "$SCRIPT_DIR/env.sh"
+verify_backup "$SRC"
 MONGO_TOOLS_IMAGE="${MONGO_TOOLS_IMAGE:-mongo:7}"
 AWS_CLI_IMAGE="${AWS_CLI_IMAGE:-amazon/aws-cli:2.43.7}"
 
@@ -30,7 +31,16 @@ docker run --rm "${AS_USER[@]}" ${NET_ARGS[@]+"${NET_ARGS[@]}"} -v "$WORK:/work:
   mongorestore --quiet --config=/work/mongorestore.yaml --drop --gzip --archive=/backup/control.archive.gz
 
 BUCKET="$(env_value control.env FILE_STORAGE_S3_BUCKET)"
-if [ -d "$SRC/storage" ] && [ -n "$BUCKET" ]; then
+storage="$(manifest_value "$SRC" STORAGE)"
+if [ -z "$storage" ]; then
+  # An older backup doesn't say whether it copied the bucket. An empty folder may mean it didn't, and
+  # syncing it back would delete every upload.
+  if [ -n "$(ls -A "$SRC/storage" 2>/dev/null)" ]; then storage=s3; else storage=none; fi
+fi
+if [ "$storage" = none ]; then
+  echo "[restore] no uploads in this backup: the bucket is left as it is"
+elif [ -n "$BUCKET" ]; then
+  mkdir -p "$SRC/storage"
   echo "[restore] storage bucket $BUCKET"
   write_storage_env "$WORK/storage.env"
   ENDPOINT="$(env_value control.env FILE_STORAGE_S3_ENDPOINT)"

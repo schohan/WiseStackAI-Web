@@ -113,6 +113,7 @@ case "$ACTION" in
 
   --rollback)
     target="$(previous_release)"
+    lock_environment rollback
     [ -n "$target" ] && [ -d "$BASE_DIR/releases/$target" ] || die "No previous release to roll back to."
     docker image inspect "$(image_for "$target")" >/dev/null 2>&1 || die "The image for $target is gone."
     log "Rolling back $(current_release) -> $target. Database migrations are NOT reverted."
@@ -126,6 +127,7 @@ case "$ACTION" in
 esac
 
 # ---- Release <git-ref> ----
+lock_environment release
 REF="$ACTION"
 if [ "${SKIP_CHECK_ENV:-0}" = 1 ]; then
   log "Skipping check-env.sh (SKIP_CHECK_ENV=1)"

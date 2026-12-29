@@ -182,6 +182,11 @@ password="$(conf SUPERADMIN_PASSWORD)"
 [ -n "$password" ] || password="$(kept bootstrap.env SUPERADMIN_PASSWORD)"
 if [ -z "$password" ]; then password="$(openssl rand -base64 18 | tr -d '/+=')"; MADE+=(SUPERADMIN_PASSWORD); fi
 
+if [ ! -s "$CONFIG/backup-passphrase" ]; then
+  (umask 077; openssl rand -base64 24 | tr -d '/+=' > "$CONFIG/backup-passphrase")
+  MADE+=(backup-passphrase)
+fi
+
 # line <KEY> <value>: KEY=value, or nothing when the value is empty.
 line() { if [ -n "$2" ]; then printf '%s=%s\n' "$1" "$2"; fi; }
 umask 077
@@ -199,6 +204,8 @@ NEW="$(mktemp -d "$CONFIG/new.XXXXXX")"
   line BACKUP_BEFORE_RELEASE 1
   line BACKUP_KEEP "$(conf BACKUP_KEEP 14)"
   line MONITORING "$(conf MONITORING 0)"
+  # So that backups hold the settings file too, encrypted.
+  line SETUP_CONF "$CONF"
 } > "$NEW/deploy.env"
 {
   echo "# Written by deploy/server/setup.sh from $CONF (and its .app.env). Change those, not this one."
@@ -320,8 +327,12 @@ say "Done: $ENVIRONMENT runs ${target:0:12} at $url"
 "$OPS" status "$ENVIRONMENT" | grep -E "^readiness:" || true
 if [ "${#MADE[@]}" -gt 0 ]; then
   note "Made on this run and kept in $CONFIG: ${MADE[*]}."
-  note "Save BETTER_AUTH_SECRET and PROVIDER_CREDENTIALS_KEY (in $CONFIG/control.env) in your password manager."
 fi
+case " ${MADE[*]-} " in
+  *" backup-passphrase "*)
+    note "Save the backup passphrase in your password manager: $(cat "$CONFIG/backup-passphrase")"
+    note "It opens the settings and secrets kept in each backup. See it again: $OPS secrets $ENVIRONMENT passphrase" ;;
+esac
 case " ${MADE[*]-} " in
   *" SUPERADMIN_PASSWORD "*) note "First sign-in: $(conf SUPERADMIN_EMAIL) with password $password (shown once; change it after signing in)." ;;
 esac

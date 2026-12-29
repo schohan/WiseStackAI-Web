@@ -147,6 +147,7 @@ if [ -f "$CONFIG_DIR/backup.env" ]; then
 else
   info "no backup.env: backups stay on this host only"
 fi
+[ -s "$PASSPHRASE_FILE" ] || warn "no backup passphrase: the settings and secrets are left out of backups (deploy/ops secrets $ENVIRONMENT passphrase)"
 if [ "$MONITORING" = 1 ]; then
   if [ -f "$CONFIG_DIR/monitoring.env" ]; then
     optional_file monitoring.env GRAFANA_LOGS_URL GRAFANA_LOGS_USER GRAFANA_METRICS_URL GRAFANA_METRICS_USER GRAFANA_PUSH_TOKEN

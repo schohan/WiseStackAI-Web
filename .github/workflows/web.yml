@@ -109,7 +109,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: shellcheck deploy/
         run: |
-          docker run --rm -v "$PWD/deploy:/mnt" -w /mnt koalaman/shellcheck:stable -x -S warning ops $(cd deploy && ls vps/*.sh) server/setup.sh
+          docker run --rm -v "$PWD/deploy:/mnt" -w /mnt koalaman/shellcheck:stable -x -S warning ops $(cd deploy && ls vps/*.sh) server/setup.sh server/recover.sh
       - name: Compose file resolves
         run: |
           mkdir -p /tmp/cfg && touch /tmp/cfg/control.env /tmp/cfg/bootstrap.env
@@ -134,6 +134,13 @@ jobs:
         run: deploy/ops smoke dev
       - name: One maintenance pass
         run: deploy/ops maintenance dev
+      - name: Back up, rehearse the restore, restore
+        run: |
+          openssl rand -hex 16 > deploy/.local/dev/backup-passphrase && chmod 600 deploy/.local/dev/backup-passphrase
+          deploy/ops backup dev
+          deploy/ops rehearse dev
+          OPS_YES=1 deploy/ops restore dev "$(ls deploy/.local/dev/backups/dev | tail -1)"
+          OPS_YES=1 deploy/ops secrets dev rotate keys
       - name: Status
         if: always()
         run: deploy/ops status dev || true

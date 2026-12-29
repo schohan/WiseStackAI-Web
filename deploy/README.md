@@ -56,7 +56,11 @@ These are the same on both:
 
 | Task | Command | Guide |
 | --- | --- | --- |
-| See if it's healthy | `deploy/ops status <env>` | [Commands](#deployops) |
+| See if it's healthy | `deploy/ops health <env>` | [Runbook 26](../docs/runbooks/26-routine-checks.md) |
+| Stop, start or restart it | `deploy/ops stop <env>`, `start`, `restart` | [Runbook 24](../docs/runbooks/24-release-stop-start.md) |
+| Prove a backup can be restored | `deploy/ops rehearse <env>` | [Runbook 23](../docs/runbooks/23-rehearse-a-restore.md) |
+| Save or replace a secret | `deploy/ops secrets <env> …` | [Runbook 25](../docs/runbooks/25-secrets.md) |
+| Rebuild a lost server | `deploy/server/recover.sh`, then `setup.sh` | [Runbook 27](../docs/runbooks/27-rebuild-a-lost-server.md) |
 | Read logs | `deploy/ops logs <env>` | [Runbook 17](../docs/runbooks/17-logs.md) |
 | Follow one failing request | `deploy/ops trace <env> <id>` | [Runbook 16](../docs/runbooks/16-trace-a-request.md) |
 | Back up or restore | `deploy/ops backup <env>`, `deploy/ops restore <env> <folder>` | [Runbook 19](../docs/runbooks/19-backups-and-restore.md) |
@@ -119,8 +123,12 @@ One script for the developer and the sysadmin. Every command takes an environmen
 | `ops migrate <env>` / `ops maintenance <env>` | Run a one-off command now |
 | `ops reset-password <env>` | Set the superadmin's password to `SUPERADMIN_PASSWORD` from `bootstrap.env` |
 | `ops smoke <env>` | One mock Quick Compare through gateway, web and worker (mock stacks only; adds test data) |
-| `ops backup <env>` / `ops restore <env> <folder>` | Database dump and bucket copy; restore asks first, and stops web, worker and scheduler while it runs ([vps/backup.sh](vps/backup.sh), [vps/restore.sh](vps/restore.sh)) |
+| `ops backup <env>` / `ops restore <env> <folder>` | Database, bucket and encrypted settings, with checksums; restore checks the backup, asks first, stops web, worker and scheduler, and backs up what it replaces ([vps/backup.sh](vps/backup.sh), [vps/restore.sh](vps/restore.sh)) |
 | `ops backup <env> --schedule ['m h * * *']` / `ops offsite <env> list\|fetch <name>` | Nightly backups in the user's crontab; off-site copies in the bucket named by `backup.env` ([vps/offsite.sh](vps/offsite.sh)) |
+| `ops rehearse <env> [<backup>] [--local]` | Restore a backup into a throwaway copy and start the app on it; live data isn't changed ([vps/rehearse.sh](vps/rehearse.sh), [runbook 23](../docs/runbooks/23-rehearse-a-restore.md)) |
+| `ops secrets <env> passphrase\|check\|rotate auth\|rotate keys` | Show or check the secrets to keep elsewhere, and replace them ([vps/secrets.sh](vps/secrets.sh), [runbook 25](../docs/runbooks/25-secrets.md)) |
+| `ops health <env>` | App, jobs, disk, memory and backups in one list; exit 1 on a failure ([vps/health.sh](vps/health.sh)) |
+| `ops stop <env>` / `ops start <env>` / `ops restart <env> [role]` | Stop, start (also applies changed settings) or restart, waiting until healthy |
 | `ops alerts <env> <grafana-url>` | Create or update the environment's alerts in Grafana ([monitoring/alerts.mjs](monitoring/alerts.mjs), [runbook 22](../docs/runbooks/22-monitoring-and-alerts.md)) |
 | `ops tenant <env> <org-id> [--delete]` | Count one organization's database records, or delete them for good once it is suspended (asks first; [scripts/tenant-data.js](../scripts/tenant-data.js), [runbook 12](../docs/runbooks/12-org-suspension-and-deletion.md#delete-a-tenants-data-for-good)) |
 | `ops shell <env> [mongo]` | A shell in a web container, or `mongosh` on the env's database |
@@ -251,6 +259,10 @@ Run both under a service manager that restarts them and collects stdout. A job w
 | [vps/env.sh](vps/env.sh) | Shared loader: finds the environment's folders, reads `deploy.env`, derives URLs, profiles and replica counts |
 | [vps/release.sh](vps/release.sh) | Build a git ref, back up, migrate, start, verify, auto-rollback |
 | [vps/backup.sh](vps/backup.sh) / [vps/restore.sh](vps/restore.sh) | Database dump and bucket copy, and their restore |
+| [vps/backup-files.sh](vps/backup-files.sh) | What a backup folder holds, how it is checked, and the lock that keeps two operations apart |
+| [vps/rehearse.sh](vps/rehearse.sh), [vps/secrets.sh](vps/secrets.sh), [vps/health.sh](vps/health.sh) | `ops rehearse`, `ops secrets`, `ops health` |
+| [restored-data.mjs](restored-data.mjs) | Checks a restored database, and re-encrypts saved provider keys |
+| [server/recover.sh](server/recover.sh) | Gets a lost server's settings back from its off-site backup |
 | [vps/offsite.sh](vps/offsite.sh) | Off-site copies of backups: upload, list, fetch |
 | [vps/env/](vps/env/) | Templates for `deploy.env`, `control.env` and `bootstrap.env`, and the optional `backup.env` and `monitoring.env` |
 

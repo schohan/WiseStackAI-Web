@@ -6,9 +6,9 @@ An environment's data lives in three places, and a usable backup needs all three
 | --- | --- | --- |
 | The database (`wisestack_<env>`): every tenant, user, job, ledger and audit entry | MongoDB | `deploy/ops backup`, Atlas cloud backup |
 | Uploads (case files, attachments, drafting sources) | The S3-compatible bucket, under `<FILE_STORAGE_S3_PREFIX><org-id>/` | `deploy/ops backup` (copies the bucket), bucket versioning |
-| The settings and secrets (`deploy.env`, `control.env`, `bootstrap.env`) | `~/wisestack/<env>/config/` | **You**: your password manager or secret store |
+| The settings and secrets (`deploy.env`, `control.env`, `bootstrap.env`) | `~/wisestack/<env>/config/` | `deploy/ops backup`, encrypted with the backup passphrase. **You** keep the passphrase, in your password manager ([runbook 25](25-secrets.md)) |
 
-Without `PROVIDER_CREDENTIALS_KEY`, the saved provider keys in a restored database can't be read. Without `BETTER_AUTH_SECRET`, every user is signed out. Keep both, for every environment, somewhere other than the server.
+Without `PROVIDER_CREDENTIALS_KEY`, the saved provider keys in a restored database can't be read. Without `BETTER_AUTH_SECRET`, every user is signed out. Both are in each backup made since the environment has a backup passphrase (`deploy/ops secrets <env> passphrase`), and in none from before.
 
 ## Docker stacks: `deploy/ops backup`
 
@@ -19,9 +19,11 @@ deploy/ops backup production
 It writes `~/wisestack/backups/<env>/<UTC timestamp>/` on a server (`deploy/.local/<env>/backups/<env>/` on a laptop) containing:
 
 - `control.archive.gz`: a `mongodump` of the database, gzipped;
-- `storage/`: a copy of the bucket (only when `FILE_STORAGE_PROVIDER=s3`).
+- `storage/`: a copy of the bucket (only when `FILE_STORAGE_PROVIDER=s3`);
+- `config.tar.gz.enc`: the settings files and `setup.conf`, encrypted (only with a backup passphrase);
+- `manifest.env` and `SHA256SUMS`: what it is a backup of, and checksums to prove it is undamaged.
 
-It keeps the newest `BACKUP_KEEP` backups (default 14, in `deploy.env`) and deletes older ones. `BACKUP_DIR` moves them. It works with every `DB_MODE` (in the stack, on the host, Atlas) and reaches the database the way the app does. `deploy/ops release` also takes one before each migration (`BACKUP_BEFORE_RELEASE=1`, the server default).
+While a backup is being made its folder is named `.partial`, and it keeps that name if it fails: it can't be restored and doesn't count. It keeps the newest `BACKUP_KEEP` good backups (default 14, in `deploy.env`) and deletes older ones, only after a new good one is finished. Of failed ones it keeps the newest, to look into. `BACKUP_DIR` moves them. It works with every `DB_MODE` (in the stack, on the host, Atlas) and reaches the database the way the app does. `deploy/ops release` also takes one before each migration (`BACKUP_BEFORE_RELEASE=1`, the server default).
 
 ### Schedule it
 
@@ -54,24 +56,31 @@ On Cloud Run or Fargate there is no `deploy/ops`: rely on Atlas backup and bucke
 
 ## Restore
 
-Rehearse on staging first ([staging acceptance](../release/staging-acceptance.md), row 15), and every few months after.
+**This replaces the live data.** To only prove that a backup works, [rehearse it](23-rehearse-a-restore.md) instead: that changes nothing.
 
 ```bash
-deploy/ops restore staging ~/wisestack/backups/staging/20261207T031500Z
+ls ~/wisestack/backups/staging                       # choose one; off-site only: deploy/ops offsite staging fetch <name>
+deploy/ops rehearse staging 20261207T031500Z --local  # prove it first
+deploy/ops restore staging 20261207T031500Z
 ```
 
-It asks first (`OPS_YES=1` answers yes for scripts), then:
+It checks the backup (complete, undamaged, and of this environment) and stops there if it isn't. Then it asks you to type the environment's name (`OPS_YES=1` answers for scripts), and:
 
 1. stops web, worker and scheduler, so nothing writes during the restore;
-2. runs `mongorestore --drop`: every collection in the backup replaces the current one. Collections created after the backup (by a newer migration) stay;
-3. syncs `storage/` back into the bucket; uploads added since the backup are deleted;
-4. starts web, worker and scheduler again, even if the restore failed.
+2. backs up what is there now, so that the restore can be undone. If that fails, nothing is restored; `SKIP_SAFETY_BACKUP=1` goes on without it, for when the live database is beyond saving;
+3. runs `mongorestore --drop`: every collection in the backup replaces the current one. Collections created after the backup (by a newer migration) stay;
+4. syncs `storage/` back into the bucket; uploads added since the backup are deleted;
+5. if the backup was made under another `PROVIDER_CREDENTIALS_KEY`, moves its saved provider keys to this server's;
+6. runs this release's migrations on it (`--no-migrate` skips them);
+7. starts web, worker and scheduler again, even if the restore failed.
 
-Check: `deploy/ops status <env>` shows `readyz` ok, sign in, and open a recent project.
+**To undo it,** run the command it prints at the end: a restore of the backup from step 2.
+
+Check: `deploy/ops health <env>` shows no `FAIL`, sign in, and open a recent project.
 
 **Point-in-time (Atlas).** In Atlas: the cluster → Backup → Restore → choose the time → restore to the same cluster, or to a new cluster for inspection. Stop the app first on a VPS (`deploy/vps/release.sh <env> --compose stop web worker scheduler`), and start it after.
 
-**After restoring an older backup**, release the code that matches it (`deploy/ops rollback <env>`, or `release <env> <tag>`): newer code may need migrations the old data hasn't had. Migrations apply on the next release.
+**To go back to an older release and its data,** roll back the code first (`deploy/ops rollback <env>`, or `release <env> <tag>`), then restore. The other way round, the newer release's migrations run on the old data ([runbook 24](24-release-stop-start.md#roll-back)).
 
 **Production data into staging,** to reproduce a problem: add `--nsFrom 'wisestack_production.*' --nsTo 'wisestack_staging.*'` to a manual `mongorestore` (see [VPS playbook: restore](../../deploy/vps/README.md#restore)). Staging then holds real customer data: treat it like production, and suspend outgoing email first (`USE_REAL_EMAIL_SERVICE` unset). Never restore staging into production.
 
@@ -79,7 +88,5 @@ Check: `deploy/ops status <env>` shows `readyz` ok, sign in, and open a recent p
 
 ## Check your backups
 
-- `ls -lt ~/wisestack/backups/<env>/ | head` shows a folder from last night, and `tail ~/wisestack/backups/backup.log` shows `[backup] wrote …`.
-- The archive isn't tiny: `du -sh ~/wisestack/backups/<env>/*/control.archive.gz`.
-- `deploy/ops offsite <env> list` shows last night's copy.
-- Once a quarter, restore the latest production backup into staging and sign in.
+- `deploy/ops health <env>` shows the newest backup here and off-site, and fails when either is over 30 hours old ([runbook 26](26-routine-checks.md)).
+- `deploy/ops rehearse <env>`, every three months: [runbook 23](23-rehearse-a-restore.md).

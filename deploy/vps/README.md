@@ -110,7 +110,7 @@ chmod 600 *.env
 
 Generate each secret with `openssl rand -hex 32` (`openssl rand -base64 32` for `PROVIDER_CREDENTIALS_KEY`). Never reuse a value across environments.
 
-Store `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` in your password manager too. Losing them logs everyone out or loses saved provider keys. `control.env` uses Docker's raw format: `KEY=value`, with no quotes and no `export`.
+Then run `deploy/ops secrets <env> passphrase` once the first release is up, and save the passphrase it shows in your password manager. It puts `BETTER_AUTH_SECRET`, `PROVIDER_CREDENTIALS_KEY` and the other settings into each backup, encrypted ([runbook 25](../../docs/runbooks/25-secrets.md)). Losing those two logs everyone out or loses saved provider keys. `control.env` uses Docker's raw format: `KEY=value`, with no quotes and no `export`.
 
 Each app container checks its own settings when it starts and exits with a list of what is missing. For the optional settings (features, email, social sign-in, Stripe, storage endpoints, logging), see [control.env.example](env/control.env.example), [run without containers](../README.md#run-without-containers), [sign-in setup](../../docs/auth-setup.md) and [production readiness](../../docs/production-readiness.md#deploy-settings).
 
@@ -176,17 +176,17 @@ This starts the previous release's images. It **does not** revert the database.
 ~/wisestack/staging/current/deploy/ops backup staging --schedule
 ```
 
-Each run writes `~/wisestack/backups/<env>/<timestamp>/` with `control.archive.gz` (mongodump) and `storage/` (a copy of the bucket), and keeps the newest `BACKUP_KEEP` (default 14). With a `backup.env`, each also goes to a second bucket ([runbook 19](../../docs/runbooks/19-backups-and-restore.md#copy-it-off-the-host)). On production, rely on Atlas cloud backup as the primary database backup, and turn on versioning for the bucket.
+Each run writes `~/wisestack/backups/<env>/<timestamp>/` with `control.archive.gz` (mongodump) and `storage/` (a copy of the bucket), the settings encrypted, and checksums, and keeps the newest `BACKUP_KEEP` good ones (default 14). With a `backup.env`, each also goes to a second bucket ([runbook 19](../../docs/runbooks/19-backups-and-restore.md#copy-it-off-the-host)). On production, rely on Atlas cloud backup as the primary database backup, and turn on versioning for the bucket.
 
 ## Restore
 
-Rehearse this on staging before production (acceptance row 15).
+`deploy/ops rehearse staging` proves that a backup restores without touching live data ([runbook 23](../../docs/runbooks/23-rehearse-a-restore.md)). A real restore, for acceptance row 15:
 
 ```bash
 ~/wisestack/staging/current/deploy/ops restore staging ~/wisestack/backups/staging/20261207T031500Z
 ```
 
-It asks first (`OPS_YES=1` skips the question), stops web, worker and scheduler, runs `mongorestore --drop` and syncs `storage/` back into the bucket (files added since the backup are deleted), then starts them again.
+It checks the backup, asks first (`OPS_YES=1` skips the question), stops web, worker and scheduler, backs up what is there now, runs `mongorestore --drop` and syncs `storage/` back into the bucket (files added since the backup are deleted), runs migrations, then starts them again. At the end it prints the command that undoes it.
 
 `--drop` replaces each collection that is in the archive. Collections created after the backup, by a newer migration for example, are left in place. For an exact copy, drop the database first in the Atlas UI.
 
@@ -202,9 +202,10 @@ It asks first (`OPS_YES=1` skips the question), stops web, worker and scheduler,
 | More capacity | `deploy/ops scale <env> web=N worker=N` |
 | Maintenance now | `deploy/ops maintenance <env>` (the scheduler runs it every 5 minutes; a lease stops two passes overlapping) |
 | A shell, or mongosh | `deploy/ops shell <env>` / `deploy/ops shell <env> mongo` |
-| Restart one service | `deploy/vps/release.sh <env> --compose restart web` |
+| Health, in one list | `deploy/ops health <env>` ([runbook 26](../../docs/runbooks/26-routine-checks.md)) |
+| Stop, start, or restart one service | `deploy/ops stop <env>`, `deploy/ops start <env>`, `deploy/ops restart <env> web` |
 | Stuck job | [Triage flow](../../docs/02-architecture/04-infrastructure.md#triage-a-stuck-job), Platform Ops → Job queue, and the [benchmark runbook](../../docs/runbooks/08-benchmark-runs.md) |
-| Apply an env file change | `deploy/vps/release.sh <env> --compose up -d --wait` |
+| Apply an env file change | `deploy/ops start <env>` |
 | Reset the superadmin password | Put the new password in `bootstrap.env`, then `deploy/ops reset-password <env>` |
 
 **Moving later.** To move to a dedicated VM, run the same playbook on the new host and add its IP to Atlas. With external storage the bucket stays where it is; with `STORAGE_MODE=container`, restore a backup on the new host. Switch DNS, then remove the old IP.

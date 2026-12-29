@@ -3523,3 +3523,14 @@ A light stand-in for Grafana or Elasticsearch on Platform Ops → Logs, until on
 - [x] Sign-ins, sign-ups, accepted invites, new organizations, page views, platform-admin calls and Stripe events now carry their user or organization.
 - [x] Chart over time that narrows the range, timeline panel, All lines view, searches kept in the address, View logs on the tenant page.
 - [x] `trace` and the page share one reader.
+
+# Step-by-step operations with scripts (2026-12-29)
+
+- [x] `deploy/ops rehearse`: restore a backup into a throwaway copy on a closed network and start the app on it.
+- [x] Backups are named `.partial` until finished, have checksums and a manifest, and only good ones count toward `BACKUP_KEEP`.
+- [x] The settings and secrets go into each backup, encrypted with a passphrase kept in the password manager.
+- [x] `ops restore` checks the backup, backs up what it replaces, handles a changed `PROVIDER_CREDENTIALS_KEY`, runs migrations and prints its undo.
+- [x] `ops secrets`, `ops health`, `ops stop|start|restart`, `deploy/server/recover.sh`, and one lock for them all.
+- [x] Runbooks 23 to 27.
+- [ ] Rehearse on the real staging server, and save its passphrase.
+- [ ] Rebuild once on a second machine (runbook 27).

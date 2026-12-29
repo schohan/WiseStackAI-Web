@@ -84,6 +84,9 @@ if [ "$MONITORING" = 1 ]; then mkdir -p "$METRICS_DIR" && chmod 755 "$METRICS_DI
 export ENVIRONMENT ON_LAPTOP CONFIG_DIR BASE_DIR BACKUP_DIR SITE_DOMAIN DB_MODE STORAGE_MODE TLS_MODE PUBLIC_URL \
   SITE_ADDRESS CADDY_TLS WEB_REPLICAS WORKER_REPLICAS HTTP_PORT HTTPS_PORT COMPOSE_PROJECT METRICS_DIR MONITORING
 
+# shellcheck source=backup-files.sh
+. "$DEPLOY_DIR/vps/backup-files.sh"
+
 # env_value <file> <KEY>: value of KEY in a raw env file under CONFIG_DIR.
 env_value() { grep -E "^$2=" "$CONFIG_DIR/$1" 2>/dev/null | tail -1 | cut -d= -f2- || true; }
 

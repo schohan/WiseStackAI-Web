@@ -2,7 +2,7 @@
 # Off-site copies of backups, in the bucket named by backup.env.
 #   offsite.sh <env> upload <backup folder>   copy a finished backup (backup.sh runs this)
 #   offsite.sh <env> list                     names of the complete copies, oldest first
-#   offsite.sh <env> fetch <name>             download one into $BACKUP_DIR/<env>/<name>
+#   offsite.sh <env> fetch <name> [folder]    download one into $BACKUP_DIR/<env>/<name>, or <folder>/<name>
 # Copies are s3://<bucket>/<prefix><env>/<UTC timestamp>/. The database archive goes last, so a folder
 # without one is an upload that broke off. Nothing here deletes copies: the bucket's lifecycle rule does.
 set -euo pipefail
@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENVIRONMENT="$(normalize_environment "${1:-}")"
 ACTION="${2:-}"
 TARGET="${3:-}"
-usage() { echo "Usage: $0 <env> upload <backup folder> | list | fetch <name>   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
+usage() { echo "Usage: $0 <env> upload <backup folder> | list | fetch <name> [folder]   env: $ENVIRONMENT_NAMES" >&2; exit 1; }
 is_environment "$ENVIRONMENT" || usage
 # shellcheck source=env.sh
 . "$SCRIPT_DIR/env.sh"
@@ -46,16 +46,23 @@ case "$ACTION" in
     if [ -d "$TARGET/storage" ]; then
       aws_s3 "$TARGET" cp --recursive --only-show-errors /backup/storage "$REMOTE/$name/storage"
     fi
+    for f in config.tar.gz.enc manifest.env SHA256SUMS; do
+      if [ -f "$TARGET/$f" ]; then aws_s3 "$TARGET" cp --only-show-errors "/backup/$f" "$REMOTE/$name/$f"; fi
+    done
     aws_s3 "$TARGET" cp --only-show-errors /backup/control.archive.gz "$REMOTE/$name/control.archive.gz"
     record_backup offsite
     echo "[offsite] done" ;;
   list)
-    aws_s3 "$WORK" ls --recursive "$REMOTE/" > "$WORK/all" || true
+    # An empty folder also makes ls fail, silently; anything it says is a real error.
+    aws_s3 "$WORK" ls --recursive "$REMOTE/" > "$WORK/all" 2> "$WORK/err" || {
+      if [ -s "$WORK/err" ]; then cat "$WORK/err" >&2; echo "[offsite] Can't list $REMOTE/." >&2; exit 1; fi
+    }
     sed -nE "s|.*/([0-9]{8}T[0-9]{6}Z)/control\\.archive\\.gz\$|\\1|p" "$WORK/all" | sort ;;
   fetch)
     [[ "$TARGET" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || { echo "[offsite] Give a name from 'list', such as 20261220T081500Z." >&2; exit 1; }
-    dest="$BACKUP_DIR/$ENVIRONMENT/$TARGET"
+    dest="${4:-$BACKUP_DIR/$ENVIRONMENT}/$TARGET"
     [ ! -e "$dest" ] || { echo "[offsite] $dest already exists." >&2; exit 1; }
+    rm -rf "$dest.partial"
     mkdir -p "$dest.partial"
     aws_s3 "$dest.partial" cp --recursive --only-show-errors "$REMOTE/$TARGET" /backup
     if [ ! -f "$dest.partial/control.archive.gz" ]; then
@@ -63,7 +70,9 @@ case "$ACTION" in
       echo "[offsite] $REMOTE/$TARGET has no complete backup." >&2; exit 1
     fi
     mkdir -p "$dest.partial/storage"
+    # Checked under its final name (verify_backup refuses .partial), and put back if it is damaged.
     mv "$dest.partial" "$dest"
+    verify_backup "$dest" || { mv "$dest" "$dest.partial"; echo "[offsite] The copy that arrived is damaged: $dest.partial" >&2; exit 1; }
     echo "[offsite] fetched $dest" ;;
   *) usage ;;
 esac

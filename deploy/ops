@@ -44,7 +44,14 @@ On a server (settings in ~/wisestack/<env>/config/)
   release <env> <git-ref>         Build, back up, migrate, start, verify; rolls back on failure.
   rollback <env>                  Start the previous release (asks first; no database changes).
 
+  stop <env>                      Stop the app, keeping its data (asks first). MongoDB in the stack stops too.
+  start <env>                     Start it, or apply a changed settings file, and wait until it is healthy.
+  restart <env> [web|worker|scheduler|gateway]
+                                  Restart one role, or all of them.
+
 Look
+  health <env>                    Everything that can quietly go wrong, in one list: app, jobs, disk,
+                                  memory, backups. Changes nothing; exit 1 if something failed.
   status <env>                    Containers, replica counts and health.
   logs <env> [web|worker|scheduler|gateway] [--since 10m]
                                   Logs (JSON on stdout) of one role, or all; follows on a terminal.
@@ -69,8 +76,17 @@ Change
                                   this user's crontab, by default nightly at 03:15 (safe to rerun).
   offsite <env> list              Backups in the off-site bucket.
   offsite <env> fetch <name>      Download one into the env's backup folder, ready to restore.
-  restore <env> <backup-folder>   Stop the app, replace the database and bucket with a backup,
-                                  start it again (asks first).
+  rehearse <env> [<backup>] [--local]
+                                  Prove a backup restores, on a throwaway copy: the live database and
+                                  uploads aren't changed. Default: the newest off-site copy.
+  restore <env> <backup> [--no-migrate]
+                                  Replace the live database and uploads with a backup (a name or a
+                                  folder; asks first). Checks it, stops the app, backs up what is there
+                                  now, restores, runs migrations and starts the app again.
+  secrets <env> passphrase        Show the backup passphrase (made the first time), to save elsewhere.
+  secrets <env> check             Compare your password manager's copies with this server.
+  secrets <env> rotate auth|keys  Replace BETTER_AUTH_SECRET (signs everyone out) or
+                                  PROVIDER_CREDENTIALS_KEY (re-encrypts saved provider keys).
   tenant <env> <org-id> [--delete]
                                   Count one organization's records in the database; --delete
                                   removes them for good (org must be suspended; asks first).
@@ -88,6 +104,14 @@ EOF
 
 say() { printf '[ops] %s\n' "$*"; }
 die() { printf '[ops] ERROR: %s\n' "$*" >&2; exit 1; }
+# confirm_name <question>: for what replaces or stops live data: type the environment's name.
+confirm_name() {
+  [ "${OPS_YES:-0}" = 1 ] && return 0
+  [ -t 0 ] || die "$1 Needs confirmation: rerun on a terminal or with OPS_YES=1."
+  local answer
+  read -r -p "[ops] $1 Type $ENVIRONMENT to go on: " answer
+  [ "$answer" = "$ENVIRONMENT" ] || die "Stopped. Nothing was changed."
+}
 confirm() { # confirm <question>: yes/no on a terminal; OPS_YES=1 answers yes.
   [ "${OPS_YES:-0}" = 1 ] && return 0
   [ -t 0 ] || die "$1 Needs confirmation: rerun on a terminal or with OPS_YES=1."
@@ -360,6 +384,34 @@ cmd_status() {
   else echo "readiness:   $PUBLIC_URL/api/readyz NOT ready"; fi
 }
 
+cmd_health() { load_env "$1"; "$VPS_DIR/health.sh" "$ENVIRONMENT"; }
+
+cmd_stop() {
+  load_env "$1"
+  confirm "Stop $ENVIRONMENT? Nobody can use it until deploy/ops start $ENVIRONMENT. Its data is kept."
+  lock_environment stop
+  compose stop
+  say "$ENVIRONMENT is stopped."
+}
+
+start_stack() { compose up -d --remove-orphans --wait --wait-timeout 300; }
+cmd_start() {
+  load_env "$1"
+  lock_environment start
+  start_stack || die "Not healthy yet: deploy/ops status $ENVIRONMENT, then deploy/ops logs $ENVIRONMENT web."
+  say "$ENVIRONMENT is up at $PUBLIC_URL"
+}
+
+cmd_restart() {
+  load_env "$1"
+  local role="${2:-}" roles=(web worker scheduler gateway)
+  case "$role" in '') ;; web|worker|scheduler|gateway) roles=("$role") ;; *) die "Restart web, worker, scheduler or gateway (got '$role')." ;; esac
+  say "Restarting ${roles[*]} on $ENVIRONMENT"
+  compose restart "${roles[@]}"
+  start_stack || die "Not healthy yet: deploy/ops logs $ENVIRONMENT ${roles[0]}."
+  say "Done."
+}
+
 cmd_logs() {
   load_env "$1"; shift
   local services=()
@@ -488,17 +540,60 @@ cmd_alerts() {
 }
 
 cmd_restore() {
-  local env="$1" folder="${2:-}"
-  [ -n "$folder" ] || die "Usage: deploy/ops restore <env> <backup-folder>"
+  local env="$1" folder="${2:-}" migrate=1
+  [ -n "$folder" ] || die "Usage: deploy/ops restore <env> <backup name or folder> [--no-migrate]"
+  case "${3:-}" in '') ;; --no-migrate) migrate=0 ;; *) die "Unknown option '$3' (--no-migrate)." ;; esac
   load_env "$env"
-  say "Will replace $ENVIRONMENT's database and bucket with the backup in $folder."
-  confirm "Restore $ENVIRONMENT from $folder? Current data is overwritten."
-  # Nothing may write while the data is replaced. Started again even if the restore fails.
+  case "$folder" in */*) ;; *) folder="$BACKUP_DIR/$ENVIRONMENT/$folder" ;; esac
+  lock_environment restore
+  say "Checking $folder"
+  verify_backup "$folder" || die "Nothing was changed."
+  say "This replaces $ENVIRONMENT's database, and deletes uploads added since that backup. The app is down meanwhile."
+  say "What is there now is backed up first."
+  confirm_name "Restore $ENVIRONMENT from $(basename "$folder")?"
+  # Nothing may write while the data is replaced. Started again whatever happens, also on Ctrl-C.
+  trap 'say "Starting the app again"; start_stack || true' EXIT
   compose stop web worker scheduler
-  local status=0
-  "$VPS_DIR/restore.sh" "$ENVIRONMENT" "$folder" || status=$?
-  compose start web worker scheduler
-  [ "$status" -eq 0 ] || die "Restore failed (exit $status); the app was started again on the data as it is now."
+  local undo=""
+  if [ "${SKIP_SAFETY_BACKUP:-0}" = 1 ]; then say "Not backing up what is there now (SKIP_SAFETY_BACKUP=1)"
+  else
+    # Prunes nothing: the backup being restored may be the oldest one kept.
+    BACKUP_OFFSITE=0 BACKUP_PRUNE=0 "$VPS_DIR/backup.sh" "$ENVIRONMENT" ||
+      die "Couldn't back up what is there now, so nothing was restored. If the live data is beyond saving, rerun with SKIP_SAFETY_BACKUP=1."
+    undo="$(finished_backups | head -1)"
+  fi
+  "$VPS_DIR/restore.sh" "$ENVIRONMENT" "$folder" ||
+    die "The restore failed part way, so the data is incomplete.${undo:+ Go back to how it was: deploy/ops restore $ENVIRONMENT $undo}"
+  "$VPS_DIR/secrets.sh" "$ENVIRONMENT" adopt "$folder" || say "WARNING: saved provider keys may not work: see the line above and docs/runbooks/25-secrets.md."
+  if [ "$migrate" = 1 ]; then
+    compose --profile tools run --rm migrate ||
+      die "The data is back, but this release's migrations fail on it.${undo:+ Go back to how it was: deploy/ops restore $ENVIRONMENT $undo}"
+  fi
+  trap - EXIT
+  start_stack || die "The data is back, but the app isn't healthy: deploy/ops logs $ENVIRONMENT web."
+  say "Restored $ENVIRONMENT from $(basename "$folder").${undo:+ To undo: deploy/ops restore $ENVIRONMENT $undo}"
+}
+
+cmd_rehearse() { load_env "$1"; shift; "$VPS_DIR/rehearse.sh" "$ENVIRONMENT" "$@"; }
+
+cmd_secrets() {
+  load_env "$1"; shift
+  if [ "${1:-}" != rotate ]; then "$VPS_DIR/secrets.sh" "$ENVIRONMENT" "$@"; return; fi
+  case "${2:-}" in
+    auth) confirm_name "A new BETTER_AUTH_SECRET signs everyone out of $ENVIRONMENT, you included." ;;
+    keys) confirm_name "A new PROVIDER_CREDENTIALS_KEY re-encrypts the saved provider keys. $ENVIRONMENT is down for a minute or two." ;;
+    *) die "Usage: deploy/ops secrets <env> rotate auth|keys" ;;
+  esac
+  lock_environment "key change"
+  trap 'say "Starting the app again"; start_stack || true' EXIT
+  compose stop web worker scheduler
+  BACKUP_OFFSITE=0 BACKUP_PRUNE=0 "$VPS_DIR/backup.sh" "$ENVIRONMENT" || die "The backup before the change failed, so nothing was changed."
+  "$VPS_DIR/secrets.sh" "$ENVIRONMENT" rotate "$2" || die "Not finished. Run the same command again once the cause is fixed."
+  trap - EXIT
+  start_stack || die "The new secret is in place, but the app isn't healthy: deploy/ops logs $ENVIRONMENT web."
+  say "Done. Taking a backup that holds the new secret"
+  "$VPS_DIR/backup.sh" "$ENVIRONMENT" || say "WARNING: that backup failed. Run deploy/ops backup $ENVIRONMENT."
+  say "If you keep this secret in your password manager, replace it there: it is in $CONFIG_DIR/control.env."
 }
 
 cmd_tenant() {
@@ -575,7 +670,7 @@ case "$command" in
   help|-h|--help) usage ;;
   image) cmd_image "$@" ;;
   db) cmd_db "$@" ;;
-  init|up|down|status|logs|trace|scale|migrate|maintenance|reset-password|shell|smoke|backup|offsite|alerts|restore|tenant|release|rollback|check|provision)
+  init|up|down|status|logs|trace|scale|migrate|maintenance|reset-password|shell|smoke|stop|start|restart|health|rehearse|secrets|backup|offsite|alerts|restore|tenant|release|rollback|check|provision)
     [ $# -gt 0 ] || die "deploy/ops $command needs an environment ($ENVIRONMENT_NAMES)."
     "cmd_${command//-/_}" "$@" ;;
   *) usage >&2; die "Unknown command '$command'." ;;

@@ -132,7 +132,7 @@ On the way it asks for your password once, for `sudo`, to prepare the server. Th
 6. **Backups:** adds the nightly backup to your crontab and takes the first one.
 7. **Alerts:** asks for a Grafana token and loads the alerts ([runbook 22](22-monitoring-and-alerts.md#load-the-alerts)). Press Enter to skip; the next run asks again.
 
-At the end it shows the address and, once only, the superadmin password it made. Save `BETTER_AUTH_SECRET` and `PROVIDER_CREDENTIALS_KEY` from `~/wisestack/staging/config/control.env` in your password manager. A restored backup is of little use without them.
+At the end it shows the address and, once only, the superadmin password it made. It also shows the **backup passphrase**. Save it in your password manager: it opens the settings and secrets kept in each backup, and rebuilding a lost server needs it ([runbook 25](25-secrets.md#save-the-backup-passphrase)).
 
 ### 6. Open it from your devices
 
@@ -152,7 +152,8 @@ Do all of these once, in mock mode:
 - [ ] Sign in, change the superadmin password, and upload a document image to a dataset. It shows again after a reload, so the app can use the Tigris bucket.
 - [ ] Logs arrive: in Grafana → Explore → Loki, `{env="staging"}` shows lines.
 - [ ] An alert reaches you: `docker stop wisestack-staging-scheduler-1`, wait about 40 minutes for "scheduler has stopped", then `docker start wisestack-staging-scheduler-1`.
-- [ ] Restore works from the off-site copy: move the newest folder out of `~/wisestack/backups/staging/`, then `deploy/ops offsite staging fetch <name>` and `deploy/ops restore staging ~/wisestack/backups/staging/<name>`.
+- [ ] `deploy/ops rehearse staging` ends in `RESULT: PASSED`: the off-site copy can be restored ([runbook 23](23-rehearse-a-restore.md)).
+- [ ] `deploy/ops secrets staging check` says the passphrase in your password manager `matches`.
 - [ ] Rerunning `setup.sh` with nothing changed says the commit "is already live". After a new commit on `main`, it releases that one, and `deploy/ops rollback staging` goes back.
 - [ ] The app returns by itself after `sudo reboot`.
 
@@ -185,8 +186,10 @@ Run the script as root on a fresh server, with `FIREWALL=1`. It creates the `wis
 
 | When | What |
 | --- | --- |
+| Weekly | `deploy/ops health staging` ([runbook 26](26-routine-checks.md)) |
 | Monthly | `sudo apt update && sudo apt upgrade`, and a restart if asked |
-| Every three months | Fetch an off-site backup and restore it |
+| Every three months | `deploy/ops rehearse staging` ([runbook 23](23-rehearse-a-restore.md)) |
+| If the server is lost | [Runbook 27](27-rebuild-a-lost-server.md) |
 
 A snap Docker updates itself and restarts all containers when it does. They come back on their own, and a short "app is not ready" may follow.
 
