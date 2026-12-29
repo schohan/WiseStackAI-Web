@@ -105,7 +105,7 @@
 			const payload = await post(item);
 			if (!payload?.copied) return;
 			if (payload.benchmarkId) {
-				window.location.href = FIND_ROUTES.projectBenchmarkNew(
+				window.location.href = FIND_ROUTES.projectDatasetTestNew(
 					projectId,
 					{ benchmarkId: payload.benchmarkId },
 				);

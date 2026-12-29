@@ -228,7 +228,7 @@
 				<a href={REGISTRY_ROUTES.hub} class="btn btn--secondary whitespace-nowrap text-sm">Add models</a>
 			{/if}
 {#if canBenchmark}
-				<button type="button" class="btn btn--primary text-sm" onclick={() => (benchmarkOpen = true)}>Benchmark</button>
+				<button type="button" class="btn btn--primary text-sm" onclick={() => (benchmarkOpen = true)}>Test on a dataset</button>
 			{/if}
 			<button type="button" class="btn btn--secondary text-sm" popovertarget="collection-actions">
 				More actions
@@ -307,7 +307,7 @@
 		{/if}
 		{#if unresolved.length > 0}
 			<p class="mt-3 text-xs text-amber-700 dark:text-amber-400">
-				{unresolved.length} model(s) are not linked to the benchmark catalog yet and cannot be used in
+				{unresolved.length} model(s) are not linked to the test catalog yet and cannot be used in
 				benchmarks until matched.
 			</p>
 		{/if}

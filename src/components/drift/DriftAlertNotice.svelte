@@ -58,7 +58,7 @@
 					modelIds: data.prefill.modelIds.join(","),
 					triggeredByDriftAlertId: data.prefill.triggeredByDriftAlertId,
 				});
-				window.location.href = `/app/projects/${projectId}/benchmark/new?${query}`;
+				window.location.href = `${FIND_ROUTES.projectDatasetTestNew(projectId)}?${query}`;
 			}
 		}, "Could not prepare the benchmark");
 </script>
@@ -99,7 +99,7 @@
 		{:else}
 			<div class="flex flex-wrap gap-2">
 				{#if alert.alternativeModelId && alert.status !== "re_evaluating"}
-					<button type="button" class="btn btn--primary btn--sm" disabled={busy} onclick={benchmarkAgain}>Benchmark both models</button>
+					<button type="button" class="btn btn--primary btn--sm" disabled={busy} onclick={benchmarkAgain}>Test both models</button>
 					<button type="button" class="btn btn--secondary btn--sm" disabled={busy || Boolean(alert.challengerAddedAt)} onclick={() => update({ action: "add_challenger" })}>
 						{alert.challengerAddedAt ? "Added to shortlist" : "Add to shortlist"}
 					</button>

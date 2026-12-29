@@ -785,7 +785,7 @@
 		}
 	}
 
-	const matchesLink = $derived({ label: "Comparisons", href: FIND_ROUTES.projectQuickCompare(projectId) });
+	const matchesLink = $derived({ label: "Model Comparison", href: FIND_ROUTES.projectQuickCompare(projectId) });
 	const breadcrumbTrail = $derived([
 		matchesLink,
 		{ label: "Comparison" },

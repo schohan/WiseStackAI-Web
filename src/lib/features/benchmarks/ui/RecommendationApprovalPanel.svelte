@@ -233,7 +233,7 @@
 		{/if}
 		{#if access.canResubmit}
 			<label class="mt-3 block text-sm font-medium">
-				{proposal.withoutBenchmark ? "Why no benchmark ran (updated)" : "Reason (updated)"}
+				{proposal.withoutBenchmark ? "Why no dataset test ran (updated)" : "Reason (updated)"}
 				<textarea class="form-input mt-1 w-full" rows="3" bind:value={revised} disabled={busy !== null}></textarea>
 			</label>
 			<div class="mt-3 flex flex-wrap gap-2">

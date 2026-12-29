@@ -97,7 +97,7 @@ describe("match titles", () => {
 	});
 
 	it("labels a tier picked without a benchmark", () => {
-		expect(approvedModelTierLabel("manual")).toBe("No benchmark");
+		expect(approvedModelTierLabel("manual")).toBe("No dataset test");
 	});
 });
 

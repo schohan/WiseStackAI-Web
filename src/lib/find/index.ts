@@ -2,7 +2,6 @@ export * from "./types";
 export * from "./routes";
 export * from "./scenario-task-type";
 export * from "./scenario-model-match";
-export * from "../features/benchmarks/ui/benchmark-creation-steps";
 export * from "./project-progress";
 export * from "../features/benchmarks/ui/project-benchmark-summary";
 export * from "./project-stats";

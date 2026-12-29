@@ -68,7 +68,7 @@
 			const target =
 				evals.find((e) => e.status === "draft") ?? evals[0];
 			if (!target) {
-				error = "Create a benchmark in this project first.";
+				error = "Set up a dataset test in this project first.";
 				return;
 			}
 			const existing = target.shortlistedModelIds ?? [];
@@ -97,10 +97,10 @@
 	class="card {compact ? 'p-4' : 'p-5'} border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40"
 >
 	<h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-1">
-		Add {modelName} to a project benchmark
+		Add {modelName} to a dataset test
 	</h3>
 	<p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
-		Model shortlists live on benchmarks inside a project.
+		Pick the project and the test to add it to.
 	</p>
 
 	{#if !canAdd}

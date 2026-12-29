@@ -20,9 +20,9 @@
 		error = "";
 		try {
 			const draft = await copyBenchmark(orgId, projectId, benchmarkId, runId);
-			window.location.href = FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: draft._id });
+			window.location.href = FIND_ROUTES.projectDatasetTestNew(projectId, { benchmarkId: draft._id });
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not copy this benchmark";
+			error = err instanceof Error ? err.message : "Could not copy this dataset test";
 			copying = false;
 		}
 	}
@@ -30,13 +30,13 @@
 
 {#if menuItem}
 	<button aria-busy={copying} type="button" class="menu-item" disabled={copying} onclick={copy}>
-		{copying ? "Creating draft…" : "Copy to new benchmark"}
+		{copying ? "Creating draft…" : "Copy to a new test"}
 	</button>
 	{#if error}<p role="alert" class="px-3 pb-2 text-xs text-danger">{error}</p>{/if}
 {:else}
 	<div class="min-w-0">
 		<button aria-busy={copying} type="button" class="btn {runId ? 'btn--ghost -ml-2 px-2 sm:ml-0 sm:px-4' : 'btn--secondary'} text-sm" disabled={copying} onclick={copy}>
-			{copying ? "Creating draft…" : "Copy to new benchmark"}
+			{copying ? "Creating draft…" : "Copy to a new test"}
 		</button>
 		{#if error}<p role="alert" class="mt-1 max-w-xs break-words text-sm text-danger">{error}</p>{/if}
 	</div>

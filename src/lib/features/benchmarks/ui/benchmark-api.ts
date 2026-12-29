@@ -1,3 +1,4 @@
+import type { DatasetTestSetup } from "./run-settings";
 import {
 	benchmarkRecordToProjectBenchmark,
 	benchmarkRunRecordToProjectRun,
@@ -6,7 +7,7 @@ import type { ProjectBenchmark, ProjectBenchmarkRun } from "../../../find/types"
 
 /** Fetch all benchmarks for the active team and group by project id. */
 /**
- * Each project's benchmarks as its Benchmarks tab lists them: definitions with their runs, and
+ * Each project's benchmarks as Model Comparison lists them: definitions with their runs, and
  * approvals made without a benchmark. Archived ones are left out. Keyed by project id.
  */
 export async function loadBenchmarksForProjects(
@@ -239,6 +240,30 @@ export async function deleteBenchmarkDefinition(
 	benchmarkId: string,
 ): Promise<void> {
 	await postBenchmarkLifecycle(orgId, benchmarkId, "delete");
+}
+
+/** What a draft keeps of a setup, as the update takes it. `monthlyUsd` is a limit no form shows. */
+export function draftFields(setup: DatasetTestSetup, monthlyUsd?: number) {
+	return {
+		scenarioId: setup.scenarioId,
+		...(setup.dataset ? { datasetId: setup.dataset.id, datasetVersion: setup.dataset.version } : {}),
+		promptChoice: setup.promptChoice,
+		requirements: {
+			maxAvgLatencyMs: setup.limits.maxAvgLatencyMs,
+			maxBudget: {
+				...(setup.limits.perRequestUsd != null ? { perRequestUsd: setup.limits.perRequestUsd } : {}),
+				...(monthlyUsd != null ? { monthlyUsd } : {}),
+			},
+		},
+		...(setup.config ? { defaultConfig: setup.config } : {}),
+	};
+}
+
+/** Saves the setup on a draft that already has its models, then runs it. */
+export async function startDatasetTest(orgId: string, draftId: string, setup: DatasetTestSetup, monthlyUsd?: number): Promise<void> {
+	if (!setup.config) throw new Error("Choose at least one score.");
+	await updateBenchmarkDraft(orgId, draftId, draftFields(setup, monthlyUsd));
+	await createBenchmarkRun(orgId, draftId, { trigger: "initial", config: setup.config });
 }
 
 /** Remove a benchmark that is still a draft and has never been run. */

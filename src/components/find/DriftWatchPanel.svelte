@@ -207,7 +207,7 @@
 					Watching this model needs credits. It checks price, availability and workload changes.
 				{:else}
 					Get an alert when the approved model's price, availability or terms change, or a cheaper or newer model meets
-					this benchmark's limits.
+					this test's limits.
 				{/if}
 			</p>
 		{/if}
@@ -245,7 +245,7 @@
 
 		{#if withoutBenchmark}
 			<p class="text-sm text-ink-muted">
-				This model was approved without a benchmark, so its quality can't be checked again. Run a benchmark to add that.
+				This model was approved without a dataset test, so its quality can't be checked again. Run one to add that.
 			</p>
 		{/if}
 

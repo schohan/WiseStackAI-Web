@@ -49,7 +49,7 @@
 		canEdit: boolean;
 		canDelete: boolean;
 		onback: () => void;
-		useHref?: (version: number) => string;
+		testHref?: (version: number) => string;
 		/** Loads the dataset again; this page is mounted anew when its version changed. */
 		onversionuploaded: () => void | Promise<void>;
 		/** Details changed here, such as the name or what the dataset tests. */
@@ -57,7 +57,7 @@
 		ondeleted: () => void;
 	}
 
-	let { orgId, dataset, canEdit, canDelete, onback, useHref, onversionuploaded, onchanged, ondeleted }: Props = $props();
+	let { orgId, dataset, canEdit, canDelete, onback, testHref, onversionuploaded, onchanged, ondeleted }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let selectedVersion = $state(selectReadyDatasetVersion(dataset)?.version ?? dataset.currentVersion);
@@ -285,13 +285,13 @@
 				<h2 class="page-title wrap-anywhere">{dataset.name}</h2>
 				<p class="page-meta">
 					{#if shown}v{shown.version}{shown.version === dataset.currentVersion ? "" : ` of ${dataset.currentVersion}`} · {shown.sampleCount} {shown.sampleCount === 1 ? "record" : "records"} · Added {formatProjectHomeDate(shown.createdAt)}{:else}No records yet{/if}
-					{#if usage}· {#if usage.length > 0}<a class="link" href="#dataset-usage">Used by {usage.length} {usage.length === 1 ? "benchmark" : "benchmarks"}</a>{:else}Not used by a benchmark yet{/if}{/if}
+					{#if usage}· {#if usage.length > 0}<a class="link" href="#dataset-usage">Used by {usage.length} {usage.length === 1 ? "dataset test" : "dataset tests"}</a>{:else}Not used by a dataset test yet{/if}{/if}
 				</p>
 				{#if dataset.description}<p class="mt-1 max-w-3xl text-sm text-ink-muted wrap-anywhere">{dataset.description}</p>{/if}
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
-				{#if useHref && selectReadyDatasetVersion(dataset, selectedVersion)}
-					<a class="btn btn--primary btn--sm" href={useHref(selectedVersion)}>Use v{selectedVersion} in benchmark</a>
+				{#if testHref && selectReadyDatasetVersion(dataset, selectedVersion)}
+					<a class="btn btn--primary btn--sm" href={testHref(selectedVersion)}>Test models on v{selectedVersion}</a>
 				{/if}
 				{#if canEdit}
 					<button type="button" class="btn btn--secondary btn--sm" onclick={() => (addingVersion = true)}>New version</button>
@@ -307,7 +307,7 @@
 	<div class="space-y-4">
 		{#if deleteBlocked && usage}
 			<div class="notice notice--warning" role="alert">
-				<p class="font-medium">This dataset can't be deleted yet. Delete these benchmarks first:</p>
+				<p class="font-medium">This dataset can't be deleted yet. Delete these dataset tests first:</p>
 				<DatasetUsage {usage} projectId={dataset.projectId} currentVersion={dataset.currentVersion} />
 			</div>
 		{/if}
@@ -335,7 +335,7 @@
 					<button type="button" class="btn {unreviewedCases > 0 ? 'btn--primary' : 'btn--secondary'} btn--sm" onclick={() => startReview()}>Review records</button>
 					{#if unreviewedCases > 0 && selectedVersion === dataset.currentVersion}
 						<p class="text-sm text-amber-800 dark:text-amber-200">
-							{unreviewedCases === 1 ? "1 record has" : `${unreviewedCases} records have`} answers a model filled in. Check them before a benchmark uses them.
+							{unreviewedCases === 1 ? "1 record has" : `${unreviewedCases} records have`} answers a model filled in. Check them before a dataset test uses them.
 						</p>
 					{/if}
 				{/if}
@@ -362,11 +362,11 @@
 			<h2 id="dataset-usage-title" class="section-title">Used by</h2>
 			{#if usage?.length}
 				<DatasetUsage {usage} projectId={dataset.projectId} currentVersion={dataset.currentVersion} />
-				<p class="mt-1 text-xs text-ink-subtle">A benchmark keeps the version it was set up with until you change it there.</p>
+				<p class="mt-1 text-xs text-ink-subtle">A dataset test keeps the version it was set up with until you change it there.</p>
 			{:else if usageError}
 				<p class="mt-1 text-sm text-ink-muted">Couldn't load this. <button type="button" class="link" onclick={loadUsage}>Retry</button></p>
 			{:else if usage}
-				<p class="mt-1 text-sm text-ink-muted">No benchmark uses this dataset yet.</p>
+				<p class="mt-1 text-sm text-ink-muted">No dataset test uses this dataset yet.</p>
 			{:else}
 				<p class="mt-1 text-sm text-ink-muted" role="status">Loading…</p>
 			{/if}
@@ -384,7 +384,7 @@
 	</div>
 
 	<ConfirmDialog bind:open={askDelete} title={`Delete "${dataset.name}"?`} confirmLabel="Delete" tone="danger" busy={deleting} onconfirm={confirmDelete}>
-		{dataset.versions.length > 1 ? `All ${dataset.versions.length} versions are` : "It is"} deleted for good. No benchmark uses it.
+		{dataset.versions.length > 1 ? `All ${dataset.versions.length} versions are` : "It is"} deleted for good. No dataset test uses it.
 		{#if deleteError}<p class="mt-2 text-danger" role="alert">{deleteError}</p>{/if}
 	</ConfirmDialog>
 {/if}

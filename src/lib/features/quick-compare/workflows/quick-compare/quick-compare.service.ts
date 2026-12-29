@@ -310,6 +310,13 @@ export class QuickCompareService {
     return Object.fromEntries(await this.repo.summarizeByProjects(projectIds));
   }
 
+  /** The project's comparisons by id, archived ones included, and how many are not archived. */
+  async listProjectIds(projectId: ObjectId): Promise<{ active: number; ids: Set<string> }> {
+    await this.assertEnabled();
+    const rows = await this.repo.listIds(projectId);
+    return { active: rows.filter((row) => !row.archivedAt).length, ids: new Set(rows.map((row) => row._id.toString())) };
+  }
+
   async getQuickCompare(trialId: ObjectId, _ctx?: QuickCompareContext): Promise<QuickCompareDocument> {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);

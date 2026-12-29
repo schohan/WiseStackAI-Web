@@ -9,7 +9,6 @@ import { teamPropsFromContext } from "../../../../lib/app-layout-props";
 import { getAuth } from "../../../../lib/auth";
 import { getMongoDb } from "../../../../lib/db-config";
 import { getProjectStageAccess } from "../../../../lib/find/project-stage-access";
-import { sanitizeReturnTo } from "../../../../lib/navigation/return-to";
 import { canCreateDataset, canDeleteDataset, canEditDataset } from "../../../../lib/permissions";
 
 export const prerender = false;
@@ -29,7 +28,6 @@ if (!heading) Astro.response.status = 404;
 
 const permissionCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
 const access = await getProjectStageAccess(db, ctx.membership.organizationId, permissionCtx);
-const returnTo = sanitizeReturnTo(Astro.url.searchParams.get("returnTo"));
 const viewParam = Astro.url.searchParams.get("view");
 const initialView = viewParam === "upload" || viewParam === "samples" ? viewParam : null;
 const initialCounts = heading
@@ -52,7 +50,7 @@ const initialCounts = heading
 			canCreate={canCreateDataset(permissionCtx)}
 			canEdit={canEditDataset(permissionCtx)}
 			canDelete={canDeleteDataset(permissionCtx)}
-			{returnTo}
+			canTest={access.canRunBenchmarks}
 			{initialView}
 		/>
 	) : <ProjectNotFound />}

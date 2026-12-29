@@ -12,7 +12,6 @@
 	import { benchmarkMetricLabel } from "./metric-labels";
 	import {
 		FIND_ROUTES,
-		benchmarksHref,
 		toRunViewModel,
 	} from "../../../find";
 	import {
@@ -84,10 +83,10 @@
 	let pollStops: Array<() => void> = [];
 
 	const breadcrumbTrail = $derived([
-		{ label: "Benchmarks", href: benchmarksHref(projectId) },
-		{ label: definition?.name ?? "Benchmark" },
+		{ label: "Model Comparison", href: FIND_ROUTES.project(projectId) },
+		{ label: definition?.name ?? "Dataset test" },
 	]);
-	const draftHref = $derived(FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: definitionId }));
+	const draftHref = $derived(FIND_ROUTES.projectDatasetTestNew(projectId, { benchmarkId: definitionId }));
 	const modelIds = $derived(definition ? configuredModelIds(definition) : []);
 	const metrics = $derived(definition?.defaultConfig?.metrics ?? []);
 	const dataset = $derived(definition?.datasetId ? datasets[definition.datasetId] : undefined);
@@ -210,7 +209,7 @@
 			definition = def;
 			runs = runList;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load benchmark";
+			error = err instanceof Error ? err.message : "Failed to load the dataset test";
 		} finally {
 			loading = false;
 			if (!initialHistoryLinkHandled && definition && window.location.hash === "#benchmark-history-title") {
@@ -310,9 +309,9 @@
 		actionError = null;
 		try {
 			const draft = await copyBenchmark(orgId, projectId, definitionId);
-			window.location.href = FIND_ROUTES.projectBenchmarkNew(projectId, { benchmarkId: draft._id });
+			window.location.href = FIND_ROUTES.projectDatasetTestNew(projectId, { benchmarkId: draft._id });
 		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not copy this benchmark";
+			actionError = err instanceof Error ? err.message : "Could not copy this dataset test";
 			copying = false;
 		}
 	}
@@ -382,7 +381,7 @@
 				definition.status !== "archived",
 			);
 		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not update this benchmark";
+			actionError = err instanceof Error ? err.message : "Could not update this dataset test";
 		} finally {
 			actionLoading = false;
 		}
@@ -396,15 +395,15 @@
 		try {
 			if (isDraft) await discardBenchmarkDraft(orgId, definitionId);
 			else await deleteBenchmarkDefinition(orgId, definitionId);
-			window.location.href = benchmarksHref(projectId);
+			window.location.href = FIND_ROUTES.project(projectId);
 		} catch (err) {
 			confirmingDelete = false;
 			actionError =
 				err instanceof Error
 					? err.message
 					: isDraft
-						? "Could not discard this benchmark"
-						: "Could not delete this benchmark";
+						? "Could not discard this dataset test"
+						: "Could not delete this dataset test";
 			actionLoading = false;
 		}
 	}
@@ -497,7 +496,7 @@
 >
 
 	{#if loading}
-		<p role="status" class="text-sm text-ink-muted">Loading benchmark…</p>
+		<p role="status" class="text-sm text-ink-muted">Loading dataset test…</p>
 	{:else if error}
 		<div class="notice notice--danger" role="alert">
 			{error}
@@ -535,7 +534,7 @@
 						<div class="menu-panel absolute right-0 mt-1 w-56">
 							{#if !isDraft}
 								<button aria-busy={copying} type="button" class="menu-item" disabled={actionLoading || copying} onclick={() => fromMenu(handleCopy)}>
-									{copying ? "Creating draft…" : "Copy to new benchmark"}
+									{copying ? "Creating draft…" : "Copy to a new test"}
 								</button>
 							{/if}
 							<button type="button" class="menu-item" disabled={actionLoading || copying} onclick={() => fromMenu(handleArchive)}>
@@ -565,7 +564,7 @@
 			<p class="eyebrow {waitsOnReader ? 'eyebrow--accent' : ''}">Where it stands</p>
 			{#if standing.kind === "archived"}
 				<h2 id="standing-title" class="section-title">Archived</h2>
-				<p class="mt-1 text-sm text-ink-muted">This benchmark is hidden from the active list. Restore it to run it again.</p>
+				<p class="mt-1 text-sm text-ink-muted">This dataset test is archived, so it isn't in the active list. Restore it to run it again.</p>
 				{#if canRun}
 					<button type="button" class="btn btn--secondary mt-3" disabled={actionLoading} onclick={handleArchive}>Restore</button>
 				{/if}
@@ -573,7 +572,7 @@
 				<h2 id="standing-title" class="section-title">Setup isn't finished</h2>
 				<p class="mt-1 text-sm text-ink-muted">
 					{#if standing.missing.length}
-						Add {new Intl.ListFormat("en", { type: "conjunction" }).format(standing.missing)} to run this benchmark.
+						Add {new Intl.ListFormat("en", { type: "conjunction" }).format(standing.missing)} to run this test.
 					{:else}
 						Everything a run needs is set. Review the setup and start the first run.
 					{/if}
@@ -682,7 +681,7 @@
 				<p class="mt-1 text-sm text-ink-muted">Run it to score each model on the dataset.</p>
 				{#if canStartRun}
 					<button aria-busy={actionLoading} type="button" class="btn btn--primary mt-3" disabled={actionLoading || copying} onclick={handleRerun}>
-						{actionLoading ? "Starting…" : "Run benchmark"}
+						{actionLoading ? "Starting…" : "Run test"}
 					</button>
 				{/if}
 			{/if}
@@ -732,7 +731,7 @@
 											{#if runView.run.promptSnapshot}
 												· Prompt v{runView.run.promptSnapshot.version}
 												{#if definition.promptChoice && definition.promptChoice.templateId === runView.run.promptSnapshot.templateId && definition.promptChoice.version !== runView.run.promptSnapshot.version}
-													<span class="text-amber-700 dark:text-amber-300">(the benchmark now uses v{definition.promptChoice.version})</span>
+													<span class="text-amber-700 dark:text-amber-300">(the test now uses v{definition.promptChoice.version})</span>
 												{/if}
 											{/if}
 										</p>
@@ -831,7 +830,7 @@
 		<ConfirmDialog
 			bind:open={confirmingDelete}
 			title={discarding ? `Discard “${definition.name}”?` : `Delete “${definition.name}”?`}
-			confirmLabel={discarding ? "Discard draft" : "Delete benchmark"}
+			confirmLabel={discarding ? "Discard draft" : "Delete dataset test"}
 			tone="danger"
 			busy={actionLoading}
 			onconfirm={handleDelete}
@@ -839,9 +838,9 @@
 			{#if discarding}
 				This draft has not been run. It will be removed for good.
 			{:else if liveRunViews.length}
-				Runs in progress are cancelled, and the benchmark and its runs are removed for good.
+				Runs in progress are cancelled, and the test and its runs are removed for good.
 			{:else}
-				The benchmark and its {runs.length} {runs.length === 1 ? "run" : "runs"} are removed for good.
+				The test and its {runs.length} {runs.length === 1 ? "run" : "runs"} are removed for good.
 			{/if}
 		</ConfirmDialog>
 	{/if}

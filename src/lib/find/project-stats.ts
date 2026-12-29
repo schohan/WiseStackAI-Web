@@ -1,11 +1,6 @@
 import type { ProjectDocument } from "../modules/projects/project.schema";
 import type { Project, ProjectBenchmark } from "./types";
 
-export function formatBenchmarkCount(count: number): string {
-	if (count === 0) return "No benchmarks yet";
-	return `${count} benchmark${count === 1 ? "" : "s"}`;
-}
-
 export type ProjectListFilter = "active" | "archived";
 
 /** @deprecated Legacy filter values map to active/archived. */

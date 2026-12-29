@@ -35,7 +35,7 @@ const initialCounts = heading
 	? await loadProjectTabCounts(db, ctx.membership.organizationId, projectId, { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin }, access)
 	: {};
 ---
-<AppLayout title="Project — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Model Comparison — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	{heading ? (
 		<ProjectComparisonsPage
@@ -49,6 +49,9 @@ const initialCounts = heading
 			showQuickCompare={access.showQuickCompare}
 			showBenchmarks={access.showBenchmarks}
 			canRunQuickCompare={access.canRunQuickCompare}
+			canRunBenchmarks={access.canRunBenchmarks}
+			canExportBrief={ctx.isSuperadmin || (ctx.permissionKeys?.includes("benchmark.export") ?? false)}
+			teams={(ctx.accessibleTeams ?? []).map((team) => ({ _id: team.id, name: team.name }))}
 			userId={session.user.id}
 			{attachmentLimits}
 		/>

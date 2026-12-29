@@ -89,10 +89,10 @@
 </script>
 
 <section class="card space-y-4 p-4" aria-labelledby="{formId}-title">
-	<h3 id="{formId}-title" class="card-title">{approvalRequired ? "Submit for approval without a benchmark" : "Finalize this choice"}</h3>
+	<h3 id="{formId}-title" class="card-title">{approvalRequired ? "Submit for approval without a dataset test" : "Finalize this choice"}</h3>
 	<p class="wrap-anywhere text-sm text-ink-muted">{modelName}{quickCompare.choice ? ` · ${quickCompare.choice.name}` : ""}</p>
 	<div>
-		<label class="form-label" for="{formId}-reason">{approvalRequired ? "Why no benchmark?" : "Why this model?"}</label>
+		<label class="form-label" for="{formId}-reason">{approvalRequired ? "Why no dataset test?" : "Why this model?"}</label>
 		<p class="text-xs text-ink-subtle">
 			{approvalRequired
 				? "Approvers see this in place of results. For example: a low-risk internal tool, or a deadline before a dataset exists."

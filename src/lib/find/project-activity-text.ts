@@ -18,7 +18,7 @@ export const activitySummary = (activity: ProjectActivity) =>
 export const contentsSummary = (contents: ProjectContents) =>
 	list([
 		[contents.comparisons, "comparison", "comparisons"],
-		[contents.benchmarks, "benchmark or decision", "benchmarks and decisions"],
+		[contents.benchmarks, "dataset test or decision", "dataset tests and decisions"],
 		[contents.datasets, "dataset", "datasets"],
 		[contents.prompts, "prompt", "prompts"],
 	]);

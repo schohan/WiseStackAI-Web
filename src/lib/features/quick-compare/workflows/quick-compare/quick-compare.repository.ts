@@ -62,6 +62,13 @@ export class QuickCompareRepository {
       .toArray();
   }
 
+  async listIds(projectId: ObjectId): Promise<Pick<QuickCompareDocument, "_id" | "archivedAt">[]> {
+    return this.col()
+      .find({ organizationId: this.orgId, projectId })
+      .project<Pick<QuickCompareDocument, "_id" | "archivedAt">>({ _id: 1, archivedAt: 1 })
+      .toArray();
+  }
+
   /** Non-archived Quick Compares per project: how many, how many completed, and when one last changed. */
   async summarizeByProjects(
     projectIds: ObjectId[],

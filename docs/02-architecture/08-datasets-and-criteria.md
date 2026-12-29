@@ -83,7 +83,7 @@ Notes:
 ## 3. Images
 
 - A dataset is image-based when `hasImages` is set, or when any case has files.
-- The benchmark wizard then only offers models that accept image input (`needsImageInput`).
+- The dataset test form then only offers models that accept image input (`needsImageInput`).
 - At run time the worker reads case files from storage (`CaseFileCache` in `lib/features/benchmarks/workflows/runtime/case-files.ts`) and attaches them to the model's messages.
 - Case review shows the image layout for any task type with files (field extraction keeps its own layout).
 - Save as test case (Quick Compare) sets `hasImages` when the case has files.

@@ -15,15 +15,15 @@ import { hasPermission, type PermissionContext } from "../permissions";
 import type { DriftAlertView } from "../drift-alerts";
 import type { PromptWatchView } from "../prompt-watch-api";
 import type { ProjectBenchmark } from "./types";
+import { testsWithoutComparison } from "./comparison-list";
 import { projectTabCounts, type ProjectTabCounts } from "./project-tab-views";
 import { logger } from "../shared/logger";
 
 /** As the browser would receive it: ids and dates as strings. */
 const asJson = <T>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
 
-async function loadComparisons(db: Db, orgId: ObjectId, projectId: ObjectId): Promise<number> {
-	const summaries = await new QuickCompareService(db, orgId).summarizeByProjects([projectId]);
-	return summaries[projectId.toString()]?.total ?? 0;
+async function loadComparisons(db: Db, orgId: ObjectId, projectId: ObjectId): Promise<{ active: number; ids: Set<string> }> {
+	return new QuickCompareService(db, orgId).listProjectIds(projectId);
 }
 
 async function loadBenchmarks(db: Db, orgId: ObjectId, projectId: ObjectId): Promise<ProjectBenchmark[]> {
@@ -68,7 +68,10 @@ export async function loadProjectTabCounts(
 		access.showBenchmarks ? orNull(loadBenchmarks(db, orgId, project)) : null,
 	]);
 	return projectTabCounts({
-		comparisons,
+		// The same rows the page lists. One part that failed to load would make a wrong total.
+		comparisons: (access.showQuickCompare && !comparisons) || (access.showBenchmarks && !benchmarks)
+			? null
+			: (comparisons?.active ?? 0) + testsWithoutComparison(benchmarks ?? [], comparisons?.ids).length,
 		watches: access.showQuickCompare ? watches?.watches : null,
 		benchmarks,
 		approvedAlerts: access.showBenchmarks ? watches?.approvedAlerts : null,

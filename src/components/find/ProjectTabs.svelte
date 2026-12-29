@@ -27,12 +27,11 @@
 		if (section === "comparisons" && shown.comparisons) return { value: shown.comparisons, alert: false };
 		if (section === "watches" && shown.watchAlerts) return { value: shown.watchAlerts, alert: true };
 		if (section === "watches" && shown.watches) return { value: shown.watches, alert: false };
-		if (section === "benchmarks" && shown.benchmarks) return { value: shown.benchmarks, alert: true };
 		return null;
 	}
 
 	const countLabel = (section: ProjectSection, alert: boolean) =>
-		section === "comparisons" ? "comparisons" : section === "watches" ? (alert ? "need a look" : "on") : "need attention";
+		section === "comparisons" ? "in the list" : alert ? "need a look" : "on";
 </script>
 
 <!-- The same on every tab. A page's own buttons go inside its ProjectTabPanel. -->
@@ -51,7 +50,6 @@
 					{#if count}
 						<span class="tab-count {count.alert ? 'tab-count--alert' : ''}" aria-label="{count.value} {countLabel(tab.id, count.alert)}">{count.value}</span>
 					{/if}
-					{#if tab.badge}<span class="rounded-full border border-slate-300 px-1.5 py-px text-[10px] font-medium leading-none text-slate-500 dark:border-gray-600 dark:text-slate-400">{tab.badge}</span>{/if}
 				</a>
 			{:else}
 				<span

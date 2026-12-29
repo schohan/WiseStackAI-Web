@@ -1,0 +1,62 @@
+---
+/** "Start with a dataset": a dataset test with no comparison before it. */
+import { ObjectId } from "mongodb";
+import AppLayout from "../../../../../layouts/AppLayout.astro";
+import ProjectNotFound from "../../../../../components/find/ProjectNotFound.astro";
+import DatasetTestStartPage from "../../../../../lib/features/benchmarks/ui/DatasetTestStartPage.svelte";
+import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
+import { getAppUserContext } from "../../../../../lib/app-user-context";
+import { getAuth } from "../../../../../lib/auth";
+import { getMongoDb } from "../../../../../lib/db-config";
+import { BenchmarkRepository } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.repository";
+import { canOpenProjectPage } from "../../../../../lib/find/project-page-guard";
+import { getProjectStageAccess } from "../../../../../lib/find/project-stage-access";
+import { canCreateDataset } from "../../../../../lib/permissions";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const projectId = Astro.params.projectId;
+if (!projectId) return Astro.redirect("/app/projects");
+const orgId = ctx.membership.organizationId;
+const projectFound = await canOpenProjectPage(db, orgId, session.user.id, projectId);
+if (!projectFound) Astro.response.status = 404;
+
+const permissionCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
+const access = await getProjectStageAccess(db, orgId, permissionCtx);
+if (projectFound && !access.showBenchmarks) return Astro.redirect(`/app/projects/${projectId}`);
+
+const query = Astro.url.searchParams;
+const isId = (value: string | null | undefined): value is string => /^[a-f0-9]{24}$/i.test(value ?? "");
+const idParam = (name: string) => (isId(query.get(name)) ? (query.get(name) as string) : undefined);
+const datasetId = idParam("datasetId");
+const lastJudgeModelId = projectFound ? await new BenchmarkRepository(db, orgId).lastJudgeModelId(new ObjectId(projectId)) : null;
+---
+<AppLayout title="Start with a dataset — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	{projectFound ? (
+		<DatasetTestStartPage
+			client:load
+			orgId={ctx.orgId}
+			{projectId}
+			activeTeamId={ctx.activeTeamId!}
+			activeTeamName={ctx.activeTeamName}
+			canRun={access.canRunBenchmarks}
+			canCreateDataset={canCreateDataset(permissionCtx)}
+			canReadComparisons={access.showQuickCompare}
+			{lastJudgeModelId}
+			benchmarkId={idParam("benchmarkId")}
+			collectionId={idParam("collectionId")}
+			modelIds={(query.get("modelIds") ?? "").split(",").filter(isId)}
+			scenarioId={query.get("scenarioId") ?? undefined}
+			dataset={datasetId ? { id: datasetId, version: Number(query.get("datasetVersion")) || 0 } : undefined}
+		/>
+	) : <ProjectNotFound />}
+</AppLayout>

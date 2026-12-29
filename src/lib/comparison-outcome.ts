@@ -174,8 +174,8 @@ export const OUTCOME_ACTION_LABELS: Record<OutcomeAction, string> = {
 	"see-requested-changes": "See requested changes",
 	finalize: "Finalize this choice",
 	benchmark: "Test on a dataset",
-	"continue-benchmark": "Continue benchmark setup",
-	"open-benchmark": "Open benchmark",
+	"continue-benchmark": "Finish the dataset test setup",
+	"open-benchmark": "Open dataset test",
 	watch: "Watch for changes",
 };
 

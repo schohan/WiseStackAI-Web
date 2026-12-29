@@ -2,7 +2,7 @@
 import { retrieverMetricsAvailable } from "../../golden-datasets/workflows/datasets/dataset-profile";
 import type { GoldenDatasetCaseKind, GoldenDatasetSample } from "../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { DatasetRunFacts } from "../workflows/runs/dataset-run-facts";
-import { casesNeedImages } from "./benchmark-creation-steps";
+import { casesNeedImages } from "./dataset-test-start";
 import { metricChoices } from "./dataset-scores";
 
 export interface DatasetFacts {

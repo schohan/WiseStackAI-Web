@@ -88,7 +88,7 @@ describe("buildProjectCardView", () => {
 		expect(view.approvedModel).toBe("GPT-4o mini");
 		expect(view.driftWatchOn).toBe(true);
 		expect(view.watchCount).toBe(3);
-		expect(view.facts).toEqual(["3 watched", "2 benchmarks"]);
+		expect(view.facts).toEqual(["3 watched", "2 dataset tests"]);
 		expect(view.status).toEqual({ label: "Watching", tone: "success" });
 	});
 
@@ -115,13 +115,13 @@ describe("buildProjectCardView", () => {
 		const failed: ProjectBenchmark = { ...benchmark, _id: "b2", runs: [{ _id: "r2", status: "failed", createdAt: "x", updatedAt: "x" }] };
 		const view = buildProjectCardView(project, [proposed, sentBack, failed], quickCompares, { watching: 1, answerChanges: 2, newModels: 1 });
 		expect(view.attention.map((item) => [item.label, item.tone, item.href])).toEqual([
-			["Changes requested", "danger", "/app/projects/p1/benchmark"],
-			["1 awaiting approval", "warning", "/app/projects/p1/benchmark"],
+			["Changes requested", "danger", "/app/projects/p1?show=awaiting"],
+			["1 awaiting approval", "warning", "/app/projects/p1?show=awaiting"],
 			["2 answer changes to review", "warning", "/app/projects/p1/watches"],
-			["Benchmark run failed", "danger", "/app/projects/p1/benchmark"],
+			["Dataset test failed", "danger", "/app/projects/p1?show=tests"],
 			["Choose a model", "warning", "/app/projects/p1"],
 			["1 new model to compare", "info", "/app/projects/p1/watches"],
-			["Finish the benchmark draft", "info", "/app/projects/p1/benchmark"],
+			["Finish the dataset test setup", "info", "/app/projects/p1?show=tests"],
 		]);
 		expect(view.next?.label).toBe("Changes requested");
 	});

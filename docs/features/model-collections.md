@@ -55,7 +55,7 @@ Trigger: **Benchmark** on a collection, or the deep link `/app/collections?colle
 Steps:
 
 1. `CollectionBenchmarkDialog.svelte` asks for a project (or offers `/app/projects/new?collectionId=`).
-2. It opens `/app/projects/<projectId>/benchmark/new?collectionId=<id>`, so every benchmark belongs to a project.
+2. It opens `/app/projects/<projectId>/compare/dataset?collectionId=<id>`, so every benchmark belongs to a project.
 3. The benchmark model picker (`components/find/CollectionModelPicker.svelte`) calls `GET [collectionId]/eval-models`,
    which resolves inference ids to catalog `modelIds`
    (`InferenceRegistryService.resolveCatalogModelIds`) and reports `unresolvedInferenceIds`.

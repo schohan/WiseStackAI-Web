@@ -4,7 +4,7 @@
 
 Runs one prompt (plus optional context and attachment) against the top N scored models for a category, inside a
 project, so a team can read the answers side by side, judge them, and pick a winner. It is the project's
-**Comparisons** tab, before Benchmark.
+**Model Comparison** tab, which also lists the project's dataset tests.
 
 Non-goals:
 

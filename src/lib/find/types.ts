@@ -166,6 +166,7 @@ export interface ProjectBenchmarkRun {
 export interface ProjectBenchmark {
 	sourceMatch?: import("../features/benchmarks/workflows/runs/benchmark.schema").BenchmarkSourceMatch;
 	_id: string;
+	projectId?: string;
 	name: string;
 	description?: string;
 	kind?: "definition" | "run" | "decision";

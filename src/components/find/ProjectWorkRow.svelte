@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	/** Columns on wide screens: item, outcome, next step, updated, menu. The head row uses the same. */
+	/** Columns on wide screens: item, outcome, stage, updated, menu. The head row uses the same. */
 	export const WORK_ROW_COLUMNS = "lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(9rem,12rem)_5.5rem_2.25rem] lg:items-center lg:gap-x-4";
 </script>
 
@@ -9,8 +9,8 @@
 	import { TONE_BADGE, type Tone } from "../../lib/find/project-tab-views";
 
 	/**
-	 * One comparison or benchmark in a project list: what it is, what it produced, what it needs
-	 * next, and when it changed. The title opens the item; the menu holds the other actions.
+	 * One comparison or dataset test in a project's list: what it is, what it produced, how far it has
+	 * come and what it waits for, and when it changed. The title opens the item; the menu holds the other actions.
 	 */
 	let {
 		title,
@@ -19,7 +19,8 @@
 		status,
 		outcome,
 		outcomeDetail,
-		next,
+		stage,
+		action,
 		updatedAt,
 		menuOpen = false,
 		menu,
@@ -29,12 +30,14 @@
 		href: string;
 		/** One line under the title that tells similar items apart. */
 		subtitle?: string;
-		/** A lifecycle badge (Draft, Archived); leave out when the next step already says it. */
+		/** A badge for what the stage does not say, such as Archived. */
 		status?: { label: string; class: string } | null;
 		/** What the item produced: the chosen model, the results. */
 		outcome?: string | null;
 		outcomeDetail?: string | null;
-		next?: { label: string; tone: Tone; href?: string } | null;
+		stage: { label: string; tone: Tone };
+		/** What it waits for a person to do. */
+		action?: { label: string; href: string } | null;
 		updatedAt?: string;
 		menuOpen?: boolean;
 		menu?: Snippet;
@@ -42,9 +45,13 @@
 		extra?: Snippet;
 	} = $props();
 
-	const TONE = TONE_BADGE;
 	const updatedLabel = $derived(updatedAt ? formatProjectRelativeTime(updatedAt) : "");
 </script>
+
+{#snippet standing()}
+	<span class="badge {TONE_BADGE[stage.tone]}">{stage.label}</span>
+	{#if action}<a href={action.href} class="link">{action.label}<span class="sr-only">: {title}</span></a>{/if}
+{/snippet}
 
 <li class="relative px-4 py-3 sm:px-5 {menuOpen ? 'z-20' : ''}">
 	<div class="flex items-start gap-3 {WORK_ROW_COLUMNS}">
@@ -60,10 +67,7 @@
 			{/if}
 			<!-- On narrow screens the other columns fold under the title. -->
 			<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs lg:hidden">
-				{#if next}
-					{#if next.href}<a href={next.href} class="badge {TONE[next.tone]} no-underline hover:underline">{next.label}</a>
-					{:else}<span class="badge {TONE[next.tone]}">{next.label}</span>{/if}
-				{/if}
+				{@render standing()}
 				{#if outcome}<span class="min-w-0 break-words text-ink-muted"><span class="font-medium text-ink">{outcome}</span>{#if outcomeDetail} · {outcomeDetail}{/if}</span>{/if}
 				{#if updatedLabel}<time class="text-ink-subtle" datetime={updatedAt}>{updatedLabel}</time>{/if}
 			</div>
@@ -77,10 +81,7 @@
 			{/if}
 		</div>
 		<div class="hidden lg:block">
-			{#if next}
-				{#if next.href}<a href={next.href} class="badge {TONE[next.tone]} no-underline hover:underline">{next.label}</a>
-				{:else}<span class="badge {TONE[next.tone]}">{next.label}</span>{/if}
-			{/if}
+			<div class="flex flex-col items-start gap-1 text-xs">{@render standing()}</div>
 		</div>
 		<div class="hidden text-xs text-ink-subtle lg:block">
 			{#if updatedLabel}<time datetime={updatedAt}>{updatedLabel}</time>{/if}

@@ -11,7 +11,7 @@ Everything below runs in the app's own code. The web process queues the run; a w
 ```mermaid
 flowchart LR
   subgraph WEB["Web process"]
-    UI["BenchmarkCreationWizard<br/>BenchmarkResultsDashboard<br/>criteria-checklist.ts"]
+    UI["DatasetTestForm<br/>BenchmarkResultsDashboard<br/>criteria-checklist.ts"]
     API["/api/orgs/:orgId/benchmarks/:id/run"]
     SVC["BenchmarkService<br/>runs/benchmark.service.ts"]
     DTT["lib/dataset-task-types.ts<br/>criteriaDatasetProblem"]
@@ -131,7 +131,7 @@ Retrieval cases return straight after deterministic scoring; they never call the
 
 ## 4. Judge metrics
 
-One judge model per run. The wizard starts with the judge the project used last when it is on the suggested list, else another suggested model, preferably from a different maker than the models compared, and never one of them (`ui/judge-choice.ts`; update its list as models change). Each metric asks the judge for JSON verdicts, then counts them. When a metric cannot be scored (no reference, no passages, no criteria) the case records `{"verdict": "not_scored", "reason": ...}` and the metric is left out of that case's scores, so it does not drag the average down.
+One judge model per run. The setup form starts with the judge the project used last when it is on the suggested list, else another suggested model, preferably from a different maker than the models compared, and never one of them (`ui/judge-choice.ts`; update its list as models change). Each metric asks the judge for JSON verdicts, then counts them. When a metric cannot be scored (no reference, no passages, no criteria) the case records `{"verdict": "not_scored", "reason": ...}` and the metric is left out of that case's scores, so it does not drag the average down.
 
 | Metric | Judge is asked | Score | Not scored when |
 |---|---|---|---|
@@ -206,14 +206,14 @@ For routing benchmarks, budget and balanced only consider models that completed 
 
 ## 7. Which metrics are suggested
 
-The wizard pre-selects metrics from the dataset (`inferSuggestedMetrics` in `src/lib/features/golden-datasets/workflows/datasets/dataset-metrics.ts`):
+The setup form pre-selects metrics from the dataset (`inferSuggestedMetrics` in `src/lib/features/golden-datasets/workflows/datasets/dataset-metrics.ts`):
 
 - Field extraction with a field schema → `field_accuracy`, `formatCompliance` (plus `line_item_f1` when a field is a list).
 - Research and custom datasets (task types with `criteria: true`) → `rubric_score`, plus `factual_correctness` when cases have a reference answer.
 - Every case a topic/queue routing JSON → the `routing_*` metrics.
 - Otherwise, a metric pack for the dataset family: RAG → `faithfulness` + `factual_correctness` (or `answer_relevancy` without references); agent → `task_success_rate`, `tool_accuracy`; retrieval → `recall_at_5`, `mrr`, `ndcg_at_5`; safety → `label_match`; `question_answering` and `summarization` with reference answers → `factual_correctness`, because a right answer can be worded many ways; else `accuracy`, `completeness`, which both compare the wording. Sample datasets add their catalog metrics.
 
-The wizard loads the suggestions as soon as a dataset is chosen. Choosing another dataset or version picks them again (`scoresForDataset` in `src/lib/features/benchmarks/ui/dataset-scores.ts`): metrics the person added stay when the new dataset offers them, and the Run step names any of them it left out.
+The form loads the suggestions as soon as a dataset is chosen. Choosing another dataset or version picks them again (`scoresForDataset` in `src/lib/features/benchmarks/ui/dataset-scores.ts`): metrics the person added stay when the new dataset offers them, and the Run step names any of them it left out.
 
 `metricsForDispatch` then drops retriever metrics when cases have no passages, and tool metrics on output-only datasets.
 

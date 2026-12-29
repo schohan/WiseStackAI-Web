@@ -10,7 +10,7 @@
 	<div class="hidden rounded-t-card border-b border-line bg-surface-muted px-5 py-2 {WORK_ROW_COLUMNS}" aria-hidden="true">
 		<span class="eyebrow">{label}</span>
 		<span class="eyebrow">{outcomeHeading}</span>
-		<span class="eyebrow">Next step</span>
+		<span class="eyebrow">Stage</span>
 		<span class="eyebrow">Updated</span>
 		<span></span>
 	</div>

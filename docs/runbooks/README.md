@@ -40,8 +40,8 @@ Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than 
 | [04](04-user-invite-and-onboarding.md) | Invite a user | Org admin | `/app/members` → `/invites/<token>` |
 | [05](05-roles-and-access.md) | Roles and access ("Forbidden") | Org admin | `/app/members` |
 | [06](06-projects-and-quick-compare.md) | Projects and Quick Compare | Member | `/app/projects/<id>/compare/new` |
-| [07](07-datasets-and-drafting.md) | Datasets and drafting | Member | Benchmark wizard → Dataset |
-| [08](08-benchmark-runs.md) | Benchmark runs and stuck jobs | Member | `/app/projects/<id>/benchmark/new` |
+| [07](07-datasets-and-drafting.md) | Datasets and drafting | Member | Project → Datasets, or Start with a dataset |
+| [08](08-benchmark-runs.md) | Benchmark runs and stuck jobs | Member | `/app/projects/<id>/compare/dataset` |
 | [09](09-billing-and-credits.md) | Billing and credits | Org admin, Stripe | `/app/settings/billing` |
 | [10](10-reporting-and-maintenance.md) | Reports, spend, scheduled maintenance | Org admin, scheduler | `/app/settings/reports`, `main.mjs maintenance` |
 | [11](11-user-offboarding.md) | Deactivate, remove or delete a user | Org admin or user | `/app/members` |

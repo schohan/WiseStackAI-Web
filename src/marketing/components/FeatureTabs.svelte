@@ -67,7 +67,7 @@
           icon: "history",
           name: "Decision History & Audit Trail",
           description:
-            "Review approved models and the reasons for them. A model picked from a comparison can be submitted without a benchmark, with a written reason.",
+            "Review approved models and the reasons for them. A model picked from a comparison can be submitted without a dataset test, with a written reason.",
         },
       ],
     },

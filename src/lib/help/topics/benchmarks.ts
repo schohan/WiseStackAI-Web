@@ -1,84 +1,46 @@
 import type { HelpTopic } from "../types";
 
 export const benchmarkTopics = {
-	benchmarks: {
-		title: "Benchmarks",
-		subtitle: "Score models on your own test cases.",
-		purpose: "A benchmark sends every case in a dataset to each model you pick, scores the answers and ranks the models. Use one when you need evidence for a decision.",
+	"dataset-test-new": {
+		title: "Test models on a dataset",
+		subtitle: "Scenario, dataset, models, run.",
+		purpose: "Use this when you already have test cases. Every case goes to each model you pick, the answers are scored and the models are ranked. Nothing is charged until you run it.",
 		sections: [
 			{
-				title: "How to read the list",
+				title: "What to pick",
 				items: [
-					{ term: "Needs model shortlist, Ready for dataset", text: "setup isn't finished, so nothing has run or been charged." },
-					{ term: "Run in progress", text: "models are answering. Open it to see how far it is." },
-					{ term: "Run failed", text: "the latest run didn't finish. Open it for the reason, then run it again." },
-					{ term: "Review recommendation", text: "a run finished and no model has been submitted from it yet." },
-					{ term: "Awaiting approval, Changes requested", text: "a model was submitted. An approver reviews it, or has sent it back with a note." },
-					{ term: "Drift re-benchmark", text: "a run started by an alert about the approved model." },
+					{ term: "Scenario", text: "the task your product does, such as answering support questions. It decides which models and datasets are offered, and which scores are suggested." },
+					{ term: "Dataset", text: "the ones that fit the scenario come first. Aim for 20 cases or more; fewer can only hint at a winner." },
+					{ term: "Models", text: "include the one you use now, so you can see what a change would gain. Each model adds to the cost." },
 				],
 			},
 			{
-				title: "What the menu does",
-				items: [
-					{ term: "Archive", text: "hides the benchmark and keeps its results." },
-					{ term: "Delete", text: "removes it with its runs and results. A draft is discarded instead." },
-				],
-			},
-		],
-	},
-	"benchmark-new": {
-		title: "New benchmark",
-		subtitle: "Scenario, models, dataset, run.",
-		purpose: "Four short steps set up a benchmark. Your draft is saved in this browser as you go, and nothing is charged until you run it.",
-		sections: [
-			{
-				title: "1. Scenario",
-				items: [{ text: "The task your product does, such as answering support questions. It narrows the models and datasets offered next, and suggests scores." }],
-			},
-			{
-				title: "2. Models",
-				items: [
-					{ text: "Pick two or more. Include the one you use now, so you can see what a change would gain." },
-					{ text: "Each model multiplies the cost, so leave out ones you would never use." },
-				],
-			},
-			{
-				title: "3. Dataset",
-				items: [
-					{ text: "Datasets that fit the scenario come first. Pick a version, and preview its cases if you are unsure." },
-					{ text: "Aim for 20 cases or more. Fewer can only hint at a winner." },
-				],
-			},
-			{
-				title: "4. Run: what to score",
+				title: "Change scoring",
+				note: "The defaults suit a first test, and the page says what they are.",
 				items: [
 					{ term: "Suggested scores", text: "a sensible start for this dataset." },
 					{ term: "Uses a judge", text: "another model reads each answer and scores it. Adds half a credit for each answer, however many of these you tick." },
 					{ term: "Judge model", text: "pick one you aren't comparing. A model can't be ranked if it is also the judge." },
 					{ term: "How many cases", text: "Quick check runs 20, to catch setup mistakes cheaply. Full run uses them all." },
 					{ term: "Answers per case", text: "one is enough for most work. Three shows how steady a model is, at three times the cost." },
-				],
-			},
-			{
-				title: "4. Run: prompt and limits",
-				items: [
 					{ term: "Prompt", text: "sent with every case. Without one, the dataset's inputs are sent as they are." },
-					{ term: "Average latency (ms)", text: "optional. Models slower than this still run and get scores, but aren't recommended. 2000 means 2 seconds." },
-					{ term: "Cost per request (USD)", text: "optional. Works the same way, for price. For example 0.01 is one cent." },
-					{ term: "Benchmark name", text: "optional. What it will decide is worth a line too, for whoever approves the result." },
-					{ term: "Advanced", text: "temperature, retries, time limits and other settings few runs need. Each has its own help icon." },
+					{ term: "Average latency, cost per request", text: "optional limits. Models past them still run and get scores, but aren't recommended." },
 				],
 			},
 			{
 				title: "Cost",
-				items: [{ text: "Models × cases × answers per case, at 1 credit each, plus half a credit each if a judge is used. The total is on the run button." }],
+				items: [{ text: "Models × cases × answers per case, at 1 credit each, plus half a credit each if a judge is used. The total is shown before you run." }],
+			},
+			{
+				title: "Not ready to run?",
+				items: [{ term: "Save for later", text: "keeps the setup in the project's Model Comparison list as Setup started. Leaving without it loses what you picked." }],
 			},
 		],
 	},
 	"benchmark-detail": {
-		title: "Benchmark",
+		title: "Dataset test",
 		subtitle: "Where it stands, its runs and its setup.",
-		purpose: "This page shows what the benchmark needs next, every run it has had, and the setup each new run will use.",
+		purpose: "This page shows what the test needs next, every run it has had, and the setup each new run will use.",
 		sections: [
 			{
 				title: "Where it stands",
@@ -91,9 +53,9 @@ export const benchmarkTopics = {
 			},
 			{
 				title: "Schedule",
-				note: "Shown once setup is finished. Anyone who can run benchmarks can change it.",
+				note: "Shown once setup is finished. Anyone who can run dataset tests can change it.",
 				items: [
-					{ term: "Repeat", text: "how often the benchmark runs again on its own. The first run comes one interval after you save. Each run uses credits like any other." },
+					{ term: "Repeat", text: "how often the test runs again on its own. The first run comes one interval after you save. Each run uses credits like any other." },
 					{ term: "The fastest allowed", text: "set by the platform or your organization. A schedule saved before a limit was tightened runs at the limit. Runs you start yourself aren't limited." },
 					{ term: "The last scheduled run didn't start", text: "the reason follows, such as too few credits. Nothing was charged, and it tries again at the next interval." },
 				],
@@ -102,8 +64,8 @@ export const benchmarkTopics = {
 				title: "Run history",
 				items: [
 					{ term: "Scheduled run", text: "a run the schedule started." },
-					{ term: "Prompt version", text: "the version that run sent. It can differ from the one the benchmark uses now." },
-					{ term: "Drift re-benchmark", text: "a run started from an alert, to test a model that costs less or has changed." },
+					{ term: "Prompt version", text: "the version that run sent. It can differ from the one the test uses now." },
+					{ term: "Drift re-test", text: "a run started from an alert, to test a model that costs less or has changed." },
 				],
 			},
 			{

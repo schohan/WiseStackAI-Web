@@ -145,7 +145,7 @@
 			</h2>
 			{#if !loading && totalListCount > 0}
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{selectedIds.size} selected for benchmark
+					{selectedIds.size} selected to test
 				</p>
 			{/if}
 		</div>

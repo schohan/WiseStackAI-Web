@@ -1,4 +1,4 @@
-/** What a benchmark run is set to do, and the first thing that stops it. Shared by the wizard and a comparison's dataset test. Pure. */
+/** What a benchmark run is set to do, and the first thing that stops it. Pure. */
 import type { CaseRunFacts } from "../workflows/runs/dataset-run-facts";
 import type { BenchmarkConfig } from "../workflows/runs/benchmark.schema";
 import type { RunControlId } from "../workflows/runs/run-controls";
@@ -6,6 +6,15 @@ import { benchmarkMetricLabel } from "./metric-labels";
 
 export type RunConfigDraft = Omit<BenchmarkConfig, "metrics" | "judge">;
 export type PromptChoice = { templateId: string; version: number } | null;
+
+/** Everything a dataset test is set to, apart from its models. What is not chosen yet is left out. */
+export interface DatasetTestSetup {
+	scenarioId: string;
+	dataset?: { id: string; name: string; version: number };
+	promptChoice: PromptChoice;
+	limits: { maxAvgLatencyMs: number | null; perRequestUsd: number | null };
+	config?: BenchmarkConfig;
+}
 
 export interface LimitProblems {
 	latency: string | null;

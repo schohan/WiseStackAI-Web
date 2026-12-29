@@ -1,12 +1,10 @@
 <script lang="ts">
 	/**
-	 * The project's Decision panel: the model approved for each scenario, and what waits for a
-	 * decision across its benchmarks and its models approved without one. Sits beside the benchmark
-	 * list on wide screens and above it otherwise. Decision history is on the page below the list.
+	 * The project's approvals: what waits for a decision, and the model approved for each scenario,
+	 * from dataset tests and from comparisons approved without one. Opens under Model Comparison's list.
 	 */
 	import RecommendationApprovalPanel from "../../lib/features/benchmarks/ui/RecommendationApprovalPanel.svelte";
 	import { FIND_ROUTES, type ProjectBenchmark } from "../../lib/find";
-	import { getBenchmarkProgress } from "../../lib/find/project-progress";
 	import { pendingProposal } from "../../lib/find/pending-proposal";
 	import {
 		approvedModelModelLabel,
@@ -22,9 +20,11 @@
 		projectId: string;
 		/** Shows "Download brief" (needs benchmark.export). */
 		canExportBrief?: boolean;
+		/** A waiting model was decided here. */
+		onreviewed?: () => void;
 	}
 
-	let { orgId, projectId, canExportBrief = false }: Props = $props();
+	let { orgId, projectId, canExportBrief = false, onreviewed }: Props = $props();
 
 	let benchmarks = $state<ProjectBenchmark[]>([]);
 	let loading = $state(true);
@@ -42,16 +42,6 @@
 			return waiting ? [{ benchmark, ...waiting }] : [];
 		}),
 	);
-	const ready = $derived(
-		active.filter(
-			(benchmark) =>
-				benchmark.kind !== "decision" &&
-				!benchmark.approvedModel &&
-				!pendingProposal(benchmark) &&
-				getBenchmarkProgress(benchmark).stage === "evaluated",
-		),
-	);
-
 	async function load() {
 		error = null;
 		try {
@@ -95,13 +85,13 @@
 		<span class="badge badge--success">{approvedModelTierLabel(benchmark.approvedModel?.tier)}</span>
 	</p>
 	<p class="mt-0.5 text-xs text-ink-subtle">
-		{benchmark.approvedModel?.withoutBenchmark ? "Without a benchmark" : `From ${benchmark.name}`} · {formatProjectHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
+		{benchmark.approvedModel?.withoutBenchmark ? "Without a dataset test" : `From ${benchmark.name}`} · {formatProjectHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
 		{#if benchmark.driftWatch?.enabled}· watched{/if}
 		{#if benchmark.approvedModel?.prompt}· prompt v{benchmark.approvedModel.prompt.version}{/if}
 	</p>
 	{#if stalePrompt(benchmark)}
 		<p class="notice notice--warning mt-1 text-xs">
-			Approved on prompt v{benchmark.approvedModel?.prompt?.version}; this benchmark now uses
+			Approved on prompt v{benchmark.approvedModel?.prompt?.version}; this test now uses
 			v{benchmark.promptChoice?.version}. Re-run it and approve again to ship v{benchmark.promptChoice?.version}.
 		</p>
 	{/if}
@@ -119,11 +109,7 @@
 </li>
 {/snippet}
 
-<section class="panel panel--accent space-y-5" aria-labelledby="approvals-title">
-	<div>
-		<p class="eyebrow eyebrow--accent">Decision</p>
-		<h2 id="approvals-title" class="section-title">Approvals</h2>
-	</div>
+<div class="space-y-5">
 	{#if loading}
 		<p role="status" class="text-sm text-ink-subtle">Loading approvals…</p>
 	{:else if error}
@@ -146,7 +132,7 @@
 									<summary class="flex cursor-pointer list-none items-start justify-between gap-2 px-3 py-2.5">
 										<span class="min-w-0">
 											<span class="block wrap-anywhere text-sm font-medium text-ink">{modelLabel(benchmark, proposal.modelId)}</span>
-											<span class="block text-xs text-ink-subtle">No benchmark · {scenarioLabel(benchmark.scenarioId)} · {formatProjectHomeDate(proposal.reviewedAt ?? proposal.proposedAt)}</span>
+											<span class="block text-xs text-ink-subtle">No dataset test · {scenarioLabel(benchmark.scenarioId)} · {formatProjectHomeDate(proposal.reviewedAt ?? proposal.proposedAt)}</span>
 										</span>
 										<span class="flex shrink-0 items-center gap-1.5">
 											<span class="badge {changes ? 'badge--danger' : 'badge--warning'}">{changes ? "Changes requested" : "Awaiting"}</span>
@@ -163,7 +149,7 @@
 											quickCompareHref={proposal.withoutBenchmark
 												? FIND_ROUTES.projectQuickCompareDetail(projectId, proposal.withoutBenchmark.quickCompareId)
 												: undefined}
-											onreviewed={() => void load()}
+											onreviewed={() => { void load(); onreviewed?.(); }}
 										/>
 									</div>
 								</details>
@@ -188,7 +174,7 @@
 		<section aria-labelledby="decide-approved">
 			<h3 id="decide-approved" class="text-sm font-semibold text-ink">Approved models</h3>
 			{#if approved.length === 0}
-				<p class="mt-1 text-sm text-ink-muted">None yet. Approve a model from a benchmark's results, or from a comparison's model choice.</p>
+				<p class="mt-1 text-sm text-ink-muted">None yet. Approve one from a comparison's model choice, or from a dataset test's results.</p>
 			{:else}
 				<ul class="mt-1 divide-y divide-line">
 					{#each byScenario as group (group.scenarioId ?? "general")}
@@ -209,7 +195,7 @@
 											<li class="py-2 text-sm">
 												<span class="text-ink">{modelLabel(benchmark, benchmark.approvedModel?.modelId)}</span>
 												<span class="text-xs text-ink-subtle">
-													· {benchmark.approvedModel?.withoutBenchmark ? "without a benchmark" : benchmark.name}
+													· {benchmark.approvedModel?.withoutBenchmark ? "without a dataset test" : benchmark.name}
 													· approved {formatProjectHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
 													· replaced {formatProjectHomeDate(benchmark.approvedModel?.supersededAt ?? "")}
 												</span>
@@ -224,20 +210,5 @@
 			{/if}
 			<p class="mt-2 text-xs text-ink-subtle">One approved model per scenario. Approving another replaces it; the earlier one stays in its history.</p>
 		</section>
-
-		{#if ready.length > 0}
-			<section aria-labelledby="decide-ready">
-				<h3 id="decide-ready" class="text-sm font-semibold text-ink">Ready to decide</h3>
-				<p class="mt-0.5 text-xs text-ink-subtle">These have results. Pick the Performance, Budget or Balanced model and submit it.</p>
-				<ul class="mt-2 space-y-2">
-					{#each ready as benchmark (benchmark._id)}
-						<li class="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2.5">
-							<span class="min-w-0 wrap-anywhere text-sm font-medium text-ink">{benchmark.name}</span>
-							<a href={FIND_ROUTES.projectBenchmarkResults(projectId, benchmark._id)} class="btn btn--secondary btn--sm shrink-0">Pick</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
 	{/if}
-</section>
+</div>

@@ -149,7 +149,7 @@
 			savedAtLabel: selection ? formatProjectHomeDate(selection.acceptedAt) || null : null,
 			sourceRun: selection?.withoutBenchmark
 				? {
-						label: "Comparison (no benchmark)",
+						label: "Comparison (no dataset test)",
 						href: FIND_ROUTES.projectQuickCompareDetail(projectId, selection.withoutBenchmark.quickCompareId),
 					}
 				: { label: benchmark.name, href: FIND_ROUTES.projectBenchmarkResults(projectId, benchmark._id) },
@@ -231,7 +231,7 @@
 							<p class="mx-auto mt-1 max-w-md text-sm text-ink-muted">Open a comparison and choose a model. It then appears here, ready to watch.</p>
 							<a class="btn btn--secondary btn--sm mt-4" href={FIND_ROUTES.projectQuickCompare(projectId)}>Open Comparisons</a>
 						{:else}
-							<p class="mx-auto mt-1 max-w-md text-sm text-ink-muted">Approve a model from a benchmark. It then appears here, ready to watch.</p>
+							<p class="mx-auto mt-1 max-w-md text-sm text-ink-muted">Approve a model in Model Comparison. It then appears here, ready to watch.</p>
 						{/if}
 					</div>
 				{/if}
