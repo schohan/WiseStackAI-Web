@@ -86,6 +86,7 @@
 		{projectId}
 		{activeTeamId}
 		{planningEnabled}
+		canDecide={canRun}
 		embedded
 		onrunnumber={(n) => (runNumber = n)}
 		onback={goBack}

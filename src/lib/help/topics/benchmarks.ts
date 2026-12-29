@@ -119,12 +119,13 @@ export const benchmarkTopics = {
 				],
 			},
 			{
-				title: "Recommendations",
+				title: "Decision",
 				items: [
+					{ term: "Decision panel", text: "on top: the leading model, its score and the next step. Approval, discussion and the record are under the results, in Decision details." },
 					{ term: "Highest score", text: "the best quality in this run." },
 					{ term: "Lowest cost", text: "the cheapest total run." },
 					{ term: "Best value", text: "the most quality for each dollar." },
-					{ term: "Choose this model, or Submit for approval", text: "makes it the approved model, or proposes it when your organization requires approvals. The approved model is the one watched for changes." },
+					{ term: "Choose this model, or Submit for approval", text: "makes it the approved model, or proposes it when your organization requires approvals. Only the models best on score, cost or value have the button. The approved model is the one watched for changes." },
 				],
 			},
 			{

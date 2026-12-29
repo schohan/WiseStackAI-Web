@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ApproveChoice from "../find/ApproveChoice.svelte";
 	import {
+		APPROVAL_BADGE,
 		OUTCOME_ACTION_LABELS,
 		answerWatchStatus,
 		approvalOfChoice,
@@ -13,10 +14,12 @@
 		type ComparisonApproval,
 		type OutcomeAction,
 	} from "../../lib/comparison-outcome";
+	import { casesText, type DatasetScores } from "../../lib/comparison-dataset-test";
+	import { shownApproval } from "../../lib/find/comparison-list";
 	import type { DriftScheduleView } from "../../lib/drift-schedule";
 	import { FIND_ROUTES, type ProjectBenchmark } from "../../lib/find";
 	import { TONE_BADGE, watchAttention } from "../../lib/find/project-tab-views";
-	import { fetchApprovalRequired, listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { fetchApprovalRequired } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import type { PromptWatchAccess, PromptWatchView } from "../../lib/prompt-watch-api";
 	import type { QuickCompareRecord, QuickCompareSnapshotModel } from "../../lib/quick-compare-api";
 	import type { QuickCompareRunView } from "../../lib/quick-compare-runs";
@@ -44,8 +47,13 @@
 		/** Blind review: keep the card's place, but don't name the model. */
 		concealed: boolean;
 		busy: boolean;
-		/** Goes up when a dataset test starts or finishes, to read its state again. */
-		testsChanged: number;
+		/** The project's dataset tests and approvals; null until read. */
+		benchmarks: ProjectBenchmark[] | null;
+		benchmarksFailed: boolean;
+		/** Scores from this comparison's dataset tests. */
+		scores: DatasetScores | null;
+		/** A choice was finalized or submitted: read the approvals again. */
+		onSubmitted: () => Promise<void>;
 		onChoose: () => void;
 		onBenchmark: () => void;
 		onShowWatch: () => void;
@@ -64,19 +72,18 @@
 		watching,
 		concealed,
 		busy,
-		testsChanged,
+		benchmarks,
+		benchmarksFailed,
+		scores,
+		onSubmitted,
 		onChoose,
 		onBenchmark,
 		onShowWatch,
 		onReveal,
 	}: Props = $props();
 
-	let benchmarks = $state<ProjectBenchmark[] | null>(null);
 	/** The organization has someone approve each choice; when not, the viewer finalizes it. */
 	let approvalRequired = $state(true);
-	let benchmarksFailed = $state(false);
-	/** Bumped after a choice is submitted, to read its approval again. */
-	let reload = $state(0);
 	let submitting = $state(false);
 
 	const comparisonId = $derived(trial._id);
@@ -84,8 +91,10 @@
 	const hasNamedChoice = $derived(Boolean(savedWinner && trial.choice));
 	const approvals = $derived<ComparisonApproval[]>(benchmarks ? (comparisonApprovals(benchmarks).get(comparisonId) ?? []) : []);
 	const approval = $derived(approvalOfChoice(approvals, trial.winnerModelId));
-	/** Another model of this comparison that is approved, from before the choice changed. */
-	const otherApproval = $derived(approval ? null : (approvals.find((item) => item.status === "approved") ?? null));
+	/** Another model of this comparison that is approved or waits: from before the choice changed, or picked from a dataset test. */
+	const otherApproval = $derived(approval ? null : shownApproval(trial, approvals));
+	/** With no choice of its own, the comparison ends in the model its dataset test did. */
+	const decided = $derived(savedWinner ? null : otherApproval);
 	const benchmark = $derived(benchmarks ? comparisonBenchmark(benchmarks, comparisonId) : null);
 	const canSubmit = $derived(canBenchmark && hasNamedChoice && benchmarks !== null && !approval);
 
@@ -101,7 +110,7 @@
 	const action = $derived(
 		outcomeNextAction({
 			hasChoice: Boolean(savedWinner),
-			canChoose,
+			canChoose: canChoose && !decided,
 			canBenchmark: canBenchmark && benchmarks !== null,
 			canFinalize: canSubmit && !approvalRequired,
 			approval: approval?.status ?? null,
@@ -112,44 +121,36 @@
 	);
 	const options = $derived(outcomeOptions({ action, canStartBenchmark: canBenchmark && benchmarks !== null && !benchmark, canSubmit, canStartWatch }));
 
+	/** "Tool-call accuracy 89.6% on 12 cases" */
+	function scoreText(inferenceId: string | undefined): string | null {
+		const score = inferenceId ? scores?.byModel.get(inferenceId) : undefined;
+		return score && scores ? `${scores.label} ${score.text}${score.cases ? ` on ${casesText(score.cases)}` : ""}` : null;
+	}
+
 	const facts = $derived(
 		!savedWinner ? "" : [
 			trial.choice ? `For ${trial.choice.name}` : null,
 			chosenRow && chosenRow.compared > 0 ? `preferred in ${chosenRow.wins} of ${chosenRow.compared} ${chosenRow.compared === 1 ? "vote" : "votes"}` : null,
+			scoreText(savedWinner.model.inferenceId),
 			`run ${savedWinner.run.number}`,
 		].filter(Boolean).join(" · "),
 	);
-
-	const APPROVAL_BADGE = {
-		approved: { label: "Approved", tone: "badge--success" },
-		in_review: { label: "Awaiting approval", tone: "badge--warning" },
-		changes_requested: { label: "Changes requested", tone: "badge--danger" },
-	} as const;
 
 	const benchmarkHref = $derived(
 		!benchmark ? null
 		: benchmark.state === "draft" ? FIND_ROUTES.projectDatasetTestNew(projectId, { benchmarkId: benchmark.id })
 		: FIND_ROUTES.projectBenchmarkDetail(projectId, benchmark.id),
 	);
-	const approvalHref = $derived(
-		!approval ? null
-		: approval.runId ? FIND_ROUTES.projectBenchmarkRunResults(projectId, approval.recordId, approval.runId)
-		: FIND_ROUTES.projectBenchmarkDetail(projectId, approval.recordId),
-	);
+	const hrefOf = (item: ComparisonApproval) => item.runId
+		? FIND_ROUTES.projectBenchmarkRunResults(projectId, item.recordId, item.runId)
+		: FIND_ROUTES.projectBenchmarkDetail(projectId, item.recordId);
+	const approvalHref = $derived(approval ? hrefOf(approval) : null);
+	const fromTest = $derived(benchmarks?.find((record) => record._id === decided?.recordId)?.kind !== "decision");
+	const decidedScore = $derived(scoreText(trial.models.find((model) => model.displayName === decided?.modelName)?.inferenceId));
 
 	$effect(() => {
-		comparisonId;
-		reload;
-		testsChanged;
 		let cancelled = false;
-		benchmarksFailed = false;
-		void Promise.all([listProjectBenchmarks(orgId, projectId), fetchApprovalRequired(orgId)])
-			.then(([list, required]) => {
-				if (cancelled) return;
-				approvalRequired = required;
-				benchmarks = list;
-			})
-			.catch(() => { if (!cancelled) benchmarksFailed = true; });
+		void fetchApprovalRequired(orgId).then((required) => { if (!cancelled) approvalRequired = required; });
 		return () => { cancelled = true; };
 	});
 
@@ -180,6 +181,14 @@
 	{/if}
 {/snippet}
 
+{#snippet bestOnDataset(besides: string | null)}
+	{#if scores?.best && scores.best.displayName !== besides}
+		<p class="mt-1 text-sm text-ink-muted">
+			<span class="text-ink">{scores.best.displayName}</span> scored highest on the dataset: {scores.best.score.text}{scores.best.score.cases ? ` on ${casesText(scores.best.score.cases)}` : ""}.
+		</p>
+	{/if}
+{/snippet}
+
 <section id="comparison-outcome" class="panel panel--accent relative mb-6 scroll-mt-20" aria-label="Outcome">
 	<div class={concealed ? "invisible" : ""} inert={concealed}>
 		<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -192,16 +201,31 @@
 					{#if leader && leader.inferenceId !== savedWinner.model.inferenceId}
 						<p class="mt-1 text-sm text-ink-muted"><span class="text-ink">{leader.displayName}</span> is ahead in the votes.</p>
 					{/if}
+					{@render bestOnDataset(savedWinner.model.displayName)}
+				{:else if decided}
+					<p class="mt-1 flex flex-wrap items-center gap-2 text-lg font-semibold text-ink">
+						<span class="wrap-anywhere">{decided.modelName ?? "A tested model"}</span>
+						<span class="badge {APPROVAL_BADGE[decided.status].tone}">{APPROVAL_BADGE[decided.status].label}</span>
+					</p>
+					<p class="wrap-anywhere text-sm text-ink-muted">
+						{[fromTest ? "Picked from a dataset test" : "Decided without a dataset test", decidedScore, decided.approvedAt ? `approved ${formatDay(decided.approvedAt)}` : null].filter(Boolean).join(" · ")}
+					</p>
 				{:else}
 					<p class="mt-1 text-lg font-semibold text-ink">No model chosen yet</p>
 					<p class="text-sm text-ink-muted">
 						{#if leader}<span class="text-ink">{leader.displayName}</span> is ahead in the votes.{:else}Compare the answers, then choose the model you will use.{/if}
 					</p>
+					{@render bestOnDataset(null)}
 				{/if}
 			</div>
 			<div class="flex flex-wrap gap-2">
-				{#if savedWinner && canChoose}
-					<button type="button" class="btn btn--secondary btn--sm" disabled={busy} onclick={onChoose}>Change model choice</button>
+				{#if (savedWinner || decided) && canChoose}
+					<button type="button" class="btn btn--secondary btn--sm" disabled={busy} onclick={onChoose}>{savedWinner ? "Change model choice" : "Choose another model"}</button>
+				{/if}
+				{#if decided}
+					<a class="btn {decided.status === 'approved' ? 'btn--secondary' : 'btn--primary'} btn--sm" href={hrefOf(decided)}>
+						{decided.status === "in_review" ? "Review" : decided.status === "changes_requested" ? OUTCOME_ACTION_LABELS["see-requested-changes"] : "See approval"}
+					</a>
 				{/if}
 				{#if action && !(action === "finalize" && submitting)}{@render mainButton(action)}{/if}
 			</div>
@@ -235,7 +259,7 @@
 									</p>
 								{:else if otherApproval}
 									<span class="badge badge--neutral">Not submitted</span>
-									<p class="wrap-anywhere text-xs text-ink-muted">{otherApproval.modelName ?? "Another model"} is approved, not this one.</p>
+									<p class="wrap-anywhere text-xs text-ink-muted"><a class="link" href={hrefOf(otherApproval)}>{otherApproval.modelName ?? "Another model"}</a> {otherApproval.status === "approved" ? "is approved" : "waits for approval"}, not this one.</p>
 								{/if}
 							</dd>
 						</div>
@@ -259,7 +283,7 @@
 						{#if option === "benchmark"}
 							<button type="button" class="link" onclick={onBenchmark}>{OUTCOME_ACTION_LABELS.benchmark}</button>
 						{:else if option === "submit"}
-							<button type="button" class="link" onclick={() => (submitting = true)}>{approvalRequired ? "Submit without a dataset test" : "Finalize without a dataset test"}</button>
+							<button type="button" class="link" onclick={() => (submitting = true)}>{approvalRequired ? "Submit" : "Finalize"} {winnerId && scores?.byModel.has(winnerId) ? "this choice" : "without a dataset test"}</button>
 						{:else}
 							<button type="button" class="link" onclick={onShowWatch}>Watch for changes</button>
 						{/if}
@@ -274,7 +298,7 @@
 						quickCompare={trial}
 						{approvalRequired}
 						oncancel={() => (submitting = false)}
-						onsubmitted={() => { submitting = false; reload += 1; }}
+						onsubmitted={() => { submitting = false; void onSubmitted(); }}
 					/>
 				</div>
 			{/if}

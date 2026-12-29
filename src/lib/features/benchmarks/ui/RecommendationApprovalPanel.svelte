@@ -131,7 +131,7 @@
 {#snippet evidence()}
 	{#if proposal.withoutBenchmark}
 		<div class="notice notice--warning mt-3 p-3 text-sm">
-			<p class="font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
+			<p class="font-medium text-amber-900 dark:text-amber-100">No dataset test was run. The proposer's reason:</p>
 			<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-ink">{proposal.withoutBenchmark.reason}</p>
 			{#if quickCompareHref}
 				<a class="link mt-2 inline-block" href={quickCompareHref}>See the comparison it was picked from</a>
@@ -257,6 +257,6 @@
 		{#if proposal.status === "rejected" && proposal.reviewNote}
 			<p class="mt-2 text-sm wrap-anywhere"><span class="font-medium">Reviewer note:</span> {proposal.reviewNote}</p>
 		{/if}
-		<p class="mt-1 text-sm text-ink-muted">Select a model below to submit a new decision.</p>
+		<p class="mt-1 text-sm text-ink-muted">Choose a model from the results to submit a new decision.</p>
 	</section>
 {/if}

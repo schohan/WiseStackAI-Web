@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * This benchmark's decision record: who proposed, reviewed and approved which model, and the
-	 * comments. Collapsed under the results; the project's whole history is on the Benchmarks page.
+	 * This dataset test's decision record: who proposed, reviewed and approved which model, and the
+	 * comments. Collapsed under the results; the project's whole history is on the Model Comparison page.
 	 */
 	import DecisionComments from "../../../../components/decisions/DecisionComments.svelte";
 	import DecisionTimeline, { type TimelineEvent } from "../../../../components/decisions/DecisionTimeline.svelte";

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from "svelte";
 	import FindModelsProjectLayout from "../find/FindModelsProjectLayout.svelte";
 	import ProjectTabPanel from "../find/ProjectTabPanel.svelte";
 	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
@@ -28,12 +29,15 @@
 		type VotePreference,
 	} from "../../lib/quick-compare-page";
 	import { choiceNameProblem, choiceNoteProblem, CHOICE_NAME_MAX, CHOICE_NOTE_MAX, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from "../../lib/quick-compare-rules";
-	import { watchOverdue } from "../../lib/comparison-outcome";
+	import { APPROVAL_BADGE, comparisonApprovals, watchOverdue } from "../../lib/comparison-outcome";
+	import { shownApproval } from "../../lib/find/comparison-list";
+	import { comparisonTests, datasetScores } from "../../lib/comparison-dataset-test";
+	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import type { DriftScheduleView } from "../../lib/drift-schedule";
 	import { watchAttention } from "../../lib/find/project-tab-views";
 	import { fetchComparisonWatch, PromptWatchUnavailableError, type PromptWatchAccess, type PromptWatchView } from "../../lib/prompt-watch-api";
 	import { modelReadsImages } from "../../lib/model-image-input";
-	import { FIND_ROUTES, type ProjectMatchResult } from "../../lib/find";
+	import { FIND_ROUTES, type ProjectBenchmark, type ProjectMatchResult } from "../../lib/find";
 	import { matchDisplayTitle } from "../../lib/find/project-home";
 	import { fetchProject } from "../../lib/find/project-api";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
@@ -136,7 +140,25 @@
 	let savingCase = $state(false);
 	let savingFinalist = $state(false);
 	/** Counts dataset tests started or finished here, so the outcome card reads them again. */
-	let testsChanged = $state(0);
+	/** The project's dataset tests and approvals; null until read. */
+	let projectTests = $state<ProjectBenchmark[] | null>(null);
+	let testsFailed = $state(false);
+	let testsSeq = 0;
+	async function loadTests() {
+		const seq = ++testsSeq;
+		testsFailed = false;
+		try {
+			const list = canReadBenchmarks || canCreateBenchmark ? await listProjectBenchmarks(orgId, projectId) : [];
+			if (seq === testsSeq) projectTests = list;
+		} catch {
+			if (seq === testsSeq) testsFailed = true;
+		}
+	}
+	$effect(() => {
+		orgId;
+		projectId;
+		untrack(() => void loadTests());
+	});
 	/** The Dataset test tab was opened; it then stays mounted, so a half-filled form survives a look at another tab. */
 	let datasetOpened = $state(false);
 	/** The watches on the model choice; null until read, or when the viewer can't see drift data. */
@@ -824,7 +846,20 @@
 	$effect(() => {
 		if (currentTab === "dataset") datasetOpened = true;
 	});
-	const leaderboard = $derived(trial ? leaderboardRows(rankRows, trial.outputs) : []);
+	/** Scores from this comparison's dataset tests, shown beside its votes. */
+	const scores = $derived(trial && projectTests
+		? datasetScores(comparisonTests(projectTests, trial._id), trial.models, new Map(allModels.map((model) => [model._id, model.identifier ?? ""])))
+		: null);
+	const leaderboard = $derived(trial
+		? leaderboardRows(rankRows, trial.outputs).map((row) => ({ ...row, dataset: scores?.byModel.get(row.inferenceId) }))
+		: []);
+	/** The approval the list shows for this comparison, on the model it names. */
+	const approvalMark = $derived.by(() => {
+		const approval = trial && projectTests ? shownApproval(trial, comparisonApprovals(projectTests).get(trial._id)) : null;
+		const model = approval && trial?.models.find((item) =>
+			allModels.some((entry) => entry._id === approval.modelId && entry.identifier === item.inferenceId) || item.displayName === approval.modelName);
+		return approval && model ? { inferenceId: model.inferenceId, ...APPROVAL_BADGE[approval.status] } : null;
+	});
 	/** The leader and the chosen model as the ranking has them, for the outcome card. */
 	const leaderRow = $derived(topRanked ? (leaderboard.find((row) => row.inferenceId === topRanked.inferenceId) ?? null) : null);
 	const chosenRow = $derived(savedWinner?.run.isCurrent ? (leaderboard.find((row) => row.inferenceId === savedWinner.model.inferenceId) ?? null) : null);
@@ -1177,7 +1212,10 @@
 						{watching}
 						concealed={!showModelNames}
 						busy={busy || winnerBusy || collectionBusy}
-						{testsChanged}
+						benchmarks={projectTests}
+						benchmarksFailed={testsFailed}
+						{scores}
+						onSubmitted={loadTests}
 						onChoose={() => openBestMatchPicker()}
 						onBenchmark={() => selectTab("dataset", true)}
 						onShowWatch={showWatch}
@@ -1288,7 +1326,9 @@
 								{canCreateDataset}
 								projectDefaultPrompt={project?.pinnedPrompt ?? null}
 								{lastJudgeModelId}
-								onchange={() => (testsChanged += 1)}
+								benchmarks={projectTests}
+								{testsFailed}
+								{loadTests}
 							/>
 						</div>
 					{/if}
@@ -1310,6 +1350,10 @@
 								{decisiveVotes}
 								showScore={hasRepeatedComparisons}
 								chosenInferenceId={savedWinner?.run.isCurrent ? savedWinner.model.inferenceId : null}
+								datasetLabel={scores && scores.byModel.size > 0 ? scores.label : null}
+								datasetOthers={scores?.others}
+								datasetHref={(score) => FIND_ROUTES.projectBenchmarkRunResults(projectId, score.testId, score.runId)}
+								approval={approvalMark}
 								canChoose={canRunQuickCompare && trial.status === "completed"}
 								finalistIds={trial.finalistInferenceIds ?? []}
 								{savingFinalist}

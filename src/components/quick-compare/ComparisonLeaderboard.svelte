@@ -19,6 +19,7 @@
 		type ResultColumn,
 		type ResultsView,
 	} from "../../lib/quick-compare-page";
+	import { casesText, type DatasetScore } from "../../lib/comparison-dataset-test";
 	import type { QuickCompareOutput } from "../../lib/quick-compare-api";
 	import type { UnansweredModel } from "../../lib/quick-compare-runs";
 	import { formatLatency } from "../../lib/provider-usage";
@@ -40,6 +41,14 @@
 		showScore: boolean;
 		/** The saved choice, when it is from the current run. */
 		chosenInferenceId?: string | null;
+		/** What the dataset scores measure; null hides the column until a test has finished. */
+		datasetLabel?: string | null;
+		/** Models that were tested but have no answer here. */
+		datasetOthers?: number;
+		/** The full results behind a dataset score. */
+		datasetHref?: (score: DatasetScore) => string;
+		/** The model approved, or waiting for approval, by inference id. */
+		approval?: { inferenceId: string; label: string; tone: string } | null;
 		canChoose: boolean;
 		/** Models kept to test on a dataset. */
 		finalistIds: readonly string[];
@@ -65,6 +74,10 @@
 		decisiveVotes,
 		showScore,
 		chosenInferenceId = null,
+		datasetLabel = null,
+		datasetOthers = 0,
+		datasetHref,
+		approval = null,
 		canChoose,
 		finalistIds,
 		savingFinalist,
@@ -90,6 +103,9 @@
 	/** Marked only when there is a slower one to tell it from. */
 	const fastest = $derived(latencies.length > 1 && Math.min(...latencies) < Math.max(...latencies) ? Math.min(...latencies) : null);
 	const costs = $derived(rows.map((row) => row.costUsd));
+	const datasetValues = $derived(rows.flatMap((row) => (row.dataset ? [row.dataset.value] : [])));
+	/** Marked only when there is a lower one to tell it from. */
+	const bestDataset = $derived(datasetValues.length > 1 && Math.max(...datasetValues) > Math.min(...datasetValues) ? Math.max(...datasetValues) : null);
 	const showCost = $derived(rows.some((row) => row.costUsd !== null));
 	const sourceLabel = $derived(source === "llm_judge" ? "Model judge votes" : source === "both" ? "Reviewer and judge votes" : "Reviewer votes");
 	const sources = $derived(
@@ -100,7 +116,7 @@
 		],
 	);
 
-	const sortColumns = $derived<ResultColumn[]>(["model", "preferred", ...(showScore ? (["score"] as const) : []), "latency", ...(showCost ? (["cost"] as const) : [])]);
+	const sortColumns = $derived<ResultColumn[]>(["model", "preferred", ...(datasetLabel ? (["dataset"] as const) : []), ...(showScore ? (["score"] as const) : []), "latency", ...(showCost ? (["cost"] as const) : [])]);
 
 	function pickView(next: ResultsView) {
 		view = next;
@@ -115,6 +131,7 @@
 {#snippet marks(row: LeaderboardRow)}
 	{#if row.inferenceId === leader?.inferenceId}<span class="badge {settled ? 'badge--warning' : 'badge--neutral'}">{settled ? "Leading" : "Ahead so far"}</span>{/if}
 	{#if row.inferenceId === chosenInferenceId}<span class="badge badge--success">Chosen</span>{/if}
+	{#if row.inferenceId === approval?.inferenceId}<span class="badge {approval.tone}">{approval.label}</span>{/if}
 {/snippet}
 
 {#snippet preferred(row: LeaderboardRow)}
@@ -129,6 +146,16 @@
 		</div>
 	{:else}
 		<span class="text-xs">Not compared yet</span>
+	{/if}
+{/snippet}
+
+{#snippet datasetScore(row: LeaderboardRow)}
+	{#if row.dataset}
+		{@const best = row.dataset.value === bestDataset}
+		<a class="link {best ? 'font-semibold' : ''}" href={datasetHref?.(row.dataset)} aria-label="Dataset score {row.dataset.text} for {row.displayName}. See full results">{row.dataset.text}</a>
+		<span class="block text-xs text-ink-subtle">{[best ? "Highest" : null, casesText(row.dataset.cases)].filter(Boolean).join(" · ")}</span>
+	{:else}
+		<span class="text-xs text-ink-subtle">Not tested</span>
 	{/if}
 {/snippet}
 
@@ -186,6 +213,12 @@
 					<dt class="text-xs text-ink-subtle">Preferred</dt>
 					<dd class="mt-1">{@render preferred(row)}</dd>
 				</div>
+				{#if datasetLabel}
+					<div class="col-span-2">
+						<dt class="text-xs text-ink-subtle">Dataset score: {datasetLabel}</dt>
+						<dd class="mt-0.5 tabular-nums">{@render datasetScore(row)}</dd>
+					</div>
+				{/if}
 				<div>
 					<dt class="text-xs text-ink-subtle">Latency</dt>
 					<dd class="mt-0.5 tabular-nums">{row.latencyMs != null ? formatLatency(row.latencyMs) : "—"}</dd>
@@ -198,7 +231,7 @@
 				{/if}
 				{#if showScore && row.compared > 0}
 					<div>
-						<dt class="text-xs text-ink-subtle">Score</dt>
+						<dt class="text-xs text-ink-subtle">Vote score</dt>
 						<dd class="mt-0.5 tabular-nums">{Math.round(row.elo)}</dd>
 					</div>
 				{/if}
@@ -281,9 +314,10 @@
 					{@render preferred(row)}
 					<p class="text-xs tabular-nums text-ink-subtle">
 						{[
+							row.dataset ? `Dataset score ${row.dataset.text}` : null,
 							row.latencyMs != null ? formatLatency(row.latencyMs) : null,
 							row.costUsd != null ? `${costPer1000(row.costUsd)} per 1,000 runs` : null,
-							showScore && row.compared > 0 ? `Score ${Math.round(row.elo)}` : null,
+							showScore && row.compared > 0 ? `Vote score ${Math.round(row.elo)}` : null,
 						].filter(Boolean).join(" · ")}
 					</p>
 					<div class="flex flex-wrap items-center gap-2">{@render finalist(row, true)}<span class="flex-1"></span>{@render actions(row)}</div>
@@ -303,7 +337,8 @@
 						<th scope="col" class="w-12 px-4 py-2.5 font-medium">#</th>
 						{@render header("model", "Model", "left")}
 						{@render header("preferred", "Preferred", "left")}
-						{#if showScore}{@render header("score", "Score")}{/if}
+						{#if datasetLabel}{@render header("dataset", "Dataset score")}{/if}
+						{#if showScore}{@render header("score", "Vote score")}{/if}
 						{@render header("latency", "Latency")}
 						{#if showCost}{@render header("cost", "Cost per 1,000 runs")}{/if}
 						{#if showFinalists}<th scope="col" class="px-4 py-2.5 text-center font-medium">Finalist</th>{/if}
@@ -324,6 +359,7 @@
 							<td class="px-4 py-3">
 								{@render preferred(row)}
 							</td>
+							{#if datasetLabel}<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{@render datasetScore(row)}</td>{/if}
 							{#if showScore}<td class="px-4 py-3 text-right tabular-nums">{row.compared > 0 ? Math.round(row.elo) : "—"}</td>{/if}
 							<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">
 								{#if row.latencyMs != null}
@@ -344,12 +380,17 @@
 						<tr class="text-ink-subtle">
 							<td class="px-4 py-3">—</td>
 							<td class="px-4 py-3 font-medium">{model.displayName}</td>
-							<td class="px-4 py-3 text-xs wrap-anywhere" colspan={3 + Number(showFinalists) + Number(showScore) + Number(showCost)}>Didn't answer: {model.reason}</td>
+							<td class="px-4 py-3 text-xs wrap-anywhere" colspan={3 + Number(Boolean(datasetLabel)) + Number(showFinalists) + Number(showScore) + Number(showCost)}>Didn't answer: {model.reason}</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
 		</div>
+	{/if}
+	{#if datasetLabel}
+		<p class="mt-3 text-xs text-ink-subtle">
+			Dataset score is {datasetLabel.charAt(0).toLowerCase() + datasetLabel.slice(1)} on the same dataset and prompt for every model. Votes and dataset scores are never combined.{#if datasetOthers > 0}{` ${datasetOthers} more tested ${datasetOthers === 1 ? "model isn't" : "models aren't"} in this run; see Dataset test.`}{/if}
+		</p>
 	{/if}
 	{#if onTestFinalists}
 		<div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">

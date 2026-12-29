@@ -177,9 +177,9 @@ describe("results table", () => {
 	it("exports the ranking and the models that didn't answer, without formulas", () => {
 		const lines = csvRows(resultsCsv(rows, [{ inferenceId: "lab/delta", displayName: "=Delta", reason: 'Error, "timeout"' }]));
 		expect(lines).toHaveLength(5);
-		expect(lines[1]).toEqual(["1", "Beta", "lab/beta", "2", "0", "2", "100", "1530", "900", "4", ""]);
+		expect(lines[1]).toEqual(["1", "Beta", "lab/beta", "2", "0", "2", "100", "1530", "", "", "900", "4", ""]);
 		expect(lines[3]?.slice(0, 3)).toEqual(["", "Gamma", "lab/gamma"]);
 		expect(lines[4]?.[1]).toBe("'=Delta");
-		expect(lines[4]?.[10]).toBe('Error, "timeout"');
+		expect(lines[4]?.[12]).toBe('Error, "timeout"');
 	});
 });

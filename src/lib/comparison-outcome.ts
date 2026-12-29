@@ -13,6 +13,12 @@ type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 
 export type ApprovalStatus = "approved" | "in_review" | "changes_requested";
 
+export const APPROVAL_BADGE: Record<ApprovalStatus, { label: string; tone: string }> = {
+	approved: { label: "Approved", tone: "badge--success" },
+	in_review: { label: "Awaiting approval", tone: "badge--warning" },
+	changes_requested: { label: "Changes requested", tone: "badge--danger" },
+};
+
 /** A model from a comparison that was approved, or waits for approval, with or without a benchmark. */
 export interface ComparisonApproval {
 	status: ApprovalStatus;

@@ -66,6 +66,8 @@ export interface TestResultRow {
 	rank: number;
 	/** Null when the model has no score that can rank. */
 	score: string | null;
+	/** `score` as a number; higher is better. */
+	value: number | null;
 }
 
 export interface ComparisonTest {
@@ -80,6 +82,8 @@ export interface ComparisonTest {
 	/** What `score` measures. */
 	scoreLabel: string | null;
 	rows: TestResultRow[];
+	/** Cases each model answered; null when the record doesn't say. */
+	cases: number | null;
 }
 
 function formatScore(value: number): string {
@@ -91,6 +95,13 @@ function testState(run: ProjectBenchmarkRun | null): ComparisonTest["state"] {
 	if (run.status === "queued" || run.status === "running") return "running";
 	if (run.status === "completed" || run.status === "cancelled") return run.status;
 	return "failed";
+}
+
+/** A run counts one unit for each model, case and repeat. */
+function casesPerModel(run: ProjectBenchmarkRun | null, repeats = 1): number | null {
+	const models = run?.modelSnapshots?.length ?? 0;
+	const cases = (run?.progress?.total ?? 0) / (models * Math.max(1, repeats));
+	return models > 0 && cases > 0 && Number.isInteger(cases) ? cases : null;
 }
 
 /** The dataset tests started from this comparison, newest first. */
@@ -110,13 +121,82 @@ export function comparisonTests(benchmarks: readonly ProjectBenchmark[], compari
 				run,
 				state: testState(run),
 				scoreLabel: scored.length === 0 ? null : scored.length === 1 ? benchmarkMetricLabel(scored[0]!) : `Average of ${new Intl.ListFormat("en").format(scored.map(benchmarkMetricLabel))}`,
-				rows: results.map((result) => ({
-					modelId: result.modelId,
-					name: run?.modelSnapshots?.find((model) => model.modelId === result.modelId)?.displayName ?? "Model no longer listed",
-					rank: result.rank,
-					score: scored.some((metric) => typeof result.scores[metric] === "number") ? formatScore(rankingQuality(result.scores)) : null,
-				})),
+				rows: results.map((result) => {
+					const value = scored.some((metric) => typeof result.scores[metric] === "number") ? rankingQuality(result.scores) : null;
+					return {
+						modelId: result.modelId,
+						name: run?.modelSnapshots?.find((model) => model.modelId === result.modelId)?.displayName ?? "Model no longer listed",
+						rank: result.rank,
+						score: value === null ? null : formatScore(value),
+						value,
+					};
+				}),
+				cases: casesPerModel(run, record.defaultConfig?.runsPerSample),
 			};
 		})
 		.reverse();
+}
+
+export interface DatasetScore {
+	/** Higher is better. */
+	value: number;
+	text: string;
+	cases: number | null;
+	testId: string;
+	runId: string;
+}
+
+export interface DatasetScores {
+	/** What the scores measure. */
+	label: string;
+	byModel: ReadonlyMap<string, DatasetScore>;
+	/** The model with the highest score, when it is alone there and was measured against another. */
+	best: { displayName: string; score: DatasetScore } | null;
+	/** Models tested but not among these answers, such as a finalist from an earlier run. */
+	others: number;
+}
+
+/**
+ * A score for each model from the comparison's dataset tests, to stand beside its votes. Scores are
+ * only comparable when the dataset, its version, the prompt and the measure are the same, so the
+ * newest finished test decides those, and earlier tests that match it fill in the models it left out.
+ */
+export function datasetScores(
+	tests: readonly ComparisonTest[],
+	models: readonly { inferenceId: string; displayName: string }[],
+	/** A registry model's inference id, by its catalog id; tests name models by catalog id. */
+	inferenceIds: ReadonlyMap<string, string> = new Map(),
+): DatasetScores | null {
+	const finished = tests.filter((test) => test.state === "completed" && test.rows.some((row) => row.value !== null));
+	const newest = finished[0];
+	if (!newest?.scoreLabel) return null;
+	const measure = (test: ComparisonTest) => JSON.stringify([
+		test.datasetId, test.datasetVersion, test.scoreLabel, test.run?.promptSnapshot?.templateId, test.run?.promptSnapshot?.version,
+	]);
+	const byModel = new Map<string, DatasetScore>();
+	const others = new Set<string>();
+	for (const test of finished.filter((item) => measure(item) === measure(newest))) {
+		for (const row of test.rows) {
+			if (row.value === null || row.score === null) continue;
+			const id = inferenceIds.get(row.modelId);
+			const model = models.find((item) => item.inferenceId === id) ?? models.find((item) => item.displayName === row.name);
+			if (!model) others.add(row.modelId);
+			else if (!byModel.has(model.inferenceId)) {
+				byModel.set(model.inferenceId, { value: row.value, text: row.score, cases: test.cases, testId: test.id, runId: test.run!._id });
+			}
+		}
+	}
+	const sorted = [...byModel].sort(([, a], [, b]) => b.value - a.value);
+	const top = sorted[0];
+	const alone = top && sorted[1] && top[1].value > sorted[1][1].value;
+	return {
+		label: newest.scoreLabel,
+		byModel,
+		best: alone ? { displayName: models.find((item) => item.inferenceId === top[0])!.displayName, score: top[1] } : null,
+		others: others.size,
+	};
+}
+
+export function casesText(cases: number | null): string {
+	return cases === null ? "" : `${cases.toLocaleString("en-US")} ${cases === 1 ? "case" : "cases"}`;
 }

@@ -149,6 +149,9 @@ export interface ReplacedApprovalView {
   watched: boolean;
 }
 
+/** Shown when no copy of an approval names its model. Never an id. */
+const UNKNOWN_MODEL = "A model that is no longer listed";
+
 /**
  * One line per approval that would be replaced. A definition and its run hold the same approval,
  * so copies with the same model and time are shown once, under the definition's name.
@@ -161,19 +164,21 @@ export function describeReplacedApprovals(records: readonly BenchmarkDocument[])
     if (!approved) continue;
     const at = approved.approvedAt ?? approved.acceptedAt;
     const key = `${approved.modelId}:${at?.getTime() ?? 0}`;
+    const known =
+      approved.withoutBenchmark?.modelName ??
+      record.recommendations?.recommendations.find((entry) => entry.modelId === approved.modelId)?.modelName ??
+      record.modelSnapshots?.find((model) => model.modelId === approved.modelId)?.displayName;
     const existing = views.get(key);
     if (existing) {
+      // Only the run knows the name; its definition comes first.
+      if (known && existing.modelName === UNKNOWN_MODEL) existing.modelName = known;
       existing.watched ||= Boolean(record.driftWatch?.enabled);
       continue;
     }
-    const modelName =
-      approved.withoutBenchmark?.modelName ??
-      record.recommendations?.recommendations.find((entry) => entry.modelId === approved.modelId)?.modelName ??
-      approved.modelId;
     views.set(key, {
       benchmarkId: record._id.toString(),
       name: record.name,
-      modelName,
+      modelName: known ?? UNKNOWN_MODEL,
       approvedAt: at?.toISOString() ?? null,
       watched: Boolean(record.driftWatch?.enabled),
     });

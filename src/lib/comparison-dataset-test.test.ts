@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	comparisonTests,
+	datasetScores,
 	datasetTestName,
 	promptTakesCases,
 	savedPromptOf,
@@ -85,6 +86,38 @@ describe("comparisonTests", () => {
 			run({ summary: { modelResults: [{ modelId: "m2", rank: 2, scores: {} }, { modelId: "m1", rank: 1, scores: { accuracy: 0.5, "field:total": 1 } }] } }),
 		] })], "q1");
 		expect(test).toMatchObject({ state: "completed", scoreLabel: "Reference overlap" });
-		expect(test!.rows).toEqual([{ modelId: "m1", name: "One", rank: 1, score: "50.0%" }, { modelId: "m2", name: "Two", rank: 2, score: null }]);
+		expect(test!.rows).toEqual([{ modelId: "m1", name: "One", rank: 1, score: "50.0%", value: 0.5 }, { modelId: "m2", name: "Two", rank: 2, score: null, value: null }]);
+	});
+
+	const models = [{ inferenceId: "lab/one", displayName: "One" }, { inferenceId: "lab/two", displayName: "Two" }, { inferenceId: "lab/three", displayName: "Three" }];
+	const scoredRun = (id: string, scores: Record<string, number>, over: object = {}) => run({
+		_id: id, datasetId: "d1", datasetVersion: 1, progress: { completed: 24, total: 12 * Object.keys(scores).length },
+		modelSnapshots: Object.keys(scores).map((modelId) => ({ modelId, displayName: { m1: "One", m2: "Two", m9: "Gone" }[modelId] })),
+		summary: { modelResults: Object.entries(scores).map(([modelId, accuracy], index) => ({ modelId, rank: index + 1, scores: { accuracy } })) },
+		...over,
+	});
+	const scoresOf = (...records: ProjectBenchmark[]) => datasetScores(comparisonTests(records, "q1"), models, new Map([["m1", "lab/one"]]));
+
+	it("puts scores beside votes, and fills in models from earlier tests of the same thing", () => {
+		const scores = scoresOf(
+			record("new", "2026-02-01", { runs: [scoredRun("r2", { m1: 0.9 })] }),
+			record("old", "2026-01-01", { runs: [scoredRun("r1", { m1: 0.2, m2: 0.6, m9: 0.1 })] }),
+		)!;
+		expect([...scores.byModel].map(([id, score]) => [id, score.text, score.cases, score.runId])).toEqual([["lab/one", "90.0%", 12, "r2"], ["lab/two", "60.0%", 12, "r1"]]);
+		expect(scores).toMatchObject({ label: "Reference overlap", best: { displayName: "One" }, others: 1 });
+	});
+
+	it("never mixes scores from another dataset, version or prompt", () => {
+		const newest = record("new", "2026-02-01", { runs: [scoredRun("r2", { m1: 0.9 })] });
+		for (const other of [{ datasetId: "d2" }, { datasetVersion: 2 }, { promptSnapshot: { templateId: "p", version: 1, name: "P" } }]) {
+			const scores = scoresOf(newest, record("old", "2026-01-01", { runs: [scoredRun("r1", { m2: 0.95 }, other)] }))!;
+			expect([...scores.byModel.keys()]).toEqual(["lab/one"]);
+			expect(scores.best).toBeNull();
+		}
+	});
+
+	it("names no best model on a tie, and has nothing to show before a test finishes", () => {
+		expect(scoresOf(record("one", "2026-01-01", { runs: [scoredRun("r1", { m1: 0.5, m2: 0.5 })] }))!.best).toBeNull();
+		expect(scoresOf(record("one", "2026-01-01", { runs: [run({ status: "running" })] }))).toBeNull();
 	});
 });

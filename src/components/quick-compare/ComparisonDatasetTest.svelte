@@ -11,7 +11,7 @@
 		type ComparisonTest,
 	} from "../../lib/comparison-dataset-test";
 	import DatasetTestForm from "../../lib/features/benchmarks/ui/DatasetTestForm.svelte";
-	import { createDraftBenchmark, discardBenchmarkDraft, listProjectBenchmarks, startDatasetTest } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { createDraftBenchmark, discardBenchmarkDraft, startDatasetTest } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { progressPercent, startBenchmarkRunPolling } from "../../lib/features/benchmarks/ui/benchmark-poll";
 	import type { DatasetTestSetup, PromptChoice } from "../../lib/features/benchmarks/ui/run-settings";
 	import { refreshCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
@@ -39,8 +39,11 @@
 		projectDefaultPrompt?: PromptChoice;
 		/** The judge this project's latest benchmark used. */
 		lastJudgeModelId?: string | null;
-		/** A test was started or finished. */
-		onchange: () => void;
+		/** The project's dataset tests; null until read. The page reads them, as the results show their scores too. */
+		benchmarks: ProjectBenchmark[] | null;
+		testsFailed: boolean;
+		/** Reads the tests again, once one was started or finished. */
+		loadTests: () => Promise<void>;
 	}
 
 	let {
@@ -58,31 +61,18 @@
 		canCreateDataset = false,
 		projectDefaultPrompt = null,
 		lastJudgeModelId = null,
-		onchange,
+		benchmarks,
+		testsFailed,
+		loadTests,
 	}: Props = $props();
 
 	const uid = $props.id();
 
 	// ── Tests already started ──
-	let benchmarks = $state<ProjectBenchmark[] | null>(null);
-	let testsFailed = $state(false);
 	/** Progress of running tests, by run id. */
 	let progress = $state<Record<string, ProjectBenchmarkProgress | undefined>>({});
 	const tests = $derived(benchmarks ? comparisonTests(benchmarks, trial._id) : []);
 	const runningIds = $derived(tests.flatMap((test) => (test.state === "running" && test.run ? [test.run._id] : [])).join());
-
-	async function loadTests() {
-		if (!canReadTests) {
-			benchmarks = [];
-			return;
-		}
-		testsFailed = false;
-		try {
-			benchmarks = await listProjectBenchmarks(orgId, projectId);
-		} catch {
-			testsFailed = true;
-		}
-	}
 
 	$effect(() => {
 		const stops = runningIds.split(",").filter(Boolean).map((runId) =>
@@ -90,7 +80,6 @@
 				progress[runId] = run.progress as ProjectBenchmarkProgress | undefined;
 				if (run.status === "queued" || run.status === "running") return;
 				void loadTests();
-				onchange();
 			}));
 		return () => stops.forEach((stop) => stop());
 	});
@@ -208,10 +197,7 @@
 		datasetNames = new Map(datasets.map((dataset) => [dataset._id, dataset.name]));
 	}
 
-	onMount(() => {
-		void loadTests();
-		void loadDatasetNames();
-	});
+	onMount(() => void loadDatasetNames());
 
 	function untick(ids: ReadonlySet<string>) {
 		picked = ticked.filter((id) => !ids.has(catalog.get(id)?._id ?? ""));
@@ -242,8 +228,6 @@
 			formToggled = true;
 			await loadTests();
 			throw err;
-		} finally {
-			onchange();
 		}
 		void refreshCreditBalance();
 		await Promise.all([loadTests(), loadDatasetNames()]);

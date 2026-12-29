@@ -2,6 +2,7 @@
  * Decisions behind the comparison page's layout: which tabs it has, which opens first,
  * how the leaderboard reads, and which keys vote. Kept out of the components so they can be tested.
  */
+import type { DatasetScore } from "./comparison-dataset-test";
 import { csvCell } from "./csv";
 import { sortRows, type SortDirection, type TableSort } from "./table-sort";
 import type { ModelRankRow } from "./features/quick-compare/workflows/quick-compare/quick-compare-preference-ranking";
@@ -77,6 +78,8 @@ export interface LeaderboardRow {
 	elo: number;
 	latencyMs: number | null;
 	costUsd: number | null;
+	/** From the comparison's dataset tests; absent until this model was tested. */
+	dataset?: DatasetScore;
 }
 
 interface OutputFacts {
@@ -130,13 +133,14 @@ export function saveResultsView(view: ResultsView): void {
 	}
 }
 
-export type ResultColumn = "model" | "preferred" | "score" | "latency" | "cost";
+export type ResultColumn = "model" | "preferred" | "dataset" | "score" | "latency" | "cost";
 
 /** Which way is best first, and how a phone's "Sort by" list names the column. */
 export const RESULT_COLUMNS: Record<ResultColumn, { first: SortDirection; sortLabel: string }> = {
 	model: { first: "asc", sortLabel: "Model name" },
 	preferred: { first: "desc", sortLabel: "Most preferred" },
-	score: { first: "desc", sortLabel: "Highest score" },
+	dataset: { first: "desc", sortLabel: "Highest dataset score" },
+	score: { first: "desc", sortLabel: "Highest vote score" },
 	latency: { first: "asc", sortLabel: "Fastest" },
 	cost: { first: "asc", sortLabel: "Lowest cost" },
 };
@@ -144,6 +148,7 @@ export const RESULT_COLUMNS: Record<ResultColumn, { first: SortDirection; sortLa
 function resultValue(row: LeaderboardRow, column: string): number | string | null {
 	if (column === "model") return row.displayName;
 	if (column === "preferred") return row.preferenceRate;
+	if (column === "dataset") return row.dataset?.value ?? null;
 	if (column === "score") return row.compared > 0 ? row.elo : null;
 	if (column === "latency") return row.latencyMs;
 	return row.costUsd;
@@ -156,18 +161,19 @@ export function sortResults(rows: LeaderboardRow[], sort: TableSort | null): Lea
 
 /** The ranking as a CSV file, in ranking order, then the models that gave no answer. */
 export function resultsCsv(rows: readonly LeaderboardRow[], unanswered: readonly { inferenceId: string; displayName: string; reason: string }[]): string {
-	const header = ["Rank", "Model", "Model ID", "Votes won", "Votes tied", "Votes counted", "Preferred %", "Score", "Latency (ms)", "Cost per 1,000 runs (USD)", "Didn't answer"];
+	const header = ["Rank", "Model", "Model ID", "Votes won", "Votes tied", "Votes counted", "Preferred %", "Vote score", "Dataset score", "Dataset cases", "Latency (ms)", "Cost per 1,000 runs (USD)", "Didn't answer"];
 	const lines = [
 		header,
 		...rows.map((row) => [
 			row.rank, row.displayName, row.inferenceId, row.wins, row.ties, row.compared,
 			row.preferenceRate === null ? null : Math.round(row.preferenceRate * 100),
 			row.compared > 0 ? Math.round(row.elo) : null,
+			row.dataset?.text ?? null, row.dataset?.cases ?? null,
 			row.latencyMs === null ? null : Math.round(row.latencyMs),
 			row.costUsd === null ? null : Number((row.costUsd * 1000).toPrecision(6)),
 			null,
 		]),
-		...unanswered.map((model) => [null, model.displayName, model.inferenceId, null, null, null, null, null, null, null, model.reason]),
+		...unanswered.map((model) => [null, model.displayName, model.inferenceId, null, null, null, null, null, null, null, null, null, model.reason]),
 	];
 	return `${lines.map((cells) => cells.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }

@@ -177,6 +177,17 @@ describe("approval per project and scenario", () => {
     expect(await service.approvalWatch(await load(run))).toBeUndefined();
   });
 
+  it("names the replaced model from the run when its definition doesn't, and never shows an id", () => {
+    const at = new Date("2026-01-01");
+    const approvedModel = { modelId: "65a000000000000000000001", tier: "balanced", acceptedAt: at };
+    const definition = { _id: new ObjectId(), kind: "definition", name: "Support", approvedModel };
+    const run = { _id: new ObjectId(), kind: "run", name: "Support", approvedModel, modelSnapshots: [{ modelId: approvedModel.modelId, displayName: "GPT A" }] };
+    expect(describeReplacedApprovals([run, definition] as never)).toEqual([
+      { benchmarkId: definition._id.toString(), name: "Support", modelName: "GPT A", approvedAt: at.toISOString(), watched: false },
+    ]);
+    expect(describeReplacedApprovals([definition] as never)[0].modelName).toBe("A model that is no longer listed");
+  });
+
   it("replaces the earlier approval in the same scenario only, keeps its history and moves its drift watch", async () => {
     const first = await decide(docQaMatch, "openai/gpt-a");
     await approve(first._id);

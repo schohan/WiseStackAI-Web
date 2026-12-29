@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isCurrentApproval, isSupersededApproval } from "../../../find/approval-scope";
 	import CreditAction from "../../../../components/shared/CreditAction.svelte";
 	import { sumCosts } from "../../model-registry/workflows/catalog/model-pricing";
 import "../../../../styles/features/benchmarks.css";
@@ -147,6 +148,7 @@ import "../../../../styles/features/benchmarks.css";
 			modelId: string;
 			tier: string;
 			acceptedAt: string;
+			supersededAt?: string;
 		};
 		recommendation?: {
 			modelId: string;
@@ -214,6 +216,8 @@ import "../../../../styles/features/benchmarks.css";
 		projectId?: string;
 		activeTeamId?: string;
 		planningEnabled?: boolean;
+		/** The viewer may choose or submit a model. */
+		canDecide?: boolean;
 		/** When true, omit shell-level chrome (breadcrumb, padding) — parent layout provides it. */
 		embedded?: boolean;
 		onback: () => void;
@@ -228,6 +232,7 @@ import "../../../../styles/features/benchmarks.css";
 		projectId = "",
 		activeTeamId = "",
 		planningEnabled = false,
+		canDecide = true,
 		embedded = false,
 		onback,
 		headerActions,
@@ -320,7 +325,7 @@ import "../../../../styles/features/benchmarks.css";
 	);
 
 	const tierLabels: Record<Recommendation["tier"], string> = {
-		performance: "Highest score in this run",
+		performance: "Highest score",
 		budget: "Lowest cost",
 		balanced: "Best value",
 	};
@@ -381,7 +386,8 @@ import "../../../../styles/features/benchmarks.css";
 		}
 		return groups;
 	});
-	const selectedModelId = $derived(benchmark?.approvedModel?.modelId ??
+	/** The model this run ended in. An approval that was replaced is over, so its model can be chosen again. */
+	const selectedModelId = $derived(isSupersededApproval(benchmark?.approvedModel) ? undefined : benchmark?.approvedModel?.modelId ??
 		recommendations.find((rec) => rec.tier === benchmark?.recommendations?.selectedTier)?.modelId);
 	const selection = $derived(recommendations.find((rec) => rec.tier === selectingTier));
 	const pendingProposal = $derived(
@@ -395,28 +401,6 @@ import "../../../../styles/features/benchmarks.css";
 		const rec = recommendations.find((item) => item.tier === proposal.tier && item.modelId === proposal.modelId)
 			?? recommendations.find((item) => item.modelId === proposal.modelId);
 		return { proposal, modelName: rec?.modelName ?? proposal.modelId };
-	});
-	/** The Decision panel's heading, by where the decision stands. */
-	const decision = $derived.by(() => {
-		const proposal = visibleProposal?.proposal;
-		const approvedName = benchmark?.approvedModel
-			? recommendations.find((rec) => rec.modelId === benchmark?.approvedModel?.modelId)?.modelName ?? modelName(benchmark.approvedModel.modelId)
-			: null;
-		if (proposal?.status === "proposed") {
-			return { accent: false, title: "Waiting for approval", lead: "The pick below waits for someone with approval rights. Once approved it becomes the model you watch for changes." };
-		}
-		if (proposal?.status === "changes_requested") {
-			return { accent: true, title: "Changes requested", lead: "Read the reviewer's note, then update the reason or submit another pick." };
-		}
-		if (proposal?.status === "rejected") {
-			return { accent: true, title: "The pick was not approved", lead: "Submit another pick from this run, or run the benchmark again." };
-		}
-		if (approvedName) {
-			return { accent: false, title: `Approved: ${approvedName}`, lead: "This is the model you use for this scenario. Watch it below to hear when it changes." };
-		}
-		return linkedProjectId && approvalRequired
-			? { accent: true, title: "Choose a model to approve", lead: "Each pick is the best model on one measure. Submit one for approval; once approved it becomes the model you watch." }
-			: { accent: true, title: "Choose a model", lead: "Each pick is the best model on one measure. Choose one and write why. Your decision is kept in the history." };
 	});
 	const missingProjections = $derived(recommendations.some((rec) =>
 		(rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost) == null));
@@ -515,6 +499,58 @@ import "../../../../styles/features/benchmarks.css";
 	});
 
 	const comparisonMetricLabel = benchmarkMetricLabel;
+
+	/** What a model scored on the main measure, and on how many examples. */
+	function evidenceFor(modelId: string): string {
+		const score = sortedModelResults.find((row) => row.modelId === modelId)?.scores[primaryMetric];
+		if (routingRun || typeof score !== "number") return "";
+		const stats = primaryStatsByModel.get(modelId);
+		const margin = stats && stats.count > 1 ? ` ±${(stats.confidence95 * 100).toFixed(1)} pp` : "";
+		return `${comparisonMetricLabel(primaryMetric)} ${formatScore(score)}${margin} on ${uniqueInputCount} ${uniqueInputCount === 1 ? "example" : "examples"}.`;
+	}
+	/** First in the run's ranking. A model that judged itself is never it. */
+	const leaderId = $derived(sortedModelResults.find((row) => row.rank === 1 && !row.selfJudged)?.modelId ?? null);
+	/** The pick a model is chosen with: the saved one, else best value, else its first. */
+	function pickFor(modelId: string): Recommendation | undefined {
+		const tiers = recommendationsByModel.get(modelId) ?? [];
+		const savedTier = benchmark?.approvedModel?.tier ?? benchmark?.recommendations?.selectedTier;
+		return tiers.find((item) => modelId === selectedModelId && item.tier === savedTier)
+			?? tiers.find((item) => item.tier === "balanced") ?? tiers[0];
+	}
+	const chooseLabel = $derived(linkedProjectId && approvalRequired ? "Submit for approval" : "Choose this model");
+	const hasDecisionDetails = $derived(Boolean(visibleProposal || benchmark?.approvedModel || benchmark?.recommendation));
+	/** The panel on top: where the decision stands, on what evidence, and the one next step. */
+	const decision = $derived.by((): { accent: boolean; title: string; lead: string; choose?: Recommendation; details?: string } => {
+		const proposal = visibleProposal?.proposal;
+		const approved = benchmark?.approvedModel;
+		if (visibleProposal && proposal?.status === "proposed") {
+			return { accent: true, title: `${visibleProposal.modelName} is waiting for approval`, lead: evidenceFor(proposal.modelId), details: "Review" };
+		}
+		if (visibleProposal && proposal?.status === "changes_requested") {
+			return { accent: true, title: `Changes requested for ${visibleProposal.modelName}`, lead: "Read the reviewer's note, then update the reason or choose another model.", details: "See the note" };
+		}
+		if (approved && isCurrentApproval(approved)) {
+			return { accent: false, title: `Approved: ${pickFor(approved.modelId)?.modelName ?? modelName(approved.modelId)}`, lead: evidenceFor(approved.modelId), details: "See approval" };
+		}
+		const rejected = visibleProposal && proposal?.status === "rejected" ? `${visibleProposal.modelName} was not approved. ` : "";
+		const pick = leaderId ? pickFor(leaderId) : undefined;
+		const replaced = approved ? `${pickFor(approved.modelId)?.modelName ?? modelName(approved.modelId)} was approved from this run, then replaced by a later approval. ` : "";
+		if (leaderId) {
+			return { accent: true, title: `${modelName(leaderId)} leads`, lead: `${rejected}${replaced}${evidenceFor(leaderId)}`, choose: rejected && proposal?.modelId === leaderId ? undefined : pick, ...(rejected ? { details: "See the review" } : replaced ? { details: "See approval" } : {}) };
+		}
+		return { accent: true, title: "Choose a model", lead: `${rejected}Compare the results below, then choose the model you will use.`, ...(rejected ? { details: "See the review" } : {}) };
+	});
+	function showDecisionDetails() {
+		const title = document.getElementById("decision-details-title");
+		title?.scrollIntoView({ block: "start" });
+		title?.focus({ preventScroll: true });
+	}
+	/** Models can be chosen from the table. */
+	const showChoose = $derived(canDecide && recommendationsByModel.size > 0);
+	const showMonthly = $derived(recommendations.some((rec) => monthlyCost(rec) != null));
+	function monthlyCost(rec: Recommendation | undefined): number | null {
+		return rec?.projectedMonthlyCostUsd ?? rec?.projectedMonthlyCost ?? null;
+	}
 
 	function comparisonDelta(modelId: string, metric: string): number | null {
 		if (!routingRun) return regressionDelta(results, modelId, baselineModelId, metric);
@@ -827,6 +863,7 @@ import "../../../../styles/features/benchmarks.css";
 		const routing = routingCounts.get(row.modelId);
 		if (key === "model") return modelName(row.modelId);
 		if (key === "cost") return exampleRun ? null : (modelRollups[row.modelId]?.totalCost ?? null);
+		if (key === "monthly") return monthlyCost(pickFor(row.modelId));
 		if (key === "latency") return exampleRun ? null : (modelRollups[row.modelId]?.avgLatency ?? null);
 		if (key === "failed") return plannedRoutingCalls === null ? null : Math.max(0, plannedRoutingCalls - (routing?.scored ?? 0));
 		const metric = key.slice("metric:".length);
@@ -1247,132 +1284,34 @@ import "../../../../styles/features/benchmarks.css";
 		{#if activeTab === "overview"}
 			<div class="space-y-6">
 				{#if recommendationsByModel.size > 0 || visibleProposal || benchmark.approvedModel}
-					<section class="panel {decision.accent ? 'panel--accent' : ''}" aria-labelledby="decision-title">
-						<p class="eyebrow {decision.accent ? 'eyebrow--accent' : ''}">Decision</p>
-						<h2 id="decision-title" class="section-title">{decision.title}</h2>
-						<p class="mt-1 text-sm text-ink-muted">{decision.lead}</p>
-						{#if visibleProposal}
-						<div class="mt-4">
-					<RecommendationApprovalPanel
-						{orgId}
-						{benchmarkId}
-						proposal={visibleProposal.proposal}
-						modelName={visibleProposal.modelName}
-						tierLabel={approvedModelTierLabel(visibleProposal.proposal.tier)}
-						onreviewed={(result) => {
-							if (result.benchmark) {
-								benchmark = result.benchmark as Benchmark;
-								projectHasSavedModel = Boolean(benchmark.approvedModel);
-								projectDriftWatch = benchmark.driftWatch;
-							}
-						}}
-					/>
+					<section class="panel {decision.accent ? 'panel--accent' : ''} flex flex-wrap items-center justify-between gap-x-6 gap-y-3" aria-labelledby="decision-title">
+						<div class="min-w-0 flex-1 basis-72">
+							<p class="eyebrow {decision.accent ? 'eyebrow--accent' : ''}">Decision</p>
+							<h2 id="decision-title" class="section-title wrap-anywhere">{decision.title}</h2>
+							{#if decision.lead}<p class="mt-1 text-sm text-ink-muted">{decision.lead}</p>{/if}
+							{#if !canDecide && decision.choose}<p class="mt-1 text-sm text-ink-muted">Someone who can run dataset tests chooses the model.</p>{/if}
 						</div>
-						{/if}
-
-						{#if recommendationsByModel.size > 0}
-							{#if visibleProposal?.proposal.status === "proposed" || benchmark.approvedModel}
-								<details class="mt-4">
-									<summary class="link cursor-pointer text-sm">Other picks from this run ({recommendationsByModel.size})</summary>
-									<div class="mt-3">
-										{@render picks(benchmark)}
-									</div>
-								</details>
-							{:else}
-								<div class="mt-4">{@render picks(benchmark)}</div>
+						<div class="flex flex-wrap gap-2">
+							{#if decision.details && hasDecisionDetails}
+								<button type="button" class="btn {decision.accent && !decision.choose ? 'btn--primary' : 'btn--secondary'}" onclick={showDecisionDetails}>{decision.details}</button>
 							{/if}
-						{/if}
-						{#if benchmark.approvedModel}
-							{#if linkedProjectId && benchmark.datasetId && benchmark.datasetVersion && !benchmark.canonicalDataset}
-								<div class="mt-4 rounded-lg border border-line bg-surface p-4">
-									<p class="text-sm font-medium text-ink">Reuse this run's dataset for drift re-benchmarks</p>
-									<p class="mt-1 text-sm text-ink-muted">
-										This run used dataset version {benchmark.datasetVersion}. Link it so a drift re-benchmark can use it automatically.
-									</p>
-									<button aria-busy={canonicalLinkBusy} type="button" class="btn btn--secondary btn--sm mt-3" disabled={canonicalLinkBusy} onclick={linkRunDataset}>
-										{canonicalLinkBusy ? "Linking…" : "Link run dataset"}
-									</button>
-									{#if canonicalLinkError}
-										<p role="alert" class="text-error mt-2">{canonicalLinkError}</p>
-									{/if}
-								</div>
+							{#if decision.choose && canDecide}
+								{@const pick = decision.choose}
+								<button type="button" class="btn btn--primary" aria-label="{chooseLabel}: {pick.modelName}" onclick={() => (selectingTier = pick.tier)}>{chooseLabel}</button>
 							{/if}
-							<div class="mt-4">
-								<DriftWatchPanel
-									{orgId}
-									{benchmarkId}
-									{projectId}
-									compact
-									hasSavedModel={projectHasSavedModel}
-									driftWatch={projectDriftWatch}
-									savedModel={driftSavedModel}
-									onupdated={(watch) => {
-										projectDriftWatch = watch;
-										projectHasSavedModel = true;
-									}}
-								/>
-							</div>
-						{/if}
-						{#if benchmark.recommendation || benchmark.approvedModel}
-							<div class="mt-4">
-								<BenchmarkDecisionRecord
-									{orgId}
-									{benchmarkId}
-									showComments={!visibleProposal}
-									version={`${benchmark.recommendation?.status ?? ""}:${benchmark.recommendation?.reviewedAt ?? ""}:${benchmark.approvedModel?.acceptedAt ?? ""}`}
-								/>
-							</div>
-						{/if}
+						</div>
 					</section>
 				{/if}
 
-				{#snippet picks(run: Benchmark)}
-						<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-							{#each recommendationsByModel as [modelId, tiers] (modelId)}
-								{@const savedTier = run.approvedModel?.tier ?? run.recommendations?.selectedTier}
-								{@const rec = tiers.find((item) => modelId === selectedModelId && item.tier === savedTier)
-									?? tiers.find((item) => item.tier === "balanced") ?? tiers[0]}
-								{@const monthly = rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost}
-								<div class="flex min-w-0 flex-col rounded-lg border border-line bg-surface p-4">
-									<div class="flex flex-wrap gap-1.5">
-										{#each tiers as { tier } (tier)}
-											<span class="badge {tier === 'performance' ? 'badge--info' : tier === 'budget' ? 'badge--success' : 'badge--neutral'}">{tierLabels[tier]}</span>
-										{/each}
-										{#if linkedProjectId && pendingProposal?.modelId === modelId}
-											<span class="badge badge--warning">Awaiting approval</span>
-										{:else if modelId === selectedModelId && (!linkedProjectId || run.approvedModel?.modelId === modelId)}
-											<span class="badge badge--info">{linkedProjectId ? "Monitoring baseline" : "Selected"}</span>
-										{/if}
-									</div>
-									<h3 class="mt-2 wrap-anywhere text-base font-semibold text-ink">{rec.modelName}</h3>
-									<dl class="my-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm tabular-nums">
-										{#if !exampleRun && rec.observedTestRunCostUsd != null}
-											<dt class="text-ink-muted">Run cost</dt><dd class="text-right">${rec.observedTestRunCostUsd.toFixed(6)}</dd>
-										{/if}
-										{#if !exampleRun && modelRollups[modelId]}
-											<dt class="text-ink-muted">Mean latency</dt><dd class="text-right">{modelRollups[modelId].avgLatency} ms</dd>
-										{/if}
-										{#if monthly != null}
-											<dt class="text-ink-muted">Projected monthly</dt><dd class="text-right">${monthly.toFixed(2)}</dd>
-										{/if}
-										{#if rec.projectedCostPerRequestUsd != null}
-											<dt class="text-ink-muted">Projected per request</dt><dd class="text-right">${rec.projectedCostPerRequestUsd.toFixed(6)}</dd>
-										{/if}
-										{#if rec.projectedAnnualCostUsd != null}
-											<dt class="text-ink-muted">Projected annual</dt><dd class="text-right">${rec.projectedAnnualCostUsd.toFixed(2)}</dd>
-										{/if}
-									</dl>
-									<button
-										type="button"
-										class="btn btn--secondary mt-auto self-start"
-										aria-label={`${modelId === selectedModelId ? "Update reason for" : (linkedProjectId && approvalRequired ? "Submit for approval:" : "Choose this model:")} ${rec.modelName}`}
-										onclick={() => (selectingTier = rec.tier)}
-									>
-										{modelId === selectedModelId ? "Update reason" : linkedProjectId && approvalRequired ? "Submit for approval" : "Choose this model"}
-									</button>
-								</div>
-							{/each}
-						</div>
+				{#snippet choose(modelId: string, pick: Recommendation | undefined)}
+					{#if pick && pendingProposal?.modelId !== modelId}
+						<button
+							type="button"
+							class="btn btn--secondary btn--sm"
+							aria-label="{modelId === selectedModelId ? 'Update reason for' : `${chooseLabel}:`} {pick.modelName}"
+							onclick={() => (selectingTier = pick.tier)}
+						>{modelId === selectedModelId ? "Update reason" : approvalRequired && linkedProjectId ? "Submit" : "Choose"}</button>
+					{/if}
 				{/snippet}
 
 				<div class="card overflow-hidden">
@@ -1438,6 +1377,8 @@ import "../../../../styles/features/benchmarks.css";
 									{/if}
 									<SortHeader key="cost" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Run cost</SortHeader>
 									<SortHeader key="latency" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Mean latency</SortHeader>
+									{#if showMonthly}<SortHeader key="monthly" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Projected monthly</SortHeader>{/if}
+									{#if showChoose}<th scope="col" class="max-sm:hidden"><span class="sr-only">Actions</span></th>{/if}
 								</tr>
 							</thead>
 							<tbody>
@@ -1445,6 +1386,7 @@ import "../../../../styles/features/benchmarks.css";
 									{@const rollup = rollupFor(result.modelId)}
 									{@const primaryStats = primaryStatsByModel.get(result.modelId)}
 									{@const routing = routingCounts.get(result.modelId)}
+									{@const pick = pickFor(result.modelId)}
 									<tr>
 										<th scope="row" class="benchmark-comparison-model text-left font-normal">
 											<p class="font-medium text-ink">{modelName(result.modelId)}</p>
@@ -1454,13 +1396,20 @@ import "../../../../styles/features/benchmarks.css";
 											<span class="mt-1 flex flex-wrap gap-1">
 												{#if !routingRun && result.rank === 1 && !result.selfJudged}<span class="badge badge--success">Leading</span>{/if}
 												{#if !routingRun && (result.selfJudged || result.rank === 0)}<span class="badge badge--neutral" title="Judged by itself, so left out of the ranking">Self-judged</span>{/if}
-												{#if benchmark.approvedModel?.modelId === result.modelId}
-													<span class="badge badge--success">Approved</span>
-												{:else if pendingProposal?.modelId === result.modelId}
-													<span class="badge badge--warning">Proposed</span>
+												{#if pendingProposal?.modelId === result.modelId}
+													<span class="badge badge--warning">Awaiting approval</span>
+												{:else if benchmark.approvedModel?.modelId === result.modelId}
+													{@const current = isCurrentApproval(benchmark.approvedModel)}
+													<span class="badge {current ? 'badge--success' : 'badge--neutral'}">{current ? "Approved" : "Approval replaced"}</span>
 												{/if}
 												{#if result.modelId === baselineModelId}<span class="badge badge--info">Comparison baseline</span>{/if}
+												{#if recommendationsByModel.size > 1}
+													{#each recommendationsByModel.get(result.modelId) ?? [] as { tier } (tier)}
+														{#if tier !== "performance" || (result.modelId !== leaderId && !routingRun)}<span class="badge badge--neutral">{tierLabels[tier]}</span>{/if}
+													{/each}
+												{/if}
 											</span>
+											{#if showChoose}<span class="mt-2 block sm:hidden">{@render choose(result.modelId, pick)}</span>{/if}
 										</th>
 
 										{#each comparisonMetrics as metric (metric)}
@@ -1490,6 +1439,14 @@ import "../../../../styles/features/benchmarks.css";
 										{/if}
 										<td class="text-right">{exampleRun || rollup.totalCost === null ? "—" : `$${rollup.totalCost.toFixed(4)}`}</td>
 										<td class="text-right">{exampleRun || !modelRollups[result.modelId] ? "—" : `${rollup.avgLatency}ms`}</td>
+										{#if showMonthly}
+											{@const monthly = monthlyCost(pick)}
+											<td class="text-right">
+												{monthly === null ? "—" : `$${monthly.toFixed(2)}`}
+												{#if pick?.projectedCostPerRequestUsd != null}<span class="card-meta block whitespace-nowrap">${pick.projectedCostPerRequestUsd.toFixed(6)} per request</span>{/if}
+											</td>
+										{/if}
+										{#if showChoose}<td class="text-right max-sm:hidden">{@render choose(result.modelId, pick)}</td>{/if}
 									</tr>
 								{/each}
 							</tbody>
@@ -1497,6 +1454,9 @@ import "../../../../styles/features/benchmarks.css";
 					</div>
 				</div>
 
+				{#if showChoose && tableRows.some((row) => !pickFor(row.modelId))}
+					<p class="text-sm text-ink-muted">A test can put forward the models that are best on score, cost or value.{#if parentDefinition?.sourceMatch?.matchId && projectId}{" To use another one, "}<a class="link" href={FIND_ROUTES.projectQuickCompareDetail(projectId, parentDefinition.sourceMatch.matchId)}>choose it in the comparison</a>.{/if}</p>
+				{/if}
 				{#if lowScoreCount > 0}
 					<p class="text-sm text-ink-muted">
 						{lowScoreCount} {lowScoreCount === 1 ? "example" : "examples"} scored low on at least one measure.
@@ -1505,10 +1465,76 @@ import "../../../../styles/features/benchmarks.css";
 				{/if}
 				{#if missingProjections && !exampleRun && recommendations.length > 0}
 					{#if projectId && planningEnabled}
-						<a class="link text-sm" href={`${FIND_ROUTES.projectSettings(projectId)}#workload-planning`}>Estimate monthly cost: set up workload planning →</a>
+						<p class="text-sm"><a class="link" href={`${FIND_ROUTES.projectSettings(projectId)}#workload-planning`}>Estimate monthly cost: set up workload planning →</a></p>
 					{:else}
 						<p class="text-sm text-ink-muted">Monthly cost estimates need workload planning.</p>
 					{/if}
+				{/if}
+
+				{#if hasDecisionDetails}
+					<section class="panel scroll-mt-20" aria-labelledby="decision-details-title">
+						<h2 id="decision-details-title" class="section-title scroll-mt-20" tabindex="-1">Decision details</h2>
+						{#if visibleProposal}
+						<div class="mt-4">
+					<RecommendationApprovalPanel
+						{orgId}
+						{benchmarkId}
+						proposal={visibleProposal.proposal}
+						modelName={visibleProposal.modelName}
+						tierLabel={approvedModelTierLabel(visibleProposal.proposal.tier)}
+						onreviewed={(result) => {
+							if (result.benchmark) {
+								benchmark = result.benchmark as Benchmark;
+								projectHasSavedModel = Boolean(benchmark.approvedModel);
+								projectDriftWatch = benchmark.driftWatch;
+							}
+						}}
+					/>
+						</div>
+						{/if}
+
+						{#if isCurrentApproval(benchmark.approvedModel)}
+							{#if linkedProjectId && benchmark.datasetId && benchmark.datasetVersion && !benchmark.canonicalDataset}
+								<div class="mt-4 rounded-lg border border-line bg-surface p-4">
+									<p class="text-sm font-medium text-ink">Reuse this run's dataset for re-tests</p>
+									<p class="mt-1 text-sm text-ink-muted">
+										This run used dataset version {benchmark.datasetVersion}. Link it so a re-test started from an alert can use it automatically.
+									</p>
+									<button aria-busy={canonicalLinkBusy} type="button" class="btn btn--secondary btn--sm mt-3" disabled={canonicalLinkBusy} onclick={linkRunDataset}>
+										{canonicalLinkBusy ? "Linking…" : "Link run dataset"}
+									</button>
+									{#if canonicalLinkError}
+										<p role="alert" class="text-error mt-2">{canonicalLinkError}</p>
+									{/if}
+								</div>
+							{/if}
+							<div class="mt-4">
+								<DriftWatchPanel
+									{orgId}
+									{benchmarkId}
+									{projectId}
+									compact
+									hasSavedModel={projectHasSavedModel}
+									driftWatch={projectDriftWatch}
+									savedModel={driftSavedModel}
+									onupdated={(watch) => {
+										projectDriftWatch = watch;
+										projectHasSavedModel = true;
+									}}
+								/>
+							</div>
+						{/if}
+						{#if benchmark.recommendation || benchmark.approvedModel}
+							<div class="mt-4">
+								<BenchmarkDecisionRecord
+									{orgId}
+									{benchmarkId}
+									showComments={!visibleProposal}
+									version={`${benchmark.recommendation?.status ?? ""}:${benchmark.recommendation?.reviewedAt ?? ""}:${benchmark.approvedModel?.acceptedAt ?? ""}`}
+								/>
+							</div>
+						{/if}
+					</section>
 				{/if}
 
 				<FieldAccuracyGrid
@@ -1522,9 +1548,9 @@ import "../../../../styles/features/benchmarks.css";
 								Not evaluated
 							</h2>
 							<p class="mt-1 text-sm text-ink-muted">
-								These models were added to the benchmark and have not been run against the
+								These models were added to this test and have not been run against the
 								dataset. A completed run is required before they receive scores or can be
-								selected for this benchmark.
+								chosen from it.
 							</p>
 						</div>
 						<ul class="divide-y divide-line">
@@ -1554,7 +1580,7 @@ import "../../../../styles/features/benchmarks.css";
 										benchmark.definitionId,
 									)}
 								>
-									Re-run benchmark
+									Test again
 								</a>
 							</div>
 						{/if}

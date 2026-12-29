@@ -1,3 +1,18 @@
+# Model Comparison, phase 4: one results and decision view (2026-12-29, built)
+
+Votes and dataset scores were on different pages, and a test's scores sat under its approval details. Fourth of five phases.
+
+- [x] 1. The comparison's results table and cards show each model's dataset score beside its votes. Scores are only put together when dataset, version, prompt and measure are the same.
+- [x] 2. A test's results page opens with the leading model, its evidence and the next step, then the scores. Approval, watch and record come after them.
+- [x] 3. Models are chosen or submitted from their row in the table, which replaces the separate cards.
+- [x] 4. A comparison shows the model approved, or waiting, from its dataset test, also when none was chosen on the comparison.
+- [x] 5. The approval panel names the model being replaced instead of showing its id. A replaced approval no longer reads as approved.
+- [x] 6. Tests, help, runbooks 06 and 08. Checked in the browser on desktop, and on a phone width in dark mode.
+
+Next: 5. must-haves on cost and latency, current model, evidence labels, cost per passed case and a one-screen approval summary.
+
+---
+
 # Model Comparison, phase 3: one tab and one list (2026-12-29, built)
 
 Comparisons and Benchmarks were two tabs with two lists, and a dataset test had two different setups. Third of five phases.

@@ -168,7 +168,8 @@ export const projectTopics = {
 				items: [
 					{ term: "Cards or Table", text: "cards show part of each answer. The table sorts by any column: select its heading. Sorting doesn't change the rank." },
 					{ term: "Preferred", text: "how many times this model's answer won, out of the pairs it was in." },
-					{ term: "Score", text: "a rating from the votes. Every model starts at 1,500, and beating a highly rated model earns more. Only the differences between models matter." },
+					{ term: "Dataset score", text: "shown after a dataset test: the model's main score on many cases. Select it for the full results. It is never mixed with the votes." },
+					{ term: "Vote score", text: "a rating from the votes. Every model starts at 1,500, and beating a highly rated model earns more. Only the differences between models matter." },
 					{ term: "Preliminary", text: "fewer than 10 votes so far, not counting ties. The order can still change easily." },
 					{ term: "Latency", text: "how long the model took to answer this prompt. One run is a hint, not an average." },
 					{ term: "Cost per 1,000 runs", text: "what this prompt and answer would cost at the provider if you ran it 1,000 times." },
@@ -197,6 +198,7 @@ export const projectTopics = {
 			{
 				title: "After you choose",
 				items: [
+					{ term: "Approved from a dataset test", text: "a model approved there shows here as the outcome, even if you never chose one on this page." },
 					{ term: "Finalize this choice", text: "makes it the project's approved model, with a written reason of at least 20 characters. Shown when your organization doesn't require approvals." },
 					{ term: "Test on a dataset", text: "opens the Dataset test tab, to score the model on many cases for stronger evidence." },
 					{ term: "Submit without a dataset test", text: "asks for approval, also with a written reason, when your organization requires approvals. Approvers see it in place of results." },
