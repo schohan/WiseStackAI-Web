@@ -10,6 +10,7 @@ import {
   withQuickCompareAuth,
 } from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-http";
 import { serializeQuickCompare } from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.service";
+import { readMustHaves } from "../../../../../lib/must-haves";
 import { attachCreators } from "../../../../../lib/modules/auth/creator-profiles";
 import {
   loadPromptActor,
@@ -96,6 +97,11 @@ export async function POST(context: APIContext): Promise<Response> {
     ? body.inferenceIds.map(String).map((id) => id.trim()).filter(Boolean)
     : undefined;
 
+  const mustHaves = body.mustHaves == null ? undefined : readMustHaves(body.mustHaves);
+  if (mustHaves === null) {
+    return jsonResponse({ error: "mustHaves must be numbers above 0", code: "VALIDATION_ERROR" }, 400);
+  }
+
   const bodyTeamId =
     typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
   const teamIdResult = await resolveTeamIdForRequest(
@@ -131,6 +137,7 @@ export async function POST(context: APIContext): Promise<Response> {
         promptVariables,
         context: contextText,
         attachmentFileIds: readAttachmentFileIds(body) ?? undefined,
+        mustHaves,
         mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,
         workloadProfile:
           body.workloadProfile && typeof body.workloadProfile === "object"

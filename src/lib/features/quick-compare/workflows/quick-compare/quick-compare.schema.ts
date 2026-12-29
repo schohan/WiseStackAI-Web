@@ -1,6 +1,7 @@
 import type { ObjectId } from "mongodb";
 import type { RunModelRunner } from "../../../../modules/platform-models/run-model";
 import type { ProviderUsage } from "../../../../provider-usage";
+import type { MustHaves } from "../../../../must-haves";
 import type { ExecutionStatus } from "../../../../shared/run-status";
 import type {
   NamedPlanningScenario,
@@ -168,6 +169,8 @@ export interface QuickCompareDocument {
   choiceHistory?: QuickCompareChoiceRecord[];
   /** Models kept to test on a dataset, in the order they were kept. They stay across reruns. */
   finalistInferenceIds?: string[];
+  /** The most a model may cost and the longest it may take. Models over them still run. They stay across reruns. */
+  mustHaves?: MustHaves;
   creditsEstimated: number;
   creditsCharged: number;
   /** Upstream connection used for each model when this match was dispatched. */
@@ -214,6 +217,7 @@ export interface CreateQuickCompareInput {
   promptTemplateId?: string;
   promptTemplateVersion?: number;
   promptVariables?: Record<string, string>;
+  mustHaves?: MustHaves;
   mockScenario?: string;
   workloadProfile?: { scenario?: "low" | "base" | "high" };
   inlineScenario?: { name: string; scenario: NamedPlanningScenario["scenario"] };

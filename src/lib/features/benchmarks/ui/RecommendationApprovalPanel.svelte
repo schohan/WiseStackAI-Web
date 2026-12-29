@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { formatProjectHomeDate } from "../../../find/project-home";
+	import type { Snippet } from "svelte";
+	import ConfirmDialog from "../../../../components/ui/ConfirmDialog.svelte";
 	import DecisionComments from "../../../../components/decisions/DecisionComments.svelte";
 
 	interface Proposal {
@@ -24,9 +26,11 @@
 		onreviewed: (result: Record<string, unknown>) => void;
 		/** Links the Quick Compare a no-benchmark decision rests on. */
 		quickCompareHref?: string;
+		/** What the decision rests on: must-haves, evidence, cost and risks. */
+		summary?: Snippet;
 	}
 
-	let { orgId, benchmarkId, proposal, modelName, tierLabel, onreviewed, quickCompareHref }: Props = $props();
+	let { orgId, benchmarkId, proposal, modelName, tierLabel, onreviewed, quickCompareHref, summary }: Props = $props();
 	const panelId = $props.id();
 
 	type Busy = "approve" | "reject" | "request_changes" | "resubmit" | "withdraw";
@@ -44,6 +48,7 @@
 	let revised = $state("");
 	let busy = $state<Busy | null>(null);
 	let error = $state<string | null>(null);
+	let withdrawOpen = $state(false);
 
 	const reviewUrl = $derived(`/api/orgs/${orgId}/benchmarks/${benchmarkId}/review-recommendation`);
 	const proposerUrl = $derived(`/api/orgs/${orgId}/benchmarks/${benchmarkId}/recommendation`);
@@ -114,7 +119,7 @@
 	}
 
 	function withdraw() {
-		if (!confirm("Withdraw this decision? Approvers will no longer see it as waiting.")) return;
+		withdrawOpen = false;
 		void send("withdraw", proposerUrl, { action: "withdraw" });
 	}
 </script>
@@ -130,28 +135,30 @@
 
 {#snippet evidence()}
 	{#if proposal.withoutBenchmark}
-		<div class="notice notice--warning mt-3 p-3 text-sm">
-			<p class="font-medium text-amber-900 dark:text-amber-100">No dataset test was run. The proposer's reason:</p>
-			<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-ink">{proposal.withoutBenchmark.reason}</p>
-			{#if quickCompareHref}
-				<a class="link mt-2 inline-block" href={quickCompareHref}>See the comparison it was picked from</a>
-			{/if}
-		</div>
+		<p class="mt-3 whitespace-pre-wrap wrap-anywhere text-sm"><span class="font-medium">Reason:</span> {proposal.withoutBenchmark.reason}</p>
+		{#if quickCompareHref}
+			<p class="mt-1 text-sm"><a class="link" href={quickCompareHref}>See the comparison it was picked from</a></p>
+		{/if}
 	{:else if proposal.reason}
-		<p class="mt-2 text-sm wrap-anywhere"><span class="font-medium">Reason:</span> {proposal.reason}</p>
+		<p class="mt-3 text-sm wrap-anywhere"><span class="font-medium">Reason:</span> {proposal.reason}</p>
 	{/if}
+	{#if summary}<div class="mt-4">{@render summary()}</div>{/if}
 {/snippet}
 
 {#snippet withdrawButton()}
 	{#if access.canWithdraw}
-		<button aria-busy={busy === "withdraw"} type="button" class="btn btn--ghost text-sm" disabled={busy !== null} onclick={withdraw}>
+		<button aria-busy={busy === "withdraw"} type="button" class="btn btn--ghost text-sm" disabled={busy !== null} onclick={() => (withdrawOpen = true)}>
 			{busy === "withdraw" ? "Withdrawing…" : "Withdraw"}
 		</button>
 	{/if}
 {/snippet}
 
+<ConfirmDialog bind:open={withdrawOpen} title="Withdraw this decision?" confirmLabel="Withdraw" onconfirm={withdraw}>
+	Approvers will no longer see it as waiting. You can submit it again later.
+</ConfirmDialog>
+
 {#if proposal.status === "proposed"}
-	<section class="card border-amber-300 p-4 dark:border-amber-700" aria-labelledby="{panelId}-approval-heading">
+	<section class="card border-amber-300 p-4 sm:p-5 dark:border-amber-700" aria-labelledby="{panelId}-approval-heading">
 		{@render heading("Awaiting approval", "badge--warning", `${panelId}-approval-heading`)}
 		<p class="mt-1 text-sm text-ink-muted">
 			Proposed {formatProjectHomeDate(proposal.proposedAt)}. It becomes the monitoring baseline once approved.
@@ -223,7 +230,7 @@
 		<DecisionComments {orgId} {benchmarkId} compact />
 	</section>
 {:else if proposal.status === "changes_requested"}
-	<section class="card border-amber-300 p-4 dark:border-amber-700" aria-labelledby="{panelId}-changes-heading">
+	<section class="card border-amber-300 p-4 sm:p-5 dark:border-amber-700" aria-labelledby="{panelId}-changes-heading">
 		{@render heading("Changes requested", "badge--warning", `${panelId}-changes-heading`)}
 		{#if proposal.reviewNote}
 			<div class="mt-3 rounded-lg border border-line bg-surface-muted p-3 text-sm">
@@ -232,8 +239,9 @@
 			</div>
 		{/if}
 		{#if access.canResubmit}
+			{#if summary}<div class="mt-4">{@render summary()}</div>{/if}
 			<label class="mt-3 block text-sm font-medium">
-				{proposal.withoutBenchmark ? "Why no dataset test ran (updated)" : "Reason (updated)"}
+				Reason (updated)
 				<textarea class="form-input mt-1 w-full" rows="3" bind:value={revised} disabled={busy !== null}></textarea>
 			</label>
 			<div class="mt-3 flex flex-wrap gap-2">

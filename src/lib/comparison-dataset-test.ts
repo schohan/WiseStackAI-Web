@@ -98,7 +98,7 @@ function testState(run: ProjectBenchmarkRun | null): ComparisonTest["state"] {
 }
 
 /** A run counts one unit for each model, case and repeat. */
-function casesPerModel(run: ProjectBenchmarkRun | null, repeats = 1): number | null {
+export function casesPerModel(run: ProjectBenchmarkRun | null, repeats = 1): number | null {
 	const models = run?.modelSnapshots?.length ?? 0;
 	const cases = (run?.progress?.total ?? 0) / (models * Math.max(1, repeats));
 	return models > 0 && cases > 0 && Number.isInteger(cases) ? cases : null;

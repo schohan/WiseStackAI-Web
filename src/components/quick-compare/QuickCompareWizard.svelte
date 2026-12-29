@@ -8,6 +8,7 @@
 	import ProjectTabPanel from "../find/ProjectTabPanel.svelte";
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
 	import type { AttachedFile } from "../datasets/CaseFileInput.svelte";
+	import MustHavesLine from "./MustHavesLine.svelte";
 	import AttachmentsInput from "./AttachmentsInput.svelte";
 	import { DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from "../../lib/quick-compare-rules";
 	import { modelReadsImages } from "../../lib/model-image-input";
@@ -22,6 +23,12 @@
 	import { quickComparePromptDraftKey } from "../../lib/find/quick-compare-prompt-return";
 	import { FIND_ROUTES, type ProjectMatchResult, type Project } from "../../lib/find";
 	import { fetchProject } from "../../lib/find/project-api";
+	import { currentApprovalFor } from "../../lib/find/current-model";
+	import { fetchWorkloadPlan } from "../../lib/find/workload-plan";
+	import { STARTING_WORKLOAD } from "../../lib/find/workload-defaults";
+	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { NO_MUST_HAVES, estimatedRequestUsd, hasMustHaves, type MustHaves } from "../../lib/must-haves";
+	import type { ProjectBenchmark } from "../../lib/find/types";
 	import { createProjectCreationDraft } from "../../lib/find/project-creation-draft";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
@@ -116,6 +123,11 @@
 	} | null>(null);
 	let capabilitySeed = $state<{ token: number; filters: string[] } | null>(null);
 	let capabilitySeedToken = 0;
+	let mustHaves = $state<MustHaves>(NO_MUST_HAVES);
+	/** Tokens a request is estimated with, to suggest models under a cost limit. */
+	let requestTokens = $state<{ inputTokensPerRequest: number; outputTokensPerRequest: number }>(STARTING_WORKLOAD);
+	/** The project's approvals, for the scenario's current model. Empty when the viewer can't see them. */
+	let approvals = $state<ProjectBenchmark[]>([]);
 	let draftReady = $state(false);
 	let draftClosed = $state(false);
 	let draftSaved = $state<boolean | null>(null);
@@ -146,6 +158,7 @@
 		capabilityFilters: z.array(z.string()),
 		scenarioId: z.string().nullable().optional(),
 		scenarioChosen: z.boolean().optional(),
+		mustHaves: z.object({ maxAvgLatencyMs: z.number().positive().nullable(), perRequestUsd: z.number().positive().nullable() }).optional(),
 	});
 	const draft = $derived(createProjectCreationDraft(
 		"quick-compare", { userId, orgId, projectId, teamId: activeTeamId }, draftSchema,
@@ -159,7 +172,7 @@
 	const liveAllowed = $derived(quickCompareCategory.liveAllowed);
 	const matchDrafted = $derived(
 		hasEditedPrompt || matchName.length > 0 || context.length > 0 || attachments.length > 0 ||
-		Object.values(slotValues).some(Boolean) || modelsChosen || capabilityFilters.length > 0 || scenarioChosen,
+		Object.values(slotValues).some(Boolean) || modelsChosen || capabilityFilters.length > 0 || scenarioChosen || hasMustHaves(mustHaves),
 	);
 
 	const scenario = $derived(scenarios.find((item) => item.id === scenarioId) ?? null);
@@ -184,6 +197,15 @@
 			.catch(() => { if (!cancelled) ranking = []; });
 		return () => { cancelled = true; };
 	});
+	const currentModelId = $derived(currentApprovalFor(approvals, scenarioId)?.approvedModel?.modelId ?? null);
+	const costLimit = $derived(mustHaves.perRequestUsd);
+	/** Speed isn't known before a model has answered, so suggestions only follow the cost limit. */
+	const underCostLimit = $derived(costLimit === null ? undefined : (model: RegistryModelForMatch) => {
+		const cost = estimatedRequestUsd(model.pricing, requestTokens);
+		return cost !== null && cost <= costLimit;
+	});
+	const suggestLimit = $derived(costLimit === null ? null
+		: `Suggestions stay under your cost limit at list price, for ${requestTokens.inputTokensPerRequest.toLocaleString()} input and ${requestTokens.outputTokensPerRequest.toLocaleString()} output tokens a request.`);
 	const suggesting = $derived(!modelsChosen && suggestedIds === null);
 
 	function onSuggest(models: SuggestedModel[]) {
@@ -213,6 +235,16 @@
 		// Start from the scenario this project used last, unless a draft already chose one.
 		const last = matches[0]?.scenarioId ?? null;
 		if (!scenarioChosen && canQuickCompareScenario(last)) scenarioId = last;
+	}
+
+	async function loadApprovals() {
+		approvals = await listProjectBenchmarks(orgId, projectId);
+	}
+
+	async function loadRequestTokens() {
+		const plan = await fetchWorkloadPlan(orgId, projectId);
+		const tokens = plan?.measuredTokens ?? plan?.profile?.scenarios.base;
+		if (tokens) requestTokens = tokens;
 	}
 
 	const slots = $derived(templateSlots(prompt));
@@ -298,6 +330,7 @@
 				scenarioId = saved.scenarioId ?? null;
 				scenarioChosen = true;
 			}
+			mustHaves = saved.mustHaves ?? NO_MUST_HAVES;
 			if (saved.selectedModelIds.length > 0) chooseModels(new Set(saved.selectedModelIds));
 			extraInferenceByCatalogId = new Map(saved.extraInference);
 			capabilitySeed = { token: ++capabilitySeedToken, filters: saved.capabilityFilters };
@@ -308,7 +341,7 @@
 			.then((list) => (scenarios = list))
 			.catch(() => (scenarios = []));
 		// Each may fail alone: editing goes on without project details, on General, or with ensureModels' error shown.
-		void Promise.allSettled([loadProject(), ensureModels(), loadRecentScenarios()]).then(() => (inputsReady = true));
+		void Promise.allSettled([loadProject(), ensureModels(), loadRecentScenarios(), loadApprovals(), loadRequestTokens()]).then(() => (inputsReady = true));
 	});
 
 	$effect(() => {
@@ -320,7 +353,7 @@
 		}
 		draftSaved = draft.save({
 			prompt, hasEditedPrompt, matchName, context, attachments, templateId,
-			templateName, templateVersion, baseline, slotValues, capabilityFilters, scenarioId, scenarioChosen,
+			templateName, templateVersion, baseline, slotValues, capabilityFilters, scenarioId, scenarioChosen, mustHaves,
 			selectedModelIds: modelsChosen ? [...selectedModelIds] : [],
 			extraInference: [...extraInferenceByCatalogId].filter(([id]) => selectedModelIds.has(id)),
 		});
@@ -442,6 +475,7 @@
 				prompt: from.prompt, context: from.context, categoryId: from.categoryId, inferenceIds: source.inferenceIds,
 			});
 			if (!applied) return;
+			mustHaves = from.mustHaves ?? NO_MUST_HAVES;
 			attachments = (from.attachments ?? []).map((file) => ({ ...file }));
 			if (from.scenarioId) selectScenario(from.scenarioId);
 			const label = from.choice?.name ?? from.name ?? "an earlier comparison";
@@ -529,6 +563,7 @@
 				context: context.trim() || undefined,
 				...(attachments.length > 0 ? { attachmentFileIds: attachments.map((file) => file.fileId) } : {}),
 				inferenceIds: ids,
+				...(hasMustHaves(mustHaves) ? { mustHaves } : {}),
 				teamId: activeTeamId,
 			});
 			clearDraft();
@@ -595,6 +630,9 @@
 			quickCompareCreation
 			{ranking}
 			{onSuggest}
+			{currentModelId}
+			canSuggest={underCostLimit}
+			{suggestLimit}
 			onUseSuggested={useSuggested}
 			onAdd={addModel}
 			onRemove={removeModel}
@@ -747,6 +785,13 @@
 							</p>
 						</div>
 					</details>
+					<MustHavesLine
+						limits={mustHaves}
+						canEdit={canRunQuickCompare}
+						disabled={submitting}
+						note={hasMustHaves(mustHaves) ? "Models over them still run and are marked." : null}
+						onsave={(next) => { mustHaves = next; }}
+					/>
 				</div>
 			{/snippet}
 

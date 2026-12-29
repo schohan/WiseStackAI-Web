@@ -1,3 +1,4 @@
+import { hasMustHaves, type MustHaves } from "../../../../must-haves";
 import { spendableCredits, type CreditSpender } from "../../../billing/workflows/accounts/credit-limits";
 import { hasAnswer } from "../../../../quick-compare-rules";
 import { isSamePair } from "./quick-compare-preference-ranking";
@@ -390,6 +391,7 @@ export class QuickCompareService {
             ...(binding.promptVariables ? { promptVariables: binding.promptVariables } : {}),
           }
         : {}),
+      ...(hasMustHaves(input.mustHaves) ? { mustHaves: input.mustHaves } : {}),
       currentRunId: new ObjectId().toString(),
       models: resolvedModels,
       outputs: [],
@@ -1138,6 +1140,28 @@ export class QuickCompareService {
         resourceType: "quickCompare",
         resourceId: trialId,
         after: { inferenceId: input.inferenceId, finalist: input.finalist },
+        headers: ctx.headers,
+      }),
+    );
+    return updated;
+  }
+
+  /** Sets the comparison's must-haves, or clears them. Models that already ran are checked against the new ones. */
+  async setMustHaves(trialId: ObjectId, mustHaves: MustHaves, ctx: QuickCompareContext): Promise<QuickCompareDocument> {
+    await this.assertEnabled();
+    const trial = await this.repo.findById(trialId);
+    if (!trial) throw new QuickCompareNotFoundError(trialId.toString());
+    const updated = await this.repo.setMustHaves(trialId, hasMustHaves(mustHaves) ? mustHaves : null);
+    if (!updated) throw new QuickCompareNotFoundError(trialId.toString());
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "quickcompare.must_haves",
+        resourceType: "quickCompare",
+        resourceId: trialId,
+        before: { mustHaves: trial.mustHaves ?? null },
+        after: { mustHaves: updated.mustHaves ?? null },
         headers: ctx.headers,
       }),
     );

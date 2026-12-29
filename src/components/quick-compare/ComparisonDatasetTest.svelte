@@ -16,6 +16,7 @@
 	import type { DatasetTestSetup, PromptChoice } from "../../lib/features/benchmarks/ui/run-settings";
 	import { refreshCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import { FIND_ROUTES } from "../../lib/find";
+	import { NO_MUST_HAVES } from "../../lib/must-haves";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import type { ProjectBenchmark, ProjectBenchmarkProgress } from "../../lib/find/types";
 	import { getPromptVersion } from "../../lib/prompt-template-api";
@@ -355,6 +356,7 @@
 				noModels={{ message: "Tick at least one model.", target: `${uid}-models` }}
 				bind:scenarioId
 				scenarioFixed={Boolean(trial.scenarioId)}
+				saved={{ limits: trial.mustHaves ?? NO_MUST_HAVES }}
 				{title}
 				{matchPrompt}
 				promptOnPage

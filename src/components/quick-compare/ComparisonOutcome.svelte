@@ -15,6 +15,8 @@
 		type OutcomeAction,
 	} from "../../lib/comparison-outcome";
 	import { casesText, type DatasetScores } from "../../lib/comparison-dataset-test";
+	import { approvalEvidence } from "../../lib/approval-evidence";
+	import { switchingText } from "../../lib/find/current-model";
 	import { shownApproval } from "../../lib/find/comparison-list";
 	import type { DriftScheduleView } from "../../lib/drift-schedule";
 	import { FIND_ROUTES, type ProjectBenchmark } from "../../lib/find";
@@ -42,6 +44,8 @@
 		leader?: LeaderboardRow | null;
 		/** The chosen model's votes, when it was chosen from the current run. */
 		chosenRow?: LeaderboardRow | null;
+		/** The model approved for the scenario now, when it is in this run. */
+		currentRow?: LeaderboardRow | null;
 		/** Null while loading, or when the viewer can't see watches. */
 		watching: { watch: PromptWatchView | null; access: PromptWatchAccess; schedule: DriftScheduleView | null } | null;
 		/** Blind review: keep the card's place, but don't name the model. */
@@ -69,6 +73,7 @@
 		canBenchmark,
 		leader = null,
 		chosenRow = null,
+		currentRow = null,
 		watching,
 		concealed,
 		busy,
@@ -136,6 +141,19 @@
 		].filter(Boolean).join(" · "),
 	);
 
+	const factsOf = (row: LeaderboardRow) => ({ name: row.displayName, costUsd: row.costUsd, latencyMs: row.latencyMs, score: row.dataset && row.dataset.value <= 1 ? row.dataset.value : null });
+	/** Is switching worth it: the chosen model, else the one ahead, against the current one. */
+	const switching = $derived.by(() => {
+		const candidate = savedWinner ? chosenRow : leader;
+		if (!candidate || !currentRow || candidate.inferenceId === currentRow.inferenceId) return null;
+		return switchingText(factsOf(candidate), factsOf(currentRow));
+	});
+	/** An approval resting on no dataset test, or on few cases. */
+	function limited(item: ComparisonApproval): boolean {
+		const record = benchmarks?.find((entry) => entry._id === item.recordId);
+		return Boolean(record && approvalEvidence(record, benchmarks ?? [], item.modelId).limited);
+	}
+
 	const benchmarkHref = $derived(
 		!benchmark ? null
 		: benchmark.state === "draft" ? FIND_ROUTES.projectDatasetTestNew(projectId, { benchmarkId: benchmark.id })
@@ -181,6 +199,12 @@
 	{/if}
 {/snippet}
 
+{#snippet versusCurrent()}
+	{#if switching && currentRow}
+		<p class="mt-1 text-sm text-ink-muted">Against the current model, <span class="text-ink">{currentRow.displayName}</span>: {switching}.</p>
+	{/if}
+{/snippet}
+
 {#snippet bestOnDataset(besides: string | null)}
 	{#if scores?.best && scores.best.displayName !== besides}
 		<p class="mt-1 text-sm text-ink-muted">
@@ -202,13 +226,14 @@
 						<p class="mt-1 text-sm text-ink-muted"><span class="text-ink">{leader.displayName}</span> is ahead in the votes.</p>
 					{/if}
 					{@render bestOnDataset(savedWinner.model.displayName)}
+					{@render versusCurrent()}
 				{:else if decided}
 					<p class="mt-1 flex flex-wrap items-center gap-2 text-lg font-semibold text-ink">
 						<span class="wrap-anywhere">{decided.modelName ?? "A tested model"}</span>
 						<span class="badge {APPROVAL_BADGE[decided.status].tone}">{APPROVAL_BADGE[decided.status].label}</span>
 					</p>
 					<p class="wrap-anywhere text-sm text-ink-muted">
-						{[fromTest ? "Picked from a dataset test" : "Decided without a dataset test", decidedScore, decided.approvedAt ? `approved ${formatDay(decided.approvedAt)}` : null].filter(Boolean).join(" · ")}
+						{[fromTest ? "Picked from a dataset test" : "Decided without a dataset test", decidedScore, decided.approvedAt ? `approved ${formatDay(decided.approvedAt)}` : null, limited(decided) ? "limited evidence" : null].filter(Boolean).join(" · ")}
 					</p>
 				{:else}
 					<p class="mt-1 text-lg font-semibold text-ink">No model chosen yet</p>
@@ -216,6 +241,7 @@
 						{#if leader}<span class="text-ink">{leader.displayName}</span> is ahead in the votes.{:else}Compare the answers, then choose the model you will use.{/if}
 					</p>
 					{@render bestOnDataset(null)}
+					{@render versusCurrent()}
 				{/if}
 			</div>
 			<div class="flex flex-wrap gap-2">
@@ -254,6 +280,7 @@
 							<dd class="mt-1 space-y-1 text-sm">
 								{#if approval}
 									<span class="badge {APPROVAL_BADGE[approval.status].tone}">{approval.selfApproved ? "Self-approved" : APPROVAL_BADGE[approval.status].label}</span>
+									{#if approval.status === "approved" && limited(approval)}<p class="text-xs text-ink-muted">Approved on limited evidence</p>{/if}
 									<p class="text-xs text-ink-muted">
 										{#if approval.approvedAt}{formatDay(approval.approvedAt)}{" · "}{/if}<a class="link" href={approvalHref}>{approval.selfApproved ? "See decision" : "See approval"}</a>
 									</p>

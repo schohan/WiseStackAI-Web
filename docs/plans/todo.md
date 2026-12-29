@@ -1,3 +1,16 @@
+# Model Comparison, phase 5: must-haves, current model and evidence (2026-12-29, built)
+
+An approver had to piece a decision together from several places, and nothing said how much evidence it rested on. Last of five phases.
+
+- [x] 1. A must-haves line above the models: limits on average latency and cost per request. Suggestions stay under the cost limit, results mark what is over, and a filter shows only the models that meet them. Dataset tests start with the same limits.
+- [x] 2. The model approved for the scenario is added to new comparisons as "Current model", and results say how the chosen or leading model compares with it on score, cost and speed.
+- [x] 3. Evidence in words: "1 prompt, 3 votes" or "200 cases". Approvals without a dataset test, or on fewer than 20 cases, read as limited evidence.
+- [x] 4. Cost per passed case in a run's results, with a Columns menu for run cost and extra scores.
+- [x] 5. A waiting approval opens on one screen: must-haves, evidence, cost, risks, what it replaces, and the buttons. The same block is used without a dataset test.
+- [x] 6. Tests, help, runbooks 06 and 08. Checked in the browser on desktop, and the approval on a phone width in dark mode.
+
+---
+
 # Model Comparison, phase 4: one results and decision view (2026-12-29, built)
 
 Votes and dataset scores were on different pages, and a test's scores sat under its approval details. Fourth of five phases.

@@ -208,8 +208,8 @@
 
 <section>
 	<fieldset>
-		<legend class="card-title">Only recommend models under <span class="font-normal text-ink-subtle">(optional)</span></legend>
-		<p class="mt-1 mb-3 text-xs text-ink-subtle">Models over these still run and get scores. They just aren't recommended.</p>
+		<legend class="card-title">Must-haves <span class="font-normal text-ink-subtle">(optional)</span></legend>
+		<p class="mt-1 mb-3 text-xs text-ink-subtle">The most a model may take or cost. Models over these still run and get scores. They just aren't recommended.</p>
 		<div class="grid gap-3 sm:grid-cols-2">
 			{@render limit("limit-latency", "Average latency (ms)", latencyText, limitProblems.latency, (text) => (latencyText = text))}
 			{@render limit("limit-per-request", "Cost per request (USD)", perRequestText, limitProblems.perRequest, (text) => (perRequestText = text))}

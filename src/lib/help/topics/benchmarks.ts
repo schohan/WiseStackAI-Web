@@ -24,7 +24,7 @@ export const benchmarkTopics = {
 					{ term: "How many cases", text: "Quick check runs 20, to catch setup mistakes cheaply. Full run uses them all." },
 					{ term: "Answers per case", text: "one is enough for most work. Three shows how steady a model is, at three times the cost." },
 					{ term: "Prompt", text: "sent with every case. Without one, the dataset's inputs are sent as they are." },
-					{ term: "Average latency, cost per request", text: "optional limits. Models past them still run and get scores, but aren't recommended." },
+					{ term: "Must-haves", text: "optional limits on average latency and cost per request, taken from the comparison if it has them. Models past them still run and get scores, but aren't recommended." },
 				],
 			},
 			{
@@ -98,13 +98,17 @@ export const benchmarkTopics = {
 				items: [
 					{ term: "±", text: "about how far the score could be off, 95% of the time. If two models' ranges overlap, treat them as level." },
 					{ term: "n", text: "how many records were scored." },
-					{ term: "Limited evidence", text: "fewer than 20 examples. Add more before a decision that matters." },
+					{ term: "Limited evidence", text: "fewer than 20 examples. Add more before a decision that matters. An approval made on them says so." },
 				],
 			},
 			{
 				title: "Comparing, cost and speed",
 				items: [
 					{ term: "Compare against", text: "shows the others as a difference from the model you choose. +2 pp means 2 percentage points better. It changes only what you see here." },
+					{ term: "Cost per passed case", text: "what the model's answers cost, shared over the ones that passed. An answer passes when the call worked and no score is under 65%. A cheap model that often fails can cost more than it looks." },
+					{ term: "Must-haves", text: "the limits this run was started with. Models over one are marked, and you can show only those that meet them." },
+					{ term: "Current model", text: "the one approved for this scenario now. The others are compared with it unless you choose another." },
+					{ term: "Columns", text: "shows or hides run cost and extra scores." },
 					{ term: "Run cost", text: "what this model cost at the provider for the whole run." },
 					{ term: "Mean latency", text: "its average response time." },
 					{ term: "Projected monthly", text: "the cost at the request volume in the project's workload plan. It is only as good as that plan." },
@@ -121,7 +125,8 @@ export const benchmarkTopics = {
 			{
 				title: "Decision",
 				items: [
-					{ term: "Decision panel", text: "on top: the leading model, its score and the next step. Approval, discussion and the record are under the results, in Decision details." },
+					{ term: "Decision panel", text: "on top: the leading model, its score and the next step. Once a model is approved, its watch and record are under the results, in Decision details." },
+					{ term: "Awaiting approval", text: "takes the place of the decision panel. It shows must-haves, evidence, cost and risks, with the buttons to approve, request changes or reject." },
 					{ term: "Highest score", text: "the best quality in this run." },
 					{ term: "Lowest cost", text: "the cheapest total run." },
 					{ term: "Best value", text: "the most quality for each dollar." },

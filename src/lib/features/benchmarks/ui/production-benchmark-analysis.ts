@@ -83,6 +83,23 @@ export function isLowScoreResult(result: ProductionBenchmarkResult): boolean {
 	);
 }
 
+export interface PassedAnswers {
+	passed: number;
+	total: number;
+	/** What the model's answers cost, shared over the ones that passed. Null when a cost is unknown or none passed. */
+	costUsd: number | null;
+}
+
+/** Answers that were scored with nothing low, and the cost of getting one. Every answer is paid for, passed or not. */
+export function passedAnswers(results: readonly ProductionBenchmarkResult[], modelId: string): PassedAnswers | null {
+	const own = results.filter((result) => result.modelId === modelId);
+	if (own.length === 0) return null;
+	const passed = own.filter((result) => Object.values(result.scores).some(Number.isFinite) && !isFailedResult(result) && !isLowScoreResult(result)).length;
+	const costs = own.map((result) => result.metadata.cost);
+	const known = costs.every((cost): cost is number => typeof cost === "number" && Number.isFinite(cost));
+	return { passed, total: own.length, costUsd: known && passed > 0 ? costs.reduce<number>((sum, cost) => sum + (cost as number), 0) / passed : null };
+}
+
 /** Mean of the record's scores, each counted so that higher is better. */
 export function averageScore(result: ProductionBenchmarkResult): number | null {
 	const values = Object.entries(result.scores)

@@ -12,6 +12,7 @@
 	import ComparisonPromptPanel from "./ComparisonPromptPanel.svelte";
 	import ComparisonReview from "./ComparisonReview.svelte";
 	import ComparisonLeaderboard from "./ComparisonLeaderboard.svelte";
+	import MustHavesLine from "./MustHavesLine.svelte";
 	import ComparisonOutcome from "./ComparisonOutcome.svelte";
 	import ComparisonDatasetTest from "./ComparisonDatasetTest.svelte";
 	import SaveAsTestCase from "./SaveAsTestCase.svelte";
@@ -30,6 +31,8 @@
 	} from "../../lib/quick-compare-page";
 	import { choiceNameProblem, choiceNoteProblem, CHOICE_NAME_MAX, CHOICE_NOTE_MAX, DEFAULT_ATTACHMENT_LIMITS, type AttachmentLimits } from "../../lib/quick-compare-rules";
 	import { APPROVAL_BADGE, comparisonApprovals, watchOverdue } from "../../lib/comparison-outcome";
+	import { checkMustHaves, meetsMustHaves } from "../../lib/must-haves";
+	import { currentApprovalFor } from "../../lib/find/current-model";
 	import { shownApproval } from "../../lib/find/comparison-list";
 	import { comparisonTests, datasetScores } from "../../lib/comparison-dataset-test";
 	import { listProjectBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
@@ -51,6 +54,7 @@
 		setQuickCompareArchived,
 		fetchQuickCompareEstimateByCount,
 		setQuickCompareFinalist,
+		setQuickCompareMustHaves,
 		setQuickCompareWinner,
 		type QuickCompareJudgment,
 		type QuickCompareRecord,
@@ -860,6 +864,27 @@
 			allModels.some((entry) => entry._id === approval.modelId && entry.identifier === item.inferenceId) || item.displayName === approval.modelName);
 		return approval && model ? { inferenceId: model.inferenceId, ...APPROVAL_BADGE[approval.status] } : null;
 	});
+	/** The model approved for this scenario now, when it is among these answers. */
+	const currentModelId = $derived.by(() => {
+		const approved = trial && projectTests ? currentApprovalFor(projectTests, trial.scenarioId)?.approvedModel : null;
+		if (!approved) return null;
+		const identifier = allModels.find((model) => model._id === approved.modelId)?.identifier;
+		return trial?.models.find((model) => model.inferenceId === identifier || model.displayName === approved.withoutBenchmark?.modelName)?.inferenceId ?? null;
+	});
+	const currentRow = $derived(leaderboard.find((row) => row.inferenceId === currentModelId) ?? null);
+	/** "2 of 5 models meet them, going by one answer each. 1 can't be checked: …" */
+	const mustHaveNote = $derived.by(() => {
+		if (!trial?.mustHaves) return null;
+		const limits = trial.mustHaves;
+		const meeting = leaderboard.filter((row) => meetsMustHaves(limits, row)).length;
+		const unknown = leaderboard.filter((row) => {
+			const checks = checkMustHaves(limits, row);
+			return checks.some((check) => check.state === "unknown") && !checks.some((check) => check.state === "over");
+		}).length;
+		return `${meeting} of ${leaderboard.length} models ${meeting === 1 ? "meets" : "meet"} them, going by one answer each.${unknown > 0 ? ` ${unknown} can't be checked, as cost or speed wasn't measured.` : ""}`;
+	});
+	/** Results shows only the models inside the must-haves. */
+	let onlyMeeting = $state(false);
 	/** The leader and the chosen model as the ranking has them, for the outcome card. */
 	const leaderRow = $derived(topRanked ? (leaderboard.find((row) => row.inferenceId === topRanked.inferenceId) ?? null) : null);
 	const chosenRow = $derived(savedWinner?.run.isCurrent ? (leaderboard.find((row) => row.inferenceId === savedWinner.model.inferenceId) ?? null) : null);
@@ -1209,6 +1234,7 @@
 						canBenchmark={canCreateBenchmarkDraft}
 						leader={leaderRow}
 						{chosenRow}
+						{currentRow}
 						{watching}
 						concealed={!showModelNames}
 						busy={busy || winnerBusy || collectionBusy}
@@ -1340,8 +1366,27 @@
 						</div>
 					{:else if currentTab === "results"}
 						<div id="comparison-panel-results" role="tabpanel" aria-labelledby="comparison-tab-results">
+							<div class="mb-4">
+								<MustHavesLine
+									limits={trial.mustHaves}
+									canEdit={canRunQuickCompare}
+									disabled={busy}
+									note={mustHaveNote}
+									onsave={async (next) => { trial = await setQuickCompareMustHaves(orgId, trialId, next); if (!trial.mustHaves) onlyMeeting = false; }}
+								>
+									{#if trial.mustHaves}
+										<label class="inline-flex min-h-8 items-center gap-2 text-ink-muted">
+											<input type="checkbox" class="rounded border-line" bind:checked={onlyMeeting} />
+											Only models that meet them
+										</label>
+									{/if}
+								</MustHavesLine>
+							</div>
 							<ComparisonLeaderboard
 								rows={leaderboard}
+								mustHaves={trial.mustHaves}
+								{onlyMeeting}
+								{currentModelId}
 								outputs={trial.outputs}
 								unanswered={unansweredModels}
 								source={leaderboardSource}

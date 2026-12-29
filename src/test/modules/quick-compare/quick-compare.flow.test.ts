@@ -689,6 +689,24 @@ describe("model trial async flow", () => {
     expect((await svc.setFinalist(created._id, { inferenceId: "acme/alpha", finalist: true }, ctx)).finalistInferenceIds).toEqual(["acme/alpha"]);
   });
 
+  it("keeps must-haves on a rerun, changes them, and clears them", async () => {
+    await seedOrgAndBilling(80);
+    await seedChatModels();
+    const svc = service();
+    const limits = { maxAvgLatencyMs: 2000, perRequestUsd: null };
+    const created = await svc.createAndRun(
+      { projectId: projectId.toString(), categoryId: "text-generation", prompt: "limits", mustHaves: limits },
+      ctx,
+    );
+    expect(created.mustHaves).toEqual(limits);
+    await waitForStatus(svc, created._id, "completed");
+    expect((await svc.rerun(created._id, { prompt: "again" }, ctx)).mustHaves).toEqual(limits);
+    await waitForStatus(svc, created._id, "completed");
+    expect((await svc.setMustHaves(created._id, { maxAvgLatencyMs: null, perRequestUsd: 0.01 }, ctx)).mustHaves).toEqual({ maxAvgLatencyMs: null, perRequestUsd: 0.01 });
+    expect((await svc.setMustHaves(created._id, { maxAvgLatencyMs: null, perRequestUsd: null }, ctx)).mustHaves).toBeUndefined();
+    expect(await db.collection("auditLogs").countDocuments({ action: "quickcompare.must_haves" })).toBe(2);
+  });
+
   it("records an unresolved winner without a catalog model", async () => {
     await seedOrgAndBilling(80);
     await seedChatModels();

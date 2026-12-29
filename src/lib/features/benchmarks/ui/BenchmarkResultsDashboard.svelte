@@ -10,6 +10,7 @@ import "../../../../styles/features/benchmarks.css";
 	import SortHeader from "../../../../components/ui/SortHeader.svelte";
 	import Tabs from "../../../../components/ui/Tabs.svelte";
 	import SegmentedControl from "../../../../components/ui/SegmentedControl.svelte";
+	import ApprovalSummaryView from "./ApprovalSummaryView.svelte";
 	import BenchmarkDecisionRecord from "./BenchmarkDecisionRecord.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
 	import RecommendationApprovalPanel from "./RecommendationApprovalPanel.svelte";
@@ -27,7 +28,12 @@ import "../../../../styles/features/benchmarks.css";
 		fetchApprovalRequired,
 		fetchBenchmarkDefinition,
 		listBenchmarkRuns,
+		listProjectBenchmarks,
 	} from "./benchmark-api";
+	import { approvalSummary, type ApprovalSummary } from "../../../approval-evidence";
+	import { currentApprovalFor, switchingText, type ModelFacts } from "../../../find/current-model";
+	import { checkMustHaves, meetsMustHaves, mustHavesOf, mustHavesText, requestCost, type MustHaveCheck } from "../../../must-haves";
+	import type { BenchmarkLimits } from "../../../find/types";
 	import { unevaluatedModelIds } from "./unevaluated-benchmark-models";
 	import { scenarioLabel } from "../../../find/scenario-label";
 	import { fetchProject } from "../../../find/project-api";
@@ -78,6 +84,7 @@ import "../../../../styles/features/benchmarks.css";
 		inputPreview,
 		modelMetricStats,
 		paginate,
+		passedAnswers,
 		regressionDelta,
 		resultStatus,
 		resultTags,
@@ -123,6 +130,8 @@ import "../../../../styles/features/benchmarks.css";
 		name: string;
 		description?: string;
 		scenarioId?: string;
+		/** Limits the run was started with. */
+		requirements?: BenchmarkLimits;
 		projectId?: string;
 		acceptedForProjectId?: string;
 		triggeredByDriftAlertId?: string;
@@ -257,6 +266,12 @@ import "../../../../styles/features/benchmarks.css";
 	let collectionBusy = $state(false);
 	let parentDefinition = $state<ProjectBenchmark | null>(null);
 	let siblingRuns = $state<ProjectBenchmarkRun[]>([]);
+	/** The model approved for this run's scenario now, by catalog id. */
+	let currentModelId = $state<string | null>(null);
+	/** Optional table columns the viewer switched, by key. */
+	let columnChoice = $state<Record<string, boolean>>({});
+	/** The table shows only the models inside the must-haves. */
+	let onlyMeeting = $state(false);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	type RunTab = "overview" | "records";
@@ -446,7 +461,7 @@ import "../../../../styles/features/benchmarks.css";
 		|| (results.length > 0 && results.every((result) => result.caseId === `example-${result.sampleIndex}` && result.caseKind === "legacy")));
 	const productionBaselineId = $derived(benchmark?.approvedModel?.modelId ?? "");
 	const baselineModelId = $derived(comparisonBaselineId ?? (
-		sortedModelResults.some((model) => model.modelId === productionBaselineId) ? productionBaselineId : ""
+		[currentModelId, productionBaselineId].find((id) => id && sortedModelResults.some((model) => model.modelId === id)) ?? ""
 	));
 	const routingRun = $derived(benchmark?.config.metrics.includes("routing_ticket_pass") ?? false);
 	const comparisonMetrics = $derived((benchmark?.config.metrics ?? []).filter((metric) =>
@@ -500,6 +515,17 @@ import "../../../../styles/features/benchmarks.css";
 
 	const comparisonMetricLabel = benchmarkMetricLabel;
 
+	/** Scores past the third are off until asked for, so the table reads without scrolling. */
+	const SCORES_SHOWN = 3;
+	const optionalColumns = $derived([
+		...(comparisonMetrics.length > SCORES_SHOWN ? comparisonMetrics.slice(1).map((metric) => ({ key: metric, label: comparisonMetricLabel(metric), on: comparisonMetrics.indexOf(metric) < SCORES_SHOWN })) : []),
+		{ key: "passed", label: "Cost per passed case", on: true },
+		{ key: "cost", label: "Run cost", on: false },
+	]);
+	const columnOn = (key: string) => columnChoice[key] ?? optionalColumns.find((column) => column.key === key)?.on ?? true;
+	const shownMetrics = $derived(comparisonMetrics.filter((metric) => columnOn(metric)));
+	const hiddenColumns = $derived(optionalColumns.filter((column) => !columnOn(column.key)).length);
+
 	/** What a model scored on the main measure, and on how many examples. */
 	function evidenceFor(modelId: string): string {
 		const score = sortedModelResults.find((row) => row.modelId === modelId)?.scores[primaryMetric];
@@ -519,18 +545,12 @@ import "../../../../styles/features/benchmarks.css";
 	}
 	const chooseLabel = $derived(linkedProjectId && approvalRequired ? "Submit for approval" : "Choose this model");
 	const hasDecisionDetails = $derived(Boolean(visibleProposal || benchmark?.approvedModel || benchmark?.recommendation));
-	/** The panel on top: where the decision stands, on what evidence, and the one next step. */
+	/** The panel on top, once nothing waits for an approver: where the decision stands, on what evidence, and the one next step. */
 	const decision = $derived.by((): { accent: boolean; title: string; lead: string; choose?: Recommendation; details?: string } => {
 		const proposal = visibleProposal?.proposal;
 		const approved = benchmark?.approvedModel;
-		if (visibleProposal && proposal?.status === "proposed") {
-			return { accent: true, title: `${visibleProposal.modelName} is waiting for approval`, lead: evidenceFor(proposal.modelId), details: "Review" };
-		}
-		if (visibleProposal && proposal?.status === "changes_requested") {
-			return { accent: true, title: `Changes requested for ${visibleProposal.modelName}`, lead: "Read the reviewer's note, then update the reason or choose another model.", details: "See the note" };
-		}
 		if (approved && isCurrentApproval(approved)) {
-			return { accent: false, title: `Approved: ${pickFor(approved.modelId)?.modelName ?? modelName(approved.modelId)}`, lead: evidenceFor(approved.modelId), details: "See approval" };
+			return { accent: false, title: `Approved: ${pickFor(approved.modelId)?.modelName ?? modelName(approved.modelId)}`, lead: `${evidenceFor(approved.modelId)}${resultsComplete && uniqueInputCount < SMOKE_ROW_LIMIT ? " Approved on limited evidence." : ""}`.trim(), details: "See approval" };
 		}
 		const rejected = visibleProposal && proposal?.status === "rejected" ? `${visibleProposal.modelName} was not approved. ` : "";
 		const pick = leaderId ? pickFor(leaderId) : undefined;
@@ -540,6 +560,14 @@ import "../../../../styles/features/benchmarks.css";
 		}
 		return { accent: true, title: "Choose a model", lead: `${rejected}Compare the results below, then choose the model you will use.`, ...(rejected ? { details: "See the review" } : {}) };
 	});
+	/** Someone has to act on the submitted model, so its approval opens the page. */
+	const awaitingDecision = $derived(visibleProposal?.proposal.status === "proposed" || visibleProposal?.proposal.status === "changes_requested");
+	function onreviewed(result: Record<string, unknown>) {
+		if (!result.benchmark) return;
+		benchmark = result.benchmark as Benchmark;
+		projectHasSavedModel = Boolean(benchmark.approvedModel);
+		projectDriftWatch = benchmark.driftWatch;
+	}
 	function showDecisionDetails() {
 		const title = document.getElementById("decision-details-title");
 		title?.scrollIntoView({ block: "start" });
@@ -584,6 +612,47 @@ import "../../../../styles/features/benchmarks.css";
 			};
 		}
 		return rollups;
+	});
+
+	const passedByModel = $derived(new Map(comparisonRows.map((row) => [row.modelId, exampleRun ? null : passedAnswers(results, row.modelId)] as const)));
+	const mustHaves = $derived(mustHavesOf(benchmark?.requirements));
+
+	/** What the run measured for a model, as the limits check it. */
+	function measured(modelId: string): { latencyMs: number | null; costUsd: number | null } {
+		const rollup = exampleRun ? undefined : modelRollups[modelId];
+		const calls = passedByModel.get(modelId)?.total ?? 0;
+		return { latencyMs: rollup?.avgLatency ?? null, costUsd: rollup?.totalCost != null && calls > 0 ? rollup.totalCost / calls : null };
+	}
+	const overLimit = (modelId: string, id: MustHaveCheck["id"]) => checkMustHaves(mustHaves, measured(modelId)).some((check) => check.id === id && check.state === "over");
+	const meetingCount = $derived(comparisonRows.filter((row) => meetsMustHaves(mustHaves, measured(row.modelId))).length);
+
+	function factsOf(modelId: string): ModelFacts {
+		const score = primaryMetric ? sortedModelResults.find((row) => row.modelId === modelId)?.scores[primaryMetric] : undefined;
+		return { name: modelName(modelId), ...measured(modelId), score: typeof score === "number" ? effectiveScore(primaryMetric, score) : null };
+	}
+
+	/** Must-haves, evidence, cost and risks of the model that waits, for its approver. */
+	const proposalSummary = $derived.by((): ApprovalSummary | null => {
+		const modelId = visibleProposal?.proposal.modelId;
+		if (!modelId) return null;
+		const facts = factsOf(modelId);
+		const label = comparisonMetricLabel(primaryMetric);
+		const better = leaderId && leaderId !== modelId ? factsOf(leaderId) : null;
+		const current = currentModelId && currentModelId !== modelId && sortedModelResults.some((row) => row.modelId === currentModelId) ? factsOf(currentModelId) : null;
+		const switching = current ? switchingText(facts, current) : null;
+		return approvalSummary({
+			mustHaves,
+			...measured(modelId),
+			monthlyUsd: monthlyCost(pickFor(modelId)),
+			cases: uniqueInputCount,
+			score: facts.score === null ? null : `${label} ${formatScore(displayedScore(primaryMetric, facts.score))}`,
+			passed: passedByModel.get(modelId) ?? undefined,
+			better: better && better.score !== null && facts.score !== null && better.score > facts.score
+				? { name: better.name, score: `${label} ${formatScore(displayedScore(primaryMetric, better.score))}` } : null,
+			selfJudged: sortedModelResults.find((row) => row.modelId === modelId)?.selfJudged,
+			sample: mockRun,
+			switching: current && switching ? { from: current.name, text: switching } : null,
+		});
 	});
 
 	async function rerunBenchmark() {
@@ -862,6 +931,7 @@ import "../../../../styles/features/benchmarks.css";
 	function sortValue(row: ModelResult, key: string): number | string | null {
 		const routing = routingCounts.get(row.modelId);
 		if (key === "model") return modelName(row.modelId);
+		if (key === "passed") return passedByModel.get(row.modelId)?.costUsd ?? null;
 		if (key === "cost") return exampleRun ? null : (modelRollups[row.modelId]?.totalCost ?? null);
 		if (key === "monthly") return monthlyCost(pickFor(row.modelId));
 		if (key === "latency") return exampleRun ? null : (modelRollups[row.modelId]?.avgLatency ?? null);
@@ -881,7 +951,8 @@ import "../../../../styles/features/benchmarks.css";
 
 	const tableRows = $derived.by(() => {
 		const sort = tableSort;
-		return sort ? sortRows(comparisonRows, (row) => sortValue(row, sort.key), sort.direction) : comparisonRows;
+		const rows = onlyMeeting ? comparisonRows.filter((row) => meetsMustHaves(mustHaves, measured(row.modelId))) : comparisonRows;
+		return sort ? sortRows(rows, (row) => sortValue(row, sort.key), sort.direction) : rows;
 	});
 
 	function rollupFor(modelId: string): { totalCost: number | null; avgLatency: number } {
@@ -967,6 +1038,20 @@ import "../../../../styles/features/benchmarks.css";
 		if (!benchmark) return;
 		projectDriftWatch = benchmark.driftWatch;
 		projectHasSavedModel = Boolean(benchmark.approvedModel);
+	});
+
+	// The page works without it: the current model is only marked and compared with.
+	const runScenarioId = $derived(benchmark?.scenarioId);
+	const approvedAt = $derived(benchmark?.approvedModel?.acceptedAt);
+	$effect(() => {
+		approvedAt;
+		if (!linkedProjectId) return;
+		const scenarioId = runScenarioId;
+		let cancelled = false;
+		void listProjectBenchmarks(orgId, linkedProjectId)
+			.then((records) => { if (!cancelled) currentModelId = currentApprovalFor(records, scenarioId)?.approvedModel?.modelId ?? null; })
+			.catch(() => {});
+		return () => { cancelled = true; };
 	});
 
 	$effect(() => {
@@ -1283,7 +1368,18 @@ import "../../../../styles/features/benchmarks.css";
 		<div role="tabpanel" id="run-panel-{activeTab}" aria-labelledby="run-tab-{activeTab}">
 		{#if activeTab === "overview"}
 			<div class="space-y-6">
-				{#if recommendationsByModel.size > 0 || visibleProposal || benchmark.approvedModel}
+				{#if awaitingDecision && visibleProposal}
+					<RecommendationApprovalPanel
+						{orgId}
+						{benchmarkId}
+						proposal={visibleProposal.proposal}
+						modelName={visibleProposal.modelName}
+						tierLabel={approvedModelTierLabel(visibleProposal.proposal.tier)}
+						{onreviewed}
+					>
+						{#snippet summary()}{#if proposalSummary}<ApprovalSummaryView summary={proposalSummary} />{/if}{/snippet}
+					</RecommendationApprovalPanel>
+				{:else if recommendationsByModel.size > 0 || visibleProposal || benchmark.approvedModel}
 					<section class="panel {decision.accent ? 'panel--accent' : ''} flex flex-wrap items-center justify-between gap-x-6 gap-y-3" aria-labelledby="decision-title">
 						<div class="min-w-0 flex-1 basis-72">
 							<p class="eyebrow {decision.accent ? 'eyebrow--accent' : ''}">Decision</p>
@@ -1335,6 +1431,18 @@ import "../../../../styles/features/benchmarks.css";
 									</p>
 								{/if}
 							</div>
+							<div class="flex w-full flex-wrap items-end gap-3 sm:w-auto">
+							<details class="relative">
+								<summary class="btn btn--secondary btn--sm list-none">Columns{hiddenColumns > 0 ? ` (${hiddenColumns} hidden)` : ""}</summary>
+								<div class="menu-panel absolute left-0 z-20 mt-1 w-60 p-2 sm:right-0 sm:left-auto">
+									{#each optionalColumns as column (column.key)}
+										<label class="flex min-h-9 cursor-pointer items-center gap-2 px-2 text-sm text-ink">
+											<input type="checkbox" class="rounded border-line" checked={columnOn(column.key)} onchange={(event) => (columnChoice = { ...columnChoice, [column.key]: event.currentTarget.checked })} />
+											{column.label}
+										</label>
+									{/each}
+								</div>
+							</details>
 							<label class="w-full text-sm text-ink-muted sm:w-auto">
 								Compare against
 								<select
@@ -1348,7 +1456,17 @@ import "../../../../styles/features/benchmarks.css";
 									{/each}
 								</select>
 							</label>
+							</div>
 						</div>
+						{#if mustHavesText(mustHaves)}
+							<div class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-ink-muted">
+								<p><span class="font-medium text-ink">Must-haves:</span> {mustHavesText(mustHaves)}. {meetingCount} of {comparisonRows.length} {comparisonRows.length === 1 ? "model" : "models"} {meetingCount === 1 ? "meets" : "meet"} them.</p>
+								<label class="inline-flex min-h-8 items-center gap-2">
+									<input type="checkbox" class="rounded border-line" bind:checked={onlyMeeting} />
+									Only models that meet them
+								</label>
+							</div>
+						{/if}
 						{#if routingRun}
 							<p class="mt-1 text-xs text-ink-subtle">Routing counts include each ticket attempt. Failed calls are shown separately from invalid output.</p>
 						{/if}
@@ -1369,13 +1487,14 @@ import "../../../../styles/features/benchmarks.css";
 								<tr>
 									<SortHeader key="model" first="asc" align="left" class="benchmark-comparison-model text-left" sort={tableSort} onSort={(next) => (tableSort = next)}>Model</SortHeader>
 
-									{#each comparisonMetrics as metric (metric)}
+									{#each shownMetrics as metric (metric)}
 										<SortHeader key="metric:{metric}" first={bestFirst(metric)} class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>{comparisonMetricLabel(metric)}{#if !routingRun && metric === primaryMetric}<span class="block text-xs font-normal">95% CI</span>{/if}</SortHeader>
 									{/each}
 									{#if routingRun}
 										<SortHeader key="failed" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Failed calls</SortHeader>
 									{/if}
-									<SortHeader key="cost" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Run cost</SortHeader>
+									{#if columnOn("passed")}<SortHeader key="passed" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Cost per passed case</SortHeader>{/if}
+									{#if columnOn("cost")}<SortHeader key="cost" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Run cost</SortHeader>{/if}
 									<SortHeader key="latency" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Mean latency</SortHeader>
 									{#if showMonthly}<SortHeader key="monthly" first="asc" class="text-right" sort={tableSort} onSort={(next) => (tableSort = next)}>Projected monthly</SortHeader>{/if}
 									{#if showChoose}<th scope="col" class="max-sm:hidden"><span class="sr-only">Actions</span></th>{/if}
@@ -1402,7 +1521,8 @@ import "../../../../styles/features/benchmarks.css";
 													{@const current = isCurrentApproval(benchmark.approvedModel)}
 													<span class="badge {current ? 'badge--success' : 'badge--neutral'}">{current ? "Approved" : "Approval replaced"}</span>
 												{/if}
-												{#if result.modelId === baselineModelId}<span class="badge badge--info">Comparison baseline</span>{/if}
+												{#if result.modelId === currentModelId && result.modelId !== benchmark.approvedModel?.modelId}<span class="badge badge--info">Current model</span>
+												{:else if result.modelId === baselineModelId}<span class="badge badge--info">Comparison baseline</span>{/if}
 												{#if recommendationsByModel.size > 1}
 													{#each recommendationsByModel.get(result.modelId) ?? [] as { tier } (tier)}
 														{#if tier !== "performance" || (result.modelId !== leaderId && !routingRun)}<span class="badge badge--neutral">{tierLabels[tier]}</span>{/if}
@@ -1412,7 +1532,7 @@ import "../../../../styles/features/benchmarks.css";
 											{#if showChoose}<span class="mt-2 block sm:hidden">{@render choose(result.modelId, pick)}</span>{/if}
 										</th>
 
-										{#each comparisonMetrics as metric (metric)}
+										{#each shownMetrics as metric (metric)}
 											{@const delta = comparisonDelta(result.modelId, metric)}
 											<td class="text-right font-mono {!routingRun && bestByMetric.get(metric) === result.modelId ? 'font-semibold text-ink' : 'text-ink-muted'}">
 												{#if routingRun && metric === "routing_valid_output"}
@@ -1437,8 +1557,17 @@ import "../../../../styles/features/benchmarks.css";
 										{#if routingRun}
 											<td class="text-right">{plannedRoutingCalls === null ? "—" : Math.max(0, plannedRoutingCalls - (routing?.scored ?? 0))}</td>
 										{/if}
-										<td class="text-right">{exampleRun || rollup.totalCost === null ? "—" : `$${rollup.totalCost.toFixed(4)}`}</td>
-										<td class="text-right">{exampleRun || !modelRollups[result.modelId] ? "—" : `${rollup.avgLatency}ms`}</td>
+										{#if columnOn("passed")}
+											{@const passed = passedByModel.get(result.modelId)}
+											{@const perRequest = measured(result.modelId).costUsd}
+											<td class="text-right">
+												{passed?.costUsd == null ? "—" : requestCost(passed.costUsd)}
+												{#if passed}<span class="card-meta block whitespace-nowrap">{passed.passed} of {passed.total} passed{perRequest === null ? "" : ` · ${requestCost(perRequest)} a request`}</span>{/if}
+												{#if overLimit(result.modelId, "cost")}<span class="block text-xs text-danger">Over the limit</span>{/if}
+											</td>
+										{/if}
+										{#if columnOn("cost")}<td class="text-right">{exampleRun || rollup.totalCost === null ? "—" : `$${rollup.totalCost.toFixed(4)}`}</td>{/if}
+										<td class="text-right">{exampleRun || !modelRollups[result.modelId] ? "—" : `${rollup.avgLatency}ms`}{#if overLimit(result.modelId, "latency")}<span class="block text-xs text-danger">Over the limit</span>{/if}</td>
 										{#if showMonthly}
 											{@const monthly = monthlyCost(pick)}
 											<td class="text-right">
@@ -1474,7 +1603,7 @@ import "../../../../styles/features/benchmarks.css";
 				{#if hasDecisionDetails}
 					<section class="panel scroll-mt-20" aria-labelledby="decision-details-title">
 						<h2 id="decision-details-title" class="section-title scroll-mt-20" tabindex="-1">Decision details</h2>
-						{#if visibleProposal}
+						{#if visibleProposal && !awaitingDecision}
 						<div class="mt-4">
 					<RecommendationApprovalPanel
 						{orgId}
@@ -1482,13 +1611,7 @@ import "../../../../styles/features/benchmarks.css";
 						proposal={visibleProposal.proposal}
 						modelName={visibleProposal.modelName}
 						tierLabel={approvedModelTierLabel(visibleProposal.proposal.tier)}
-						onreviewed={(result) => {
-							if (result.benchmark) {
-								benchmark = result.benchmark as Benchmark;
-								projectHasSavedModel = Boolean(benchmark.approvedModel);
-								projectDriftWatch = benchmark.driftWatch;
-							}
-						}}
+						{onreviewed}
 					/>
 						</div>
 						{/if}

@@ -636,7 +636,7 @@
 				<summary class="card-title cursor-pointer">Approved models and decision history</summary>
 				{#if approvalsOpen}
 					<div class="mt-4 space-y-6">
-						<ProjectApprovalsSummary {orgId} {projectId} {canExportBrief} onreviewed={() => void load(false, true)} />
+						<ProjectApprovalsSummary {orgId} {projectId} {canExportBrief} />
 						<section aria-labelledby="decision-history-title">
 							<h3 id="decision-history-title" class="card-title mb-3">Decision history</h3>
 							<DecisionHistory {orgId} {teams} {activeTeamId} {activeTeamName} projectFilterId={projectId} embedded {canExportBrief} />

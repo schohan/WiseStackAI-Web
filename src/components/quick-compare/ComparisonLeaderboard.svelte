@@ -19,7 +19,9 @@
 		type ResultColumn,
 		type ResultsView,
 	} from "../../lib/quick-compare-page";
+	import { evidenceText } from "../../lib/approval-evidence";
 	import { casesText, type DatasetScore } from "../../lib/comparison-dataset-test";
+	import { checkMustHaves, meetsMustHaves, type MustHaveCheck, type MustHaves } from "../../lib/must-haves";
 	import type { QuickCompareOutput } from "../../lib/quick-compare-api";
 	import type { UnansweredModel } from "../../lib/quick-compare-runs";
 	import { formatLatency } from "../../lib/provider-usage";
@@ -49,6 +51,11 @@
 		datasetHref?: (score: DatasetScore) => string;
 		/** The model approved, or waiting for approval, by inference id. */
 		approval?: { inferenceId: string; label: string; tone: string } | null;
+		mustHaves?: MustHaves | null;
+		/** Leave out the models over them. */
+		onlyMeeting?: boolean;
+		/** The model approved for this scenario now, when it is in this run. */
+		currentModelId?: string | null;
 		canChoose: boolean;
 		/** Models kept to test on a dataset. */
 		finalistIds: readonly string[];
@@ -78,6 +85,9 @@
 		datasetOthers = 0,
 		datasetHref,
 		approval = null,
+		mustHaves = null,
+		onlyMeeting = false,
+		currentModelId = null,
 		canChoose,
 		finalistIds,
 		savingFinalist,
@@ -98,7 +108,9 @@
 	const finalistCount = $derived(finalistIds.length);
 	let view = $state<ResultsView>(readResultsView());
 	let sort = $state<TableSort | null>(null);
-	const sorted = $derived(sortResults(rows, sort));
+	/** The filter never changes a rank or who leads. */
+	const shown = $derived(onlyMeeting ? rows.filter((row) => meetsMustHaves(mustHaves, row)) : rows);
+	const sorted = $derived(sortResults(shown, sort));
 	const latencies = $derived(rows.flatMap((row) => (row.latencyMs === null ? [] : [row.latencyMs])));
 	/** Marked only when there is a slower one to tell it from. */
 	const fastest = $derived(latencies.length > 1 && Math.min(...latencies) < Math.max(...latencies) ? Math.min(...latencies) : null);
@@ -118,6 +130,10 @@
 
 	const sortColumns = $derived<ResultColumn[]>(["model", "preferred", ...(datasetLabel ? (["dataset"] as const) : []), ...(showScore ? (["score"] as const) : []), "latency", ...(showCost ? (["cost"] as const) : [])]);
 
+	function overLimit(row: LeaderboardRow, id: MustHaveCheck["id"]): boolean {
+		return checkMustHaves(mustHaves, row).some((item) => item.id === id && item.state === "over");
+	}
+
 	function pickView(next: ResultsView) {
 		view = next;
 		saveResultsView(next);
@@ -132,6 +148,7 @@
 	{#if row.inferenceId === leader?.inferenceId}<span class="badge {settled ? 'badge--warning' : 'badge--neutral'}">{settled ? "Leading" : "Ahead so far"}</span>{/if}
 	{#if row.inferenceId === chosenInferenceId}<span class="badge badge--success">Chosen</span>{/if}
 	{#if row.inferenceId === approval?.inferenceId}<span class="badge {approval.tone}">{approval.label}</span>{/if}
+	{#if row.inferenceId === currentModelId && !(row.inferenceId === approval?.inferenceId && approval.label === "Approved")}<span class="badge badge--info">Current model</span>{/if}
 {/snippet}
 
 {#snippet preferred(row: LeaderboardRow)}
@@ -188,10 +205,15 @@
 	{/if}
 {/snippet}
 
+{#snippet over(row: LeaderboardRow, id: MustHaveCheck["id"])}
+	{#if overLimit(row, id)}<span class="block text-xs text-danger">Over your limit</span>{/if}
+{/snippet}
+
 {#snippet cost(row: LeaderboardRow)}
 	{@const compared = costComparison(row.costUsd, costs)}
 	<span class={compared === "Lowest" ? "font-semibold text-ink" : ""}>{row.costUsd != null ? costPer1000(row.costUsd) : "—"}</span>
 	{#if compared}<span class="block text-xs text-ink-subtle">{compared}</span>{/if}
+	{@render over(row, "cost")}
 {/snippet}
 
 {#snippet header(column: ResultColumn, label: string, align: "left" | "right" = "right")}
@@ -221,7 +243,7 @@
 				{/if}
 				<div>
 					<dt class="text-xs text-ink-subtle">Latency</dt>
-					<dd class="mt-0.5 tabular-nums">{row.latencyMs != null ? formatLatency(row.latencyMs) : "—"}</dd>
+					<dd class="mt-0.5 tabular-nums">{row.latencyMs != null ? formatLatency(row.latencyMs) : "—"}{@render over(row, "latency")}</dd>
 				</div>
 				{#if showCost}
 					<div>
@@ -248,7 +270,7 @@
 			<p class="mt-0.5 text-sm text-ink-muted">
 				{#if leader}
 					{decisiveVotes < QUICK_COMPARE_ELO_MIN_VOTES ? "Preliminary" : "Current"} ranking from {sourceLabel.toLowerCase()} ·
-					{decisiveVotes} {decisiveVotes === 1 ? "vote" : "votes"}
+					{evidenceText({ votes: decisiveVotes })}
 				{:else}
 					{source === "llm_judge" ? "No votes from the judge yet." : "No votes yet."}
 				{/if}
@@ -271,9 +293,12 @@
 			<button type="button" class="btn btn--secondary btn--sm" onclick={onStartReview}>Start reviewing</button>
 		</div>
 	{/if}
+	{#if shown.length === 0}
+		<p class="panel mb-3 text-sm text-ink-muted" role="status">No model here meets your must-haves. Raise a limit, or show every model.</p>
+	{/if}
 	{#if view === "cards"}
-		<ul class="grid gap-3 md:grid-cols-2 {rows.length === 3 ? 'xl:grid-cols-3' : ''}">
-			{#each rows as row (row.inferenceId)}{@render card(row)}{/each}
+		<ul class="grid gap-3 md:grid-cols-2 {shown.length === 3 ? 'xl:grid-cols-3' : ''}">
+			{#each shown as row (row.inferenceId)}{@render card(row)}{/each}
 		</ul>
 		{#if unanswered.length > 0}
 			<ul class="card mt-3 divide-y divide-line">
@@ -319,6 +344,7 @@
 							row.costUsd != null ? `${costPer1000(row.costUsd)} per 1,000 runs` : null,
 							showScore && row.compared > 0 ? `Vote score ${Math.round(row.elo)}` : null,
 						].filter(Boolean).join(" · ")}
+						{#if overLimit(row, "latency") || overLimit(row, "cost")}<span class="block text-danger">Over your {[overLimit(row, "latency") ? "speed" : null, overLimit(row, "cost") ? "cost" : null].filter(Boolean).join(" and ")} limit</span>{/if}
 					</p>
 					<div class="flex flex-wrap items-center gap-2">{@render finalist(row, true)}<span class="flex-1"></span>{@render actions(row)}</div>
 				</li>
@@ -365,6 +391,7 @@
 								{#if row.latencyMs != null}
 									<span class={row.latencyMs === fastest ? "font-semibold text-ink" : ""}>{formatLatency(row.latencyMs)}</span>
 									{#if row.latencyMs === fastest}<span class="block text-xs text-ink-subtle">Fastest</span>{/if}
+									{@render over(row, "latency")}
 								{:else}—{/if}
 							</td>
 							{#if showCost}<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">{@render cost(row)}</td>{/if}

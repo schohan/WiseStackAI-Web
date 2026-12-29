@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	passedAnswers,
 	filterResults,
 	groupResultsBySample,
 	isLowScoreResult,
@@ -135,5 +136,21 @@ describe("production benchmark analysis", () => {
 		expect(scoreStats(results, "accuracy")?.count).toBe(3);
 		expect(regressionDelta(results, "model-b", "model-a", "accuracy")).toBeCloseTo(-0.3);
 		expect(regressionDelta(results, "model-b", "model-a", "hallucinationRate")).toBeCloseTo(-0.2);
+	});
+});
+
+describe("passedAnswers", () => {
+	const answer = (scores: Record<string, number>, cost: number | null, modelId = "a") =>
+		({ _id: "r", modelId, sampleIndex: 0, runIndex: 0, input: "", expectedOutput: "", actualOutput: "", scores, metadata: { cost } });
+
+	it("shares the cost of every answer over the ones that passed", () => {
+		const results = [answer({ accuracy: 1 }, 0.01), answer({ accuracy: 0.9, hallucinationRate: 0.9 }, 0.01), answer({}, 0.01), answer({ accuracy: 0.7 }, 0.01), answer({ accuracy: 0 }, 5, "b")];
+		expect(passedAnswers(results, "a")).toEqual({ passed: 2, total: 4, costUsd: 0.02 });
+		expect(passedAnswers(results, "b")).toEqual({ passed: 0, total: 1, costUsd: null });
+		expect(passedAnswers(results, "none")).toBeNull();
+	});
+
+	it("has no cost when one answer's cost is unknown", () => {
+		expect(passedAnswers([answer({ accuracy: 1 }, 0.01), answer({ accuracy: 1 }, null)], "a")?.costUsd).toBeNull();
 	});
 });

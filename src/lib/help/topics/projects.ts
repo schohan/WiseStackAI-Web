@@ -132,8 +132,16 @@ export const projectTopics = {
 				],
 			},
 			{
+				title: "Must-haves",
+				items: [
+					{ term: "Set limits", text: "the longest a model may take on average, and the most a request may cost. Suggestions stay under the cost limit. Speed is checked once the models have answered." },
+					{ term: "Over a limit", text: "the model still runs and is marked in the results. The limits also apply to dataset tests you start from the comparison." },
+				],
+			},
+			{
 				title: "Models",
 				items: [
+					{ term: "Current model", text: "the one approved for this scenario. It is added so you can see if switching is worth it. Remove it if you don't need it." },
 					{ term: "Suggested models", text: "the highest rated in WiseStack's registry for this kind of work, one from another creator, and a cheaper one when a highly rated one exists." },
 					{ term: "Change models", text: "opens the full catalog and your collections." },
 					{ term: "Filters", text: "narrow by creator, capability, context window or price. A price slider at its right end means no limit." },
@@ -170,6 +178,9 @@ export const projectTopics = {
 					{ term: "Preferred", text: "how many times this model's answer won, out of the pairs it was in." },
 					{ term: "Dataset score", text: "shown after a dataset test: the model's main score on many cases. Select it for the full results. It is never mixed with the votes." },
 					{ term: "Vote score", text: "a rating from the votes. Every model starts at 1,500, and beating a highly rated model earns more. Only the differences between models matter." },
+					{ term: "1 prompt, 3 votes", text: "how much the ranking rests on. A dataset test shows its number of cases instead." },
+					{ term: "Must-haves", text: "your limits on speed and cost. You can change them here, and show only the models that meet them. A model whose cost or speed wasn't measured doesn't count as meeting them." },
+					{ term: "Current model", text: "the one approved for this scenario now. The panel on top says how your choice compares with it." },
 					{ term: "Preliminary", text: "fewer than 10 votes so far, not counting ties. The order can still change easily." },
 					{ term: "Latency", text: "how long the model took to answer this prompt. One run is a hint, not an average." },
 					{ term: "Cost per 1,000 runs", text: "what this prompt and answer would cost at the provider if you ran it 1,000 times." },

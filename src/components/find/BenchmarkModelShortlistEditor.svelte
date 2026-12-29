@@ -74,6 +74,12 @@
 		ranking?: readonly string[] | null;
 		/** The models to start from, each time what is on offer changes. Empty when there is nothing to suggest. */
 		onSuggest?: (models: SuggestedModel[]) => void;
+		/** The model approved for this scenario now, by catalog id: suggested first, to compare the others with. */
+		currentModelId?: string | null;
+		/** Suggests only the models this allows, such as those under a cost limit. */
+		canSuggest?: (model: RegistryModelForMatch) => boolean;
+		/** What `canSuggest` leaves out, in words. */
+		suggestLimit?: string | null;
 		/** Selects the suggested models again. */
 		onUseSuggested?: () => void;
 		step?: "prompt" | "models";
@@ -108,6 +114,9 @@
 		purpose = "compare",
 		ranking = null,
 		onSuggest,
+		currentModelId = null,
+		canSuggest,
+		suggestLimit = null,
 		onUseSuggested,
 		step = "prompt",
 		onStepChange,
@@ -173,14 +182,18 @@
 			.filter((model) => !requireImageInput || imageModelIds.has(model._id))
 			.map((model) => model.discoveryCapabilities ?? []),
 	));
+	/** The approved model, when it can run here. */
+	const currentModel = $derived(layered.allowed.find((model) => model._id === currentModelId && (!requireImageInput || imageModelIds.has(model._id))) ?? null);
 	/** What to start from, among the models this person, project, scenario and any files allow. Null until known. */
 	const suggested = $derived.by(() => {
 		if (!ranking || loading || !orgAccess || (discoveryCategories.length === 0 && !discoveryError)) return null;
 		const tasks = scenarioDiscovery?.tasks ?? [];
-		return pickSuggestedModels(ranking, layered.allowed
+		const picks = pickSuggestedModels(ranking, layered.allowed
 			.filter((model) => (!requireImageInput || imageModelIds.has(model._id))
-				&& (tasks.length === 0 || matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? [])))
+				&& (tasks.length === 0 || matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? []))
+				&& (!canSuggest || canSuggest(model)))
 			.map((model) => ({ modelId: model._id, inferenceId: model.identifier, creator: modelCreator(model), pricing: model.pricing })));
+		return currentModel ? [{ modelId: currentModel._id, reason: "Approved for this scenario. Compare the others with it." }, ...picks.filter((pick) => pick.modelId !== currentModel._id)] : picks;
 	});
 	$effect(() => {
 		const models = suggested;
@@ -868,10 +881,11 @@
 					<h3 id="quick-compare-models-title" class="card-title">Models</h3>
 					<p class="mt-0.5 text-sm text-ink-muted">
 						{#if onlySuggested}
-							{requireImageInput ? `Suggested models that read images, since ${imageReason}.` : "Suggested to start with. Keep them, or pick your own."}
+							{requireImageInput ? `Suggested models that read images, since ${imageReason}.` : "Suggested to start with. Keep them, or pick your own."}{suggestLimit ? ` ${suggestLimit}` : ""}
 						{:else}
 							{requireImageInput ? `Only models that read images are offered, since ${imageReason}.` : purpose === "test" ? "Each one answers every case." : "Pick two or more to compare."}
 							{#if suggestedReasons.size > 0}<button type="button" class="link" onclick={() => onUseSuggested?.()}>Use suggested models</button>{/if}
+							{#if currentModel && !shortlistedIds.has(currentModel._id)}<button type="button" class="link" onclick={() => onAdd(currentModel._id)}>Add the current model, {currentModel.displayName}</button>{/if}
 						{/if}
 					</p>
 				</div>
@@ -884,7 +898,7 @@
 						{@const reason = suggestedReasons.get(match.modelId)}
 						<li class="flex items-center gap-3 px-[var(--card-inline-padding,1rem)] py-3">
 							<div class="min-w-0 flex-1">
-								<p class="text-sm font-medium wrap-anywhere text-ink">{match.modelName}</p>
+								<p class="flex flex-wrap items-center gap-2 text-sm font-medium wrap-anywhere text-ink">{match.modelName}{#if match.modelId === currentModel?._id}<span class="badge badge--info">Current model</span>{/if}</p>
 								<p class="text-xs text-ink-subtle">{[match.providerName, formatModelPrice(match.pricing)].join(" · ")}</p>
 								{#if reason}<p class="text-xs text-ink-muted">{reason}</p>{/if}
 							</div>
@@ -902,7 +916,7 @@
 					{#each Array(3) as _}<div class="h-12 animate-pulse rounded bg-line/60"></div>{/each}
 				</div>
 			{:else}
-				<p class="px-4 py-6 text-center text-sm text-ink-muted">No models selected yet.</p>
+				<p class="px-4 py-6 text-center text-sm text-ink-muted">{canSuggest && suggested?.length === 0 ? "No rated model is under your cost limit. Raise it, or pick models yourself." : "No models selected yet."}</p>
 			{/if}
 		</section>
 		{#if asideFooter}

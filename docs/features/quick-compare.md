@@ -54,6 +54,7 @@ Invariants:
   judgments (`quick-compare-preference-ranking.ts`).
 - `POST [matchId]/winner` picks a winner from any successful model in any finished run, and optionally adds it to a
   benchmark shortlist (`benchmarkId`). Live winners become scoring evidence.
+- `POST [matchId]/must-haves` with `{ maxAvgLatencyMs, perRequestUsd }` sets the limits on speed and cost; null is no limit. `POST` to create a comparison takes the same as `mustHaves`.
 - `POST [matchId]/finalist` with `{ inferenceId, finalist }` keeps a model that answered as a finalist, or drops it.
 - `POST [matchId]/rerun` starts a new run and keeps every finished attempt with its models and outputs.
 - `POST [matchId]/save-case` saves the prompt and answer as a golden dataset case (needs `dataset.create`).

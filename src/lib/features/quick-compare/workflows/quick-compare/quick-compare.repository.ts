@@ -1,3 +1,4 @@
+import type { MustHaves } from "../../../../must-haves";
 import { type Db, ObjectId } from "mongodb";
 import { publishJobUpdate } from "../../../../modules/live-updates/job-update-bus";
 import {
@@ -197,6 +198,15 @@ export class QuickCompareRepository {
       finalist
         ? { $set, $addToSet: { finalistInferenceIds: inferenceId } }
         : { $set, $pull: { finalistInferenceIds: inferenceId } },
+      { returnDocument: "after" },
+    );
+  }
+
+  async setMustHaves(id: ObjectId, mustHaves: MustHaves | null): Promise<QuickCompareDocument | null> {
+    const $set = { updatedAt: new Date() };
+    return this.col().findOneAndUpdate(
+      { _id: id, organizationId: this.orgId },
+      mustHaves ? { $set: { ...$set, mustHaves } } : { $set, $unset: { mustHaves: "" } },
       { returnDocument: "after" },
     );
   }

@@ -1,3 +1,4 @@
+import type { MustHaves } from "./must-haves";
 import type { ProviderUsage } from "./provider-usage";
 
 export interface QuickCompareSnapshotModel {
@@ -112,6 +113,8 @@ export interface QuickCompareRecord {
   winnerModelId?: string;
   /** Models kept to test on a dataset. */
   finalistInferenceIds?: string[];
+  /** Limits on cost and speed; absent when there are none. */
+  mustHaves?: MustHaves;
   choice?: QuickCompareChoice;
   choiceHistory?: Array<QuickCompareChoice & { inferenceId: string; runId?: string; replacedAt: string }>;
   creditsEstimated: number;
@@ -203,6 +206,7 @@ export async function createQuickCompare(
     promptVariables?: Record<string, string>;
     providerSlugs?: string[];
     inferenceIds?: string[];
+    mustHaves?: MustHaves;
     teamId?: string;
     workloadProfile?: { scenario?: "low" | "base" | "high" };
     inlineScenario?: {
@@ -367,6 +371,18 @@ export async function setQuickCompareFinalist(
   });
   const data = (await res.json().catch(() => ({}))) as { trial?: QuickCompareRecord; error?: string };
   if (!res.ok || !data.trial) throw new Error(data.error ?? "Could not save the finalist");
+  return data.trial;
+}
+
+/** Null in a field is no limit. */
+export async function setQuickCompareMustHaves(orgId: string, trialId: string, mustHaves: MustHaves): Promise<QuickCompareRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/quick-compare/${trialId}/must-haves`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(mustHaves),
+  });
+  const data = (await res.json().catch(() => ({}))) as { trial?: QuickCompareRecord; error?: string };
+  if (!res.ok || !data.trial) throw new Error(data.error ?? "Could not save the must-haves");
   return data.trial;
 }
 

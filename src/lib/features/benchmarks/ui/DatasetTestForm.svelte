@@ -13,6 +13,7 @@
 	import { datasetFitsScenario } from "../../../find/scenario-fit";
 	import type { RegistryModelForMatch } from "../../../find/scenario-model-match";
 	import type { BenchmarkScenarioSummary } from "../../../find/types";
+	import { mustHavesText } from "../../../must-haves";
 	import { modelReadsImages } from "../../../model-image-input";
 	import { watchCreditBalance, type LiveCredits } from "../../billing/workflows/accounts/credit-balance-events";
 	import { estimateBenchmarkCredits, evalChecksFromMetrics } from "../../billing/workflows/accounts/credit-costs";
@@ -442,6 +443,7 @@
 				<p><span class="text-ink">{scoringSentence(selectedMetrics, needsJudge ? (judge?.displayName ?? null) : null)}</span></p>
 				{#if droppedMetrics.length > 0}<p>Scores changed to suit {dataset?.name}. Left out: {droppedMetrics.map(benchmarkMetricLabel).join(", ")}.</p>{/if}
 				<p>{promptText}</p>
+				{#if mustHavesText(limits)}<p>Must-haves: {mustHavesText(limits)}. Models over them still run, but aren't recommended.</p>{/if}
 			</div>
 			<details class="border-t border-line" bind:open={settingsOpen}>
 				<summary class="cursor-pointer px-4 py-3 text-sm font-medium text-ink">{settingsLabel}</summary>
