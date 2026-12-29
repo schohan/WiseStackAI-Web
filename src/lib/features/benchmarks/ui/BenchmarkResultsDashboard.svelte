@@ -309,6 +309,8 @@ import "../../../../styles/features/benchmarks.css";
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
 	let canonicalLinkBusy = $state(false);
 	let canonicalLinkError = $state<string | null>(null);
+	/** The organization has someone approve each choice; when not, choosing is final. */
+	let approvalRequired = $state(true);
 	let rerunBusy = $state(false);
 	let rerunError = $state<string | null>(null);
 
@@ -930,8 +932,6 @@ import "../../../../styles/features/benchmarks.css";
 		projectHasSavedModel = Boolean(benchmark.approvedModel);
 	});
 
-	/** The organization has someone approve each choice; when not, choosing is final. */
-	let approvalRequired = $state(true);
 	$effect(() => {
 		void fetchApprovalRequired(orgId).then((required) => (approvalRequired = required));
 	});
