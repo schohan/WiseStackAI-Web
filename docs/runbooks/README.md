@@ -2,7 +2,7 @@
 
 How to run WiseStackAI and how each of its workflows works, one page each. There are two kinds:
 
-- **Run the platform** (14–19 and 21–27, plus 00): tasks for superadmins and the engineers who operate an environment, step by step.
+- **Run the platform** (14–19 and 21–28, plus 00): tasks for superadmins and the engineers who operate an environment, step by step.
 - **Workflows** (01–13, 20): one product workflow each, for engineers who debug it: what and when, code path, data, settings, test it, debug it, failure modes and undo. Some also hold the superadmin steps for that workflow, such as deleting a tenant (12) or invoicing a customer (09).
 
 Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than repeat them.
@@ -25,6 +25,7 @@ Deeper design docs live elsewhere in `docs/`; runbooks link to them rather than 
 | [25](25-secrets.md) | Keep and rotate secrets | Save the one passphrase a rebuild needs, and replace any key (`deploy/ops secrets`) |
 | [26](26-routine-checks.md) | Routine checks | One command for app, jobs, disk and backups (`deploy/ops health`), and what to do weekly, monthly and quarterly |
 | [27](27-rebuild-a-lost-server.md) | Rebuild a lost server | Bring an environment back on a new machine from the off-site backup |
+| [28](28-check-payments.md) | Check payments in the Stripe sandbox | Prove auto top-off, refunds and disputes with one command (`pnpm stripe:check`) before a release or going live |
 | [12](12-org-suspension-and-deletion.md) | Suspend a tenant or delete its data | Cut an organization off at once, or remove its data for good (`deploy/ops tenant`) |
 | [09](09-billing-and-credits.md#invoice-a-customer) | Invoice a customer | Bill a customer through Stripe, including enterprise contracts; set their plan and credits |
 

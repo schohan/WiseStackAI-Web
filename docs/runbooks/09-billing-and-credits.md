@@ -62,6 +62,8 @@ Ledger reasons: `plan_allowance`, `monthly_allowance`, `top_up`, `admin_grant`, 
 
 **Go live**
 
+First, `pnpm stripe:check` must pass and the checks by hand must be done ([runbook 28](28-check-payments.md)).
+
 The same build runs in both; only `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` differ.
 
 1. In Stripe, activate the account: business details, bank account, branding and the name shown on card statements.
@@ -85,6 +87,7 @@ Use a separate database: customers and subscriptions from the sandbox don't exis
 ## Test it
 
 - Unit: `npx vitest run src/test/modules/billing src/lib/features/billing`.
+- Against a real Stripe sandbox: `pnpm stripe:check` ([runbook 28](28-check-payments.md)).
 - E2E: `pnpm test:e2e purchase-upgrade.spec.ts finance-user.spec.ts`.
 - Manual: as an org admin, buy a pack (simulated or in a sandbox), then check that `creditUsageRecords` has a `top_up` row and the balance went up by the same amount.
 

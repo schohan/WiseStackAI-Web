@@ -1,3 +1,15 @@
+# Check Stripe payments with one command (2026-12-29, built, not yet run against the real sandbox)
+
+Refunds, disputes and auto top-off had only been tested against stand-ins for Stripe, and checking them by hand takes many steps.
+
+- [x] 1. `pnpm stripe:check` runs them with real sandbox payments through the app's own sign-in, worker, refund and webhook code, and prints PASS or FAIL for each.
+- [x] 2. It uses a throwaway database and customer, and refuses a live key or production.
+- [x] 3. Runbook 28, with the short list a person still checks by hand.
+- [ ] 4. Run it against the real sandbox and fix what it finds.
+- [ ] 5. Renewals, with a Stripe test clock.
+
+---
+
 # Model Comparison, clean-up: words, run names and failed answers (2026-12-29, built)
 
 Three things in the plan that the six phases left behind.
