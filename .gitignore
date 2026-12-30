@@ -19,8 +19,11 @@ pnpm-debug.log*
 .env.e2e
 .env.staging
 .env.production
+.env.prod
+.env.test
 .env.local-llm
 .env.*
+
 # Templates with placeholder values stay tracked.
 !.env*.example
 
